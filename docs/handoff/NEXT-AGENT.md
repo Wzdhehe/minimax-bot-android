@@ -1,18 +1,20 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 下一位 agent 的开发合同
 
-更新：2026-11-11。这是当前接手顺序，旧专题卡的“下一步”不覆盖本文件。历史详见[整理前版本](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/handoff/NEXT-AGENT.md)。用户要求详细交接，不应再让用户重新讲一遍架构。ARM64已完成候选、消费与调试包，设备仍缺；命令与精确边界见[ARM64执行手册](ARM64-RUNBOOK.md)。
+更新：2026-12-03。这是当前接手顺序，旧专题卡的“下一步”不覆盖本文件。历史详见[整理前版本](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/handoff/NEXT-AGENT.md)。用户要求详细交接，不应再让用户重新讲一遍架构。ARM64已完成候选、消费与调试包，设备仍缺；命令与精确边界见[ARM64执行手册](ARM64-RUNBOOK.md)。
 
-**11-11新增（启动开销）**：`mobile-filesystem.mjs`缓存已验证恢复/确实published的清单，只在下一次持久表示字节完全相同时跳过重复Main发布，不延迟或合并真实变更；UNKNOWN依旧先毒化，不能命中缓存当成功。完整partial/mobile与官方HTTP上传组合6项通过、0 skip；新增两项在旧实现上失败（102次无变化操作仍有102次重复发布）。已加CI真实mobile构建/此组合检查。**未编新APK/未验设备**，不能据此宣布180秒启动问题已解决，也不能断言全部都是模拟器速度问题。下一次打包必须重建mobile/prepare-product，不改Node源码pin、不再盲目加超时。
+**11-11新增（启动开销）**：`mobile-filesystem.mjs`缓存已验证恢复/确实published的清单，只在下一次持久表示字节完全相同时跳过重复Main发布，不延迟或合并真实变更；UNKNOWN依旧先毒化，不能命中缓存当成功。完整partial/mobile与官方HTTP上传组合6项通过、0 skip；新增两项在旧实现上失败（102次无变化操作仍有102次重复发布）。已加CI真实mobile构建/此组合检查。当时**未编新APK/未验设备**，不能据此宣布180秒启动问题已解决，也不能断言全部都是模拟器速度问题。当时要求下一次打包必须重建mobile/prepare-product，不改Node源码pin、不再盲目加超时；该重包已在 2026-12-03 完成，见下方。
 
-**11-11再补（启动定位与取消）**：`bootstrap.cjs`现在给真实runtime传入随native stop中止的AbortSignal；此前缺此接线，不能拿旧组件的取消测试当产品bootstrap已经传了signal。另有13个静态启动阶段：assets→filesystem→runtime import→原host factory→native目录→Bot service→ingress，JNI的progress经Kotlin允许列表门记录，每UID单调且每项最多一次；不记录异常原文、不触碰Key、不改变ready/健康检查/死亡判定，也不再改180秒。宿主：JS19项、真实gateway包装1项（内部15）和Kotlin5项通过；消费者51/产品闸门35项通过；完整mobile重建+文件/HTTP附件6项通过。**新JNI没有本轮NDK编译，Android未验证。** 给Windows本机的零源码改动任务已写成[T-Flash-StartupTrace](T-Flash-StartupTrace.md)：一轮重包/一次启动，失败就交回最后阶段，不来回跑58/23大套件。node_probe.cpp/product_entry.inc变了，必须让准备器重编所需JNI，不能复用旧库或改摘要。
+**11-11再补（启动定位与取消）**：`bootstrap.cjs`现在给真实runtime传入随native stop中止的AbortSignal；此前缺此接线，不能拿旧组件的取消测试当产品bootstrap已经传了signal。另有13个静态启动阶段：assets→filesystem→runtime import→原host factory→native目录→Bot service→ingress，JNI的progress经Kotlin允许列表门记录，每UID单调且每项最多一次；不记录异常原文、不触碰Key、不改变ready/健康检查/死亡判定，也不再改180秒。宿主：JS19项、真实gateway包装1项（内部15）和Kotlin5项通过；消费者51/产品闸门35项通过；完整mobile重建+文件/HTTP附件6项通过。当时**新JNI没有本轮NDK编译，Android未验证。** 给指定 Windows 本机的启动定位任务见[T-Flash-StartupTrace](T-Flash-StartupTrace.md)：一轮重包/一次启动，失败就交回最后阶段，不来回跑58/23大套件。node_probe.cpp/product_entry.inc变了，必须让准备器重编所需JNI，不能复用旧库或改摘要。
+
+**2026-12-03（重包已完成，启动仍未观察）**：在 `15e40eb406ee3af90f5004dc21c1301dfb7d8eae`、tracked 干净的 `feat/t-plugins` 上，已按准备器重跑 `prepare-probe`、`prepare-sqlite --abi x86_64`、`prepare-backup`（本树无旧 backup 产物可复用），并在 repo 外新 stage 重建 partial/mobile 后跑通 `prepare-product.py --abi x86_64`；全部退出 0，未改 Node pin、未手改摘要、未复用旧 JNI。x64 调试 APK 290,521,303 字节，SHA256 `d6b5a601ad0c842cc2a45d6bb617599e7e1072756890a578faa7c57773d32b07`，本机 `/workspace/scratch/mbot-startup-trace-20261203/app-x64-debug-15e40eb.apk`，未入库、未发布。包内仅 `x86_64`，`extractNativeLibs=false`，`isolatedProcess=true`，无旧 DSH rootfs，26 项 product 输入与 APK 一致。**指定 Windows `emulator-5554` 不在该构建环境，KVM 当前用户不可用，未 install，未见固定启动阶段或 `bot_ready`。** 不要重做这次重包。下一最小步骤是在该指定设备（阶段 C 则须用户指定 ARM64 真机）对上述 APK `install -r` 做一次 180 秒观察；失败交回最后阶段。不重跑 58/23，不加超时，不能拿本机构建补阶段 C。
 
 ## 先做什么
 
 1. 阅读根AGENTS.md、dsh-go/AGENTS.md、[HANDOFF](../HANDOFF.md)、本文件、[DEVELOPMENT](../DEVELOPMENT.md)、[sandbox](../sandbox.md)、[架构](../architecture.md)、[runtime pin](../UPSTREAM-RUNTIME.md)。改哪个子树再读其适用指令。
 2. 仓库 Wzdhehe/minimax-bot-android，**继续feat/t-plugins，不另起分支**。先git status、fetch、merge --ff-only；有他人改动或不能快进时保留现场，不reset/stash/force覆盖。后续文档提交的HEAD会在e9d0beb之后，正常；已验产品源码仍是e9d0beb。
 3. [当前事实](../HANDOFF.md)：官方Bot产品已经在API35/x86_64跑过真实MiniMax文本、生成中取消及再次对话。**不要重新实现launcher、SQLite迁移备份、Flutter换芯、连接测试或目录500修复。** 这些不再是“尚未开始”。
-4. 读完就按下方ARM64主线动手；本机可并行补流式观察。每个可审阅阶段跑相关检查、明确暂存、commit并正常push，再继续下一阶段。用户已授权阶段性推送，不需要每次重问。
+4. 读完先不要重做 12-03 已完成的 x64 重包。下一最小步骤是按 [T-Flash-StartupTrace](T-Flash-StartupTrace.md) 在指定设备上对已有 APK 做一次启动定位；没有该设备或用户指定的 ARM64 真机就保持未验证，不拿其它模拟器补勾。ARM64 阶段 C 仍缺用户指定设备。每个可审阅阶段跑相关检查、明确暂存、commit并正常push，再继续下一阶段。用户已授权阶段性推送，不需要每次重问。
 
 ## 不可变约束
 
@@ -133,6 +135,7 @@
 | 76f67a0 | prepare-product接通ARM64：只信审阅记录，完整来源/ABI/ELF/SQLite/backup闸门与28项正反例；x64仍走原admitted_native | test_product*.py 35项OK（原x64 7项未改）；probe 149项OK（6 skip）；真实prepare-product arm64与verify-only均EXIT0；混入x64库/错SHA/缺FD/陈旧头均拒绝；Gradle编出ARM64与x64调试APK（见上方面实测） | 未发布APK/Release；无ARM64设备；当时x64软解模拟器因FGS超时未见bot_ready，不作启动通过或产品失败结论 |
 | 622e830 | 阶段D：ForegroundStartGate 将 startForegroundService 推迟到主 Looper 空闲；onStartCommand 仍先 startForeground；IsolatedBotService 保持 isolatedProcess=true | ForegroundStartGateTest 6 项 + 相关 Runtime/BotRuntime 宿主单测共 78 项 OK；软解模拟器 bot_fgs_requested→bot_fgs_foreground（1.8s），无 FGS 超时/本包 ANR，隔离 UID u0i2 已核验 | 当时 90 秒预算内未见 bot_ready；未发布 APK/Release；无 ARM64 设备 |
 | c8bcdff | 将我们自己的启动预算 90→180 秒，抽成 BotRuntimeStartBudget，并与 descriptorWhenSettled 对齐；隔离与 10s/25s 等待不变 | BotRuntimeStartBudgetTest 3 项 + 相关宿主单测共 81 项 OK；软解模拟器确认预算按 180 秒触发，FGS 仍正常，隔离 UID u0i4 已核验 | 180 秒内仍未见 bot_ready（过载无 KVM 软解模拟器速度上限）；未再盲目加时；未发布 APK/Release；无 ARM64 设备；真实模型调用需用户配置 provider |
+| 15e40eb 上的 12-03 重包（交接文档另提交） | 按 T-Flash 用准备器重编所需 JNI 并打出未入库 x64 调试 APK；源码 HEAD `15e40eb406ee3af90f5004dc21c1301dfb7d8eae`，tracked 干净 | verify-source-run 41826964330、prepare-probe/sqlite/backup、partial/mobile、prepare-product、`flutter build apk --debug --target-platform android-x64 --flavor x64` 均退出 0；APK 290,521,303 字节，SHA256 `d6b5a601ad0c842cc2a45d6bb617599e7e1072756890a578faa7c57773d32b07`；产品 26 项与 APK 一致；`extractNativeLibs=false` | 指定 Windows emulator-5554 不在本机；KVM 当前用户不可用；未观察启动阶段或 bot_ready；未发布 APK/Release；不能补阶段 C |
 
 复现上述准备器测试，从repo根运行：
 
