@@ -3,7 +3,7 @@
 
 2026-11-11，feat/t-plugins。本卡**零源码改动、零提交**，只做一轮产品构建与指定设备启动。先读[HANDOFF](../HANDOFF.md)和[开发命令](../DEVELOPMENT.md)。不再重做候选/ARM64准入、FGS修复或继续延长180秒预算。
 
-**2026-12-03 构建半程已完成，设备半程仍待做。** 源码 `15e40eb406ee3af90f5004dc21c1301dfb7d8eae`，tracked 干净。已按本卡要求用准备器重跑 probe/sqlite/backup 并重建 partial/mobile/`prepare-product --abi x86_64`，打出未入库 x64 调试 APK：290,521,303 字节，SHA256 `d6b5a601ad0c842cc2a45d6bb617599e7e1072756890a578faa7c57773d32b07`，本机 `/workspace/scratch/mbot-startup-trace-20261203/app-x64-debug-15e40eb.apk`。`extractNativeLibs=false`，仅 x86_64，无旧 DSH rootfs，新 JNI/JS 已进包。详细命令与退出码留本机报告，不入库。**不要再为同一 HEAD 重做这次重包。** 指定 Windows `emulator-5554` 当时不在构建环境，KVM 当前用户不可用，未 install、未见固定阶段或 `bot_ready`。下一步只在该指定设备上对上述 APK 做一次 180 秒观察；失败就交回最后阶段，不来回跑 58/23，不加超时。本卡仍不能替代阶段 C。
+**2026-12-03 构建半程已完成，设备半程仍待做。** 源码 `15e40eb406ee3af90f5004dc21c1301dfb7d8eae`，tracked 干净。已按本卡要求用准备器重跑 probe/sqlite/backup 并重建 partial/mobile/`prepare-product --abi x86_64`，打出未入库 x64 调试 APK：290,521,303 字节，SHA256 `d6b5a601ad0c842cc2a45d6bb617599e7e1072756890a578faa7c57773d32b07`，本机 `/workspace/scratch/mbot-startup-trace-20261203/app-x64-debug-15e40eb.apk`。`extractNativeLibs=false`，仅 x86_64，无旧 DSH rootfs，新 JNI/JS 已进包。详细命令与退出码留本机报告，不入库。**不要再为同一 HEAD 重做这次重包。** 用户已授权改用本机 AVD `mbot-api35`（adb `emulator-5554`，API35/x86_64，无 KVM 软解）。`install -r` 成功。一轮观察（13:45:08–13:48:49，Asia/Shanghai）**未见任何固定阶段（含 `bot_fgs_requested`），未见 `bot_ready`**。Main `u0_a209` pid 4722，无隔离 guest，本包无 ANR/FATAL；Activity 后来 STOPPED，截图为黑屏。失败已交回该停点。不要再加超时或反复重开。本卡仍不能替代阶段 C。
 
 ## 为什么必须新包
 
