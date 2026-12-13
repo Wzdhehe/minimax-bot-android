@@ -27,7 +27,12 @@ if (phase) {
   const probe = loadBunnyProbe(require);
   const calls = [], cancelled = [];
   const report = await probe.run({ ...snapshotInputs,
-    first: phase === 'first', providerId: 'fixture', binding: {
+    first: phase === 'first',
+    descriptor: { entryPath: '/runtime/probe.mjs', pinCommit: 'a'.repeat(40), port: 10000, token: '1'.repeat(64),
+      catalog: { defaultProviderId: 'fixture', defaultModelId: 'normal', providers: [
+        { providerId: 'fixture', apiFormat: 'openai-completions', enabled: true, models: ['normal'] },
+      ] } },
+    binding: {
       open(id, body) { calls.push({ id, ...JSON.parse(body) }); return 10 + calls.length; },
       cancel(id) { cancelled.push(id); },
     } });

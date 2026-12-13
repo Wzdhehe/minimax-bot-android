@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Opt-in verification only. No account, product data or remote policy.
 import assert from 'node:assert/strict';
+import { createBunnyPolicyGate, resolveBunnyModel } from '../../runtime/minimax-bot-host/bunny-access.mjs';
 import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
 import { createBunnyTextExecutor } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
 import { probeSchema, probeRoot, probeQueue, probeIngress } from './bunny-probe-parts.mjs';
 
-export async function runBunnyChat({ api, installMobileFilesystem, Database, nativeBinding, binding, providerId, first }) {
+export async function runBunnyChat({ api, installMobileFilesystem, Database, nativeBinding, binding, descriptor, first }) {
   const metadata = nativeBinding.fdVfsMetadata, bunnyMetadata = nativeBinding.bunnyFdVfsMetadata;
   const mirrors = new Map();
   const filesystem = installMobileFilesystem({ metadata, bunnyMetadata, files: {
@@ -19,8 +20,16 @@ export async function runBunnyChat({ api, installMobileFilesystem, Database, nat
   const store = api.openBunnyStoreLazily({ dataDir, nowMs: Date.now });
   const main = new api.DatabaseClient({ dataDir });
   if (first) probeSchema(api, main);
-  const context = { buildEnv: 'prod', internalBuild: false, insideBuild: false };
-  const enabled = () => api.isBunnyEnabledInConfig(api.withEffectiveBunny({ bunny: { enabled: true } }, {}, context));
+  // Test-only account and policy. Never mark a missing production decision enabled.
+  const snapshot = { userId: 'probe', generation: 1, explicit: true, remote: { force_disabled: false } };
+  const enabled = createBunnyPolicyGate(api, () => snapshot);
+  for (const remote of [undefined, {}, { force_disabled: 'false' }, { force_disabled: true },
+      { disabledUserIds: ['probe'] }]) {
+    assert.equal(createBunnyPolicyGate(api, () => ({ ...snapshot, remote }))(), false);
+  }
+  assert.equal(enabled(), true);
+  const model = resolveBunnyModel(descriptor);
+  assert.equal(model.modelId, 'normal');
   const review = { async assertWritable() {} };
   const catalog = new api.ArtifactLibraryService(main.db, store.db, dataDir,
     { rootAgents: ['bunny'], itemReview: { name: review, goal: review } });
@@ -45,7 +54,7 @@ export async function runBunnyChat({ api, installMobileFilesystem, Database, nat
   const ports = probeIngress(api, sessions, messages, { turns, queue, abort: textExecutor.abort });
   const session = createBunnyStoreSession({ store, worklines, coordinator, ...ports, enabled,
     readWorklines: api.readBunnyWorklines, textExecutor,
-    resolveModel: () => ({ providerId, modelId: 'normal', apiFormat: 'openai-completions' }) });
+    resolveModel: () => model });
   try {
     const space = first ? await session.createSpace({ name: 'Probe', goal: 'Verify' }) : (await session.listSpaces())[0];
     assert.equal(space.name, 'Probe');
@@ -70,6 +79,11 @@ export async function runBunnyChat({ api, installMobileFilesystem, Database, nat
     }
     const page = await session.history();
     assert.deepEqual(page.messages.map(m => m.text), ['BUNNY FIRST', 'hello world', 'BUNNY STOP', 'BUNNY NEXT', 'hello world']);
+    snapshot.userId = 'different';
+    assert.equal(enabled(), false);
+    snapshot.userId = 'probe';
+    assert.equal(enabled(), false);
+    await assert.rejects(session.history(), { code: 'bunny_disabled' });
     return { sessionId, phase: first ? 'stream-stop-next' : 'reopen', messages: page.messages.length };
   } finally {
     await textExecutor.close();

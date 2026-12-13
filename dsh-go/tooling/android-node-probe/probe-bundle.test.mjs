@@ -299,7 +299,7 @@ test('the exact packaged Bot Store block survives two host processes using a fak
   const serviceLine = /^const botServiceModuleUrl = (.+);$/m.exec(script);
   assert.ok(storeLine && memoryLine && adapterLine && serviceLine);
   const start = script.indexOf("    probePhase = 'bot_store';");
-  const end = script.indexOf('\n  }\n  // Owner inspects', start);
+  const end = script.indexOf('\n  }\n  if (typeof loadBunnyProbe', start);
   assert.ok(start >= 0 && end > start);
   const block = script.slice(start, end);
   const childScript = `

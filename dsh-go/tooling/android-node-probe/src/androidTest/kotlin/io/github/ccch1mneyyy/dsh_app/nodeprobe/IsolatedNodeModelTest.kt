@@ -198,6 +198,7 @@ class IsolatedNodeModelTest {
             store.save(mapOf("name" to "Node test", "baseUrl" to "https://example.invalid/v1",
                 "apiFormat" to "openai-completions", "models" to listOf("normal", "stalled", "echo"), "key" to secret))
             providerId = ((store.catalog()["providers"] as List<*>).single() as Map<*, *>)["providerId"] as String
+            if (bunny) store.selectDefault(providerId, "normal")
             repeat(2) { attempt ->
                 val cancelled = CountDownLatch(1)
                 val bunnyStopped = CountDownLatch(1)

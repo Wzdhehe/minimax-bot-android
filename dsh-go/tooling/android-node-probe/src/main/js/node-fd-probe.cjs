@@ -173,11 +173,12 @@ async function probeSnapshot({ Database, nativeBinding }) {
     cancelled: await consume(stalled, true),
     echoed: await consume(echo, false),
   };
+  let guestDescriptor;
   if (providerId) {
     probePhase = 'descriptor_transfer';
     const { readRuntimeDescriptorFd } = await import(descriptorModuleUrl);
     const descriptorNumber = Number(descriptorFd);
-    const guestDescriptor = readRuntimeDescriptorFd({ fd: descriptorNumber, expectedOwnerUid: Number(descriptorOwnerUid) });
+    guestDescriptor = readRuntimeDescriptorFd({ fd: descriptorNumber, expectedOwnerUid: Number(descriptorOwnerUid) });
     let descriptorClosed = false;
     try { fs.fstatSync(descriptorNumber); } catch (error) { descriptorClosed = error.code === 'EBADF'; }
     const row = guestDescriptor.catalog?.providers?.find((provider) => provider.providerId === providerId);
@@ -236,7 +237,7 @@ async function probeSnapshot({ Database, nativeBinding }) {
         return pendingNative;
       } });
       // One private byte tells Main Node is running before it sends either FD.
-      writeResult(Number(result), realBot ? 'B' : 'R');
+      fs.writeSync(Number(result), realBot ? 'B' : 'R');
       const request = await Promise.race([received, pump.done.then(() => { throw Object.assign(new Error('bot_transport_unavailable'), { code: 'bot_transport_unavailable' }); }), new Promise((_, reject) => {
         timer = setTimeout(() => reject(Object.assign(new Error('bot_transport_timeout'), { code: 'bot_transport_timeout' })), 45_000);
       })]);
@@ -464,7 +465,7 @@ async function probeSnapshot({ Database, nativeBinding }) {
   }
   if (typeof loadBunnyProbe === 'function') {
     probePhase = 'bunny_chat';
-    report.bunny = await loadBunnyProbe().run({ ...snapshotInputs, providerId,
+    report.bunny = await loadBunnyProbe().run({ ...snapshotInputs, descriptor: guestDescriptor,
       binding: process._linkedBinding('mbot_model_bridge'), first: persistent.initialRows.length === 0 });
   }
   // Owner inspects the bounded result privately. No console/log response dump.
