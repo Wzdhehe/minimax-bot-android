@@ -109,3 +109,17 @@ test('zero-length sidecars and present private files keep their distinct metadat
   assert.equal(existsSync(`${main}-wal`), true);
   assert.equal(chmodSync(`${main}-wal`, 0o600), undefined);
 });
+
+test('precreated empty Bunny FD is not existing data and the main DB remains present', (t) => {
+  const { root, main } = fixture(t);
+  const path = join(root, 'bunny/data/bunny.sqlite');
+  let size = 0;
+  const lease = bindRuntimeSqlite({ dataDir: root, open() {}, metadata: info,
+    bunny: { open() {}, metadata(slot) { return { ...info(slot), size }; } } });
+  assert.equal(existsSync(main), true);
+  assert.equal(existsSync(path), false);
+  size = 4096;
+  assert.equal(existsSync(path), true);
+  lease.finish(true);
+  assert.throws(() => existsSync(path), code('runtime_sqlite_closed'));
+});

@@ -250,8 +250,11 @@ export function installMobileFilesystem({ files, assets = [], code = null, metad
     if (typeof inspect !== 'function') throw fault('runtime_sqlite_metadata_unavailable');
     const value = inspect(slot), directory = slot === 4, mode = directory ? 0o40700 : 0o100600;
     if (!value || typeof value.present !== 'boolean' || value.mode !== mode || !Number.isSafeInteger(value.size) || value.size < 0) throw fault('runtime_sqlite_metadata_unavailable');
-    if (operation === 'exists' || operation === 'existsSync') return value.present;
-    if (!value.present) throw fault('ENOENT');
+    // Main precreates every FD. An untouched Bunny grant must not trigger
+    // the upstream lazy store's hasData() or its read-only integrity path.
+    const present = value.present && !(projection.directory === bunny && slot === 0 && value.size === 0);
+    if (operation === 'exists' || operation === 'existsSync') return present;
+    if (!present) throw fault('ENOENT');
     if (operation === 'stat' || operation === 'lstat') {
       const base = volume.statSync(projection.directory, args[1]);
       const integer = (n) => typeof base.mode === 'bigint' ? BigInt(n) : n;

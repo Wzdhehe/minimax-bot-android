@@ -68,7 +68,7 @@ jobs:
       - name: Test signed product startup, cancellation and finite diagnostics
         run: node --test dsh-go/runtime/minimax-bot-host/product-bootstrap.test.mjs dsh-go/runtime/minimax-bot-host/runtime-startup-progress.test.mjs
       - name: Test the native-only runtime SQLite loader
-        run: node --test dsh-go/runtime/minimax-bot-host/runtime-sqlite-binding.test.mjs dsh-go/runtime/minimax-bot-host/runtime-sqlite-fs.test.mjs dsh-go/runtime/minimax-bot-host/runtime-snapshot-port.test.mjs dsh-go/runtime/minimax-bot-host/runtime-sqlite-snapshot-fs.test.mjs
+        run: node --test dsh-go/runtime/minimax-bot-host/bunny-store-session.test.mjs dsh-go/runtime/minimax-bot-host/runtime-sqlite-binding.test.mjs dsh-go/runtime/minimax-bot-host/runtime-sqlite-fs.test.mjs dsh-go/runtime/minimax-bot-host/runtime-snapshot-port.test.mjs dsh-go/runtime/minimax-bot-host/runtime-sqlite-snapshot-fs.test.mjs
       - name: Test the native SQLite backup kernel with pinned source and real FDs
         run: python3 dsh-go/tooling/android-node-probe/test-sqlite-backup.py
       - name: Test private snapshot stage and production JNI primitives on Linux

@@ -173,8 +173,9 @@ export function runtimeSqliteFilesystem(operation, input, value) {
   }
   const privateMode = slot === 4 ? 0o700 : 0o600;
   if ((info.mode & 0o7777) !== privateMode) throw failure('runtime_sqlite_permissions');
-  if (operation === 'existsSync') return info.present;
-  if (!info.present) throw failure('ENOENT');
+  const present = info.present && !(family === entry.bunny && slot === 0 && info.size === 0);
+  if (operation === 'existsSync') return present;
+  if (!present) throw failure('ENOENT');
   if (operation === 'chmodSync') {
     if (value !== privateMode) throw failure('runtime_sqlite_permissions');
     return undefined;

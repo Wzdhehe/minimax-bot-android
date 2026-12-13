@@ -7,7 +7,7 @@
 
 1. Android 双库授权代码已接好。默认 primary 使用主库四 FD。打包时 prepare-product.py 追加 `--database-layout primary+bunny` 才给隔离进程八 FD，主库在前，每组依次数据库、-wal、-shm、-journal。两个库分别取独占租约。独立备份 worker 的八 FD 是主库源与备份目标，必须保持 RuntimeSnapshotOwner 仅调用 duplicateForTransfer()，双库启动使用 duplicateForStartup()。
 2. 重编 SQLite addon 和备份库，重打 JS、产品 JNI 与产品包。先跑 RuntimeDatabaseFilesTest 新增的双租约与非法权限/硬链接用例。再验证双库 START、停止重开及旧数据留存。未升钉时只可验证传递，服务不会写 Bunny 表。guest 文件映射为 state.db 与 bunny.db，各自 metadata 使用 0..4，4 表示虚拟目录。Bunny 逻辑路径为数据根下 bunny/data/bunny.sqlite。
-3. 独立评估官方源码与现有 fork 差异，宿主已跑过官方迁移 1..20 及跨进程重开（见 [开发命令](../DEVELOPMENT.md)），接下来验证完整 Bunny store 打开、启用策略及服务可用性。确认文件改名恢复、备份和损坏处置有可信 owner 方案，禁止静默转空库或把普通 runtime ready 当成 Bunny ready。未验证前不切换正式 UI，不删除 mbot 数据，不自动合并旧会话。
+3. 独立评估官方源码与现有 fork 差异，宿主已跑过官方迁移 1..20 及跨进程重开（见 [开发命令](../DEVELOPMENT.md)），现在进一步通过官方 lazy store、策略函数与 Space 查询宿主测试。下一步对接官方 artifactCatalog.library 的 Space 写入和主会话入口，验证选中 Space 后的真实消息路由。生产策略缺失时使用官方 getBunnyMissingPolicy，禁止用空对象替代缺失响应；不能从数据库存在、普通 runtime ready 或本地开关推断账号授权。确认文件改名恢复、备份和损坏处置有可信 owner 方案，禁止静默转空库或把普通 runtime ready 当成 Bunny ready。未验证前不切换正式 UI，不删除 mbot 数据，不自动合并旧会话。
 
 
 更新：2026-12-03。这是当前接手顺序，旧专题卡的“下一步”不覆盖本文件。历史详见[整理前版本](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/handoff/NEXT-AGENT.md)。用户要求详细交接，不应再让用户重新讲一遍架构。ARM64已完成候选、消费与调试包，设备仍缺；命令与精确边界见[ARM64执行手册](ARM64-RUNBOOK.md)。

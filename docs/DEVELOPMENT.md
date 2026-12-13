@@ -10,15 +10,21 @@
 ```bash
 probe=dsh-go/tooling/android-node-probe
 python3 "$probe/prepare-probe.py" --bundle-only
+npm ci --ignore-scripts --prefix dsh-go/tooling/mobile-runtime-bundle
 source_dir=$(mktemp -d)
 ref=787f87af8420e55fb7f3c51e254db696e6eb3ab2
-for file in migrate.ts bunny-store-migrations.ts; do
-  curl -fsSL "https://raw.githubusercontent.com/MiniMax-AI/minimax-code/$ref/packages/local-runtime-v2/src/infra/db/$file" -o "$source_dir/$file" || exit 1
+db=packages/local-runtime-v2/src/infra/db
+for file in "$db"/{migrate,bunny-store-migrations,bunny-store-open,bunny-store,client,schema/bunny-store}.ts \
+    packages/config/src/bunny-config.ts packages/local-runtime-v2/src/service/bunny/orchestration/workline.service.ts; do
+  mkdir -p "$source_dir/$(dirname "$file")"
+  curl -fsSL "https://raw.githubusercontent.com/MiniMax-AI/minimax-code/$ref/$file" -o "$source_dir/$file" || exit 1
 done
-python3 "$probe/test-fd-vfs.py" --node-probe --bunny-db "$source_dir"
+python3 "$probe/test-fd-vfs.py" --node-probe --bunny-source "$source_dir"
 ```
 
-可加 `--archive /path/to/better-sqlite3.tgz` 复用已有归档。脚本对两份官方文件逐个匹配固定 SHA256 后才剥除类型并执行，不从旁边加载 JS。若不传 `--bunny-db`，只执行原有双库和快照验证，不证明官方迁移通过。这里运行官方 runMigrations 和 Bunny 迁移列表，未执行完整的 openBunnyStore、调度器、恢复或模型逻辑。
+可加 `--archive /path/to/better-sqlite3.tgz` 复用已有归档。也可直接指向上述官方提交的 LF checkout。完整验证核对八份输入的 SHA256，再在临时目录编译。只跑迁移时用 `--bunny-db "$source_dir/$db"` 替代 `--bunny-source`。两者都省略时仅跑原双库与快照测试。
+
+`test-bunny-store.mjs` 使用官方 lazy store、DatabaseClient、迁移、schema、设置、策略解析与 readBunnyWorklines，配合锁定的 Drizzle、实际 SQLite FD addon 和移动文件系统。在独立子进程依次验证新建、重开、损坏拒绝。Space 由测试通过 Drizzle 插入，未接官方写入服务。路径常量、日志、指标和显式策略输入为夹具，未连账号服务，未启用完整 coordinator。禁用或缺失策略不准开启数据库。现有文件系统拒绝直接改名，SQLite 禁止内存路径。损坏测试只覆盖非空坏字节，不代表已能恢复数据。
 
 ## 环境与版本
 

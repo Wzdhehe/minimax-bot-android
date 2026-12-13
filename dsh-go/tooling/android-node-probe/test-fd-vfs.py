@@ -14,7 +14,11 @@ import urllib.request
 ROOT = Path(__file__).resolve().parent
 
 
-def run(archive=None, ndk=None, node_probe=False, runtime_bundle=None, bunny_db=None):
+def run(archive=None, ndk=None, node_probe=False, runtime_bundle=None, bunny_db=None, bunny_source=None):
+    if bunny_source is not None:
+        if bunny_db is not None:
+            raise ValueError('Choose --bunny-source or --bunny-db')
+        bunny_db = bunny_source / 'packages/local-runtime-v2/src/infra/db'
     if bunny_db is not None and not node_probe:
         raise ValueError('--bunny-db requires --node-probe')
     if runtime_bundle is not None and not node_probe:
@@ -63,6 +67,9 @@ def run(archive=None, ndk=None, node_probe=False, runtime_bundle=None, bunny_db=
             bunny_args = [str(bunny_db.resolve())] if bunny_db is not None else []
             subprocess.run(['node', str(ROOT / 'test-bunny-fd-node.mjs'), str(library),
                             str(ROOT / 'build/sqlite-probe/wrapper.cjs'), *bunny_args], check=True)
+            if bunny_source is not None:
+                subprocess.run(['node', str(ROOT / 'test-bunny-store.mjs'), str(library),
+                                str(ROOT / 'build/sqlite-probe/wrapper.cjs'), str(bunny_source.resolve())], check=True)
             subprocess.run(['node', str(ROOT / 'test-snapshot-fd-node.cjs'), str(library),
                             str(ROOT / 'build/sqlite-probe/wrapper.cjs')], check=True)
             if runtime_bundle is not None:
@@ -113,5 +120,6 @@ if __name__ == '__main__':
     parser.add_argument('--node-probe', action='store_true', help='Also run the exact SQLite JS block with a host addon; prepare the Node headers/SQLite wrapper first')
     parser.add_argument('--runtime-bundle', type=Path, help='Verify the real runtime refuses startup without admitted filesystem metadata using the host FD addon; first prepare the pinned bundle/dependencies with runtime-host-probe/prepare.mjs')
     parser.add_argument('--bunny-db', type=Path, help='Also run pinned official Bunny migrations from a local infra/db directory')
+    parser.add_argument('--bunny-source', type=Path, help='Run reviewed official migrations, store and Space query from a MiniMax Code source root')
     args = parser.parse_args()
-    run(args.archive, args.ndk, args.node_probe, args.runtime_bundle, args.bunny_db)
+    run(args.archive, args.ndk, args.node_probe, args.runtime_bundle, args.bunny_db, args.bunny_source)
