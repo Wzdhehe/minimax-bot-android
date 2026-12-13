@@ -7,7 +7,7 @@
 
 1. Android 双库授权代码已接好。默认 primary 使用主库四 FD。打包时 prepare-product.py 追加 `--database-layout primary+bunny` 才给隔离进程八 FD，主库在前，每组依次数据库、-wal、-shm、-journal。两个库分别取独占租约。独立备份 worker 的八 FD 是主库源与备份目标，必须保持 RuntimeSnapshotOwner 仅调用 duplicateForTransfer()，双库启动使用 duplicateForStartup()。
 2. 重编 SQLite addon 和备份库，重打 JS、产品 JNI 与产品包。先跑 RuntimeDatabaseFilesTest 新增的双租约与非法权限/硬链接用例。再验证双库 START、停止重开及旧数据留存。未升钉时只可验证传递，服务不会写 Bunny 表。guest 文件映射为 state.db 与 bunny.db，各自 metadata 使用 0..4，4 表示虚拟目录。Bunny 逻辑路径为数据根下 bunny/data/bunny.sqlite。
-3. 独立评估官方源码与现有 fork 差异，宿主已跑过官方迁移 1..20 及跨进程重开（见 [开发命令](../DEVELOPMENT.md)），官方 Space 读写、镜像和主会话视图已通过宿主测试。下一步从 test-bunny-store.mjs 的 root-fixture 和 ingress.submit 两处替身入手。先接官方主会话创建和重开，验证重启后复用主会话。再接真实 ConversationIngress 和 native 模型 broker，检查选中 Space 后的消息、排队期间切换 Space、停止与下一轮。不得把模拟回执计为真实回复。
+3. 独立评估官方源码与现有 fork 差异，宿主已跑过官方迁移 1..20 及跨进程重开（见 [开发命令](../DEVELOPMENT.md)），官方 Space 读写、镜像和主会话视图已通过宿主测试。主会话已由官方服务创建并跨进程复用，保留错误指针测试。下一步替换 test-bunny-store.mjs 的 ingress.submit，接真实 ConversationIngress 和 native 模型 broker，检查选中 Space 后的消息、排队期间切换 Space、停止与下一轮。不得把模拟回执计为真实回复。
 4. 生产策略缺失时使用官方 getBunnyMissingPolicy，禁止用空对象替代缺失响应；不能从数据库存在、普通 runtime ready 或本地开关推断账号授权。确认文件改名恢复、备份和损坏处置有可信 owner 方案，禁止静默转空库或把普通 runtime ready 当成 Bunny ready。未验证前不切换正式 UI，不删除 mbot 数据，不自动合并旧会话。
 
 

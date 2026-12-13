@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBunnyStoreSession } from './bunny-store-session.mjs';
+import { createBunnyRootAccess, createBunnyStoreSession } from './bunny-store-session.mjs';
 
 function fixture(overrides = {}) {
   const calls = { opens: 0, reads: 0, closes: 0 };
@@ -178,4 +178,49 @@ test('mismatched and retired completions are unknown, never exposed as completed
     done.resolve({ status: 'completed', turnId: closed ? 't' : 'other' });
     await assert.rejects(result.completion, refused('bunny_main_outcome_unknown'));
   }
+});
+
+test('root access includes hidden conversations and projects only the owner ID', async () => {
+  const row = { sessionId: 'one', agentName: 'bunny', runtime: 'pi-agent', archived: false,
+    sessionType: 'root', sessionKind: 'conversation', parentSessionId: null, visibility: 'hidden',
+    workspaceDir: '/private' };
+  const roots = createBunnyRootAccess({
+    sessions: { list(query) {
+      assert.deepEqual(query, { agentName: 'bunny', runtime: 'pi-agent', sessionType: 'root',
+        includeSessionKinds: ['conversation'], archived: false, includeHidden: true });
+      return [row];
+    } },
+    application: { getRootSessionByAgent(name) { assert.equal(name, 'bunny'); return row; } },
+  });
+  assert.equal(await roots.hasRoot('bunny'), true);
+  assert.deepEqual(await roots.getRootSessionByAgent('bunny'), { sessionId: 'one' });
+  assert.equal(roots.adoptRoot, undefined);
+  assert.equal(roots.replaceRoot, undefined);
+});
+
+test('a stale pointer cannot redirect Bunny into another agent, runtime or internal tree', async () => {
+  let row;
+  const roots = createBunnyRootAccess({
+    sessions: { list: () => [row] },
+    application: { getRootSessionByAgent: () => row },
+  });
+  for (const patch of [{ agentName: 'other' }, { sessionType: 'branch' }, { archived: true },
+    { sessionKind: 'cron' }, { sessionKind: 'task' }, { sessionKind: 'channel' },
+    { runtime: 'other' }, { parentSessionId: 'other' }, { sessionId: ' ' }]) {
+    row = { sessionId: 'root', agentName: 'bunny', runtime: 'pi-agent', archived: false,
+      sessionType: 'root', sessionKind: 'conversation', parentSessionId: null, ...patch };
+    assert.equal(await roots.hasRoot('bunny'), false);
+    await assert.rejects(roots.getRootSessionByAgent('bunny'), refused('bunny_main_unavailable'));
+  }
+});
+
+test('foreign agent requests never reach the root owner', async () => {
+  let calls = 0;
+  const roots = createBunnyRootAccess({
+    sessions: { list() { calls++; return []; } },
+    application: { getRootSessionByAgent() { calls++; } },
+  });
+  await assert.rejects(roots.hasRoot('other'), refused('bunny_main_unavailable'));
+  await assert.rejects(roots.getRootSessionByAgent('other'), refused('bunny_main_unavailable'));
+  assert.equal(calls, 0);
 });

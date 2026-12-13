@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
+import { createBunnyStoreSession, createBunnyRootAccess } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -26,6 +26,44 @@ const inputs = {
 };
 
 const libraryInputs = {
+  'infra/db/schema/turn.ts': '23841d589c4d3f2da8d626a58de8ae7dd5a23a5cee547c47e3fec78644c83457',
+  'service/session-system/sessions/repo/drizzle/interaction-mode.ts': 'bed7ee43cf84753bfb3b0593178a3e319f660ffdcbe3116fe7725b7b06784ee6',
+  'application/session/root-application.ts': 'b63d754982953f3de854529bdb553859601c92b0a903bfe2028d9fe925dffd3e',
+  'infra/db/schema/projects.ts': 'd8d1aab9b22f8a55e0ee7292640614bc5e7d5bea8d8d4dd95886b1fc9560a349',
+  'service/agent/errors.ts': 'b472995dfd80d6fa46ebe8ceee2de1fffeed284d2be57a02b2d5e511e2ea344e',
+  'service/session-system/projects/repo/activity.ts': '43fc97576dde6cd36491e4551de5251909851ab444a3459125b990777e85c302',
+  'service/session-system/projects/sidebar/predicate.ts': '33015689900faf767d429e60571347424ffb7e1dd853ee297b8006e6cabd4490',
+  'service/session-system/sessions/agent-name.ts': 'a25ffeff2646990c4c238a82be3f493c09fc3f9cb00f994158392aad385bdf0d',
+  'service/session-system/sessions/errors.ts': '195d7f2e99f373197ac17e29cc4fe56f8f35b4bca26bb7f6e3c52ee9d7044f64',
+  'service/session-system/sessions/lifecycle/backfill-diagnostics.ts': '28ccb8a08d073f386af93ceb1a8f062b110bdc8ad55a6ab507687ea726fbe263',
+  'service/session-system/sessions/lifecycle/record-service-fields.ts': '12a0271e1414960b3c580d35068889c6a5ea9855bc3c74285bce7b1c5e77d4e9',
+  'service/session-system/sessions/lifecycle/record-service.ts': 'c3d95d24f084dcdd59f81ca8851065320ea0bc66a83d7beecedb4014252c9dd8',
+  'service/session-system/sessions/memory-policy.ts': '86d95f070cc1032c61e85b763e2465b86d1268da05cae2be826ec70bbb4e3979',
+  'service/session-system/sessions/repo/agent-binding.ts': '636226eae6c75d5badf439b1d6fc143f220f0b7eeaa51abe9fa88fd7f9f713a3',
+  'service/session-system/sessions/repo/agent-name-predicate.ts': 'eb7454254d75781e9d716c617c4fe4ff19f3596ebbb6df93a4155a3111b94fb7',
+  'service/session-system/sessions/repo/agent-state.ts': 'c359a2ba38e574753c3478346156fd17d115499bac4096d056d2c0e5b8214648',
+  'service/session-system/sessions/repo/contract.ts': 'bb13cb4de9a871d84157cf64db8ffbe5ee65691e22a0726e1f92db182c40ff2a',
+  'service/session-system/sessions/repo/drizzle.ts': 'd53aac9b21acc83447e33614af30365a92fb2e02523101a78be901b1a4330e90',
+  'service/session-system/sessions/repo/drizzle/codec.ts': '5f2c4bf8d52e4a4891d2e87ab0e0c37ad8e0b9dba90941df4d44cd676975ac1c',
+  'service/session-system/sessions/repo/drizzle/list-predicates.ts': '32020ad967ea35c35f81165000b465d3b3e63c657c823de9f854e02e6dba07a3',
+  'service/session-system/sessions/repo/drizzle/model-update.ts': '183173a63eced81d27cfda9ea9df05a852e377a3120dd5b7e0aa71a3dbed76f1',
+  'service/session-system/sessions/repo/drizzle/normalization.ts': 'a6a8df24957b3d64c04db95c5fe7bd171e58637a68d5ca22fd5c6ce01c42a27b',
+  'service/session-system/sessions/repo/drizzle/project-relist.ts': 'ced1b3cb17caf2f86d3af26bf3c5b8f818db46dbc08bf1e5b3bbdbd378fe1656',
+  'service/session-system/sessions/repo/drizzle/record-create.ts': 'b44d813b818ca7844905745802124881796620d4140669e9ed697a4bea8c6bef',
+  'service/session-system/sessions/repo/drizzle/workspace-rebind.ts': 'b8e5e1061e6553c07e25865b04609d9909175a0a4acc5524b893af27bbc50e1d',
+  'service/session-system/sessions/repo/filters.ts': 'e476d7805c3a36fb97fc8eab60450fb94046d243a5f4a60a7a8ed20dde7a24f1',
+  'service/session-system/sessions/repo/pagination.ts': '2df28c0773b25179a571d152fc8cc319ef10a764a5989a3a6ba59ef39aff7bff',
+  'service/session-system/sessions/repo/search.ts': '8ef7970e191e7166471457cc5ac8aa1df18ef6789f6e17b6fef9372f83c2a497',
+  'service/session-system/sessions/root/archived-root-title.ts': 'f09d398612799a834f1ca644120dff95ab6d69bef5be11246681a378268bdcbe',
+  'service/session-system/sessions/root/root-invariant-service.ts': '17b5488884eba3d982aadc96c7f5a5ce336c17d5689b86c86f4559022c2a7430',
+  'service/session-system/sessions/support/tool-call-mode.ts': '19812efc41b7f85d5e42fc5c5e3b3141e47f74fde670cfcdd5c0804ca04067db',
+  'service/session-system/shared/internal-default-roots.ts': 'a5293236b33ae537ea968bdeaf4b57b19d761f00421f5f4629d12127b22258f6',
+  'service/session-system/shared/path-normalization.ts': '00fc2da4c6b8ced32f3c2b1dcec69382a614036169f69d5b8e09000278921594',
+  'service/session-system/shared/project-list-position.ts': '80d774802cac139527e194ccc4c432a52754360b0b9a9dc3f8ffc5ee4156090e',
+  'service/session-system/shared/project-removal.ts': '63d0b86dc1d705ee2fc111ed56a8156f413ca4190f9507c9ad89509e6ba445ab',
+  'service/session-system/shared/project-workspace.ts': 'da1c246f50ab0d5661ff726c5ef25a5712065882bc39d099129df6e0a7589a68',
+  'service/session-system/shared/workspace.ts': '635fd27f9bbd8289d136fdf727126b759278a697f509293e47756195ad1f7c07',
+  'service/session-system/shared/worktree-path.ts': '21dd53b50ce57407ae7fe8a61c04a1736b70d71e71fde41a2c5ed6523fcc7d32',
   'service/bunny/contracts.ts': '2e9c78686e8f8ce79f8fb18a0e3590f96d65fac46a975b8af39ebe15d61982a9',
   'service/bunny/orchestration/bunny.service.ts': 'e978f83a199e6775d5656b720ef71d7175e3e0b0af769feb53a18b48c9eada43',
   'service/bunny/memory/disk-layout.ts': '7111c56758b99ac2e7c64747f4438ed98a4d5a6b630d755a7dfb8cf430aaa098',
@@ -47,6 +85,13 @@ const libraryInputs = {
   'service/session-system/files/repo/artifact-catalog.ts': '2560117714e8a763a21ebff16341416b1f101228e7b1382e300eba556873d7da',
 };
 
+function inputPath(name) {
+  if (name === 'bunny-config.ts') return 'packages/config/src/' + name;
+  const base = 'packages/local-runtime-v2/src/';
+  if (name === 'workline.service.ts') return base + 'service/bunny/orchestration/' + name;
+  return base + (Object.hasOwn(inputs, name) ? 'infra/db/' : '') + name;
+}
+
 async function build(dir) {
   const esbuild = await import('../model-sdk-probe/node_modules/esbuild/lib/main.js');
   assert.equal(esbuild.version, '0.28.2');
@@ -54,17 +99,8 @@ async function build(dir) {
   assert.equal(JSON.parse(fs.readFileSync(join(deps, 'drizzle-orm/package.json'))).version, '0.45.2');
   // Only verified files enter the scratch source tree. Stub unrelated app
   // logging and metrics; policy must receive an explicit resolution context.
-  for (const [name, sha] of Object.entries(inputs)) {
-    const base = join(source, 'packages/local-runtime-v2/src');
-    const input = name === 'bunny-config.ts' ? join(source, 'packages/config/src', name)
-      : name === 'workline.service.ts' ? join(base, 'service/bunny/orchestration', name)
-      : join(base, 'infra/db', name);
-    const bytes = fs.readFileSync(input);
-    assert.equal(createHash('sha256').update(bytes).digest('hex'), sha, 'unreviewed input: ' + name);
-    fs.writeFileSync(join(dir, name), bytes, { flag: 'wx' });
-  }
-  for (const [name, sha] of Object.entries(libraryInputs)) {
-    const bytes = fs.readFileSync(join(source, 'packages/local-runtime-v2/src', name));
+  for (const [name, sha] of Object.entries({ ...inputs, ...libraryInputs })) {
+    const bytes = fs.readFileSync(join(source, inputPath(name)));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), sha, 'unreviewed input: ' + name);
     fs.mkdirSync(dirname(join(dir, name)), { recursive: true });
     fs.writeFileSync(join(dir, name), bytes, { flag: 'wx' });
@@ -90,6 +126,15 @@ async function build(dir) {
         .map(name => name + '=' + refused).join(',')],
     ['../reset/bunny-backups.js', "export const BUNNY_DATABASE_BACKUP_NAME='unused',BUNNY_HOME_BACKUP_NAME='unused'," +
       ['createBackupDir','listBackups','readBackup','writeBackupFiles'].map(name => name + '=' + refused).join(',')],
+    ['@mavis/conversation-contract', "export const hasConversationTaskModelSelection=" + refused +
+      ", TRUSTED_LEGACY_IM_ROOT_PURPOSE_MARKER='[mavis:trusted-legacy-im-root]'"],
+    ['@mavis/config/data-dir', "export const NEW_DATA_DIR_BASENAME='.minimax',LEGACY_DATA_DIR_BASENAME='.mavis'"],
+    ['../../../../agent-shell/index.js', 'export const parseResolvedAgentShell=' + refused + ',parseAgentShellPreference=' + refused],
+    ['../../messages/repo/search-match.js', 'export const latestMessageMatch=' + refused +
+      ',messageSnippet=' + refused + ',sessionHasMessageMatch=' + refused],
+    ['application/errors', 'export class AppError extends Error {}'],
+    ['../events.js', 'export const publishBestEffort=' + refused],
+    ['./wire.js', 'export const toSessionInfoView=' + refused],
     ['better-sqlite3', "export default class {constructor(){throw Error('ungranted_sqlite')}}"],
   ]);
   await esbuild.build({ ...settings, outfile: join(dir, 'store.mjs'),
@@ -98,7 +143,12 @@ async function build(dir) {
       'export {ArtifactLibraryService} from "./service/session-system/files/library/service.ts"',
       'export {initializeBunny} from "./service/bunny/initialize.ts"',
       'export {DatabaseClient} from "./client.ts"',
-      'export {sessions,sessionSideChats} from "./infra/db/schema/sessions.ts"',
+      'export {SessionRootApplication} from "./application/session/root-application.ts"',
+      'export {RootSessionInvariantService} from "./service/session-system/sessions/root/root-invariant-service.ts"',
+      'export {SessionRecordService} from "./service/session-system/sessions/lifecycle/record-service.ts"',
+      'export {createSessionRepository} from "./service/session-system/sessions/repo/drizzle.ts"',
+      'export {projects} from "./infra/db/schema/projects.ts"',
+      'export {sessions,sessionSideChats,sessionAgentState,sessionFtsKeys} from "./infra/db/schema/sessions.ts"',
       'export {messageRows,sessionAssets,sessionAssetIndexState} from "./infra/db/schema/messages.ts"',
       'export {getTableConfig} from "drizzle-orm/sqlite-core"',
       'export {BunnyWorklineService,readBunnyWorklines} from "./workline.service.ts"',
@@ -112,6 +162,13 @@ async function build(dir) {
         }
         if (path.endsWith('/infra/db/bunny-store.js')) return { path: join(dir, 'bunny-store.ts') };
         if (path.endsWith('/infra/db/schema/bunny-store.js')) return { path: join(dir, 'schema/bunny-store.ts') };
+        if (importer === join(dir, 'application/session/root-application.ts')) {
+          if (path === '../errors.js') return { path: 'application/errors', namespace: 'fixture' };
+          if (path === '../../service/session-system/index.js') {
+            return { path: join(dir, 'service/session-system/sessions/root/root-invariant-service.ts') };
+          }
+          if (path === '../../service/agent/index.js') return { path: join(dir, 'service/agent/errors.ts') };
+        }
         if (fixtures.has(path)) return { path, namespace: 'fixture' };
         if (path === 'node:module' && importer === join(dir, 'client.ts')) {
           return { path: join(host, 'runtime-sqlite-module.mjs') };
@@ -158,10 +215,13 @@ async function execute(dir) {
   // No main migrations, model call, HTTP service or real account here.
   const main = new api.DatabaseClient({ dataDir });
   if (mode === 'first') {
-    for (const table of [api.sessions, api.sessionSideChats, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
+    for (const table of [api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
       const { name, columns } = api.getTableConfig(table);
-      main.rawDb.exec('CREATE TABLE "' + name + '" (' + columns.map(c => '"' + c.name + '" ' + c.getSQLType()).join(',') + ')');
+      main.rawDb.exec('CREATE TABLE "' + name + '" (' + columns.map(c => '"' + c.name + '" ' + c.getSQLType() + (c.primary ? ' PRIMARY KEY' : '')).join(',') + ')');
     }
+    main.rawDb.exec(`CREATE VIRTUAL TABLE local_runtime_sessions_fts USING fts5(
+      session_id UNINDEXED, session_id_terms, agent_name_terms, title_terms, workspace_dir_terms,
+      purpose_terms, status_terms, session_type_terms)`);
     for (const visibility of ['visible', 'hidden']) {
       main.db.insert(api.sessions).values({ sessionId: visibility, recordJson: '{}', updatedAtMs: 42,
         columnarVersion: 3, sessionKind: 'conversation', visibility, sessionType: 'root', agentName: 'fixture' }).run();
@@ -172,13 +232,32 @@ async function execute(dir) {
   const catalog = new api.ArtifactLibraryService(main.db, store.db, dataDir,
     { rootAgents: ['bunny'], itemReview: { name: review, goal: review } });
   const worklines = new api.BunnyWorklineService(catalog, row => events.push(row));
-  // The builtin registry and root owner are fixtures. Bunny's ensure,
-  // preferences, serialization and transient view state are upstream code.
-  const coordinator = api.initializeBunny({ dataDir, bunnyDb: store.db,
-    agents: { async requireBuiltin(name) { assert.equal(name, 'bunny'); } },
-    roots: { async hasRoot() { return true; },
-      async getRootSessionByAgent(name) { assert.equal(name, 'bunny'); return { sessionId: 'root-fixture' }; } },
+  // Discard the simulated Agent pointer on restart. Only the primary FD
+  // database can supply the previously created Session to the invariant.
+  const sessions = api.createSessionRepository({ db: main.db });
+  const created = [];
+  let pointer;
+  if (mode === 'first') {
+    await sessions.create({ sessionId: 'other-root', agentName: 'other', workspaceDir: dataDir,
+      runtime: 'pi-agent', sessionType: 'root', sessionKind: 'conversation', visibility: 'hidden' });
+    pointer = 'other-root';
+  }
+  const agents = {
+    async getDefaults(name) { assert.equal(name, 'bunny'); return {}; },
+    async get(name) { return { agentName: name, rootSessionId: pointer }; },
+    async setRootSession(name, id) { assert.equal(name, 'bunny'); pointer = id; return true; },
+    async requireBuiltin(name) { assert.equal(name, 'bunny'); },
+  };
+  const creation = new api.SessionRecordService({
+    agents, sessions, sessionDefaultWorkspaceDir: id => join(dataDir, 'workspace', id),
+    metadata: { create: input => sessions.create({ ...input, runtime: 'pi-agent' }) },
+    agentSurfaces: { hidesRootSessions: () => true },
+    facts: { handle: fact => created.push(fact) },
   });
+  const invariant = new api.RootSessionInvariantService({ agents, sessions, creation });
+  const application = new api.SessionRootApplication({ invariant });
+  const roots = createBunnyRootAccess({ sessions, application });
+  const coordinator = api.initializeBunny({ dataDir, bunnyDb: store.db, agents, roots });
   const sent = [];
   const ingress = { async submit(input) {
     sent.push({ input, view: coordinator.viewState() });
@@ -198,7 +277,24 @@ async function execute(dir) {
       assert.equal(calls, 0);
       return;
     }
-    assert.deepEqual(await session.enterMain(), { sessionId: 'root-fixture', spaceId: null });
+    assert.equal(await roots.hasRoot('bunny'), mode !== 'first');
+    const entries = await Promise.all(Array.from({ length: 4 }, () => session.enterMain()));
+    const rootId = entries[0].sessionId;
+    assert.match(rootId, /^mvs_[a-f0-9]{32}$/);
+    for (const entry of entries) assert.deepEqual(entry, { sessionId: rootId, spaceId: null });
+    assert.equal(pointer, rootId);
+    assert.equal(created.length, mode === 'first' ? 1 : 0);
+    assert.equal(await roots.hasRoot('bunny'), true);
+    const root = await sessions.get(rootId);
+    assert.equal(root.title, 'Main');
+    assert.equal(root.visibility, 'hidden');
+    assert.equal(root.origin, 'root-repair');
+    assert.equal((await sessions.get('other-root')).agentName, 'other');
+    pointer = 'other-root';
+    assert.equal((await session.enterMain()).sessionId, rootId);
+    assert.equal(pointer, rootId);
+    assert.deepEqual((await sessions.list({ agentName: 'bunny', includeHidden: true })).map(s => s.sessionId), [rootId]);
+    assert.equal(main.rawDb.prepare('SELECT count(*) n FROM local_runtime_sessions_fts WHERE session_id=?').get(rootId).n, 1);
     assert.equal(await coordinator.initializedAtMs(), 100);
     assert.ok(fs.statSync(join(dataDir, 'bunny/memory')).isDirectory());
     const initial = await session.listSpaces();
@@ -231,7 +327,7 @@ async function execute(dir) {
     const [space] = rows;
     assert.equal(space.name, '移动端');
     assert.equal(space.goal, '发布测试');
-    assert.deepEqual(await session.enterMain(space.id), { sessionId: 'root-fixture', spaceId: space.id });
+    assert.deepEqual(await session.enterMain(space.id), { sessionId: rootId, spaceId: space.id });
     assert.equal(coordinator.viewState().spaceId, space.id);
     await assert.rejects(session.enterMain('unknown'), { code: 'bunny_space_missing' });
     assert.equal(coordinator.viewState().spaceId, space.id);
@@ -239,11 +335,11 @@ async function execute(dir) {
     assert.deepEqual(await receipt.completion, { status: 'completed', turnId: 'fixture' });
     assert.equal(sent.length, 1);
     assert.equal(sent[0].view.spaceId, space.id);
-    assert.deepEqual(sent[0].input, { source: 'api', sessionId: 'root-fixture', message: { content: '测试' },
+    assert.deepEqual(sent[0].input, { source: 'api', sessionId: rootId, message: { content: '测试' },
       allowQueue: true, clientRequestId: 'fixture-request' });
     await session.enterMain(null);
     assert.equal(coordinator.viewState().spaceId, undefined);
-    assert.equal(session.sessionSpace('root-fixture'), undefined);
+    assert.equal(session.sessionSpace(rootId), undefined);
     assert.equal(session.sessionSpace('visible'), space.id);
     assert.equal(session.sessionSpace('hidden'), undefined);
     assert.equal(session.sessionSpace('missing'), undefined);
@@ -255,6 +351,7 @@ async function execute(dir) {
     assert.ok(fs.readFileSync(join(directory, 'context.md'), 'utf8').includes(space.goal));
     assert.deepEqual(api.readPendingBunnyFirstUses(store.db), ['dispatch', 'report']);
     assert.equal(main.rawDb.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='local_runtime_task_spaces'").get().n, 0);
+    process.stdout.write(rootId);
     policy = { forceDisabled: true };
     await assert.rejects(session.listSpaces(), { code: 'bunny_disabled' });
     await assert.rejects(store.backup('/tmp/denied.sqlite'), { code: 'runtime_sqlite_backup_unavailable' });
@@ -267,7 +364,9 @@ async function execute(dir) {
   }
 }
 
-if (mode) {
+if (library === '--list-inputs') {
+  for (const name of Object.keys({ ...inputs, ...libraryInputs })) console.log(inputPath(name));
+} else if (mode) {
   await execute(source);
 } else {
   const dir = fs.mkdtempSync(join(tmpdir(), 'bunny-open-'));
@@ -276,6 +375,7 @@ if (mode) {
     fs.mkdirSync(join(dir, 'schema'));
     await build(dir);
     for (let i = 0; i < 8; i++) fds.push(fs.openSync(join(dir, String(i)), 'wx+', 0o600));
+    let originalRoot;
     for (const step of ['first', 'reopen', 'corrupt']) {
       const bad = Buffer.from('not a database');
       const before = step === 'corrupt' && fs.readFileSync(join(dir, '0'));
@@ -283,16 +383,20 @@ if (mode) {
         fs.ftruncateSync(fds[4], 0);
         fs.writeSync(fds[4], bad, 0, bad.length, 0);
       }
-      execFileSync(process.execPath, [script, library, wrapper, dir, step], {
-        stdio: ['ignore', 'inherit', 'inherit', ...fds], timeout: 15000, env: {},
+      const result = execFileSync(process.execPath, [script, library, wrapper, dir, step], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit', ...fds], timeout: 15000, env: {},
       });
+      if (step === 'first') {
+        assert.match(result, /^mvs_[a-f0-9]{32}$/);
+        originalRoot = result;
+      } else assert.equal(result, step === 'reopen' ? originalRoot : '');
       assert.ok(fs.fstatSync(fds[0]).size > 0);
       if (step === 'corrupt') {
         assert.deepEqual(fs.readFileSync(join(dir, '4')), bad);
         assert.deepEqual(fs.readFileSync(join(dir, '0')), before);
       }
     }
-    console.log('PASS: official Bunny store lazy open, policy fixtures, Space create/update/link, durable mirrors, restart, corruption refusal; Linux host only');
+    console.log('PASS: official Bunny store lazy open, official root creation and pointer repair, Space create/update/link, durable mirrors, restart, corruption refusal; Linux host only');
   } finally {
     for (const fd of fds) fs.closeSync(fd);
     fs.rmSync(dir, { recursive: true, force: true });

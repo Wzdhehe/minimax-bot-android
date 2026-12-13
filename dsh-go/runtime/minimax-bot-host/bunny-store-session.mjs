@@ -172,3 +172,31 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
     },
   });
 }
+
+// Mobile admits only Bunny's own primary conversation. Reset/adoption need
+// separate backup and replacement authorities and are intentionally absent.
+export function createBunnyRootAccess({ sessions, application }) {
+  const agentName = 'bunny';
+  if (typeof sessions?.list !== 'function' ||
+      typeof application?.getRootSessionByAgent !== 'function') throw failure('bunny_main_unavailable');
+  const valid = row => row?.agentName === agentName && row.runtime === 'pi-agent' &&
+    row.sessionType === 'root' && row.sessionKind === 'conversation' && row.archived === false &&
+    row.parentSessionId === null && typeof row.sessionId === 'string' && row.sessionId.trim().length > 0;
+  function check(name) {
+    if (name !== agentName) throw failure('bunny_main_unavailable');
+  }
+  return Object.freeze({
+    async hasRoot(name) {
+      check(name);
+      const rows = await sessions.list({ agentName, runtime: 'pi-agent', sessionType: 'root',
+        includeSessionKinds: ['conversation'], archived: false, includeHidden: true });
+      return rows.some(valid);
+    },
+    async getRootSessionByAgent(name) {
+      check(name);
+      const root = await application.getRootSessionByAgent(agentName);
+      if (!valid(root)) throw failure('bunny_main_unavailable');
+      return { sessionId: root.sessionId };
+    },
+  });
+}
