@@ -466,6 +466,7 @@ async function probeSnapshot({ Database, nativeBinding }) {
   if (typeof loadBunnyProbe === 'function') {
     probePhase = 'bunny_chat';
     report.bunny = await loadBunnyProbe().run({ ...snapshotInputs, descriptor: guestDescriptor,
+      files: process._linkedBinding('mbot_files_bridge'),
       binding: process._linkedBinding('mbot_model_bridge'), first: persistent.initialRows.length === 0 });
   }
   // Owner inspects the bounded result privately. No console/log response dump.

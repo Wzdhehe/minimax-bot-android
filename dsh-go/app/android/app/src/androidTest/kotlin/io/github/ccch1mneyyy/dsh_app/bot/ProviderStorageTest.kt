@@ -159,7 +159,15 @@ class ProviderStorageTest {
             assertEquals(id, parsed.getString("defaultProviderId"))
             assertEquals("m1", parsed.getString("defaultModelId"))
             // The row carries exactly the allow-list, nothing else.
-            assertEquals(setOf("providerId", "name", "apiFormat", "enabled", "models"), row.keys().asSequence().toSet())
+            assertEquals(setOf("providerId", "name", "apiFormat", "enabled", "models", "modelSettings"), row.keys().asSequence().toSet())
+            val settings = row.getJSONArray("modelSettings")
+            assertEquals(2, settings.length())
+            listOf("m1", "m2").forEachIndexed { index, expectedId ->
+                val model = settings.getJSONObject(index)
+                assertEquals(setOf("modelId", "enabled"), model.keys().asSequence().toSet())
+                assertEquals(expectedId, model.getString("modelId"))
+                assertEquals(true, model.getBoolean("enabled"))
+            }
             // No endpoint and no credential may reach the guest catalog.
             assertFalse(guest.contains("example.com"))
             assertFalse(guest.contains("baseUrl"))

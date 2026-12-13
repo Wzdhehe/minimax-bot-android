@@ -4,6 +4,8 @@
 ## 2026-12-13 转向 Bunny.
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
+第十四阶段把小型 Space 镜像从仅进程内缓存改为经 Main 文件能力单次提交，第二个进程先读清单并检查 Space ID、名称和目标。宿主双进程、完整 FD VFS、六项打包 JS 和 Kotlin 编译通过。Android broker 49141767347 的 API 26 暴露旧字段断言，现按实际 modelSettings 做逐层精确白名单检查，原 Key 与端点拒绝断言保留。API 35 在 Maven 下载遇到 429。两项等待新 CI。
+
 第十三阶段新增 Bunny 账号策略判定和 native 目录选择。Android 验收路径使用真实 descriptor 的默认模型，模拟账号策略。官方解析器实测拒绝缺失、空、畸形、强制关闭、禁用用户，账号切换后旧 gate 永久失效。76 项定向测试、6 项打包脚本回归、双进程 FD 对话和 Kotlin 源码编译通过。上轮 CI 修复后 host 49141767292 和 native 49141767221 成功。仍缺可信账号与 Apollo 策略输入、产品主库迁移和正式入口。
 
 第十二阶段把下一轮提前到上一轮流式输出期间排队。先尝试停止排队项再切回主视图，确认当前流仍可单独停止、排队项携带提交时的 Space。Linux 实跑双进程与 73 项定向测试通过。新增撤权、跨 Space 历史、回执异常和结算丢失对照。

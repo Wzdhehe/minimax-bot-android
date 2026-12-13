@@ -26,7 +26,16 @@ if (phase) {
   assert.equal(persistent.initialRows.length, phase === 'first' ? 0 : 2);
   const probe = loadBunnyProbe(require);
   const calls = [], cancelled = [];
+  const read = fs.readFileSync.bind(fs), write = fs.writeFileSync.bind(fs);
   const report = await probe.run({ ...snapshotInputs,
+    files: {
+      read(name) { assert.equal(name, 'runtime-fs-state.json'); return read(join(process.argv[6], name)); },
+      replace(name, bytes) {
+        assert.equal(name, 'runtime-fs-state.json');
+        write(join(process.argv[6], name), bytes, { mode: 0o600, flag: 'wx' });
+        return 'published';
+      },
+    },
     first: phase === 'first',
     descriptor: { entryPath: '/runtime/probe.mjs', pinCommit: 'a'.repeat(40), port: 10000, token: '1'.repeat(64),
       catalog: { defaultProviderId: 'fixture', defaultModelId: 'normal', providers: [
@@ -50,7 +59,7 @@ if (phase) {
     for (let i = 0; i < 8; i++) fds.push(fs.openSync(join(dir, String(i)), 'wx+', 0o600));
     let root;
     for (const step of ['first', 'reopen']) {
-      const child = spawn(process.execPath, [script, library, wrapper, bundle, step], {
+      const child = spawn(process.execPath, [script, library, wrapper, bundle, step, dir], {
         env: {}, timeout: 15000, stdio: ['ignore','pipe','inherit', ...fds, 'pipe','pipe','pipe'],
       });
       const frame = content => 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n';

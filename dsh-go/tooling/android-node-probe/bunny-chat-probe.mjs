@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Opt-in verification only. No account, product data or remote policy.
+import fs from 'node:fs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { createBunnyPolicyGate, resolveBunnyModel } from '../../runtime/minimax-bot-host/bunny-access.mjs';
 import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
 import { createBunnyTextExecutor } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
 import { probeSchema, probeRoot, probeQueue, probeIngress } from './bunny-probe-parts.mjs';
 
-export async function runBunnyChat({ api, installMobileFilesystem, Database, nativeBinding, binding, descriptor, first }) {
+export async function runBunnyChat({ api, installMobileFilesystem, Database, nativeBinding, binding, descriptor, first, files }) {
   const metadata = nativeBinding.fdVfsMetadata, bunnyMetadata = nativeBinding.bunnyFdVfsMetadata;
+  // The test Space fits inline. Persist its single manifest through the
+  // Main file capability and refuse to silently lose any chunked resources.
+  const manifest = 'runtime-fs-state.json';
   const mirrors = new Map();
+  if (!first) mirrors.set(manifest, Buffer.from(await files.read(manifest)));
   const filesystem = installMobileFilesystem({ metadata, bunnyMetadata, files: {
     readSync: name => mirrors.get(name),
     replaceSync(name, bytes) { mirrors.set(name, Buffer.from(bytes)); return 'published'; },
@@ -58,6 +64,12 @@ export async function runBunnyChat({ api, installMobileFilesystem, Database, nat
   try {
     const space = first ? await session.createSpace({ name: 'Probe', goal: 'Verify' }) : (await session.listSpaces())[0];
     assert.equal(space.name, 'Probe');
+    const directory = worklines.directory(space.id);
+    const meta = JSON.parse(fs.readFileSync(join(directory, 'meta.json'), 'utf8'));
+    assert.equal(meta.space_id, space.id);
+    assert.equal(meta.space_name, space.name);
+    assert.equal(meta.goal, space.goal);
+    assert.ok(fs.readFileSync(join(directory, 'context.md'), 'utf8').includes(space.goal));
     const { sessionId } = await session.enterMain(space.id);
     if (first) {
       const start = await session.submitText(space.id, 'BUNNY FIRST', 'bunny-start');
@@ -79,6 +91,8 @@ export async function runBunnyChat({ api, installMobileFilesystem, Database, nat
     }
     const page = await session.history();
     assert.deepEqual(page.messages.map(m => m.text), ['BUNNY FIRST', 'hello world', 'BUNNY STOP', 'BUNNY NEXT', 'hello world']);
+    assert.deepEqual([...mirrors.keys()], [manifest]);
+    if (first) assert.equal(await files.replace(manifest, mirrors.get(manifest)), 'published');
     snapshot.userId = 'different';
     assert.equal(enabled(), false);
     snapshot.userId = 'probe';

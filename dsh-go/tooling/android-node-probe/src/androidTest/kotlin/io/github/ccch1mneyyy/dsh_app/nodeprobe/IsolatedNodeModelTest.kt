@@ -525,6 +525,7 @@ class IsolatedNodeModelTest {
                                     assertEquals(if (attempt == 0) 1 else 0, memoryStages.size)
                                     expectedNames.addAll(memoryStages)
                                 }
+                                if (bunny) expectedNames.add("runtime-fs-state.json")
                                 assertEquals(expectedNames.sorted(), names)
                                 assertTrue(fileProbeBytes(false).contentEquals(File(committed, "node-snapshot.bin").readBytes()))
                                 assertTrue(fileProbeBytes(true).contentEquals(File(committed, "node-state.bin").readBytes()))

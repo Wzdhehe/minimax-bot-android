@@ -23,7 +23,7 @@ python dsh-go/tooling/android-node-probe/run-bunny-device.py
 
 脚本从官方固定提交下载 103 份文件并逐个验 SHA256，缓存到 build。也可传 --source 指向已有 LF 源树。--bundle-only 只做上述校验和 JS 编译。完整模式验证旧 producer 41826964330、Git 原始字节和本地 full-ICU 摘要，重编 JNI、SQLite 和备份库，带 -PbunnySource 构建。普通验收包不包含此资产。若授权失败，检查 gh 和归档来源，不能跳过。脚本只接受指定方法运行一次且成功，不能仅看 INSTRUMENTATION_CODE。失败请回报 HEAD、失败步骤、有限错误码，不要发日志全文、凭据或完整报告。
 
-预期末行以 OK (1 test) 开头。一个用例内启动两个隔离进程，从 native descriptor 读取选中的默认模型，首次受理三次模型调用，经真实 native broker 注入随机测试凭据，模拟 SSE 输出、停止和续发，第二次重开检查相同主会话与五条消息。主库建表、Agent 指针、策略、审核和供应商仍为测试夹具，镜像在内存，只有数据库跨进程复用。无 Flutter 入口。不能将这项结果记为真实模型或产品 UI 通过。
+预期末行以 OK (1 test) 开头。一个用例内启动两个隔离进程，从 native descriptor 读取选中的默认模型，首次受理三次模型调用，经真实 native broker 注入随机测试凭据，模拟 SSE 输出、停止和续发，第二次重开检查相同主会话与五条消息。主库建表、Agent 指针、策略、审核和供应商仍为测试夹具，对小型 Space 通过 Main 文件能力提交单一清单并在重开后检查 meta.json 和 context.md，未覆盖多分块镜像或崩溃一致性。无 Flutter 入口。不能将这项结果记为真实模型或产品 UI 通过。
 
 ## Bunny 独立库的 Linux 宿主验证
 
