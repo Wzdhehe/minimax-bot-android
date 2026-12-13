@@ -4,6 +4,8 @@
 ## 2026-12-13 转向 Bunny.
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
+第十一阶段提供 [Windows 一键验收](DEVELOPMENT.md)。云端已用 Linux 编译探针 Kotlin 与 instrumentation 源码（Android API jar 和 AndroidX），重跑 11 个 FD 组合检查，含 APK 内的八 FD 初始化和模拟模型，编译 JS、实查 producer 授权与测试结果解析通过。未跑 Android Gradle、NDK 和设备，待本机验收。Flutter 正式入口保留原状。
+
 第十阶段新增受限文本执行器。Linux 上 68 项定向测试和完整 FD VFS 组合通过。官方主会话与队列、双库、模型 socket、流式两段输出、首段后精确停止、下一轮排除被停止的上下文、进程重开五条历史已串通。供应商为模拟 SSE，未使用真实 Key，未切换产品。
 
 

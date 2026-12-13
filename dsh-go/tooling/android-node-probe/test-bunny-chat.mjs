@@ -4,21 +4,29 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
 
 const [, script, library, wrapper, bundle, phase] = process.argv;
 if (phase) {
   const require = createRequire(import.meta.url);
-  const probe = require(bundle);
-  const module = { exports: {} }, addon = { exports: {} };
-  process.dlopen(addon, library);
-  new Function('require', 'module', 'exports', fs.readFileSync(wrapper, 'utf8'))(require, module, module.exports);
-  addon.exports.setFdVfs(3,4,5,6,7,8,9,10);
-  for (let fd = 3; fd <= 10; fd++) fs.closeSync(fd);
+  // Exercise the actual eight-descriptor registration and wrapper from
+  // the verification APK, including its pre-existing WAL fixture tables.
+  const source = fs.readFileSync(new URL('./src/main/js/node-fd-probe.cjs', import.meta.url), 'utf8');
+  const start = source.indexOf('  let sqlite = null;');
+  const end = source.indexOf("  probePhase = 'model_streams';");
+  assert.ok(start >= 0 && end > start);
+  const loadBunnyProbe = new Function('require', 'const module={exports:{}}; (function(module,exports){\n' +
+    fs.readFileSync(bundle, 'utf8') + '\n})(module,module.exports); return module.exports;');
+  const initialize = new Function('require', 'fs', 'sqliteWrapper', 'nativeLibraryDir', 'dataFdArgs', 'loadBunnyProbe',
+    "let probePhase = 'bootstrap';\n" + source.slice(start, end) + '\nreturn { snapshotInputs, persistent };');
+  const { snapshotInputs, persistent } = initialize(require, fs, fs.readFileSync(wrapper, 'utf8'), dirname(library),
+    ['3','4','5','6','7','8','9','10'], loadBunnyProbe);
+  assert.equal(persistent.initialRows.length, phase === 'first' ? 0 : 2);
+  const probe = loadBunnyProbe(require);
   const calls = [], cancelled = [];
-  const report = await probe.run({ Database: module.exports, nativeBinding: addon.exports,
+  const report = await probe.run({ ...snapshotInputs,
     first: phase === 'first', providerId: 'fixture', binding: {
       open(id, body) { calls.push({ id, ...JSON.parse(body) }); return 10 + calls.length; },
       cancel(id) { cancelled.push(id); },

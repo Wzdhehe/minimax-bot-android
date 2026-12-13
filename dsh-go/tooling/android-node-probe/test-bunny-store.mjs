@@ -465,7 +465,10 @@ async function execute(dir) {
   }
 }
 
-if (library === '--list-inputs') {
+if (library === '--input-digests') {
+  console.log(JSON.stringify(Object.fromEntries(Object.entries({ ...inputs, ...libraryInputs })
+    .map(([name, hash]) => [inputPath(name), hash]))));
+} else if (library === '--list-inputs') {
   for (const name of Object.keys({ ...inputs, ...libraryInputs })) console.log(inputPath(name));
 } else if (library === '--bundle-chat') {
   const dir = fs.mkdtempSync(join(tmpdir(), 'bunny-bundle-'));

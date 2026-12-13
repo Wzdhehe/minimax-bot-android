@@ -23,6 +23,7 @@ import io.github.ccch1mneyyy.dsh_app.bot.BotProviderStore
 import io.github.ccch1mneyyy.dsh_app.bot.NativeModelRequestHost
 import io.github.ccch1mneyyy.dsh_app.bot.NativeModelChannels
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseFiles
+import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseLayout
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeFileCommitHost
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeSnapshotHost
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeSnapshotClient
@@ -112,7 +113,7 @@ class IsolatedNodeModelTest {
     private fun probeFailure(report: JSONObject): AssertionError {
         // Failure messages include only finite allowlisted codes, never a raw
         // report, provider response, path, session token or generated Key.
-        val phases = setOf("bootstrap", "sqlite_load", "sqlite_memory", "vfs_register", "vfs_metadata", "vfs_open", "vfs_wal",
+        val phases = setOf("bunny_chat", "bootstrap", "sqlite_load", "sqlite_memory", "vfs_register", "vfs_metadata", "vfs_open", "vfs_wal",
             "vfs_verify", "vfs_write", "vfs_reopen", "sqlite_snapshot", "model_streams", "descriptor_transfer", "bot_http_fd", "model_dynamic", "sdk_route", "scoped_model_route", "file_commit", "file_read", "file_mutation", "file_append", "bot_store")
         val codes = setOf("SQLITE_CANTOPEN", "SQLITE_IOERR", "SQLITE_IOERR_SHMOPEN", "SQLITE_BUSY", "SQLITE_READONLY",
             "SQLITE_ERROR", "SQLITE_PERM", "SQLITE_MISUSE", "SQLITE_NOTFOUND", "fd_vfs_unavailable", "fd_vfs_input_invalid", "fd_vfs_metadata_unavailable", "sqlite_parent_missing",
@@ -142,8 +143,35 @@ class IsolatedNodeModelTest {
         } finally { pair.forEach { try { it.close() } catch (_: Exception) { } } }
     }
 
+    private fun bunnyResponse(last: String, stopped: CountDownLatch): ProviderResponse {
+        fun frame(value: String) = "data: {\"choices\":[{\"delta\":{\"content\":\"$value\"}}]}\n\n"
+        val first = frame("hello")
+        val body = if (last != "BUNNY STOP") {
+            (first + frame(" world") + "data: [DONE]\n\n").byteInputStream()
+        } else object : InputStream() {
+            private val prefix = first.byteInputStream()
+            override fun read(): Int {
+                if (prefix.available() > 0) return prefix.read()
+                stopped.await(15, TimeUnit.SECONDS)
+                return -1
+            }
+            override fun read(bytes: ByteArray, off: Int, len: Int): Int {
+                if (len == 0) return 0
+                if (prefix.available() > 0) return prefix.read(bytes, off, len)
+                return read()
+            }
+        }
+        return ProviderResponse(200, "text/event-stream", body)
+    }
+
     @Test fun isolatedNodeUsesNativeOnlyKeysForStreamingCancellationAndEchoRefusal() {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val bunny = base.assets.list("")?.contains("bunny-chat.cjs") == true
+        if (InstrumentationRegistry.getArguments().getString("bunnyRequired") == "true") {
+            assertTrue("Bunny assets missing. Build with -PbunnySource", bunny)
+        }
+        val layout = if (bunny) RuntimeDatabaseLayout.BUNNY else RuntimeDatabaseLayout.PRIMARY
+        var bunnyRoot: String? = null
         val prefix = "node-key-test-${UUID.randomUUID()}-"
         val dataDirectory = File(base.noBackupFilesDir, "node-data-${UUID.randomUUID()}").apply { mkdirs() }
         val context = object : ContextWrapper(base) {
@@ -164,22 +192,34 @@ class IsolatedNodeModelTest {
         var previousPid = -1
         var expectsMemoryRecovery = false
         try {
-            databaseOwner = RuntimeDatabaseFiles.open(context)
+            databaseOwner = RuntimeDatabaseFiles.open(context, layout)
             dataFiles = databaseOwner.physicalFiles
-            dataDescriptors.addAll(databaseOwner.duplicateForTransfer())
+            dataDescriptors.addAll(databaseOwner.duplicateForStartup())
             store.save(mapOf("name" to "Node test", "baseUrl" to "https://example.invalid/v1",
                 "apiFormat" to "openai-completions", "models" to listOf("normal", "stalled", "echo"), "key" to secret))
             providerId = ((store.catalog()["providers"] as List<*>).single() as Map<*, *>)["providerId"] as String
             repeat(2) { attempt ->
                 val cancelled = CountDownLatch(1)
+                val bunnyStopped = CountDownLatch(1)
                 headersInjected.set(0)
                 val transport = ProviderTransport { prepared ->
                     if (prepared.headers["Authorization"] == "Bearer $secret") headersInjected.incrementAndGet()
-                    val content = JSONObject(prepared.body).getJSONArray("messages").getJSONObject(0).getString("content")
+                    val messages = JSONObject(prepared.body).getJSONArray("messages")
+                    val content = messages.getJSONObject(0).getString("content")
+                    val last = messages.optJSONObject(messages.length() - 1)?.optString("content").orEmpty()
+                    val chat = bunny && last.startsWith("BUNNY ")
+                    if (chat) {
+                        check(content.startsWith("Bunny Space context: ") && content.contains("Verify"))
+                        if (last == "BUNNY NEXT") {
+                            check(messages.length() == 4 && messages.getJSONObject(1).getString("content") == "BUNNY FIRST" &&
+                                messages.getJSONObject(2).getString("content") == "hello world")
+                        }
+                    }
                     if (content.startsWith("large-")) check(content == "large-".repeat(14_000)) { "large_body_changed" }
                     val model = JSONObject(prepared.body).getString("model")
                     object : ProviderCall {
                         override fun execute(): ProviderResponse {
+                            if (chat) return bunnyResponse(last, bunnyStopped)
                             val body = when (model) {
                                 "stalled" -> object : InputStream() {
                                     override fun read(): Int { cancelled.await(30, TimeUnit.SECONDS); return -1 }
@@ -193,7 +233,10 @@ class IsolatedNodeModelTest {
                             }
                             return ProviderResponse(200, "text/event-stream", body)
                         }
-                        override fun cancel() { if (model == "stalled") cancelled.countDown() }
+                        override fun cancel() {
+                            if (model == "stalled") cancelled.countDown()
+                            if (chat && last == "BUNNY STOP") bunnyStopped.countDown()
+                        }
                         override fun close() { if (model == "stalled") cancelled.countDown() }
                     }
                 }
@@ -271,7 +314,7 @@ class IsolatedNodeModelTest {
                                     putParcelable("normal", modelFds[0]); putParcelable("stalled", modelFds[1])
                                     putParcelable("echo", modelFds[2]); putParcelable("result", resultPair[1])
                                     putParcelable("runtime_descriptor", descriptorFd)
-                                    listOf("db", "wal", "shm", "journal").forEachIndexed { i, name -> putParcelable(name, dataDescriptors[i]) }
+                                    layout.keys.forEachIndexed { i, name -> putParcelable(name, dataDescriptors[i]) }
                                 }
                                 assertFalse(data.toString().contains(secret))
                                 val completion = probe.run(data)
@@ -486,7 +529,19 @@ class IsolatedNodeModelTest {
                                 assertTrue(fileProbeBytes(true).contentEquals(File(committed, "node-state.bin").readBytes()))
                                 assertEquals(0L, File(committed, "node-empty.bin").length())
                                 assertTrue(committed.listFiles()!!.none { it.readBytes().toString(Charsets.UTF_8).contains(secret) })
-                                assertEquals(8, headersInjected.get())
+                                if (bunny) {
+                                    val result = report.getJSONObject("bunny")
+                                    assertEquals(if (attempt == 0) "stream-stop-next" else "reopen", result.getString("phase"))
+                                    assertEquals(5, result.getInt("messages"))
+                                    val root = result.getString("sessionId")
+                                    assertTrue(root.isNotBlank())
+                                    if (attempt == 0) {
+                                        assertTrue(bunnyStopped.await(3, TimeUnit.SECONDS))
+                                        bunnyRoot = root
+                                    } else assertTrue(root == bunnyRoot)
+                                    assertTrue(dataFiles[4].length() > 0)
+                                }
+                                assertEquals(if (bunny && attempt == 0) 11 else 8, headersInjected.get())
                                 assertFalse(store.catalog().toString().contains(secret))
                                 assertFalse(logs.any { it.contains(secret) })
                                 } finally { fileHost.closeAsync().get(5, TimeUnit.SECONDS) }

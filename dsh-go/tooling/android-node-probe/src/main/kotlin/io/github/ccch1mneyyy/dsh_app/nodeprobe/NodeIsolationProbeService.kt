@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package io.github.ccch1mneyyy.dsh_app.nodeprobe
 
+import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseLayout
 import android.app.Service
 import android.content.Intent
 import android.os.Build
@@ -219,7 +220,10 @@ class NodeIsolationProbeService : Service() {
         val data = message.data
         val reply = message.replyTo ?: return
         val id = data.getString("id") ?: return
-        val fds = listOf("normal", "stalled", "echo", "result", "db", "wal", "shm", "journal", "runtime_descriptor").map { descriptor(data, it) }
+        val bunny = assets.list("")?.contains("bunny-chat.cjs") == true
+        val layout = if (bunny) RuntimeDatabaseLayout.BUNNY else RuntimeDatabaseLayout.PRIMARY
+        val fds = (listOf("normal", "stalled", "echo", "result", "runtime_descriptor") + layout.keys)
+            .map { descriptor(data, it) }
         val privatePath = data.getString("privatePath")
         val host = data.getBinder("model_host")
         val session = data.getString("model_session")
@@ -240,7 +244,14 @@ class NodeIsolationProbeService : Service() {
         worker.execute {
             var code = "node_start_failed"
             try {
-                val script = assets.open("node-fd-probe.cjs").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val script = buildString {
+                    if (bunny) {
+                        append("function loadBunnyProbe(){ const module={exports:{}}; (function(module,exports){\n")
+                        assets.open("bunny-chat.cjs").bufferedReader(Charsets.UTF_8).use { append(it.readText()) }
+                        append("\n})(module,module.exports); return module.exports; }\n")
+                    }
+                    assets.open("node-fd-probe.cjs").bufferedReader(Charsets.UTF_8).use { append(it.readText()) }
+                }
                 NodeProbeRuntime.configureModelBroker(host, session)
                 NodeProbeRuntime.configureFileBroker(fileHost, fileSession)
                 NodeProbeRuntime.configureSnapshotBroker(snapshotHost, snapshotSession)
@@ -253,7 +264,7 @@ class NodeIsolationProbeService : Service() {
                 // accepted from a caller for addon loading.
                 val libraries = applicationInfo.sourceDir + "!/lib/x86_64"
                 val exit = NodeProbeRuntime.start(script, raw[0], raw[1], raw[2], raw[3], privatePath, libraries, providerId,
-                    raw[8], applicationInfo.uid, raw.subList(4, 8).toIntArray())
+                    raw[4], applicationInfo.uid, raw.drop(5).toIntArray())
                 code = if (exit == 0) "ok" else "node_nonzero_exit"
             } catch (_: UnsatisfiedLinkError) { code = "node_library_unavailable" }
             catch (_: Throwable) { code = "node_start_failed" }

@@ -3,6 +3,28 @@
 
 更新：2026-11-10。现状与证据以 [HANDOFF](HANDOFF.md) 为准，后续工作以 [NEXT-AGENT](handoff/NEXT-AGENT.md) 为准。**正式入口已是官方Bot，API35/x86_64已有真实MiniMax文本产品验收**；根目录app是废弃Java原型，旧DSH rootfs不是本产品构建前提。[整理前的开发记录](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/DEVELOPMENT.md)保留在Git历史。
 
+## Bunny 在 Windows 模拟器上的整链验收
+
+只操作 API 35、x86_64、已启动的 emulator-5554。安装独立 nodeprobe 和 androidTest，保留现有 App 与数据。不要输入 Key。要求 Node 24、Python 3.11+、JDK 17、Gradle 9.3.1、gh 已登录私仓、ANDROID_HOME 指向本机 SDK、NDK 27.3.13750724、CMake 3.22.1。SDK、两个归档沿用上次本机路径，可传 --sdk、--node、--sqlite 覆盖。默认路径分别是 D:/android-sdk、D:/android-setup/tmp/probe-icu/node-full-icu.zip、D:/android-setup/tmp/probe-dl/better-sqlite3.tgz。
+
+在仓库根目录的 PowerShell 执行。当前分支须为 feat/t-plugins，已跟踪文件须干净。已有两套锁定依赖可跳过 npm ci。若 git 不能快进先停下查明原因。
+
+```powershell
+git fetch origin feat/t-plugins
+if ($LASTEXITCODE) { throw "fetch" }
+git merge --ff-only origin/feat/t-plugins
+if ($LASTEXITCODE) { throw "sync" }
+npm ci --ignore-scripts --prefix dsh-go/tooling/model-sdk-probe
+if ($LASTEXITCODE) { throw "esbuild" }
+npm ci --ignore-scripts --prefix dsh-go/tooling/mobile-runtime-bundle
+if ($LASTEXITCODE) { throw "drizzle" }
+python dsh-go/tooling/android-node-probe/run-bunny-device.py
+```
+
+脚本从官方固定提交下载 103 份文件并逐个验 SHA256，缓存到 build。也可传 --source 指向已有 LF 源树。--bundle-only 只做上述校验和 JS 编译。完整模式验证旧 producer 41826964330、Git 原始字节和本地 full-ICU 摘要，重编 JNI、SQLite 和备份库，带 -PbunnySource 构建。普通验收包不包含此资产。若授权失败，检查 gh 和归档来源，不能跳过。脚本只接受指定方法运行一次且成功，不能仅看 INSTRUMENTATION_CODE。失败请回报 HEAD、失败步骤、有限错误码，不要发日志全文、凭据或完整报告。
+
+预期末行以 OK (1 test) 开头。一个用例内启动两个隔离进程，首次受理三次模型调用，经真实 native broker 注入随机测试凭据，模拟 SSE 输出、停止和续发，第二次重开检查相同主会话与五条消息。主库建表、Agent 指针、策略、审核和供应商仍为测试夹具，镜像在内存，只有数据库跨进程复用。无 Flutter 入口。不能将这项结果记为真实模型或产品 UI 通过。
+
 ## Bunny 独立库的 Linux 宿主验证
 
 在仓库根目录运行。使用 Node 24、g++、Python 3。沿用 test-fd-vfs.py 的 host addon 前置条件，准备匹配的 build/node-headers、build/sqlite-probe/wrapper.cjs 和 SQLite pin 对应归档。先给 model-sdk-probe 安装锁定的 esbuild。下列命令不会更改产品上游钉点。

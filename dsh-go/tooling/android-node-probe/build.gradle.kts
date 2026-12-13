@@ -46,9 +46,30 @@ val productionResources by tasks.registering(SharedModelSources::class) {
     includes.set(listOf("xml/network_security_config.xml"))
     outputDir.set(layout.buildDirectory.dir("shared-resources"))
 }
+// Explicit verification variant only. Build from verified upstream bytes on
+// every invocation. The normal probe and the product never see this directory.
+val bunnySource = providers.gradleProperty("bunnySource").orNull
+val bunnyAssets = layout.buildDirectory.dir("bunny-assets")
+val buildBunnyProbe by tasks.registering(Exec::class) {
+    val target = bunnyAssets.get().file("bunny-chat.cjs").asFile
+    doFirst {
+        check(!bunnySource.isNullOrBlank())
+        target.parentFile.mkdirs()
+        if (target.exists()) check(target.delete())
+    }
+    commandLine("node", file("test-bunny-store.mjs"), "--bundle-chat", target, bunnySource.orEmpty())
+}
 val verifyPreparedInputs by tasks.registering {
     doLast {
         val verification = JsonSlurper().parse(file("build/verified-assets/node-validation.json")) as Map<*, *>
+        if (bunnySource != null) {
+            check(listOf("requiresIntl", "requiresSqlite", "requiresFdVfs").all { verification[it] == true }) {
+                "Bunny requires the full-ICU Node build and SQLite FD addon"
+            }
+            check(file("build/verified-assets/node-fd-probe.cjs").readText().contains("loadBunnyProbe")) {
+                "Prepare the current Node probe and SQLite addon again"
+            }
+        }
         for (name in listOf("libnode.so", "libc++_shared.so", "libmbot_node_probe.so")) {
             check(file("build/verified-jni/x86_64/$name").isFile) { "Run prepare-probe.py with the pinned Node archive and NDK first" }
         }
@@ -146,6 +167,7 @@ android {
     sourceSets.getByName("main").apply {
         jniLibs.directories.add(file("build/verified-jni").absolutePath)
         jniLibs.directories.add(file("build/snapshot-components/jni").absolutePath)
+        if (bunnySource != null) assets.directories.add(bunnyAssets.get().asFile.absolutePath)
         assets.directories.add(file("build/verified-assets").absolutePath)
         assets.directories.add(file("build/snapshot-components/assets").absolutePath)
     }
@@ -158,7 +180,10 @@ androidComponents.onVariants { variant ->
     variant.sources.kotlin?.addGeneratedSourceDirectory(productionSources) { it.outputDir }
     variant.sources.res?.addGeneratedSourceDirectory(productionResources) { it.outputDir }
 }
-tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(snapshotComponents) }
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(snapshotComponents)
+    if (bunnySource != null) dependsOn(buildBunnyProbe)
+}
 dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     androidTestImplementation("androidx.test:runner:1.6.2")

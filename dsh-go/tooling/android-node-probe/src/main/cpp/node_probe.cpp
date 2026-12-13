@@ -404,9 +404,11 @@ jint Start(JNIEnv* env, jobject owner, jstring script, jint normal, jint stalled
       std::to_string(normal), std::to_string(stalled), std::to_string(echo),
       std::to_string(result), ReadString(env, private_path), ReadString(env, native_dir), ReadString(env, provider_id),
       std::to_string(descriptor_fd), std::to_string(owner_uid)};
-  if (env->ExceptionCheck() || descriptor_fd < 3 || owner_uid < 0 || !data_fds || env->GetArrayLength(data_fds) != 4) return -1;
-  jint descriptors[4];
-  env->GetIntArrayRegion(data_fds, 0, 4, descriptors);
+  if (env->ExceptionCheck() || descriptor_fd < 3 || owner_uid < 0 || !data_fds) return -1;
+  const jsize count = env->GetArrayLength(data_fds);
+  if (count != 4 && count != 8) return -1;
+  std::vector<jint> descriptors(count);
+  env->GetIntArrayRegion(data_fds, 0, count, descriptors.data());
   if (env->ExceptionCheck()) return -1;
   for (int fd : descriptors) { if (fd < 3) return -1; args.push_back(std::to_string(fd)); }
   size_t size = 0;

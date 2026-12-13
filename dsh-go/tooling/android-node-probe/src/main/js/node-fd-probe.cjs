@@ -14,6 +14,8 @@ const botServiceModuleUrl = "__MBOT_BOT_SERVICE_MODULE_URL__";
 const snapshotPortModuleUrl = "__MBOT_SNAPSHOT_PORT_MODULE_URL__";
 const snapshotDatabaseModuleUrl = "__MBOT_SNAPSHOT_DATABASE_MODULE_URL__";
 const fs = require('node:fs');
+// Mobile fs retires its own descriptors. Keep only the fixed result pipe operations.
+const writeResult = fs.writeSync.bind(fs), closeResult = fs.closeSync.bind(fs);
 let probePhase = 'bootstrap';
 const sqliteWrapper = "__MBOT_SQLITE_WRAPPER__";
 
@@ -102,7 +104,7 @@ async function probeSnapshot({ Database, nativeBinding }) {
           jsonValue: db.prepare("SELECT json_extract('{\"v\":7}', '$.v') AS v").get().v };
       } finally { restored.close(); }
     } finally { db.close(); }
-    if (dataFds.length === 4) {
+    if (dataFds.length === 4 || (dataFds.length === 8 && typeof loadBunnyProbe === 'function')) {
       probePhase = 'vfs_register';
       addon.exports.setFdVfs(...dataFds);
       snapshotInputs = { Database, nativeBinding: addon.exports };
@@ -234,7 +236,7 @@ async function probeSnapshot({ Database, nativeBinding }) {
         return pendingNative;
       } });
       // One private byte tells Main Node is running before it sends either FD.
-      fs.writeSync(Number(result), realBot ? 'B' : 'R');
+      writeResult(Number(result), realBot ? 'B' : 'R');
       const request = await Promise.race([received, pump.done.then(() => { throw Object.assign(new Error('bot_transport_unavailable'), { code: 'bot_transport_unavailable' }); }), new Promise((_, reject) => {
         timer = setTimeout(() => reject(Object.assign(new Error('bot_transport_timeout'), { code: 'bot_transport_timeout' })), 45_000);
       })]);
@@ -460,9 +462,14 @@ async function probeSnapshot({ Database, nativeBinding }) {
       }
     }
   }
+  if (typeof loadBunnyProbe === 'function') {
+    probePhase = 'bunny_chat';
+    report.bunny = await loadBunnyProbe().run({ ...snapshotInputs, providerId,
+      binding: process._linkedBinding('mbot_model_bridge'), first: persistent.initialRows.length === 0 });
+  }
   // Owner inspects the bounded result privately. No console/log response dump.
-  fs.writeSync(Number(result), JSON.stringify(report));
-  fs.closeSync(Number(result));
+  writeResult(Number(result), JSON.stringify(report));
+  closeResult(Number(result));
 })().catch((error) => {
   const codes = new Set(['SQLITE_CANTOPEN', 'SQLITE_IOERR', 'SQLITE_IOERR_SHMOPEN', 'SQLITE_BUSY', 'SQLITE_READONLY',
     'SQLITE_ERROR', 'SQLITE_PERM', 'SQLITE_MISUSE', 'SQLITE_NOTFOUND', 'fd_vfs_unavailable', 'fd_vfs_input_invalid', 'fd_vfs_metadata_unavailable',
@@ -474,8 +481,8 @@ async function probeSnapshot({ Database, nativeBinding }) {
     error?.message === 'Cannot open database because the directory does not exist' ? 'sqlite_parent_missing' : 'unknown';
   try {
     const resultFd = Number(process.argv.slice(1)[3]);
-    fs.writeSync(resultFd, JSON.stringify({ failedPhase: probePhase, failureCode: code }));
-    fs.closeSync(resultFd);
+    writeResult(resultFd, JSON.stringify({ failedPhase: probePhase, failureCode: code }));
+    closeResult(resultFd);
   } catch {}
   process.exitCode = 1;
 });
