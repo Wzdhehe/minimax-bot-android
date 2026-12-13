@@ -28,6 +28,7 @@ const inputs = {
 };
 
 const libraryInputs = {
+  'rollout-bucket.ts': '35935cdb22c9fec567e7e7e100039137d6a7775beee35d6d1ab6f602d96b3357',
   'infra/db/schema/session-resources.ts': '227eec76951ef27ebbc4352a3e1de5faf7d6ede2ceb4d15bf628cb1812dcf9e5',
   'infra/db/write-transaction.ts': '30b4223305a7dff8971e54b2ff062d774d778dd8a2b210f19eec2193288698a2',
   'service/session-system/messages/conversation-message-mapper.ts': '13f6a4f687289bf731f187a7cd5aa9b2319b840347e025ac470a85f3bbdbe303',
@@ -126,6 +127,7 @@ const libraryInputs = {
 };
 
 function inputPath(name) {
+  if (name === 'rollout-bucket.ts') return 'packages/shared/src/rollout-bucket.ts';
   if (name.startsWith('conversation-contract/')) return 'packages/agent-modules/conversation-contract/src/' + name.slice('conversation-contract/'.length);
   if (name === 'bunny-config.ts') return 'packages/config/src/' + name;
   const base = 'packages/local-runtime-v2/src/';
@@ -155,7 +157,6 @@ async function build(dir) {
     ['../logging/logger.js', 'export const logger={error(){},warn(){}}'],
     ['../logging/metrics.js', 'export function incrementMetric(){}'],
     ['./config.js', 'export const currentBetaResolutionContext=' + refused + ', getRuntimeBuildEnv=' + refused],
-    ['@mavis/shared/rollout-bucket', 'export const getBucketDigit=' + refused],
     ['@mavis/shared/agent-avatar', "export const BUNNY_AGENT_NAME='bunny'"],
     ['@mavis/shared/asset-markup', 'export const isHttpUrl=' + refused],
     ['@mavis/shared/hard-link-support', 'export class HardLinkUnsupportedError extends Error {}'],
@@ -228,6 +229,7 @@ async function build(dir) {
         }
         if (path.endsWith('/infra/db/bunny-store.js')) return { path: join(dir, 'bunny-store.ts') };
         if (path.endsWith('/infra/db/schema/bunny-store.js')) return { path: join(dir, 'schema/bunny-store.ts') };
+        if (path === '@mavis/shared/rollout-bucket') return { path: join(dir, 'rollout-bucket.ts') };
         if (path === '@mavis/conversation-contract') return { path: join(dir, 'conversation-contract/index.ts') };
         if (importer === join(dir, 'application/session/root-application.ts')) {
           if (path === '../errors.js') return { path: 'application/errors', namespace: 'fixture' };

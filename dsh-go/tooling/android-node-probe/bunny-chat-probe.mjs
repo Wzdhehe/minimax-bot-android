@@ -33,6 +33,14 @@ export async function runBunnyChat({ api, installMobileFilesystem, Database, nat
       { disabledUserIds: ['probe'] }]) {
     assert.equal(createBunnyPolicyGate(api, () => ({ ...snapshot, remote }))(), false);
   }
+  // The pinned desktop bucket for the synthetic ID "probe" is 3.
+  const decision = (remote, explicit) => createBunnyPolicyGate(api, () => ({ ...snapshot, remote, explicit }))();
+  assert.equal(decision({ userIdHashEndNumbers: [3] }), true);
+  assert.equal(decision({ userIdHashEndNumbers: [4] }), false);
+  assert.equal(decision({ userIdHashEndNumbers: [3] }, false), false);
+  const exempt = { force_disabled: true, force_disabled_exempt_user_ids: ['probe'] };
+  assert.equal(decision(exempt), true);
+  assert.equal(decision({ ...exempt, disabled_user_ids: ['probe'] }, true), false);
   assert.equal(enabled(), true);
   const model = resolveBunnyModel(descriptor);
   assert.equal(model.modelId, 'normal');
