@@ -230,6 +230,9 @@ def admitted_native_arm64(source_sha):
 
 
 def prepare(args):
+    layout = getattr(args, 'database_layout', 'primary')
+    if layout not in ('primary', 'primary+bunny'):
+        raise ValueError('Invalid product database layout')
     target = TARGETS.get(args.abi)
     if target is None:
         raise RuntimeError('Unknown product ABI: ' + str(args.abi))
@@ -315,7 +318,7 @@ def prepare(args):
                        ('resources', 'resources.json'), ('sqlite-wrapper', 'sqlite-wrapper.cjs')]:
         product_files[name] = {'path': path, 'bytes': (assets / path).stat().st_size, 'sha256': sha(assets / path)}
     (assets / 'product-manifest.json').write_text(json.dumps({'schemaVersion': 1, 'abi': args.abi, 'pinCommit': PIN_COMMIT,
-                                                          'files': product_files}, indent=2) + '\n', encoding='utf-8')
+                                                          'databaseLayout': layout, 'files': product_files}, indent=2) + '\n', encoding='utf-8')
     summary = {'schemaVersion': 1, 'abi': args.abi, 'pinCommit': PIN_COMMIT, 'sourceArchiveSha256': args.source_build_sha,
                'sources': expected, 'products': {**{'assets/' + key: value for key, value in inventory(output / 'assets').items()},
                                                 **{'jniLibs/' + key: value for key, value in inventory(output / 'jniLibs').items()}}}
@@ -327,6 +330,8 @@ def prepare(args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--abi', choices=('x86_64', 'arm64-v8a'), default='x86_64')
+    parser.add_argument('--database-layout', choices=('primary', 'primary+bunny'), default='primary',
+                        help='Opt into the additional Bunny database grant at APK preparation only')
     parser.add_argument('--ndk', type=Path)
     parser.add_argument('--mobile-bundle', type=Path)
     parser.add_argument('--source-build-sha')

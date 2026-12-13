@@ -103,8 +103,10 @@ jint StartProduct(JNIEnv* env, jobject owner, jstring script, jint descriptor_fd
                   jstring libraries, jintArray data_fds) {
   const auto app_id = getuid() % 100000;
   if (app_id < 99000 || app_id > 99999 || getuid() == static_cast<uid_t>(owner_uid)) return -1;
-  if (descriptor_fd < 3 || owner_uid < 0 || !data_fds || env->GetArrayLength(data_fds) != 4) return -1;
-  jint data[4]; env->GetIntArrayRegion(data_fds, 0, 4, data);
+  if (descriptor_fd < 3 || owner_uid < 0 || !data_fds) return -1;
+  const jsize count = env->GetArrayLength(data_fds);
+  if (count != 4 && count != 8) return -1;
+  std::vector<jint> data(count); env->GetIntArrayRegion(data_fds, 0, count, data.data());
   std::vector<std::string> args{"mbot-node", "--no-warnings", "-e", ReadString(env, script),
     std::to_string(descriptor_fd), std::to_string(owner_uid), ReadString(env, libraries)};
   if (env->ExceptionCheck()) return -1;

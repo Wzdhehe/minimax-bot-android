@@ -341,8 +341,21 @@ class Arm64ProductAdmissionTest(unittest.TestCase):
         self.assertEqual(product.sha(self.arm64_prepared / 'verified-jni/arm64-v8a/libc++_shared.so'),
                          backup['libraries']['arm64-v8a']['libc++_shared.so'])
 
+    def test_dual_database_is_a_build_time_opt_in_and_manifest_is_covered(self):
+        output = self.root / 'dual'
+        args = self.args(output)
+        args.database_layout = 'primary+bunny'
+        with patch.object(product.subprocess, 'run', side_effect=self.fake_run), patch.object(product.platform, 'system', return_value='Linux'):
+            product.prepare(args)
+        manifest = output / 'assets/mbot/product-manifest.json'
+        self.assertEqual('primary+bunny', product.document(manifest)['databaseLayout'])
+        manifest.write_text(manifest.read_text(encoding='utf-8').replace('primary+bunny', 'primary'), encoding='utf-8')
+        with self.assertRaisesRegex(RuntimeError, 'stale'):
+            product.verify(output, 'arm64-v8a')
+
     def test_the_arm64_product_is_prepared_from_the_reviewed_inputs(self):
         output = self.prepare_product()
+        self.assertEqual('primary', product.document(output / 'assets/mbot/product-manifest.json')['databaseLayout'])
         jni = output / 'jniLibs/arm64-v8a'
         for name in ('libnode.so', 'libmbot_sqlite_probe.so', 'libc++_shared.so',
                      'libmbot_sqlite_backup.so', 'libmbot_node_runtime.so'):

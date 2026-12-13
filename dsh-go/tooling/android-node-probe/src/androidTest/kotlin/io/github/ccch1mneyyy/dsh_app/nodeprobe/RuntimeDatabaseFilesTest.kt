@@ -8,6 +8,7 @@ import android.system.ErrnoException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseFiles
+import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseLayout
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDataCode
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDataFailure
 import java.io.File
@@ -33,6 +34,52 @@ class RuntimeDatabaseFilesTest {
             assertEquals("runtime_data_unavailable", error.message)
             assertNull(error.cause)
         }
+    }
+
+    @Test fun dualStartupKeepsBunnyOutOfPrimarySnapshotAndHoldsBothLeases() = fixture { context, root ->
+        RuntimeDatabaseFiles.open(context).use { assertEquals(4, it.physicalFiles.size) }
+        assertFalse(File(root, "minimax-bot-runtime/bunny").exists())
+        val layout = RuntimeDatabaseLayout.BUNNY
+        val startup = RuntimeDatabaseFiles.open(context, layout).use { owner ->
+            owner.acquireExecutionLease()
+            assertEquals(listOf("bunny.sqlite", "bunny.sqlite-wal", "bunny.sqlite-shm", "bunny.sqlite-journal"),
+                owner.physicalFiles.drop(4).map { it.name })
+            owner.duplicateForStartup()
+        }
+        try {
+            val ids = startup.map {
+                val info = Os.fstat(it.fileDescriptor)
+                assertEquals(384, info.st_mode and 4095)
+                info.st_dev to info.st_ino
+            }
+            assertEquals(8, ids.toSet().size)
+            // Release only the main family. A new startup must still contend on Bunny.
+            startup.take(4).forEach { it.close() }
+            RuntimeDatabaseFiles.open(context, layout).use { next ->
+                try { next.acquireExecutionLease(); fail("missing_bunny_lease") }
+                catch (failure: RuntimeDataFailure) { assertEquals(RuntimeDataCode.BUSY, failure.code) }
+            }
+            startup.drop(4).forEach { it.close() }
+            RuntimeDatabaseFiles.open(context, layout).use { next ->
+                next.acquireExecutionLease()
+                val snapshot = next.duplicateForTransfer()
+                try {
+                    assertEquals(ids.take(4), snapshot.map {
+                        val info = Os.fstat(it.fileDescriptor)
+                        info.st_dev to info.st_ino
+                    })
+                } finally { snapshot.forEach { it.close() } }
+            }
+        } finally { startup.forEach { it.close() } }
+    }
+
+    @Test fun bunnyCannotAliasPrimaryOrBecomeAGroupReadableSidecar() = fixture { context, _ ->
+        val files = RuntimeDatabaseFiles.open(context, RuntimeDatabaseLayout.BUNNY).use { it.physicalFiles }
+        Os.chmod(files[7].path, 416) // 0640
+        denied { RuntimeDatabaseFiles.open(context, RuntimeDatabaseLayout.BUNNY).close() }
+        Os.unlink(files[7].path)
+        Os.link(files[0].path, files[7].path)
+        denied { RuntimeDatabaseFiles.open(context, RuntimeDatabaseLayout.BUNNY).close() }
     }
 
     @Test fun persistentFilesReopenWithoutTruncationAndOnlyFourRegularFdsAreDuplicated() = fixture { context, _ ->

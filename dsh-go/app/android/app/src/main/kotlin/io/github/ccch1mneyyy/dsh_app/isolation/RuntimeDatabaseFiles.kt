@@ -23,7 +23,7 @@ internal class RuntimeDataFailure(val code: RuntimeDataCode) : IOException(code.
 }
 
 /** Trusted Main file ownership, not a complete runtime lease or revocation API.
- * Only the pinned v2 database and its three fixed sidecars can be opened. No
+ * Only fixed primary and optional Bunny families can be opened. No
  * caller pathname, directory FD, credential or shell surface is exposed.
  * The launcher must stop the isolated execution unit before retiring ownership;
  * closing these copies alone cannot revoke a descriptor already transferred.
@@ -40,7 +40,8 @@ internal class RuntimeDatabaseFiles private constructor(
      * Never explicitly unlock while a transferred duplicate could survive. */
     @Synchronized fun acquireExecutionLease() {
         if (closed) throw RuntimeDataFailure(RuntimeDataCode.CLOSED)
-        when (NativeRuntimePublication.tryDatabaseLease(descriptors[0].fd)) {
+        // Same order in all processes. Caller closes the entire owner on failure.
+        for (index in descriptors.indices step 4) when (NativeRuntimePublication.tryDatabaseLease(descriptors[index].fd)) {
             0 -> Unit
             OsConstants.EAGAIN -> throw RuntimeDataFailure(RuntimeDataCode.BUSY)
             else -> throw RuntimeDataFailure(RuntimeDataCode.UNAVAILABLE)
@@ -48,12 +49,17 @@ internal class RuntimeDatabaseFiles private constructor(
     }
 
     /** Caller owns these duplicates. No physical path or directory is returned. */
-    @Synchronized fun duplicateForTransfer(): List<ParcelFileDescriptor> {
+    // The snapshot worker must never see the Bunny family.
+    @Synchronized fun duplicateForTransfer() = duplicate(4)
+
+    @Synchronized fun duplicateForStartup() = duplicate(descriptors.size)
+
+    private fun duplicate(count: Int): List<ParcelFileDescriptor> {
         if (closed) throw RuntimeDataFailure(RuntimeDataCode.CLOSED)
         val result = mutableListOf<ParcelFileDescriptor>()
         var transferred = false
         try {
-            descriptors.forEach { result.add(ParcelFileDescriptor.dup(it.fileDescriptor)) }
+            descriptors.take(count).forEach { result.add(ParcelFileDescriptor.dup(it.fileDescriptor)) }
             val duplicates = result.toList()
             transferred = true
             return duplicates
@@ -76,24 +82,24 @@ internal class RuntimeDatabaseFiles private constructor(
     override fun toString() = "RuntimeDatabaseFiles(REDACTED)"
 
     companion object {
-        private val names = listOf("runtime-state.sqlite", "runtime-state.sqlite-wal", "runtime-state.sqlite-shm", "runtime-state.sqlite-journal")
+        private val suffixes = listOf("", "-wal", "-shm", "-journal")
         private const val PRIVATE_FILE = 384 // 0600
 
-        fun open(context: Context): RuntimeDatabaseFiles {
+        fun open(context: Context, layout: RuntimeDatabaseLayout = RuntimeDatabaseLayout.PRIMARY): RuntimeDatabaseFiles {
             RuntimePrivateDirectory.requireOwnerWorker(context)
             val descriptors = mutableListOf<ParcelFileDescriptor>()
             var transferred = false
             try {
-                val files = RuntimePrivateDirectory.open(context, listOf("v2", "sqlite")).use { directory ->
-                    val paths = names.map { File(directory.file, it) }
-                    val inodes = mutableSetOf<Pair<Long, Long>>()
+                val inodes = mutableSetOf<Pair<Long, Long>>()
+                fun family(segments: List<String>, name: String) = RuntimePrivateDirectory.open(context, segments).use { directory ->
+                    val paths = suffixes.map { File(directory.file, name + it) }
                     for (file in paths) {
                         val fd = Os.open(file.path, OsConstants.O_RDWR or OsConstants.O_CREAT or OsConstants.O_CLOEXEC or
                             OsConstants.O_NOFOLLOW or OsConstants.O_NONBLOCK, PRIVATE_FILE)
                         try {
                             val info = Os.fstat(fd)
                             if ((info.st_mode and OsConstants.S_IFMT) != OsConstants.S_IFREG || info.st_uid != Process.myUid() ||
-                                info.st_nlink != 1L || (info.st_mode and 63) != 0 || !inodes.add(info.st_dev to info.st_ino)) {
+                                info.st_nlink != 1L || (info.st_mode and 4095) != PRIVATE_FILE || !inodes.add(info.st_dev to info.st_ino)) {
                                 throw RuntimeDataFailure(RuntimeDataCode.UNAVAILABLE)
                             }
                             Os.fsync(fd)
@@ -103,6 +109,8 @@ internal class RuntimeDatabaseFiles private constructor(
                     directory.sync()
                     paths
                 }
+                val files = family(listOf("v2", "sqlite"), "runtime-state.sqlite").toMutableList()
+                if (layout == RuntimeDatabaseLayout.BUNNY) files.addAll(family(listOf("bunny", "data"), "bunny.sqlite"))
                 val result = RuntimeDatabaseFiles(files, descriptors.toList())
                 transferred = true
                 return result

@@ -99,7 +99,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
         starter.execute {
             try {
                 if (closing.get()) return@execute
-                BotCodeAssets(context) // Fail before binding if the product is not packaged.
+                val layout = BotCodeAssets(context).layout // Fail before binding if the product is not packaged.
                 android.util.Log.i("MiniMaxBotRuntime", "bot_assets_manifest_verified")
                 bound = context.bindService(Intent(context, IsolatedBotService::class.java), connection, Context.BIND_AUTO_CREATE)
                 if (!bound) throw IOException()
@@ -126,13 +126,13 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                 val model = NativeModelRequestHost(uid, selected.first, selected.second, target, transport::open, transport::close,
                     allowedModels = permitted).also { modelHost = it }
                 val files = RuntimeFileCommitHost.openBotState(context, "primary", uid, target).also { fileHost = it }
-                val source = RuntimeDatabaseFiles.open(context).also { database = it }
+                val source = RuntimeDatabaseFiles.open(context, layout).also { database = it }
                 source.acquireExecutionLease()
                 val snapshots = RuntimeSnapshotHost.open(context, source, uid, session).also { snapshotHost = it }
                 val descriptor = RuntimeDescriptorSession("/mbot-code/runtime.mjs", "97818b2890b4acae1c6bd1200a226ff506680628",
                     run.port, run.token, catalogJson = catalog)
                 RuntimeDescriptor.writeForTransfer(File(context.noBackupFilesDir, "minimax-bot-descriptor"), descriptor).use { descriptorFile ->
-                    val data = source.duplicateForTransfer()
+                    val data = source.duplicateForStartup()
                     try {
                         if (closing.get()) return@use
                         send(target, BotNodeWire.START, Bundle().apply {
@@ -140,7 +140,8 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                             putBinder("file_host", files); putString("file_session", files.session)
                             putBinder("snapshot_host", snapshots); putString("snapshot_session", session)
                             putParcelable("descriptor", descriptorFile)
-                            listOf("db", "wal", "shm", "journal").forEachIndexed { index, key -> putParcelable(key, data[index]) }
+                            check(data.size == layout.keys.size)
+                            layout.keys.forEachIndexed { index, key -> putParcelable(key, data[index]) }
                         })
                         android.util.Log.i("MiniMaxBotRuntime", "bot_grants_sent")
                     } finally { data.forEach { it.close() } }

@@ -5,8 +5,8 @@
 
 先读 [当前阶段](../HANDOFF.md)。旧 mbot 的设备证据仅供回归，下面历史任务顺序让位于 Bunny。保留独立 UID、native Key 与模型 broker、受控存储、既有数据库与版本校验。
 
-1. 下一步从 isolation/RuntimeDatabaseFiles.kt、RuntimePrivateDirectory.kt 和实际 Binder 授权读写两端开始，给主库之外的 Bunny 文件建立独立私有目录、固定名、权限和独占租约。检查全部八个 inode 互异，拒绝别名、部分授权及重复 FD。保留原四 FD 启动，八 FD 仅在显式双库模式使用。顺序为主库、Bunny，每组依次数据库、-wal、-shm、-journal。备份 worker 现有八 FD 是源与目标，不能当作双库启动参数。
-2. 产品 JNI runtime/native-node/product_entry.inc 的 StartProduct 仍限定四个，须和 Kotlin 一起适配。不要改错成 node_probe.cpp 的探针 Start。guest 入口现支持四或八，分别映射 state.db 和 bunny.db。各自 metadata 使用 0..4，4 表示虚拟目录。Bunny 逻辑路径为数据根下 bunny/data/bunny.sqlite。先测两次独立进程生命周期、拒绝非法 FD、停机和旧数据留存。C++ 输入已变，重编 SQLite addon 和备份库，重打 JS 与产品包，不复用旧摘要。
+1. Android 双库授权代码已接好。默认 primary 使用主库四 FD。打包时 prepare-product.py 追加 `--database-layout primary+bunny` 才给隔离进程八 FD，主库在前，每组依次数据库、-wal、-shm、-journal。两个库分别取独占租约。独立备份 worker 的八 FD 是主库源与备份目标，必须保持 RuntimeSnapshotOwner 仅调用 duplicateForTransfer()，双库启动使用 duplicateForStartup()。
+2. 重编 SQLite addon 和备份库，重打 JS、产品 JNI 与产品包。先跑 RuntimeDatabaseFilesTest 新增的双租约与非法权限/硬链接用例。再验证双库 START、停止重开及旧数据留存。未升钉时只可验证传递，服务不会写 Bunny 表。guest 文件映射为 state.db 与 bunny.db，各自 metadata 使用 0..4，4 表示虚拟目录。Bunny 逻辑路径为数据根下 bunny/data/bunny.sqlite。
 3. 独立评估官方源码与现有 fork 差异，在宿主跑真实 Bunny store 迁移、启用策略及服务可用性。确认文件改名恢复、备份和损坏处置有可信 owner 方案，禁止静默转空库或把普通 runtime ready 当成 Bunny ready。未验证前不切换正式 UI，不删除 mbot 数据，不自动合并旧会话。
 
 

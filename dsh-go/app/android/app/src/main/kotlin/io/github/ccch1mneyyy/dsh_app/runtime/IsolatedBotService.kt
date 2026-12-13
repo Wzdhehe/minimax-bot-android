@@ -14,6 +14,7 @@ import android.os.Messenger
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import io.github.ccch1mneyyy.dsh_app.isolation.GrantedConnectionQueue
+import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseLayout
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.Executors
@@ -35,6 +36,7 @@ internal object BotNodeWire {
 internal class BotCodeAssets(private val context: Context) {
     private val manifest: JSONObject
     val abi: String
+    val layout: RuntimeDatabaseLayout
     init {
         val bytes = context.assets.open("mbot/product-manifest.json").use { stream ->
             val result = java.io.ByteArrayOutputStream()
@@ -49,6 +51,7 @@ internal class BotCodeAssets(private val context: Context) {
         }
         manifest = JSONObject(String(bytes, Charsets.UTF_8))
         if (manifest.getString("pinCommit") != "97818b2890b4acae1c6bd1200a226ff506680628") throw IOException("bot_assets_invalid")
+        layout = RuntimeDatabaseLayout.fromManifest(manifest.opt("databaseLayout"))
         abi = manifest.getString("abi")
         if (abi !in listOf("x86_64", "arm64-v8a") || abi !in Build.SUPPORTED_ABIS) throw IOException("bot_architecture_unavailable")
         val files = manifest.getJSONObject("files")
@@ -143,7 +146,11 @@ class IsolatedBotService : Service() {
     }
     private fun start(message: Message, nonce: String) {
         val data = message.data
-        val files = listOf("descriptor", "db", "wal", "shm", "journal").map { try { descriptor(data, it) } catch (_: Exception) { null } }
+        // Both processes read the same signed manifest. Missing secondary
+        // fields cannot silently downgrade a dual-store run to four FDs.
+        val fields = data.keySet().toSet()
+        val files = (listOf("descriptor") + RuntimeDatabaseLayout.allKeys).filter { it in fields }
+            .map { try { descriptor(data, it) } catch (_: Exception) { null } }
         val model = data.getBinder("model_host"); val modelSession = data.getString("model_session")
         val fileHost = data.getBinder("file_host"); val fileSession = data.getString("file_session")
         val snapshots = data.getBinder("snapshot_host"); val snapshotSession = data.getString("snapshot_session")
@@ -158,6 +165,8 @@ class IsolatedBotService : Service() {
         worker.execute {
             try {
                 val assets = BotCodeAssets(this)
+                if (!assets.layout.accepts(fields) || files.size != assets.layout.keys.size + 1 ||
+                    files.map { it!!.fd }.toSet().size != files.size) throw IOException("bot_database_grant_invalid")
                 EmbeddedBotNode.configure(this, model, modelSession!!, fileHost, fileSession!!, snapshots, snapshotSession!!,
                     assets::read,
                     ready = {

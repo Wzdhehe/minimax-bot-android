@@ -20,6 +20,7 @@ done
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/BrokerProtocol.kt" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/WorkspacePathPolicy.kt" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/WorkspaceBroker.kt" \
+  "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/RuntimeDatabaseLayout.kt" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/IsolationSessionGate.kt" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/GrantedConnectionQueue.kt" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/SqliteBackupReply.kt" \
@@ -48,6 +49,7 @@ classpath="$test_dir/tests.jar:$classpath"
   io.github.ccch1mneyyy.dsh_app.model.NativeModelPayloadTest \
   io.github.ccch1mneyyy.dsh_app.isolation.WorkspacePathPolicyTest \
   io.github.ccch1mneyyy.dsh_app.isolation.WorkspaceBrokerTest \
+  io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseLayoutTest \
   io.github.ccch1mneyyy.dsh_app.isolation.IsolationSessionGateTest \
   io.github.ccch1mneyyy.dsh_app.isolation.GrantedConnectionQueueTest \
   io.github.ccch1mneyyy.dsh_app.isolation.SqliteBackupReplyTest \

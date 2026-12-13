@@ -5,7 +5,11 @@
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
 
-首阶段在 0f78de1 上增加可选第二组 SQLite FD。当前 Android 仍只传四个 FD，产品不会自动创建 Bunny 数据库。宿主已验证八 FD 下的主库与 Bunny 库独立写入、WAL 生命周期、跨进程重开与 integrity_check，未运行官方 Bunny 迁移或 Android 构建。Bunny 暂无备份或损坏重建能力，不准借用主库快照端口。
+第二阶段在 14da245 上接通 Main、Binder START、隔离服务与产品 JNI 的双库授权代码。prepare-product.py 增加可选 `--database-layout primary+bunny`，默认 primary，旧包缺字段仍走四 FD。两端读取 APK 清单，拒绝缺项、额外字段和布局不一致。双库私有文件各自上锁，主库快照仍只复制前四个 FD。该选项只准备存储，不启用 Bunny 服务。
+
+验证为 Kotlin 2.2.21 + Robolectric Android 15 android-all 编译产品入口及依赖、布局 JUnit 3 项、产品准备脚本 36 项（模拟编译器）、Linux g++ 使用 Android JNI 头与 Node 桌面头编译 MBOT_PRODUCT_NODE 对象。新增两个 RuntimeDatabaseFilesTest 设备用例，尚未在 Android 执行。未做 NDK 链接、APK、设备 Binder 或模型回合。
+
+首阶段在 0f78de1 上增加可选第二组 SQLite FD。首阶段仅适配 guest，第二阶段补 Android 传递。宿主已验证八 FD 下的主库与 Bunny 库独立写入、WAL 生命周期、跨进程重开与 integrity_check，未运行官方 Bunny 迁移或 Android 构建。Bunny 暂无备份或损坏重建能力，不准借用主库快照端口。
 
 Linux 宿主验证使用 Node 24.22.3、官方 24.22.2 桌面头、esbuild 0.28.2 和摘要校验过的 better-sqlite3 12.11.1。运行 node --test 覆盖 runtime-sqlite*.test.mjs 及 product-bootstrap.test.mjs 共 37 项，单独编译 mobile-filesystem.mjs 运行 test-filesystem.mjs 共 6 项。prepare-probe.py --bundle-only 生成探针后 test-fd-vfs.py --archive <已校验归档> --node-probe 通过，包含新增 test-bunny-fd-node.mjs。仅宿主，未用 Android headers 或 NDK，未跑完整上游打包。
 
