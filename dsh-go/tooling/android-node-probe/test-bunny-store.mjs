@@ -26,6 +26,25 @@ const inputs = {
 };
 
 const libraryInputs = {
+  'conversation-contract/index.ts': 'd0997452bdd71c743f5efea44681633c29316d49cb0d45a3bb295f24e79c11d8',
+  'conversation-contract/process-local.ts': '447b464e94ed257e911206ef56c3a46e5cade5be0f750128c4174e30fad17a5a',
+  'infra/db/schema/queue.ts': '1d9c335a126a1d7f52225176d504e409d714e1f8aeb56aff9d055194740f2828',
+  'service/session-system/queue/committed-service.ts': 'bdcbb8d6086ad9e910be261e068598b3bc9e95b75f08c7fbc6b2e750aff40b69',
+  'service/session-system/queue/policy.ts': 'dc61c350fa3c1fe5a0476be8b42da1534dfc639f794a8bc328ce98919ab92890',
+  'service/session-system/queue/repo/codec.ts': '36220f26c7545ebb888c34f90032073d0e966dd2a5edefdd4fe73a4f6e7a0c18',
+  'service/session-system/queue/repo/contract.ts': '1b7815a2cfb808a75354eaa6537d6e27969b0956dfb6d8938a6c1c4fa19f4a9f',
+  'service/session-system/queue/repo/drizzle.ts': '2fdba8c52c007038291b4dbf00b8f91635d72828dbf5abca76ae6655b5573da7',
+  'service/session-system/queue/repo/enqueue-batch.ts': 'e5d73fb6bceb3dbdef830e3c30410e8ae9e92b73a3ee34f0d9b13ac96d233882',
+  'service/session-system/queue/repo/policy.ts': 'cd31b532b9939c7fcd9bdc0a38a5fb67d38975f3f909cc2b61dd03fda1ff7a43',
+  'service/session-system/queue/repo/readiness.ts': 'c40027f0c47c579f7fbd99cae355d44bed077fee17d69d8d44d4eb287e92c224',
+  'service/session-system/queue/routing.ts': 'e1e9a23852dad8a08c4f6b474c0e6008fb79053bafea128ee8b32593485faefa',
+  'service/session-system/queue/service.ts': '32c0865dbad794f0479997dbbce71ba68d851cf8806c536bccffb9a1a26c1f66',
+  'service/session-system/queue/types.ts': '3d224dcd47b73cefd444731a2ff2935220344d470c9d49e651b387f9cd769212',
+  'service/session-system/shared/user-message-id.ts': '7abd48b22a1c9039c4cd27ab469a5907d8e066cab7bfe14873443e260e82da7f',
+  'service/turn-system/queued-turn-completion.ts': 'd5d13a89440b77ae582c92a7e9724b68c184afe63277bc8d0650b9e17cee28de',
+  'service/turn-system/turn-submission.service.ts': '904df4264bcf83ce2a90b8b9badb13e518907c6475164c36af4c65d371d359bb',
+  'service/v1-conversation-compat/v1-compatible-turn-submission.service.ts': '3287857e2630081633eb2bdc618824d887a3c48a4326ee9ca712b584dfe4dba8',
+  'service/v1-conversation-compat/v1-conversation-compat.ts': '99cc8396e4c01d9d4ee903c5693dfffa6fad7dbf2e7b6b12646afb94c785b0e3',
   'infra/db/schema/turn.ts': '23841d589c4d3f2da8d626a58de8ae7dd5a23a5cee547c47e3fec78644c83457',
   'service/session-system/sessions/repo/drizzle/interaction-mode.ts': 'bed7ee43cf84753bfb3b0593178a3e319f660ffdcbe3116fe7725b7b06784ee6',
   'application/session/root-application.ts': 'b63d754982953f3de854529bdb553859601c92b0a903bfe2028d9fe925dffd3e',
@@ -86,6 +105,7 @@ const libraryInputs = {
 };
 
 function inputPath(name) {
+  if (name.startsWith('conversation-contract/')) return 'packages/agent-modules/conversation-contract/src/' + name.slice('conversation-contract/'.length);
   if (name === 'bunny-config.ts') return 'packages/config/src/' + name;
   const base = 'packages/local-runtime-v2/src/';
   if (name === 'workline.service.ts') return base + 'service/bunny/orchestration/' + name;
@@ -126,8 +146,15 @@ async function build(dir) {
         .map(name => name + '=' + refused).join(',')],
     ['../reset/bunny-backups.js', "export const BUNNY_DATABASE_BACKUP_NAME='unused',BUNNY_HOME_BACKUP_NAME='unused'," +
       ['createBackupDir','listBackups','readBackup','writeBackupFiles'].map(name => name + '=' + refused).join(',')],
-    ['@mavis/conversation-contract', "export const hasConversationTaskModelSelection=" + refused +
-      ", TRUSTED_LEGACY_IM_ROOT_PURPOSE_MARKER='[mavis:trusted-legacy-im-root]'"],
+    ['../session-system/index.js', 'export {QueueServiceError} from "./service/session-system/queue/service.ts";' +
+      'export {createUserMessageId} from "./service/session-system/shared/user-message-id.ts";' +
+      'export const sanitizeDisplayAttachment=' + refused + ',isInlineDisplayDataUrl=' + refused +
+      ',toConversationCommittedMessage=' + refused],
+    ['../turn-system/index.js', 'export const parseBackgroundTaskDeliveryOrigin=' + refused],
+    ['../../../content-safety/index.js', 'export const isInputSafetyDecision=' + refused],
+    ['./agent-host/index.js', 'export const queueModelFromAgentHost=model=>{if(model!==undefined)throw Error("unexpected_model")}'],
+    ['./execution/message-query-authorship.js', 'export const resolveGenuineUserQueryText=' + refused],
+    ['../session-clio/index.js', 'export const sessionClioQueuedQueryId=' + refused],
     ['@mavis/config/data-dir', "export const NEW_DATA_DIR_BASENAME='.minimax',LEGACY_DATA_DIR_BASENAME='.mavis'"],
     ['../../../../agent-shell/index.js', 'export const parseResolvedAgentShell=' + refused + ',parseAgentShellPreference=' + refused],
     ['../../messages/repo/search-match.js', 'export const latestMessageMatch=' + refused +
@@ -143,6 +170,14 @@ async function build(dir) {
       'export {ArtifactLibraryService} from "./service/session-system/files/library/service.ts"',
       'export {initializeBunny} from "./service/bunny/initialize.ts"',
       'export {DatabaseClient} from "./client.ts"',
+      'export {queueItems,queuePauses,queueRowMigrations} from "./infra/db/schema/queue.ts"',
+      'export {createQueueRepository} from "./service/session-system/queue/repo/drizzle.ts"',
+      'export {QueueService} from "./service/session-system/queue/service.ts"',
+      'export {CommittedQueueService} from "./service/session-system/queue/committed-service.ts"',
+      'export {createTurnSubmissionService} from "./service/turn-system/turn-submission.service.ts"',
+      'export {createQueuedTurnCompletionRegistry} from "./service/turn-system/queued-turn-completion.ts"',
+      'export {createV1CompatibleTurnSubmission} from "./service/v1-conversation-compat/v1-compatible-turn-submission.service.ts"',
+      'export {V1ConversationCompatibilityService} from "./service/v1-conversation-compat/v1-conversation-compat.ts"',
       'export {SessionRootApplication} from "./application/session/root-application.ts"',
       'export {RootSessionInvariantService} from "./service/session-system/sessions/root/root-invariant-service.ts"',
       'export {SessionRecordService} from "./service/session-system/sessions/lifecycle/record-service.ts"',
@@ -162,6 +197,7 @@ async function build(dir) {
         }
         if (path.endsWith('/infra/db/bunny-store.js')) return { path: join(dir, 'bunny-store.ts') };
         if (path.endsWith('/infra/db/schema/bunny-store.js')) return { path: join(dir, 'schema/bunny-store.ts') };
+        if (path === '@mavis/conversation-contract') return { path: join(dir, 'conversation-contract/index.ts') };
         if (importer === join(dir, 'application/session/root-application.ts')) {
           if (path === '../errors.js') return { path: 'application/errors', namespace: 'fixture' };
           if (path === '../../service/session-system/index.js') {
@@ -174,7 +210,7 @@ async function build(dir) {
           return { path: join(host, 'runtime-sqlite-module.mjs') };
         }
       });
-      b.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: fixtures.get(path) }));
+      b.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: fixtures.get(path), resolveDir: dir }));
     } }],
   });
 }
@@ -215,10 +251,12 @@ async function execute(dir) {
   // No main migrations, model call, HTTP service or real account here.
   const main = new api.DatabaseClient({ dataDir });
   if (mode === 'first') {
-    for (const table of [api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
+    for (const table of [api.queueItems, api.queuePauses, api.queueRowMigrations, api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
       const { name, columns } = api.getTableConfig(table);
       main.rawDb.exec('CREATE TABLE "' + name + '" (' + columns.map(c => '"' + c.name + '" ' + c.getSQLType() + (c.primary ? ' PRIMARY KEY' : '')).join(',') + ')');
     }
+    main.rawDb.exec(`CREATE UNIQUE INDEX local_runtime_queue_items_session_item
+      ON local_runtime_queue_items(session_id, item_id)`);
     main.rawDb.exec(`CREATE VIRTUAL TABLE local_runtime_sessions_fts USING fts5(
       session_id UNINDEXED, session_id_terms, agent_name_terms, title_terms, workspace_dir_terms,
       purpose_terms, status_terms, session_type_terms)`);
@@ -258,11 +296,28 @@ async function execute(dir) {
   const application = new api.SessionRootApplication({ invariant });
   const roots = createBunnyRootAccess({ sessions, application });
   const coordinator = api.initializeBunny({ dataDir, bunnyDb: store.db, agents, roots });
-  const sent = [];
-  const ingress = { async submit(input) {
-    sent.push({ input, view: coordinator.viewState() });
-    return { mode: 'started', turnId: 'fixture', completion: Promise.resolve({ turnId: 'fixture', status: 'completed', messages: [] }) };
-  } };
+  // Stop at durable admission. Dispatch records the wake, never executes a model.
+  const wakes = [];
+  const completions = api.createQueuedTurnCompletionRegistry();
+  const queue = new api.CommittedQueueService({
+    queue: new api.QueueService({ sessions, store: api.createQueueRepository({ db: main.db }) }),
+    facts: { handle: facts => completions.handleFacts(facts) },
+  });
+  const turns = api.createTurnSubmissionService({
+    queue, completions, activeTurnId: () => undefined,
+    dispatcher: { async dispatch(id) { wakes.push({ id, view: coordinator.viewState() }); } },
+  });
+  const submission = api.createV1CompatibleTurnSubmission({
+    turns, attachmentMaterializer: { async materialize({ message }) {
+      assert.deepEqual(Object.keys(message), ['content']);
+      return { message, async discardCreated() {} };
+    } },
+  });
+  const { ingress } = new api.V1ConversationCompatibilityService({
+    submission, sessions: { repository: sessions, queue, messages: { repository: {
+      async listTurn() { return []; },
+    } } },
+  });
   const session = createBunnyStoreSession({ store, worklines, coordinator, ingress, enabled: () => enabled(true, policy), readWorklines: api.readBunnyWorklines });
   try {
     let calls = 0;
@@ -331,12 +386,46 @@ async function execute(dir) {
     assert.equal(coordinator.viewState().spaceId, space.id);
     await assert.rejects(session.enterMain('unknown'), { code: 'bunny_space_missing' });
     assert.equal(coordinator.viewState().spaceId, space.id);
+    const pending = await ingress.listQueued(rootId);
+    assert.equal(pending.length, mode === 'first' ? 0 : 1);
+    if (mode === 'reopen') {
+      const previous = await ingress.findQueuedByClientRequestId(rootId, 'persist');
+      assert.equal(previous.itemId, pending[0].itemId);
+      assert.equal(previous.message.content, '重启保留');
+      assert.equal(previous.status, 'queued');
+      assert.equal(wakes.length, 0);
+      assert.equal(await session.queuedStatus('persist'), 'queued');
+      assert.equal(await session.cancelQueued('persist'), 'cancelled');
+      assert.equal(await session.queuedStatus('persist'), 'absent');
+    }
     const receipt = await session.submitText(space.id, '测试', 'fixture-request');
-    assert.deepEqual(await receipt.completion, { status: 'completed', turnId: 'fixture' });
-    assert.equal(sent.length, 1);
-    assert.equal(sent[0].view.spaceId, space.id);
-    assert.deepEqual(sent[0].input, { source: 'api', sessionId: rootId, message: { content: '测试' },
-      allowQueue: true, clientRequestId: 'fixture-request' });
+    assert.equal(receipt.mode, 'queued');
+    assert.equal(wakes.length, 1);
+    assert.equal(wakes[0].view.spaceId, space.id);
+    assert.equal(wakes[0].id, rootId);
+    const item = await ingress.findQueuedByClientRequestId(rootId, 'fixture-request');
+    assert.equal(item.message.content, '测试');
+    assert.equal(item.source, 'api');
+    assert.equal(item.sessionId, rootId);
+    assert.equal(item.agentName, 'bunny');
+    assert.equal(item.status, 'queued');
+    assert.equal((await ingress.listQueued(rootId)).length, 1);
+    assert.equal(await session.queuedStatus('fixture-request'), 'queued');
+    const duplicate = await session.submitText(space.id, '测试', 'fixture-request');
+    assert.equal(duplicate.turnId, receipt.turnId);
+    assert.equal((await ingress.listQueued(rootId)).length, 1);
+    assert.equal(await session.cancelQueued('fixture-request'), 'cancelled');
+    assert.equal(coordinator.viewState().spaceId, space.id);
+    assert.equal(await session.cancelQueued('fixture-request'), 'absent');
+    assert.deepEqual(await duplicate.completion, { status: 'aborted', turnId: receipt.turnId });
+    assert.deepEqual(await receipt.completion, { status: 'aborted', turnId: receipt.turnId });
+    assert.deepEqual(await ingress.listQueued(rootId), []);
+    if (mode === 'first') {
+      const next = await session.submitText(null, '重启保留', 'persist');
+      assert.equal(next.mode, 'queued');
+      assert.notEqual(next.turnId, receipt.turnId);
+      assert.equal(wakes.at(-1).view.spaceId, undefined);
+    }
     await session.enterMain(null);
     assert.equal(coordinator.viewState().spaceId, undefined);
     assert.equal(session.sessionSpace(rootId), undefined);
@@ -356,6 +445,7 @@ async function execute(dir) {
     await assert.rejects(session.listSpaces(), { code: 'bunny_disabled' });
     await assert.rejects(store.backup('/tmp/denied.sqlite'), { code: 'runtime_sqlite_backup_unavailable' });
   } finally {
+    completions.close();
     session.close();
     assert.throws(() => store.open(), /closed/);
     main.close();
@@ -396,7 +486,7 @@ if (library === '--list-inputs') {
         assert.deepEqual(fs.readFileSync(join(dir, '0')), before);
       }
     }
-    console.log('PASS: official Bunny store lazy open, official root creation and pointer repair, Space create/update/link, durable mirrors, restart, corruption refusal; Linux host only');
+    console.log('PASS: official Bunny store lazy open, official root creation and pointer repair, official ingress queue, deduplication, cancellation, Space create/update/link, durable mirrors, restart, corruption refusal; Linux host only');
   } finally {
     for (const fd of fds) fs.closeSync(fd);
     fs.rmSync(dir, { recursive: true, force: true });

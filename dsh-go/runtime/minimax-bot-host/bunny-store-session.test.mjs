@@ -224,3 +224,63 @@ test('foreign agent requests never reach the root owner', async () => {
   await assert.rejects(roots.getRootSessionByAgent('other'), refused('bunny_main_unavailable'));
   assert.equal(calls, 0);
 });
+
+function queuedFixture(item, cancel, enabled = () => true) {
+  const calls = [];
+  const { session } = fixture({
+    enabled,
+    coordinator: {
+      withMainSession: run => run('owner'),
+      reportViewState: () => calls.push('view'),
+    },
+    ingress: {
+      findQueuedByClientRequestId(id, request) {
+        calls.push([id, request]);
+        return item;
+      },
+      cancelQueued(id, key) {
+        calls.push([id, key]);
+        return cancel;
+      },
+    },
+  });
+  return { session, calls };
+}
+const own = { agentName: 'bunny', sessionId: 'owner', source: 'api',
+  itemId: 'q', clientRequestId: 'request', status: 'queued' };
+
+test('cancel is scoped to the exact mobile request and never changes the current view', async () => {
+  for (const patch of [{ sessionId: 'other' }, { agentName: 'other' }, { source: 'cron' },
+    { clientRequestId: 'other' }, { status: 'unknown' }, { itemId: '' }]) {
+    const { session, calls } = queuedFixture({ ...own, ...patch });
+    await assert.rejects(session.cancelQueued('request'), refused('bunny_main_outcome_unknown'));
+    assert.deepEqual(calls, [['owner', 'request']]);
+  }
+  const { session, calls } = queuedFixture(own);
+  await assert.rejects(session.queuedStatus('../bad'), refused('bunny_message_invalid'));
+  assert.deepEqual(calls, []);
+});
+
+test('claimed or racing queue items never report a successful cancellation', async () => {
+  const claimed = queuedFixture({ ...own, status: 'claimed' });
+  assert.equal(await claimed.session.cancelQueued('request'), 'claimed');
+  assert.deepEqual(claimed.calls, [['owner', 'request']]);
+  for (const result of [undefined, 'not_editable', { ...own, itemId: 'other' }]) {
+    const { session, calls } = queuedFixture(own, result);
+    const request = session.cancelQueued('request');
+    if (typeof result === 'object') await assert.rejects(request, refused('bunny_main_outcome_unknown'));
+    else assert.equal(await request, result ?? 'absent');
+    assert.deepEqual(calls, [['owner', 'request'], ['owner', 'q']]);
+  }
+});
+
+test('policy removal while looking up an item prevents cancellation', async () => {
+  const pending = Promise.withResolvers();
+  let enabled = true;
+  const { session, calls } = queuedFixture(pending.promise, own, () => enabled);
+  const request = session.cancelQueued('request');
+  enabled = false;
+  pending.resolve(own);
+  await assert.rejects(request, refused('bunny_main_outcome_unknown'));
+  assert.deepEqual(calls, [['owner', 'request']]);
+});

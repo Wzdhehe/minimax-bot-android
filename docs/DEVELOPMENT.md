@@ -23,13 +23,15 @@ done < "$source_dir/inputs.txt"
 python3 "$probe/test-fd-vfs.py" --node-probe --bunny-source "$source_dir"
 ```
 
-可加 `--archive /path/to/better-sqlite3.tgz` 复用已有归档。也可直接指向上述官方提交的 LF checkout。完整验证核对 65 份输入的 SHA256，再在临时目录编译。只跑迁移时用 `--bunny-db "$source_dir/$db"` 替代 `--bunny-source`。两者都省略时仅跑原双库与快照测试。
+可加 `--archive /path/to/better-sqlite3.tgz` 复用已有归档。也可直接指向上述官方提交的 LF checkout。完整验证核对 84 份输入的 SHA256，再在临时目录编译。只跑迁移时用 `--bunny-db "$source_dir/$db"` 替代 `--bunny-source`。两者都省略时仅跑原双库与快照测试。
 
 `test-bunny-store.mjs` 使用官方 lazy store、DatabaseClient、迁移、schema、设置、策略解析与 readBunnyWorklines，配合锁定的 Drizzle、实际 SQLite FD addon 和移动文件系统。在独立子进程依次验证新建、重开、损坏拒绝。Space 经官方 BunnyWorklineService 和 ArtifactLibraryService 创建、改名和更新目标。核对同名冲突、审核拒绝后原名不变、目录稳定、重开后 meta.json 与 context.md 内容、可见会话归属和隐藏会话拒绝。BunnyService 使用官方初始化和视图状态，验证切换与清空 Space 不会永久绑定主会话。
 
 主会话经 SessionRootApplication、RootSessionInvariantService、SessionRecordService 和官方 Drizzle 仓库创建，实际写入主库及 FTS5。首开提供另一 Agent 的错误指针，四次并发进入只产生一次创建事件。重开进程丢弃指针，再次查库，父进程逐字比较两次的主会话 ID。另检查错误指针修复、隐藏主会话可见性和原 Agent 归属。
 
-主库用最小表结构，未跑完整主库迁移和项目触发器。Agent 注册和指针、工作目录、metadata.create 到仓库的转接、策略输入、审核、日志与指标使用夹具。未接模型预设参与者。ingress 只记录请求并返回模拟回执。未连真实账号、模型或 Android 服务。禁用或缺失策略不准开启数据库。现有文件系统拒绝直接改名，SQLite 禁止内存路径。损坏测试只覆盖非空坏字节，不代表已能恢复数据。
+文本请求经官方 V1ConversationCompatibilityService.ingress、createV1CompatibleTurnSubmission、createTurnSubmissionService、CommittedQueueService 和 Drizzle 队列写入主库。核对同一请求在排队期间去重、取消后两个等待者都收到 aborted、下一条中文消息重开后可查可取消。queuedStatus 和 cancelQueued 只按当前 Bunny 主会话和 clientRequestId 查找 API 项，不返回队列正文。absent 仅说明队列中未找到，不能据此重发或标记成功。claimed 或 not_editable 时不能声称取消成功。
+
+主库用最小表结构，未跑完整主库迁移和项目触发器。Agent 注册和指针、工作目录、metadata.create 到仓库的转接、策略输入、审核、日志与指标使用夹具。未接模型预设参与者。附件处理只允许纯文本，dispatcher 只记录唤醒和当时的视图，消息历史为空夹具。未验证实际派发时的 Space 上下文、执行中断或模型输出。未连真实账号、模型或 Android 服务。禁用或缺失策略不准开启数据库。现有文件系统拒绝直接改名，SQLite 禁止内存路径。损坏测试只覆盖非空坏字节，不代表已能恢复数据。
 
 ## 环境与版本
 

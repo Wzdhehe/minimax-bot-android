@@ -5,6 +5,8 @@
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
 
+第七阶段在 10164bd 上将模拟 ingress 换成官方 ConversationIngress、Turn 提交、队列和完成通知。Linux 宿主在真实主库 FD 上验证排队期间按请求 ID 去重、取消、继续提交和进程重开查回待处理消息。补充取消竞态、跨会话及撤权保护。60 项宿主测试和完整 FD VFS 测试通过。复现命令自动列出 84 份校验输入，见[开发命令](DEVELOPMENT.md)。实际派发仍由测试记录唤醒，尚未执行模型或打包 Android。
+
 第六阶段在 edc8147 上移除固定的主会话 ID。官方根会话服务在 Linux 真实主库 FD 上创建并重开 Bunny 主会话，错误的跨 Agent 指针得到修复，进程重开后 ID 不变，四次并发进入只创建一条记录。createBunnyRootAccess 只交出 Bunny 未归档的根对话 ID，不提供重置和接管入口。57 项宿主测试和完整 FD VFS 测试通过。现在由探针列出 65 份哈希校验输入，见[开发命令](DEVELOPMENT.md)。主库 schema、Agent 指针和消息接收端仍有夹具，尚未切换产品、验证 Android 或真实模型。以下阶段的输入数量和替身范围为当时记录。
 
 第五阶段在 66d3df9 上接入官方 Space 写入服务和 Bunny 主会话入口。Linux 宿主用真实双库、官方工作线与文件服务验证创建、改名、目标更新、磁盘镜像、会话归属和跨进程重开。主会话通过 withMainSession 解析，选中 Space 只改变视图。submitText 传递请求 ID，分别返回受理回执与完成状态，拒绝错配或关闭后迟到的结果。写入结果不明时不自动重试。

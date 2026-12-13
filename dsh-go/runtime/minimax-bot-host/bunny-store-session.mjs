@@ -77,8 +77,14 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
   }
   // A view selection is transient, not an assignment of the root session
   // to a Space. Resolve the current root inside Bunny's own serialization.
+  function requestKey(value) {
+    if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) throw failure('bunny_message_invalid');
+    return value;
+  }
+  // A queue lookup must not change the selected Space.
+  const keepView = Symbol('keepView');
   async function withMain(spaceId, run) {
-    if (spaceId !== null) identifier(spaceId);
+    if (spaceId !== keepView && spaceId !== null) identifier(spaceId);
     if (typeof coordinator?.withMainSession !== 'function' || typeof coordinator.reportViewState !== 'function') {
       throw failure('bunny_main_unavailable');
     }
@@ -89,7 +95,7 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
       const result = await coordinator.withMainSession(async (sessionId) => {
         requireEnabled();
         if (typeof sessionId !== 'string' || !sessionId.trim()) throw failure('bunny_main_unavailable');
-        if (spaceId !== null) {
+        if (spaceId !== keepView && spaceId !== null) {
           const rows = await readWorklines(store.db);
           requireEnabled();
           if (!rows.some(row => row.id === spaceId)) {
@@ -97,7 +103,9 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
             throw failure('bunny_space_missing');
           }
         }
-        coordinator.reportViewState(spaceId === null ? { panelOpen: false } : { panelOpen: false, spaceId });
+        if (spaceId !== keepView) {
+          coordinator.reportViewState(spaceId === null ? { panelOpen: false } : { panelOpen: false, spaceId });
+        }
         requireEnabled();
         submitted = true;
         return run(sessionId);
@@ -110,7 +118,30 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
       throw failure(missing ? 'bunny_space_missing' : 'bunny_main_unavailable');
     }
   }
+  async function queueRequest(clientRequestId, cancel) {
+    requestKey(clientRequestId);
+    if (typeof ingress?.findQueuedByClientRequestId !== 'function' ||
+        (cancel && typeof ingress.cancelQueued !== 'function')) throw failure('bunny_main_unavailable');
+    return withMain(keepView, async sessionId => {
+      const matches = item => item?.sessionId === sessionId && item.agentName === 'bunny' &&
+        item.clientRequestId === clientRequestId && item.source === 'api' &&
+        typeof item.itemId === 'string' && item.itemId.trim().length > 0;
+      const item = await ingress.findQueuedByClientRequestId(sessionId, clientRequestId);
+      requireEnabled();
+      // An absent queue item may already have started, failed or completed.
+      if (item === undefined) return 'absent';
+      if (!matches(item) || !['queued', 'claimed'].includes(item.status)) throw failure('bunny_main_outcome_unknown');
+      if (!cancel || item.status === 'claimed') return item.status;
+      const removed = await ingress.cancelQueued(sessionId, item.itemId);
+      if (removed === undefined) return 'absent';
+      if (removed === 'not_editable') return 'not_editable';
+      if (!matches(removed) || removed.itemId !== item.itemId) throw failure('bunny_main_outcome_unknown');
+      return 'cancelled';
+    });
+  }
   return Object.freeze({
+    queuedStatus(clientRequestId) { return queueRequest(clientRequestId, false); },
+    cancelQueued(clientRequestId) { return queueRequest(clientRequestId, true); },
     async enterMain(spaceId = null) {
       return withMain(spaceId, sessionId => ({ sessionId, spaceId }));
     },
@@ -119,8 +150,8 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
     // admission receipt immediately; completion must not block later turns.
     async submitText(spaceId, text, clientRequestId) {
       if (typeof ingress?.submit !== 'function') throw failure('bunny_main_unavailable');
-      if (typeof text !== 'string' || !text.trim() || typeof clientRequestId !== 'string' ||
-          !/^[A-Za-z0-9_-]{1,128}$/.test(clientRequestId)) throw failure('bunny_message_invalid');
+      if (typeof text !== 'string' || !text.trim()) throw failure('bunny_message_invalid');
+      requestKey(clientRequestId);
       return withMain(spaceId, async sessionId => {
         const accepted = await ingress.submit({
           sessionId, source: 'api', message: { content: text }, allowQueue: true, clientRequestId,
