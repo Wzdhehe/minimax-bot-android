@@ -58,6 +58,8 @@ def run(archive=None, ndk=None, node_probe=False, runtime_bundle=None):
             subprocess.run(['g++', '-shared', *map(str, objects), '-ldl', '-lpthread', '-lm', '-o', str(library)], check=True)
             subprocess.run(['node', str(ROOT / 'test-fd-vfs-node.cjs'), str(library),
                             str(ROOT / 'build/sqlite-probe/wrapper.cjs')], check=True)
+            subprocess.run(['node', str(ROOT / 'test-bunny-fd-node.mjs'), str(library),
+                            str(ROOT / 'build/sqlite-probe/wrapper.cjs')], check=True)
             subprocess.run(['node', str(ROOT / 'test-snapshot-fd-node.cjs'), str(library),
                             str(ROOT / 'build/sqlite-probe/wrapper.cjs')], check=True)
             if runtime_bundle is not None:

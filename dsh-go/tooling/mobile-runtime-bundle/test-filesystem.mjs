@@ -23,6 +23,24 @@ const files={
 };
 const bytes=Buffer.alloc(8192,97),sha256=createHash('sha256').update(bytes).digest('hex');
 const {installMobileFilesystem}=await import(url);
+if(phase==='bunny'){
+ const view=(size)=>(slot)=>({present:slot!==2,mode:slot===4?0o40700:0o100600,size});
+ installMobileFilesystem({files,metadata:view(42),bunnyMetadata:view(73)});
+ const root='/mbot-data/runtime',main=root+'/v2/sqlite/runtime-state.sqlite',bunny=root+'/bunny/data/bunny.sqlite';
+ assert.equal(fs.statSync(main).size,42);
+ assert.equal((await fs.promises.stat(bunny)).size,73);
+ assert.notEqual(fs.statSync(main).ino,fs.statSync(bunny).ino);
+ assert.equal(fs.existsSync(bunny+'-shm'),false);
+ assert.equal(fs.statSync(bunny+'-wal').size,73);
+ assert.throws(()=>fs.readFileSync(bunny),{code:'EPERM'});
+ assert.throws(()=>fs.writeFileSync(bunny+'-wal','bad'),{code:'EPERM'});
+ assert.throws(()=>fs.renameSync(root+'/bunny',root+'/old'),{code:'EPERM'});
+ assert.throws(()=>fs.rmSync(root+'/bunny/data',{recursive:true}),{code:'EPERM'});
+ fs.mkdirSync(root+'/bunny/memory',{recursive:true});
+ fs.writeFileSync(root+'/bunny/memory/notes','durable');
+ assert.equal(fs.readFileSync(root+'/bunny/memory/notes','utf8'),'durable');
+ process.exit(0);
+}
 if(phase==='corrupt'){assert.throws(()=>installMobileFilesystem({files,assets:[{path:'assets/example.txt',bytes:bytes.length,sha256,base64:bytes.toString('base64')}]}),{code:'mobile_fs_state_invalid'});assert.equal(commits,0);process.exit(0)}
 installMobileFilesystem({files,assets:[{path:'assets/example.txt',bytes:bytes.length,sha256,base64:bytes.toString('base64')}]});
 if(phase==='write'){
@@ -115,4 +133,12 @@ test('unchanged startup metadata avoids Main publications while real changes and
 });
 test('a new process may reuse only the validated restored manifest for unchanged metadata', (t) => {
   const root=fixture(t);run(root,'seed-noops');run(root,'restored-noops');
+});
+
+test('Bunny data and WAL are native-only while ordinary Bunny memory remains durable', (t) => {
+  const root = fixture(t);
+  run(root, 'bunny');
+  const manifest = readFileSync(join(root, 'runtime-fs-state.json'), 'utf8');
+  assert.ok(manifest.includes('bunny/memory/notes'));
+  assert.ok(!manifest.includes('bunny/data'));
 });

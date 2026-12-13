@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Verification-only SQLite VFS: explicit data FDs. No product launcher wiring.
+// SQLite VFS for explicit data FDs. The owner controls which families exist.
 // Reuses SQLite unix locking/SHM/inode bookkeeping, including deferred close.
 #include <sqlite3.h>
 #include <sys/stat.h>
@@ -176,10 +176,10 @@ extern "C" int mbot_register_readonly_snapshot_fd(int descriptor, char* output, 
 // Inspect held files without opening/closing aliases: closing an alias could
 // release this process's POSIX SQLite locks. Slot 4 is the virtual namespace,
 // never a physical directory FD or a caller-selected path.
-extern "C" int mbot_fd_vfs_metadata(int slot, struct stat* info, int* present) {
+static int family_metadata(bool bunny, int slot, struct stat* info, int* present) {
   if (!info || !present || slot < 0 || slot > 4) return SQLITE_MISUSE;
   std::lock_guard<std::mutex> lock(gate);
-  if (!registered) return SQLITE_MISUSE;
+  if (!registered || (bunny && !files.count("bunny.db"))) return SQLITE_MISUSE;
   if (slot == 4) {
     std::memset(info, 0, sizeof(*info));
     info->st_mode = S_IFDIR | 0700;
@@ -188,11 +188,19 @@ extern "C" int mbot_fd_vfs_metadata(int slot, struct stat* info, int* present) {
     return SQLITE_OK;
   }
   const char* names[] = {"state.db", "state.db-wal", "state.db-shm", "state.db-journal"};
-  const auto found = files.find(names[slot]);
+  const char* bunnyNames[] = {"bunny.db", "bunny.db-wal", "bunny.db-shm", "bunny.db-journal"};
+  const auto found = files.find(bunny ? bunnyNames[slot] : names[slot]);
   if (found == files.end()) return SQLITE_NOTFOUND;
   if (fstat(found->second.fd, info) != 0 || !S_ISREG(info->st_mode) || info->st_size < 0) return SQLITE_IOERR_FSTAT;
   *present = !found->second.sidecar || info->st_size > 0;
   return SQLITE_OK;
+}
+
+extern "C" int mbot_fd_vfs_metadata(int slot, struct stat* info, int* present) {
+  return family_metadata(false, slot, info, present);
+}
+extern "C" int mbot_bunny_fd_vfs_metadata(int slot, struct stat* info, int* present) {
+  return family_metadata(true, slot, info, present);
 }
 
 // One immutable registry per process. Takes duplicates, never caller ownership.

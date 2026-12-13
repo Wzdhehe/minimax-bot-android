@@ -31,7 +31,8 @@ let phase = 'bootstrap';
   phase = 'filesystem';
   progress('filesystem_loading');
   const { installMobileFilesystem } = await import(filesystemUrl);
-  const filesystem = installMobileFilesystem({ files, assets: resources, code: source, metadata: (slot) => addon.exports.fdVfsMetadata(slot) });
+  const filesystem = installMobileFilesystem({ files, assets: resources, code: source, metadata: (slot) => addon.exports.fdVfsMetadata(slot),
+    bunnyMetadata: databaseFds.length === 8 ? (slot) => addon.exports.bunnyFdVfsMetadata(slot) : null });
   progress('filesystem_installed');
   phase = 'runtime_import';
   progress('runtime_importing');

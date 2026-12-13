@@ -25,9 +25,10 @@ const mutations = new Set(['appendFile', 'chmod', 'chown', 'copyFile', 'cp', 'fc
 const descriptorOps = new Set(['close', 'fchmod', 'fchown', 'fdatasync', 'fstat', 'fsync', 'ftruncate', 'futimes', 'read', 'readv', 'write', 'writev']);
 let installed = false;
 
-export function installMobileFilesystem({ files, assets = [], code = null, metadata = null,
+export function installMobileFilesystem({ files, assets = [], code = null, metadata = null, bunnyMetadata = null,
   runtimeRoot = '/mbot-data/runtime', workspaceRoot = '/work', codeRoot = '/mbot-code', temporaryRoot = '/mbot-tmp' } = {}) {
   if (installed || typeof files?.readSync !== 'function' || typeof files?.replaceSync !== 'function' || (metadata !== null && typeof metadata !== 'function')) throw fault('mobile_fs_invalid');
+  if (bunnyMetadata !== null && (typeof bunnyMetadata !== 'function' || !metadata || bunnyMetadata === metadata)) throw fault('mobile_fs_invalid');
   const roots = [runtimeRoot, workspaceRoot, codeRoot, temporaryRoot];
   if (roots.some((root) => typeof root !== 'string' || root === '/' || path.resolve(root) !== root || root.includes('\0')) ||
       roots.some((root, index) => roots.some((other, otherIndex) => index !== otherIndex && within(root, other)))) throw fault('mobile_fs_invalid');
@@ -44,9 +45,16 @@ export function installMobileFilesystem({ files, assets = [], code = null, metad
   const persistent = [runtimeRoot, workspaceRoot];
   const uploadsRoot = path.join(workspaceRoot, '.mbot/uploads');
   const sqlite = path.join(runtimeRoot, 'v2/sqlite');
-  const protectedSqlite = (value) => within(value, sqlite);
-  const sqlPaths = [0, 1, 2, 3, 4].map((slot) => slot === 4 ? sqlite : path.join(sqlite,
-    ['runtime-state.sqlite', 'runtime-state.sqlite-wal', 'runtime-state.sqlite-shm', 'runtime-state.sqlite-journal'][slot]));
+  const bunny = path.join(runtimeRoot, 'bunny/data');
+  const families = [{ directory: sqlite, file: 'runtime-state.sqlite', inspect: metadata }];
+  if (bunnyMetadata) families.push({ directory: bunny, file: 'bunny.sqlite', inspect: bunnyMetadata });
+  const protectedSqlite = (value) => families.some(({ directory }) => within(value, directory));
+  const sqlPaths = new Map();
+  families.forEach(({ directory, file, inspect }, index) => {
+    const names = ['', '-wal', '-shm', '-journal'].map((suffix) => path.join(directory, file + suffix));
+    names.push(directory);
+    names.forEach((name, slot) => sqlPaths.set(name, { directory, inspect, slot, ino: 10 + index * 5 + slot }));
+  });
   const unhandled = Symbol('ordinary_virtual_filesystem');
   const check = () => {
     if (!active) throw fault('mobile_fs_closed');
@@ -141,6 +149,7 @@ export function installMobileFilesystem({ files, assets = [], code = null, metad
       publishedManifest = Buffer.from(bytes);
     } catch { throw fault('mobile_fs_state_invalid'); }
   }
+  if (bunnyMetadata) volume.mkdirSync(bunny, { recursive: true, mode: 0o700 });
   volume.mkdirSync(path.join(sqlite, 'backups'), { recursive: true, mode: 0o700 });
   for (const asset of assetsByPath.values()) {
     const name = path.join(codeRoot, asset.path);
@@ -234,17 +243,19 @@ export function installMobileFilesystem({ files, assets = [], code = null, metad
     return typeof value === 'string' && !value.includes('\0') ? path.resolve(value) : null;
   }
   function sqliteResult(operation, args) {
-    const name = filename(args[0]), slot = sqlPaths.indexOf(name);
-    if (slot < 0) return unhandled;
-    if (typeof metadata !== 'function') throw fault('runtime_sqlite_metadata_unavailable');
-    const value = metadata(slot), directory = slot === 4, mode = directory ? 0o40700 : 0o100600;
+    const name = filename(args[0]), projection = sqlPaths.get(name);
+    if (!projection) return unhandled;
+    check();
+    const { slot, inspect, ino } = projection;
+    if (typeof inspect !== 'function') throw fault('runtime_sqlite_metadata_unavailable');
+    const value = inspect(slot), directory = slot === 4, mode = directory ? 0o40700 : 0o100600;
     if (!value || typeof value.present !== 'boolean' || value.mode !== mode || !Number.isSafeInteger(value.size) || value.size < 0) throw fault('runtime_sqlite_metadata_unavailable');
     if (operation === 'exists' || operation === 'existsSync') return value.present;
     if (!value.present) throw fault('ENOENT');
     if (operation === 'stat' || operation === 'lstat') {
-      const base = volume.statSync(sqlite, args[1]);
+      const base = volume.statSync(projection.directory, args[1]);
       const integer = (n) => typeof base.mode === 'bigint' ? BigInt(n) : n;
-      return Object.assign(base, { mode: integer(mode), size: integer(value.size), ino: integer(slot + 10),
+      return Object.assign(base, { mode: integer(mode), size: integer(value.size), ino: integer(ino),
         nlink: integer(1), blocks: integer(Math.ceil(value.size / 512)) });
     }
     if (operation === 'realpath') return name;
@@ -284,7 +295,7 @@ export function installMobileFilesystem({ files, assets = [], code = null, metad
       if (!targets.every((name) => directories.includes(name)) || !['mkdir', 'chmod', 'utimes'].includes(operation) ||
           (operation === 'chmod' && args[1] !== 0o700)) throw fault('EPERM');
     }
-    if (['rename', 'rm', 'rmdir', 'unlink'].includes(operation) && targets.some((name) => within(sqlite, name))) throw fault('EPERM');
+    if (['rename', 'rm', 'rmdir', 'unlink'].includes(operation) && targets.some((name) => families.some(({ directory }) => within(directory, name)))) throw fault('EPERM');
     if (operation === 'link' && !volume.lstatSync(paths[0]).isFile()) throw fault('ENOTSUP');
     return { paths: resolved, changed, durable: targets.some((name) => persistent.some((root) => within(name, root))) };
   }

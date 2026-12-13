@@ -8,7 +8,9 @@ import fs from 'node:fs';
 
 export async function startMobileBotRuntime({ descriptorFd, ownerUid, Database, addon, dataFds,
   files, models, snapshots, connections, filesystem, onReady, signal, onStartupPhase }) {
-  if (!Array.isArray(dataFds) || dataFds.length !== 4 || dataFds.some((fd) => !Number.isInteger(fd) || fd < 3)) throw Error('mobile_database_grant_invalid');
+  if (!Array.isArray(dataFds) || ![4, 8].includes(dataFds.length) ||
+      new Set(dataFds).size !== dataFds.length || dataFds.some((fd) => !Number.isInteger(fd) || fd < 3 || fd > 0x7fffffff || fd === descriptorFd) ||
+      (dataFds.length === 8 && typeof addon.bunnyFdVfsMetadata !== 'function')) throw Error('mobile_database_grant_invalid');
   addon.setFdVfs(...dataFds);
   dataFds.forEach((fd) => fs.closeSync(fd)); // Before any SQLite locks exist.
   if (!filesystem || typeof filesystem.close !== 'function' || filesystem.runtimeRoot !== '/mbot-data/runtime' ||
@@ -22,6 +24,10 @@ export async function startMobileBotRuntime({ descriptorFd, ownerUid, Database, 
       appVersion: 'android-bot', signal,
       files, nativeBinding: models, connections, onReady, onStartupPhase,
       nativeSqlite: { open: (options) => new Database('state.db', { ...options, nativeBinding: addon }),
+        bunny: dataFds.length === 8 ? {
+          open: (options) => new Database('bunny.db', { ...options, nativeBinding: addon }),
+          metadata: (slot) => addon.bunnyFdVfsMetadata(slot),
+        } : undefined,
         metadata: (slot) => addon.fdVfsMetadata(slot), backup: snapshotPort.backup,
         openBackup: snapshotPort.openBackup, snapshots: snapshotPort.snapshots },
       logger: { info() {}, warn() {}, error() {} },

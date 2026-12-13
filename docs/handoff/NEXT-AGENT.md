@@ -1,6 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 下一位 agent 的开发合同
 
+## 2026-12-13 Bunny. 迁移优先
+
+先读 [当前阶段](../HANDOFF.md)。旧 mbot 的设备证据仅供回归，下面历史任务顺序让位于 Bunny。保留独立 UID、native Key 与模型 broker、受控存储、既有数据库与版本校验。
+
+1. 下一步从 isolation/RuntimeDatabaseFiles.kt、RuntimePrivateDirectory.kt 和实际 Binder 授权读写两端开始，给主库之外的 Bunny 文件建立独立私有目录、固定名、权限和独占租约。检查全部八个 inode 互异，拒绝别名、部分授权及重复 FD。保留原四 FD 启动，八 FD 仅在显式双库模式使用。顺序为主库、Bunny，每组依次数据库、-wal、-shm、-journal。备份 worker 现有八 FD 是源与目标，不能当作双库启动参数。
+2. 产品 JNI runtime/native-node/product_entry.inc 的 StartProduct 仍限定四个，须和 Kotlin 一起适配。不要改错成 node_probe.cpp 的探针 Start。guest 入口现支持四或八，分别映射 state.db 和 bunny.db。各自 metadata 使用 0..4，4 表示虚拟目录。Bunny 逻辑路径为数据根下 bunny/data/bunny.sqlite。先测两次独立进程生命周期、拒绝非法 FD、停机和旧数据留存。C++ 输入已变，重编 SQLite addon 和备份库，重打 JS 与产品包，不复用旧摘要。
+3. 独立评估官方源码与现有 fork 差异，在宿主跑真实 Bunny store 迁移、启用策略及服务可用性。确认文件改名恢复、备份和损坏处置有可信 owner 方案，禁止静默转空库或把普通 runtime ready 当成 Bunny ready。未验证前不切换正式 UI，不删除 mbot 数据，不自动合并旧会话。
+
+
 更新：2026-12-03。这是当前接手顺序，旧专题卡的“下一步”不覆盖本文件。历史详见[整理前版本](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/handoff/NEXT-AGENT.md)。用户要求详细交接，不应再让用户重新讲一遍架构。ARM64已完成候选、消费与调试包，设备仍缺；命令与精确边界见[ARM64执行手册](ARM64-RUNBOOK.md)。
 
 **11-11新增（启动开销）**：`mobile-filesystem.mjs`缓存已验证恢复/确实published的清单，只在下一次持久表示字节完全相同时跳过重复Main发布，不延迟或合并真实变更；UNKNOWN依旧先毒化，不能命中缓存当成功。完整partial/mobile与官方HTTP上传组合6项通过、0 skip；新增两项在旧实现上失败（102次无变化操作仍有102次重复发布）。已加CI真实mobile构建/此组合检查。当时**未编新APK/未验设备**，不能据此宣布180秒启动问题已解决，也不能断言全部都是模拟器速度问题。当时要求下一次打包必须重建mobile/prepare-product，不改Node源码pin、不再盲目加超时；该重包已在 2026-12-03 完成，见下方。

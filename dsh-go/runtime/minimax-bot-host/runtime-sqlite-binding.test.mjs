@@ -194,3 +194,45 @@ test('the build intercepts node:module only at the two pinned SQLite loaders', (
   }
   assert.equal(fsResolver.callback({ importer: join(source, 'packages/other.ts'), path: 'node:fs' }), undefined);
 });
+
+test('Bunny is opt-in, owns no main backup port and drains before the primary', async () => {
+  const dataDir = root(), other = root(), closed = [];
+  const path = join(dataDir, 'bunny/data/bunny.sqlite');
+  const single = bindRuntimeSqlite({ dataDir: other, open: database });
+  const stale = constructor();
+  let backups = 0;
+  const lease = bindRuntimeSqlite({ dataDir,
+    open: () => ({ ...database(), close() { closed.push('main'); } }),
+    backup() { backups++; }, openBackup: database,
+    bunny: { open(...args) {
+      assert.deepEqual(args, [{ timeout: 500 }]);
+      assert.ok(Object.isFrozen(args[0]));
+      return { ...database(), close() { closed.push('bunny'); throw Error('private'); } };
+    }, metadata() {} },
+  });
+  const Database = constructor();
+  new Database(filename(dataDir));
+  assert.throws(() => new stale(path), code('runtime_sqlite_path_denied'));
+  for (const bad of [join(other, 'bunny/data/bunny.sqlite'), path + '-wal', path + '.old', join(dataDir, 'bunny.sqlite')]) {
+    assert.throws(() => new Database(bad), code('runtime_sqlite_path_denied'));
+  }
+  const bunny = new Database(path, { timeout: 500 });
+  await assert.rejects(bunny.backup(join(dataDir, 'v2/sqlite/backups/runtime-state-before-v2-migration-1790000000000-01234567-89ab-4cde-8fab-0123456789ab.sqlite')),
+    code('runtime_sqlite_backup_unavailable'));
+  assert.equal(backups, 0);
+  lease.deactivate();
+  assert.throws(() => new Database(path), code('runtime_sqlite_closed'));
+  assert.throws(() => lease.finish(true), code('runtime_sqlite_close_failed'));
+  lease.finish(true);
+  assert.deepEqual(closed, ['bunny', 'main']);
+  assert.throws(() => bindRuntimeSqlite({ dataDir, open: database }), code('runtime_sqlite_busy'));
+  single.finish(true);
+});
+
+test('incomplete or shared Bunny callbacks are rejected before installing the lease', () => {
+  const dataDir = root(), metadata = () => {};
+  for (const bunny of [null, {}, { open: () => {} }, { open: database, metadata: () => {} }, { open: () => {}, metadata }]) {
+    assert.throws(() => bindRuntimeSqlite({ dataDir, open: database, metadata, bunny }), code('runtime_sqlite_invalid'));
+  }
+  bindRuntimeSqlite({ dataDir, open: database, metadata }).finish(true);
+});

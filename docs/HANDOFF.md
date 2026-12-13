@@ -1,6 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-13 转向 Bunny.
+
+当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
+
+首阶段在 0f78de1 上增加可选第二组 SQLite FD。当前 Android 仍只传四个 FD，产品不会自动创建 Bunny 数据库。宿主已验证八 FD 下的主库与 Bunny 库独立写入、WAL 生命周期、跨进程重开与 integrity_check，未运行官方 Bunny 迁移或 Android 构建。Bunny 暂无备份或损坏重建能力，不准借用主库快照端口。
+
+Linux 宿主验证使用 Node 24.22.3、官方 24.22.2 桌面头、esbuild 0.28.2 和摘要校验过的 better-sqlite3 12.11.1。运行 node --test 覆盖 runtime-sqlite*.test.mjs 及 product-bootstrap.test.mjs 共 37 项，单独编译 mobile-filesystem.mjs 运行 test-filesystem.mjs 共 6 项。prepare-probe.py --bundle-only 生成探针后 test-fd-vfs.py --archive <已校验归档> --node-probe 通过，包含新增 test-bunny-fd-node.mjs。仅宿主，未用 Android headers 或 NDK，未跑完整上游打包。
+
 更新：2026-12-03。**本文件和 [NEXT-AGENT](handoff/NEXT-AGENT.md) 覆盖旧专题卡中的“当前/下一步”。** 下一位先读 AGENTS.md、本文件、NEXT-AGENT、[开发命令](DEVELOPMENT.md)、[隔离约束](sandbox.md)。**B2已完成**（产品准入与ARM64调试APK）；**阶段D已合入**（FGS启动顺序及180秒有限启动预算）。11-11减少无变化文件清单的重复Main提交，并补固定启动阶段与bootstrap停止信号接线，宿主组合验证见下文。**2026-12-03 已在 15e40eb 用准备器重编所需 JNI 并打出未入库的 x64 调试 APK**；Gradle 产品闸门通过。**2026-12-03 已在本机 AVD `mbot-api35`（adb `emulator-5554`，API35/x86_64，无 KVM 软解）对 15e40eb 包 `install -r` 并观察一轮启动**：install 成功，但 **未见任何 MiniMaxBotRuntime 固定阶段（含 `bot_fgs_requested`），未见 `bot_ready`**。Main 为 `u0_a209`，无隔离 guest。随后对照源码与 logcat：**判断为无窗口/软解过载环境下 Activity 被停成 STOPPED、0×0 表面，前台门控因此未触发，而不是已证实的、换到有窗口/真机也会同样早停的产品缺陷**；未改 FGS/超时/隔离。不能据此宣布启动已通过，也不能补阶段 C。`IsolatedBotService`仍为isolatedProcess=true，Node不回主进程。此前软解模拟器180秒内未见bot_ready，不把“机器慢”当已证实的完整根因，也不把本次重包当成启动已通过。阶段C仍须用户指定ARM64设备，不能拿 x64 包或本机构建补勾。[接手合同](handoff/NEXT-AGENT.md)与[ARM64手册](handoff/ARM64-RUNBOOK.md)保留具体构建与设备边界。
 
 ## 当前结论

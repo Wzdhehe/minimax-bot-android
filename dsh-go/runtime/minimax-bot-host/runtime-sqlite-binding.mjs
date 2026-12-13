@@ -17,7 +17,7 @@ let virtualNamespace = 0;
  * module path or a database path. This only adapts the pinned DB loader; the
  * launcher must separately assemble its admitted filesystem and FD VFS.
  */
-export function bindRuntimeSqlite({ dataDir, open, backup, openBackup, metadata, snapshots } = {}) {
+export function bindRuntimeSqlite({ dataDir, open, backup, openBackup, metadata, snapshots, bunny } = {}) {
   if (typeof dataDir !== 'string' || !isAbsolute(dataDir) || dataDir.includes('\0') || typeof open !== 'function') {
     throw failure('runtime_sqlite_invalid');
   }
@@ -25,12 +25,21 @@ export function bindRuntimeSqlite({ dataDir, open, backup, openBackup, metadata,
       (typeof backup !== 'function' || typeof openBackup !== 'function')) throw failure('runtime_sqlite_invalid');
   if (metadata !== undefined && typeof metadata !== 'function') throw failure('runtime_sqlite_invalid');
   if (snapshots !== undefined && (!snapshots || typeof snapshots.catalog !== 'function' || typeof snapshots.remove !== 'function')) throw failure('runtime_sqlite_invalid');
+  if (bunny !== undefined && (!bunny || typeof bunny.open !== 'function' ||
+      typeof bunny.metadata !== 'function' || bunny.open === open || bunny.metadata === metadata)) {
+    throw failure('runtime_sqlite_invalid');
+  }
   const path = join(resolve(dataDir), 'v2/sqlite/runtime-state.sqlite');
   // FS imports are module-level. A native FS view is one execution-unit lease,
   // so its logical root cannot be rebound in this process after retirement.
-  if (entries.has(path) && (!entries.get(path).drained || entries.get(path).hadMetadata || entries.get(path).hadSnapshotView ||
+  if (entries.has(path) && (!entries.get(path).drained || entries.get(path).bunny || bunny || entries.get(path).hadMetadata || entries.get(path).hadSnapshotView ||
       metadata !== undefined || snapshots !== undefined)) throw failure('runtime_sqlite_busy');
-  const entry = { active: true, drained: false, open, backup, openBackup,
+  const secondary = bunny && {
+    path: join(resolve(dataDir), 'bunny/data/bunny.sqlite'),
+    directory: join(resolve(dataDir), 'bunny/data'),
+    open: bunny.open.bind(bunny), metadata: bunny.metadata.bind(bunny), databases: new Set(),
+  };
+  const entry = { bunny: secondary, active: true, drained: false, open, backup, openBackup,
     metadata, hadMetadata: metadata !== undefined, directory: dirname(path), root: resolve(dataDir),
     snapshots: snapshots ? { catalog: snapshots.catalog.bind(snapshots), remove: snapshots.remove.bind(snapshots) } : null,
     hadSnapshotView: snapshots !== undefined, snapshotUncertain: false, namespace: ++virtualNamespace, snapshotInodes: new Map(),
@@ -47,15 +56,18 @@ export function bindRuntimeSqlite({ dataDir, open, backup, openBackup, metadata,
       finished = true;
       entry.active = false;
       let closed = true;
-      for (const db of entry.databases) {
-        try { if (db.open !== false) db.close(); } catch { closed = false; }
+      // Bunny depends on the main runtime. Retire it first, even if a close throws.
+      for (const family of secondary ? [secondary, entry] : [entry]) {
+        for (const db of family.databases) {
+          try { if (db.open !== false) db.close(); } catch { closed = false; }
+        }
+        family.databases.clear();
+        family.open = null;
+        family.metadata = null;
       }
-      entry.databases.clear();
       entry.drained = verified === true && closed;
-      entry.open = null;
       entry.backup = null;
       entry.openBackup = null;
-      entry.metadata = null;
       entry.snapshots = null;
       entry.snapshotInodes.clear();
       if (verified === true && !closed) throw failure('runtime_sqlite_close_failed');
@@ -142,14 +154,17 @@ export async function runtimeSqliteSnapshotFilesystem(operation, input, options)
 export function runtimeSqliteFilesystem(operation, input, value) {
   if (typeof input !== 'string' || !isAbsolute(input) || input.includes('\0')) return SQLITE_FS_UNHANDLED;
   const path = resolve(input);
-  const entry = [...entries.values()].find((item) => path === item.directory || dirname(path) === item.directory);
+  const matches = (family) => path === family.directory || dirname(path) === family.directory;
+  const entry = [...entries.values()].find((item) => matches(item) || (item.bunny && matches(item.bunny)));
   if (!entry) return SQLITE_FS_UNHANDLED;
   if (!entry.active) throw failure('runtime_sqlite_closed');
-  if (typeof entry.metadata !== 'function') throw failure('runtime_sqlite_metadata_unavailable');
-  const slot = path === entry.directory ? 4 : databaseFiles.indexOf(basename(path));
+  const family = matches(entry) ? entry : entry.bunny;
+  if (typeof family.metadata !== 'function') throw failure('runtime_sqlite_metadata_unavailable');
+  const names = family === entry ? databaseFiles : ['bunny.sqlite', 'bunny.sqlite-wal', 'bunny.sqlite-shm', 'bunny.sqlite-journal'];
+  const slot = path === family.directory ? 4 : names.indexOf(basename(path));
   if (slot < 0) throw failure('runtime_sqlite_path_denied');
   let info;
-  try { info = entry.metadata(slot); } catch { throw failure('runtime_sqlite_metadata_unavailable'); }
+  try { info = family.metadata(slot); } catch { throw failure('runtime_sqlite_metadata_unavailable'); }
   if (!entry.active) throw failure('runtime_sqlite_closed');
   if (!info || typeof info.present !== 'boolean' || !Number.isSafeInteger(info.size) || info.size < 0 ||
       !Number.isInteger(info.mode) || info.mode < 0 || info.mode > 0o177777 ||
@@ -178,9 +193,11 @@ export function createRuntimeSqliteRequire(origin) {
     // The legacy loader creates require at module evaluation, before trusted
     // runtime assembly. Capture the generation when loading its constructor.
     const captured = new Map(entries);
+    const bunnyOwners = new Map([...captured.values()].filter((e) => e.bunny).map((e) => [e.bunny.path, e]));
     return function Database(filename, options) {
       const path = typeof filename === 'string' && isAbsolute(filename) && !filename.includes('\0') ? resolve(filename) : null;
-      let entry = path && captured.get(path);
+      const owner = path && bunnyOwners.get(path);
+      let entry = owner || (path && captured.get(path));
       let snapshot = null;
       if (!entry && path && backupName.test(basename(path))) {
         entry = [...captured.values()].find((candidate) => dirname(path) === candidate.backupDir);
@@ -193,6 +210,7 @@ export function createRuntimeSqliteRequire(origin) {
         return new Constructor(filename, options);
       }
       if (!entry.active || typeof entry.open !== 'function') throw failure('runtime_sqlite_closed');
+      const family = owner ? owner.bunny : entry;
       if (snapshot && entry.snapshotUncertain) throw failure('runtime_sqlite_snapshot_outcome_unknown');
       if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options) ||
           Object.keys(options).some((key) => !['readonly', 'fileMustExist', 'timeout'].includes(key)) ||
@@ -209,7 +227,7 @@ export function createRuntimeSqliteRequire(origin) {
         const copiedOptions = Object.freeze({ ...(options ?? {}) });
         const database = snapshot
           ? entry.openBackup(Object.freeze({ fileName: snapshot, options: copiedOptions }))
-          : entry.open(copiedOptions);
+          : family.open(copiedOptions);
         if (!database || ['exec', 'prepare', 'transaction', 'backup', 'close'].some((key) => typeof database[key] !== 'function')) {
           try { database?.close?.(); } catch {}
           throw failure('runtime_sqlite_invalid');
@@ -220,7 +238,7 @@ export function createRuntimeSqliteRequire(origin) {
         try {
           Object.defineProperty(database, 'backup', { value: async (destination) => {
             if (!entry.active) throw failure('runtime_sqlite_closed');
-            if (snapshot || typeof destination !== 'string' || !isAbsolute(destination) || destination.includes('\0') ||
+            if (owner || snapshot || typeof destination !== 'string' || !isAbsolute(destination) || destination.includes('\0') ||
                 dirname(resolve(destination)) !== entry.backupDir || !backupName.test(basename(destination)) ||
                 typeof entry.backup !== 'function') throw failure('runtime_sqlite_backup_unavailable');
             try {
@@ -235,7 +253,7 @@ export function createRuntimeSqliteRequire(origin) {
           try { database.close(); } catch {}
           throw error;
         }
-        entry.databases.add(database);
+        family.databases.add(database);
         return database;
       } catch { throw failure('runtime_sqlite_unavailable'); }
     };
