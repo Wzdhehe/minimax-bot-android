@@ -3,6 +3,23 @@
 
 更新：2026-11-10。现状与证据以 [HANDOFF](HANDOFF.md) 为准，后续工作以 [NEXT-AGENT](handoff/NEXT-AGENT.md) 为准。**正式入口已是官方Bot，API35/x86_64已有真实MiniMax文本产品验收**；根目录app是废弃Java原型，旧DSH rootfs不是本产品构建前提。[整理前的开发记录](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/DEVELOPMENT.md)保留在Git历史。
 
+## Bunny 独立库的 Linux 宿主验证
+
+在仓库根目录运行。使用 Node 24、g++、Python 3。沿用 test-fd-vfs.py 的 host addon 前置条件，准备匹配的 build/node-headers、build/sqlite-probe/wrapper.cjs 和 SQLite pin 对应归档。先给 model-sdk-probe 安装锁定的 esbuild。下列命令不会更改产品上游钉点。
+
+```bash
+probe=dsh-go/tooling/android-node-probe
+python3 "$probe/prepare-probe.py" --bundle-only
+source_dir=$(mktemp -d)
+ref=787f87af8420e55fb7f3c51e254db696e6eb3ab2
+for file in migrate.ts bunny-store-migrations.ts; do
+  curl -fsSL "https://raw.githubusercontent.com/MiniMax-AI/minimax-code/$ref/packages/local-runtime-v2/src/infra/db/$file" -o "$source_dir/$file" || exit 1
+done
+python3 "$probe/test-fd-vfs.py" --node-probe --bunny-db "$source_dir"
+```
+
+可加 `--archive /path/to/better-sqlite3.tgz` 复用已有归档。脚本对两份官方文件逐个匹配固定 SHA256 后才剥除类型并执行，不从旁边加载 JS。若不传 `--bunny-db`，只执行原有双库和快照验证，不证明官方迁移通过。这里运行官方 runMigrations 和 Bunny 迁移列表，未执行完整的 openBunnyStore、调度器、恢复或模型逻辑。
+
 ## 环境与版本
 
 | 项 | 当前已用/要求 |

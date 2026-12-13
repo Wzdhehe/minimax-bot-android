@@ -5,7 +5,9 @@
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
 
-第二阶段在 14da245 上接通 Main、Binder START、隔离服务与产品 JNI 的双库授权代码。prepare-product.py 增加可选 `--database-layout primary+bunny`，默认 primary，旧包缺字段仍走四 FD。两端读取 APK 清单，拒绝缺项、额外字段和布局不一致。双库私有文件各自上锁，主库快照仍只复制前四个 FD。该选项只准备存储，不启用 Bunny 服务。
+第三阶段在 Linux 宿主使用官方 787f87af 的 runMigrations 与 Bunny 迁移源码，独立 FD 库实际通过版本 1 至 20。版本 1 插入中文 Space，升级后核对名称与 active 状态，在新 Node 进程再次运行迁移，检查历史版本、外键和 integrity_check，主库未出现 Bunny 表。复现见 [开发命令](DEVELOPMENT.md)。未接入完整 Bunny 服务或更改产品钉点。
+
+第二阶段 43bd12f 在 14da245 上接通 Main、Binder START、隔离服务与产品 JNI 的双库授权代码。prepare-product.py 增加可选 `--database-layout primary+bunny`，默认 primary，旧包缺字段仍走四 FD。两端读取 APK 清单，拒绝缺项、额外字段和布局不一致。双库私有文件各自上锁，主库快照仍只复制前四个 FD。该选项只准备存储，不启用 Bunny 服务。
 
 验证为 Kotlin 2.2.21 + Robolectric Android 15 android-all 编译产品入口及依赖、布局 JUnit 3 项、产品准备脚本 36 项（模拟编译器）、Linux g++ 使用 Android JNI 头与 Node 桌面头编译 MBOT_PRODUCT_NODE 对象。新增两个 RuntimeDatabaseFilesTest 设备用例，尚未在 Android 执行。未做 NDK 链接、APK、设备 Binder 或模型回合。
 
