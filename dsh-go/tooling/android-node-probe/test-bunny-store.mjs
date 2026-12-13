@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Linux integration only. Inputs are official 787f87af8420e55fb7f3c51e254db696e6eb3ab2
 // files, independent of the Android product pin. No account, network or real profiles.
+import { createDispatchFixture } from './bunny-dispatch-fixture.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -26,6 +27,14 @@ const inputs = {
 };
 
 const libraryInputs = {
+  'service/session-system/queue/dispatch-capability.ts': 'ca1c627a6e5ac1b1c2c8230aedbabbf46e93b6cc60687301fc83a3c2e463595d',
+  'service/session-system/queue/turn-priority-fence.ts': '73de535637b273b988d7f001f8ec8080f8373dcae69a1555fecede3b5bce0bd5',
+  'service/turn-system/persistence/pending-settlement-recovery.ts': 'b077a9cddff81131a173af81cb9a45160034f86cff50c89e9286e07e3fde06ed',
+  'service/turn-system/persistence/plugin-hook-session.repository.ts': 'afbed51159f3b6333ffb2b9b646d14d95f2c5d106d9eb5756905353b3a6d6a30',
+  'service/turn-system/persistence/turn-ingress-persistence.ts': 'f636a20c8092bfc4524ad522de42d5ba362e33b8495716e939461a5c51056c4e',
+  'service/turn-system/persistence/turn-lease-recovery.ts': '0ec9cc9384438779fd9eb281031a267494dfb720aaa2b0318d40d26323e79bd5',
+  'service/turn-system/persistence/turn.repository.ts': '27c2f09cd3448b64930225d91a894c401da961287686d4e87d004f8694652528',
+  'service/turn-system/queue.dispatcher.ts': 'ee02f0ee95968f2644e258839fb4bf658dab2ceb5175ceab50bcdb95e6ddd540',
   'conversation-contract/index.ts': 'd0997452bdd71c743f5efea44681633c29316d49cb0d45a3bb295f24e79c11d8',
   'conversation-contract/process-local.ts': '447b464e94ed257e911206ef56c3a46e5cade5be0f750128c4174e30fad17a5a',
   'infra/db/schema/queue.ts': '1d9c335a126a1d7f52225176d504e409d714e1f8aeb56aff9d055194740f2828',
@@ -152,7 +161,8 @@ async function build(dir) {
       ',toConversationCommittedMessage=' + refused],
     ['../turn-system/index.js', 'export const parseBackgroundTaskDeliveryOrigin=' + refused],
     ['../../../content-safety/index.js', 'export const isInputSafetyDecision=' + refused],
-    ['./agent-host/index.js', 'export const queueModelFromAgentHost=model=>{if(model!==undefined)throw Error("unexpected_model")}'],
+    ['@mavis/harness', 'export const parseBackgroundTaskDeliveryOrigin=' + refused],
+    ['./agent-host/index.js', 'export const queueModelFromAgentHost=model=>{if(model!==undefined)throw Error("unexpected_model")},agentHostModelFromQueue=queueModelFromAgentHost'],
     ['./execution/message-query-authorship.js', 'export const resolveGenuineUserQueryText=' + refused],
     ['../session-clio/index.js', 'export const sessionClioQueuedQueryId=' + refused],
     ['@mavis/config/data-dir', "export const NEW_DATA_DIR_BASENAME='.minimax',LEGACY_DATA_DIR_BASENAME='.mavis'"],
@@ -171,6 +181,11 @@ async function build(dir) {
       'export {initializeBunny} from "./service/bunny/initialize.ts"',
       'export {DatabaseClient} from "./client.ts"',
       'export {queueItems,queuePauses,queueRowMigrations} from "./infra/db/schema/queue.ts"',
+      'export {sessionLocks,turnIngress,turnIngressSequences,turnIngressClientRequests} from "./infra/db/schema/turn.ts"',
+      'export {createQueueDispatcher} from "./service/turn-system/queue.dispatcher.ts"',
+      'export {createTurnRepository} from "./service/turn-system/persistence/turn.repository.ts"',
+      'export {createQueueDispatchCapability} from "./service/session-system/queue/dispatch-capability.ts"',
+      'export {createQueueTurnAdmissionPriorityFence} from "./service/session-system/queue/turn-priority-fence.ts"',
       'export {createQueueRepository} from "./service/session-system/queue/repo/drizzle.ts"',
       'export {QueueService} from "./service/session-system/queue/service.ts"',
       'export {CommittedQueueService} from "./service/session-system/queue/committed-service.ts"',
@@ -251,11 +266,18 @@ async function execute(dir) {
   // No main migrations, model call, HTTP service or real account here.
   const main = new api.DatabaseClient({ dataDir });
   if (mode === 'first') {
-    for (const table of [api.queueItems, api.queuePauses, api.queueRowMigrations, api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
+    for (const table of [api.sessionLocks, api.turnIngress, api.turnIngressSequences, api.turnIngressClientRequests,
+      api.queueItems, api.queuePauses, api.queueRowMigrations, api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
       const { name, columns } = api.getTableConfig(table);
       main.rawDb.exec('CREATE TABLE "' + name + '" (' + columns.map(c => '"' + c.name + '" ' + c.getSQLType() + (c.primary ? ' PRIMARY KEY' : '')).join(',') + ')');
     }
-    main.rawDb.exec(`CREATE UNIQUE INDEX local_runtime_queue_items_session_item
+    main.rawDb.exec(`
+      CREATE UNIQUE INDEX ingress_clients ON local_runtime_turn_ingress_client_requests(session_id, client_request_id);
+      CREATE UNIQUE INDEX ingress_claim ON local_runtime_turn_ingress(claim_id) WHERE claim_id IS NOT NULL;
+      CREATE UNIQUE INDEX ingress_request ON local_runtime_turn_ingress(session_id, client_request_id) WHERE client_request_id IS NOT NULL;
+      CREATE UNIQUE INDEX ingress_seq ON local_runtime_turn_ingress(accepted_sequence) WHERE accepted_sequence IS NOT NULL;
+      CREATE UNIQUE INDEX seq_turn ON local_runtime_turn_ingress_sequences(turn_id);
+      CREATE UNIQUE INDEX local_runtime_queue_items_session_item
       ON local_runtime_queue_items(session_id, item_id)`);
     main.rawDb.exec(`CREATE VIRTUAL TABLE local_runtime_sessions_fts USING fts5(
       session_id UNINDEXED, session_id_terms, agent_name_terms, title_terms, workspace_dir_terms,
@@ -296,17 +318,8 @@ async function execute(dir) {
   const application = new api.SessionRootApplication({ invariant });
   const roots = createBunnyRootAccess({ sessions, application });
   const coordinator = api.initializeBunny({ dataDir, bunnyDb: store.db, agents, roots });
-  // Stop at durable admission. Dispatch records the wake, never executes a model.
-  const wakes = [];
-  const completions = api.createQueuedTurnCompletionRegistry();
-  const queue = new api.CommittedQueueService({
-    queue: new api.QueueService({ sessions, store: api.createQueueRepository({ db: main.db }) }),
-    facts: { handle: facts => completions.handleFacts(facts) },
-  });
-  const turns = api.createTurnSubmissionService({
-    queue, completions, activeTurnId: () => undefined,
-    dispatcher: { async dispatch(id) { wakes.push({ id, view: coordinator.viewState() }); } },
-  });
+  const dispatch = createDispatchFixture(api, main, sessions, coordinator);
+  const { queue, turns, wakes } = dispatch;
   const submission = api.createV1CompatibleTurnSubmission({
     turns, attachmentMaterializer: { async materialize({ message }) {
       assert.deepEqual(Object.keys(message), ['content']);
@@ -314,7 +327,7 @@ async function execute(dir) {
     } },
   });
   const { ingress } = new api.V1ConversationCompatibilityService({
-    submission, sessions: { repository: sessions, queue, messages: { repository: {
+    submission, turns: { abort: dispatch.abort }, sessions: { repository: sessions, queue, messages: { repository: {
       async listTurn() { return []; },
     } } },
   });
@@ -386,6 +399,10 @@ async function execute(dir) {
     assert.equal(coordinator.viewState().spaceId, space.id);
     await assert.rejects(session.enterMain('unknown'), { code: 'bunny_space_missing' });
     assert.equal(coordinator.viewState().spaceId, space.id);
+    if (mode === 'reopen') {
+      assert.equal(await session.queuedStatus('redeliver'), 'claimed');
+      await dispatch.recover(rootId);
+    }
     const pending = await ingress.listQueued(rootId);
     assert.equal(pending.length, mode === 'first' ? 0 : 1);
     if (mode === 'reopen') {
@@ -420,11 +437,14 @@ async function execute(dir) {
     assert.deepEqual(await duplicate.completion, { status: 'aborted', turnId: receipt.turnId });
     assert.deepEqual(await receipt.completion, { status: 'aborted', turnId: receipt.turnId });
     assert.deepEqual(await ingress.listQueued(rootId), []);
+    await dispatch.exercise(session, rootId, space.id, mode === 'first');
     if (mode === 'first') {
+      await session.submitText(null, '恢复派发', 'redeliver');
       const next = await session.submitText(null, '重启保留', 'persist');
       assert.equal(next.mode, 'queued');
       assert.notEqual(next.turnId, receipt.turnId);
       assert.equal(wakes.at(-1).view.spaceId, undefined);
+      await dispatch.prepareRestart(rootId);
     }
     await session.enterMain(null);
     assert.equal(coordinator.viewState().spaceId, undefined);
@@ -445,7 +465,7 @@ async function execute(dir) {
     await assert.rejects(session.listSpaces(), { code: 'bunny_disabled' });
     await assert.rejects(store.backup('/tmp/denied.sqlite'), { code: 'runtime_sqlite_backup_unavailable' });
   } finally {
-    completions.close();
+    await dispatch.close();
     session.close();
     assert.throws(() => store.open(), /closed/);
     main.close();
@@ -486,7 +506,7 @@ if (library === '--list-inputs') {
         assert.deepEqual(fs.readFileSync(join(dir, '0')), before);
       }
     }
-    console.log('PASS: official Bunny store lazy open, official root creation and pointer repair, official ingress queue, deduplication, cancellation, Space create/update/link, durable mirrors, restart, corruption refusal; Linux host only');
+    console.log('PASS: official Bunny store lazy open, official root creation and pointer repair, official queue dispatch, durable Turn admission, rejection, settlement and restart recovery with fixture executor, Space create/update/link, durable mirrors, restart, corruption refusal; Linux host only');
   } finally {
     for (const fd of fds) fs.closeSync(fd);
     fs.rmSync(dir, { recursive: true, force: true });

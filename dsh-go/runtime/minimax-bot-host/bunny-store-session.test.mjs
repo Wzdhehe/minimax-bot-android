@@ -284,3 +284,59 @@ test('policy removal while looking up an item prevents cancellation', async () =
   await assert.rejects(request, refused('bunny_main_outcome_unknown'));
   assert.deepEqual(calls, [['owner', 'request']]);
 });
+
+function stopFixture(abort) {
+  let root = 'first', calls = 0;
+  const done = Promise.withResolvers();
+  const { session } = fixture({
+    coordinator: {
+      withMainSession: run => run(root),
+      reportViewState() { calls++; },
+    },
+    ingress: {
+      submit: () => ({ mode: 'queued', turnId: 'turn-a', completion: done.promise }),
+      abort,
+    },
+  });
+  return { session, done, views: () => calls, replace: () => { root = 'second'; } };
+}
+
+test('stop is bound to one issued receipt and merges overlapping calls without changing the Space', async () => {
+  const gate = Promise.withResolvers(), calls = [];
+  const { session, done, views } = stopFixture((...args) => { calls.push(args); return gate.promise; });
+  const turn = await session.submitText(null, 'hi', 'a');
+  const stop = turn.stop();
+  assert.equal(stop, turn.stop());
+  gate.resolve(true);
+  assert.equal(await stop, 'accepted');
+  assert.equal(views(), 1);
+  done.resolve({ status: 'aborted', turnId: turn.turnId });
+  assert.equal((await turn.completion).status, 'aborted');
+  assert.equal(await turn.stop(), 'settled');
+  assert.deepEqual(calls, [['first', 'user_stop', 'turn-a']]);
+});
+
+test('old receipts cannot stop the replacement root or issue an abort after close', async () => {
+  let calls = 0;
+  const { session, replace } = stopFixture(() => { calls++; return true; });
+  const turn = await session.submitText(null, 'hi', 'a');
+  replace();
+  assert.equal(await turn.stop(), 'retired');
+  session.close();
+  await assert.rejects(turn.stop(), refused('bunny_store_closed'));
+  assert.equal(calls, 0);
+});
+
+test('timeout and lost stop acknowledgements cannot manufacture an aborted completion', async () => {
+  for (const result of [false, undefined, new Error('private')]) {
+    const { session, done } = stopFixture(() => {
+      if (result instanceof Error) throw result;
+      return result;
+    });
+    const turn = await session.submitText(null, 'hi', 'a');
+    if (result === false) assert.equal(await turn.stop(), 'unconfirmed');
+    else await assert.rejects(turn.stop(), refused('bunny_main_outcome_unknown'));
+    done.resolve({ status: 'completed', turnId: turn.turnId });
+    assert.equal((await turn.completion).status, 'completed');
+  }
+});

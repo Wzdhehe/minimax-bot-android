@@ -160,18 +160,39 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
         // Observe even a late rejection if the session is retired before
         // delivery. No upstream diagnostics or raw messages cross this seam.
         if (typeof completion?.then !== 'function') throw failure('bunny_main_outcome_unknown');
+        let finished = false;
         const settled = Promise.resolve(completion).then(result => {
           requireEnabled();
           if (result?.turnId !== turnId || !['completed', 'failed', 'aborted'].includes(result.status)) {
             throw failure('bunny_main_outcome_unknown');
           }
           return { turnId, status: result.status };
-        }).catch(() => { throw failure('bunny_main_outcome_unknown'); });
+        }).catch(() => { throw failure('bunny_main_outcome_unknown'); })
+          .finally(() => { finished = true; });
         settled.catch(() => {});
         if (!['started', 'queued'].includes(mode) || typeof turnId !== 'string' || !turnId.trim()) {
           throw failure('bunny_main_outcome_unknown');
         }
-        return Object.freeze({ sessionId, turnId, mode, completion: settled });
+        // The pinned compatibility service stubs interruptTurn. Its abort
+        // method forwards an exact turn ID. Never fall back to session-wide
+        // abort, even when the queue has just handed off to the executor.
+        let stopping;
+        function stop() {
+          if (stopping) return stopping;
+          if (typeof ingress.abort !== 'function') return Promise.reject(failure('bunny_main_unavailable'));
+          if (finished) return Promise.resolve('settled');
+          stopping = withMain(keepView, async current => {
+            if (current !== sessionId) return 'retired';
+            if (finished) return 'settled';
+            const result = await ingress.abort(sessionId, 'user_stop', turnId);
+            // false can include an abort timeout. Only completion tells us
+            // what finally happened. A queued item has its own cancel path.
+            if (result !== true && result !== false) throw failure('bunny_main_outcome_unknown');
+            return result ? 'accepted' : 'unconfirmed';
+          }).finally(() => { stopping = undefined; });
+          return stopping;
+        }
+        return Object.freeze({ sessionId, turnId, mode, completion: settled, stop });
       });
     },
     async createSpace(input) { return change('create', [fields(input, true)]); },
