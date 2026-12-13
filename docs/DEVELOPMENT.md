@@ -13,18 +13,25 @@ python3 "$probe/prepare-probe.py" --bundle-only
 npm ci --ignore-scripts --prefix dsh-go/tooling/mobile-runtime-bundle
 source_dir=$(mktemp -d)
 ref=787f87af8420e55fb7f3c51e254db696e6eb3ab2
-db=packages/local-runtime-v2/src/infra/db
+src=packages/local-runtime-v2/src
+db=$src/infra/db
 for file in "$db"/{migrate,bunny-store-migrations,bunny-store-open,bunny-store,client,schema/bunny-store}.ts \
-    packages/config/src/bunny-config.ts packages/local-runtime-v2/src/service/bunny/orchestration/workline.service.ts; do
+    packages/config/src/bunny-config.ts "$src"/service/bunny/orchestration/workline.service.ts \
+    "$src"/infra/{db/schema/messages,db/schema/sessions,file/jsonl,util/keyed-operation-queue}.ts \
+    "$src"/service/bunny/{contracts,orchestration/bunny.service,memory/disk-layout,initialize}.ts \
+    "$src"/service/session-system/{assignment-tasks/repo/assigned-by-bunny,files/index-policy,files/repo/artifact-catalog}.ts \
+    "$src"/service/session-system/files/library/{errors,imports,paths,service,space-context,space-directory,space-meta,validation}.ts; do
   mkdir -p "$source_dir/$(dirname "$file")"
   curl -fsSL "https://raw.githubusercontent.com/MiniMax-AI/minimax-code/$ref/$file" -o "$source_dir/$file" || exit 1
 done
 python3 "$probe/test-fd-vfs.py" --node-probe --bunny-source "$source_dir"
 ```
 
-可加 `--archive /path/to/better-sqlite3.tgz` 复用已有归档。也可直接指向上述官方提交的 LF checkout。完整验证核对八份输入的 SHA256，再在临时目录编译。只跑迁移时用 `--bunny-db "$source_dir/$db"` 替代 `--bunny-source`。两者都省略时仅跑原双库与快照测试。
+可加 `--archive /path/to/better-sqlite3.tgz` 复用已有归档。也可直接指向上述官方提交的 LF checkout。完整验证核对27 份输入的 SHA256，再在临时目录编译。只跑迁移时用 `--bunny-db "$source_dir/$db"` 替代 `--bunny-source`。两者都省略时仅跑原双库与快照测试。
 
-`test-bunny-store.mjs` 使用官方 lazy store、DatabaseClient、迁移、schema、设置、策略解析与 readBunnyWorklines，配合锁定的 Drizzle、实际 SQLite FD addon 和移动文件系统。在独立子进程依次验证新建、重开、损坏拒绝。Space 由测试通过 Drizzle 插入，未接官方写入服务。路径常量、日志、指标和显式策略输入为夹具，未连账号服务，未启用完整 coordinator。禁用或缺失策略不准开启数据库。现有文件系统拒绝直接改名，SQLite 禁止内存路径。损坏测试只覆盖非空坏字节，不代表已能恢复数据。
+`test-bunny-store.mjs` 使用官方 lazy store、DatabaseClient、迁移、schema、设置、策略解析与 readBunnyWorklines，配合锁定的 Drizzle、实际 SQLite FD addon 和移动文件系统。在独立子进程依次验证新建、重开、损坏拒绝。Space 经官方 BunnyWorklineService 和 ArtifactLibraryService 创建、改名和更新目标。核对同名冲突、审核拒绝后原名不变、目录稳定、重开后 meta.json 与 context.md 内容、可见会话归属和隐藏会话拒绝。BunnyService 使用官方初始化和视图状态，验证切换与清空 Space 不会永久绑定主会话。
+
+主库会话表按官方列定义构造最小夹具，未跑完整主库迁移。路径、策略输入、审核、日志与指标使用夹具。主会话由测试提供，ingress 只记录请求并返回模拟回执。未连真实账号、模型或 Android 服务。禁用或缺失策略不准开启数据库。现有文件系统拒绝直接改名，SQLite 禁止内存路径。损坏测试只覆盖非空坏字节，不代表已能恢复数据。
 
 ## 环境与版本
 

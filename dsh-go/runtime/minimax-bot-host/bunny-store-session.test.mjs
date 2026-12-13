@@ -80,3 +80,102 @@ test('query and close errors are finite and cannot expose underlying diagnostics
   assert.throws(session.close, refused('bunny_store_close_failed'));
   await assert.rejects(session.listSpaces(), refused('bunny_store_closed'));
 });
+
+test('mobile Space edits cannot supply a row ID, project or path to the save operation', async () => {
+  const writes = [];
+  const { session } = fixture({ worklines: {
+    async create(input) { writes.push(input); return { id: 's' }; },
+    async update(id, patch) { writes.push([id, patch]); return { id }; },
+  } });
+  for (const input of [{ id: 's', name: 'x' }, { name: 'x', context: [] }, { name: 'x', projects: [] },
+    { name: ' ' }, { name: 'x'.repeat(81) }, { name: 'x', goal: 'a'.repeat(10001) }, { get name() { throw Error(); } }]) {
+    await assert.rejects(session.createSpace(input), refused('bunny_space_invalid'));
+  }
+  await assert.rejects(session.updateSpace('../x', { name: 'x' }), refused('bunny_space_invalid'));
+  await session.createSpace({ name: 'x' });
+  await session.updateSpace('s', { goal: '' });
+  assert.deepEqual(writes, [{ name: 'x' }, ['s', { goal: '' }]]);
+});
+
+test('concurrent writes are refused and a lost receipt cannot cause an implicit retry', async () => {
+  const pending = Promise.withResolvers();
+  let sends = 0;
+  const { session } = fixture({ worklines: {
+    create() { sends++; return pending.promise; },
+    update() { throw Object.assign(Error('private'), { status: 409, code: 'WORKLINE_ALREADY_EXISTS' }); },
+  } });
+  const request = session.createSpace({ name: 'x' });
+  await assert.rejects(session.createSpace({ name: 'y' }), refused('bunny_space_busy'));
+  pending.reject(Error('/private'));
+  await assert.rejects(request, refused('bunny_space_outcome_unknown'));
+  assert.equal(sends, 1);
+  await assert.rejects(session.updateSpace('s', { name: 'x' }), refused('bunny_space_conflict'));
+});
+
+test('a revoked link never claims success', async () => {
+  const pending = Promise.withResolvers();
+  const { session } = fixture({ worklines: { linkSession: () => pending.promise } });
+  const request = session.linkSession('s', 'chat');
+  session.close();
+  pending.resolve();
+  await assert.rejects(request, refused('bunny_space_outcome_unknown'));
+  assert.throws(() => session.sessionSpace('chat'), refused('bunny_store_closed'));
+});
+
+test('revocation during Space lookup prevents view changes and message submission', async () => {
+  const pending = Promise.withResolvers();
+  let allowed = true;
+  const touched = [];
+  const { session } = fixture({
+    enabled: () => allowed,
+    readWorklines: () => pending.promise,
+    coordinator: {
+      withMainSession: run => run('root'),
+      reportViewState: () => touched.push('view'),
+    },
+    ingress: { submit: () => touched.push('submit') },
+  });
+  const request = session.submitText('s', 'hello', 'request');
+  allowed = false;
+  pending.resolve([{ id: 's' }]);
+  await assert.rejects(request, refused('bunny_disabled'));
+  assert.deepEqual(touched, []);
+});
+
+function conversation(submit) {
+  let view, root = 'root-a';
+  const { session } = fixture({ readWorklines: () => [{ id: 's' }],
+    coordinator: { withMainSession: run => run(root), reportViewState: input => { view = input; } },
+    ingress: { submit: input => submit(input, view) },
+  });
+  return { session, replace: () => { root = 'root-b'; } };
+}
+
+test('a queued receipt releases the root and next turn reports the cleared view on a new root', async () => {
+  const calls = [], done = Promise.withResolvers();
+  const { session, replace } = conversation((input, view) => {
+    calls.push([input.sessionId, view.spaceId]);
+    return { mode: 'queued', turnId: 't', completion: done.promise };
+  });
+  await assert.rejects(session.submitText('missing', 'text', 'id'), refused('bunny_space_missing'));
+  await assert.rejects(session.submitText('s', ' ', 'id'), refused('bunny_message_invalid'));
+  const first = await session.submitText('s', 'one', 'one');
+  assert.equal(first.mode, 'queued');
+  replace();
+  const next = await session.submitText(null, 'two', 'two');
+  assert.deepEqual(calls, [['root-a', 's'], ['root-b', undefined]]);
+  done.resolve({ status: 'aborted', turnId: 't', error: 'private' });
+  assert.deepEqual(await first.completion, { turnId: 't', status: 'aborted' });
+  await next.completion;
+});
+
+test('mismatched and retired completions are unknown, never exposed as completed', async () => {
+  for (const closed of [false, true]) {
+    const done = Promise.withResolvers();
+    const { session } = conversation(() => ({ mode: 'started', turnId: 't', completion: done.promise }));
+    const result = await session.submitText(null, 'hi', 'id');
+    if (closed) session.close();
+    done.resolve({ status: 'completed', turnId: closed ? 't' : 'other' });
+    await assert.rejects(result.completion, refused('bunny_main_outcome_unknown'));
+  }
+});

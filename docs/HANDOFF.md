@@ -5,6 +5,10 @@
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
 
+第五阶段在 66d3df9 上接入官方 Space 写入服务和 Bunny 主会话入口。Linux 宿主用真实双库、官方工作线与文件服务验证创建、改名、目标更新、磁盘镜像、会话归属和跨进程重开。主会话通过 withMainSession 解析，选中 Space 只改变视图。submitText 传递请求 ID，分别返回受理回执与完成状态，拒绝错配或关闭后迟到的结果。写入结果不明时不自动重试。
+
+54 项宿主测试通过，完整 FD VFS 测试通过，含迁移 1..20、双库 WAL、快照、损坏拒绝。复现和 27 份官方输入见[开发命令](DEVELOPMENT.md)。主会话提供方、会话样本、审核和消息接收端仍为测试替身。未跑真实 Bunny 模型对话、Android 或 APK，产品入口与钉点未变。
+
 第四阶段在 4ef591d 上用官方 787f87af 的 openBunnyStoreLazily、DatabaseClient、Drizzle、readBunnyWorklines 实测 Linux 宿主。修复预创建的零字节 Bunny FD 让 hasData() 误报 true，主库行为不变。新增 bunny-store-session.mjs，将策略拒绝、读取失败、已关闭、存储不可用分开，拒绝内存替代库。正式产品尚未装配此会话。真实 FD 探针通过首开、中文 Space 与首次使用状态重开、非空损坏原样保留和主库不写入。策略为官方函数与模拟输入。48 项宿主单测、6 项编译文件系统用例通过。未验证 Android、授权账号、真实主对话、写入服务或损坏重建。复现见 [开发命令](DEVELOPMENT.md)。
 
 第三阶段在 Linux 宿主使用官方 787f87af 的 runMigrations 与 Bunny 迁移源码，独立 FD 库实际通过版本 1 至 20。版本 1 插入中文 Space，升级后核对名称与 active 状态，在新 Node 进程再次运行迁移，检查历史版本、外键和 integrity_check，主库未出现 Bunny 表。复现见 [开发命令](DEVELOPMENT.md)。未接入完整 Bunny 服务或更改产品钉点。

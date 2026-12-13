@@ -3,7 +3,7 @@
 // already bound official lazy store. Never infer eligibility from stored data.
 const failure = code => Object.assign(new Error(code), { code });
 
-export function createBunnyStoreSession({ store, enabled, readWorklines }) {
+export function createBunnyStoreSession({ store, enabled, readWorklines, worklines, coordinator, ingress }) {
   if (typeof enabled !== 'function' || typeof readWorklines !== 'function' ||
       typeof store?.open !== 'function' || typeof store.close !== 'function') {
     throw failure('bunny_store_invalid');
@@ -34,7 +34,128 @@ export function createBunnyStoreSession({ store, enabled, readWorklines }) {
     }
     requireEnabled();
   }
+  // Only pass the reviewed mobile fields. In particular, saveSpace treats
+  // input.id as an update, even when reached through worklines.create().
+  function fields(input, creating) {
+    if (!input || typeof input !== 'object' || Array.isArray(input) ||
+        ![Object.prototype, null].includes(Object.getPrototypeOf(input))) throw failure('bunny_space_invalid');
+    const values = {};
+    for (const key of Reflect.ownKeys(input)) {
+      const value = Object.getOwnPropertyDescriptor(input, key)?.value;
+      if (!['name', 'goal'].includes(key) || typeof value !== 'string') throw failure('bunny_space_invalid');
+      values[key] = value;
+    }
+    if (!Object.keys(values).length || (creating && values.name === undefined)) throw failure('bunny_space_invalid');
+    if (values.name !== undefined && (!values.name.trim() || values.name.trim().length > 80)) throw failure('bunny_space_invalid');
+    if (values.goal !== undefined && values.goal.length > 10000) throw failure('bunny_space_invalid');
+    return values;
+  }
+  function identifier(id) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw failure('bunny_space_invalid');
+    return id;
+  }
+  let writing = false;
+  async function change(operation, args) {
+    if (writing) throw failure('bunny_space_busy');
+    if (typeof worklines?.[operation] !== 'function') throw failure('bunny_spaces_unavailable');
+    open();
+    writing = true;
+    try {
+      const result = await worklines[operation](...args);
+      requireEnabled();
+      if (operation !== 'linkSession' && !result?.id) throw failure('bunny_space_outcome_unknown');
+      return result;
+    } catch (error) {
+      // The service may already have committed when follow-up reads fail.
+      // Only its explicit pre-write duplicate rejection is definitive.
+      if (error?.code === 'WORKLINE_ALREADY_EXISTS' && error.status === 409) {
+        requireEnabled();
+        throw failure('bunny_space_conflict');
+      }
+      throw failure('bunny_space_outcome_unknown');
+    } finally { writing = false; }
+  }
+  // A view selection is transient, not an assignment of the root session
+  // to a Space. Resolve the current root inside Bunny's own serialization.
+  async function withMain(spaceId, run) {
+    if (spaceId !== null) identifier(spaceId);
+    if (typeof coordinator?.withMainSession !== 'function' || typeof coordinator.reportViewState !== 'function') {
+      throw failure('bunny_main_unavailable');
+    }
+    open();
+    let submitted = false;
+    let missing = false;
+    try {
+      const result = await coordinator.withMainSession(async (sessionId) => {
+        requireEnabled();
+        if (typeof sessionId !== 'string' || !sessionId.trim()) throw failure('bunny_main_unavailable');
+        if (spaceId !== null) {
+          const rows = await readWorklines(store.db);
+          requireEnabled();
+          if (!rows.some(row => row.id === spaceId)) {
+            missing = true;
+            throw failure('bunny_space_missing');
+          }
+        }
+        coordinator.reportViewState(spaceId === null ? { panelOpen: false } : { panelOpen: false, spaceId });
+        requireEnabled();
+        submitted = true;
+        return run(sessionId);
+      });
+      requireEnabled();
+      return result;
+    } catch {
+      if (submitted) throw failure('bunny_main_outcome_unknown');
+      requireEnabled();
+      throw failure(missing ? 'bunny_space_missing' : 'bunny_main_unavailable');
+    }
+  }
   return Object.freeze({
+    async enterMain(spaceId = null) {
+      return withMain(spaceId, sessionId => ({ sessionId, spaceId }));
+    },
+
+    // Submit while the coordinator holds the root generation. Return the
+    // admission receipt immediately; completion must not block later turns.
+    async submitText(spaceId, text, clientRequestId) {
+      if (typeof ingress?.submit !== 'function') throw failure('bunny_main_unavailable');
+      if (typeof text !== 'string' || !text.trim() || typeof clientRequestId !== 'string' ||
+          !/^[A-Za-z0-9_-]{1,128}$/.test(clientRequestId)) throw failure('bunny_message_invalid');
+      return withMain(spaceId, async sessionId => {
+        const accepted = await ingress.submit({
+          sessionId, source: 'api', message: { content: text }, allowQueue: true, clientRequestId,
+        });
+        const { turnId, mode, completion } = accepted;
+        // Observe even a late rejection if the session is retired before
+        // delivery. No upstream diagnostics or raw messages cross this seam.
+        if (typeof completion?.then !== 'function') throw failure('bunny_main_outcome_unknown');
+        const settled = Promise.resolve(completion).then(result => {
+          requireEnabled();
+          if (result?.turnId !== turnId || !['completed', 'failed', 'aborted'].includes(result.status)) {
+            throw failure('bunny_main_outcome_unknown');
+          }
+          return { turnId, status: result.status };
+        }).catch(() => { throw failure('bunny_main_outcome_unknown'); });
+        settled.catch(() => {});
+        if (!['started', 'queued'].includes(mode) || typeof turnId !== 'string' || !turnId.trim()) {
+          throw failure('bunny_main_outcome_unknown');
+        }
+        return Object.freeze({ sessionId, turnId, mode, completion: settled });
+      });
+    },
+    async createSpace(input) { return change('create', [fields(input, true)]); },
+    async updateSpace(id, patch) { return change('update', [identifier(id), fields(patch, false)]); },
+    async linkSession(id, sessionId) { return change('linkSession', [identifier(id), identifier(sessionId)]); },
+    sessionSpace(sessionId) {
+      const key = identifier(sessionId);
+      open();
+      if (typeof worklines?.sessionSpace !== 'function') throw failure('bunny_spaces_unavailable');
+      let result;
+      try { result = worklines.sessionSpace(key); }
+      catch { throw failure('bunny_spaces_unavailable'); }
+      requireEnabled();
+      return result;
+    },
     async listSpaces() {
       open();
       let rows;
