@@ -50,7 +50,9 @@ jobs:
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
       - name: Install compilation packages
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1'
+      - name: Build both verified backup JNI libraries before the Gradle input check
+        run: python3 dsh-go/tooling/android-node-probe/prepare-backup.py --ndk "$ANDROID_HOME/ndk/27.3.13750724"
       - name: Execute production broker and FD tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

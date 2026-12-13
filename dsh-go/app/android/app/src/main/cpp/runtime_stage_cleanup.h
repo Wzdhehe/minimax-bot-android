@@ -57,7 +57,9 @@ inline int sweep(int directory, size_t entry_limit = 65536, size_t batch_limit =
     if (++visited > entry_limit) { error = E2BIG; break; }
     const std::string name(entry->d_name);
     if (!transient(name)) continue;
-    if (names.size() == batch_limit) { more = true; break; }
+    // Directory order varies across filesystems. Finish the bounded scan
+    // before unlinking, even if the first entries already filled the batch.
+    if (names.size() == batch_limit) { more = true; continue; }
     names.push_back(name);
   }
   if (closedir(stream) != 0 && error == 0) error = errno;

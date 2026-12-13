@@ -73,6 +73,11 @@ jobs:
         run: python3 dsh-go/tooling/android-node-probe/test-sqlite-backup.py
       - name: Test private snapshot stage and production JNI primitives on Linux
         run: python3 dsh-go/tooling/android-node-probe/test-snapshot-stages.py
+      - name: Test Bunny scope, history and native FD client contracts
+        working-directory: dsh-go/runtime/minimax-bot-host
+        run: node --test bunny-store-session.test.mjs native-probe-client.test.mjs runtime-sqlite*.test.mjs runtime-snapshot-port.test.mjs
+      - name: Install the upstream tests own locked DOM and schema dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix dsh-go/runtime/vendor/minimax-bot/tests
       - name: Test upstream Bot storage, usage and memory regressions
         working-directory: dsh-go
         run: node --test runtime/vendor/minimax-bot/tests/storage-reliability.test.mjs runtime/vendor/minimax-bot/tests/usage-honest.test.mjs runtime/vendor/minimax-bot/tests/memory-integration.test.mjs runtime/vendor/minimax-bot/tests/memory-http.test.mjs runtime/vendor/minimax-bot/tests/memory-storage-context.test.mjs runtime/vendor/minimax-bot/tests/avatar-scope.test.mjs runtime/vendor/minimax-bot/tests/http-reliability.test.mjs

@@ -130,6 +130,8 @@ jobs:
         with:
           gradle-version: '9.3.1'
       - name: Install Android compilation packages
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1'
+      - name: Build both verified backup JNI libraries before the Gradle input check
+        run: python3 dsh-go/tooling/android-node-probe/prepare-backup.py --ndk "$ANDROID_HOME/ndk/27.3.13750724"
       - name: Compile production native sources and instrumentation target
         run: gradle --no-daemon -p dsh-go/tooling/android-broker-probe testDebugUnitTest assembleDebug assembleDebugAndroidTest
