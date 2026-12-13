@@ -27,6 +27,17 @@ const inputs = {
 };
 
 const libraryInputs = {
+  'infra/db/schema/session-resources.ts': '227eec76951ef27ebbc4352a3e1de5faf7d6ede2ceb4d15bf628cb1812dcf9e5',
+  'infra/db/write-transaction.ts': '30b4223305a7dff8971e54b2ff062d774d778dd8a2b210f19eec2193288698a2',
+  'service/session-system/messages/conversation-message-mapper.ts': '13f6a4f687289bf731f187a7cd5aa9b2319b840347e025ac470a85f3bbdbe303',
+  'service/session-system/messages/display-binary-sanitizer.ts': '8a205e06e7912ca6152c6e724d10acf19146bd46804c633deb0ca71ae05dd2b6',
+  'service/session-system/messages/repo/codec.ts': 'b5be36257783dba1a06af88d794c95e49c7569473919884958f15bbf78f36307',
+  'service/session-system/messages/repo/contract.ts': '062ae52445ad3f71434120059f0c16fe1f1f8e1808861b279a815702cd299161',
+  'service/session-system/messages/repo/drizzle.ts': '1ffcae656d404a7e428b0b5e36d3eeaa81a9612582ae2b6a425b1d93f0c50f83',
+  'service/session-system/messages/repo/readiness.ts': '510f181aa8ebffe8383b2e565595e7ff732c9dc040b0131e997355ff45adbe39',
+  'service/session-system/messages/repo/source-projection.ts': '90f9dd64209c4f68c9e5d66ca1378c3cfaa24becb949e8f9e2e6ddba20bebe7e',
+  'service/session-system/messages/repo/turn-start.ts': 'bd8f516854527fd227f0da57f2137c58390d903cd6e1cf330334dc68bcd5ce20',
+  'service/session-system/messages/repo/write-observers.ts': '4e565cc61b7d8a4f12594f87a6f6d7b3e67495f65ce62852cef83d7b51f55ffa',
   'service/session-system/queue/dispatch-capability.ts': 'ca1c627a6e5ac1b1c2c8230aedbabbf46e93b6cc60687301fc83a3c2e463595d',
   'service/session-system/queue/turn-priority-fence.ts': '73de535637b273b988d7f001f8ec8080f8373dcae69a1555fecede3b5bce0bd5',
   'service/turn-system/persistence/pending-settlement-recovery.ts': 'b077a9cddff81131a173af81cb9a45160034f86cff50c89e9286e07e3fde06ed',
@@ -157,8 +168,11 @@ async function build(dir) {
       ['createBackupDir','listBackups','readBackup','writeBackupFiles'].map(name => name + '=' + refused).join(',')],
     ['../session-system/index.js', 'export {QueueServiceError} from "./service/session-system/queue/service.ts";' +
       'export {createUserMessageId} from "./service/session-system/shared/user-message-id.ts";' +
-      'export const sanitizeDisplayAttachment=' + refused + ',isInlineDisplayDataUrl=' + refused +
-      ',toConversationCommittedMessage=' + refused],
+      'export {sanitizeDisplayAttachment,isInlineDisplayDataUrl} from "./service/session-system/messages/display-binary-sanitizer.ts";' +
+      'export {toConversationCommittedMessage} from "./service/session-system/messages/conversation-message-mapper.ts"'],
+    ['@mavis/agent-core/protocol/agent-message', 'export const MsgType={}'],
+    ['@mavis/agent-core/event-bridge', 'export const isInlineBinaryContentBlock=' + refused + ',sanitizeWireToolCallResultData=' + refused],
+    ['../asset-index.js', 'export function replaceMessageAssets(){}'],
     ['../turn-system/index.js', 'export const parseBackgroundTaskDeliveryOrigin=' + refused],
     ['../../../content-safety/index.js', 'export const isInputSafetyDecision=' + refused],
     ['@mavis/harness', 'export const parseBackgroundTaskDeliveryOrigin=' + refused],
@@ -199,7 +213,8 @@ async function build(dir) {
       'export {createSessionRepository} from "./service/session-system/sessions/repo/drizzle.ts"',
       'export {projects} from "./infra/db/schema/projects.ts"',
       'export {sessions,sessionSideChats,sessionAgentState,sessionFtsKeys} from "./infra/db/schema/sessions.ts"',
-      'export {messageRows,sessionAssets,sessionAssetIndexState} from "./infra/db/schema/messages.ts"',
+      'export {createMessageRepository} from "./service/session-system/messages/repo/drizzle.ts"',
+      'export {legacyMessages,messageRowMigrations,messageRows,sessionAssets,sessionAssetIndexState} from "./infra/db/schema/messages.ts"',
       'export {getTableConfig} from "drizzle-orm/sqlite-core"',
       'export {BunnyWorklineService,readBunnyWorklines} from "./workline.service.ts"',
       'export * from "./bunny-config.ts"', 'export {bunnySpaces} from "./schema/bunny-store.ts"',
@@ -267,11 +282,12 @@ async function execute(dir) {
   const main = new api.DatabaseClient({ dataDir });
   if (mode === 'first') {
     for (const table of [api.sessionLocks, api.turnIngress, api.turnIngressSequences, api.turnIngressClientRequests,
-      api.queueItems, api.queuePauses, api.queueRowMigrations, api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
+      api.queueItems, api.queuePauses, api.queueRowMigrations, api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.legacyMessages, api.messageRowMigrations, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
       const { name, columns } = api.getTableConfig(table);
       main.rawDb.exec('CREATE TABLE "' + name + '" (' + columns.map(c => '"' + c.name + '" ' + c.getSQLType() + (c.primary ? ' PRIMARY KEY' : '')).join(',') + ')');
     }
     main.rawDb.exec(`
+      CREATE UNIQUE INDEX message_identity ON local_runtime_message_rows(session_id,msg_id);
       CREATE UNIQUE INDEX ingress_clients ON local_runtime_turn_ingress_client_requests(session_id, client_request_id);
       CREATE UNIQUE INDEX ingress_claim ON local_runtime_turn_ingress(claim_id) WHERE claim_id IS NOT NULL;
       CREATE UNIQUE INDEX ingress_request ON local_runtime_turn_ingress(session_id, client_request_id) WHERE client_request_id IS NOT NULL;
@@ -318,7 +334,8 @@ async function execute(dir) {
   const application = new api.SessionRootApplication({ invariant });
   const roots = createBunnyRootAccess({ sessions, application });
   const coordinator = api.initializeBunny({ dataDir, bunnyDb: store.db, agents, roots });
-  const dispatch = createDispatchFixture(api, main, sessions, coordinator);
+  const messages = api.createMessageRepository({ db: main.db, sourceProjectionEnabled: false });
+  const dispatch = createDispatchFixture(api, main, sessions, coordinator, messages);
   const { queue, turns, wakes } = dispatch;
   const submission = api.createV1CompatibleTurnSubmission({
     turns, attachmentMaterializer: { async materialize({ message }) {
@@ -326,12 +343,11 @@ async function execute(dir) {
       return { message, async discardCreated() {} };
     } },
   });
-  const { ingress } = new api.V1ConversationCompatibilityService({
-    submission, turns: { abort: dispatch.abort }, sessions: { repository: sessions, queue, messages: { repository: {
-      async listTurn() { return []; },
-    } } },
+  const { ingress, query } = new api.V1ConversationCompatibilityService({
+    submission, turns: { abort: dispatch.abort }, sessions: { repository: sessions, queue,
+      messages: { repository: messages, query: { list: ({ sessionId, ...options }) => messages.list(sessionId, options) } } },
   });
-  const session = createBunnyStoreSession({ store, worklines, coordinator, ingress, enabled: () => enabled(true, policy), readWorklines: api.readBunnyWorklines });
+  const session = createBunnyStoreSession({ store, worklines, coordinator, ingress, query, enabled: () => enabled(true, policy), readWorklines: api.readBunnyWorklines });
   try {
     let calls = 0;
     store.whenOpened(() => calls++);
@@ -403,6 +419,12 @@ async function execute(dir) {
       assert.equal(await session.queuedStatus('redeliver'), 'claimed');
       await dispatch.recover(rootId);
     }
+    if (mode === 'reopen') {
+      const prior = await session.history();
+      assert.equal(prior.messages[0].text, '稍后执行');
+      assert.equal(prior.messages.at(-2).text, '恢复派发');
+      assert.equal(prior.messages.at(-1).text, '回复：恢复派发');
+    }
     const pending = await ingress.listQueued(rootId);
     assert.equal(pending.length, mode === 'first' ? 0 : 1);
     if (mode === 'reopen') {
@@ -438,6 +460,15 @@ async function execute(dir) {
     assert.deepEqual(await receipt.completion, { status: 'aborted', turnId: receipt.turnId });
     assert.deepEqual(await ingress.listQueued(rootId), []);
     await dispatch.exercise(session, rootId, space.id, mode === 'first');
+    const latest = await session.history({ limit: 1 });
+    assert.equal(latest.sessionId, rootId);
+    assert.equal(latest.hasMore, true);
+    assert.equal(latest.messages[0].role, mode === 'first' ? 'user' : 'assistant');
+    assert.equal(latest.messages[0].text, mode === 'first' ? '中断' : '回复：下一轮');
+    const older = await session.history({ limit: 1, before: latest.nextCursor });
+    assert.notEqual(older.messages[0].id, latest.messages[0].id);
+    assert.deepEqual(await messages.listTurn(rootId, receipt.turnId), []);
+    assert.deepEqual((await messages.list('other-root')).messages, []);
     if (mode === 'first') {
       await session.submitText(null, '恢复派发', 'redeliver');
       const next = await session.submitText(null, '重启保留', 'persist');

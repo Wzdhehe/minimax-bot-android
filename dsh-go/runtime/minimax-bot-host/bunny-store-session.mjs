@@ -3,7 +3,7 @@
 // already bound official lazy store. Never infer eligibility from stored data.
 const failure = code => Object.assign(new Error(code), { code });
 
-export function createBunnyStoreSession({ store, enabled, readWorklines, worklines, coordinator, ingress }) {
+export function createBunnyStoreSession({ store, enabled, readWorklines, worklines, coordinator, ingress, query }) {
   if (typeof enabled !== 'function' || typeof readWorklines !== 'function' ||
       typeof store?.open !== 'function' || typeof store.close !== 'function') {
     throw failure('bunny_store_invalid');
@@ -140,6 +140,30 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
     });
   }
   return Object.freeze({
+    async history({ limit = 40, before } = {}) {
+      if (typeof query?.listMessages !== 'function') throw failure('bunny_main_unavailable');
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 ||
+          (before !== undefined && (typeof before !== 'string' || !before.trim() || before.length > 256))) {
+        throw failure('bunny_history_invalid');
+      }
+      return withMain(keepView, async sessionId => {
+        const page = await query.listMessages(sessionId, { limit, ...(before ? { before } : {}) });
+        if (!Array.isArray(page?.messages) || page.messages.length > limit || typeof page.hasMore !== 'boolean' ||
+            (page.hasMore && (typeof page.nextCursor !== 'string' || !page.nextCursor.trim() ||
+              page.nextCursor === before || page.nextCursor.length > 256))) throw failure('bunny_history_invalid');
+        // Display text only. Never export raw records, tool arguments, private
+        // reasoning, attachment locations, or a session selected by the caller.
+        const messages = [];
+        for (const row of page.messages) {
+          if (!['user', 'assistant'].includes(row?.role) || row.kind || !row.text) continue;
+          if (typeof row.msgId !== 'string' || !row.msgId.trim() || typeof row.text !== 'string') {
+            throw failure('bunny_history_invalid');
+          }
+          messages.push({ id: row.msgId, role: row.role, text: row.text });
+        }
+        return { sessionId, messages, hasMore: page.hasMore, ...(page.hasMore ? { nextCursor: page.nextCursor } : {}) };
+      });
+    },
     queuedStatus(clientRequestId) { return queueRequest(clientRequestId, false); },
     cancelQueued(clientRequestId) { return queueRequest(clientRequestId, true); },
     async enterMain(spaceId = null) {

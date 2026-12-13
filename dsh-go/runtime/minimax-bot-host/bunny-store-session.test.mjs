@@ -340,3 +340,39 @@ test('timeout and lost stop acknowledgements cannot manufacture an aborted compl
     assert.equal((await turn.completion).status, 'completed');
   }
 });
+
+test('history reads only the active root and returns text without private metadata', async () => {
+  const { session } = fixture({
+    coordinator: { withMainSession: run => run('current'), reportViewState: assert.fail },
+    query: { async listMessages(id, options) {
+      assert.equal(id, 'current');
+      assert.deepEqual(options, { limit: 3, before: 'anchor' });
+      return { hasMore: true, nextCursor: 'older', messages: [
+        { msgId: 'x', role: 'assistant', text: 'hello', raw: { private: true }, thinking: 'private' },
+        { msgId: 'y', role: 'tool', text: 'private' },
+        { msgId: 'z', role: 'user', text: 'private', kind: 'input_rejected' },
+      ] };
+    } },
+  });
+  assert.deepEqual(await session.history({ limit: 3, before: 'anchor', sessionId: 'foreign' }), {
+    sessionId: 'current', messages: [{ id: 'x', role: 'assistant', text: 'hello' }],
+    hasMore: true, nextCursor: 'older',
+  });
+  for (const options of [{ limit: 0 }, { limit: 101 }, { before: 9 }]) {
+    await assert.rejects(session.history(options), refused('bunny_history_invalid'));
+  }
+});
+
+test('a retired or malformed history page cannot be displayed', async () => {
+  for (const close of [true, false]) {
+    const gate = Promise.withResolvers();
+    const { session } = fixture({
+      coordinator: { withMainSession: run => run('root'), reportViewState: assert.fail },
+      query: { listMessages: () => gate.promise },
+    });
+    const pending = session.history({ before: 'anchor' });
+    if (close) session.close();
+    gate.resolve({ hasMore: true, nextCursor: close ? 'older' : 'anchor', messages: [] });
+    await assert.rejects(pending, refused('bunny_main_outcome_unknown'));
+  }
+});

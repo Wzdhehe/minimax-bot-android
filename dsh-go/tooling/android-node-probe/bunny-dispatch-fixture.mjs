@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-export function createDispatchFixture(api, main, sessions, coordinator) {
+export function createDispatchFixture(api, main, sessions, coordinator, messages) {
   const db = main.db;
   const completions = api.createQueuedTurnCompletionRegistry();
   const facts = { handle: events => completions.handleFacts(events) };
@@ -51,11 +51,19 @@ export function createDispatchFixture(api, main, sessions, coordinator) {
       });
       if (result.status === 'rejected') return { accepted: false, reason: result.reason };
       if (result.status === 'duplicate') return { accepted: false, reason: 'duplicate', turnId: result.turnId };
+      const committed = await messages.commitUserMessage({ sessionId, turnId, source: 'api',
+        message: { msg_id: delivery.userMessageId, role: 'user', msg_content: delivery.input.text } });
+      assert.equal(committed.created, true);
       const pending = Promise.withResolvers();
       const accepted = { accepted: true, turnId, acceptedAtMs: result.acceptedAtMs, completion: pending.promise };
       delivery.onAccepted(accepted);
       await delivery.beforeStart(turnId);
       const finish = async outcome => {
+        if (outcome === 'completed') {
+          await messages.upsert({ sessionId, turnId, message: {
+            msg_id: 'assistant-' + turnId, role: 'assistant', msg_content: '回复：' + delivery.input.text,
+          } });
+        }
         const settled = await acceptance.settle({ sessionId, turnId, leaseId: result.leaseId, outcome });
         assert.equal(settled.status, 'settled');
         pending.resolve({ status: outcome });

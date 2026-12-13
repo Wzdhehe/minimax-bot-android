@@ -5,6 +5,8 @@
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
 
+第九阶段在 a486fb1 上将 listTurn 空夹具换成官方消息仓库、文本映射与按页读取。Linux FD 探针用 103 份校验输入实测取消不入库、用户与测试回复重开、分页和跨会话隔离，23 项会话测试通过。此时回复内容为测试文本，资源索引、来源投影和真实模型未接入。
+
 第八阶段在 d21b8b2 上接入官方 QueueDispatcher 和 Turn 受理、确认、结算与重开恢复。submitText 回执增加限定主会话与回合 ID 的 stop()，并发点击合并，旧主会话不触发停止。Linux 63 项宿主测试和完整 FD VFS 测试通过。复现及中断窗口见[开发命令](DEVELOPMENT.md)。92 份官方输入已校验。执行端、模型停止和消息历史仍用夹具，未构建 Bunny APK。
 
 第七阶段在 10164bd 上将模拟 ingress 换成官方 ConversationIngress、Turn 提交、队列和完成通知。Linux 宿主在真实主库 FD 上验证排队期间按请求 ID 去重、取消、继续提交和进程重开查回待处理消息。补充取消竞态、跨会话及撤权保护。60 项宿主测试和完整 FD VFS 测试通过。复现命令自动列出 84 份校验输入，见[开发命令](DEVELOPMENT.md)。实际派发仍由测试记录唤醒，尚未执行模型或打包 Android。
