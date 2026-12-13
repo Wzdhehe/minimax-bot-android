@@ -1,29 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Linux probe only. Official SQLite admission/settlement and queue owners.
 // The executor stops at a controllable completion instead of calling a model.
+import { probeQueue } from './bunny-probe-parts.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
 export function createDispatchFixture(api, main, sessions, coordinator, messages) {
-  const db = main.db;
-  const completions = api.createQueuedTurnCompletionRegistry();
-  const facts = { handle: events => completions.handleFacts(events) };
-  const repository = api.createQueueRepository({ db });
-  const queue = new api.CommittedQueueService({
-    queue: new api.QueueService({ sessions, store: repository }), facts,
-  });
-  const acceptance = api.createTurnRepository({
-    db, priorityFence: api.createQueueTurnAdmissionPriorityFence({ facts }),
-    // No competing process owns these eight private probe descriptors.
-    isLeaseOwnerAlive: () => false,
-    sessionAdmission: { rejectionInTransaction(tx, { sessionId }) {
-      const row = tx.select().from(api.sessions).all().find(s => s.sessionId === sessionId);
-      if (row?.agentName !== 'bunny' || row.sessionType !== 'root' || row.sessionKind !== 'conversation') {
-        return 'invalid-session';
-      }
-    } },
-  });
-  const capability = api.createQueueDispatchCapability({ repository, acceptance, facts });
+  const { completions, queue, acceptance, capability } = probeQueue(api, main, sessions);
   const wakes = [], deliveries = [], failures = [];
   const processStartedAtMs = Date.now();
   let action = 'defer', running;

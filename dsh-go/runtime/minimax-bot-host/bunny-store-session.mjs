@@ -3,7 +3,7 @@
 // already bound official lazy store. Never infer eligibility from stored data.
 const failure = code => Object.assign(new Error(code), { code });
 
-export function createBunnyStoreSession({ store, enabled, readWorklines, worklines, coordinator, ingress, query }) {
+export function createBunnyStoreSession({ store, enabled, readWorklines, worklines, coordinator, ingress, query, textExecutor, resolveModel }) {
   if (typeof enabled !== 'function' || typeof readWorklines !== 'function' ||
       typeof store?.open !== 'function' || typeof store.close !== 'function') {
     throw failure('bunny_store_invalid');
@@ -95,10 +95,12 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
       const result = await coordinator.withMainSession(async (sessionId) => {
         requireEnabled();
         if (typeof sessionId !== 'string' || !sessionId.trim()) throw failure('bunny_main_unavailable');
+        let space;
         if (spaceId !== keepView && spaceId !== null) {
           const rows = await readWorklines(store.db);
           requireEnabled();
-          if (!rows.some(row => row.id === spaceId)) {
+          space = rows.find(row => row.id === spaceId);
+          if (!space) {
             missing = true;
             throw failure('bunny_space_missing');
           }
@@ -108,7 +110,7 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
         }
         requireEnabled();
         submitted = true;
-        return run(sessionId);
+        return run(sessionId, space);
       });
       requireEnabled();
       return result;
@@ -176,47 +178,53 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
       if (typeof ingress?.submit !== 'function') throw failure('bunny_main_unavailable');
       if (typeof text !== 'string' || !text.trim()) throw failure('bunny_message_invalid');
       requestKey(clientRequestId);
-      return withMain(spaceId, async sessionId => {
-        const accepted = await ingress.submit({
-          sessionId, source: 'api', message: { content: text }, allowQueue: true, clientRequestId,
-        });
-        const { turnId, mode, completion } = accepted;
-        // Observe even a late rejection if the session is retired before
-        // delivery. No upstream diagnostics or raw messages cross this seam.
-        if (typeof completion?.then !== 'function') throw failure('bunny_main_outcome_unknown');
-        let finished = false;
-        const settled = Promise.resolve(completion).then(result => {
-          requireEnabled();
-          if (result?.turnId !== turnId || !['completed', 'failed', 'aborted'].includes(result.status)) {
+      return withMain(spaceId, async (sessionId, space) => {
+        const release = textExecutor?.stage({ sessionId, space, text, requestId: clientRequestId, model: resolveModel() });
+        try {
+          const accepted = await ingress.submit({
+            sessionId, source: 'api', message: { content: text }, allowQueue: true, clientRequestId,
+          });
+          const { turnId, mode, completion } = accepted;
+          // Observe even a late rejection if the session is retired before
+          // delivery. No upstream diagnostics or raw messages cross this seam.
+          if (typeof completion?.then !== 'function') throw failure('bunny_main_outcome_unknown');
+          let finished = false;
+          const settled = Promise.resolve(completion).then(result => {
+            requireEnabled();
+            if (result?.turnId !== turnId || !['completed', 'failed', 'aborted'].includes(result.status)) {
+              throw failure('bunny_main_outcome_unknown');
+            }
+            return { turnId, status: result.status };
+          }).catch(() => { throw failure('bunny_main_outcome_unknown'); })
+            .finally(() => { finished = true; release?.(); });
+          settled.catch(() => {});
+          if (!['started', 'queued'].includes(mode) || typeof turnId !== 'string' || !turnId.trim()) {
             throw failure('bunny_main_outcome_unknown');
           }
-          return { turnId, status: result.status };
-        }).catch(() => { throw failure('bunny_main_outcome_unknown'); })
-          .finally(() => { finished = true; });
-        settled.catch(() => {});
-        if (!['started', 'queued'].includes(mode) || typeof turnId !== 'string' || !turnId.trim()) {
-          throw failure('bunny_main_outcome_unknown');
+          // The pinned compatibility service stubs interruptTurn. Its abort
+          // method forwards an exact turn ID. Never fall back to session-wide
+          // abort, even when the queue has just handed off to the executor.
+          let stopping;
+          function stop() {
+            if (stopping) return stopping;
+            if (typeof ingress.abort !== 'function') return Promise.reject(failure('bunny_main_unavailable'));
+            if (finished) return Promise.resolve('settled');
+            stopping = withMain(keepView, async current => {
+              if (current !== sessionId) return 'retired';
+              if (finished) return 'settled';
+              const result = await ingress.abort(sessionId, 'user_stop', turnId);
+              // false can include an abort timeout. Only completion tells us
+              // what finally happened. A queued item has its own cancel path.
+              if (result !== true && result !== false) throw failure('bunny_main_outcome_unknown');
+              return result ? 'accepted' : 'unconfirmed';
+            }).finally(() => { stopping = undefined; });
+            return stopping;
+          }
+          return Object.freeze({ sessionId, turnId, mode, completion: settled, stop });
+        } catch (error) {
+          release?.();
+          throw error;
         }
-        // The pinned compatibility service stubs interruptTurn. Its abort
-        // method forwards an exact turn ID. Never fall back to session-wide
-        // abort, even when the queue has just handed off to the executor.
-        let stopping;
-        function stop() {
-          if (stopping) return stopping;
-          if (typeof ingress.abort !== 'function') return Promise.reject(failure('bunny_main_unavailable'));
-          if (finished) return Promise.resolve('settled');
-          stopping = withMain(keepView, async current => {
-            if (current !== sessionId) return 'retired';
-            if (finished) return 'settled';
-            const result = await ingress.abort(sessionId, 'user_stop', turnId);
-            // false can include an abort timeout. Only completion tells us
-            // what finally happened. A queued item has its own cancel path.
-            if (result !== true && result !== false) throw failure('bunny_main_outcome_unknown');
-            return result ? 'accepted' : 'unconfirmed';
-          }).finally(() => { stopping = undefined; });
-          return stopping;
-        }
-        return Object.freeze({ sessionId, turnId, mode, completion: settled, stop });
       });
     },
     async createSpace(input) { return change('create', [fields(input, true)]); },

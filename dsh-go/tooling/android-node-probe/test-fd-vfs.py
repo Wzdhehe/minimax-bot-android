@@ -70,6 +70,11 @@ def run(archive=None, ndk=None, node_probe=False, runtime_bundle=None, bunny_db=
             if bunny_source is not None:
                 subprocess.run(['node', str(ROOT / 'test-bunny-store.mjs'), str(library),
                                 str(ROOT / 'build/sqlite-probe/wrapper.cjs'), str(bunny_source.resolve())], check=True)
+                chat = stage / "bunny-chat.cjs"
+                subprocess.run(["node", str(ROOT / "test-bunny-store.mjs"), "--bundle-chat", str(chat),
+                                str(bunny_source.resolve())], check=True)
+                subprocess.run(["node", str(ROOT / "test-bunny-chat.mjs"), str(library),
+                                str(ROOT / "build/sqlite-probe/wrapper.cjs"), str(chat)], check=True, timeout=40)
             subprocess.run(['node', str(ROOT / 'test-snapshot-fd-node.cjs'), str(library),
                             str(ROOT / 'build/sqlite-probe/wrapper.cjs')], check=True)
             if runtime_bundle is not None:

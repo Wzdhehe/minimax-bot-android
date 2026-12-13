@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Opt-in verification only. No account, product data or remote policy.
+import assert from 'node:assert/strict';
+import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
+import { createBunnyTextExecutor } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
+import { probeSchema, probeRoot, probeQueue, probeIngress } from './bunny-probe-parts.mjs';
+
+export async function runBunnyChat({ api, installMobileFilesystem, Database, nativeBinding, binding, providerId, first }) {
+  const metadata = nativeBinding.fdVfsMetadata, bunnyMetadata = nativeBinding.bunnyFdVfsMetadata;
+  const mirrors = new Map();
+  const filesystem = installMobileFilesystem({ metadata, bunnyMetadata, files: {
+    readSync: name => mirrors.get(name),
+    replaceSync(name, bytes) { mirrors.set(name, Buffer.from(bytes)); return 'published'; },
+  } });
+  const dataDir = filesystem.runtimeRoot;
+  const open = name => options => new Database(name, { ...options, nativeBinding });
+  const lease = api.bindRuntimeSqlite({ dataDir, open: open('state.db'), metadata,
+    bunny: { open: open('bunny.db'), metadata: bunnyMetadata } });
+  const store = api.openBunnyStoreLazily({ dataDir, nowMs: Date.now });
+  const main = new api.DatabaseClient({ dataDir });
+  if (first) probeSchema(api, main);
+  const context = { buildEnv: 'prod', internalBuild: false, insideBuild: false };
+  const enabled = () => api.isBunnyEnabledInConfig(api.withEffectiveBunny({ bunny: { enabled: true } }, {}, context));
+  const review = { async assertWritable() {} };
+  const catalog = new api.ArtifactLibraryService(main.db, store.db, dataDir,
+    { rootAgents: ['bunny'], itemReview: { name: review, goal: review } });
+  const worklines = new api.BunnyWorklineService(catalog, () => {});
+  const sessions = api.createSessionRepository({ db: main.db });
+  const { coordinator, messages } = probeRoot(api, main, dataDir, store, sessions, [], {});
+  const { queue, completions, acceptance, capability } = probeQueue(api, main, sessions);
+  const received = [], partial = Promise.withResolvers();
+  const textExecutor = createBunnyTextExecutor({ binding, acceptance, messages, enabled,
+    onDelta(event) {
+      received.push(event);
+      if (received.length === 3) partial.resolve();
+    },
+    wake: id => dispatcher.dispatch(id),
+  });
+  const processStartedAtMs = Date.now();
+  const dispatcher = api.createQueueDispatcher({ queue: capability, executor: textExecutor,
+    async recoverState() { await acceptance.recoverProcessRestart({ processStartedAtMs }); },
+    classifyQueuedItem: () => 'ready',
+    onPreparing: completions.prepareExecution, onExecution: completions.observe });
+  const turns = api.createTurnSubmissionService({ queue, completions, dispatcher, activeTurnId: () => undefined });
+  const ports = probeIngress(api, sessions, messages, { turns, queue, abort: textExecutor.abort });
+  const session = createBunnyStoreSession({ store, worklines, coordinator, ...ports, enabled,
+    readWorklines: api.readBunnyWorklines, textExecutor,
+    resolveModel: () => ({ providerId, modelId: 'normal', apiFormat: 'openai-completions' }) });
+  try {
+    const space = first ? await session.createSpace({ name: 'Probe', goal: 'Verify' }) : (await session.listSpaces())[0];
+    assert.equal(space.name, 'Probe');
+    const { sessionId } = await session.enterMain(space.id);
+    if (first) {
+      const start = await session.submitText(space.id, 'BUNNY FIRST', 'bunny-start');
+      assert.equal((await start.completion).status, 'completed');
+      assert.deepEqual(received.map(e => e.text), ['hello', ' world']);
+      const stop = await session.submitText(space.id, 'BUNNY STOP', 'bunny-stop');
+      await Promise.race([partial.promise, stop.completion.then(() => { throw Error('premature_end'); })]);
+      assert.equal(received[2].turnId, stop.turnId);
+      assert.equal(await stop.stop(), 'accepted');
+      assert.equal((await stop.completion).status, 'aborted');
+      const next = await session.submitText(space.id, 'BUNNY NEXT', 'bunny-next');
+      assert.equal((await next.completion).status, 'completed');
+      assert.deepEqual(received.map(e => e.text), ['hello', ' world', 'hello', 'hello', ' world']);
+    }
+    const page = await session.history();
+    assert.deepEqual(page.messages.map(m => m.text), ['BUNNY FIRST', 'hello world', 'BUNNY STOP', 'BUNNY NEXT', 'hello world']);
+    return { sessionId, phase: first ? 'stream-stop-next' : 'reopen', messages: page.messages.length };
+  } finally {
+    await textExecutor.close();
+    await dispatcher.close();
+    completions.close();
+    session.close();
+    main.close();
+    lease.finish(true);
+    filesystem.close();
+  }
+}

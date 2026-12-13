@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Linux integration only. Inputs are official 787f87af8420e55fb7f3c51e254db696e6eb3ab2
 // files, independent of the Android product pin. No account, network or real profiles.
+import { probeSchema, probeRoot, probeIngress } from './bunny-probe-parts.mjs';
 import { createDispatchFixture } from './bunny-dispatch-fixture.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { createBunnyStoreSession, createBunnyRootAccess } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
+import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -281,23 +282,7 @@ async function execute(dir) {
   // No main migrations, model call, HTTP service or real account here.
   const main = new api.DatabaseClient({ dataDir });
   if (mode === 'first') {
-    for (const table of [api.sessionLocks, api.turnIngress, api.turnIngressSequences, api.turnIngressClientRequests,
-      api.queueItems, api.queuePauses, api.queueRowMigrations, api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.legacyMessages, api.messageRowMigrations, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
-      const { name, columns } = api.getTableConfig(table);
-      main.rawDb.exec('CREATE TABLE "' + name + '" (' + columns.map(c => '"' + c.name + '" ' + c.getSQLType() + (c.primary ? ' PRIMARY KEY' : '')).join(',') + ')');
-    }
-    main.rawDb.exec(`
-      CREATE UNIQUE INDEX message_identity ON local_runtime_message_rows(session_id,msg_id);
-      CREATE UNIQUE INDEX ingress_clients ON local_runtime_turn_ingress_client_requests(session_id, client_request_id);
-      CREATE UNIQUE INDEX ingress_claim ON local_runtime_turn_ingress(claim_id) WHERE claim_id IS NOT NULL;
-      CREATE UNIQUE INDEX ingress_request ON local_runtime_turn_ingress(session_id, client_request_id) WHERE client_request_id IS NOT NULL;
-      CREATE UNIQUE INDEX ingress_seq ON local_runtime_turn_ingress(accepted_sequence) WHERE accepted_sequence IS NOT NULL;
-      CREATE UNIQUE INDEX seq_turn ON local_runtime_turn_ingress_sequences(turn_id);
-      CREATE UNIQUE INDEX local_runtime_queue_items_session_item
-      ON local_runtime_queue_items(session_id, item_id)`);
-    main.rawDb.exec(`CREATE VIRTUAL TABLE local_runtime_sessions_fts USING fts5(
-      session_id UNINDEXED, session_id_terms, agent_name_terms, title_terms, workspace_dir_terms,
-      purpose_terms, status_terms, session_type_terms)`);
+    probeSchema(api, main);
     for (const visibility of ['visible', 'hidden']) {
       main.db.insert(api.sessions).values({ sessionId: visibility, recordJson: '{}', updatedAtMs: 42,
         columnarVersion: 3, sessionKind: 'conversation', visibility, sessionType: 'root', agentName: 'fixture' }).run();
@@ -312,41 +297,16 @@ async function execute(dir) {
   // database can supply the previously created Session to the invariant.
   const sessions = api.createSessionRepository({ db: main.db });
   const created = [];
-  let pointer;
+  const pointer = {};
   if (mode === 'first') {
     await sessions.create({ sessionId: 'other-root', agentName: 'other', workspaceDir: dataDir,
       runtime: 'pi-agent', sessionType: 'root', sessionKind: 'conversation', visibility: 'hidden' });
-    pointer = 'other-root';
+    pointer.id = 'other-root';
   }
-  const agents = {
-    async getDefaults(name) { assert.equal(name, 'bunny'); return {}; },
-    async get(name) { return { agentName: name, rootSessionId: pointer }; },
-    async setRootSession(name, id) { assert.equal(name, 'bunny'); pointer = id; return true; },
-    async requireBuiltin(name) { assert.equal(name, 'bunny'); },
-  };
-  const creation = new api.SessionRecordService({
-    agents, sessions, sessionDefaultWorkspaceDir: id => join(dataDir, 'workspace', id),
-    metadata: { create: input => sessions.create({ ...input, runtime: 'pi-agent' }) },
-    agentSurfaces: { hidesRootSessions: () => true },
-    facts: { handle: fact => created.push(fact) },
-  });
-  const invariant = new api.RootSessionInvariantService({ agents, sessions, creation });
-  const application = new api.SessionRootApplication({ invariant });
-  const roots = createBunnyRootAccess({ sessions, application });
-  const coordinator = api.initializeBunny({ dataDir, bunnyDb: store.db, agents, roots });
-  const messages = api.createMessageRepository({ db: main.db, sourceProjectionEnabled: false });
+  const { roots, coordinator, messages } = probeRoot(api, main, dataDir, store, sessions, created, pointer);
   const dispatch = createDispatchFixture(api, main, sessions, coordinator, messages);
   const { queue, turns, wakes } = dispatch;
-  const submission = api.createV1CompatibleTurnSubmission({
-    turns, attachmentMaterializer: { async materialize({ message }) {
-      assert.deepEqual(Object.keys(message), ['content']);
-      return { message, async discardCreated() {} };
-    } },
-  });
-  const { ingress, query } = new api.V1ConversationCompatibilityService({
-    submission, turns: { abort: dispatch.abort }, sessions: { repository: sessions, queue,
-      messages: { repository: messages, query: { list: ({ sessionId, ...options }) => messages.list(sessionId, options) } } },
-  });
+  const { ingress, query } = probeIngress(api, sessions, messages, dispatch);
   const session = createBunnyStoreSession({ store, worklines, coordinator, ingress, query, enabled: () => enabled(true, policy), readWorklines: api.readBunnyWorklines });
   try {
     let calls = 0;
@@ -366,7 +326,7 @@ async function execute(dir) {
     const rootId = entries[0].sessionId;
     assert.match(rootId, /^mvs_[a-f0-9]{32}$/);
     for (const entry of entries) assert.deepEqual(entry, { sessionId: rootId, spaceId: null });
-    assert.equal(pointer, rootId);
+    assert.equal(pointer.id, rootId);
     assert.equal(created.length, mode === 'first' ? 1 : 0);
     assert.equal(await roots.hasRoot('bunny'), true);
     const root = await sessions.get(rootId);
@@ -374,9 +334,9 @@ async function execute(dir) {
     assert.equal(root.visibility, 'hidden');
     assert.equal(root.origin, 'root-repair');
     assert.equal((await sessions.get('other-root')).agentName, 'other');
-    pointer = 'other-root';
+    pointer.id = 'other-root';
     assert.equal((await session.enterMain()).sessionId, rootId);
-    assert.equal(pointer, rootId);
+    assert.equal(pointer.id, rootId);
     assert.deepEqual((await sessions.list({ agentName: 'bunny', includeHidden: true })).map(s => s.sessionId), [rootId]);
     assert.equal(main.rawDb.prepare('SELECT count(*) n FROM local_runtime_sessions_fts WHERE session_id=?').get(rootId).n, 1);
     assert.equal(await coordinator.initializedAtMs(), 100);
@@ -507,6 +467,23 @@ async function execute(dir) {
 
 if (library === '--list-inputs') {
   for (const name of Object.keys({ ...inputs, ...libraryInputs })) console.log(inputPath(name));
+} else if (library === '--bundle-chat') {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'bunny-bundle-'));
+  try {
+    fs.mkdirSync(join(dir, 'schema'));
+    await build(dir);
+    const esbuild = await import('../model-sdk-probe/node_modules/esbuild/lib/main.js');
+    const result = await esbuild.build({ platform: 'node', target: 'node24', format: 'cjs',
+      bundle: true, write: false, define: { 'import.meta.url': JSON.stringify('file:///mbot-code/bunny-probe.mjs') },
+      stdin: { resolveDir: dir, contents: `
+        import * as api from './store.mjs';
+        import { installMobileFilesystem } from './fs.mjs';
+        import { runBunnyChat } from ${JSON.stringify(join(here, 'bunny-chat-probe.mjs'))};
+        export const run = opts => runBunnyChat({...opts, api, installMobileFilesystem});
+      ` },
+    });
+    fs.writeFileSync(wrapper, result.outputFiles[0].contents, { flag: 'wx' });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 } else if (mode) {
   await execute(source);
 } else {
