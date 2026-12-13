@@ -4,6 +4,8 @@
 ## 2026-12-13 转向 Bunny.
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
+第十二阶段把下一轮提前到上一轮流式输出期间排队。先尝试停止排队项再切回主视图，确认当前流仍可单独停止、排队项携带提交时的 Space。Linux 实跑双进程与 73 项定向测试通过。新增撤权、跨 Space 历史、回执异常和结算丢失对照。
+
 CI 复查：41826964330 的 GitHub artifact 列表已为空。原 producer 与配方验证通过，本机必须持有已核验归档。云端 Android Node 任务在下载阶段失败，0 项设备测试，不能降级成无 Intl。另补齐 broker 准备库与上游测试的 jsdom 安装。Linux 临时目录清理现在扫完整个限额才开始删除，修正目录枚举顺序影响 E2BIG 拒绝的问题。150 项 Python 测试、61 项上游回归本地通过。
 
 第十一阶段提供 [Windows 一键验收](DEVELOPMENT.md)。云端已用 Linux 编译探针 Kotlin 与 instrumentation 源码（Android API jar 和 AndroidX），重跑 11 个 FD 组合检查，含 APK 内的八 FD 初始化和模拟模型，编译 JS、实查 producer 授权与测试结果解析通过。未跑 Android Gradle、NDK 和设备，待本机验收。Flutter 正式入口保留原状。

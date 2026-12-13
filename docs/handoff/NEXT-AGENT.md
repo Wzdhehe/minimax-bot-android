@@ -7,7 +7,7 @@
 
 1. Android 双库授权代码已接好。默认 primary 使用主库四 FD。打包时 prepare-product.py 追加 `--database-layout primary+bunny` 才给隔离进程八 FD，主库在前，每组依次数据库、-wal、-shm、-journal。两个库分别取独占租约。独立备份 worker 的八 FD 是主库源与备份目标，必须保持 RuntimeSnapshotOwner 仅调用 duplicateForTransfer()，双库启动使用 duplicateForStartup()。
 2. 重编 SQLite addon 和备份库，重打 JS、产品 JNI 与产品包。先跑 RuntimeDatabaseFilesTest 新增的双租约与非法权限/硬链接用例。再验证双库 START、停止重开及旧数据留存。未升钉时只可验证传递，服务不会写 Bunny 表。guest 文件映射为 state.db 与 bunny.db，各自 metadata 使用 0..4，4 表示虚拟目录。Bunny 逻辑路径为数据根下 bunny/data/bunny.sqlite。
-3. 先按[开发命令](../DEVELOPMENT.md)跑 run-bunny-device.py，确认八 FD、独立进程、模型桥、停止和重开。正式主库迁移、账号策略、Agent 持久指针、审核及文件镜像不可复用 probe 夹具。bunny-text-executor.mjs 只执行文本，冷启动没有可信提交上下文时不自动出网。下一步验证排队切换 Space、异常与权限撤回，再接正式策略和模型目录。保留旧队列去重、恢复测试。
+3. 先按[开发命令](../DEVELOPMENT.md)跑 run-bunny-device.py，确认八 FD、独立进程、模型桥、停止和重开。正式主库迁移、账号策略、Agent 持久指针、审核及文件镜像不可复用 probe 夹具。bunny-text-executor.mjs 只执行文本，冷启动没有可信提交上下文时不自动出网。排队切换视图、回执异常和读取时撤权已在宿主验证，下一步接正式策略和模型目录。保留旧队列去重、恢复测试。
 4. 生产策略缺失时使用官方 getBunnyMissingPolicy，禁止用空对象替代缺失响应；不能从数据库存在、普通 runtime ready 或本地开关推断账号授权。确认文件改名恢复、备份和损坏处置有可信 owner 方案，禁止静默转空库或把普通 runtime ready 当成 Bunny ready。未验证前不切换正式 UI，不删除 mbot 数据，不自动合并旧会话。
 
 

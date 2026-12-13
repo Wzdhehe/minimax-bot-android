@@ -57,9 +57,14 @@ export async function runBunnyChat({ api, installMobileFilesystem, Database, nat
       const stop = await session.submitText(space.id, 'BUNNY STOP', 'bunny-stop');
       await Promise.race([partial.promise, stop.completion.then(() => { throw Error('premature_end'); })]);
       assert.equal(received[2].turnId, stop.turnId);
+      // Queue behind an incomplete SSE stream. The subsequent view switch
+      // must not change the captured Space or stop the wrong turn.
+      const next = await session.submitText(space.id, 'BUNNY NEXT', 'bunny-next');
+      assert.equal(next.mode, 'queued');
+      assert.equal(await next.stop(), 'unconfirmed');
+      await session.enterMain(null);
       assert.equal(await stop.stop(), 'accepted');
       assert.equal((await stop.completion).status, 'aborted');
-      const next = await session.submitText(space.id, 'BUNNY NEXT', 'bunny-next');
       assert.equal((await next.completion).status, 'completed');
       assert.deepEqual(received.map(e => e.text), ['hello', ' world', 'hello', 'hello', ' world']);
     }

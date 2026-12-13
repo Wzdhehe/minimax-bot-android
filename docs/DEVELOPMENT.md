@@ -46,7 +46,7 @@ python3 "$probe/test-fd-vfs.py" --node-probe --bunny-source "$source_dir"
 ```
 
 可加 `--archive /path/to/better-sqlite3.tgz` 复用已有归档。也可直接指向上述官方提交的 LF checkout。完整验证核对 103 份输入的 SHA256，再在临时目录编译。只跑迁移时用 `--bunny-db "$source_dir/$db"` 替代 `--bunny-source`。两者都省略时仅跑原双库与快照测试。
-上述命令同时运行 test-bunny-chat.mjs，两次启动独立进程并复用八个数据库 FD。第一轮使用模拟 OpenAI 格式，第二轮只发送一个分片并保持连接直到取消，第三轮核对 Space 和完成的首轮上下文。第二个进程不得请求模型。脚本使用测试策略、主库建表夹具与临时镜像，不可用作产品入口。
+上述命令同时运行 test-bunny-chat.mjs，两次启动独立进程并复用八个数据库 FD。第一轮使用模拟 OpenAI 格式，第二轮只发送一个分片并保持连接直到取消，第三轮在第二轮未结束时入队，切换视图再停止第二轮，核对 Space 和完成的首轮上下文。第二个进程不得请求模型。脚本使用测试策略、主库建表夹具与临时镜像，不可用作产品入口。
 
 
 `test-bunny-store.mjs` 使用官方 lazy store、DatabaseClient、迁移、schema、设置、策略解析与 readBunnyWorklines，配合锁定的 Drizzle、实际 SQLite FD addon 和移动文件系统。在独立子进程依次验证新建、重开、损坏拒绝。Space 经官方 BunnyWorklineService 和 ArtifactLibraryService 创建、改名和更新目标。核对同名冲突、审核拒绝后原名不变、目录稳定、重开后 meta.json 与 context.md 内容、可见会话归属和隐藏会话拒绝。BunnyService 使用官方初始化和视图状态，验证切换与清空 Space 不会永久绑定主会话。

@@ -111,12 +111,16 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
       const accepted = { accepted: true, turnId, acceptedAtMs: result.acceptedAtMs, completion: gate.promise };
       active = { sessionId, turnId, controller, completion: gate.promise };
       gate.promise.catch(() => {});
-      delivery.onAccepted(accepted);
-      try { await delivery.beforeStart(turnId); }
-      catch {
+      try {
+        delivery.onAccepted(accepted);
+        await delivery.beforeStart(turnId);
+      } catch {
+        try {
+          const settled = await acceptance.settle({ sessionId, turnId, leaseId: result.leaseId, outcome: 'failed' });
+          if (settled.status !== 'settled') throw Error();
+          gate.resolve({ status: 'failed' });
+        } catch { gate.reject(Error('bunny_settlement_unknown')); }
         active = undefined;
-        await acceptance.settle({ sessionId, turnId, leaseId: result.leaseId, outcome: 'failed' })
-          .then(() => gate.resolve({ status: 'failed' }), () => gate.reject(Error('bunny_settlement_unknown')));
         throw Error('bunny_ack_unknown');
       }
       run(entry, delivery, turnId, result.leaseId, controller).then(result => {
