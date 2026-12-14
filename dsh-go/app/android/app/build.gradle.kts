@@ -2,6 +2,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.Properties
 
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -15,7 +17,10 @@ val keyProps = Properties().apply {
 // The Bot product never launches the same-UID DSH/PRoot runtime. Its Node VM
 // and code assets are assembled explicitly for the selected Android ABI.
 val mobileTooling = rootProject.file("../../tooling/mobile-runtime-bundle")
-val mobileProducts = File(mobileTooling, "build/product")
+// Flutter passes each --dart-define as one base64 value. Use the same switch for both halves.
+val bunnyPreview = providers.gradleProperty("dart-defines").orNull.orEmpty().split(",")
+    .contains(Base64.getEncoder().encodeToString("BUNNY_PREVIEW=true".toByteArray()))
+val mobileProducts = File(mobileTooling, if (bunnyPreview) "build/bunny-preview" else "build/product")
 
 // versionCode is the build minute, same encoding as tooling/build_number.py:
 // (year - 2026) * 10^8 + MMDDhhmm at UTC+8. tooling/build-apk.sh passes it as
@@ -40,7 +45,8 @@ android {
     defaultConfig {
         // Install the Bot product alongside upstream DSH without overwriting
         // its app data. The namespace stays stable for existing JNI bindings.
-        applicationId = "io.github.ccch1mneyyy.dsh_app.mbot"
+        applicationId = if (bunnyPreview) "io.github.ccch1mneyyy.dsh_app.bunny.preview" else "io.github.ccch1mneyyy.dsh_app.mbot"
+        manifestPlaceholders["runtimeAppLabel"] = if (bunnyPreview) "Bunny Preview" else "MiniMax Bot"
         // java.nio.file (symlinks while unpacking the rootfs) needs API 26.
         minSdk = 26
         // Bot-only fork: comply with the current Play target API requirement.
@@ -131,9 +137,13 @@ for ((flavor, abi) in listOf("X64" to "x86_64", "Arm64" to "arm64-v8a")) {
             if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3")
         commandLine(python.get(), File(mobileTooling, "prepare-product.py").absolutePath,
             "--verify-only", "--abi", abi)
+        if (bunnyPreview) args("--bunny-preview", "--output", File(mobileProducts, abi).absolutePath)
     }
     tasks.configureEach {
-        if (name.startsWith("pre${flavor}") && name.endsWith("Build")) dependsOn(verifier)
+        if (name.startsWith("pre${flavor}") && name.endsWith("Build")) {
+            dependsOn(verifier)
+            if (bunnyPreview && name != "preX64DebugBuild") doFirst { error("Bunny Preview requires x64 debug") }
+        }
     }
 }
 

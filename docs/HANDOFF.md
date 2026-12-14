@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-14 独立 Bunny Preview
+
+Flutter 的 BUNNY_PREVIEW=true 与 Android 包名、资源目录共用一个开关。仅 x64 debug 接受官方 787f87a 的预览包和双库，生产 mbot 保持原钉点。单 Bunny 主会话、空间、助手与工作模型各一处，手动交办，原生供应商配置。测试身份和精简 schema 仅用于本地开发，禁止分发或指向旧数据库。Linux 已跑 Flutter 双模型与流式停止交互测试、运行时 Kotlin 离线编译、打包脚本 36 项。尚未在 Android 实机或模拟器构建、运行此预览包。
+
 ## 2026-12-13 转向 Bunny.
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。

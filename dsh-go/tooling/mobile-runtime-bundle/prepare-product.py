@@ -31,6 +31,7 @@ PREPARED = PROBE / 'build'
 ARM64_PREPARED = PREPARED / 'abi/arm64-v8a'
 # The repository root: the reviewed ARM64 candidate record is committed there.
 REPOSITORY = DSH.parent
+PREVIEW_PIN = '787f87af8420e55fb7f3c51e254db696e6eb3ab2'
 PIN_COMMIT = '97818b2890b4acae1c6bd1200a226ff506680628'
 NODE_LIBRARY = 'libmbot_node_runtime.so'
 NATIVE = DSH / 'runtime/native-node'
@@ -95,9 +96,13 @@ def check_arm64_library(path):
     return arm64_consumer().check_android_elf(path, ARM64_NEEDED, prebuilt_runtime=(path.name == 'libc++_shared.so'))
 
 
-def verify(output, abi):
+def verify(output, abi, preview=False):
+    if preview:
+        manifest = document(output / 'assets/mbot/product-manifest.json')
+        if abi != 'x86_64' or manifest.get('databaseLayout') != 'primary+bunny' or manifest.get('pinCommit') != PREVIEW_PIN:
+            raise RuntimeError('Invalid Bunny preview assets')
     summary = document(output / 'product-inputs.json')
-    if summary.get('schemaVersion') != 1 or summary.get('abi') != abi or summary.get('pinCommit') != PIN_COMMIT:
+    if summary.get('schemaVersion') != 1 or summary.get('abi') != abi or summary.get('pinCommit') != (PREVIEW_PIN if preview else PIN_COMMIT):
         raise RuntimeError('Wrong product ABI or runtime pin')
     for path, digest in summary['sources'].items():
         matches(repository_path(path), digest)
@@ -231,6 +236,9 @@ def admitted_native_arm64(source_sha):
 
 def prepare(args):
     layout = getattr(args, 'database_layout', 'primary')
+    preview = getattr(args, 'bunny_preview', False)
+    if preview and (layout != 'primary+bunny' or args.abi != 'x86_64' or not args.output):
+        raise ValueError('Bunny preview requires separate x86_64 staging and both database grants')
     if layout not in ('primary', 'primary+bunny'):
         raise ValueError('Invalid product database layout')
     target = TARGETS.get(args.abi)
@@ -259,7 +267,7 @@ def prepare(args):
         raise RuntimeError('Pinned NDK host compiler missing')
     mobile = args.mobile_bundle.resolve()
     manifest = document(mobile / 'mobile-manifest.json')
-    if manifest['upstream']['commit'] != PIN_COMMIT or manifest['dependencyLockSha256'] != sha(HERE / 'package-lock.json'):
+    if manifest['upstream']['commit'] != (PREVIEW_PIN if preview else PIN_COMMIT) or manifest['dependencyLockSha256'] != sha(HERE / 'package-lock.json'):
         raise RuntimeError('Mobile JS bundle uses a different runtime or dependency lock')
     for name, field in [('runtime.mjs', 'runtimeSha256'), ('filesystem.mjs', 'filesystemSha256'), ('resources.json', 'resourcesSha256'), ('THIRD-PARTY-NOTICES.txt', 'noticesSha256')]:
         matches(mobile / name, manifest[field])
@@ -317,13 +325,13 @@ def prepare(args):
     for name, path in [('bootstrap', 'bootstrap.cjs'), ('runtime', 'runtime.mjs'), ('filesystem', 'filesystem.mjs'),
                        ('resources', 'resources.json'), ('sqlite-wrapper', 'sqlite-wrapper.cjs')]:
         product_files[name] = {'path': path, 'bytes': (assets / path).stat().st_size, 'sha256': sha(assets / path)}
-    (assets / 'product-manifest.json').write_text(json.dumps({'schemaVersion': 1, 'abi': args.abi, 'pinCommit': PIN_COMMIT,
+    (assets / 'product-manifest.json').write_text(json.dumps({'schemaVersion': 1, 'abi': args.abi, 'pinCommit': PREVIEW_PIN if preview else PIN_COMMIT,
                                                           'databaseLayout': layout, 'files': product_files}, indent=2) + '\n', encoding='utf-8')
-    summary = {'schemaVersion': 1, 'abi': args.abi, 'pinCommit': PIN_COMMIT, 'sourceArchiveSha256': args.source_build_sha,
+    summary = {'schemaVersion': 1, 'abi': args.abi, 'pinCommit': PREVIEW_PIN if preview else PIN_COMMIT, 'sourceArchiveSha256': args.source_build_sha,
                'sources': expected, 'products': {**{'assets/' + key: value for key, value in inventory(output / 'assets').items()},
                                                 **{'jniLibs/' + key: value for key, value in inventory(output / 'jniLibs').items()}}}
     (output / 'product-inputs.json').write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
-    verify(output, args.abi)
+    verify(output, args.abi, preview)
     print(f'Prepared actual Bot product assets and isolated Node JNI for {args.abi}; device startup remains unverified')
 
 
@@ -336,10 +344,11 @@ def main():
     parser.add_argument('--mobile-bundle', type=Path)
     parser.add_argument('--source-build-sha')
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--bunny-preview', action='store_true')
     parser.add_argument('--verify-only', action='store_true')
     args = parser.parse_args()
     if args.verify_only:
-        verify(args.output.resolve() if args.output else HERE / 'build/product' / args.abi, args.abi)
+        verify(args.output.resolve() if args.output else HERE / 'build/product' / args.abi, args.abi, args.bunny_preview)
         print('Verified exact product source inputs, assets and Android native libraries')
     else:
         if args.ndk is None or args.mobile_bundle is None:

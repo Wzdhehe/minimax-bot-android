@@ -99,7 +99,8 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
         starter.execute {
             try {
                 if (closing.get()) return@execute
-                val layout = BotCodeAssets(context).layout // Fail before binding if the product is not packaged.
+                val assets = BotCodeAssets(context)
+                val layout = assets.layout // Fail before binding if the product is not packaged.
                 android.util.Log.i("MiniMaxBotRuntime", "bot_assets_manifest_verified")
                 bound = context.bindService(Intent(context, IsolatedBotService::class.java), connection, Context.BIND_AUTO_CREATE)
                 if (!bound) throw IOException()
@@ -129,7 +130,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                 val source = RuntimeDatabaseFiles.open(context, layout).also { database = it }
                 source.acquireExecutionLease()
                 val snapshots = RuntimeSnapshotHost.open(context, source, uid, session).also { snapshotHost = it }
-                val descriptor = RuntimeDescriptorSession("/mbot-code/runtime.mjs", "97818b2890b4acae1c6bd1200a226ff506680628",
+                val descriptor = RuntimeDescriptorSession("/mbot-code/runtime.mjs", assets.pinCommit,
                     run.port, run.token, catalogJson = catalog)
                 RuntimeDescriptor.writeForTransfer(File(context.noBackupFilesDir, "minimax-bot-descriptor"), descriptor).use { descriptorFile ->
                     val data = source.duplicateForStartup()

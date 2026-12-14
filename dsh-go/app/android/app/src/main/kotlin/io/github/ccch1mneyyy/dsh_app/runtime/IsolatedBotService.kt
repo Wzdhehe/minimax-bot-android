@@ -35,6 +35,7 @@ internal object BotNodeWire {
  * Bundle-supplied filename, user-data path or provider credential. */
 internal class BotCodeAssets(private val context: Context) {
     private val manifest: JSONObject
+    val pinCommit: String
     val abi: String
     val layout: RuntimeDatabaseLayout
     init {
@@ -50,9 +51,14 @@ internal class BotCodeAssets(private val context: Context) {
             result.toByteArray()
         }
         manifest = JSONObject(String(bytes, Charsets.UTF_8))
-        if (manifest.getString("pinCommit") != "97818b2890b4acae1c6bd1200a226ff506680628") throw IOException("bot_assets_invalid")
+        val preview = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
+        pinCommit = if (preview) "787f87af8420e55fb7f3c51e254db696e6eb3ab2" else "97818b2890b4acae1c6bd1200a226ff506680628"
+        if (manifest.getString("pinCommit") != pinCommit) throw IOException("bot_assets_invalid")
         layout = RuntimeDatabaseLayout.fromManifest(manifest.opt("databaseLayout"))
         abi = manifest.getString("abi")
+        if (preview && (abi != "x86_64" || layout != RuntimeDatabaseLayout.BUNNY ||
+                (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0))
+            throw IOException("bot_assets_invalid")
         if (abi !in listOf("x86_64", "arm64-v8a") || abi !in Build.SUPPORTED_ABIS) throw IOException("bot_architecture_unavailable")
         val files = manifest.getJSONObject("files")
         if (files.keys().asSequence().toSet() != names.keys) throw IOException("bot_assets_invalid")

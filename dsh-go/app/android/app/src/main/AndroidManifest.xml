@@ -40,7 +40,7 @@
         android:allowBackup="false"
         android:fullBackupContent="@xml/bot_backup_rules"
         android:dataExtractionRules="@xml/bot_data_extraction_rules"
-        android:label="MiniMax Bot"
+        android:label="${runtimeAppLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
