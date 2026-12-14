@@ -118,138 +118,174 @@ class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
               title: Text(
                   t(widget.provider == null ? 'addProvider' : 'editProvider')),
               actions: [
-                TextButton(
+                FilledButton.tonal(
                     key: const Key('mbot.provider.save'),
                     onPressed: _busy || _editing ? null : _save,
                     child: Text(t('save'))),
+                const SizedBox(width: 12),
               ]),
           body: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
-                child: ListView(padding: const EdgeInsets.all(24), children: [
-                  if (_busy) const LinearProgressIndicator(),
-                  if (_failed || _invalid)
-                    Padding(
-                        padding: const EdgeInsets.only(bottom: 20),
-                        child: Text(t(_failed ? 'failed' : 'invalidProvider'),
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error))),
-                  Text(t('account'),
-                      style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  Text(t('accountHint')),
-                  const SizedBox(height: 24),
-                  TextField(
-                      key: const Key('mbot.provider.name'),
-                      controller: _name,
-                      enabled: !_busy,
-                      decoration: InputDecoration(labelText: t('name'))),
-                  const SizedBox(height: 24),
-                  DropdownButtonFormField<String>(
-                      initialValue: _format,
-                      isExpanded: true,
-                      decoration: InputDecoration(labelText: t('format')),
-                      items: [
-                        for (final value in mbotProviderApiFormats)
-                          DropdownMenuItem(value: value, child: Text(value))
-                      ],
-                      onChanged: _busy
-                          ? null
-                          : (value) => setState(() => _format = value!)),
-                  const SizedBox(height: 24),
-                  TextField(
-                      key: const Key('mbot.provider.baseUrl'),
-                      controller: _base,
-                      enabled: !_busy,
-                      autocorrect: false,
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(labelText: 'Base URL')),
-                  const SizedBox(height: 24),
-                  TextField(
-                      key: const Key('mbot.provider.key'),
-                      controller: _key,
-                      enabled: !_busy && !_clearKey,
-                      obscureText: true,
-                      enableSuggestions: false,
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                          labelText: 'API Key',
-                          helperMaxLines: 2,
-                          helperText: t(widget.provider?.hasApiKey == true
-                              ? 'keepKey'
-                              : 'keyHint'))),
-                  if (widget.provider?.hasApiKey == true)
-                    CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(t('clearKey')),
-                        value: _clearKey,
-                        onChanged: _busy
-                            ? null
-                            : (value) =>
-                                setState(() => _clearKey = value == true)),
-                  const SizedBox(height: 16),
-                  SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(t('enabled')),
-                      value: _enabled,
-                      onChanged: _busy
-                          ? null
-                          : (value) => setState(() => _enabled = value)),
-                  const SizedBox(height: 24),
-                  Row(children: [
-                    Expanded(
-                        child: Text(t('models'),
-                            style: Theme.of(context).textTheme.titleLarge)),
-                    TextButton.icon(
-                        key: const Key('mbot.provider.addModel'),
-                        onPressed: _busy || _editing ? null : _model,
-                        icon: const Icon(Icons.add),
-                        label: Text(t('addModel')))
-                  ]),
-                  const SizedBox(height: 12),
-                  for (var index = 0; index < _models.length; index++)
-                    Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Column(children: [
-                              ListTile(
-                                  title: Text(_models[index].modelId,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis),
-                                  onTap: _busy || _editing
-                                      ? null
-                                      : () => _model(index),
-                                  trailing: Switch.adaptive(
-                                      key: ValueKey(
-                                          'mbot.editor.model.${_models[index].modelId}'),
-                                      value: _models[index].enabled,
-                                      onChanged: _busy
+                child: ListView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(
+                        20, 18, 20, 32 + MediaQuery.paddingOf(context).bottom),
+                    children: [
+                      if (_busy) const LinearProgressIndicator(),
+                      if (_failed || _invalid)
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 20),
+                            child: Text(
+                                t(_failed ? 'failed' : 'invalidProvider'),
+                                style: TextStyle(
+                                    color:
+                                        Theme.of(context).colorScheme.error))),
+                      Text(t('account'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      Text(t('accountHint'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(
+                                  height: 1.5,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant)),
+                      const SizedBox(height: 24),
+                      TextField(
+                          key: const Key('mbot.provider.name'),
+                          controller: _name,
+                          enabled: !_busy,
+                          decoration: InputDecoration(
+                              prefixIcon:
+                                  const Icon(Icons.dns_outlined, size: 20),
+                              labelText: t('name'))),
+                      const SizedBox(height: 24),
+                      DropdownButtonFormField<String>(
+                          initialValue: _format,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.swap_horiz_rounded,
+                                  size: 20),
+                              labelText: t('format')),
+                          items: [
+                            for (final value in mbotProviderApiFormats)
+                              DropdownMenuItem(value: value, child: Text(value))
+                          ],
+                          onChanged: _busy
+                              ? null
+                              : (value) => setState(() => _format = value!)),
+                      const SizedBox(height: 24),
+                      TextField(
+                          key: const Key('mbot.provider.baseUrl'),
+                          controller: _base,
+                          enabled: !_busy,
+                          autocorrect: false,
+                          keyboardType: TextInputType.url,
+                          decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.link_rounded, size: 20),
+                              labelText: 'Base URL')),
+                      const SizedBox(height: 24),
+                      TextField(
+                          key: const Key('mbot.provider.key'),
+                          controller: _key,
+                          enabled: !_busy && !_clearKey,
+                          obscureText: true,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          decoration: InputDecoration(
+                              prefixIcon:
+                                  const Icon(Icons.key_rounded, size: 20),
+                              labelText: 'API Key',
+                              helperMaxLines: 2,
+                              helperText: t(widget.provider?.hasApiKey == true
+                                  ? 'keepKey'
+                                  : 'keyHint'))),
+                      if (widget.provider?.hasApiKey == true)
+                        CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(t('clearKey')),
+                            value: _clearKey,
+                            onChanged: _busy
+                                ? null
+                                : (value) =>
+                                    setState(() => _clearKey = value == true)),
+                      const SizedBox(height: 16),
+                      SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(t('enabled')),
+                          value: _enabled,
+                          onChanged: _busy
+                              ? null
+                              : (value) => setState(() => _enabled = value)),
+                      const SizedBox(height: 24),
+                      Row(children: [
+                        Expanded(
+                            child: Text(t('models'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold))),
+                        TextButton.icon(
+                            key: const Key('mbot.provider.addModel'),
+                            onPressed: _busy || _editing ? null : _model,
+                            icon: const Icon(Icons.add),
+                            label: Text(t('addModel')))
+                      ]),
+                      const SizedBox(height: 12),
+                      for (var index = 0; index < _models.length; index++)
+                        Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                child: Column(children: [
+                                  ListTile(
+                                      title: Text(_models[index].modelId,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis),
+                                      onTap: _busy || _editing
                                           ? null
-                                          : (value) => setState(() =>
-                                              _models[index] = _models[index]
-                                                  .withEnabled(value)))),
-                              Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    IconButton(
-                                        tooltip: t('deleteModel'),
-                                        onPressed: _busy
-                                            ? null
-                                            : () => setState(
-                                                () => _models.removeAt(index)),
-                                        icon: const Icon(Icons.delete_outline)),
-                                    TextButton(
-                                        onPressed: _busy || _editing
-                                            ? null
-                                            : () => _model(index),
-                                        child: Text(t('editModel'))),
-                                    const SizedBox(width: 12),
-                                  ]),
-                            ]))),
-                  const SizedBox(height: 24),
-                ]),
+                                          : () => _model(index),
+                                      trailing: Switch.adaptive(
+                                          key: ValueKey(
+                                              'mbot.editor.model.${_models[index].modelId}'),
+                                          value: _models[index].enabled,
+                                          onChanged: _busy
+                                              ? null
+                                              : (value) => setState(() =>
+                                                  _models[index] =
+                                                      _models[index]
+                                                          .withEnabled(
+                                                              value)))),
+                                  Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        IconButton(
+                                            tooltip: t('deleteModel'),
+                                            onPressed: _busy
+                                                ? null
+                                                : () => setState(() =>
+                                                    _models.removeAt(index)),
+                                            icon: const Icon(
+                                                Icons.delete_outline)),
+                                        TextButton(
+                                            onPressed: _busy || _editing
+                                                ? null
+                                                : () => _model(index),
+                                            child: Text(t('editModel'))),
+                                        const SizedBox(width: 12),
+                                      ]),
+                                ]))),
+                      const SizedBox(height: 24),
+                    ]),
               )),
         ));
   }

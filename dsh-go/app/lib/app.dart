@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'l10n/l10n.dart';
 import 'bot/bot_theme.dart';
+import 'bunny/bunny_theme.dart';
 import 'performance/performance_state.dart';
 import 'performance/refresh_rate.dart';
 import 'state/app_info.dart';
@@ -38,6 +39,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
   AppAccent? _accent;
   bool? _english;
   bool? _glassBlur;
+  static const bunny = bool.fromEnvironment('BUNNY_PREVIEW');
   late ThemeData _light;
   late ThemeData _dark;
 
@@ -135,10 +137,10 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     final reduced =
         performance.reduceMotion || WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     return MaterialApp(
-      title: widget.botAppearance ? 'mbot' : AppInfo.name,
+      title: widget.botAppearance ? (bunny ? 'Bunny' : 'mbot') : AppInfo.name,
       debugShowCheckedModeBanner: false,
-      theme: widget.botAppearance ? mbotTheme(_light) : _light,
-      darkTheme: widget.botAppearance ? mbotTheme(_dark) : _dark,
+      theme: widget.botAppearance ? (bunny ? bunnyTheme : mbotTheme)(_light) : _light,
+      darkTheme: widget.botAppearance ? (bunny ? bunnyTheme : mbotTheme)(_dark) : _dark,
       themeMode: themeMode,
       // Palette and light / dark changes cross-fade the whole app (AppMotion).
       themeAnimationStyle: _settled && !reduced

@@ -9,6 +9,8 @@ import 'package:mbot_settings/mbot_settings.dart';
 
 import '../bot/bot_providers.dart';
 import '../launch/launch_state.dart';
+import '../l10n/l10n.dart';
+import 'bunny_art.dart';
 
 typedef BunnyData = Map<String, dynamic>;
 
@@ -71,6 +73,7 @@ class BunnyHome extends StatefulWidget {
 
 class _BunnyHomeState extends State<BunnyHome> {
   late final client = widget.client ?? BunnyClient();
+  final partial = ValueNotifier<String>('');
   final draft = TextEditingController();
   BunnyData? data;
   String? space, pending;
@@ -93,6 +96,7 @@ class _BunnyHomeState extends State<BunnyHome> {
     timer?.cancel();
     generation++;
     client.close();
+    partial.dispose();
     draft.dispose();
     super.dispose();
   }
@@ -106,7 +110,11 @@ class _BunnyHomeState extends State<BunnyHome> {
         if (progress['active'] == null) {
           await _load(reconnect: false);
         } else {
-          setState(() => data!['active'] = progress['active']);
+          if (progress['active']['id'] != data?['active']?['id']) {
+            await _load(reconnect: false);
+            return;
+          }
+          partial.value = progress['active']['partial'] as String;
           _poll(id);
         }
       } catch (_) {
@@ -128,6 +136,7 @@ class _BunnyHomeState extends State<BunnyHome> {
       if (!mounted || id != generation) return;
       if (state['preview'] != true) throw const FormatException();
       setState(() {
+        partial.value = state['active']?['partial'] as String? ?? '';
         data = state;
         pending = null;
       });
@@ -148,6 +157,7 @@ class _BunnyHomeState extends State<BunnyHome> {
       final result = await client.call(action, input);
       if (!mounted || generation != id) return;
       if (action == 'send') {
+        partial.value = '';
         pending = input['text'];
         if (draft.text.trim() == input['text']) draft.clear();
         setState(() {
@@ -195,7 +205,27 @@ class _BunnyHomeState extends State<BunnyHome> {
 
   String roleTitle(String role) => role == 'task' ? label('工作模型', 'Work model') : label('助手模型', 'Assistant model');
 
+  Widget _badge(IconData icon) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(11),
+        child: Icon(icon, color: colors.primary, size: 21),
+      ),
+    );
+  }
+
+  Widget _heading(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+    ),
+  );
+
   Future<void> _models() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final models = (data?['models'] as List? ?? []).cast<BunnyData>();
     final choice = await showModalBottomSheet<String>(
       context: context,
@@ -207,18 +237,24 @@ class _BunnyHomeState extends State<BunnyHome> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _heading(label('模型设置', 'Models')),
               for (final role in ['assistant', 'task'])
                 ListTile(
-                  leading: Icon(role == 'assistant' ? Icons.chat_bubble_outline_rounded : Icons.work_outline_rounded),
+                  leading: _badge(role == 'assistant' ? Icons.chat_bubble_outline_rounded : Icons.work_outline_rounded),
                   title: Text(roleTitle(role)),
-                  subtitle: Text(data?[role]?['modelId'] as String? ?? label('未选择', 'Not selected')),
+                  subtitle: Text(
+                    data?[role]?['modelId'] as String? ?? label('未选择', 'Not selected'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   enabled: models.isNotEmpty && !busy && !failed && data?['active'] == null,
                   onTap: () => Navigator.pop(context, role),
                 ),
-              const Divider(),
+              const Divider(indent: 20, endIndent: 20, height: 24),
               ListTile(
-                leading: const Icon(Icons.tune_rounded),
+                leading: _badge(Icons.dns_outlined),
+                trailing: const Icon(Icons.chevron_right),
                 title: Text(label('管理供应商', 'Manage providers')),
                 onTap: () => Navigator.pop(context, 'providers'),
               ),
@@ -236,11 +272,13 @@ class _BunnyHomeState extends State<BunnyHome> {
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 18),
           children: [
-            ListTile(title: Text(roleTitle(choice), style: Theme.of(context).textTheme.titleLarge)),
+            _heading(roleTitle(choice)),
             for (final model in models)
               ListTile(
-                title: Text(model['modelId'] as String),
+                leading: _badge(Icons.hub_outlined),
+                title: Text(model['modelId'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text(model['name'] as String? ?? ''),
                 trailing:
                     data?[choice]?['providerId'] == model['providerId'] && data?[choice]?['modelId'] == model['modelId']
@@ -258,6 +296,7 @@ class _BunnyHomeState extends State<BunnyHome> {
   }
 
   Future<void> _space() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final rows = (data!['spaces'] as List).cast<BunnyData>();
     final id = await showModalBottomSheet<String>(
       context: context,
@@ -265,12 +304,26 @@ class _BunnyHomeState extends State<BunnyHome> {
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 18),
           children: [
-            ListTile(title: Text(label('主会话', 'Main conversation')), onTap: () => Navigator.pop(context, '')),
-            for (final row in rows)
-              ListTile(title: Text(row['name'] as String), onTap: () => Navigator.pop(context, row['id'])),
+            _heading(label('空间', 'Spaces')),
             ListTile(
-              leading: const Icon(Icons.add),
+              leading: _badge(Icons.home_outlined),
+              selected: space == null,
+              trailing: space == null ? const Icon(Icons.check_rounded) : null,
+              title: Text(label('主会话', 'Main conversation')),
+              onTap: () => Navigator.pop(context, ''),
+            ),
+            for (final row in rows)
+              ListTile(
+                leading: _badge(Icons.folder_outlined),
+                selected: row['id'] == space,
+                trailing: row['id'] == space ? const Icon(Icons.check_rounded) : null,
+                title: Text(row['name'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
+                onTap: () => Navigator.pop(context, row['id']),
+              ),
+            ListTile(
+              leading: _badge(Icons.add),
               title: Text(label('新建空间', 'New space')),
               onTap: () => Navigator.pop(context, '+'),
             ),
@@ -288,6 +341,8 @@ class _BunnyHomeState extends State<BunnyHome> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
+          scrollable: true,
+          icon: const Icon(Icons.create_new_folder_outlined),
           title: Text(label('新建空间', 'New space')),
           content: TextField(
             autofocus: true,
@@ -308,6 +363,62 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (mounted && result != null) await _change('space', {'name': result});
   }
 
+  Widget _answer(BuildContext context, String text, {bool streaming = false}) {
+    final colors = Theme.of(context).colorScheme;
+    final copy = lookupL10n(Localizations.localeOf(context)).commonCopy;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const BunnyArt(avatar: true),
+              const SizedBox(width: 9),
+              const Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              const Spacer(),
+              if (!streaming && text.isNotEmpty)
+                IconButton(
+                  tooltip: copy,
+                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  color: colors.onSurfaceVariant,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: text));
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          duration: const Duration(seconds: 1),
+                          content: Text(lookupL10n(Localizations.localeOf(context)).commonCopied),
+                        ),
+                      );
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (text.isEmpty)
+            const MbotSkeleton(rows: 1)
+          else
+            SelectableText(text, style: TextStyle(fontSize: 16, height: 1.65, color: colors.onSurface)),
+          if (streaming && text.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SizedBox(
+                width: 42,
+                child: LinearProgressIndicator(
+                  minHeight: 3,
+                  borderRadius: BorderRadius.circular(3),
+                  value: MediaQuery.disableAnimationsOf(context) ? 1 : null,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -317,22 +428,54 @@ class _BunnyHomeState extends State<BunnyHome> {
     final ready = !busy && !failed && data != null;
     final rows = (data?['messages'] as List? ?? []).cast<BunnyData>().toList();
     if (pending != null) rows.add({'role': 'user', 'text': pending});
-    if (active != null) rows.add({'role': 'assistant', 'text': active['partial']});
+    final empty = rows.isEmpty && active == null;
     final area = (data?['spaces'] as List? ?? []).where((row) => row['id'] == space).firstOrNull;
+    final model = data?[selected]?['modelId'] as String?;
+    final compact = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 420;
+    final mutating = active != null || busy;
+    final disabled = MediaQuery.disableAnimationsOf(context);
+    final actionStyle = IconButton.styleFrom(
+      backgroundColor: colors.surfaceContainerLow,
+      side: BorderSide(color: colors.outlineVariant),
+      foregroundColor: colors.onSurface,
+    );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Bunny'),
         centerTitle: true,
-        leading: IconButton(
-          tooltip: label('空间', 'Spaces'),
-          icon: const Icon(Icons.folder_open_rounded),
-          onPressed: ready && active == null ? _space : null,
+        leadingWidth: 66,
+        leading: Center(
+          child: IconButton(
+            style: actionStyle,
+            tooltip: label('空间', 'Spaces'),
+            icon: const Icon(Icons.folder_open_rounded, size: 21),
+            onPressed: ready && active == null ? _space : null,
+          ),
+        ),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Bunny',
+              style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6),
+            ),
+            if (area != null)
+              Text(
+                area['name'] as String,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: colors.primary, fontWeight: FontWeight.w600),
+              ),
+          ],
         ),
         actions: [
-          IconButton(
-            tooltip: label('模型设置', 'Models'),
-            icon: const Icon(Icons.tune_rounded),
-            onPressed: active == null ? _models : null,
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: IconButton(
+              tooltip: label('模型设置', 'Models'),
+              style: actionStyle,
+              icon: const Icon(Icons.tune_rounded, size: 21),
+              onPressed: active == null ? _models : null,
+            ),
           ),
         ],
       ),
@@ -342,147 +485,216 @@ class _BunnyHomeState extends State<BunnyHome> {
             constraints: const BoxConstraints(maxWidth: 740),
             child: Column(
               children: [
-                if (busy) const LinearProgressIndicator(minHeight: 2),
-                if (area != null)
-                  ActionChip(
-                    label: Text(area['name'] as String, overflow: TextOverflow.ellipsis),
-                    onPressed: ready && active == null ? _space : null,
-                  ),
+                if (busy && data != null) const LinearProgressIndicator(minHeight: 2),
                 Expanded(
                   child: data == null && !failed
-                      ? const SingleChildScrollView(child: MbotSkeleton())
+                      ? const SingleChildScrollView(child: MbotSkeleton(rows: 3))
                       : MbotPaneTransition(
-                          identity: rows.isEmpty,
-                          child: rows.isEmpty
+                          identity: empty,
+                          child: empty
                               ? Center(
                                   child: SingleChildScrollView(
+                                    padding: const EdgeInsets.symmetric(horizontal: 20),
                                     child: Column(
                                       children: [
-                                        const Icon(Icons.cruelty_free_rounded, size: 68, color: Color(0xff9481ef)),
-                                        const SizedBox(height: 20),
+                                        if (!compact) const BunnyArt(),
+                                        const SizedBox(height: 14),
                                         Text(
-                                          label('今天想做什么？', 'What’s on your mind?'),
-                                          style: theme.textTheme.headlineSmall,
+                                          work
+                                              ? label('交给工作模型处理', 'Delegate to work model')
+                                              : label('今天想做什么？', 'What’s on your mind?'),
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.headlineSmall?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -.6,
+                                          ),
                                         ),
-                                        const SizedBox(height: 12),
-                                        if (ready && data?[selected] == null)
-                                          TextButton(onPressed: _models, child: Text(label('设置模型', 'Set up models'))),
+                                        const SizedBox(height: 16),
+                                        if (ready && model == null)
+                                          FilledButton.tonalIcon(
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor: colors.primaryContainer,
+                                              foregroundColor: colors.primary,
+                                            ),
+                                            onPressed: _models,
+                                            icon: const Icon(Icons.tune_rounded, size: 18),
+                                            label: Text(label('设置模型', 'Set up models')),
+                                          ),
                                       ],
                                     ),
                                   ),
                                 )
                               : ListView.builder(
                                   reverse: true,
-                                  padding: const EdgeInsets.all(16),
-                                  itemCount: rows.length,
+                                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+                                  itemCount: rows.length + (active == null ? 0 : 1),
                                   itemBuilder: (context, i) {
-                                    final row = rows[rows.length - 1 - i];
-                                    final user = row['role'] == 'user';
+                                    if (i == 0 && active != null) {
+                                      return ValueListenableBuilder<String>(
+                                        valueListenable: partial,
+                                        builder: (context, text, _) => _answer(context, text, streaming: true),
+                                      );
+                                    }
+                                    final row = rows[rows.length - 1 - i + (active == null ? 0 : 1)];
+                                    if (row['role'] != 'user') return _answer(context, row['text'] as String);
                                     return Align(
-                                      alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+                                      alignment: Alignment.centerRight,
                                       child: Container(
-                                        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .82),
-                                        margin: const EdgeInsets.symmetric(vertical: 6),
-                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(20),
-                                          color: user ? colors.primaryContainer : colors.surfaceContainerLow,
+                                        constraints: BoxConstraints(
+                                          maxWidth: (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .87,
                                         ),
-                                        child: row['text'] == ''
-                                            ? const SizedBox.square(
-                                                dimension: 18,
-                                                child: CircularProgressIndicator(strokeWidth: 2),
-                                              )
-                                            : SelectableText(
-                                                row['text'] as String,
-                                                style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
-                                              ),
+                                        margin: const EdgeInsets.symmetric(vertical: 12),
+                                        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 12),
+                                        decoration: BoxDecoration(
+                                          color: colors.primaryContainer,
+                                          borderRadius: const BorderRadius.only(
+                                            topLeft: Radius.circular(22),
+                                            topRight: Radius.circular(22),
+                                            bottomLeft: Radius.circular(22),
+                                            bottomRight: Radius.circular(6),
+                                          ),
+                                        ),
+                                        child: SelectableText(
+                                          row['text'] as String,
+                                          style: TextStyle(fontSize: 16, height: 1.5, color: colors.onPrimaryContainer),
+                                        ),
                                       ),
                                     );
                                   },
                                 ),
                         ),
                 ),
-                if (failed)
-                  ListTile(
-                    title: Text(label('连接中断，请核对消息后再发送', 'Check history before resending')),
-                    trailing: TextButton(onPressed: busy ? null : () => _load(), child: Text(label('重连', 'Reconnect'))),
-                  ),
-                if (!failed && ['failed', 'unknown', 'aborted'].contains(data?['terminal']))
-                  Text(
-                    data?['terminal'] == 'aborted'
-                        ? label('已停止', 'Stopped')
-                        : label('回复未完成，请检查模型配置', 'Reply incomplete. Check model settings.'),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
-                  child: Material(
-                    color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(26),
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
+                if (failed || ['failed', 'unknown', 'aborted'].contains(data?['terminal']))
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: compact ? 52 : 100),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
                         children: [
-                          TextField(
-                            controller: draft,
-                            enabled: !busy,
-                            minLines: 1,
-                            maxLines: 5,
-                            maxLength: 16000,
-                            decoration: InputDecoration(
-                              border: InputBorder.none,
-                              counterText: '',
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              hintText: work
-                                  ? label('交给工作模型处理', 'Delegate to work model')
-                                  : label('给 Bunny 发消息', 'Message Bunny'),
+                          Expanded(
+                            child: Text(
+                              failed
+                                  ? label('连接中断，请核对消息后再发送', 'Check history before resending')
+                                  : data?['terminal'] == 'aborted'
+                                  ? label('已停止', 'Stopped')
+                                  : label('回复未完成，请检查模型配置', 'Reply incomplete. Check model settings.'),
+                              style: TextStyle(fontSize: 13, color: failed ? colors.error : colors.onSurfaceVariant),
                             ),
                           ),
-                          Row(
-                            children: [
-                              ChoiceChip(
-                                label: Text(label('交办', 'Work')),
-                                selected: work,
-                                onSelected: ready && active == null ? (v) => setState(() => work = v) : null,
-                              ),
-                              Expanded(
-                                child: TextButton(
-                                  onPressed: active == null ? _models : null,
-                                  child: Text(
-                                    data?[selected]?['modelId'] as String? ?? roleTitle(selected),
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
-                                  ),
-                                ),
-                              ),
-                              if (active != null)
-                                IconButton.filled(
-                                  tooltip: label('停止', 'Stop'),
-                                  onPressed: ready ? () => _change('stop', {'id': active['id']}) : null,
-                                  icon: const Icon(Icons.stop_rounded),
-                                )
-                              else
-                                ValueListenableBuilder(
-                                  valueListenable: draft,
-                                  builder: (context, v, _) => IconButton.filled(
-                                    tooltip: label('发送', 'Send'),
-                                    onPressed: !ready || v.text.trim().isEmpty
-                                        ? null
-                                        : data?[selected] == null
-                                        ? _models
-                                        : () => _change('send', {
-                                            'role': selected,
-                                            'spaceId': space,
-                                            'text': v.text.trim(),
-                                          }),
-                                    icon: const Icon(Icons.arrow_upward_rounded),
-                                  ),
-                                ),
-                            ],
-                          ),
+                          if (failed)
+                            TextButton(onPressed: busy ? null : () => _load(), child: Text(label('重连', 'Reconnect'))),
                         ],
                       ),
                     ),
+                  ),
+                AnimatedContainer(
+                  duration: disabled ? Duration.zero : const Duration(milliseconds: 180),
+                  margin: EdgeInsets.fromLTRB(14, 8, 14, compact ? 6 : 16),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: work ? colors.primary : colors.outlineVariant),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.shadow.withValues(alpha: .06),
+                        blurRadius: 22,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: draft,
+                        enabled: !busy,
+                        minLines: 1,
+                        maxLines: compact ? 1 : 4,
+                        maxLength: 16000,
+                        decoration: InputDecoration(
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          counterText: '',
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                          hintMaxLines: 1,
+                          hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 16),
+                          hintText: work
+                              ? label('交给工作模型处理', 'Delegate to work model')
+                              : label('给 Bunny 发消息', 'Message Bunny'),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Semantics(
+                            selected: work,
+                            child: TextButton.icon(
+                              style: TextButton.styleFrom(
+                                backgroundColor: work ? colors.primaryContainer : colors.surfaceContainer,
+                                foregroundColor: work ? colors.primary : colors.onSurfaceVariant,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                minimumSize: const Size(0, 36),
+                              ),
+                              icon: Icon(work ? Icons.check_rounded : Icons.work_outline_rounded, size: 16),
+                              label: Text(label('交办', 'Work'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              onPressed: ready && !mutating ? () => setState(() => work = !work) : null,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: colors.onSurfaceVariant,
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                              ),
+                              onPressed: active == null ? _models : null,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      model ?? roleTitle(selected),
+                                      style: const TextStyle(fontSize: 13),
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                    ),
+                                  ),
+                                  const Icon(Icons.expand_more_rounded, size: 17),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (active != null)
+                            IconButton.filled(
+                              tooltip: label('停止', 'Stop'),
+                              onPressed: ready ? () => _change('stop', {'id': active['id']}) : null,
+                              icon: const Icon(Icons.stop_rounded),
+                            )
+                          else
+                            ValueListenableBuilder(
+                              valueListenable: draft,
+                              builder: (context, v, _) => IconButton.filled(
+                                tooltip: label('发送', 'Send'),
+                                style: IconButton.styleFrom(
+                                  disabledBackgroundColor: colors.primaryContainer,
+                                  disabledForegroundColor: colors.onPrimaryContainer.withValues(alpha: .5),
+                                ),
+                                onPressed: !ready || v.text.trim().isEmpty
+                                    ? null
+                                    : model == null
+                                    ? _models
+                                    : () =>
+                                          _change('send', {'role': selected, 'spaceId': space, 'text': v.text.trim()}),
+                                icon: const Icon(Icons.arrow_upward_rounded),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],

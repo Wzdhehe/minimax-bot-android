@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_home.dart';
+import 'package:dsh_app/bunny/bunny_theme.dart';
+import 'package:dsh_app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +42,45 @@ class _Client extends BunnyClient {
 }
 
 void main() {
+  for (final dark in [true, false]) {
+    testWidgets('Bunny fits a narrow keyboard and exposes spaces, dark=$dark', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      final client = _Client();
+      client.state['assistant'] = {'modelId': 'A very long name / MiniMax-M3.1-Flash', 'providerId': 'p'};
+      client.state['spaces'] = [
+        {'id': 's', 'name': '周末计划'},
+      ];
+      client.state['messages'] = [
+        {'role': 'user', 'text': '你好'},
+        {'role': 'assistant', 'text': '你好！'},
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: AppLocale.zhCN,
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          theme: bunnyTheme(ThemeData(brightness: dark ? Brightness.dark : Brightness.light)),
+          home: BunnyHome(client: client),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(lookupL10n(AppLocale.zhCN).commonCopy), findsOneWidget);
+      await tester.tap(find.byTooltip('空间'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('周末计划'));
+      await tester.pumpAndSettle();
+      expect(find.text('周末计划'), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 285);
+      await tester.enterText(find.byType(TextField), '第一行\n第二行\n第三行');
+      await tester.pumpAndSettle();
+      expect(tester.getBottomRight(find.byTooltip('发送')).dy, lessThanOrEqualTo(283));
+      expect(tester.getSize(find.text('交办')).width, greaterThan(24));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('provider save waits for retiring runtime without starting twice', (tester) async {
     const channel = MethodChannel('minimax/bot-runtime');
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -83,10 +124,12 @@ void main() {
     await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
+    final composer = tester.widget<TextField>(find.byType(TextField));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
     expect(client.updates.last, {'text': 'hello', 'role': 'task', 'spaceId': null});
     expect(find.text('Streaming'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)), same(composer));
     await tester.tap(find.byTooltip('Stop'));
     await tester.pumpAndSettle();
     expect(client.updates.last, {'id': 'run'});

@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-14 Bunny Preview 界面
+
+预览入口使用独立浅深色主题、矢量兔子、主会话和空间选择、双模型面板。交办仍为手动选择工作模型。供应商列表和两个编辑页面与旧版共用，增加空列表引导、分区和 max 可选标签。配置标签不能证明供应商接受参数或附件已经入模。聊天支持复制回复。每 320ms 查询一次进度，内容变化仅通知流式消息，完成后重读会话。没有改动模型协议。
+
+Linux Flutter 验证在 dsh-go/app 运行 `flutter test --no-pub --dart-define=BUNNY_PREVIEW=true test/bots/bunny_home_test.dart test/bots/bot_app_test.dart` 通过 15 项，包括 320 宽浅深色键盘、空间切换与增量更新不重建输入框。在 packages/mbot_settings 运行 `flutter test --no-pub` 通过 31 项。用测试字体和样例消息渲染查看欢迎页、聊天、面板、空间创建及供应商编辑。定向 dart analyze 只有 Flutter SDK 弃用提示。未打包、未验证设备帧率或真实模型。下一次按 [Windows 步骤](DEVELOPMENT.md) 运行 --preview，核对长回复滚动、流式中止后续聊、键盘与深色主题。
+
 ## 2026-12-14 独立 Bunny Preview
 
 Flutter 的 BUNNY_PREVIEW=true 与 Android 包名、资源目录共用一个开关。仅 x64 debug 接受官方 787f87a 的预览包和双库，生产 mbot 保持原钉点。单 Bunny 主会话、空间、助手与工作模型各一处，手动交办，原生供应商配置。测试身份和精简 schema 仅用于本地开发，禁止分发或指向旧数据库。Linux 已跑 Flutter 双模型与流式停止交互测试、运行时 Kotlin 离线编译、打包脚本 36 项。尚未在 Android 实机或模拟器构建、运行此预览包。

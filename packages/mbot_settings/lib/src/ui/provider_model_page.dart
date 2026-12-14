@@ -87,102 +87,155 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
     String t(String key) => providerText(context, key);
     return Scaffold(
       appBar: AppBar(title: Text(t('editModel')), actions: [
-        TextButton(
+        FilledButton.tonal(
             key: const Key('mbot.model.save'),
             onPressed: _save,
             child: Text(t('save'))),
+        const SizedBox(width: 12),
       ]),
       body: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(padding: const EdgeInsets.all(24), children: [
-              if (_invalid)
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Text(t('invalidModel'),
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error))),
-              TextField(
-                  key: const Key('mbot.model.id'),
-                  controller: _id,
-                  autocorrect: false,
-                  decoration: InputDecoration(labelText: t('modelId'))),
-              const SizedBox(height: 24),
-              TextField(
-                  key: const Key('mbot.model.context'),
-                  controller: _context,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                      labelText: t('context'), helperText: t('defaultLimit'))),
-              const SizedBox(height: 24),
-              TextField(
-                  key: const Key('mbot.model.output'),
-                  controller: _output,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                      labelText: t('output'), helperText: t('defaultLimit'))),
-              const SizedBox(height: 32),
-              Text(t('efforts'),
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Text(t('effortHint')),
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final level in {
-                  ...['none', 'minimal', 'low', 'medium', 'high', 'xhigh'],
-                  ..._levels
-                })
-                  FilterChip(
-                      label: Text(level),
-                      selected: _levels.contains(level),
-                      onSelected: (value) => setState(() {
-                            if (value) {
-                              _levels.add(level);
-                            } else {
-                              _levels.remove(level);
-                            }
-                          })),
-              ]),
-              const SizedBox(height: 16),
-              TextField(
-                  key: const Key('mbot.model.effort'),
-                  controller: _effort,
-                  onSubmitted: _addEffort,
-                  decoration: InputDecoration(
-                      labelText: t('effortInput'),
-                      suffixIcon: IconButton(
-                          tooltip: t('addModel'),
-                          onPressed: () => _addEffort(_effort.text),
-                          icon: const Icon(Icons.add)))),
-              const SizedBox(height: 32),
-              Text(t('attachments'),
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Text(t('attachmentHint')),
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final mode in ['image', 'pdf', 'video', 'audio'])
-                  FilterChip(
-                      key: ValueKey('mbot.model.input.$mode'),
-                      label: Text(t(mode)),
-                      selected: _inputs.contains(mode),
-                      onSelected: (value) => setState(() {
-                            if (value) {
-                              _inputs.add(mode);
-                            } else {
-                              _inputs.remove(mode);
-                            }
-                          })),
-              ]),
-              const SizedBox(height: 24),
-              SwitchListTile.adaptive(
-                  key: const Key('mbot.model.enabled'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(t('modelEnabled')),
-                  value: _enabled,
-                  onChanged: (value) => setState(() => _enabled = value)),
-            ]),
+            child: ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                    20, 18, 20, 32 + MediaQuery.paddingOf(context).bottom),
+                children: [
+                  if (_invalid)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 20),
+                        child: Text(t('invalidModel'),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error))),
+                  TextField(
+                      key: const Key('mbot.model.id'),
+                      controller: _id,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.hub_outlined, size: 20),
+                          labelText: t('modelId'))),
+                  const SizedBox(height: 24),
+                  TextField(
+                      key: const Key('mbot.model.context'),
+                      controller: _context,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                          labelText: t('context'),
+                          helperText: t('defaultLimit'))),
+                  const SizedBox(height: 24),
+                  TextField(
+                      key: const Key('mbot.model.output'),
+                      controller: _output,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                          labelText: t('output'),
+                          helperText: t('defaultLimit'))),
+                  const Divider(height: 44),
+                  Row(children: [
+                    Icon(Icons.psychology_outlined,
+                        size: 21, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text(t('efforts'),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold)))
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(t('effortHint'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          height: 1.5,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant)),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final level in {
+                      ...[
+                        'none',
+                        'minimal',
+                        'low',
+                        'medium',
+                        'high',
+                        'xhigh',
+                        'max'
+                      ],
+                      ..._levels
+                    })
+                      FilterChip(
+                          label: Text(level),
+                          selected: _levels.contains(level),
+                          onSelected: (value) => setState(() {
+                                if (value) {
+                                  _levels.add(level);
+                                } else {
+                                  _levels.remove(level);
+                                }
+                              })),
+                  ]),
+                  const SizedBox(height: 16),
+                  TextField(
+                      key: const Key('mbot.model.effort'),
+                      controller: _effort,
+                      onSubmitted: _addEffort,
+                      decoration: InputDecoration(
+                          labelText: t('effortInput'),
+                          suffixIcon: IconButton(
+                              tooltip: t('addModel'),
+                              onPressed: () => _addEffort(_effort.text),
+                              icon: const Icon(Icons.add)))),
+                  const Divider(height: 44),
+                  Row(children: [
+                    Icon(Icons.attach_file_rounded,
+                        size: 21, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text(t('attachments'),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold)))
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(t('attachmentHint'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          height: 1.5,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant)),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final mode in ['image', 'pdf', 'video', 'audio'])
+                      FilterChip(
+                          key: ValueKey('mbot.model.input.$mode'),
+                          avatar: Icon(
+                              const {
+                                'image': Icons.image_outlined,
+                                'pdf': Icons.picture_as_pdf_outlined,
+                                'video': Icons.videocam_outlined,
+                                'audio': Icons.graphic_eq_rounded
+                              }[mode],
+                              size: 17),
+                          showCheckmark: false,
+                          label: Text(t(mode)),
+                          selected: _inputs.contains(mode),
+                          onSelected: (value) => setState(() {
+                                if (value) {
+                                  _inputs.add(mode);
+                                } else {
+                                  _inputs.remove(mode);
+                                }
+                              })),
+                  ]),
+                  const SizedBox(height: 24),
+                  SwitchListTile.adaptive(
+                      key: const Key('mbot.model.enabled'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(t('modelEnabled')),
+                      value: _enabled,
+                      onChanged: (value) => setState(() => _enabled = value)),
+                ]),
           )),
     );
   }

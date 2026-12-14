@@ -8,7 +8,11 @@ import 'provider_strings.dart';
 
 class MbotProviderSettingsPage extends StatefulWidget {
   const MbotProviderSettingsPage(
-      {super.key, required this.port, this.testProvider, this.usagePage, this.allowDefault = true});
+      {super.key,
+      required this.port,
+      this.testProvider,
+      this.usagePage,
+      this.allowDefault = true});
   final bool allowDefault;
   final MbotProviderPort port;
   final WidgetBuilder? usagePage;
@@ -185,8 +189,30 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                               child: Text(t('retry')))),
                     if (_catalog?.providers.isEmpty == true)
                       Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(t('empty'))),
+                          padding: const EdgeInsets.fromLTRB(18, 56, 18, 28),
+                          child: Column(children: [
+                            CircleAvatar(
+                                radius: 32,
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
+                                child: Icon(Icons.dns_outlined,
+                                    size: 30,
+                                    color:
+                                        Theme.of(context).colorScheme.primary)),
+                            const SizedBox(height: 20),
+                            Text(t('empty'),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge
+                                    ?.copyWith(height: 1.6)),
+                            const SizedBox(height: 24),
+                            FilledButton.icon(
+                                onPressed: _busy || _editing ? null : _edit,
+                                icon: const Icon(Icons.add),
+                                label: Text(t('addProvider'))),
+                          ])),
                     for (final provider
                         in _catalog?.providers ?? <MbotProvider>[])
                       Card(
@@ -196,7 +222,23 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Column(children: [
                               ListTile(
+                                  leading:
+                                      MediaQuery.sizeOf(context).width < 360
+                                          ? null
+                                          : CircleAvatar(
+                                              backgroundColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .primaryContainer,
+                                              child: Icon(
+                                                  provider.enabled
+                                                      ? Icons.dns_outlined
+                                                      : Icons.pause_rounded,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary)),
                                   title: Text(provider.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                           fontWeight: FontWeight.w600)),
                                   subtitle: Text(
@@ -221,7 +263,8 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                                 value: -1,
                                                 child: Text(t('delete'))),
                                           ])),
-                              const Divider(indent: 16, endIndent: 16),
+                              if (provider.modelSettings.isNotEmpty)
+                                const Divider(indent: 16, endIndent: 16),
                               for (final model in provider.modelSettings)
                                 ListTile(
                                   key: ValueKey(
@@ -232,7 +275,8 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                   title: Text(model.modelId,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis),
-                                  subtitle: widget.allowDefault && _catalog?.defaultProviderId ==
+                                  subtitle: widget.allowDefault &&
+                                          _catalog?.defaultProviderId ==
                                               provider.id &&
                                           _catalog?.defaultModelId ==
                                               model.modelId
@@ -241,32 +285,37 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                   trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        PopupMenuButton<String>(
-                                            enabled: !_busy &&
-                                                !_editing &&
-                                                provider.enabled &&
-                                                model.enabled,
-                                            onSelected: (value) {
-                                              if (value == 'default') {
-                                                _run(() => widget.port
-                                                    .selectDefault(provider.id,
-                                                        model.modelId));
-                                              } else {
-                                                _probe(provider, model.modelId);
-                                              }
-                                            },
-                                            itemBuilder: (_) => [
-                                                  if (widget.allowDefault)
-                                                    PopupMenuItem(
-                                                      value: 'default',
-                                                      child:
-                                                          Text(t('default'))),
-                                                  if (widget.testProvider !=
-                                                      null)
-                                                    PopupMenuItem(
-                                                        value: 'test',
-                                                        child: Text(t('test'))),
-                                                ]),
+                                        if (widget.allowDefault ||
+                                            widget.testProvider != null)
+                                          PopupMenuButton<String>(
+                                              enabled: !_busy &&
+                                                  !_editing &&
+                                                  provider.enabled &&
+                                                  model.enabled,
+                                              onSelected: (value) {
+                                                if (value == 'default') {
+                                                  _run(() => widget.port
+                                                      .selectDefault(
+                                                          provider.id,
+                                                          model.modelId));
+                                                } else {
+                                                  _probe(
+                                                      provider, model.modelId);
+                                                }
+                                              },
+                                              itemBuilder: (_) => [
+                                                    if (widget.allowDefault)
+                                                      PopupMenuItem(
+                                                          value: 'default',
+                                                          child: Text(
+                                                              t('default'))),
+                                                    if (widget.testProvider !=
+                                                        null)
+                                                      PopupMenuItem(
+                                                          value: 'test',
+                                                          child:
+                                                              Text(t('test'))),
+                                                  ]),
                                         Switch.adaptive(
                                             key: ValueKey(
                                                 'mbot.model.toggle.${provider.id}.${model.modelId}'),
