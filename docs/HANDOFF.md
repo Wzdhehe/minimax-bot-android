@@ -4,6 +4,8 @@
 ## 2026-12-13 转向 Bunny.
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。
+2026-12-14 独立 Bunny Preview 服务使用独立测试主库和本地开发身份，提供单主会话、Space、助手与工作模型、手动交办、进度和停止。Linux 上用实际打包 JS、SQLite addon、socketpair 和模拟 SSE 验证匿名 403、授权 200、双模型、工作消息和重开。正式账号策略与自动任务调度尚未接入。
+
 第十五阶段用同一官方提交的 rollout-bucket.ts 替换原先会拒绝分桶调用的占位函数。104 个文件逐个下载与摘要核对、JS 编译、两套宿主双进程测试通过，覆盖分桶命中与未命中、本机关闭优先、紧急关闭豁免和禁用名单优先。未向任何真实账号授予权限。
 
 第十四阶段把小型 Space 镜像从仅进程内缓存改为经 Main 文件能力单次提交，第二个进程先读清单并检查 Space ID、名称和目标。宿主双进程、完整 FD VFS、六项打包 JS 和 Kotlin 编译通过。Android broker 49141767347 的 API 26 暴露旧字段断言，现按实际 modelSettings 做逐层精确白名单检查，原 Key 与端点拒绝断言保留。API 35 在 Maven 下载遇到 429。两项等待新 CI。

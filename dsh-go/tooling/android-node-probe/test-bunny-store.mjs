@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const [, script, library, wrapper, source, mode] = process.argv;
@@ -472,6 +472,38 @@ if (library === '--input-digests') {
     .map(([name, hash]) => [inputPath(name), hash]))));
 } else if (library === '--list-inputs') {
   for (const name of Object.keys({ ...inputs, ...libraryInputs })) console.log(inputPath(name));
+} else if (library === '--preview') {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'bunny-preview-'));
+  try {
+    fs.mkdirSync(join(dir, 'schema'));
+    await build(dir);
+    const esbuild = await import('../model-sdk-probe/node_modules/esbuild/lib/main.js');
+    const runtime = await esbuild.build({ platform: 'node', target: 'node24', format: 'esm',
+      bundle: true, write: false, metafile: true, absWorkingDir: here,
+      banner: { js: "import {createRequire as previewRequire} from 'node:module'; const require=previewRequire(import.meta.url);" },
+      stdin: { resolveDir: dir, contents: `
+        import * as api from './store.mjs';
+        import { startPreview } from ${JSON.stringify(join(here, 'bunny-preview.mjs'))};
+        export const startMobileBotRuntime = options => startPreview(api, options);
+      ` },
+    });
+    const hash = value => createHash('sha256').update(value).digest('hex');
+    fs.mkdirSync(wrapper);
+    const files = { 'runtime.mjs': runtime.outputFiles[0].contents, 'filesystem.mjs': fs.readFileSync(join(dir, 'fs.mjs')),
+      'resources.json': '[]', 'THIRD-PARTY-NOTICES.txt': 'Bunny Preview | MiniMax-AI/minimax-code @ 787f87af8420e55fb7f3c51e254db696e6eb3ab2\n' };
+    for (const [name, value] of Object.entries(files)) fs.writeFileSync(join(wrapper, name), value);
+    const root = join(here, '../mobile-runtime-bundle');
+    const paths = [script, join(host, 'mobile-filesystem.mjs'), ...Object.keys(runtime.metafile.inputs)
+      .filter(name => name !== '<stdin>' && !resolve(here, name).startsWith(dir + '/'))
+      .map(name => resolve(here, name)).filter(name => name.startsWith(resolve(here, '../..')) && !name.includes('node_modules'))];
+    const inputs = Object.fromEntries(paths.map(name => [relative(root, name).split(sep).join('/'), hash(fs.readFileSync(name))]));
+    fs.writeFileSync(join(wrapper, 'mobile-manifest.json'), JSON.stringify({
+      upstream: { commit: '787f87af8420e55fb7f3c51e254db696e6eb3ab2' }, inputs,
+      dependencyLockSha256: hash(fs.readFileSync(join(root, 'package-lock.json'))),
+      runtimeSha256: hash(files['runtime.mjs']), filesystemSha256: hash(files['filesystem.mjs']),
+      resourcesSha256: hash(files['resources.json']), noticesSha256: hash(files['THIRD-PARTY-NOTICES.txt']),
+    }));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 } else if (library === '--bundle-chat') {
   const dir = fs.mkdtempSync(join(tmpdir(), 'bunny-bundle-'));
   try {
