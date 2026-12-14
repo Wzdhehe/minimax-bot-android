@@ -6,6 +6,8 @@ import http from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { probeSchema, probeRoot, probeQueue, probeIngress } from './bunny-probe-parts.mjs';
 import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
+import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
+import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
 import { resolveBunnyModel } from '../../runtime/minimax-bot-host/bunny-access.mjs';
 import { projectNativeCatalog } from '../../runtime/minimax-bot-host/model-catalog-projection.mjs';
@@ -65,6 +67,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const available = projectNativeCatalog(descriptor.catalog ?? { providers: [] }).upserts.flatMap(row =>
     row.models.map(modelId => ({ providerId: row.providerId, modelId,
       name: descriptor.catalog.providers.find(p => p.providerId === row.providerId).name })));
+  const probe = createProviderBroker({ modelBroker: createNativeProbeClient(models) });
   const key = 'preview.coordinator';
   async function selection(role) {
     const saved = role === 'task' ? await coordinator.taskModel() : api.readBunnySetting(store.db, key);
@@ -90,6 +93,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (saving || current) throw Error();
     saving = true;
     try {
+      if (path === '/test') {
+        const { providerId, modelId } = resolveBunnyModel(descriptor, body);
+        return await probe.testProvider(providerId, modelId);
+      }
       if (path === '/space') {
         const { id } = await session.createSpace({ name: body.name, goal: body.goal ?? '' });
         return { id };
@@ -132,7 +139,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (req.method === 'GET' && req.url === '/bunny/progress') {
         return reply(200, { active: current ? { id: current.id, partial: current.partial } : null });
       }
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|space)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|space|test)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;

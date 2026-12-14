@@ -8,7 +8,8 @@ import 'provider_strings.dart';
 
 class MbotProviderSettingsPage extends StatefulWidget {
   const MbotProviderSettingsPage(
-      {super.key, required this.port, this.testProvider, this.usagePage});
+      {super.key, required this.port, this.testProvider, this.usagePage, this.allowDefault = true});
+  final bool allowDefault;
   final MbotProviderPort port;
   final WidgetBuilder? usagePage;
   final Future<Map<String, Object?>> Function(String id, String model)?
@@ -231,7 +232,7 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                   title: Text(model.modelId,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis),
-                                  subtitle: _catalog?.defaultProviderId ==
+                                  subtitle: widget.allowDefault && _catalog?.defaultProviderId ==
                                               provider.id &&
                                           _catalog?.defaultModelId ==
                                               model.modelId
@@ -255,7 +256,8 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                               }
                                             },
                                             itemBuilder: (_) => [
-                                                  PopupMenuItem(
+                                                  if (widget.allowDefault)
+                                                    PopupMenuItem(
                                                       value: 'default',
                                                       child:
                                                           Text(t('default'))),

@@ -10,47 +10,56 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 
 bundle, addon, wrapper = map(Path, sys.argv[1:])
 program = r"""
-import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
-const [root, lib, source, db, desc, http, model] = process.argv.slice(1);
-const require = createRequire(import.meta.url);
-const module = {exports:{}}, addon = {exports:{}};
-new Function('require','module','exports',fs.readFileSync(source,'utf8'))(require,module,module.exports);
-process.dlopen(addon,lib);
-const read = fs.readFileSync.bind(fs), write = fs.writeFileSync.bind(fs);
-const files = {readSync(name){try{return read('/proc/self/cwd/'+name);}catch(e){if(e.code!=='ENOENT')throw e;}},
-  replaceSync(name,bytes){write('/proc/self/cwd/'+name,bytes);return 'published';}};
-const {installMobileFilesystem} = await import(pathToFileURL(root+'/filesystem.mjs'));
-const filesystem = installMobileFilesystem({files, metadata:addon.exports.fdVfsMetadata, bunnyMetadata:addon.exports.bunnyFdVfsMetadata});
-const {startMobileBotRuntime} = await import(pathToFileURL(root+'/runtime.mjs'));
-const sockets = JSON.parse(http);
-const controller = new AbortController();
-const handle = await startMobileBotRuntime({descriptorFd:Number(desc),ownerUid:process.getuid(),dataFds:JSON.parse(db),
-  addon:addon.exports, Database:module.exports,filesystem,
-  connections:{next:()=>sockets.shift()??new Promise(()=>{}),cancel(){}},
-  models:{open(id,payload){ if(JSON.parse(payload).modelId!=='worker')throw Error(); return Number(model); },cancel(){}},
-  signal:controller.signal,onReady(){process.stdout.write('R');}});
-process.stdin.once('data',async()=>{controller.abort(); await handle.close();process.exit(0);});
-"""
+const io = require('node:fs');
+const [root, lib, wrapper, db, desc, http, model] = process.argv.slice(1);
+const read = io.readFileSync.bind(io), write = io.writeFileSync.bind(io);
+const sockets = JSON.parse(http), providers = JSON.parse(model);
+const bindings = {
+  mbot_product_bridge: {
+    read(key) {
+      const files = {runtime:'runtime.mjs',filesystem:'filesystem.mjs',resources:'resources.json'};
+      return read(key === 'sqlite-wrapper' ? wrapper : root+'/'+files[key]);
+    },
+    waitForStop:()=>new Promise(resolve=>process.stdin.once('data',resolve)),
+    ready(){ process.stdout.write('R'); return true; },
+    failed(phase){ process.stderr.write(phase); },
+  },
+  mbot_files_bridge: {
+    readSync(name){try{return read('/proc/self/cwd/'+name);}catch(e){if(e.code!=='ENOENT')throw e;}},
+    replaceSync(name,bytes){write('/proc/self/cwd/'+name,bytes);return 'published';},
+  },
+  mbot_bot_ingress:{next:()=>sockets.shift()??new Promise(()=>{}),cancel(){}},
+  mbot_model_bridge:{open(id,payload){
+    const {modelId, providerId} = JSON.parse(payload);
+    if(providerId!=='native' || modelId!==['assistant','worker','assistant','assistant'][4-providers.length])throw Error();
+    return providers.shift();
+  },cancel(){}},
+  mbot_snapshots_bridge:{},
+};
+const original = process._linkedBinding.bind(process);
+process._linkedBinding = name=>bindings[name]??original(name);
+process.argv = ['node',desc,String(process.getuid()),lib,...JSON.parse(db).map(String)];
+""" + (Path(__file__).resolve().parents[2] / 'runtime/native-node/bootstrap.cjs').read_text(encoding='utf8')
 with tempfile.TemporaryDirectory() as work:
     token = secrets.token_hex(32)
     descriptor = Path(work, 'descriptor')
-    descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
+    Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
+    for step in range(3):
+        descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
-            providers=[dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
-                            apiFormat='openai-completions')], defaultProviderId='native', defaultModelId='assistant'))))
-    descriptor.chmod(0o600)
-    for first in (True, False):
+            providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
+                            apiFormat='anthropic-messages')]))))
+        descriptor.chmod(0o600)
         db = [os.open(Path(work, str(i)), os.O_CREAT | os.O_RDWR, 0o600) for i in range(8)]
         desc = os.open(descriptor, os.O_RDONLY)
-        pairs = [socket.socketpair() for _ in range(15)]
+        pairs = [socket.socketpair() for _ in range(28)]
         fds = [b.fileno() for a, b in pairs]
-        child = subprocess.Popen(['node','--input-type=module','-e',program, *map(Path.resolve, (bundle,addon,wrapper)),
-            json.dumps(db), str(desc), json.dumps(fds[:-1]), str(fds[-1])], cwd=work, env={'PATH':os.environ['PATH']},
+        child = subprocess.Popen(['node','-e',program, *map(Path.resolve, (bundle,Path(work),wrapper)),
+            json.dumps(db), str(desc), json.dumps(fds[:-4]), json.dumps(fds[-4:])], cwd=work, env={'PATH':os.environ['PATH']},
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, pass_fds=(*db,desc,*fds))
         for fd in [*db,desc]:
             os.close(fd)
@@ -58,7 +67,7 @@ with tempfile.TemporaryDirectory() as work:
             b.close()
             a.settimeout(8)
         peers = [a for a,b in pairs]
-        provider = peers.pop()
+        providers = peers[-4:]
 
         def request(path, body=None, anonymous=False):
             with peers.pop(0) as conn:
@@ -77,25 +86,54 @@ with tempfile.TemporaryDirectory() as work:
             request('api/state', anonymous=True)
             request('api/state')
             state = request('bunny/state')
-            if first:
-                assert not state['messages']
+            if step == 0:
+                assert state['models'] == [] and not state['assistant'] and not state['task']
+            if step == 1:
+                assert not state['messages'] and not state['assistant']
                 space = request('bunny/space', dict(name='Example'))['id']
                 for role, model in [('assistant','assistant'),('task','worker')]:
-                    request('bunny/model',dict(role=role,providerId='native',modelId=model))
-                provider.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nX-Mbot-Broker-Protocol: 1\r\n\r\n'
-                                 b'data: {"choices":[{"delta":{"content":"Hello"}}]}\n\ndata: [DONE]\n\n')
-                provider.shutdown(socket.SHUT_WR)
-                request('bunny/send',dict(text='Hi', role='task', spaceId=space))
-                import time
-                for _ in range(6):
-                    time.sleep(.08)
-                    state = request('bunny/state')
-                    if not state['active']:
+                    request('bunny/model', dict(role=role, providerId='native', modelId=model))
+
+                def response(text, finish=True):
+                    provider = providers.pop(0)
+                    provider.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nX-Mbot-Broker-Protocol: 1\r\n\r\n'
+                                     b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"' +
+                                     text.encode() + b'"}}\n\n')
+                    if finish:
+                        provider.sendall(b'data: {"type":"message_stop"}\n\ndata: [DONE]\n\n')
+                        provider.shutdown(socket.SHUT_WR)
+
+                def wait_for(status):
+                    for _ in range(15):
+                        time.sleep(.05)
+                        state = request('bunny/state')
+                        if not state['active']:
+                            break
+                    assert state.get('terminal') == status, state.get('terminal')
+                    return state
+
+                response('OK')
+                assert request('bunny/test', dict(providerId='native', modelId='assistant'))['ok']
+                response('Hello')
+                request('bunny/send', dict(text='Hi', role='task', spaceId=space))
+                wait_for('completed')
+                response('partial', False)
+                turn = request('bunny/send', dict(text='Cancel', role='assistant'))
+                for _ in range(10):
+                    time.sleep(.05)
+                    active = request('bunny/progress')['active']
+                    if active and active['partial']:
                         break
-                assert state.get('terminal') == 'completed', state.get('terminal')
-            assert state['spaces'][0]['id'] == space
-            assert state['assistant']['modelId'] == 'assistant' and state['task']['modelId'] == 'worker'
-            assert [m['text'] for m in state['messages']] == ['Hi','Hello']
+                assert active['partial'] == 'partial'
+                request('bunny/stop', turn)
+                wait_for('aborted')
+                response('Next')
+                request('bunny/send', dict(text='Continue', role='assistant'))
+                state = wait_for('completed')
+            if step:
+                assert state['spaces'][0]['id'] == space
+                assert state['assistant']['modelId'] == 'assistant' and state['task']['modelId'] == 'worker'
+                assert [m['text'] for m in state['messages']] == ['Hi','Hello','Cancel','Continue','Next']
             child.stdin.write(b'q')
             child.stdin.flush()
             assert child.wait(timeout=5) == 0
@@ -105,4 +143,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: preview bundle JS, authenticated health, Space, two models, task stream and restart')
+print('PASS: Android bootstrap on Linux, empty catalog, probe, Space, task, Anthropic stream, stop, next, restart')

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Client extends BunnyClient {
@@ -39,6 +40,28 @@ class _Client extends BunnyClient {
 }
 
 void main() {
+  testWidgets('provider save waits for retiring runtime without starting twice', (tester) async {
+    const channel = MethodChannel('minimax/bot-runtime');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'status') return {'phase': 'stopping'};
+      if (call.method == 'descriptor' && calls.length > 2) {
+        return {'baseUrl': 'http://127.0.0.1:45123', 'token': '0' * 64};
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final client = BunnyClient();
+    addTearDown(client.close);
+    final result = client.connect();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 251));
+    await result;
+    expect(calls, ['start', 'descriptor', 'status', 'descriptor']);
+  });
+
   testWidgets('one Bunny, two independent choices, work turn streams and stops', (tester) async {
     final client = _Client();
     await tester.pumpWidget(MaterialApp(home: BunnyHome(client: client)));

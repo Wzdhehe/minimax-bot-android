@@ -5,6 +5,8 @@
 
 Flutter 的 BUNNY_PREVIEW=true 与 Android 包名、资源目录共用一个开关。仅 x64 debug 接受官方 787f87a 的预览包和双库，生产 mbot 保持原钉点。单 Bunny 主会话、空间、助手与工作模型各一处，手动交办，原生供应商配置。测试身份和精简 schema 仅用于本地开发，禁止分发或指向旧数据库。Linux 已跑 Flutter 双模型与流式停止交互测试、运行时 Kotlin 离线编译、打包脚本 36 项。尚未在 Android 实机或模拟器构建、运行此预览包。
 
+模拟器直接运行 [Windows 预览步骤](DEVELOPMENT.md)，必须带 --preview。Linux 用实际 bootstrap.cjs 与打包 JS、真实八 FD SQLite、模拟 Android 绑定和 Anthropic SSE，通过空目录启动、无默认模型、连接测试、Space、交办、流式中断、续聊、重开。Flutter 入口和旧入口 13 项通过。独立包的真实 provider 与设备仍未验证。尝试 flutter build bundle 生成 app.dill 后因云端缺 Android SDK 停在 build_hooks。不要复用旧 mbot 设备结论。
+
 ## 2026-12-13 转向 Bunny.
 
 当前目标为 MiniMax Code 的 Bunny 长期主对话、Spaces、任务和交付物。下文 mbot 是迁移前的基线，保留现有聊天与数据，暂停扩展多 Bot UI。推进顺序见 [下一步](handoff/NEXT-AGENT.md)。官方参考 [Bunny 数据库](https://github.com/MiniMax-AI/minimax-code/blob/787f87af8420e55fb7f3c51e254db696e6eb3ab2/packages/local-runtime-v2/src/infra/db/bunny-store-open.ts)，产品 fork 仍钉在 97818b2。

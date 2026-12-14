@@ -1,6 +1,26 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 开发与复现入口
 
+## 2026-12-14 在 Windows 模拟器使用 Bunny Preview
+
+这条路线启动独立调试 App，包名为 `io.github.ccch1mneyyy.dsh_app.bunny.preview`。已有 mbot 不必卸载或清数据。使用本地开发身份和精简测试主库，只用于本人验收。不要发布或导入生产账号数据。
+
+1. 启动已有 mbot-api35，确认 emulator-5554 是已开机的 API 35 x86_64 模拟器。保持解锁，避免锁屏或 0×0 窗口。工具沿用已有 Windows 环境，Python 3.11+、Node 24、npm、已登录私有仓的 gh、Flutter、JDK 17、D:/android-sdk、build-tools 36.0.0、NDK 27.3.13750724 和 CMake 3.22.1。SDK 与两份已校验归档路径可用 --sdk、--node、--sqlite 覆盖。默认使用 D:/android-setup/tmp/probe-icu/node-full-icu.zip 与 D:/android-setup/tmp/probe-dl/better-sqlite3.tgz。
+2. 在仓库根执行下列命令。先确保当前分支确为 feat/t-plugins 且已跟踪文件干净，未跟踪的本机报告可以保留。
+
+```powershell
+git branch --show-current
+git pull --ff-only origin feat/t-plugins
+python dsh-go/tooling/android-node-probe/run-bunny-device.py --preview
+```
+
+3. 脚本自动补装缺失的两组 npm 工具，校验 104 个上游文件和 full-ICU producer 41826964330，重建 Node JNI、SQLite、backup、Bunny JS 和产品 JNI。预览资源在 mobile-runtime-bundle/build/bunny-preview 下，旧预览移至 previous-*。Flutter 仅在 --dart-define=BUNNY_PREVIEW=true 时切换。APK 仍写入 dsh-go/app/build/app/outputs/flutter-apk/app-x64-debug.apk，会替换该路径的上次构建输出。安装前检查 applicationId、脚本与原生库字节及未压缩状态。脚本只对 emulator-5554 执行 install -r 和启动，等待本次进程的 bot_ready，不能据此断言模型已经回复。
+4. 首次进入只有一个 Bunny。点右上角模型设置 → 管理供应商，添加 anthropic-messages，Base URL 填 `https://api.minimax.cn/anthropic/v1`，模型填 `MiniMax-M3.1-Flash`。新包需要在界面单独录入有效 Key。不要传给脚本或写在报告里。保存后运行时重启，模型菜单可点一次测试连接，会产生真实请求。回首页分别选助手模型、工作模型，可以同选一个。没有全局默认选择器。
+5. 发短句，确认真实回复。再要长文，看到增量后点停止，再发一条验证续聊。左上角建空间，点交办后发消息验证工作模型。关闭交办切回助手。重开核对历史与两项选择。Space 是同一主会话中的上下文，历史列表共用，模型历史只取本空间完成的配对。自动拆任务、文件交付、官方账号策略和多模态仍未接入。
+
+排障时只回报 HEAD、失败阶段、有限错误码和测试结果。下载失败可以用 --source 指向官方 787f87af8420e55fb7f3c51e254db696e6eb3ab2 的 LF 原始文件树，勿用旧 97818b2，勿关闭 TLS 或改摘要。可先用 --preview --bundle-only 单测 JS 打包。不带 --preview 会走旧 instrumentation 工程。若脚本停在 bunny_ready_not_observed，核对实际 Activity 与启动阶段，勿清库。若已发送但连接中断，先重连核对历史，避免重复扣费。
+
+
 更新：2026-11-10。现状与证据以 [HANDOFF](HANDOFF.md) 为准，后续工作以 [NEXT-AGENT](handoff/NEXT-AGENT.md) 为准。**正式入口已是官方Bot，API35/x86_64已有真实MiniMax文本产品验收**；根目录app是废弃Java原型，旧DSH rootfs不是本产品构建前提。[整理前的开发记录](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/DEVELOPMENT.md)保留在Git历史。
 
 ## Bunny 在 Windows 模拟器上的整链验收

@@ -37,6 +37,22 @@ class ProductInputsTest(unittest.TestCase):
     def write(self):
         (self.output / 'product-inputs.json').write_text(json.dumps(self.summary), encoding='utf-8')
 
+    def test_preview_only_accepts_separate_pin_and_both_database_families(self):
+        path = 'assets/mbot/product-manifest.json'
+        self.summary['pinCommit'] = product.PREVIEW_PIN
+        for layout in ('primary+bunny', 'primary'):
+            (self.output / path).write_text(json.dumps(dict(
+                pinCommit=product.PREVIEW_PIN, databaseLayout=layout)), encoding='utf-8')
+            self.summary['products'][path] = product.sha(self.output / path)
+            self.write()
+            with self.assertRaises(RuntimeError):
+                product.verify(self.output, 'x86_64')
+            if layout == 'primary+bunny':
+                product.verify(self.output, 'x86_64', preview=True)
+            else:
+                with self.assertRaises(RuntimeError):
+                    product.verify(self.output, 'x86_64', preview=True)
+
     def test_exact_inventory_is_accepted(self):
         product.verify(self.output, 'x86_64')
 

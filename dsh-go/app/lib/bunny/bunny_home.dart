@@ -22,7 +22,15 @@ class BunnyClient {
     _base = null;
     _auth = null;
     await _native.invokeMethod<void>('start');
-    final service = await _native.invokeMapMethod<String, dynamic>('descriptor');
+    // The previous run may still be draining after a provider edit.
+    // Wait only on a read. Never replay a message, a probe or a write.
+    var service = await _native.invokeMapMethod<String, dynamic>('descriptor');
+    for (var i = 0; service == null && i < 100; i++) {
+      final status = await _native.invokeMapMethod<String, dynamic>('status');
+      if (!const {'stopping', 'starting', 'ready'}.contains(status?['phase'])) break;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      service = await _native.invokeMapMethod<String, dynamic>('descriptor');
+    }
     final url = service?['baseUrl'];
     final token = service?['token'];
     if (url is! String ||
@@ -45,7 +53,7 @@ class BunnyClient {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
     }
-    final response = await request.close().timeout(const Duration(seconds: 15));
+    final response = await request.close().timeout(const Duration(seconds: 25));
     final data = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) throw const FormatException();
     return jsonDecode(data) as BunnyData;
@@ -141,7 +149,7 @@ class _BunnyHomeState extends State<BunnyHome> {
       if (!mounted || generation != id) return;
       if (action == 'send') {
         pending = input['text'];
-        draft.clear();
+        if (draft.text.trim() == input['text']) draft.clear();
         setState(() {
           data!['active'] = {'id': result['id'], 'partial': ''};
           data!['terminal'] = null;
@@ -163,8 +171,25 @@ class _BunnyHomeState extends State<BunnyHome> {
   }
 
   Future<void> _providers() async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const MbotProviderSettingsPage(port: NativeBotProviders())));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MbotProviderSettingsPage(
+          port: const NativeBotProviders(),
+          allowDefault: false,
+          testProvider: (provider, model) async {
+            // Saving a provider retires the old endpoint. Resolve only when requested.
+            final probe = BunnyClient();
+            try {
+              await probe.connect();
+              if (!mounted) return {'ok': false};
+              return await probe.call('test', {'providerId': provider, 'modelId': model});
+            } finally {
+              probe.close();
+            }
+          },
+        ),
+      ),
+    );
     if (mounted) await _load();
   }
 
