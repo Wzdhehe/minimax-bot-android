@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 """Drive the actual preview server through socketpairs, never a TCP listener."""
+import base64
 import http.client
 import json
 import os
@@ -13,11 +14,13 @@ import tempfile
 import time
 
 bundle, addon, wrapper = map(Path, sys.argv[1:])
+model_ids = ['assistant', 'assistant', 'worker'] + ['assistant'] * 10
 program = r"""
 const io = require('node:fs');
 const [root, lib, wrapper, db, desc, http, model] = process.argv.slice(1);
 const read = io.readFileSync.bind(io), write = io.writeFileSync.bind(io);
 const sockets = JSON.parse(http), providers = JSON.parse(model);
+const modelIds = __MODEL_IDS__;
 const bindings = {
   mbot_product_bridge: {
     read(key) {
@@ -35,7 +38,7 @@ const bindings = {
   mbot_bot_ingress:{next:()=>sockets.shift()??new Promise(()=>{}),cancel(){}},
   mbot_model_bridge:{open(id,payload){
     const {modelId, providerId} = JSON.parse(payload);
-    if(providerId!=='native' || modelId!==['assistant','assistant','worker','assistant','assistant','assistant'][6-providers.length])throw Error();
+    if(providerId!=='native' || modelId!==modelIds[modelIds.length-providers.length])throw Error();
     return providers.shift();
   },cancel(){}},
   mbot_snapshots_bridge:{},
@@ -43,11 +46,12 @@ const bindings = {
 const original = process._linkedBinding.bind(process);
 process._linkedBinding = name=>bindings[name]??original(name);
 process.argv = ['node',desc,String(process.getuid()),lib,...JSON.parse(db).map(String)];
-""" + (Path(__file__).resolve().parents[2] / 'runtime/native-node/bootstrap.cjs').read_text(encoding='utf8')
+""".replace('__MODEL_IDS__', json.dumps(model_ids)) + (Path(__file__).resolve().parents[2] / 'runtime/native-node/bootstrap.cjs').read_text(encoding='utf8')
 with tempfile.TemporaryDirectory() as work:
     token = secrets.token_hex(32)
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
+    inline_b64 = base64.b64encode(b'hello').decode()
     for step in range(3):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
@@ -56,20 +60,22 @@ with tempfile.TemporaryDirectory() as work:
         descriptor.chmod(0o600)
         db = [os.open(Path(work, str(i)), os.O_CREAT | os.O_RDWR, 0o600) for i in range(8)]
         desc = os.open(descriptor, os.O_RDONLY)
-        pairs = [socket.socketpair() for _ in range(50)]
+        total_models = len(model_ids)
+        pairs = [socket.socketpair() for _ in range(100)]
         fds = [b.fileno() for a, b in pairs]
         child = subprocess.Popen(['node','-e',program, *map(Path.resolve, (bundle,Path(work),wrapper)),
-            json.dumps(db), str(desc), json.dumps(fds[:-6]), json.dumps(fds[-6:])], cwd=work, env={'PATH':os.environ['PATH']},
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, pass_fds=(*db,desc,*fds))
+            json.dumps(db), str(desc), json.dumps(fds[:-total_models]), json.dumps(fds[-total_models:])],
+            cwd=work, env={'PATH':os.environ['PATH']}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            pass_fds=(*db,desc,*fds))
         for fd in [*db,desc]:
             os.close(fd)
         for a,b in pairs:
             b.close()
             a.settimeout(8)
         peers = [a for a,b in pairs]
-        providers = peers[-6:]
+        providers = peers[-total_models:]
 
-        def request(path, body=None, anonymous=False):
+        def request(path, body=None, anonymous=False, expect=200):
             with peers.pop(0) as conn:
                 method = 'GET' if body is None else 'POST'
                 auth = '' if anonymous else 'Authorization: Bearer ' + token + '\r\n'
@@ -78,7 +84,7 @@ with tempfile.TemporaryDirectory() as work:
                               f'Content-Type: application/json\r\nContent-Length: {len(data)}\r\nConnection: close\r\n\r\n').encode()+data)
                 reply = http.client.HTTPResponse(conn)
                 reply.begin()
-                assert reply.status == (403 if anonymous else 200), (path, reply.status)
+                assert reply.status == (403 if anonymous else expect), (path, reply.status)
                 return json.loads(reply.read())
 
         try:
@@ -88,38 +94,53 @@ with tempfile.TemporaryDirectory() as work:
             state = request('bunny/state')
             if step == 0:
                 assert state['models'] == [] and not state['assistant'] and not state['task']
+                assert state['permission'] == 'default'
+                assert request('bunny/files', dict(op='list')) == dict(folders=[], files=[])
+                request('bunny/permission', dict(mode='auto'))
+                assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
+                assert request('bunny/state')['permission'] == 'auto'
             if step == 1:
                 assert not state['messages'] and not state['assistant']
-
+                assert state['permission'] == 'auto'
                 for role, model in [('assistant','assistant'),('task','worker')]:
                     request('bunny/model', dict(role=role, providerId='native', modelId=model))
 
-                def response(text, finish=True):
-                    provider = providers.pop(0)
-                    provider.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nX-Mbot-Broker-Protocol: 1\r\n\r\n'
-                                     b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"' +
-                                     text.encode() + b'"}}\n\n')
+                def raw(provider, events, finish=True):
+                    data = b''.join(b'data: ' + json.dumps(e).encode() + b'\n\n' for e in events)
+                    provider.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nX-Mbot-Broker-Protocol: 1\r\n\r\n' + data)
                     if finish:
                         provider.sendall(b'data: {"type":"message_stop"}\n\ndata: [DONE]\n\n')
                         provider.shutdown(socket.SHUT_WR)
 
+                def response(text, finish=True):
+                    raw(providers.pop(0), [dict(type='content_block_delta', delta=dict(type='text_delta', text=text))], finish)
+
+                def action(name, args, text=None):
+                    events = []
+                    if text is not None:
+                        events += [
+                            dict(type='content_block_start', content_block=dict(type='text', text='')),
+                            dict(type='content_block_delta', delta=dict(type='text_delta', text=text)),
+                            dict(type='content_block_stop'),
+                        ]
+                    events += [
+                        dict(type='content_block_start', content_block=dict(type='tool_use', id='tool_1', name=name, input={})),
+                        dict(type='content_block_delta', delta=dict(type='input_json_delta', partial_json=json.dumps(args))),
+                        dict(type='content_block_stop'),
+                    ]
+                    raw(providers.pop(0), events)
+
                 def wait_for(status):
-                    for _ in range(15):
+                    for _ in range(20):
                         time.sleep(.05)
-                        state = request('bunny/state')
-                        if not state['active']:
+                        current = request('bunny/state')
+                        if not current['active']:
                             break
-                    assert state.get('terminal') == status, state.get('terminal')
-                    return state
+                    assert current.get('terminal') == status, current.get('terminal')
+                    return current
 
                 response('OK')
                 assert request('bunny/test', dict(providerId='native', modelId='assistant'))['ok']
-                def action(name, args):
-                    provider = providers.pop(0)
-                    event = dict(type='content_block_start', content_block=dict(type='tool_use', name=name, input=args))
-                    provider.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nX-Mbot-Broker-Protocol: 1\r\n\r\ndata: ' +
-                                     json.dumps(event).encode()+b'\n\ndata: [DONE]\n\n')
-                    provider.shutdown(socket.SHUT_WR)
                 action('background_task', dict(prompt='Do this'))
                 response('Hello')
                 request('bunny/send', dict(text='Hi'))
@@ -140,14 +161,75 @@ with tempfile.TemporaryDirectory() as work:
                 action('ask_user', dict(steps=[dict(question='Which?',options=[dict(label='One')])]))
                 request('bunny/send', dict(text='Ask'))
                 row = wait_for('completed')['messages'][-1]
-                assert row['ask']['steps'][0]['question'] == 'Which?'
+                assert row['ask']['steps'][0]['question'] == 'Which?' and row['ask']['status'] == 'pending'
                 request('bunny/skip', dict(askId=row['id']))
+                skipped = request('bunny/state')['messages'][-1]
+                assert skipped['ask']['status'] == 'skipped' and isinstance(skipped['ask']['skippedAt'], int)
+                response('Answered')
+                request('bunny/send', dict(text='One', askId=row['id']))
+                state = wait_for('completed')
+                answered = [m for m in state['messages'] if m.get('ask')][0]
+                assert answered['ask']['status'] == 'answered' and answered['ask']['answer'] == 'One'
+                action('deliver_file', dict(name='joke.txt', content='冷笑话内容', folder='工作'), text='写好了')
+                response('文件已保存')
+                request('bunny/send', dict(text='Deliver joke'))
+                state = wait_for('completed')
+                delivery = state['messages'][-2:]
+                assert [m['text'] for m in delivery] == ['写好了', '文件已保存']
+                assert delivery[0]['role'] == 'assistant' and delivery[1]['role'] == 'assistant'
+                assert delivery[0]['id'] != delivery[1]['id']
+                listed = request('bunny/files', dict(op='list', query='冷笑话'))
+                assert len(listed['files']) == 1 and listed['files'][0]['folder'] == '工作'
+                file_id = listed['files'][0]['id']
+                assert request('bunny/files', dict(op='read', id=file_id))['text'] == '冷笑话内容'
+                assert delivery[1]['files'][0]['id'] == file_id
+                action('rename_deliverable', dict(id=file_id, newName='joke2.txt'))
+                action('move_deliverable', dict(id=file_id, folder='归档/笑话'))
+                response('整理完成')
+                request('bunny/send', dict(text='Organize'))
+                state = wait_for('completed')
+                renamed = [m for m in state['messages'] if m.get('files')][-1]['files'][0]
+                assert renamed['name'] == 'joke2.txt' and renamed['folder'] == '归档/笑话'
+                response('Got file')
+                request('bunny/send', dict(text='See file', file=dict(name='a.txt', base64=inline_b64)))
+                state = wait_for('completed')
+                assert state['messages'][-1]['text'] == 'Got file'
+                assert state['messages'][-2]['file'] == 'a.txt'
+                files = request('bunny/files', dict(op='list'))
+                assert any(f['path'] == '归档' for f in files['folders'])
+                assert any(f['path'] == '归档/笑话' for f in files['folders'])
+                changed = request('bunny/files', dict(op='renameFile', id=file_id, name='joke3.txt'))['file']
+                assert changed['name'] == 'joke3.txt'
+                moved = request('bunny/files', dict(op='moveFile', id=file_id, folder=''))['file']
+                assert moved['folder'] == ''
+                assert request('bunny/files', dict(op='mkdir', parent='', name='资料'))['folder']['path'] == '资料'
+                assert request('bunny/files', dict(op='mkdir', parent='资料', name='子'))['folder']['path'] == '资料/子'
+                request('bunny/files', dict(op='moveFile', id=file_id, folder='资料/子'))
+                assert request('bunny/files', dict(op='renameFolder', path='资料/子', name='笑话'))['folder']['path'] == '资料/笑话'
+                assert request('bunny/files', dict(op='mkdir', parent='', name='其它'))['folder']['path'] == '其它'
+                assert request('bunny/files', dict(op='moveFolder', path='资料/笑话', parent='其它'))['folder']['path'] == '其它/笑话'
+                final = request('bunny/files', dict(op='read', id=file_id))
+                assert final['folder'] == '其它/笑话' and final['name'] == 'joke3.txt' and final['text'] == '冷笑话内容'
+                assert request('bunny/files', dict(op='mkdir', parent='其它/笑话', name='joke3.txt'), expect=409) == dict(error='preview_unavailable')
                 state = request('bunny/state')
             if step:
-                assert state['messages'][-1]['ask']['status'] == 'skipped'
+                assert state['permission'] == 'auto'
                 assert state['messages'][0]['read'] and state['messages'][3]['quote']['text'] == 'Hello'
                 assert state['assistant']['modelId'] == 'assistant' and state['task']['modelId'] == 'worker'
-                assert [m['text'] for m in state['messages']] == ['Hi','Hello','Cancel','Continue','Next','Ask','Which?']
+                texts = [m['text'] for m in state['messages']]
+                assert texts == ['Hi','Hello','Cancel','Continue','Next','Ask','Which?','One','Answered',
+                                 'Deliver joke','写好了','文件已保存','Organize','整理完成','See file','Got file'], texts
+                assert [m['role'] for m in state['messages']] == ['user','assistant','user','user','assistant','user',
+                    'assistant','user','assistant','user','assistant','assistant','user','assistant','user','assistant']
+                ask = [m for m in state['messages'] if m.get('ask')][0]
+                assert ask['ask']['status'] == 'answered' and ask['ask']['answer'] == 'One'
+                assert isinstance(ask['ask']['answeredAt'], int) and isinstance(ask['ask']['skippedAt'], int)
+                delivered = [m for m in state['messages'] if m.get('files')][0]['files'][0]
+                assert delivered['name'] == 'joke3.txt' and delivered['folder'] == '其它/笑话'
+                by_user = {m['text']: m for m in state['messages'] if m['role'] == 'user'}
+                assert by_user['Cancel']['turn'] == 'aborted'
+                assert by_user['Hi']['turn'] == 'completed'
+                assert by_user['See file']['file'] == 'a.txt'
             child.stdin.write(b'q')
             child.stdin.flush()
             assert child.wait(timeout=5) == 0
@@ -157,4 +239,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Android bootstrap on Linux, empty catalog, probe, delegation, read, quote, Ask, stop, next, restart')
+print('PASS: Android bootstrap on Linux, empty catalog, probe, delegation, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

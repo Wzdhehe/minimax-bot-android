@@ -2,6 +2,7 @@
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
 import { coordinate, quoteOf, fileOf } from './bunny-actions.mjs';
+import { createDeliverableStore } from './bunny-files.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
@@ -37,6 +38,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     main.rawDb.pragma('user_version = 1');
   })();
   else if (version !== 1) throw Error('preview_schema_unknown');
+  const files = createDeliverableStore({ db: main.rawDb });
   const review = { async assertWritable(value) {
     if (typeof value !== 'string' || value.length > 10000 || value.includes('\0')) throw Error('invalid_space');
   } };
@@ -51,18 +53,42 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   main.rawDb.exec('CREATE TABLE IF NOT EXISTS preview_messages (id TEXT PRIMARY KEY, meta TEXT NOT NULL)');
   const read = main.rawDb.prepare('SELECT meta FROM preview_messages WHERE id=?');
   const write = main.rawDb.prepare('INSERT OR REPLACE INTO preview_messages VALUES (?,?)');
-  const meta = id => JSON.parse(read.get(id)?.meta ?? '{}');
+  const ASK_TIMEOUT_MS = 60_000;
+  const PERMISSIONS = ['default', 'auto', 'bypassPermissions'];
+  const meta = id => {
+    const value = JSON.parse(read.get(id)?.meta ?? '{}');
+    const ask = value.ask;
+    if (ask && ask.status === 'pending' && typeof ask.createdAt === 'number' &&
+        Date.now() >= ask.createdAt + ASK_TIMEOUT_MS) {
+      value.ask = { ...ask, status: 'skipped', skippedAt: ask.createdAt + ASK_TIMEOUT_MS };
+      write.run(id, JSON.stringify(value));
+    }
+    return value;
+  };
   const save = (id, value) => write.run(id, JSON.stringify(value));
+  const patch = (id, fields) => {
+    const value = { ...meta(id) };
+    for (const [key, item] of Object.entries(fields)) {
+      if (item === undefined) delete value[key]; else value[key] = item;
+    }
+    save(id, value);
+    return value;
+  };
   const executor = createBunnyTextExecutor({ binding: models, acceptance, messages, enabled,
     async coordinate(ctx) {
       const run = current;
       run.userId = ctx.userId;
-      const record = () => save(ctx.userId, {read:run.read, quote:run.quote, file:run.file?.name});
+      const record = () => patch(ctx.userId, {read:run.read, quote:run.quote, file:run.file?.name});
       record();
-      return coordinate(run, ctx, () => { run.read = true; record(); });
+      return coordinate(run, { ...ctx, files: { store: files } }, () => { run.read = true; record(); });
     },
-    onReply(id) {
-      if (current.ask) save(id, { ask:current.ask });
+    onReply(ids) {
+      const id = Array.isArray(ids) ? ids.at(-1) : ids;
+      if (!id || !current) return;
+      const fields = {};
+      if (current.ask) fields.ask = current.ask;
+      if (current.fileIds?.length) fields.files = [...new Set(current.fileIds)];
+      if (Object.keys(fields).length) patch(id, fields);
     },
     wake: id => dispatcher.dispatch(id),
   });
@@ -99,17 +125,35 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     } catch { return null; }
   }
   let terminal;
+  const hydrate = m => {
+    const value = { ...m, ...meta(m.id) };
+    if (value.files) {
+      const resolved = files.filesMeta(value.files);
+      if (resolved.length) value.files = resolved; else delete value.files;
+    }
+    return value;
+  };
   async function history(before) {
     const {messages, nextCursor} = await session.history({ limit:30, before });
-    return {messages:messages.map(m => ({...m, ...meta(m.id)})), nextCursor};
+    return {messages: messages.map(hydrate), nextCursor};
   }
   const active = () => current ? {id:current.id,read:current.read} : null;
+  const permission = () => {
+    const saved = api.readBunnySetting(store.db, 'preview.permission')?.value;
+    return PERMISSIONS.includes(saved) ? saved : 'default';
+  };
   async function state() {
     return { preview:true, models:available, assistant:await selection('assistant'), task:await selection('task'),
-      ...await history(), active:active(), terminal };
+      permission: permission(), ...await history(), active:active(), terminal };
   }
   async function mutate(path, body) {
     if (path === '/history') return history(body.before);
+    if (path === '/files') return files.handle(body);
+    if (path === '/permission') {
+      if (!PERMISSIONS.includes(body?.mode)) throw Error();
+      api.writeBunnySetting(store.db, 'preview.permission', { value: body.mode });
+      return { mode: body.mode };
+    }
     if (path === '/stop') {
       const turn = current;
       if (!turn?.receipt || body.id !== turn.id) throw Error();
@@ -133,15 +177,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         else throw Error();
         return {};
       }
-      const ask = body.askId && meta(body.askId).ask;
-      if (body.askId && (!ask || ask.status === 'answered')) throw Error();
+      const ask = body.askId ? meta(body.askId).ask : undefined;
+      if (body.askId && !ask) throw Error();
       if (path === '/skip') {
-        if (!ask) throw Error();
-        save(body.askId, {ask:{...ask,status:'skipped'}});
+        if (!ask || ask.status === 'answered') throw Error();
+        if (ask.status !== 'skipped') patch(body.askId, {ask:{...ask,status:'skipped',skippedAt:ask.skippedAt ?? Date.now()}});
         return {};
       }
       if (path !== '/send' || body.role || body.spaceId || typeof body.text !== 'string' ||
           !body.text.trim() || body.text.length > 16000) throw Error();
+      if (ask && ask.status === 'answered') throw Error();
       const model = await selection('assistant');
       if (!model) throw Error();
       const run = { id:randomUUID(), read:false, model, worker:await selection('task'),
@@ -150,10 +195,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       terminal = undefined;
       const finish = status => {
         if (current === run) { terminal = status; current = undefined; }
+        if (run.userId) patch(run.userId, { turn: status });
       };
       try {
         run.receipt = await session.submitText(null, body.text.trim(), run.id);
-        if (ask) save(body.askId, {ask:{...ask,status:'answered'}});
+        if (ask) patch(body.askId, {ask:{...ask,status:'answered',answeredAt:Date.now(),answer:body.text.trim()}});
         run.receipt.completion.then(result => finish(result.status), () => finish('unknown'));
       } catch { finish('unknown'); throw Error(); }
       return { id: run.id };
@@ -175,12 +221,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (req.method === 'GET' && req.url === '/bunny/progress') {
         return reply(200, { active: active() });
       }
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;
       for await (const chunk of req) {
-        if ((size += chunk.length) > 800000) throw Error();
+        if ((size += chunk.length) > 20_000_000) throw Error();
         bytes.push(chunk);
       }
       reply(200, await mutate(req.url.slice(6), JSON.parse(Buffer.concat(bytes).toString('utf8'))));

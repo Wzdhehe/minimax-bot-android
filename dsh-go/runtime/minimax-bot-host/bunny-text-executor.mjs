@@ -47,16 +47,30 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
       const previous = await messages.list(sessionId, { limit: 40 });
       check();
       const history = [];
-      // Only completed pairs owned by this adapter and this Space may become
-      // context. Do not replay rejected, interrupted, tool or system records.
-      for (let i = 1; i < previous.messages.length; i++) {
-        const user = previous.messages[i - 1], answer = previous.messages[i];
-        if (user.role === 'user' && answer.role === 'assistant' && !user.kind && !answer.kind &&
-            typeof user.bunnyTurn === 'string' && user.bunnyTurn === answer.bunnyTurn &&
-            user.bunnySpace === (space?.id ?? null) && answer.bunnySpace === user.bunnySpace &&
-            typeof user.msg_content === 'string' && typeof answer.msg_content === 'string') {
-          history.push({ role: 'user', content: user.msg_content }, { role: 'assistant', content: answer.msg_content });
+      // Only completed exchanges owned by this adapter and this Space may
+      // become context. A turn may save several assistant bubbles; collect
+      // every one that belongs to the same user turn before moving on. Do not
+      // replay rejected, interrupted, tool or system records.
+      for (let i = 0; i < previous.messages.length;) {
+        const user = previous.messages[i];
+        const owned = user?.role === 'user' && !user.kind &&
+          typeof user.bunnyTurn === 'string' && user.bunnySpace === (space?.id ?? null) &&
+          typeof user.msg_content === 'string';
+        if (!owned) { i++; continue; }
+        const answers = [];
+        let j = i + 1;
+        while (j < previous.messages.length) {
+          const answer = previous.messages[j];
+          if (answer.role !== 'assistant' || answer.kind || answer.bunnyTurn !== user.bunnyTurn ||
+              answer.bunnySpace !== user.bunnySpace || typeof answer.msg_content !== 'string') break;
+          answers.push(answer.msg_content);
+          j++;
         }
+        if (answers.length) {
+          history.push({ role: 'user', content: user.msg_content },
+            { role: 'assistant', content: answers.join('\n') });
+          i = j;
+        } else i++;
       }
       const identity = { bunnyTurn: turnId, bunnySpace: space?.id ?? null };
       const committed = await messages.commitUserMessage({ sessionId, turnId, source: 'api',
@@ -66,23 +80,36 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
       const input = [...history, { role: 'user', content: entry.text }];
       if (space) input.unshift({ role: 'system', content: 'Bunny Space context: ' +
         JSON.stringify({ name: space.name, goal: space.goal }) });
-      let text = '';
-      if (coordinate) text = await coordinate({ client, input, signal, check, userId: delivery.userMessageId });
-      else await client.stream({ providerId: model.providerId, modelId: model.modelId, messages: input, signal,
-        async onEvent(event) {
-          check();
-          const value = delta(model.apiFormat, event);
-          if (value === undefined || value === null || value === '') return;
-          if (typeof value !== 'string' || text.length + value.length > 262144) throw Error('bunny_delta_invalid');
-          text += value;
-          await onDelta?.({ sessionId, turnId, text: value });
-        },
-      });
+      let segments = [];
+      if (coordinate) {
+        const value = await coordinate({ client, input, signal, check, userId: delivery.userMessageId });
+        segments = Array.isArray(value) ? value : [value];
+      } else {
+        let text = '';
+        await client.stream({ providerId: model.providerId, modelId: model.modelId, messages: input, signal,
+          async onEvent(event) {
+            check();
+            const value = delta(model.apiFormat, event);
+            if (value === undefined || value === null || value === '') return;
+            if (typeof value !== 'string' || text.length + value.length > 262144) throw Error('bunny_delta_invalid');
+            text += value;
+            await onDelta?.({ sessionId, turnId, text: value });
+          },
+        });
+        segments = [text];
+      }
       check();
-      if (!text.trim()) throw Error('bunny_empty_reply');
-      await messages.upsert({ sessionId, turnId, message: { ...identity, msg_id: 'assistant-' + turnId,
-        role: 'assistant', msg_content: text } }, { signal });
-      onReply?.('assistant-' + turnId);
+      const visible = segments.map(part => typeof part === 'string' ? part.trim() : '').filter(Boolean);
+      const total = visible.reduce((sum, part) => sum + part.length, 0);
+      if (!visible.length || total > 262144) throw Error('bunny_empty_reply');
+      const ids = [];
+      for (let index = 0; index < visible.length; index++) {
+        const msgId = 'assistant-' + turnId + '-' + index;
+        await messages.upsert({ sessionId, turnId, message: { ...identity, msg_id: msgId,
+          role: 'assistant', msg_content: visible[index] } }, { signal });
+        ids.push(msgId);
+      }
+      onReply?.(ids);
       status = 'completed';
     } catch { status = signal.aborted ? 'aborted' : 'failed'; }
     const result = await acceptance.settle({ sessionId, turnId, leaseId, outcome: status });
