@@ -40,6 +40,49 @@ void main() {
     expect(find.byKey(const Key('bunny.attachment')), findsNothing);
   });
 
+  testWidgets('arbitrary local file uploads to guest asset store without cloud base64', (tester) async {
+    final client = FakeBunnyClient();
+    final picker = FakePicker()
+      ..file = BunnyAttachment(
+        name: 'archive.zip',
+        mime: 'application/zip',
+        kind: BunnyAttachmentKind.file,
+        size: 3,
+        bytes: Uint8List.fromList([1, 2, 3]),
+        localOnly: true,
+      );
+    final settings = await memorySettings();
+    await tester.pumpWidget(
+      bunnyApp(BunnyHome(client: client, picker: picker, settings: settings)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('任意文件'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.attach.file')));
+    await tester.pumpAndSettle();
+    expect(picker.fileCalls, 1);
+    expect(find.byKey(const Key('bunny.attachment')), findsOneWidget);
+    expect(find.textContaining('archive.zip'), findsOneWidget);
+    expect(find.textContaining('仅本地'), findsOneWidget);
+    expect(client.calls.where((c) => c.$1 == 'attachment').map((c) => c.$2?['op']).toList(),
+        ['begin', 'chunk', 'finish']);
+    expect(client.sentBodies, isEmpty);
+    await tester.enterText(find.byKey(const Key('bunny.draft')), '看看这个压缩包');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.send')));
+    await tester.pump();
+    final file = client.sentBodies.single['file'] as Map<String, dynamic>;
+    expect(file, {
+      'name': 'archive.zip',
+      'mime': 'application/zip',
+      'local': true,
+      'size': 3,
+      'attachmentId': 'att-1',
+    });
+    expect(file.containsKey('base64'), isFalse);
+  });
+
   testWidgets('video attachment uploads through native Files API and sends mm_file ref', (tester) async {
     final client = FakeBunnyClient();
     final picker = FakePicker()

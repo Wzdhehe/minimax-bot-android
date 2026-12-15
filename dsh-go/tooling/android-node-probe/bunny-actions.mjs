@@ -3,6 +3,7 @@
 // user a question, delegate a self-contained task to the work model, and
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
+import { listZipEntries, readZipEntry } from './bunny-attachments.mjs';
 
 const string = { type: 'string' };
 const object = (properties, required) => ({ type: 'object', properties, required });
@@ -25,6 +26,10 @@ const renameFolder = { name: 'rename_folder', description: 'Rename a deliverable
   parameters: object({ folder: string, newName: string }, ['folder', 'newName']) };
 const moveFolder = { name: 'move_folder', description: 'Move a deliverables folder under a parent path (empty string is the root).',
   parameters: object({ folder: string, parent: string }, ['folder', 'parent']) };
+const listAttachments = { name: 'list_attachments', description: 'List the local files the user attached to this turn. Local attachments are not uploaded to the cloud model.',
+  parameters: object({}, []) };
+const readAttachment = { name: 'read_attachment', description: 'Read a text attachment by id, or list a zip archive. Pass entry to read one text entry inside a zip. Local files stay on the device except the returned text.',
+  parameters: object({ id: string, entry: { type: 'string' } }, ['id']) };
 
 const MAX_REQUEST_BYTES = 16_000_000;
 const MAX_SEGMENT_TEXT = 262144;
@@ -49,9 +54,36 @@ export function quoteOf(value) {
   return { role: value.role, text: clean(value.text, 16000) };
 }
 
+const MAX_THUMB = 160 * 1024;
+
+function thumbOf(file, kind) {
+  if (kind !== 'image' || file.thumb === undefined) return undefined;
+  if (typeof file.thumb !== 'string' || !file.thumb.length || file.thumb.length > Math.ceil(MAX_THUMB / 3) * 4 + 4) {
+    throw Error('invalid_thumbnail');
+  }
+  const bytes = Buffer.from(file.thumb, 'base64');
+  if (!bytes.length || bytes.length > MAX_THUMB || bytes.toString('base64') !== file.thumb) {
+    throw Error('invalid_thumbnail');
+  }
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  if (!png && !jpeg) throw Error('invalid_thumbnail');
+  return file.thumb;
+}
+
 export function fileOf(file, model) {
   if (!file) return;
   const name = clean(file.name, 255);
+  if (/[\/\\]/.test(name)) throw Error('invalid_file');
+  // Local-only attachments (for example zip archives) never leave the phone.
+  if (file.local === true) {
+    if (typeof file.mime !== 'string' || !file.mime.length || file.mime.length > 100) throw Error('invalid_file');
+    if (file.size !== undefined && (!Number.isSafeInteger(file.size) || file.size < 0)) throw Error('invalid_file');
+    const assetId = typeof file.assetId === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(file.assetId) ? file.assetId : undefined;
+    const path = typeof file.path === 'string' && file.path.length <= 512 && !/[\u0000-\u001f]/.test(file.path) ? file.path : undefined;
+    return { name, local: true, mime: file.mime, size: Number.isSafeInteger(file.size) ? file.size : 0,
+      ...(assetId ? { assetId } : {}), ...(path ? { path } : {}) };
+  }
   const ext = name.split('.').pop().toLowerCase();
   const mime = FILE_EXT.get(ext);
   if (!mime) throw Error('invalid_file');
@@ -62,15 +94,16 @@ export function fileOf(file, model) {
     if (!bytes.length || bytes.toString('base64') !== data) throw Error('invalid_file');
     let text;
     try { text = new TextDecoder('utf8', { fatal: true }).decode(bytes); } catch { throw Error('invalid_file'); }
-    return { name, text: clean(text, 32000) };
+    return { name, text: clean(text, 32000), size: bytes.length };
   }
   if (kind === 'pdf' && model.apiFormat === 'openai-completions') throw Error('unsupported_file');
   if (model.inputs && !model.inputs.includes(kind)) throw Error('unsupported_file');
+  const thumb = thumbOf(file, kind);
   if (typeof file.ref === 'string') {
     if (!/^mm_file:\/\/[A-Za-z0-9._-]{1,128}$/.test(file.ref) || kind === 'pdf' || model.apiFormat !== 'anthropic-messages') {
       throw Error('unsupported_file');
     }
-    return { name, ref: file.ref, mime, kind };
+    return { name, ref: file.ref, mime, kind, ...(thumb && { thumb }) };
   }
   const data = file.base64;
   if (typeof data !== 'string' || !data.length) throw Error('invalid_file');
@@ -79,7 +112,7 @@ export function fileOf(file, model) {
   if (data.length > Math.ceil(limit / 3) * 4 + 4) throw Error('file_too_large');
   const bytes = Buffer.from(data, 'base64');
   if (!bytes.length || bytes.length > limit || bytes.toString('base64') !== data) throw Error('invalid_file');
-  return { name, data, mime, kind };
+  return { name, data, mime, kind, size: bytes.length, ...(thumb && { thumb }) };
 }
 
 function card(args) {
@@ -111,6 +144,16 @@ export function payload(model, input, tools, file, agent = 'assistant') {
     working[lastUserIndex].content += '\nFile: ' + JSON.stringify({ name: fileInfo.name, text: fileInfo.text });
     fileInfo = null;
   }
+  if (fileInfo?.local && lastUserIndex >= 0) {
+    // Official demotion reference: the file stays local; only its path is shared.
+    const esc = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const localPath = fileInfo.path || `/attachments/${fileInfo.assetId || 'local'}/${fileInfo.name}`;
+    working[lastUserIndex].content += '\n<attachment name="' + esc(fileInfo.name) +
+      '" mime="' + esc(fileInfo.mime) + '" reason="unsupported_mime">\n' +
+      'Media attachment was not sent inline. Local path: ' + esc(localPath) +
+      '\n</attachment>';
+    fileInfo = null;
+  }
   const anthropic = apiFormat === 'anthropic-messages', responses = apiFormat === 'openai-responses';
   const base = { model: modelId, stream: true };
   if (anthropic) {
@@ -128,7 +171,7 @@ export function payload(model, input, tools, file, agent = 'assistant') {
       }
       return { role: m.role, content: m.content };
     });
-    return { ...base, messages, system, max_tokens: model.maxTokens ?? 4096,
+    return { ...base, messages, system, max_tokens: model.maxTokens ?? 128000,
       ...(effort === 'none' ? { thinking: { type: 'disabled' } } : effort && { output_config: { effort } }),
       ...(tools.length && { tools: tools.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters })) }) };
   }
@@ -207,7 +250,44 @@ function fitRequest(model, messages, tools, file, agent) {
   return request;
 }
 
+function executeAttachment(name, params, attachments) {
+  const items = attachments?.items ?? [];
+  if (name === 'list_attachments') {
+    return JSON.stringify({ ok: true, total: items.length,
+      attachments: items.slice(0, 40).map(item => ({ id: item.id, name: item.name, mime: item.mime, size: item.size, path: item.path })) });
+  }
+  if (name !== 'read_attachment') throw Error('unexpected_action');
+  if (!attachments?.store) return JSON.stringify({ ok: false, error: 'attachments_unavailable' });
+  const id = typeof params.id === 'string' ? params.id : '';
+  if (!items.some(item => item.id === id)) return JSON.stringify({ ok: false, error: 'attachment_not_found' });
+  try {
+    const row = attachments.store.read(id);
+    const ext = row.name.split('.').pop()?.toLowerCase() ?? '';
+    const isZip = ext === 'zip' || row.mime === 'application/zip';
+    if (isZip) {
+      if (typeof params.entry === 'string' && params.entry.trim()) {
+        const data = readZipEntry(row.data, params.entry.trim());
+        let text;
+        try { text = new TextDecoder('utf8', { fatal: true }).decode(data); }
+        catch { return JSON.stringify({ ok: false, error: 'binary_entry' }); }
+        return JSON.stringify({ ok: true, id, name: row.name, entry: params.entry.trim(),
+          size: data.length, text: text.slice(0, 32000), truncated: text.length > 32000 });
+      }
+      const entries = listZipEntries(row.data).slice(0, 120);
+      return JSON.stringify({ ok: true, id, name: row.name, path: row.path, zip: true, entries });
+    }
+    let text;
+    try { text = new TextDecoder('utf8', { fatal: true }).decode(row.data); }
+    catch { return JSON.stringify({ ok: false, error: 'binary_attachment', id, name: row.name, mime: row.mime, size: row.size, path: row.path }); }
+    return JSON.stringify({ ok: true, id, name: row.name, mime: row.mime, size: row.size, path: row.path,
+      text: text.slice(0, 32000), truncated: text.length > 32000 });
+  } catch (error) {
+    return JSON.stringify({ ok: false, error: String(error?.message || 'invalid_attachment') });
+  }
+}
+
 function executeDeliverable(name, params, files, createdIds) {
+  if (name === 'list_attachments' || name === 'read_attachment') return executeAttachment(name, params, files?.attachments);
   if (name === 'list_deliverables') {
     if (!files?.store) return JSON.stringify({ ok: false, error: 'deliverables_unavailable' });
     try {
@@ -362,7 +442,12 @@ export async function coordinate(run, { client, input, signal, check, files }, m
       }
       if (action.name === 'background_task') {
         if (!run.worker || depth > 0) throw Error('unexpected_action');
-        const prompt = clean(action.params.prompt, 32000);
+        let prompt = clean(action.params.prompt, 32000);
+        const attached = files?.attachments?.items ?? [];
+        if (attached.length) {
+          prompt += '\n' + attached.map(item =>
+            `Local attachment: ${JSON.stringify({ id: item.id, name: item.name, mime: item.mime, size: item.size, path: item.path })}`).join('\n');
+        }
         await work(run.worker, [{ role: 'user', content: prompt }], workerTools, null, 'worker', depth + 1);
         return;
       }
@@ -373,7 +458,8 @@ export async function coordinate(run, { client, input, signal, check, files }, m
     throw Error('tool_loop_limit');
   }
 
-  const workerTools = [deliver, listDeliverables, renameDeliverable, moveDeliverable, renameFolder, moveFolder];
+  const attachmentTools = files?.attachments?.items?.length ? [listAttachments, readAttachment] : [];
+  const workerTools = [deliver, listDeliverables, renameDeliverable, moveDeliverable, renameFolder, moveFolder, ...attachmentTools];
   // A plain greeting or acknowledgement never needs file tools. Omitting them
   // prevents a model from replaying an earlier deliver_file turn on "hello".
   const allowDeliverables = !isGreetingOnly(latestUserText);

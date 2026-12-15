@@ -3,25 +3,71 @@ import 'package:flutter/material.dart';
 import '../providers/provider_contract.dart';
 import 'provider_strings.dart';
 
-const _effortOrder = ['none', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+/// Official MiniMax Code catalog defaults (`minimax-model-catalog.ts`).
+/// The editor prefills them when a model leaves the limit unset, while an
+/// explicitly cleared field still saves null (meaning "use mcode defaults").
+const mbotDefaultContextLimit = 512000;
+const mbotDefaultOutputLimit = 128000;
 
-/// Canonical weak-to-strong order; unknown custom levels keep insertion order.
-List<String> _sortEfforts(Iterable<String> values) {
+int mbotDefaultContextFor(String modelId) =>
+    modelId.trim().toLowerCase() == 'minimax-m4'
+        ? 400000
+        : mbotDefaultContextLimit;
+
+/// Deduplicates effort levels preserving first-seen casing.
+List<String> uniqueEfforts(Iterable<String> values) {
   final unique = <String>[];
   for (final raw in values) {
     final value = raw.trim();
     if (value.isNotEmpty && !unique.contains(value)) unique.add(value);
   }
-  final indexed = unique.asMap().entries.toList()
-    ..sort((a, b) {
-      final ai = _effortOrder.indexOf(a.value);
-      final bi = _effortOrder.indexOf(b.value);
-      if (ai != -1 && bi != -1) return ai.compareTo(bi);
-      if (ai != -1) return -1;
-      if (bi != -1) return 1;
-      return a.key.compareTo(b.key);
-    });
-  return [for (final entry in indexed) entry.value];
+  return unique;
+}
+
+/// Mirrors the official `packages/shared/src/thinking-effort.ts` ranks.
+const _effortRanks = <String, int>{
+  'off': 1,
+  'none': 1,
+  'on': 2,
+  'minimal': 3,
+  'min': 3,
+  'low': 4,
+  'light': 4,
+  'medium': 5,
+  'med': 5,
+  'normal': 5,
+  'standard': 5,
+  'high': 6,
+  'xhigh': 7,
+  'x-high': 7,
+  'max': 8,
+  'maximum': 8,
+  'ultra': 9,
+};
+
+/// Official `sortThinkingEffortOptions`: recognized keywords are sorted from
+/// weakest to strongest inside their existing slots; `default` and unknown
+/// vendor-specific names keep their original slot positions.
+List<String> sortThinkingEffortOptions(Iterable<String> values) {
+  final options = uniqueEfforts(values);
+  final slots = <int>[];
+  final known = <({int rank, int order, String option})>[];
+  for (var i = 0; i < options.length; i++) {
+    final rank = _effortRanks[options[i].toLowerCase()];
+    if (rank == null) continue;
+    slots.add(i);
+    known.add((rank: rank, order: i, option: options[i]));
+  }
+  if (known.length < 2) return options;
+  known.sort((a, b) {
+    final byRank = a.rank.compareTo(b.rank);
+    return byRank != 0 ? byRank : a.order.compareTo(b.order);
+  });
+  final sorted = [...options];
+  for (var i = 0; i < slots.length; i++) {
+    sorted[slots[i]] = known[i].option;
+  }
+  return sorted;
 }
 
 /// A single mcode model, edited independently of provider credentials.
@@ -36,14 +82,15 @@ class MbotModelEditorPage extends StatefulWidget {
 
 class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
   late final _id = TextEditingController(text: widget.model.modelId);
-  late final _context =
-      TextEditingController(text: widget.model.contextLimit?.toString() ?? '');
-  late final _output =
-      TextEditingController(text: widget.model.outputLimit?.toString() ?? '');
+  late final _context = TextEditingController(
+      text: (widget.model.contextLimit ??
+              mbotDefaultContextFor(widget.model.modelId))
+          .toString());
+  late final _output = TextEditingController(
+      text: (widget.model.outputLimit ?? mbotDefaultOutputLimit).toString());
   final _effort = TextEditingController();
-  late final _levels = _sortEfforts(widget.model.effortOptions).toSet();
+  late final List<String> _levels = uniqueEfforts(widget.model.effortOptions);
   late final _inputs = widget.model.inputModalities.toSet();
-  late bool _enabled = widget.model.enabled;
   bool _invalid = false;
 
   @override
@@ -61,17 +108,30 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
         .where((level) => level.isNotEmpty)
         .toList();
     if (levels.any((level) => level.length > 64) ||
-        {..._levels, ...levels}.length > 32) {
+        uniqueEfforts([..._levels, ...levels]).length > 32) {
       setState(() => _invalid = true);
       return;
     }
     setState(() {
-      final merged = _sortEfforts([..._levels, ...levels]);
-      _levels
-        ..clear()
-        ..addAll(merged);
+      for (final level in levels) {
+        if (!_levels.contains(level)) _levels.add(level);
+      }
+      _invalid = false;
     });
     _effort.clear();
+  }
+
+  void _moveEffort(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _levels.length) return;
+    setState(() {
+      final level = _levels.removeAt(index);
+      _levels.insert(target, level);
+    });
+  }
+
+  void _removeEffort(String level) {
+    setState(() => _levels.remove(level));
   }
 
   int? _limit(String value) =>
@@ -99,10 +159,10 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
         context,
         MbotModelSettings(
           modelId: id,
-          enabled: _enabled,
+          enabled: widget.model.enabled,
           contextLimit: _limit(_context.text),
           outputLimit: _limit(_output.text),
-          effortOptions: _sortEfforts(_levels),
+          effortOptions: sortThinkingEffortOptions(_levels),
           inputModalities: ['text', ..._inputs.where((mode) => mode != 'text')],
           reasoning: _levels.isEmpty ? widget.model.reasoning : true,
         ));
@@ -111,6 +171,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
   @override
   Widget build(BuildContext context) {
     String t(String key) => providerText(context, key);
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(t('editModel')), actions: [
         FilledButton.tonal(
@@ -133,8 +194,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                     Padding(
                         padding: const EdgeInsets.only(bottom: 20),
                         child: Text(t('invalidModel'),
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error))),
+                            style: TextStyle(color: colors.error))),
                   TextField(
                       key: const Key('mbot.model.id'),
                       controller: _id,
@@ -161,7 +221,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                   const Divider(height: 44),
                   Row(children: [
                     Icon(Icons.psychology_outlined,
-                        size: 21, color: Theme.of(context).colorScheme.primary),
+                        size: 21, color: colors.primary),
                     const SizedBox(width: 8),
                     Expanded(
                         child: Text(t('efforts'),
@@ -173,33 +233,64 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                   const SizedBox(height: 8),
                   Text(t('effortHint'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          height: 1.5,
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant)),
+                          height: 1.5, color: colors.onSurfaceVariant)),
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final level in _sortEfforts({
-                      ...[
-                        'none',
-                        'minimal',
-                        'low',
-                        'medium',
-                        'high',
-                        'xhigh',
-                        'max'
-                      ],
-                      ..._levels
-                    }))
-                      FilterChip(
-                          label: Text(level),
-                          selected: _levels.contains(level),
-                          onSelected: (value) => setState(() {
-                                if (value) {
-                                  _levels.add(level);
-                                } else {
-                                  _levels.remove(level);
-                                }
-                              })),
+                    for (var i = 0; i < _levels.length; i++)
+                      Container(
+                        key: ValueKey('mbot.model.effortChip.${_levels[i]}'),
+                        padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: colors.outlineVariant),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_levels[i],
+                                style: const TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w600)),
+                            const SizedBox(width: 2),
+                            IconButton(
+                                key: ValueKey(
+                                    'mbot.model.effort.up.${_levels[i]}'),
+                                tooltip: t('moveEarlier'),
+                                visualDensity: VisualDensity.compact,
+                                constraints:
+                                    const BoxConstraints.tightFor(width: 28, height: 28),
+                                padding: EdgeInsets.zero,
+                                iconSize: 16,
+                                icon: const Icon(Icons.arrow_back_rounded),
+                                onPressed:
+                                    i == 0 ? null : () => _moveEffort(i, -1)),
+                            IconButton(
+                                key: ValueKey(
+                                    'mbot.model.effort.down.${_levels[i]}'),
+                                tooltip: t('moveLater'),
+                                visualDensity: VisualDensity.compact,
+                                constraints:
+                                    const BoxConstraints.tightFor(width: 28, height: 28),
+                                padding: EdgeInsets.zero,
+                                iconSize: 16,
+                                icon: const Icon(Icons.arrow_forward_rounded),
+                                onPressed: i == _levels.length - 1
+                                    ? null
+                                    : () => _moveEffort(i, 1)),
+                            IconButton(
+                                key: ValueKey(
+                                    'mbot.model.effort.remove.${_levels[i]}'),
+                                tooltip: t('removeEffort'),
+                                visualDensity: VisualDensity.compact,
+                                constraints:
+                                    const BoxConstraints.tightFor(width: 28, height: 28),
+                                padding: EdgeInsets.zero,
+                                iconSize: 16,
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () => _removeEffort(_levels[i])),
+                          ],
+                        ),
+                      ),
                   ]),
                   const SizedBox(height: 16),
                   TextField(
@@ -209,13 +300,14 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                       decoration: InputDecoration(
                           labelText: t('effortInput'),
                           suffixIcon: IconButton(
+                              key: const Key('mbot.model.effort.add'),
                               tooltip: t('addModel'),
                               onPressed: () => _addEffort(_effort.text),
                               icon: const Icon(Icons.add)))),
                   const Divider(height: 44),
                   Row(children: [
                     Icon(Icons.attach_file_rounded,
-                        size: 21, color: Theme.of(context).colorScheme.primary),
+                        size: 21, color: colors.primary),
                     const SizedBox(width: 8),
                     Expanded(
                         child: Text(t('attachments'),
@@ -227,9 +319,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                   const SizedBox(height: 8),
                   Text(t('attachmentHint'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          height: 1.5,
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant)),
+                          height: 1.5, color: colors.onSurfaceVariant)),
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final mode in ['image', 'pdf', 'video', 'audio'])
@@ -254,13 +344,6 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                                 }
                               })),
                   ]),
-                  const SizedBox(height: 24),
-                  SwitchListTile.adaptive(
-                      key: const Key('mbot.model.enabled'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(t('modelEnabled')),
-                      value: _enabled,
-                      onChanged: (value) => setState(() => _enabled = value)),
                 ]),
           )),
     );

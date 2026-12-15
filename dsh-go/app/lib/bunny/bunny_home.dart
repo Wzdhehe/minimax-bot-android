@@ -3,19 +3,22 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mbot_settings/mbot_settings.dart';
 
 import '../bot/bot_providers.dart';
 import '../launch/launch_state.dart';
 import '../l10n/l10n.dart';
+import '../state/settings_state.dart';
 import '../ui/chat/voice/voice_bridge.dart';
+import '../ui_config/ui_config_state.dart';
 import 'bunny_art.dart';
 import 'bunny_ask_card.dart';
 import 'bunny_attachments.dart';
 import 'bunny_files.dart';
+import 'bunny_markdown.dart';
 import 'bunny_model_sheet.dart';
 import 'bunny_settings.dart';
 import 'bunny_theme.dart';
@@ -69,6 +72,66 @@ class BunnyClient {
     return jsonDecode(data) as BunnyData;
   }
 
+  /// Streams a local-only attachment into the guest attachment asset store in
+  /// bounded chunks. The file bytes stay on the device; only the asset id is sent.
+  Future<String> uploadAttachment(BunnyAttachment attachment) async {
+    final begin = await call('attachment', {
+      'op': 'begin',
+      'name': attachment.name,
+      'mime': attachment.mime,
+      'size': attachment.size,
+    });
+    final id = begin['id'];
+    if (id is! String || id.isEmpty) throw const FormatException();
+    const chunkSize = 384 * 1024;
+    final pending = <int>[];
+    var sequence = 0;
+    Future<void> flush() async {
+      if (pending.isEmpty) return;
+      final data = base64Encode(pending);
+      pending.clear();
+      await call('attachment', {
+        'op': 'chunk',
+        'id': id,
+        'index': sequence++,
+        'data': data,
+      });
+    }
+
+    Future<void> add(List<int> bytes) async {
+      var offset = 0;
+      while (offset < bytes.length) {
+        final take = (bytes.length - offset).clamp(0, chunkSize - pending.length);
+        pending.addAll(bytes.sublist(offset, offset + take));
+        offset += take;
+        if (pending.length >= chunkSize) await flush();
+      }
+    }
+
+    try {
+      final bytes = attachment.bytes;
+      if (bytes != null) {
+        await add(bytes);
+      } else {
+        final path = attachment.path;
+        if (path == null || path.isEmpty) {
+          throw const BunnyAttachmentException('file_invalid');
+        }
+        await for (final chunk in File(path).openRead()) {
+          await add(chunk);
+        }
+      }
+      await flush();
+      await call('attachment', {'op': 'finish', 'id': id});
+      return id;
+    } catch (_) {
+      try {
+        await call('attachment', {'op': 'cancel', 'id': id});
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
   void close() => _http.close(force: true);
 }
 
@@ -120,6 +183,7 @@ class _BunnyHomeState extends State<BunnyHome> {
   BunnyAttachment? attachment;
   String? _asrKey;
   bool _showMic = true;
+  ThemeMode _localThemeMode = ThemeMode.system;
   int generation = 0;
   int _localSeq = 0;
   Timer? pollTimer;
@@ -384,6 +448,14 @@ class _BunnyHomeState extends State<BunnyHome> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.pop(context, 'asr'),
               ),
+              ListTile(
+                key: const Key('bunny.models.theme'),
+                leading: _badge(Icons.brightness_6_outlined),
+                title: Text(label('主题', 'Theme')),
+                subtitle: Text(_themeModeLabel(_themeMode)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pop(context, 'theme'),
+              ),
               const Divider(indent: 20, endIndent: 20, height: 24),
               ListTile(
                 key: const Key('bunny.models.providers'),
@@ -401,7 +473,65 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (!mounted || choice == null) return;
     if (choice == 'providers') return _providers();
     if (choice == 'asr') return _openSettings();
+    if (choice == 'theme') return _pickTheme();
     await _pickModel(choice);
+  }
+
+  ThemeMode get _themeMode {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      return container.read(uiThemeModeProvider).value;
+    } catch (_) {
+      return _localThemeMode;
+    }
+  }
+
+  String _themeModeLabel(ThemeMode mode) => switch (mode) {
+    ThemeMode.light => label('浅色', 'Light'),
+    ThemeMode.dark => label('深色', 'Dark'),
+    ThemeMode.system => label('跟随系统', 'Follow system'),
+  };
+
+  Future<void> _pickTheme() async {
+    final current = _themeMode;
+    final choice = await showModalBottomSheet<ThemeMode>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _heading(label('主题', 'Theme')),
+            for (final (mode, icon) in const [
+              (ThemeMode.system, Icons.brightness_auto_outlined),
+              (ThemeMode.light, Icons.light_mode_outlined),
+              (ThemeMode.dark, Icons.dark_mode_outlined),
+            ])
+              ListTile(
+                key: Key('bunny.theme.${mode.name}'),
+                leading: Icon(icon),
+                title: Text(_themeModeLabel(mode)),
+                trailing: current == mode ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
+                onTap: () => Navigator.pop(context, mode),
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    await _setThemeMode(choice);
+  }
+
+  Future<void> _setThemeMode(ThemeMode mode) async {
+    if (mode == _themeMode) return;
+    setState(() => _localThemeMode = mode);
+    try {
+      await ProviderScope.containerOf(context, listen: false).read(settingsProvider.notifier).setThemeMode(mode);
+    } catch (_) {
+      // Widget tests may mount BunnyHome without a ProviderScope.
+    }
   }
 
   String get _asrSummary {
@@ -520,6 +650,7 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (text.trim().isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final localId = 'local-${++_localSeq}';
+    final currentAttachment = attachment;
     final optimistic = <String, dynamic>{
       'id': localId,
       'role': 'user',
@@ -527,6 +658,17 @@ class _BunnyHomeState extends State<BunnyHome> {
       '_pending': true,
       if (payload['quote'] is Map) 'quote': payload['quote'],
       if (payload['file'] is Map) 'file': payload['file']['name'],
+      if (payload['file'] is Map && currentAttachment?.thumbBase64 != null)
+        'fileThumb': currentAttachment!.thumbBase64,
+      if (payload['file'] is Map)
+        'fileKind': currentAttachment?.localOnly == true
+            ? 'local'
+            : switch (currentAttachment?.kind) {
+                BunnyAttachmentKind.image => 'image',
+                BunnyAttachmentKind.video => 'video',
+                _ => 'file',
+              },
+      if (payload['file'] is Map && currentAttachment != null) 'fileSize': currentAttachment.size,
       if (payload['askId'] != null) '_askId': payload['askId'],
     };
     final savedPayload = Map<String, dynamic>.from(payload);
@@ -627,7 +769,7 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (code == 'file_too_large') return label('文件过大', 'File is too large');
     if (code == 'invalid_image') return label('仅支持 JPG/PNG/GIF/WEBP 图片', 'Only JPG/PNG/GIF/WEBP images are supported');
     if (code == 'invalid_video') return label('仅支持 MP4/MOV/AVI/MKV 视频', 'Only MP4/MOV/AVI/MKV videos are supported');
-    if (code == 'invalid_file') return label('仅支持 PDF/TXT/MD 文件', 'Only PDF/TXT/MD files are supported');
+    if (code == 'invalid_file') return label('文件无效', 'Invalid file');
     if (code == 'unsupported_provider' || code == 'video_upload_failed' || code.startsWith('upload_')) {
       return label('视频上传失败', 'Video upload failed');
     }
@@ -662,7 +804,7 @@ class _BunnyHomeState extends State<BunnyHome> {
               key: const Key('bunny.attach.file'),
               leading: _badge(Icons.attach_file_rounded),
               title: Text(label('文件', 'File')),
-              subtitle: Text(label('PDF/TXT/MD，最大 10MB', 'PDF/TXT/MD, up to 10MB')),
+              subtitle: Text(label('任意文件；不能交给模型的仅保留在本地，不上传云端', 'Any file; model-unsupported files stay local and are not uploaded')),
               onTap: () => Navigator.pop(context, BunnyAttachmentKind.file),
             ),
             const SizedBox(height: 12),
@@ -688,6 +830,12 @@ class _BunnyHomeState extends State<BunnyHome> {
       if (picked == null) {
         if (mounted) setState(() => uploading = false);
         return;
+      }
+      if (picked.kind == BunnyAttachmentKind.image &&
+          !picked.localOnly &&
+          picked.thumb == null &&
+          picked.bytes != null) {
+        picked = picked.withThumb(await bunnyMakeThumbnail(picked.bytes!));
       }
       if (picked.kind == BunnyAttachmentKind.video && picked.bytes == null && picked.ref == null) {
         final model = data?['assistant'];
@@ -715,6 +863,10 @@ class _BunnyHomeState extends State<BunnyHome> {
           }
         }
         if (ref != null) picked = picked.withRef(ref);
+      }
+      if (picked.localOnly) {
+        final assetId = await client.uploadAttachment(picked);
+        picked = picked.withAssetId(assetId);
       }
       if (!mounted) return;
       setState(() {
@@ -792,7 +944,7 @@ class _BunnyHomeState extends State<BunnyHome> {
 
   Future<void> _openLibrary() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall, mirror: mirror)),
+      BunnySlideRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall, mirror: mirror)),
     );
     if (mounted) await _reloadMessages();
   }
@@ -960,8 +1112,7 @@ class _BunnyHomeState extends State<BunnyHome> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
-                        border: Border.all(color: colors.outlineVariant),
+                        color: colors.surfaceContainer,
                         borderRadius: const BorderRadius.only(
                           topLeft: Radius.circular(6),
                           topRight: Radius.circular(18),
@@ -969,10 +1120,10 @@ class _BunnyHomeState extends State<BunnyHome> {
                           bottomRight: Radius.circular(18),
                         ),
                       ),
-                      child: _LinkifiedText(
+                      child: BunnyMarkdown(
                         text: text,
                         files: files,
-                        onOpen: _openCardFile,
+                        onOpenFile: _openCardFile,
                         style: TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface),
                       ),
                     ),
@@ -1038,7 +1189,7 @@ class _BunnyHomeState extends State<BunnyHome> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
                   decoration: BoxDecoration(
-                    color: colors.primaryContainer,
+                    color: colors.primary,
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(18),
                       topRight: Radius.circular(18),
@@ -1055,7 +1206,7 @@ class _BunnyHomeState extends State<BunnyHome> {
                           margin: const EdgeInsets.only(bottom: 6),
                           padding: const EdgeInsets.only(left: 8),
                           decoration: BoxDecoration(
-                            border: Border(left: BorderSide(color: colors.primary, width: 2.5)),
+                            border: Border(left: BorderSide(color: colors.onPrimary.withValues(alpha: .7), width: 2.5)),
                           ),
                           child: Text(
                             '${quote['role'] == 'user' ? label('你', 'You') : 'Bunny'}: ${quote['text'] ?? ''}',
@@ -1063,33 +1214,15 @@ class _BunnyHomeState extends State<BunnyHome> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
-                              color: colors.onPrimaryContainer.withValues(alpha: .75),
+                              color: colors.onPrimary.withValues(alpha: .8),
                             ),
                           ),
                         ),
                       Text(
                         '${row['text'] ?? ''}',
-                        style: TextStyle(fontSize: 16, height: 1.5, color: colors.onPrimaryContainer),
+                        style: TextStyle(fontSize: 16, height: 1.5, color: colors.onPrimary),
                       ),
-                      if (row['file'] is String)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.attach_file_rounded, size: 14, color: colors.onPrimaryContainer.withValues(alpha: .8)),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  '${row['file']}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12, color: colors.onPrimaryContainer.withValues(alpha: .8)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      if (row['file'] is String) _userAttachment(row, colors),
                     ],
                   ),
                 ),
@@ -1132,6 +1265,81 @@ class _BunnyHomeState extends State<BunnyHome> {
             ),
           if (messageSelected) _actions(row),
         ],
+      ),
+    );
+  }
+
+  Widget _userAttachment(BunnyData row, ColorScheme colors) {
+    final id = '${row['id']}';
+    final name = '${row['file']}';
+    final local = row['fileKind'] == 'local';
+    final thumbRaw = row['fileThumb'];
+    Uint8List? thumb;
+    if (thumbRaw is String && thumbRaw.isNotEmpty) {
+      try {
+        thumb = base64Decode(thumbRaw);
+      } catch (_) {
+        thumb = null;
+      }
+    }
+    final textColor = colors.onPrimary.withValues(alpha: .92);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: colors.onPrimary.withValues(alpha: .16),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (thumb != null)
+              ClipRRect(
+                key: Key('bunny.user.thumb.$id'),
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(
+                  thumb,
+                  width: 48,
+                  height: 48,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) =>
+                      SizedBox(width: 48, height: 48, child: Icon(Icons.image_outlined, size: 19, color: textColor)),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                child: Icon(
+                  local ? Icons.insert_drive_file_outlined : Icons.attach_file_rounded,
+                  size: 16,
+                  color: textColor,
+                ),
+              ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: textColor),
+                  ),
+                  if (local)
+                    Text(
+                      label('仅本地 · 未上传云端', 'Local only · not uploaded'),
+                      style: TextStyle(fontSize: 10.5, color: textColor.withValues(alpha: .8)),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
       ),
     );
   }
@@ -1198,11 +1406,25 @@ class _BunnyHomeState extends State<BunnyHome> {
       decoration: BoxDecoration(color: colors.surfaceContainer, borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: [
-          Icon(icon, size: 17, color: colors.onSurfaceVariant),
+          if (item.thumb != null)
+            ClipRRect(
+              key: const Key('bunny.attachment.thumb'),
+              borderRadius: BorderRadius.circular(7),
+              child: Image.memory(
+                item.thumb!,
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => Icon(icon, size: 17, color: colors.onSurfaceVariant),
+              ),
+            )
+          else
+            Icon(icon, size: 17, color: colors.onSurfaceVariant),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              '${item.name} · ${bunnyFileSize(item.size)}',
+              '${item.name} · ${bunnyFileSize(item.size)}${item.localOnly ? ' · ${label('仅本地', 'Local only')}' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, color: colors.onSurface),
@@ -1221,7 +1443,8 @@ class _BunnyHomeState extends State<BunnyHome> {
   }
 
   Widget _composer(BuildContext context, bool compact) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final disabled = MediaQuery.disableAnimationsOf(context);
     final mode = permission;
     final showMic = _showMic && _asrKey != null && _asrKey!.trim().isNotEmpty;
@@ -1314,8 +1537,10 @@ class _BunnyHomeState extends State<BunnyHome> {
                     key: const Key('bunny.send'),
                     tooltip: label('发送', 'Send'),
                     style: IconButton.styleFrom(
-                      disabledBackgroundColor: colors.primaryContainer,
-                      disabledForegroundColor: colors.onPrimaryContainer.withValues(alpha: .5),
+                      backgroundColor: colors.primary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Color(theme.brightness == Brightness.dark ? 0xFF2C2C2E : 0xFFD9D9DE),
+                      disabledForegroundColor: Color(theme.brightness == Brightness.dark ? 0xFFA1A1A6 : 0xFF6B6B70),
                     ),
                     onPressed: !ready || sending || waiting || uploading || transcribing || value.text.trim().isEmpty
                         ? null
@@ -1505,69 +1730,6 @@ class _BunnyHomeState extends State<BunnyHome> {
         ),
       ),
     );
-  }
-}
-
-class _LinkifiedText extends StatefulWidget {
-  const _LinkifiedText({required this.text, required this.files, required this.onOpen, required this.style});
-  final String text;
-  final List<BunnyFileEntry> files;
-  final ValueChanged<BunnyFileEntry> onOpen;
-  final TextStyle style;
-
-  @override
-  State<_LinkifiedText> createState() => _LinkifiedTextState();
-}
-
-class _LinkifiedTextState extends State<_LinkifiedText> {
-  final List<TapGestureRecognizer> _recognizers = [];
-
-  @override
-  void dispose() {
-    for (final recognizer in _recognizers) {
-      recognizer.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final text = widget.text;
-    if (widget.files.isEmpty || text.isEmpty) return Text(text, style: widget.style);
-    final spans = <InlineSpan>[];
-    var index = 0;
-    while (index < text.length) {
-      var bestPos = -1;
-      BunnyFileEntry? bestFile;
-      String? bestName;
-      for (final file in widget.files) {
-        final name = file.name;
-        if (name.isEmpty) continue;
-        final pos = text.indexOf(name, index);
-        if (pos < 0) continue;
-        if (bestPos < 0 || pos < bestPos || (pos == bestPos && name.length > (bestName?.length ?? 0))) {
-          bestPos = pos;
-          bestFile = file;
-          bestName = name;
-        }
-      }
-      if (bestPos < 0) {
-        spans.add(TextSpan(text: text.substring(index)));
-        break;
-      }
-      if (bestPos > index) spans.add(TextSpan(text: text.substring(index, bestPos)));
-      final file = bestFile!;
-      final recognizer = TapGestureRecognizer()..onTap = () => widget.onOpen(file);
-      _recognizers.add(recognizer);
-      spans.add(TextSpan(
-        text: bestName,
-        style: TextStyle(color: colors.primary, decoration: TextDecoration.underline),
-        recognizer: recognizer,
-      ));
-      index = bestPos + bestName!.length;
-    }
-    return Text.rich(TextSpan(style: widget.style, children: spans));
   }
 }
 

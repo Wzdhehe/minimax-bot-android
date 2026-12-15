@@ -24,7 +24,7 @@ class _BunnyPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / (avatar ? 126 : 208));
     if (avatar) canvas.translate(-41, -9);
-    const ink = Color(0xff372b57);
+    const ink = Color(0xff1f2937);
     final paint = Paint();
     void fill(Path path, Color color) => canvas.drawPath(path, paint..color = color);
     void dot(double x, double y, double radius, Color color) =>
@@ -40,9 +40,9 @@ class _BunnyPainter extends CustomPainter {
     if (!avatar) {
       canvas.drawOval(
         const Rect.fromLTWH(51, 130, 106, 9),
-        paint..color = dark ? const Color(0xff343045) : const Color(0xffe6e1fa),
+        paint..color = dark ? const Color(0xff2c2c2e) : const Color(0xffe5e5ea),
       );
-      final lavender = dark ? const Color(0xffb9a4ff) : const Color(0xff8a72ec);
+      final lavender = dark ? const Color(0xff7cc4ff) : const Color(0xff1e9bff);
       sparkle(39, 64, 12, lavender);
       sparkle(166, 35, 8, lavender);
       sparkle(174, 93, 14, const Color(0xffffb44c));
@@ -50,7 +50,7 @@ class _BunnyPainter extends CustomPainter {
       dot(189, 69, 2, lavender);
       dot(29, 101, 2, lavender);
     } else {
-      dot(104, 72, 63, dark ? const Color(0xff4c416b) : const Color(0xffe7e0ff));
+      dot(104, 72, 63, dark ? const Color(0xff2c3d4f) : const Color(0xffe6f4ff));
     }
     canvas.translate(104, 86);
     canvas.rotate(-.09);
@@ -67,7 +67,7 @@ class _BunnyPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = avatar ? 4 : 2
-        ..color = const Color(0xffb2a1ee),
+        ..color = const Color(0xff8ecbff),
     );
     canvas.drawPath(
       head,
@@ -75,7 +75,7 @@ class _BunnyPainter extends CustomPainter {
         ..shader = const RadialGradient(
           center: Alignment(-.28, -.2),
           radius: .74,
-          colors: [Colors.white, Color(0xfffcfaff), Color(0xffd1c5ff)],
+          colors: [Colors.white, Color(0xfff8fbff), Color(0xffcfe8ff)],
           stops: [0, .66, 1],
         ).createShader(const Rect.fromLTWH(-51, -75, 102, 120)),
     );
@@ -108,7 +108,7 @@ class _BunnyPainter extends CustomPainter {
     if (!avatar) {
       for (final x in [-21.0, 21.0]) {
         final paw = Rect.fromCenter(center: Offset(x, 37), width: 20, height: 15);
-        canvas.drawOval(paw, paint..color = const Color(0xffb9aaef));
+        canvas.drawOval(paw, paint..color = const Color(0xff8ecbff));
         canvas.drawOval(paw.deflate(1.4), paint..color = Colors.white);
       }
     }

@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../ui/chat/render/markdown_math.dart';
+import '../ui/chat/render/math_syntax.dart';
+import '../ui/chat/render/table_syntax.dart';
+import 'bunny_files.dart';
+
+/// Renders assistant replies as Markdown, LaTeX and horizontally scrollable
+/// tables using the same gpt_markdown + val_latex stack as the main chat,
+/// without depending on the DSH workspace or ProviderScope.
+class BunnyMarkdown extends StatelessWidget {
+  const BunnyMarkdown({
+    super.key,
+    required this.text,
+    this.files = const [],
+    this.onOpenFile,
+    this.style,
+  });
+
+  final String text;
+  final List<BunnyFileEntry> files;
+  final ValueChanged<BunnyFileEntry>? onOpenFile;
+  final TextStyle? style;
+
+  Future<void> _openLink(BuildContext context, String url) async {
+    if (url.startsWith('bunny-file:///')) {
+      final id = Uri.decodeComponent(Uri.parse(url).pathSegments.isEmpty ? '' : Uri.parse(url).pathSegments.first);
+      for (final file in files) {
+        if (file.id == id) {
+          onOpenFile?.call(file);
+          return;
+        }
+      }
+      return;
+    }
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return;
+    final scheme = uri.scheme.toLowerCase();
+    if ((scheme != 'http' && scheme != 'https') || uri.host.isEmpty) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  String _withFileLinks(String source) {
+    if (files.isEmpty) return source;
+    final byName = <String, BunnyFileEntry>{};
+    for (final file in files) {
+      if (file.name.isNotEmpty) byName[file.name] = file;
+    }
+    if (byName.isEmpty) return source;
+    final alternatives = byName.keys.map(RegExp.escape).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final pattern = RegExp(alternatives.join('|'), multiLine: true);
+    final lines = source.split('\n');
+    var inFence = false;
+    final out = <String>[];
+    for (final line in lines) {
+      if (line.trimLeft().startsWith('```')) {
+        inFence = !inFence;
+        out.add(line);
+        continue;
+      }
+      if (inFence) {
+        out.add(line);
+        continue;
+      }
+      out.add(line.replaceAllMapped(pattern, (match) {
+        final name = match.group(0)!;
+        final file = byName[name]!;
+        return '[${name.replaceAll('[', r'\[').replaceAll(']', r'\]')}](bunny-file:///${Uri.encodeComponent(file.id)})';
+      }));
+    }
+    return out.join('\n');
+  }
+
+  Widget _codeBuilder(BuildContext context, String name, String code, bool closed) {
+    final colors = Theme.of(context).colorScheme;
+    final language = name.trim().split(RegExp(r'\s+')).first;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (language.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+              child: Text(language, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.onSurfaceVariant)),
+            ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(10),
+            child: Text(
+              code.trimRight(),
+              softWrap: false,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontFamilyFallback: const ['Courier New', 'Courier'],
+                fontSize: 13,
+                height: 1.45,
+                color: colors.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final body = style ?? TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface);
+    final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(_withFileLinks(text))));
+    TextStyle heading(double size) => TextStyle(
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      height: 1.35,
+      color: body.color ?? colors.onSurface,
+    );
+    final data = GptMarkdownThemeData(
+      brightness: theme.brightness,
+      h1: heading(body.fontSize! + 5),
+      h2: heading(body.fontSize! + 3),
+      h3: heading(body.fontSize! + 1),
+      h4: heading(body.fontSize!),
+      h5: heading(body.fontSize!),
+      h6: heading(body.fontSize!),
+      hrLineThickness: 0.6,
+      hrLineColor: colors.outlineVariant,
+      linkColor: colors.primary,
+      linkHoverColor: colors.primary,
+      autoAddDividerLineAfterH1: false,
+      inlineCode: InlineCodeStyle(
+        fontFamily: 'monospace',
+        fontFamilyFallback: const ['Courier New', 'Courier'],
+        fontSizeFactor: 0.875,
+        color: colors.onSurface,
+        backgroundColor: colors.surfaceContainerHigh,
+        borderColor: colors.outlineVariant,
+        borderWidth: 0.5,
+        borderRadius: const Radius.circular(4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      ),
+      styleSheet: GptMarkdownStyleSheet(
+        blockQuote: BlockQuoteStyle(
+          barWidth: 3,
+          barColor: colors.outline,
+          barRadius: const Radius.circular(2),
+          textStyle: TextStyle(color: colors.onSurfaceVariant),
+        ),
+        list: ListStyle(
+          bulletColor: colors.onSurfaceVariant,
+          bulletSize: 5,
+          markerTextStyle: TextStyle(color: colors.onSurfaceVariant),
+        ),
+        link: LinkStyle(color: colors.primary, hoverColor: colors.primary, decoration: TextDecoration.underline),
+        hr: HrStyle(thickness: 0.6, color: colors.outlineVariant),
+        table: TableStyle(
+          borderColor: colors.onSurface.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 0.14),
+          borderWidth: 0.5,
+          borderRadius: Radius.circular(8),
+          headerBackground: colors.surfaceContainerHigh,
+          rowStripeColor: colors.onSurface.withValues(alpha: theme.brightness == Brightness.dark ? 0.04 : 0.025),
+          cellPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          columnWidth: const MinColumnWidth(IntrinsicColumnWidth(), FixedColumnWidth(260)),
+          overflow: TableOverflow.scroll,
+        ),
+      ),
+    );
+    return GptMarkdownTheme(
+      gptThemeData: data,
+      child: GptMarkdown(
+        source,
+        style: body,
+        followLinkColor: false,
+        isStreaming: false,
+        onLinkTap: (url, title) => unawaited(_openLink(context, url)),
+        inlineLatexBuilder: MarkdownMath.inline,
+        blockLatexBuilder: MarkdownMath.block,
+        codeBuilder: _codeBuilder,
+        imageBuilder: (context, url, width, height) => Text(
+          url,
+          style: body.copyWith(color: colors.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+}

@@ -7,44 +7,49 @@ import 'package:flutter/material.dart';
 /// windows are quoted in throughout the app.
 String bunnyFormatTokens(int value) {
   if (value >= 1000000 && value % 1000000 == 0) return '${value ~/ 1000000}M';
+  if (value >= 1000 && value % 1000 == 0) return '${value ~/ 1000}K';
   if (value >= 1048576 && value % 1048576 == 0) return '${value ~/ 1048576}M';
   if (value >= 1024 && value % 1024 == 0) return '${value ~/ 1024}K';
-  if (value >= 1000 && value % 1000 == 0) return '${value ~/ 1000}K';
   return '$value';
 }
 
 String _label(BuildContext context, String zh, String en) =>
     Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
 
-const _bunnyEffortOrder = [
-  'none',
-  'off',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-];
+/// Official mcode `sortThinkingEffortOptions` ranks
+/// (`packages/shared/src/thinking-effort.ts`).
+const _bunnyEffortRanks = <String, int>{
+  'off': 1, 'none': 1, 'on': 2, 'minimal': 3, 'min': 3, 'low': 4, 'light': 4,
+  'medium': 5, 'med': 5, 'normal': 5, 'standard': 5, 'high': 6, 'xhigh': 7,
+  'x-high': 7, 'max': 8, 'maximum': 8, 'ultra': 9,
+};
 
-/// Canonical weak-to-strong effort order (`low medium high xhigh max`).
-/// Unknown custom levels keep their original relative order after known ones.
+/// Deduplicates effort levels and applies the official weak-to-strong slot
+/// sort. `default` and unknown vendor names keep their original slot positions.
 List<String> bunnySortEfforts(Iterable<String> input) {
   final unique = <String>[];
   for (final raw in input) {
     final value = raw.trim();
     if (value.isNotEmpty && !unique.contains(value)) unique.add(value);
   }
-  final entries = unique.asMap().entries.toList()
-    ..sort((a, b) {
-      final ai = _bunnyEffortOrder.indexOf(a.value);
-      final bi = _bunnyEffortOrder.indexOf(b.value);
-      if (ai != -1 && bi != -1) return ai.compareTo(bi);
-      if (ai != -1) return -1;
-      if (bi != -1) return 1;
-      return a.key.compareTo(b.key);
-    });
-  return [for (final entry in entries) entry.value];
+  final slots = <int>[];
+  final known = <({int rank, int order, String option})>[];
+  for (var i = 0; i < unique.length; i++) {
+    final rank = _bunnyEffortRanks[unique[i].toLowerCase()];
+    if (rank == null) continue;
+    slots.add(i);
+    known.add((rank: rank, order: i, option: unique[i]));
+  }
+  if (known.length < 2) return unique;
+  known.sort((a, b) {
+    final byRank = a.rank.compareTo(b.rank);
+    return byRank != 0 ? byRank : a.order.compareTo(b.order);
+  });
+  final sorted = [...unique];
+  for (var i = 0; i < slots.length; i++) {
+    sorted[slots[i]] = known[i].option;
+  }
+  return sorted;
 }
 
 String bunnyEffortLabel(BuildContext context, String? value) {
@@ -142,7 +147,9 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
   }
 
   List<String> _effortsOf(Map<String, dynamic>? model) => bunnySortEfforts(
-        (model?['efforts'] as List? ?? const []).whereType<String>(),
+        (model?['efforts'] as List? ?? const [])
+            .whereType<String>()
+            .where((value) => value != 'default'),
       );
 
   void _selectModel(Map<String, dynamic> model) {
@@ -230,7 +237,7 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            bunnyEffortLabel(context, _effort),
+                            _effort ?? _t('模型默认', 'Model default'),
                             key: const Key('bunny.effort.current'),
                             style: TextStyle(
                               fontSize: 14,
@@ -272,25 +279,6 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
                               onChanged: (value) {
                                 if (_effort != value) setState(() => _effort = value);
                               },
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: [
-                                for (final value in efforts)
-                                  Expanded(
-                                    child: Text(
-                                      bunnyEffortLabel(context, value),
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: _effort == value ? FontWeight.w700 : FontWeight.w500,
-                                        color: _effort == value ? colors.onSurface : colors.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                              ],
                             ),
                           ],
                         ),
@@ -359,10 +347,11 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
 
 const _effortPalette = [
   Color(0xFF22C55E),
-  Color(0xFF06B6D4),
-  Color(0xFF3B82F6),
-  Color(0xFF8B5CF6),
-  Color(0xFFEC4899),
+  Color(0xFF14B8A6),
+  Color(0xFF0EA5E9),
+  Color(0xFFF59E0B),
+  Color(0xFFF97316),
+  Color(0xFFEF4444),
 ];
 
 Color _effortPaletteColor(int index, int count) {
@@ -393,12 +382,34 @@ class _BunnyEffortSlider extends StatefulWidget {
   State<_BunnyEffortSlider> createState() => _BunnyEffortSliderState();
 }
 
-class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with SingleTickerProviderStateMixin {
+class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProviderStateMixin {
   late final AnimationController _burst = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 520),
     value: 1,
   );
+  late final AnimationController _flow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _flow.repeat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _flow.stop();
+      _flow.value = 0;
+      _burst.value = 1;
+    } else if (!_flow.isAnimating) {
+      _flow.repeat();
+    }
+  }
 
   @override
   void didUpdateWidget(covariant _BunnyEffortSlider oldWidget) {
@@ -414,6 +425,7 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with SingleTicke
 
   @override
   void dispose() {
+    _flow.dispose();
     _burst.dispose();
     super.dispose();
   }
@@ -424,7 +436,7 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with SingleTicke
     if (values.isEmpty) return const SizedBox.shrink();
     final selectedIndex = widget.selected == null ? -1 : values.indexOf(widget.selected!);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    const height = 64.0;
+    const height = 68.0;
     const inset = 24.0;
 
     return LayoutBuilder(builder: (context, constraints) {
@@ -459,14 +471,17 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with SingleTicke
                 onHorizontalDragStart: (details) => pick(details.localPosition.dx),
                 onHorizontalDragUpdate: (details) => pick(details.localPosition.dx),
                 child: AnimatedBuilder(
-                  animation: _burst,
-                  builder: (context, _) => CustomPaint(
-                    painter: _EffortTrackPainter(
-                      count: values.length,
-                      selectedIndex: selectedIndex,
-                      burst: reduceMotion ? 1 : _burst.value,
+                  animation: Listenable.merge([_flow, _burst]),
+                  builder: (context, _) => RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _EffortTrackPainter(
+                        count: values.length,
+                        selectedIndex: selectedIndex,
+                        burst: reduceMotion ? 1 : _burst.value,
+                        flow: reduceMotion ? 0 : _flow.value,
+                      ),
+                      size: Size(width, height),
                     ),
-                    size: Size(width, height),
                   ),
                 ),
               ),
@@ -479,7 +494,7 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with SingleTicke
                 height: 36,
                 child: Semantics(
                   button: true,
-                  label: bunnyEffortLabel(context, values[i]),
+                  label: values[i],
                   child: GestureDetector(
                     key: Key('bunny.effort.${values[i]}'),
                     behavior: HitTestBehavior.opaque,
@@ -502,16 +517,18 @@ class _EffortTrackPainter extends CustomPainter {
     required this.count,
     required this.selectedIndex,
     required this.burst,
+    required this.flow,
   });
 
   final int count;
   final int selectedIndex;
   final double burst;
+  final double flow;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (count <= 0) return;
-    const trackHeight = 40.0;
+    const trackHeight = 42.0;
     const inset = 24.0;
     final rect = Rect.fromLTWH(0, (size.height - trackHeight) / 2, size.width, trackHeight);
     final radius = const Radius.circular(trackHeight / 2);
@@ -526,56 +543,116 @@ class _EffortTrackPainter extends CustomPainter {
 
     // Dim full track: every stop stays visible in weak → strong order.
     final trackShader = LinearGradient(
-      colors: [for (final color in colors) color.withValues(alpha: .22)],
+      colors: [for (final color in colors) color.withValues(alpha: .30)],
     ).createShader(rect);
     canvas.drawRRect(track, Paint()..shader = trackShader);
+    final innerStroke = RRect.fromRectAndRadius(rect.deflate(0.8), radius);
+    canvas.drawRRect(
+      innerStroke,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.black.withValues(alpha: .08),
+    );
 
-    final energy = count <= 1 ? 0.0 : (selectedIndex < 0 ? 0.0 : selectedIndex / (count - 1));
+    final hasSelection = selectedIndex >= 0 && selectedIndex < count;
+    final energy = count <= 1 ? 0.0 : (hasSelection ? selectedIndex / (count - 1) : 0.0);
+    final isMax = hasSelection && selectedIndex == count - 1;
+    final pulse = 0.5 - 0.5 * math.cos(flow * math.pi * 2);
 
-    if (selectedIndex >= 0 && selectedIndex < count) {
+    // Moving shimmer across the full dim track while no level is chosen.
+    if (!hasSelection) {
+      canvas.save();
+      canvas.clipRRect(track);
+      final band = math.max(54.0, size.width * .26);
+      final cx = -band + (size.width + band * 2) * flow;
+      final shimmer = Rect.fromLTWH(cx - band / 2, rect.top, band, rect.height);
+      canvas.drawRect(
+        shimmer,
+        Paint()
+          ..shader = LinearGradient(
+            colors: [
+              Colors.white.withValues(alpha: 0),
+              Colors.white.withValues(alpha: .26),
+              Colors.white.withValues(alpha: 0),
+            ],
+          ).createShader(shimmer),
+      );
+      canvas.restore();
+    }
+
+    if (hasSelection) {
       final thumbX = xFor(selectedIndex);
+      // At the highest level the active gradient fills the whole pill,
+      // including the right rounded cap beyond the last knob centre.
+      final activeRight = isMax ? size.width : thumbX;
       final activeColors = [
         for (var i = 0; i < count; i++)
           colors[i].withValues(alpha: i <= selectedIndex ? 1 : 0),
       ];
-      // Clip to the pill so partial fills keep rounded ends at the far left.
       canvas.save();
       canvas.clipRRect(track);
       final activeShader = LinearGradient(colors: activeColors).createShader(rect);
-      canvas.drawRect(Rect.fromLTRB(0, rect.top, thumbX, rect.bottom), Paint()..shader = activeShader);
+      final activeRect = Rect.fromLTRB(0, rect.top, activeRight, rect.bottom);
+      canvas.drawRect(activeRect, Paint()..shader = activeShader);
       canvas.drawRect(
-        rect,
+        activeRect,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: .20), Colors.white.withValues(alpha: 0)],
+            colors: [Colors.white.withValues(alpha: .22), Colors.white.withValues(alpha: 0)],
           ).createShader(rect),
       );
+
+      // Continuous flowing highlight along the active region.
+      final band = math.max(44.0, activeRight * .34);
+      final travel = activeRight + band * 2;
+      final cx = -band + travel * flow;
+      final shimmer = Rect.fromLTRB(
+        math.max(0, cx - band / 2),
+        rect.top,
+        math.min(activeRight, cx + band / 2),
+        rect.bottom,
+      );
+      if (shimmer.width > 0.5) {
+        canvas.drawRect(
+          shimmer,
+          Paint()
+            ..shader = LinearGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0),
+                Colors.white.withValues(alpha: .42 + energy * .16),
+                Colors.white.withValues(alpha: 0),
+              ],
+            ).createShader(Rect.fromLTWH(cx - band / 2, rect.top, band, rect.height)),
+        );
+      }
       canvas.restore();
 
       final thumbColor = colors[selectedIndex];
 
-      // Glow grows with each stronger level.
-      if (selectedIndex >= 1) {
-        final glowRadius = 14.0 + selectedIndex * 2.4;
+      // Pulsing glow grows with each stronger level.
+      if (selectedIndex >= 0) {
+        final glowRadius = 14.0 + selectedIndex * 2.6 + pulse * 4.5;
         final glowPaint = Paint()
-          ..color = thumbColor.withValues(alpha: .38 + energy * .34)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 7 + selectedIndex * 2.0);
+          ..color = thumbColor.withValues(alpha: (.32 + energy * .30 + pulse * .14).clamp(0.0, .9))
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6.5 + selectedIndex * 2.0 + pulse * 2.5);
         canvas.drawCircle(Offset(thumbX, centerY), glowRadius, glowPaint);
       }
 
-      // Static sparkles inside the active track: more dots at higher levels.
-      final sparkleCount = selectedIndex <= 1 ? 0 : selectedIndex * 3;
+      // Drifting sparkles inside the active area: more at higher levels.
+      final sparkleCount = selectedIndex <= 1 ? 0 : selectedIndex * 4;
       for (var i = 0; i < sparkleCount; i++) {
         final seed = (i * 37 + 11) % 97;
-        final px = inset + span * (seed / 97);
-        final py = centerY + ((seed * 7) % 21 - 10) * .9;
-        final alpha = (.18 + energy * .45) * (selectedIndex == count - 1 ? 1.15 : 1.0);
+        final travelRatio = (seed / 97 + flow * (0.35 + (i % 4) * 0.12)) % 1.0;
+        final px = inset + (activeRight - inset) * travelRatio;
+        final py = centerY + math.sin((flow * 2 + seed * .13) * math.pi * 2) * (8 + energy * 4);
+        final alpha = (.22 + energy * .40 + pulse * .15) * (isMax ? 1.15 : 1.0);
         canvas.drawCircle(
           Offset(px.clamp(8.0, size.width - 8.0), py.clamp(rect.top + 4, rect.bottom - 4)),
-          1.2 + (i % 3) * .55,
-          Paint()..color = Colors.white.withValues(alpha: alpha.clamp(0.0, .8)),
+          1.2 + (i % 3) * .65,
+          Paint()..color = Colors.white.withValues(alpha: alpha.clamp(0.0, .85)),
         );
       }
 
@@ -585,8 +662,8 @@ class _EffortTrackPainter extends CustomPainter {
         final sparkCount = 3 + selectedIndex * 3;
         for (var i = 0; i < sparkCount; i++) {
           final angle = (i / sparkCount) * math.pi * 2 + selectedIndex * .7;
-          final radius = 15 + 30 * ease;
-          final p = Offset(thumbX + math.cos(angle) * radius, centerY + math.sin(angle) * radius * .62);
+          final sparkRadius = 15 + 32 * ease;
+          final p = Offset(thumbX + math.cos(angle) * sparkRadius, centerY + math.sin(angle) * sparkRadius * .62);
           canvas.drawCircle(
             p,
             2.4 * (1 - ease) + .6,
@@ -595,42 +672,41 @@ class _EffortTrackPainter extends CustomPainter {
         }
       }
 
-      // White knob.
-      final knobRadius = 13.0 + (1 - burst) * 1.5;
+      // White knob with a colored core at every level.
+      final knobRadius = 14.0 + (1 - burst) * 1.8 + pulse * .6;
       canvas.drawCircle(
         Offset(thumbX, centerY),
         knobRadius,
         Paint()
-          ..color = Colors.black.withValues(alpha: .16)
+          ..color = Colors.black.withValues(alpha: .18)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
       canvas.drawCircle(Offset(thumbX, centerY), knobRadius, Paint()..color = Colors.white);
-      if (selectedIndex >= 1) {
-        canvas.drawCircle(
-          Offset(thumbX, centerY),
-          knobRadius - 5,
-          Paint()..color = thumbColor.withValues(alpha: .80 + energy * .18),
-        );
-      }
-    }
-
-    // Fixed stops: one dot per level, evenly distributed.
-    for (var i = 0; i < count; i++) {
-      final selected = i == selectedIndex;
-      final x = xFor(i);
-      if (selected) continue;
       canvas.drawCircle(
-        Offset(x, centerY),
-        selectedIndex < 0 ? 3.4 : 2.7,
-        Paint()..color = Colors.white.withValues(alpha: selectedIndex < 0 ? .55 : .42),
+        Offset(thumbX, centerY),
+        knobRadius - 4.6,
+        Paint()..color = thumbColor.withValues(alpha: .84 + energy * .14),
       );
     }
-    if (selectedIndex < 0) {
-      // A faint ghost knob at the left edge keeps the default state readable.
+
+    // Prominent fixed stops: every level shows a white ring and a dark
+    // colored centre so the preset positions stay obvious on any track.
+    for (var i = 0; i < count; i++) {
+      if (i == selectedIndex) continue;
+      final x = xFor(i);
+      final point = Offset(x, centerY);
       canvas.drawCircle(
-        Offset(inset, centerY),
-        6,
-        Paint()..color = Colors.white.withValues(alpha: .28),
+        point,
+        5.4,
+        Paint()
+          ..color = Colors.black.withValues(alpha: .16)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+      );
+      canvas.drawCircle(point, 5.0, Paint()..color = Colors.white.withValues(alpha: .96));
+      canvas.drawCircle(
+        point,
+        2.8,
+        Paint()..color = Color.lerp(colors[i], Colors.black, .28) ?? colors[i],
       );
     }
   }
@@ -639,5 +715,6 @@ class _EffortTrackPainter extends CustomPainter {
   bool shouldRepaint(covariant _EffortTrackPainter oldDelegate) =>
       oldDelegate.count != count ||
       oldDelegate.selectedIndex != selectedIndex ||
-      oldDelegate.burst != burst;
+      oldDelegate.burst != burst ||
+      oldDelegate.flow != flow;
 }

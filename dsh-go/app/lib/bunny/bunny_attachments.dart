@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +11,10 @@ import 'package:image_picker/image_picker.dart';
 const bunnyImageMaxBytes = 10 * 1024 * 1024;
 const bunnyVideoMaxBytes = 512 * 1024 * 1024;
 const bunnyDocMaxBytes = 10 * 1024 * 1024;
+// The guest accepts at most 699052 base64 chars for inline text documents.
+const bunnyTextInlineMaxBytes = 512 * 1024;
 const bunnyVideoInlineFallbackBytes = 512 * 1024;
+const bunnyThumbMaxBytes = 120 * 1024;
 
 const _imageExts = {'jpg', 'jpeg', 'png', 'gif', 'webp'};
 const _videoExts = {'mp4', 'mov', 'avi', 'mkv'};
@@ -33,6 +38,9 @@ class BunnyAttachment {
     this.bytes,
     this.ref,
     this.path,
+    this.thumb,
+    this.localOnly = false,
+    this.assetId,
   });
 
   final String name;
@@ -42,17 +50,108 @@ class BunnyAttachment {
   final Uint8List? bytes;
   final String? ref;
   final String? path;
+  final Uint8List? thumb;
+  final bool localOnly;
+  final String? assetId;
 
-  BunnyAttachment withRef(String value) =>
-      BunnyAttachment(name: name, mime: mime, kind: kind, size: size, ref: value);
-  BunnyAttachment withBytes(Uint8List value) =>
-      BunnyAttachment(name: name, mime: mime, kind: kind, size: value.length, bytes: value);
+  BunnyAttachment withRef(String value) => BunnyAttachment(
+    name: name,
+    mime: mime,
+    kind: kind,
+    size: size,
+    bytes: bytes,
+    ref: value,
+    path: path,
+    thumb: thumb,
+    localOnly: localOnly,
+    assetId: assetId,
+  );
+
+  BunnyAttachment withBytes(Uint8List value) => BunnyAttachment(
+    name: name,
+    mime: mime,
+    kind: kind,
+    size: value.length,
+    bytes: value,
+    ref: ref,
+    path: path,
+    thumb: thumb,
+    localOnly: localOnly,
+    assetId: assetId,
+  );
+
+  BunnyAttachment withThumb(Uint8List? value) => BunnyAttachment(
+    name: name,
+    mime: mime,
+    kind: kind,
+    size: size,
+    bytes: bytes,
+    ref: ref,
+    path: path,
+    thumb: value,
+    localOnly: localOnly,
+    assetId: assetId,
+  );
+
+  BunnyAttachment withLocalOnly(bool value) => BunnyAttachment(
+    name: name,
+    mime: mime,
+    kind: kind,
+    size: size,
+    bytes: value ? null : bytes,
+    ref: value ? null : ref,
+    path: path,
+    thumb: thumb,
+    localOnly: value,
+    assetId: assetId,
+  );
+
+  BunnyAttachment withAssetId(String value) => BunnyAttachment(
+    name: name,
+    mime: mime,
+    kind: kind,
+    size: size,
+    bytes: bytes,
+    ref: ref,
+    path: path,
+    thumb: thumb,
+    localOnly: localOnly,
+    assetId: value,
+  );
+
+  String? get thumbBase64 {
+    final value = thumb;
+    if (value == null || value.isEmpty) return null;
+    return _base64(value);
+  }
 
   Map<String, dynamic> toSend() {
-    if (ref != null) return {'name': name, 'mime': mime, 'ref': ref};
-    final data = bytes;
-    if (data == null || data.isEmpty) throw const BunnyAttachmentException('file_invalid');
-    return {'name': name, 'base64': _base64(data)};
+    if (localOnly) {
+      final id = assetId;
+      if (id == null || id.isEmpty) {
+        throw const BunnyAttachmentException('file_invalid');
+      }
+      return {
+        'name': name,
+        'mime': mime,
+        'local': true,
+        'size': size,
+        'attachmentId': id,
+      };
+    }
+    final payload = <String, dynamic>{'name': name, 'mime': mime};
+    if (ref != null) {
+      payload['ref'] = ref;
+    } else {
+      final data = bytes;
+      if (data == null || data.isEmpty) throw const BunnyAttachmentException('file_invalid');
+      payload['base64'] = _base64(data);
+    }
+    if (kind == BunnyAttachmentKind.image) {
+      final thumbData = thumbBase64;
+      if (thumbData != null) payload['thumb'] = thumbData;
+    }
+    return payload;
   }
 }
 
@@ -99,10 +198,26 @@ String bunnyMimeFor(String name) {
       return 'video/x-matroska';
     case 'pdf':
       return 'application/pdf';
+    case 'txt':
+      return 'text/plain';
     case 'md':
       return 'text/markdown';
+    case 'zip':
+      return 'application/zip';
+    case 'json':
+      return 'application/json';
     default:
-      return 'text/plain';
+      return 'application/octet-stream';
+  }
+}
+
+void checkBunnyAttachmentName(String name) {
+  if (name.isEmpty ||
+      name.length > 255 ||
+      name.contains('/') ||
+      name.contains('\\') ||
+      name.codeUnits.any((c) => c < 0x20 || c == 0x22)) {
+    throw const BunnyAttachmentException('invalid_name');
   }
 }
 
@@ -130,12 +245,44 @@ void checkBunnyAttachment(String name, int size, BunnyAttachmentKind kind) {
   if (size <= 0 || size > limit) {
     throw BunnyAttachmentException(size > limit ? 'file_too_large' : code);
   }
-  if (name.length > 200 ||
-      name.contains('/') ||
-      name.contains('\\') ||
-      name.codeUnits.any((c) => c < 0x20 || c == 0x22)) {
-    throw const BunnyAttachmentException('invalid_name');
+  checkBunnyAttachmentName(name);
+}
+
+/// Builds a small PNG preview for an image attachment. Photos are resized to
+/// ~160px; if the encoded PNG still exceeds the metadata budget, falls back
+/// to a smaller 112px preview. Returns null for unreadable/unsupported bytes.
+Future<Uint8List?> bunnyMakeThumbnail(Uint8List bytes) async {
+  for (final edge in const [160, 112]) {
+    ui.Codec? source;
+    ui.Codec? resized;
+    try {
+      source = await ui.instantiateImageCodec(bytes);
+      final frame = await source.getNextFrame();
+      final image = frame.image;
+      final maxSide = math.max(image.width, image.height);
+      final scale = maxSide <= 0 ? 1.0 : math.min(1.0, edge / maxSide);
+      final width = math.max(1, (image.width * scale).round());
+      final height = math.max(1, (image.height * scale).round());
+      image.dispose();
+      source.dispose();
+      source = null;
+      resized = await ui.instantiateImageCodec(bytes, targetWidth: width, targetHeight: height);
+      final resizedFrame = await resized.getNextFrame();
+      final data = await resizedFrame.image.toByteData(format: ui.ImageByteFormat.png);
+      resizedFrame.image.dispose();
+      resized.dispose();
+      resized = null;
+      final out = data?.buffer.asUint8List();
+      if (out == null || out.isEmpty) continue;
+      if (out.length <= bunnyThumbMaxBytes) return out;
+    } catch (_) {
+      // Fall through to a smaller attempt or no thumbnail.
+    } finally {
+      source?.dispose();
+      resized?.dispose();
+    }
   }
+  return null;
 }
 
 /// Pickers behind the composer "+" menu. Tests swap in a fake.
@@ -167,6 +314,7 @@ class DeviceBunnyPicker implements BunnyPicker {
       kind: BunnyAttachmentKind.image,
       size: bytes.length,
       bytes: bytes,
+      thumb: await bunnyMakeThumbnail(bytes),
     );
   }
 
@@ -188,29 +336,44 @@ class DeviceBunnyPicker implements BunnyPicker {
 
   @override
   Future<BunnyAttachment?> pickFile() async {
+    // Official semantics: any file type may be picked. Non-media files are
+    // registered as local assets (never inlined into a cloud model request).
     final f = await FilePicker.pickFile();
     if (f == null) return null;
-    final ext = bunnyExt(f.name);
-    if (!_docExts.contains(ext)) throw const BunnyAttachmentException('invalid_file');
-    final length = f.lengthSync();
-    if (length != null && (length <= 0 || length > bunnyDocMaxBytes)) {
-      throw BunnyAttachmentException(length > bunnyDocMaxBytes ? 'file_too_large' : 'invalid_file');
+    final name = f.name;
+    checkBunnyAttachmentName(name);
+    final length = f.lengthSync() ?? await f.length();
+    if (length != null && length <= 0) {
+      throw const BunnyAttachmentException('invalid_file');
+    }
+    final mime = bunnyMimeFor(name);
+    final path = f.path;
+    if (path != null && path.isNotEmpty) {
+      return BunnyAttachment(
+        name: name,
+        mime: mime,
+        kind: BunnyAttachmentKind.file,
+        size: length ?? await File(path).length(),
+        path: path,
+        localOnly: true,
+      );
     }
     final builder = BytesBuilder(copy: false);
     await for (final chunk in f.readAsByteStream()) {
-      if (builder.length + chunk.length > bunnyDocMaxBytes) {
+      if (builder.length + chunk.length > 128 * 1024 * 1024) {
         throw const BunnyAttachmentException('file_too_large');
       }
       builder.add(chunk);
     }
     final bytes = builder.takeBytes();
-    checkBunnyAttachment(f.name, bytes.length, BunnyAttachmentKind.file);
+    if (bytes.isEmpty) throw const BunnyAttachmentException('invalid_file');
     return BunnyAttachment(
-      name: f.name,
-      mime: bunnyMimeFor(f.name),
+      name: name,
+      mime: mime,
       kind: BunnyAttachmentKind.file,
       size: bytes.length,
       bytes: bytes,
+      localOnly: true,
     );
   }
 }

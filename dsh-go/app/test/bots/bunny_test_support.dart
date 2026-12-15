@@ -25,7 +25,7 @@ class FakeBunnyClient extends BunnyClient {
           'modelId': 'MiniMax-M3',
           'name': 'Local',
           'efforts': ['max', 'xhigh', 'low', 'medium', 'high'],
-          'contextWindow': 524288,
+          'contextWindow': 512000,
           'apiFormat': 'anthropic-messages',
           'inputs': ['text'],
         },
@@ -34,7 +34,7 @@ class FakeBunnyClient extends BunnyClient {
           'modelId': 'Worker',
           'name': 'Local',
           'efforts': [],
-          'contextWindow': 524288,
+          'contextWindow': 512000,
           'apiFormat': 'anthropic-messages',
           'inputs': ['text'],
         },
@@ -115,6 +115,22 @@ class FakeBunnyClient extends BunnyClient {
           }
         }
         return {};
+      case 'attachment':
+        final op = body?['op'];
+        if (op == 'begin') {
+          _attachmentSeq++;
+          _attachmentId = 'att-$_attachmentSeq';
+          _attachmentUploads[_attachmentId!] = [];
+          return {'id': _attachmentId};
+        }
+        if (op == 'chunk') {
+          final id = '${body!['id']}';
+          final bytes = base64Decode('${body['data']}');
+          _attachmentUploads[id]!.addAll(bytes);
+          return {'received': _attachmentUploads[id]!.length};
+        }
+        if (op == 'finish') return {'id': '${body!['id']}', 'path': '/attachments/${body!['id']}/file'};
+        return {};
       case 'history':
         return {
           'messages': jsonDecode(jsonEncode(older)),
@@ -130,6 +146,9 @@ class FakeBunnyClient extends BunnyClient {
   final Map<String, Map<String, dynamic>> files = {};
   final List<String> folders = [];
   final List<Map<String, dynamic>> fileOps = [];
+  int _attachmentSeq = 0;
+  String? _attachmentId;
+  final Map<String, List<int>> _attachmentUploads = {};
   String fileText = '文件内容';
 
   Future<Map<String, dynamic>> _files(Map<String, dynamic> body) async {

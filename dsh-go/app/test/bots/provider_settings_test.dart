@@ -146,6 +146,31 @@ void main() {
     expect(port.lastClearKey, isFalse);
   });
 
+  testWidgets('model editor prefills official defaults, drops enabled switch and edits from row action', (tester) async {
+    final port = _MemoryProviderPort(_catalog());
+    await tester.pumpWidget(bunnyApp(MbotProviderSettingsPage(port: port)));
+    await tester.pumpAndSettle();
+    final edit = find.byKey(const ValueKey('mbot.model.edit.p.MiniMax-M3.1-Flash'));
+    expect(edit, findsOneWidget);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mbot.model.enabled')), findsNothing);
+    expect(find.text('留空则使用mcode默认值'), findsNWidgets(2));
+    expect(tester.widget<TextField>(find.byKey(const Key('mbot.model.context'))).controller!.text, '512000');
+    expect(tester.widget<TextField>(find.byKey(const Key('mbot.model.output'))).controller!.text, '128000');
+    await tester.enterText(find.byKey(const Key('mbot.model.context')), '');
+    await tester.enterText(find.byKey(const Key('mbot.model.output')), '');
+    await tester.tap(find.byKey(const Key('mbot.model.save')));
+    await tester.pumpAndSettle();
+    final row = (port.saves.last['modelSettings'] as List).single as Map;
+    expect(row.containsKey('limit'), isFalse);
+    expect(row['enabled'], isTrue);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('mbot.model.context'))).controller!.text, '512000');
+    expect(tester.widget<TextField>(find.byKey(const Key('mbot.model.output'))).controller!.text, '128000');
+  });
+
   testWidgets('provider model editor keeps reasoning levels low to high on save', (tester) async {
     final port = _MemoryProviderPort(_catalog());
     await tester.pumpWidget(bunnyApp(MbotProviderSettingsPage(port: port)));

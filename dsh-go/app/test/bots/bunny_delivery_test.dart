@@ -76,21 +76,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.filecard.f1')), findsOneWidget);
     expect(find.text('TXT · 120 B'), findsOneWidget);
-    final rich = tester
-        .widgetList<RichText>(find.byType(RichText))
-        .firstWhere((widget) => widget.text.toPlainText() == '已生成 joke.txt 文件');
-    TextSpan? link;
-    rich.text.visitChildren((span) {
-      if (span is TextSpan && span.text == 'joke.txt') {
-        link = span;
-        return false;
-      }
-      return true;
-    });
-    expect(link, isNotNull);
-    expect(link!.style?.decoration, TextDecoration.underline);
-    expect(link!.recognizer, isA<TapGestureRecognizer>());
-    (link!.recognizer as TapGestureRecognizer).onTap!();
+    final link = find.descendant(
+      of: find.byKey(const Key('bunny.bubble.a1')),
+      matching: find.textContaining('joke.txt', findRichText: true),
+    );
+    expect(link, findsWidgets);
+    await tester.tap(link.first);
     await tester.pumpAndSettle();
     expect(find.text('文件内容'), findsOneWidget);
     expect(find.byKey(const Key('bunny.viewer.menu')), findsOneWidget);

@@ -98,9 +98,11 @@ void main() {
         find.byKey(const Key('mbot.model.context')), '1000000');
     await tester.enterText(
         find.byKey(const Key('mbot.model.output')), '128000');
-    await tester.ensureVisible(find.widgetWithText(FilterChip, 'high'));
+    await tester.ensureVisible(find.byKey(const Key('mbot.model.effort')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, 'high'));
+    await tester.enterText(find.byKey(const Key('mbot.model.effort')), 'high');
+    await tester.tap(find.byKey(const Key('mbot.model.effort.add')));
+    await tester.pumpAndSettle();
     await tester
         .ensureVisible(find.byKey(const ValueKey('mbot.model.input.image')));
     await tester.pumpAndSettle();

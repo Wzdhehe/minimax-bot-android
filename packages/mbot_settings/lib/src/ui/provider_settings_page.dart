@@ -325,6 +325,16 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                   trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
+                                        IconButton(
+                                            key: ValueKey(
+                                                'mbot.model.edit.${provider.id}.${model.modelId}'),
+                                            tooltip: t('editModelAction'),
+                                            icon: const Icon(Icons.edit_outlined,
+                                                size: 20),
+                                            onPressed: _busy || _editing
+                                                ? null
+                                                : () => _editModel(
+                                                    provider, model)),
                                         if (widget.allowDefault ||
                                             widget.testProvider != null)
                                           PopupMenuButton<String>(
@@ -333,7 +343,9 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                                   provider.enabled &&
                                                   model.enabled,
                                               onSelected: (value) {
-                                                if (value == 'default') {
+                                                if (value == 'edit') {
+                                                  _editModel(provider, model);
+                                                } else if (value == 'default') {
                                                   _run(() => widget.port
                                                       .selectDefault(
                                                           provider.id,
@@ -344,15 +356,25 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                                 }
                                               },
                                               itemBuilder: (_) => [
+                                                    PopupMenuItem(
+                                                        value: 'edit',
+                                                        child: Text(t(
+                                                            'editModelAction'))),
                                                     if (widget.allowDefault)
                                                       PopupMenuItem(
                                                           value: 'default',
+                                                          enabled: provider
+                                                                  .enabled &&
+                                                              model.enabled,
                                                           child: Text(
                                                               t('default'))),
                                                     if (widget.testProvider !=
                                                         null)
                                                       PopupMenuItem(
                                                           value: 'test',
+                                                          enabled: provider
+                                                                  .enabled &&
+                                                              model.enabled,
                                                           child:
                                                               Text(t('test'))),
                                                   ]),

@@ -3,6 +3,7 @@
 // mbot's database and does not represent a signed-in MiniMax account.
 import { coordinate, quoteOf, fileOf } from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
+import { createAttachmentStore } from './bunny-attachments.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
@@ -18,16 +19,32 @@ import { createBotFdTransport } from '../../runtime/minimax-bot-host/bot-fd-tran
 import { startBotFdIngress } from '../../runtime/minimax-bot-host/bot-fd-ingress.mjs';
 
 const pin = '787f87af8420e55fb7f3c51e254db696e6eb3ab2';
-const EFFORT_ORDER = ['none', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+// Mirrors official packages/shared/src/thinking-effort.ts.
+const EFFORT_RANKS = new Map(Object.entries({
+  off: 1, none: 1, on: 2, minimal: 3, min: 3, low: 4, light: 4, medium: 5,
+  med: 5, normal: 5, standard: 5, high: 6, xhigh: 7, 'x-high': 7, max: 8,
+  maximum: 8, ultra: 9,
+}));
 function sortEfforts(values) {
-  const list = Array.isArray(values) ? [...new Set(values.filter(v => typeof v === 'string' && v))] : [];
-  return list.map((value, index) => ({ value, index })).sort((a, b) => {
-    const ai = EFFORT_ORDER.indexOf(a.value), bi = EFFORT_ORDER.indexOf(b.value);
-    if (ai !== -1 && bi !== -1) return ai - bi;
-    if (ai !== -1) return -1;
-    if (bi !== -1) return 1;
-    return a.index - b.index;
-  }).map(row => row.value);
+  const options = [];
+  if (!Array.isArray(values)) return options;
+  for (const raw of values) {
+    if (typeof raw !== 'string') continue;
+    const value = raw.trim();
+    if (value && !options.includes(value)) options.push(value);
+  }
+  const slots = [], known = [];
+  options.forEach((option, index) => {
+    const rank = EFFORT_RANKS.get(option.toLowerCase());
+    if (rank === undefined) return;
+    slots.push(index);
+    known.push({ option, rank, order: index });
+  });
+  if (known.length < 2) return options;
+  known.sort((a, b) => a.rank - b.rank || a.order - b.order);
+  const sorted = [...options];
+  slots.forEach((slot, i) => { sorted[slot] = known[i].option; });
+  return sorted;
 }
 
 export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon, Database, filesystem,
@@ -50,6 +67,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   })();
   else if (version !== 1) throw Error('preview_schema_unknown');
   const files = createDeliverableStore({ db: main.rawDb });
+  const attachments = createAttachmentStore({ db: main.rawDb });
   const review = { async assertWritable(value) {
     if (typeof value !== 'string' || value.length > 10000 || value.includes('\0')) throw Error('invalid_space');
   } };
@@ -90,9 +108,19 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     async coordinate(ctx) {
       const run = current;
       run.userId = ctx.userId;
-      const record = () => patch(ctx.userId, {read:run.read, quote:run.quote, file:run.file?.name});
+      const record = () => patch(ctx.userId, {
+        read: run.read,
+        quote: run.quote,
+        file: run.file?.name,
+        fileThumb: run.file?.thumb,
+        fileMime: run.file?.mime,
+        fileKind: run.file?.local ? 'local' : run.file?.kind,
+        fileSize: run.file?.size,
+        fileId: run.file?.assetId,
+        filePath: run.file?.path,
+      });
       record();
-      return coordinate(run, { ...ctx, files: { store: files } }, () => { run.read = true; record(); });
+      return coordinate(run, { ...ctx, files: { store: files, attachments: { store: attachments, items: run.attachments ?? [] } } }, () => { run.read = true; record(); });
     },
     onReply(ids) {
       const id = Array.isArray(ids) ? ids.at(-1) : ids;
@@ -120,9 +148,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     row.models.map(modelId => {
       const settings = row.modelSettings?.find(s => s.modelId === modelId);
       const mini = /^MiniMax-(M3\.1-Flash|M4(-Highspeed)?|Internal-Model)$/i.test(modelId);
+      const officialContext = /^MiniMax-M4(-Highspeed)?$/i.test(modelId) ? 400000 : (mini ? 512000 : undefined);
+      const officialOutput = mini ? 128000 : undefined;
       return { providerId: row.providerId, modelId, apiFormat:row.apiFormat,
-        inputs:settings?.modalities?.input, maxTokens:settings?.limit?.output,
-        contextWindow:settings?.limit?.context ?? (mini ? 524288 : undefined),
+        inputs:settings?.modalities?.input, maxTokens:settings?.limit?.output ?? officialOutput,
+        contextWindow:settings?.limit?.context ?? officialContext,
         efforts:settings?.reasoning === false ? [] : sortEfforts(settings?.effortOptions ?? (mini ? ['low','medium','high','xhigh','max'] : [])),
         name: descriptor.catalog.providers.find(p => p.providerId === row.providerId).name };
     }));
@@ -180,6 +210,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (await turn.receipt.stop() !== 'accepted' && current === turn) throw Error();
       return {};
     }
+    if (path === '/attachment') {
+      if (body?.op === 'begin') return attachments.begin(body);
+      if (body?.op === 'chunk') return attachments.chunk(body);
+      if (body?.op === 'finish') return attachments.finish(body);
+      if (body?.op === 'cancel') return attachments.cancel(body);
+      throw Error();
+    }
     if (saving || current) throw Error();
     saving = true;
     try {
@@ -215,8 +252,18 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (ask && ask.status === 'answered') throw Error();
       const model = await selection('assistant');
       if (!model) throw Error();
+      let fileInput = body.file;
+      const runAttachments = [];
+      if (fileInput && typeof fileInput === 'object' && typeof fileInput.attachmentId === 'string') {
+        const asset = attachments.get(fileInput.attachmentId);
+        if (!asset) throw Error();
+        if (fileInput.name !== undefined && fileInput.name !== asset.name) throw Error();
+        fileInput = { name: asset.name, mime: asset.mime, local: true, size: asset.size,
+          assetId: asset.id, path: asset.path };
+        runAttachments.push(asset);
+      }
       const run = { id:randomUUID(), read:false, model, worker:await selection('task'),
-        quote:quoteOf(body.quote), file:fileOf(body.file, model) };
+        quote:quoteOf(body.quote), file:fileOf(fileInput, model), attachments: runAttachments };
       current = run;
       terminal = undefined;
       const finish = status => {
@@ -247,7 +294,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (req.method === 'GET' && req.url === '/bunny/progress') {
         return reply(200, { active: active() });
       }
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;
