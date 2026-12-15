@@ -1,6 +1,20 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-15 Bunny Preview 官方交互改造（af03d32 + c511163）
+
+按官方桌面版反馈完成整套移动端交互与预览服务端改造（源码 HEAD 在提交时为 `c5111634c81c5fb5677dadec085223ffb6dcff35`）：移除手动交办与 Space，统一为全局单 Bunny 会话；等待回复只显示「正在思考」省略号气泡并保留停止按钮，不展示流式输出，回合结束加载最终正文；同一回合的多条助手输出（不含思考与工具调用帧）按独立消息存储并渲染为多个气泡；Ask 支持 60 秒倒计时、自动/手动跳过、已跳过态点击「回答问题」重开、重开显示相对时间、选项/自定义输入/提交并按 `askId` 持久化回答；用户消息仅在 API 实际接收/首事件后显示「已读」，失败/中止按 `turn` meta 显示与重试；不加表情，点击或长按任意气泡仅对被选气泡显示复制/回复，回复引用经 `quote` 发送并持久化；权限仅本地三档 `default`（询问）/`auto`（仅高风险询问）/`bypassPermissions`（完全访问），无 `follow`/跟随全局，composer 与设置页均可切换；模型面板按服务端 `models[].efforts` 选择思考强度并提交到 `assistant/task.effort`；composer 如有「+」附件（图片 JPG/PNG/GIF/WEBP ≤10MB、PDF/TXT/MD、视频 MP4/MOV/AVI/MKV；视频经新原生插件 `minimax/bunny-files` 上传 MiniMax Files API `purpose=video_understanding` 换 `mm_file://`，失败仅 ≤512KB 小视频 inline）与条件麦克风；原生模型请求体上限从 1MiB 提到 20MiB（`ModelRequestWire`/`NativeModelRequestHost`/`NativeModelChannels`/`NativeModelBroker`/`BoundedPipeReader`），保持 UID/FD/鉴权检查不变；交付物新增预览主库 `bunny-files.mjs`（`/bunny/files` list/read/mkdir/renameFile/moveFile/renameFolder/moveFolder，助手/工作模型经 `deliver_file` 等工具创建/整理），回合 `files` meta 动态补全当前名称位置，会话内助手正文文件名渲染蓝色可点链接与文件卡片（打开、重命名、移动、在交付物空间查看）；交付物空间支持名称/内容搜索、类型筛选、时间/大小/名称排序、文件夹面包屑/新建/重命名/移动与重开保留；设置页配置 ASR Key（`SecretStore` 的 `bunny_asr`，不明文入库）与「显示麦克风按钮」开关（`SharedPreferences` 的 `bunny_asr_mic`），仅两者都满足才显示麦克风，录音复用 `dsh/voice` 16k WAV，经 MiniMax `speech_to_text`（`model=asr-1.0`）转写，失败仅通用提示且不泄露 Key；预览路径禁用过度下拉变形（`BunnyNoStretchScrollBehavior` + `ClampingScrollPhysics`）。历史每页 30 条 + `nextCursor`，Flutter 列表顶部可加载更早消息。
+
+**本机 Windows 已执行验证**：
+- JS：`node --check` 检查 `bunny-actions.mjs`/`bunny-preview.mjs`/`bunny-files.mjs`/`bunny-text-executor.mjs` 通过；`python dsh-go/tooling/android-node-probe/run-bunny-device.py --preview --bundle-only` 通过（`Verified 104 official Bunny inputs`，`Bunny preview JS bytes: 867724`）；此前用临时 Node `node:sqlite` 脚本验证交付物 store、动作 helper、`coordinate` 多气泡与 Ask（脚本已删）。扩展后的 `test-bunny-preview.py` 依赖 Linux `.so`，**Windows 未运行**；未得到 Linux FD 集成测试结果。
+- Flutter：`flutter analyze --no-pub lib/bunny` 与全部新 Bunny 测试文件 `No issues found`；定向 `flutter test --no-pub --dart-define=BUNNY_PREVIEW=true test/bots/bunny_home_test.dart test/bots/bunny_home_state_test.dart test/bots/bunny_attachments_test.dart test/bots/bunny_delivery_test.dart test/bots/bunny_ask_card_test.dart test/bots/bunny_settings_test.dart test/bots/bunny_files_test.dart test/bots/bot_app_test.dart` 共 **42 项全部通过**（含 320 宽浅/深色、无过度下拉、多气泡、等待省略号/停止/已读、Ask 倒计时/跳过/重开/回答、错误重试、权限三档、effort、分页、图片/视频附件、ASR 设置/麦克风、交付物页/查看器/文件卡片/链接、客户端连接等待）。`packages/mbot_settings` 本机 Windows 因缺 package 依赖配置未重跑；本轮未改该包（此前 Linux 31 项通过）。
+- Kotlin：`:app:compileX64DebugKotlin -x verifyX64BotProduct` 通过；`:app:testX64DebugUnitTest --tests "io.github.ccch1mneyyy.dsh_app.bot.BunnyFileUploadTest" -x verifyX64BotProduct` 通过（XML `tests="3" failures="0" errors="0"`：仅允许 MiniMax 上传端点、视频文件名/响应解析、20MiB 常量）。因产品准备目录未重新执行，单元测试跳过了 `verifyX64BotProduct`。
+- APK：`run-bunny-device.py --preview` 完成构建并 `install -r`，APK SHA256 `e5f16f8b3ad5cf2eb59d2e04dd6715a36bc0ae51e7cd012a11827d301af65572`；脚本在 `am start` 阶段以 `preview_activity_not_started` 退出（退出码 1）。手动启动后在 API 35 模拟器上观察到 `bot_ready`，可读 descriptor，`/bunny/state` 返回新字段（`permission=default`、`nextCursor`、消息 meta），UI dump 可见新入口（交付物空间/模型设置）与历史气泡。
+
+**设备验收未完成（明确不算通过）**：本机模拟器在启动/打开新 APK 后多次发生 host SIGSEGV（期间一次主机内存耗尽导致用户重启电脑；降至 1536MB/2 核后仍崩溃），为避免继续影响主机未再启动模拟器。因此真实模型回合、多气泡与 `deliver_file` 真实行为、Ask 倒计时/回答、effort 真实请求、图片/视频附件与 Files API 上传、ASR 真实转写、交付物空间 UI、重开持久化与设备截图均**未验证**；仅完成构建、安装、启动到 `bot_ready` 及上述状态端点/静态 UI dump。需在稳定主机或真机补做完整设备验收。
+
+**边界**：preview 的交付物工具只写预览文本交付物库，无 shell 或宿主任意文件系统写入；权限三档仅持久化偏好，preview 无工具执行且未改正式 mbot 隔离；视频 Files API 仅接受 MiniMax 域名；ASR 真实转写依赖设备麦克风与有效 ASR Key。
+
 ## Bunny Preview 单会话协议更新
 
 覆盖下方旧版交办与流式说明。新协议由助手选择一次工作模型委派，工作模型返回正文，不执行系统命令。进度只含轮次和供应商事件确认，历史每页 30 条。引用、Ask 和已读另存于预览库。Linux 上 31 项 Bunny 单测通过，真实 FD SQLite 与模拟 Anthropic 事件通过委派、Ask、引用、中止、重启。设备与真实模型未验证。需配套更新 Flutter，再重新打包。
