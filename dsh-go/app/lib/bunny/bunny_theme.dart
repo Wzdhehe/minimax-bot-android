@@ -83,3 +83,18 @@ ThemeData bunnyTheme(ThemeData base) {
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: colors.primary)),
   );
 }
+
+/// Preview scroll behavior: clamping physics with no stretching/glow
+/// overscroll effect, so pulling past the end never deforms the page.
+class BunnyNoStretchScrollBehavior extends MaterialScrollBehavior {
+  const BunnyNoStretchScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+}
+
+const bunnyNoStretchScrollBehavior = BunnyNoStretchScrollBehavior();

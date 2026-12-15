@@ -14,6 +14,7 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import io.github.ccch1mneyyy.dsh_app.isolation.ModelRequestWire
 import io.github.ccch1mneyyy.dsh_app.model.ModelBrokerCode
 import io.github.ccch1mneyyy.dsh_app.model.ModelBrokerFailure
 import io.github.ccch1mneyyy.dsh_app.model.NativeBrokerSession
@@ -157,7 +158,7 @@ internal class NativeModelChannels(
 
 private fun connectAuthenticatedModelRequest(session: NativeBrokerSession, request: String): ParcelFileDescriptor {
     val bytes = request.toByteArray(Charsets.UTF_8)
-    if (bytes.size !in 1..1024 * 1024) throw ModelBrokerFailure(ModelBrokerCode.INVALID_REQUEST)
+    if (bytes.size !in 1..ModelRequestWire.MAX_BODY_BYTES) throw ModelBrokerFailure(ModelBrokerCode.INVALID_REQUEST)
     requireNativeJsonBudget(request, ModelBrokerCode.INVALID_REQUEST)
     val endpoint = try { URI(session.baseUrl) }
         catch (_: Exception) { throw ModelBrokerFailure(ModelBrokerCode.INVALID_REQUEST) }

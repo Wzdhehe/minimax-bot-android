@@ -1,86 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_theme.dart';
-import 'package:dsh_app/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Client extends BunnyClient {
-  final updates = <BunnyData>[];
-  final state = <String, dynamic>{
-    'preview': true,
-    'models': [
-      {'modelId': 'Flash', 'providerId': 'p', 'name': 'Local'},
-    ],
-    'messages': [],
-    'spaces': [],
-  };
-  @override
-  Future<void> connect() async {}
-  @override
-  Future<BunnyData> call(String action, [BunnyData? body]) async {
-    if (body != null) updates.add(body);
-    switch (action) {
-      case 'state':
-        return {...state};
-      case 'model':
-        state[body!['role']] = body;
-        return {};
-      case 'send':
-        return {'id': 'run'};
-      case 'progress':
-        return {
-          'active': {'id': 'run', 'partial': 'Streaming'},
-        };
-      case 'stop':
-        return {};
-      default:
-        throw StateError(action);
-    }
-  }
-}
+import 'bunny_test_support.dart';
 
 void main() {
-  for (final dark in [true, false]) {
-    testWidgets('Bunny fits a narrow keyboard and exposes spaces, dark=$dark', (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(320, 568);
-      addTearDown(tester.view.reset);
-      final client = _Client();
-      client.state['assistant'] = {'modelId': 'A very long name / MiniMax-M3.1-Flash', 'providerId': 'p'};
-      client.state['spaces'] = [
-        {'id': 's', 'name': '周末计划'},
-      ];
-      client.state['messages'] = [
-        {'role': 'user', 'text': '你好'},
-        {'role': 'assistant', 'text': '你好！'},
-      ];
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: AppLocale.zhCN,
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          theme: bunnyTheme(ThemeData(brightness: dark ? Brightness.dark : Brightness.light)),
-          home: BunnyHome(client: client),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byTooltip(lookupL10n(AppLocale.zhCN).commonCopy), findsOneWidget);
-      await tester.tap(find.byTooltip('空间'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('周末计划'));
-      await tester.pumpAndSettle();
-      expect(find.text('周末计划'), findsOneWidget);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 285);
-      await tester.enterText(find.byType(TextField), '第一行\n第二行\n第三行');
-      await tester.pumpAndSettle();
-      expect(tester.getBottomRight(find.byTooltip('发送')).dy, lessThanOrEqualTo(283));
-      expect(tester.getSize(find.text('交办')).width, greaterThan(24));
-      expect(tester.takeException(), isNull);
-    });
-  }
-
   testWidgets('provider save waits for retiring runtime without starting twice', (tester) async {
     const channel = MethodChannel('minimax/bot-runtime');
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -103,36 +30,163 @@ void main() {
     expect(calls, ['start', 'descriptor', 'status', 'descriptor']);
   });
 
-  testWidgets('one Bunny, two independent choices, work turn streams and stops', (tester) async {
-    final client = _Client();
-    await tester.pumpWidget(MaterialApp(home: BunnyHome(client: client)));
-    await tester.pumpAndSettle();
-    expect(find.text('Bunny'), findsOneWidget);
-    for (final role in ['Assistant model', 'Work model']) {
-      await tester.tap(find.byTooltip('Models'));
+  for (final dark in [true, false]) {
+    testWidgets('Bunny fits a narrow keyboard without old spaces/delegate/overscroll, dark=$dark', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      final client = FakeBunnyClient();
+      client.state['messages'] = [
+        {'id': 'u1', 'role': 'user', 'text': '你好', 'read': true},
+        {'id': 'a1', 'role': 'assistant', 'text': '你好！'},
+      ];
+      final settings = await memorySettings();
+      await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings), dark: dark));
       await tester.pumpAndSettle();
-      expect(find.text('Manage providers'), findsOneWidget);
-      await tester.tap(find.text(role).last);
+      expect(find.text('Bunny'), findsWidgets);
+      expect(find.text('交办'), findsNothing);
+      expect(find.text('空间'), findsNothing);
+      expect(find.text('新建空间'), findsNothing);
+      expect(find.byKey(const Key('bunny.attach')), findsOneWidget);
+      expect(find.byKey(const Key('bunny.permission')), findsOneWidget);
+      expect(find.byKey(const Key('bunny.send')), findsOneWidget);
+      final listView = tester.widget<ListView>(find.byType(ListView));
+      final physics = listView.physics;
+      expect(physics is ClampingScrollPhysics || physics?.parent is ClampingScrollPhysics, isTrue);
+      expect(tester.takeException(), isNull);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 285);
+      await tester.enterText(find.byKey(const Key('bunny.draft')), '第一行\n第二行\n第三行');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Flash').last);
-      await tester.pumpAndSettle();
-    }
-    expect(client.updates.map((item) => item['role']), ['assistant', 'task']);
-    await tester.tap(find.text('Work'));
+      expect(tester.getBottomRight(find.byKey(const Key('bunny.send'))).dy, lessThanOrEqualTo(283));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('history renders each assistant segment as its own bubble with read receipt', (tester) async {
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      {'id': 'u1', 'role': 'user', 'text': '旧问题', 'read': true},
+      {'id': 'a1', 'role': 'assistant', 'text': '第一条'},
+      {'id': 'a2', 'role': 'assistant', 'text': '第二条'},
+      {'id': 'u2', 'role': 'user', 'text': '未读问题'},
+    ];
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'hello');
-    await tester.pump();
-    await tester.tap(find.byTooltip('Send'));
-    await tester.pump();
-    final composer = tester.widget<TextField>(find.byType(TextField));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump();
-    expect(client.updates.last, {'text': 'hello', 'role': 'task', 'spaceId': null});
-    expect(find.text('Streaming'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)), same(composer));
-    await tester.tap(find.byTooltip('Stop'));
+    expect(find.byKey(const Key('bunny.bubble.a1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.bubble.a2')), findsOneWidget);
+    expect(find.text('第一条'), findsOneWidget);
+    expect(find.text('第二条'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.read.u1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.read.u2')), findsNothing);
+    expect(find.byIcon(Icons.copy_rounded), findsNothing);
+    expect(find.byIcon(Icons.stop_rounded), findsNothing);
+  });
+
+  testWidgets('waiting shows thinking ellipsis, read receipt, stop, then loads final text only', (tester) async {
+    final client = FakeBunnyClient();
+    client.progressQueue.add({
+      'active': {'id': 'run-1', 'read': true},
+    });
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
-    expect(client.updates.last, {'id': 'run'});
-    expect(find.byTooltip('Send'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('bunny.draft')), '你好');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.send')));
+    await tester.pump();
+    expect(client.sentBodies.single, {'text': '你好'});
+    expect(find.byKey(const Key('bunny.thinking')), findsOneWidget);
+    expect(find.textContaining('正在思考'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.stop')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.send')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 360));
+    expect(find.byKey(const Key('bunny.read.local-1')), findsOneWidget);
+    expect(find.textContaining('正在思考'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.stop')));
+    await tester.pump();
+    expect(client.calls.where((c) => c.$1 == 'stop').single.$2, <String, dynamic>{'id': 'run-1'});
+    client.state['messages'] = [
+      {'id': 'u1', 'role': 'user', 'text': '你好', 'read': true, 'turn': 'completed'},
+      {'id': 'a1', 'role': 'assistant', 'text': '最终正文'},
+    ];
+    client.state['terminal'] = 'completed';
+    await tester.pump(const Duration(milliseconds: 360));
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.thinking')), findsNothing);
+    expect(find.text('最终正文'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.send')), findsOneWidget);
+  });
+
+  testWidgets('permission selector only offers three local modes and persists', (tester) async {
+    final client = FakeBunnyClient();
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.permission')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.permission.option.default')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.permission.option.auto')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.permission.option.bypassPermissions')), findsOneWidget);
+    expect(find.text('跟随全局'), findsNothing);
+    expect(find.byKey(const Key('bunny.permission.option.follow')), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.permission.option.auto')));
+    await tester.pumpAndSettle();
+    expect(client.calls.last.$1, 'permission');
+    expect(client.calls.last.$2, <String, dynamic>{'mode': 'auto'});
+    expect(client.state['permission'], 'auto');
+    expect(find.text('自动'), findsOneWidget);
+  });
+
+  testWidgets('model selection exposes effort levels and no delegate button', (tester) async {
+    final client = FakeBunnyClient();
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.models')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.models.assistant')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.model.option.assistant.p.MiniMax-M3')));
+    await tester.pumpAndSettle();
+    expect(find.text('模型默认'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.effort.low')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.effort.high')));
+    await tester.pumpAndSettle();
+    expect(client.calls.where((c) => c.$1 == 'model').last.$2, <String, dynamic>{
+      'role': 'assistant',
+      'providerId': 'p',
+      'modelId': 'MiniMax-M3',
+      'effort': 'high',
+    });
+    expect(client.state['assistant'], {'providerId': 'p', 'modelId': 'MiniMax-M3', 'effort': 'high'});
+    await tester.tap(find.byKey(const Key('bunny.models')));
+    await tester.pumpAndSettle();
+    expect(find.text('MiniMax-M3 · high'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.models.task')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.model.option.task.p.Worker')));
+    await tester.pumpAndSettle();
+    expect(client.calls.where((c) => c.$1 == 'model').last.$2, <String, dynamic>{
+      'role': 'task',
+      'providerId': 'p',
+      'modelId': 'Worker',
+    });
+    expect(find.text('交办'), findsNothing);
+    final config = tester.widget<ScrollConfiguration>(
+      find.byWidgetPredicate((widget) => widget is ScrollConfiguration && widget.behavior is BunnyNoStretchScrollBehavior).first,
+    );
+    expect(config.behavior, isA<BunnyNoStretchScrollBehavior>());
+    final physics = config.behavior.getScrollPhysics(tester.element(find.byType(Scaffold)));
+    expect(physics, isA<ClampingScrollPhysics>());
+    final child = const SizedBox();
+    expect(
+      config.behavior.buildOverscrollIndicator(
+        tester.element(find.byType(Scaffold)),
+        child,
+        const ScrollableDetails(direction: AxisDirection.down),
+      ),
+      same(child),
+    );
   });
 }

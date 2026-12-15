@@ -16,7 +16,7 @@ internal fun readBoundedRequestPipe(
     channel: ParcelFileDescriptor, length: Int, maxBytes: Int,
     timeoutMs: Long, cancelled: () -> Boolean,
 ): ByteArray {
-    if (maxBytes !in 1..8 * 1024 * 1024 || length !in 0..maxBytes || timeoutMs !in 100..10_000) {
+    if (maxBytes !in 1..32 * 1024 * 1024 || length !in 0..maxBytes || timeoutMs !in 100..10_000) {
         throw RuntimeDataFailure(RuntimeDataCode.INVALID)
     }
     try {

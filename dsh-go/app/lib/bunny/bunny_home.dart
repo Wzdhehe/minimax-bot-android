@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mbot_settings/mbot_settings.dart';
@@ -10,7 +11,13 @@ import 'package:mbot_settings/mbot_settings.dart';
 import '../bot/bot_providers.dart';
 import '../launch/launch_state.dart';
 import '../l10n/l10n.dart';
+import '../ui/chat/voice/voice_bridge.dart';
 import 'bunny_art.dart';
+import 'bunny_ask_card.dart';
+import 'bunny_attachments.dart';
+import 'bunny_files.dart';
+import 'bunny_settings.dart';
+import 'bunny_theme.dart';
 
 typedef BunnyData = Map<String, dynamic>;
 
@@ -55,7 +62,7 @@ class BunnyClient {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
     }
-    final response = await request.close().timeout(const Duration(seconds: 25));
+    final response = await request.close().timeout(const Duration(seconds: 60));
     final data = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) throw const FormatException();
     return jsonDecode(data) as BunnyData;
@@ -65,66 +72,102 @@ class BunnyClient {
 }
 
 class BunnyHome extends StatefulWidget {
-  const BunnyHome({super.key, this.client});
+  const BunnyHome({
+    super.key,
+    this.client,
+    this.picker,
+    this.uploader,
+    this.voice,
+    this.settings,
+    this.asr,
+    this.readFile,
+  });
+
   final BunnyClient? client;
+  final BunnyPicker? picker;
+  final BunnyVideoUploader? uploader;
+  final VoiceBridge? voice;
+  final BunnySettings? settings;
+  final BunnyAsr? asr;
+  final Future<Uint8List> Function(String path)? readFile;
+
   @override
   State<BunnyHome> createState() => _BunnyHomeState();
 }
 
 class _BunnyHomeState extends State<BunnyHome> {
-  late final client = widget.client ?? BunnyClient();
-  final partial = ValueNotifier<String>('');
+  late final BunnyClient client = widget.client ?? BunnyClient();
+  late final BunnyPicker picker = widget.picker ?? const DeviceBunnyPicker();
+  late final BunnyVideoUploader uploader = widget.uploader ?? const ChannelBunnyVideoUploader();
+  late final VoiceBridge voice = widget.voice ?? MethodChannelVoiceBridge();
+  late final BunnySettings settings = widget.settings ?? BunnySettings();
+  late final BunnyAsr asr = widget.asr ?? BunnyAsr();
   final draft = TextEditingController();
+  final scroll = ScrollController();
+
   BunnyData? data;
-  String? space, pending;
-  bool busy = false, failed = false, work = false;
-  Timer? timer;
+  List<BunnyData> messages = [];
+  String? nextCursor;
+  bool busy = false, failed = false, sending = false, waiting = false, activeRead = false;
+  bool loadingOlder = false, uploading = false, recording = false, transcribing = false;
+  String? _activeId;
+  String? selectedId;
+  BunnyData? replyQuote;
+  BunnyAttachment? attachment;
+  String? _asrKey;
+  bool _showMic = true;
   int generation = 0;
+  int _localSeq = 0;
+  Timer? pollTimer;
+  Map<String, dynamic>? _lastPayload;
+  final Map<String, Map<String, dynamic>> _payloads = {};
+  final Set<String> _skipping = {};
+
   String label(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+  bool get ready => data != null && !busy && !failed;
+  String get permission => '${data?['permission'] ?? 'default'}';
 
   @override
   void initState() {
     super.initState();
+    scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) LaunchController.active.value?.ready(waitsForEngine: false);
     });
+    _refreshSettings();
     _load();
   }
 
   @override
   void dispose() {
-    timer?.cancel();
+    pollTimer?.cancel();
     generation++;
+    scroll.removeListener(_onScroll);
+    scroll.dispose();
     client.close();
-    partial.dispose();
+    asr.close();
     draft.dispose();
     super.dispose();
   }
 
-  void _poll(int id) {
-    timer?.cancel();
-    timer = Timer(const Duration(milliseconds: 320), () async {
-      try {
-        final progress = await client.call('progress');
-        if (!mounted || generation != id) return;
-        if (progress['active'] == null) {
-          await _load(reconnect: false);
-        } else {
-          if (progress['active']['id'] != data?['active']?['id']) {
-            await _load(reconnect: false);
-            return;
-          }
-          partial.value = progress['active']['partial'] as String;
-          _poll(id);
-        }
-      } catch (_) {
-        if (mounted && generation == id) setState(() => failed = true);
-      }
+  void _onScroll() {
+    if (!scroll.hasClients) return;
+    final position = scroll.position;
+    if (position.maxScrollExtent - position.pixels < 200) _loadOlder();
+  }
+
+  Future<void> _refreshSettings() async {
+    final key = await settings.readAsrKey();
+    final mic = await settings.readShowMic();
+    if (!mounted) return;
+    setState(() {
+      _asrKey = key;
+      _showMic = mic;
     });
   }
 
   Future<void> _load({bool reconnect = true}) async {
-    timer?.cancel();
+    pollTimer?.cancel();
     final id = ++generation;
     setState(() {
       busy = true;
@@ -135,48 +178,325 @@ class _BunnyHomeState extends State<BunnyHome> {
       final state = await client.call('state');
       if (!mounted || id != generation) return;
       if (state['preview'] != true) throw const FormatException();
-      setState(() {
-        partial.value = state['active']?['partial'] as String? ?? '';
-        data = state;
-        pending = null;
-      });
-      if (state['active'] != null) _poll(id);
-    } catch (_) {
-      if (mounted && id == generation) setState(() => failed = true);
-    } finally {
-      if (mounted && id == generation) setState(() => busy = false);
-    }
-  }
-
-  Future<void> _change(String action, BunnyData input) async {
-    if (busy || failed) return;
-    final id = ++generation;
-    timer?.cancel();
-    setState(() => busy = true);
-    try {
-      final result = await client.call(action, input);
-      if (!mounted || generation != id) return;
-      if (action == 'send') {
-        partial.value = '';
-        pending = input['text'];
-        if (draft.text.trim() == input['text']) draft.clear();
-        setState(() {
-          data!['active'] = {'id': result['id'], 'partial': ''};
-          data!['terminal'] = null;
-          busy = false;
-        });
-        _poll(id);
-      } else {
-        if (action == 'space') space = result['id'] as String;
-        await _load(reconnect: false);
+      final list = (state['messages'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final active = state['active'];
+      final activeId = active is Map ? active['id'] as String? : null;
+      final terminal = state['terminal'] as String?;
+      if (terminal == 'completed' || terminal == 'aborted') {
+        _lastPayload = null;
+        _payloads.clear();
       }
+      setState(() {
+        data = state;
+        messages = list;
+        nextCursor = state['nextCursor'] as String?;
+        waiting = activeId != null;
+        activeRead = active is Map && active['read'] == true;
+        _activeId = activeId;
+        sending = false;
+        busy = false;
+        loadingOlder = false;
+        if (activeId == null) selectedId = null;
+      });
+      if (activeId != null) _poll(id, activeId);
     } catch (_) {
       if (mounted && id == generation) {
         setState(() {
-          failed = true;
           busy = false;
+          failed = true;
+          waiting = false;
+          _activeId = null;
         });
       }
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    final cursor = nextCursor;
+    if (cursor == null || loadingOlder || busy) return;
+    setState(() => loadingOlder = true);
+    try {
+      final page = await client.call('history', {'before': cursor});
+      if (!mounted) return;
+      final older = (page['messages'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final known = messages.map((m) => '${m['id']}').toSet();
+      final fresh = older.where((m) => !known.contains('${m['id']}')).toList();
+      setState(() {
+        messages = [...fresh, ...messages];
+        nextCursor = page['nextCursor'] as String?;
+        loadingOlder = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => loadingOlder = false);
+    }
+  }
+
+  void _poll(int id, String? turnId) {
+    pollTimer?.cancel();
+  
+    pollTimer = Timer(const Duration(milliseconds: 350), () async {
+      if (!mounted || id != generation) return;
+      try {
+        final progress = await client.call('progress');
+        if (!mounted || id != generation) return;
+        final active = progress['active'];
+        if (active == null) {
+          await _load(reconnect: false);
+          return;
+        }
+        if (turnId != null && active is Map && active['id'] != turnId) {
+          await _load(reconnect: false);
+          return;
+        }
+        final read = active is Map && active['read'] == true;
+        if (read != activeRead) setState(() => activeRead = read);
+        _poll(id, turnId);
+      } catch (_) {
+        if (mounted && id == generation) {
+          setState(() {
+            failed = true;
+            waiting = false;
+            _activeId = null;
+          });
+        }
+      }
+    });
+  }
+
+  void _showError(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(text)));
+  }
+
+  Future<void> _changePermission(String mode) async {
+    await client.call('permission', {'mode': mode});
+    if (!mounted) return;
+    setState(() {
+      if (data != null) data!['permission'] = mode;
+    });
+  }
+
+  Future<void> _choosePermission() async {
+    final mode = permission;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  label('权限模式', 'Permission mode'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            for (final item in bunnyPermissionModes)
+              ListTile(
+                key: Key('bunny.permission.option.$item'),
+                leading: Icon(bunnyPermissionIcon(item)),
+                title: Text(bunnyPermissionTitle(context, item)),
+                subtitle: Text(bunnyPermissionDescription(context, item)),
+                trailing: mode == item ? const Icon(Icons.check_rounded) : null,
+                onTap: () => Navigator.pop(context, item),
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || chosen == mode || !mounted) return;
+    try {
+      await _changePermission(chosen);
+    } catch (_) {
+      _showError(label('权限设置失败', 'Could not update permission'));
+    }
+  }
+
+  Widget _heading(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+    ),
+  );
+
+  String roleTitle(String role) => role == 'task' ? label('工作模型', 'Work model') : label('助手模型', 'Assistant model');
+
+  String _modelSummary(String role) {
+    final model = data?[role];
+    if (model is! Map) return label('未选择', 'Not selected');
+    final id = '${model['modelId'] ?? ''}';
+    final effort = model['effort'];
+    return effort is String && effort.isNotEmpty ? '$id · $effort' : id;
+  }
+
+  Widget _badge(IconData icon) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(11),
+        child: Icon(icon, color: colors.primary, size: 21),
+      ),
+    );
+  }
+
+  Future<void> _models() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final models = (data?['models'] as List? ?? const []).whereType<Map>().toList();
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _heading(label('模型设置', 'Models')),
+              for (final role in const ['assistant', 'task'])
+                ListTile(
+                  key: Key('bunny.models.$role'),
+                  leading: _badge(role == 'assistant' ? Icons.chat_bubble_outline_rounded : Icons.work_outline_rounded),
+                  title: Text(roleTitle(role)),
+                  subtitle: Text(_modelSummary(role), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: const Icon(Icons.chevron_right),
+                  enabled: models.isNotEmpty && !busy && !failed && !waiting && !sending,
+                  onTap: () => Navigator.pop(context, role),
+                ),
+              const Divider(indent: 20, endIndent: 20, height: 24),
+              ListTile(
+                key: const Key('bunny.models.settings'),
+                leading: _badge(Icons.settings_outlined),
+                trailing: const Icon(Icons.chevron_right),
+                title: Text(label('设置', 'Settings')),
+                subtitle: Text(label('语音识别与权限', 'Speech and permission')),
+                onTap: () => Navigator.pop(context, 'settings'),
+              ),
+              ListTile(
+                key: const Key('bunny.models.providers'),
+                leading: _badge(Icons.dns_outlined),
+                trailing: const Icon(Icons.chevron_right),
+                title: Text(label('管理供应商', 'Manage providers')),
+                onTap: () => Navigator.pop(context, 'providers'),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'providers') return _providers();
+    if (choice == 'settings') return _openSettings();
+    await _pickModel(choice);
+  }
+
+  Future<void> _pickModel(String role) async {
+    final models = (data?['models'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final selected = data?[role] is Map ? data![role] as Map : const {};
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 18),
+          children: [
+            _heading(roleTitle(role)),
+            for (final model in models)
+              ListTile(
+                key: Key('bunny.model.option.$role.${model['providerId']}.${model['modelId']}'),
+                leading: _badge(Icons.hub_outlined),
+                title: Text('${model['modelId']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${model['name'] ?? ''}'),
+                trailing: selected['providerId'] == model['providerId'] && selected['modelId'] == model['modelId']
+                    ? const Icon(Icons.check_circle_rounded)
+                    : null,
+                onTap: () => Navigator.pop(context, model),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || picked == null) return;
+    final efforts = (picked['efforts'] as List? ?? const []).whereType<String>().toList();
+    String? effort;
+    if (efforts.isNotEmpty) {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 18),
+            children: [
+              _heading(label('思考强度', 'Reasoning effort')),
+              ListTile(
+                key: const Key('bunny.effort.default'),
+                title: Text(label('模型默认', 'Model default')),
+                trailing: (selected['providerId'] == picked['providerId'] &&
+                        selected['modelId'] == picked['modelId'] &&
+                        (selected['effort'] == null || '${selected['effort']}'.isEmpty))
+                    ? const Icon(Icons.check_circle_rounded)
+                    : null,
+                onTap: () => Navigator.pop(context, '__default__'),
+              ),
+              for (final value in efforts)
+                ListTile(
+                  key: Key('bunny.effort.$value'),
+                  title: Text(value),
+                  trailing: selected['providerId'] == picked['providerId'] &&
+                          selected['modelId'] == picked['modelId'] &&
+                          selected['effort'] == value
+                      ? const Icon(Icons.check_circle_rounded)
+                      : null,
+                  onTap: () => Navigator.pop(context, value),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || choice == null) return;
+      effort = choice == '__default__' ? null : choice;
+    }
+    final payload = <String, dynamic>{
+      'role': role,
+      'providerId': picked['providerId'],
+      'modelId': picked['modelId'],
+      'effort': ?effort,
+    };
+    await _changeModel(payload);
+  }
+
+  Future<void> _changeModel(Map<String, dynamic> payload) async {
+    if (busy || failed || waiting || sending) return;
+    setState(() => busy = true);
+    try {
+      await client.call('model', payload);
+      if (!mounted) return;
+      await _load(reconnect: false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => busy = false);
+      _showError(label('模型设置失败', 'Could not update model'));
     }
   }
 
@@ -203,217 +523,858 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (mounted) await _load();
   }
 
-  String roleTitle(String role) => role == 'task' ? label('工作模型', 'Work model') : label('助手模型', 'Assistant model');
-
-  Widget _badge(IconData icon) {
-    final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(14)),
-      child: Padding(
-        padding: const EdgeInsets.all(11),
-        child: Icon(icon, color: colors.primary, size: 21),
+  Future<void> _openSettings() async {
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BunnySettingsPage(
+          settings: settings,
+          permission: permission,
+          onPermission: _changePermission,
+        ),
       ),
     );
+    if (mounted) await _refreshSettings();
   }
 
-  Widget _heading(String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-    ),
-  );
+  bool _askAnswered(String? askId) {
+    if (askId == null) return false;
+    for (final row in messages) {
+      final ask = row['ask'];
+      if ('${row['id']}' == askId && ask is Map && ask['status'] == 'answered') return true;
+    }
+    return false;
+  }
 
-  Future<void> _models() async {
+  Future<void> _sendComposer() async {
+    final text = draft.text.trim();
+    if (text.isEmpty || !ready || waiting || sending || uploading || transcribing) return;
+    final payload = <String, dynamic>{'text': text};
+    if (replyQuote != null) payload['quote'] = replyQuote;
+    if (attachment != null) {
+      try {
+        payload['file'] = attachment!.toSend();
+      } on BunnyAttachmentException {
+        _showError(label('附件无法发送', 'Could not send attachment'));
+        return;
+      }
+    }
+    await _sendPayload(payload, clearComposer: true);
+  }
+
+  Future<void> _sendPayload(Map<String, dynamic> payload, {bool clearComposer = false, String? replaceId}) async {
+    if (!ready || sending || waiting) return;
+    final text = '${payload['text'] ?? ''}';
+    if (text.trim().isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    final models = (data?['models'] as List? ?? []).cast<BunnyData>();
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _heading(label('模型设置', 'Models')),
-              for (final role in ['assistant', 'task'])
-                ListTile(
-                  leading: _badge(role == 'assistant' ? Icons.chat_bubble_outline_rounded : Icons.work_outline_rounded),
-                  title: Text(roleTitle(role)),
-                  subtitle: Text(
-                    data?[role]?['modelId'] as String? ?? label('未选择', 'Not selected'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  enabled: models.isNotEmpty && !busy && !failed && data?['active'] == null,
-                  onTap: () => Navigator.pop(context, role),
-                ),
-              const Divider(indent: 20, endIndent: 20, height: 24),
-              ListTile(
-                leading: _badge(Icons.dns_outlined),
-                trailing: const Icon(Icons.chevron_right),
-                title: Text(label('管理供应商', 'Manage providers')),
-                onTap: () => Navigator.pop(context, 'providers'),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 'providers') return _providers();
-    final picked = await showModalBottomSheet<BunnyData>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: 18),
-          children: [
-            _heading(roleTitle(choice)),
-            for (final model in models)
-              ListTile(
-                leading: _badge(Icons.hub_outlined),
-                title: Text(model['modelId'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(model['name'] as String? ?? ''),
-                trailing:
-                    data?[choice]?['providerId'] == model['providerId'] && data?[choice]?['modelId'] == model['modelId']
-                    ? const Icon(Icons.check_circle_rounded)
-                    : null,
-                onTap: () => Navigator.pop(context, model),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (mounted && picked != null) {
-      await _change('model', {'role': choice, 'providerId': picked['providerId'], 'modelId': picked['modelId']});
+    final localId = 'local-${++_localSeq}';
+    final optimistic = <String, dynamic>{
+      'id': localId,
+      'role': 'user',
+      'text': text,
+      '_pending': true,
+      if (payload['quote'] is Map) 'quote': payload['quote'],
+      if (payload['file'] is Map) 'file': payload['file']['name'],
+      if (payload['askId'] != null) '_askId': payload['askId'],
+    };
+    final savedPayload = Map<String, dynamic>.from(payload);
+    _payloads[localId] = Map<String, dynamic>.from(savedPayload);
+    _lastPayload = savedPayload;
+    setState(() {
+      if (replaceId != null) {
+        messages.removeWhere((m) => '${m['id']}' == replaceId && m['_pending'] == false && m['_error'] != null);
+      }
+      messages.add(optimistic);
+      selectedId = null;
+      sending = true;
+      waiting = true;
+      activeRead = false;
+      _activeId = null;
+      if (clearComposer) {
+        draft.clear();
+        attachment = null;
+        replyQuote = null;
+      }
+    });
+    try {
+      final result = await client.call('send', savedPayload);
+      if (!mounted) return;
+      final turnId = result['id'] as String?;
+      _activeId = turnId;
+      optimistic['_pending'] = true;
+      setState(() => sending = false);
+      final token = ++generation;
+      _poll(token, turnId);
+    } catch (_) {
+      if (!mounted) return;
+      optimistic['_pending'] = false;
+      optimistic['_error'] = 'send_failed';
+      _payloads[localId] = Map<String, dynamic>.from(savedPayload);
+      setState(() {
+        sending = false;
+        waiting = false;
+        _activeId = null;
+      });
     }
   }
 
-  Future<void> _space() async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    final rows = (data!['spaces'] as List).cast<BunnyData>();
-    final id = await showModalBottomSheet<String>(
+  Map<String, dynamic> _payloadForRow(BunnyData row) {
+    final id = '${row['id']}';
+    Map<String, dynamic>? payload;
+    if (row['_error'] != null && _payloads[id] != null) {
+      payload = Map<String, dynamic>.from(_payloads[id]!);
+    } else if (_lastPayload != null && _lastPayload!['text'] == row['text']) {
+      payload = Map<String, dynamic>.from(_lastPayload!);
+    } else {
+      payload = <String, dynamic>{'text': '${row['text'] ?? ''}'};
+      final quote = row['quote'];
+      if (quote is Map) payload['quote'] = {'role': quote['role'], 'text': quote['text']};
+    }
+    final askId = payload['askId'];
+    if (askId != null && (_askAnswered('$askId') || (row['ask'] is Map && (row['ask'] as Map)['status'] == 'answered'))) {
+      payload.remove('askId');
+    }
+    return payload;
+  }
+
+  void _retry(BunnyData row) {
+    if (sending || waiting || !ready) return;
+    final payload = _payloadForRow(row);
+    _sendPayload(payload, replaceId: '${row['id']}');
+  }
+
+  Future<void> _stop() async {
+    final id = _activeId;
+    if (id == null) return;
+    try {
+      await client.call('stop', {'id': id});
+    } catch (_) {
+      _showError(label('停止失败', 'Could not stop'));
+    }
+  }
+
+  Future<void> _skipAsk(String id) async {
+    if (_skipping.contains(id) || sending || waiting) return;
+    _skipping.add(id);
+    try {
+      await client.call('skip', {'askId': id});
+      if (mounted) await _load(reconnect: false);
+    } catch (_) {
+      _showError(label('跳过失败', 'Could not skip'));
+    } finally {
+      _skipping.remove(id);
+    }
+  }
+
+  Future<void> _answerAsk(String id, String text) async {
+    if (sending || waiting || !ready) return;
+    await _sendPayload({'text': text, 'askId': id});
+  }
+
+  String _attachmentError(String code) {
+    if (code == 'file_too_large') return label('文件过大', 'File is too large');
+    if (code == 'invalid_image') return label('仅支持 JPG/PNG/GIF/WEBP 图片', 'Only JPG/PNG/GIF/WEBP images are supported');
+    if (code == 'invalid_video') return label('仅支持 MP4/MOV/AVI/MKV 视频', 'Only MP4/MOV/AVI/MKV videos are supported');
+    if (code == 'invalid_file') return label('仅支持 PDF/TXT/MD 文件', 'Only PDF/TXT/MD files are supported');
+    if (code == 'unsupported_provider' || code == 'video_upload_failed' || code.startsWith('upload_')) {
+      return label('视频上传失败', 'Video upload failed');
+    }
+    return label('附件添加失败', 'Could not attach file');
+  }
+
+  Future<void> _attachMenu() async {
+    if (!ready || waiting || sending || uploading || transcribing) return;
+    final kind = await showModalBottomSheet<BunnyAttachmentKind>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _heading(label('空间', 'Spaces')),
+            _heading(label('添加附件', 'Attach')),
             ListTile(
-              leading: _badge(Icons.home_outlined),
-              selected: space == null,
-              trailing: space == null ? const Icon(Icons.check_rounded) : null,
-              title: Text(label('主会话', 'Main conversation')),
-              onTap: () => Navigator.pop(context, ''),
+              key: const Key('bunny.attach.image'),
+              leading: _badge(Icons.image_outlined),
+              title: Text(label('图片', 'Image')),
+              subtitle: Text(label('JPG/PNG/GIF/WEBP，最大 10MB', 'JPG/PNG/GIF/WEBP, up to 10MB')),
+              onTap: () => Navigator.pop(context, BunnyAttachmentKind.image),
             ),
-            for (final row in rows)
-              ListTile(
-                leading: _badge(Icons.folder_outlined),
-                selected: row['id'] == space,
-                trailing: row['id'] == space ? const Icon(Icons.check_rounded) : null,
-                title: Text(row['name'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
-                onTap: () => Navigator.pop(context, row['id']),
-              ),
             ListTile(
-              leading: _badge(Icons.add),
-              title: Text(label('新建空间', 'New space')),
-              onTap: () => Navigator.pop(context, '+'),
+              key: const Key('bunny.attach.video'),
+              leading: _badge(Icons.video_library_outlined),
+              title: Text(label('视频', 'Video')),
+              subtitle: Text(label('MP4/MOV/AVI/MKV', 'MP4/MOV/AVI/MKV')),
+              onTap: () => Navigator.pop(context, BunnyAttachmentKind.video),
             ),
+            ListTile(
+              key: const Key('bunny.attach.file'),
+              leading: _badge(Icons.attach_file_rounded),
+              title: Text(label('文件', 'File')),
+              subtitle: Text(label('PDF/TXT/MD，最大 10MB', 'PDF/TXT/MD, up to 10MB')),
+              onTap: () => Navigator.pop(context, BunnyAttachmentKind.file),
+            ),
+            const SizedBox(height: 12),
           ],
         ),
       ),
     );
-    if (!mounted || id == null) return;
-    if (id != '+') {
-      setState(() => space = id.isEmpty ? null : id);
+    if (kind != null && mounted) await _pickAttachment(kind);
+  }
+
+  Future<void> _pickAttachment(BunnyAttachmentKind kind) async {
+    if (!ready || waiting || sending || uploading || transcribing) return;
+    setState(() => uploading = true);
+    try {
+      BunnyAttachment? picked;
+      if (kind == BunnyAttachmentKind.image) {
+        picked = await picker.pickImage();
+      } else if (kind == BunnyAttachmentKind.video) {
+        picked = await picker.pickVideo();
+      } else {
+        picked = await picker.pickFile();
+      }
+      if (picked == null) {
+        if (mounted) setState(() => uploading = false);
+        return;
+      }
+      if (picked.kind == BunnyAttachmentKind.video && picked.bytes == null && picked.ref == null) {
+        final model = data?['assistant'];
+        final providerId = model is Map ? model['providerId'] as String? : null;
+        final modelId = model is Map ? model['modelId'] as String? : null;
+        String? ref;
+        try {
+          final path = picked.path;
+          if (path == null) throw const BunnyAttachmentException('invalid_video');
+          ref = await uploader.upload(
+            path: path,
+            name: picked.name,
+            mime: picked.mime,
+            providerId: providerId,
+            modelId: modelId,
+          );
+        } catch (_) {
+          if (picked.size <= bunnyVideoInlineFallbackBytes) {
+            final path = picked.path;
+            if (path == null) rethrow;
+            final bytes = await (widget.readFile?.call(path) ?? File(path).readAsBytes());
+            picked = picked.withBytes(bytes);
+          } else {
+            throw const BunnyAttachmentException('video_upload_failed');
+          }
+        }
+        if (ref != null) picked = picked.withRef(ref);
+      }
+      if (!mounted) return;
+      setState(() {
+        attachment = picked;
+        uploading = false;
+      });
+    } on BunnyAttachmentException catch (error) {
+      if (!mounted) return;
+      setState(() => uploading = false);
+      _showError(_attachmentError(error.code));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => uploading = false);
+      _showError(label('附件添加失败', 'Could not attach file'));
+    }
+  }
+
+  Future<void> _mic() async {
+    if (transcribing || uploading) return;
+    if (recording) {
+      setState(() => recording = false);
+      try {
+        final bytes = await voice.stop();
+        if (bytes == null || bytes.isEmpty) {
+          _showError(label('没有录到声音', 'No audio recorded'));
+          return;
+        }
+        final key = _asrKey;
+        if (key == null || key.isEmpty) {
+          _showError(label('请先在设置中配置 ASR Key', 'Configure an ASR key in settings'));
+          return;
+        }
+        setState(() => transcribing = true);
+        final text = await asr.transcribe(key: key, wav: bytes);
+        if (!mounted) return;
+        final current = draft.text;
+        final selection = draft.selection;
+        if (current.isEmpty) {
+          draft.text = text;
+        } else {
+          final at = selection.isValid ? selection.end.clamp(0, current.length) : current.length;
+          final prefix = current.substring(0, at);
+          final suffix = current.substring(at);
+          final glue = prefix.isEmpty || prefix.endsWith(' ') || prefix.endsWith('\n') ? '' : ' ';
+          draft.value = TextEditingValue(
+            text: '$prefix$glue$text$suffix',
+            selection: TextSelection.collapsed(offset: prefix.length + glue.length + text.length),
+          );
+        }
+        setState(() => transcribing = false);
+      } catch (_) {
+        if (mounted) {
+          setState(() => transcribing = false);
+          _showError(label('语音转写失败', 'Transcription failed'));
+        }
+      }
       return;
     }
-    String name = '';
-    final result = await showDialog<String>(
+    if (_asrKey == null || _asrKey!.isEmpty || !_showMic) return;
+    try {
+      final permission = await voice.requestPermission();
+      if (permission != VoicePermission.granted) {
+        _showError(label('需要麦克风权限', 'Microphone permission needed'));
+        return;
+      }
+      await voice.startRecorder(maxSeconds: 120);
+      if (mounted) setState(() => recording = true);
+    } catch (_) {
+      if (mounted) _showError(label('无法开始录音', 'Could not start recording'));
+    }
+  }
+
+  Future<Map<String, dynamic>> _filesCall(String action, [Map<String, dynamic>? body]) =>
+      client.call(action, body);
+
+  Future<void> _openLibrary() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall)),
+    );
+    if (mounted) await _reloadMessages();
+  }
+
+  Future<void> _reloadMessages() async {
+    if (!mounted) return;
+    await _load(reconnect: false);
+  }
+
+  Future<void> _openCardFile(BunnyFileEntry file) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BunnyFileViewerPage(call: _filesCall, fileId: file.id, onChanged: _reloadMessages),
+      ),
+    );
+    if (mounted) await _reloadMessages();
+  }
+
+  Future<void> _renameCardFile(BunnyFileEntry file) async {
+    if (await showBunnyRenameFileDialog(context, _filesCall, file) && mounted) await _reloadMessages();
+  }
+
+  Future<void> _moveCardFile(BunnyFileEntry file) async {
+    if (await showBunnyMoveFileDialog(context, _filesCall, file) && mounted) await _reloadMessages();
+  }
+
+  void _select(BunnyData row) {
+    final id = '${row['id']}';
+    if (selectedId == id) return;
+    setState(() => selectedId = id);
+  }
+
+  Future<void> _copy(BunnyData row) async {
+    await Clipboard.setData(ClipboardData(text: '${row['text'] ?? ''}'));
+    if (!mounted) return;
+    final copied = lookupL10n(Localizations.localeOf(context)).commonCopied;
+    _showError(copied);
+  }
+
+  void _reply(BunnyData row) {
+    final text = '${row['text'] ?? ''}';
+    if (text.isEmpty) return;
+    setState(() {
+      replyQuote = {'role': '${row['role']}', 'text': text};
+      selectedId = null;
+    });
+  }
+
+  Future<void> _bubbleMenu(BunnyData row) async {
+    final action = await showModalBottomSheet<String>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          scrollable: true,
-          icon: const Icon(Icons.create_new_folder_outlined),
-          title: Text(label('新建空间', 'New space')),
-          content: TextField(
-            autofocus: true,
-            maxLength: 80,
-            onChanged: (v) => update(() => name = v.trim()),
-            decoration: InputDecoration(hintText: label('空间名称', 'Space name')),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(label('取消', 'Cancel'))),
-            FilledButton(
-              onPressed: name.isEmpty ? null : () => Navigator.pop(context, name),
-              child: Text(label('创建', 'Create')),
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: Key('bunny.menu.copy.${row['id']}'),
+              leading: const Icon(Icons.copy_rounded),
+              title: Text(label('复制', 'Copy')),
+              onTap: () => Navigator.pop(context, 'copy'),
             ),
+            ListTile(
+              key: Key('bunny.menu.reply.${row['id']}'),
+              leading: const Icon(Icons.reply_rounded),
+              title: Text(label('回复', 'Reply')),
+              onTap: () => Navigator.pop(context, 'reply'),
+            ),
+            const SizedBox(height: 10),
           ],
         ),
       ),
     );
-    if (mounted && result != null) await _change('space', {'name': result});
+    if (!mounted) return;
+    if (action == 'copy') await _copy(row);
+    if (action == 'reply') _reply(row);
   }
 
-  Widget _answer(BuildContext context, String text, {bool streaming = false}) {
-    final colors = Theme.of(context).colorScheme;
-    final copy = lookupL10n(Localizations.localeOf(context)).commonCopy;
+  List<BunnyFileEntry> _fileEntries(BunnyData row) {
+    final raw = row['files'];
+    final out = <BunnyFileEntry>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) {
+          try {
+            out.add(BunnyFileEntry.fromMap(Map<String, dynamic>.from(item)));
+          } catch (_) {}
+        }
+      }
+    }
+    return out;
+  }
+
+  Widget _actions(BunnyData row) {
+    final id = '${row['id']}';
+    final compact = TextButton.styleFrom(
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
     return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 14),
+      padding: EdgeInsets.only(top: 4, left: row['role'] == 'user' ? 0 : 38),
+      child: Wrap(
+        spacing: 2,
+        children: [
+          TextButton.icon(
+            key: Key('bunny.copy.$id'),
+            style: compact,
+            onPressed: () => _copy(row),
+            icon: const Icon(Icons.copy_rounded, size: 15),
+            label: Text(label('复制', 'Copy')),
+          ),
+          TextButton.icon(
+            key: Key('bunny.reply.$id'),
+            style: compact,
+            onPressed: () => _reply(row),
+            icon: const Icon(Icons.reply_rounded, size: 15),
+            label: Text(label('回复', 'Reply')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _assistantBubble(BunnyData row) {
+    final id = '${row['id']}';
+    final text = '${row['text'] ?? ''}';
+    final files = _fileEntries(row);
+    final colors = Theme.of(context).colorScheme;
+    final maxWidth = (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .88;
+    final selected = selectedId == id;
+    final ask = row['ask'];
+    String? askQuestion;
+    if (ask is Map && ask['steps'] is List && (ask['steps'] as List).isNotEmpty && (ask['steps'] as List).first is Map) {
+      askQuestion = '${((ask['steps'] as List).first as Map)['question']}';
+    }
+    final hideText = ask is Map && text == askQuestion && files.isEmpty;
+    final showBubble = text.isNotEmpty && !hideText;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const BunnyArt(avatar: true),
-              const SizedBox(width: 9),
-              const Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-              const Spacer(),
-              if (!streaming && text.isNotEmpty)
-                IconButton(
-                  tooltip: copy,
-                  icon: const Icon(Icons.copy_rounded, size: 17),
-                  color: colors.onSurfaceVariant,
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: text));
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          duration: const Duration(seconds: 1),
-                          content: Text(lookupL10n(Localizations.localeOf(context)).commonCopied),
+          if (showBubble)
+            GestureDetector(
+              key: Key('bunny.bubble.$id'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _select(row),
+              onLongPress: () => _bubbleMenu(row),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      BunnyArt(avatar: true),
+                      SizedBox(width: 8),
+                      Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerLow,
+                        border: Border.all(color: colors.outlineVariant),
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(6),
+                          topRight: Radius.circular(18),
+                          bottomLeft: Radius.circular(18),
+                          bottomRight: Radius.circular(18),
                         ),
-                      );
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (text.isEmpty)
-            const MbotSkeleton(rows: 1)
-          else
-            SelectableText(text, style: TextStyle(fontSize: 16, height: 1.65, color: colors.onSurface)),
-          if (streaming && text.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: SizedBox(
-                width: 42,
-                child: LinearProgressIndicator(
-                  minHeight: 3,
-                  borderRadius: BorderRadius.circular(3),
-                  value: MediaQuery.disableAnimationsOf(context) ? 1 : null,
+                      ),
+                      child: _LinkifiedText(
+                        text: text,
+                        files: files,
+                        onOpen: _openCardFile,
+                        style: TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (files.isNotEmpty)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth + 20),
+              child: Column(
+                children: [
+                  for (final file in files)
+                    BunnyFileCard(
+                      file: file,
+                      onOpen: () => _openCardFile(file),
+                      onRename: () => _renameCardFile(file),
+                      onMove: () => _moveCardFile(file),
+                      onShowInLibrary: _openLibrary,
+                    ),
+                ],
+              ),
+            ),
+          if (ask is Map)
+            BunnyAskCard(
+              messageId: id,
+              ask: Map<String, dynamic>.from(ask),
+              onSkip: _skipAsk,
+              onAnswer: _answerAsk,
+              busy: sending || waiting,
+            ),
+          if (selected) _actions(row),
+        ],
+      ),
+    );
+  }
+
+  Widget _userBubble(BunnyData row) {
+    final id = '${row['id']}';
+    final colors = Theme.of(context).colorScheme;
+    final messageSelected = selectedId == id;
+    final quote = row['quote'];
+    final read = row['read'] == true || (row['_pending'] == true && waiting && activeRead);
+    final turn = row['turn'] as String?;
+    final localError = row['_error'] != null;
+    final failed = localError || turn == 'failed' || turn == 'unknown';
+    final aborted = turn == 'aborted';
+    final maxWidth = (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .87;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          GestureDetector(
+            key: Key('bunny.bubble.$id'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _select(row),
+            onLongPress: () => _bubbleMenu(row),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(18),
+                      topRight: Radius.circular(18),
+                      bottomLeft: Radius.circular(18),
+                      bottomRight: Radius.circular(6),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (quote is Map)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.only(left: 8),
+                          decoration: BoxDecoration(
+                            border: Border(left: BorderSide(color: colors.primary, width: 2.5)),
+                          ),
+                          child: Text(
+                            '${quote['role'] == 'user' ? label('你', 'You') : 'Bunny'}: ${quote['text'] ?? ''}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.onPrimaryContainer.withValues(alpha: .75),
+                            ),
+                          ),
+                        ),
+                      Text(
+                        '${row['text'] ?? ''}',
+                        style: TextStyle(fontSize: 16, height: 1.5, color: colors.onPrimaryContainer),
+                      ),
+                      if (row['file'] is String)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.attach_file_rounded, size: 14, color: colors.onPrimaryContainer.withValues(alpha: .8)),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  '${row['file']}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, color: colors.onPrimaryContainer.withValues(alpha: .8)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
+          ),
+          if (failed || aborted || read)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, right: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (failed) ...[
+                    Text(
+                      localError ? label('发送失败', 'Send failed') : label('回复失败', 'Reply failed'),
+                      style: TextStyle(fontSize: 12, color: colors.error),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton(
+                      key: Key('bunny.retry.$id'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: sending || waiting || !ready ? null : () => _retry(row),
+                      child: Text(label('重试', 'Retry')),
+                    ),
+                  ] else if (aborted)
+                    Text(label('已停止', 'Stopped'), style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant))
+                  else
+                    Text(
+                      label('已读', 'Read'),
+                      key: Key('bunny.read.$id'),
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                    ),
+                ],
+              ),
+            ),
+          if (messageSelected) _actions(row),
+        ],
+      ),
+    );
+  }
+
+  Widget _quoteBar(BuildContext context) {
+    final quote = replyQuote;
+    if (quote == null) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: const Key('bunny.quote'),
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(left: 8),
+      decoration: BoxDecoration(border: Border(left: BorderSide(color: colors.primary, width: 3))),
+      child: Row(
+        children: [
+          Icon(Icons.reply_rounded, size: 16, color: colors.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${quote['role'] == 'user' ? label('你', 'You') : 'Bunny'}: ${quote['text'] ?? ''}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+            ),
+          ),
+          IconButton(
+            key: const Key('bunny.quote.close'),
+            tooltip: label('取消回复', 'Cancel reply'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close_rounded, size: 16),
+            onPressed: () => setState(() => replyQuote = null),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _attachmentChip(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    if (uploading && attachment == null) {
+      return Padding(
+        key: const Key('bunny.uploading'),
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+        child: Row(
+          children: [
+            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 8),
+            Text(label('上传中...', 'Uploading...'), style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant)),
+          ],
+        ),
+      );
+    }
+    final item = attachment;
+    if (item == null) return const SizedBox.shrink();
+    final icon = switch (item.kind) {
+      BunnyAttachmentKind.image => Icons.image_outlined,
+      BunnyAttachmentKind.video => Icons.video_library_outlined,
+      BunnyAttachmentKind.file => Icons.insert_drive_file_outlined,
+    };
+    return Container(
+      key: const Key('bunny.attachment'),
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.fromLTRB(8, 4, 2, 4),
+      decoration: BoxDecoration(color: colors.surfaceContainer, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: colors.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${item.name} · ${bunnyFileSize(item.size)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, color: colors.onSurface),
+            ),
+          ),
+          IconButton(
+            key: const Key('bunny.attachment.remove'),
+            tooltip: label('移除附件', 'Remove attachment'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close_rounded, size: 16),
+            onPressed: uploading ? null : () => setState(() => attachment = null),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _composer(BuildContext context, bool compact) {
+    final colors = Theme.of(context).colorScheme;
+    final disabled = MediaQuery.disableAnimationsOf(context);
+    final mode = permission;
+    final showMic = _showMic && _asrKey != null && _asrKey!.trim().isNotEmpty;
+    return AnimatedContainer(
+      duration: disabled ? Duration.zero : const Duration(milliseconds: 180),
+      margin: EdgeInsets.fromLTRB(14, 6, 14, compact ? 6 : 14),
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: colors.outlineVariant),
+        boxShadow: [
+          BoxShadow(color: colors.shadow.withValues(alpha: .06), blurRadius: 22, offset: const Offset(0, 6)),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _quoteBar(context),
+          _attachmentChip(context),
+          TextField(
+            key: const Key('bunny.draft'),
+            controller: draft,
+            enabled: !busy,
+            minLines: 1,
+            maxLines: compact ? 1 : 4,
+            maxLength: 16000,
+            onTap: () {
+              if (selectedId != null) setState(() => selectedId = null);
+            },
+            decoration: InputDecoration(
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              counterText: '',
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              hintMaxLines: 1,
+              hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 16),
+              hintText: label('给 Bunny 发消息', 'Message Bunny'),
+            ),
+          ),
+          Row(
+            children: [
+              IconButton(
+                key: const Key('bunny.attach'),
+                tooltip: label('附件', 'Attach'),
+                onPressed: ready && !waiting && !sending && !uploading && !transcribing ? _attachMenu : null,
+                icon: uploading && attachment == null
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.add_rounded),
+              ),
+              TextButton.icon(
+                key: const Key('bunny.permission'),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onSurfaceVariant,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: ready && !waiting && !sending ? _choosePermission : null,
+                icon: Icon(bunnyPermissionIcon(mode), size: 17),
+                label: Text(bunnyPermissionShort(context, mode), style: const TextStyle(fontSize: 12.5)),
+              ),
+              const Spacer(),
+              if (showMic)
+                IconButton(
+                  key: const Key('bunny.mic'),
+                  tooltip: recording ? label('停止录音', 'Stop recording') : label('语音输入', 'Voice input'),
+                  style: recording
+                      ? IconButton.styleFrom(backgroundColor: colors.primaryContainer, foregroundColor: colors.primary)
+                      : null,
+                  onPressed: transcribing ? null : _mic,
+                  icon: transcribing
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(recording ? Icons.mic_rounded : Icons.mic_none_rounded),
+                ),
+              if (waiting && _activeId != null)
+                IconButton.filled(
+                  key: const Key('bunny.stop'),
+                  tooltip: label('停止', 'Stop'),
+                  onPressed: ready ? _stop : null,
+                  icon: const Icon(Icons.stop_rounded),
+                )
+              else
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: draft,
+                  builder: (context, value, _) => IconButton.filled(
+                    key: const Key('bunny.send'),
+                    tooltip: label('发送', 'Send'),
+                    style: IconButton.styleFrom(
+                      disabledBackgroundColor: colors.primaryContainer,
+                      disabledForegroundColor: colors.onPrimaryContainer.withValues(alpha: .5),
+                    ),
+                    onPressed: !ready || sending || waiting || uploading || transcribing || value.text.trim().isEmpty
+                        ? null
+                        : _sendComposer,
+                    icon: sending
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.arrow_upward_rounded),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -423,284 +1384,306 @@ class _BunnyHomeState extends State<BunnyHome> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final active = data?['active'];
-    final selected = work ? 'task' : 'assistant';
-    final ready = !busy && !failed && data != null;
-    final rows = (data?['messages'] as List? ?? []).cast<BunnyData>().toList();
-    if (pending != null) rows.add({'role': 'user', 'text': pending});
-    final empty = rows.isEmpty && active == null;
-    final area = (data?['spaces'] as List? ?? []).where((row) => row['id'] == space).firstOrNull;
-    final model = data?[selected]?['modelId'] as String?;
+    final model = data?['assistant'];
+    final hasModel = model is Map && '${model['modelId'] ?? ''}'.isNotEmpty;
     final compact = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 420;
-    final mutating = active != null || busy;
-    final disabled = MediaQuery.disableAnimationsOf(context);
     final actionStyle = IconButton.styleFrom(
       backgroundColor: colors.surfaceContainerLow,
       side: BorderSide(color: colors.outlineVariant),
       foregroundColor: colors.onSurface,
     );
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        leadingWidth: 66,
-        leading: Center(
-          child: IconButton(
-            style: actionStyle,
-            tooltip: label('空间', 'Spaces'),
-            icon: const Icon(Icons.folder_open_rounded, size: 21),
-            onPressed: ready && active == null ? _space : null,
-          ),
-        ),
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Bunny',
-              style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6),
+    final rows = <BunnyData>[
+      ...messages,
+      if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
+    ];
+    final empty = messages.isEmpty && !waiting;
+    return ScrollConfiguration(
+      behavior: bunnyNoStretchScrollBehavior,
+      child: Scaffold(
+        appBar: AppBar(
+          centerTitle: true,
+          leadingWidth: 66,
+          leading: Center(
+            child: IconButton(
+              key: const Key('bunny.files'),
+              style: actionStyle,
+              tooltip: label('交付物空间', 'Deliverables'),
+              icon: const Icon(Icons.folder_open_rounded, size: 21),
+              onPressed: data != null && !failed ? _openLibrary : null,
             ),
-            if (area != null)
-              Text(
-                area['name'] as String,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: colors.primary, fontWeight: FontWeight.w600),
+          ),
+          title: Text(
+            'Bunny',
+            style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: IconButton(
+                key: const Key('bunny.models'),
+                tooltip: label('模型设置', 'Models'),
+                style: actionStyle,
+                icon: const Icon(Icons.tune_rounded, size: 21),
+                onPressed: data != null && !failed && !waiting && !sending ? _models : null,
               ),
+            ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: IconButton(
-              tooltip: label('模型设置', 'Models'),
-              style: actionStyle,
-              icon: const Icon(Icons.tune_rounded, size: 21),
-              onPressed: active == null ? _models : null,
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 740),
-            child: Column(
-              children: [
-                if (busy && data != null) const LinearProgressIndicator(minHeight: 2),
-                Expanded(
-                  child: data == null && !failed
-                      ? const SingleChildScrollView(child: MbotSkeleton(rows: 3))
-                      : MbotPaneTransition(
-                          identity: empty,
-                          child: empty
-                              ? Center(
-                                  child: SingleChildScrollView(
-                                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                                    child: Column(
-                                      children: [
-                                        if (!compact) const BunnyArt(),
-                                        const SizedBox(height: 14),
-                                        Text(
-                                          work
-                                              ? label('交给工作模型处理', 'Delegate to work model')
-                                              : label('今天想做什么？', 'What’s on your mind?'),
-                                          textAlign: TextAlign.center,
-                                          style: theme.textTheme.headlineSmall?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: -.6,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 16),
-                                        if (ready && model == null)
-                                          FilledButton.tonalIcon(
-                                            style: FilledButton.styleFrom(
-                                              backgroundColor: colors.primaryContainer,
-                                              foregroundColor: colors.primary,
-                                            ),
-                                            onPressed: _models,
-                                            icon: const Icon(Icons.tune_rounded, size: 18),
-                                            label: Text(label('设置模型', 'Set up models')),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                              : ListView.builder(
-                                  reverse: true,
-                                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
-                                  itemCount: rows.length + (active == null ? 0 : 1),
-                                  itemBuilder: (context, i) {
-                                    if (i == 0 && active != null) {
-                                      return ValueListenableBuilder<String>(
-                                        valueListenable: partial,
-                                        builder: (context, text, _) => _answer(context, text, streaming: true),
-                                      );
-                                    }
-                                    final row = rows[rows.length - 1 - i + (active == null ? 0 : 1)];
-                                    if (row['role'] != 'user') return _answer(context, row['text'] as String);
-                                    return Align(
-                                      alignment: Alignment.centerRight,
-                                      child: Container(
-                                        constraints: BoxConstraints(
-                                          maxWidth: (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .87,
-                                        ),
-                                        margin: const EdgeInsets.symmetric(vertical: 12),
-                                        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 12),
-                                        decoration: BoxDecoration(
-                                          color: colors.primaryContainer,
-                                          borderRadius: const BorderRadius.only(
-                                            topLeft: Radius.circular(22),
-                                            topRight: Radius.circular(22),
-                                            bottomLeft: Radius.circular(22),
-                                            bottomRight: Radius.circular(6),
-                                          ),
-                                        ),
-                                        child: SelectableText(
-                                          row['text'] as String,
-                                          style: TextStyle(fontSize: 16, height: 1.5, color: colors.onPrimaryContainer),
-                                        ),
-                                      ),
-                                    );
-                                  },
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 740),
+              child: Column(
+                children: [
+                  if (busy && data != null) const LinearProgressIndicator(minHeight: 2),
+                  Expanded(
+                    child: data == null && !failed
+                        ? const SingleChildScrollView(child: MbotSkeleton(rows: 3))
+                        : data == null && failed
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(label('连接中断，请核对消息后再发送', 'Connection interrupted')),
+                                const SizedBox(height: 8),
+                                FilledButton.tonal(
+                                  key: const Key('bunny.reconnect'),
+                                  onPressed: busy ? null : () => _load(),
+                                  child: Text(label('重试', 'Retry')),
                                 ),
-                        ),
-                ),
-                if (failed || ['failed', 'unknown', 'aborted'].contains(data?['terminal']))
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: compact ? 52 : 100),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                              ],
+                            ),
+                          )
+                        : MbotPaneTransition(
+                            identity: empty,
+                            child: empty
+                                ? Center(
+                                    child: SingleChildScrollView(
+                                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                                      child: Column(
+                                        children: [
+                                          if (!compact) const BunnyArt(),
+                                          const SizedBox(height: 14),
+                                          Text(
+                                            label('今天想做什么？', 'What’s on your mind?'),
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.headlineSmall?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -.6,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 16),
+                                          if (ready && !hasModel)
+                                            FilledButton.tonalIcon(
+                                              key: const Key('bunny.setupModel'),
+                                              onPressed: _models,
+                                              icon: const Icon(Icons.tune_rounded, size: 18),
+                                              label: Text(label('设置模型', 'Set up models')),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : ListView.builder(
+                                    controller: scroll,
+                                    reverse: true,
+                                    physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                                    itemCount: rows.length + (nextCursor != null ? 1 : 0),
+                                    itemBuilder: (context, i) {
+                                      if (i >= rows.length) {
+                                        return Center(
+                                          child: loadingOlder
+                                              ? const Padding(
+                                                  padding: EdgeInsets.all(8),
+                                                  child: SizedBox(
+                                                    width: 18,
+                                                    height: 18,
+                                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                                  ),
+                                                )
+                                              : TextButton(
+                                                  key: const Key('bunny.loadOlder'),
+                                                  onPressed: _loadOlder,
+                                                  child: Text(label('加载更早消息', 'Load older')),
+                                                ),
+                                        );
+                                      }
+                                      final row = rows[rows.length - 1 - i];
+                                      final id = '${row['id']}';
+                                      final Widget child;
+                                      if (row['_thinking'] == true) {
+                                        child = const _BunnyThinkingBubble();
+                                      } else if (row['role'] == 'user') {
+                                        child = _userBubble(row);
+                                      } else {
+                                        child = _assistantBubble(row);
+                                      }
+                                      return RepaintBoundary(key: ValueKey(id), child: child);
+                                    },
+                                  ),
+                          ),
+                  ),
+                  if (failed && data != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
                       child: Row(
                         children: [
+ 
                           Expanded(
                             child: Text(
-                              failed
-                                  ? label('连接中断，请核对消息后再发送', 'Check history before resending')
-                                  : data?['terminal'] == 'aborted'
-                                  ? label('已停止', 'Stopped')
-                                  : label('回复未完成，请检查模型配置', 'Reply incomplete. Check model settings.'),
-                              style: TextStyle(fontSize: 13, color: failed ? colors.error : colors.onSurfaceVariant),
+                              label('连接中断，请核对消息后再发送', 'Connection interrupted'),
+                              style: TextStyle(fontSize: 12.5, color: colors.error),
                             ),
                           ),
-                          if (failed)
-                            TextButton(onPressed: busy ? null : () => _load(), child: Text(label('重连', 'Reconnect'))),
+                          TextButton(
+                            key: const Key('bunny.reconnect'),
+                            onPressed: busy ? null : () => _load(),
+                            child: Text(label('重试', 'Retry')),
+                          ),
                         ],
                       ),
                     ),
-                  ),
-                AnimatedContainer(
-                  duration: disabled ? Duration.zero : const Duration(milliseconds: 180),
-                  margin: EdgeInsets.fromLTRB(14, 8, 14, compact ? 6 : 16),
-                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: work ? colors.primary : colors.outlineVariant),
-                    boxShadow: [
-                      BoxShadow(
-                        color: colors.shadow.withValues(alpha: .06),
-                        blurRadius: 22,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: draft,
-                        enabled: !busy,
-                        minLines: 1,
-                        maxLines: compact ? 1 : 4,
-                        maxLength: 16000,
-                        decoration: InputDecoration(
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          counterText: '',
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                          hintMaxLines: 1,
-                          hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 16),
-                          hintText: work
-                              ? label('交给工作模型处理', 'Delegate to work model')
-                              : label('给 Bunny 发消息', 'Message Bunny'),
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          Semantics(
-                            selected: work,
-                            child: TextButton.icon(
-                              style: TextButton.styleFrom(
-                                backgroundColor: work ? colors.primaryContainer : colors.surfaceContainer,
-                                foregroundColor: work ? colors.primary : colors.onSurfaceVariant,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                minimumSize: const Size(0, 36),
-                              ),
-                              icon: Icon(work ? Icons.check_rounded : Icons.work_outline_rounded, size: 16),
-                              label: Text(label('交办', 'Work'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                              onPressed: ready && !mutating ? () => setState(() => work = !work) : null,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: TextButton(
-                              style: TextButton.styleFrom(
-                                foregroundColor: colors.onSurfaceVariant,
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
-                              ),
-                              onPressed: active == null ? _models : null,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      model ?? roleTitle(selected),
-                                      style: const TextStyle(fontSize: 13),
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
-                                    ),
-                                  ),
-                                  const Icon(Icons.expand_more_rounded, size: 17),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (active != null)
-                            IconButton.filled(
-                              tooltip: label('停止', 'Stop'),
-                              onPressed: ready ? () => _change('stop', {'id': active['id']}) : null,
-                              icon: const Icon(Icons.stop_rounded),
-                            )
-                          else
-                            ValueListenableBuilder(
-                              valueListenable: draft,
-                              builder: (context, v, _) => IconButton.filled(
-                                tooltip: label('发送', 'Send'),
-                                style: IconButton.styleFrom(
-                                  disabledBackgroundColor: colors.primaryContainer,
-                                  disabledForegroundColor: colors.onPrimaryContainer.withValues(alpha: .5),
-                                ),
-                                onPressed: !ready || v.text.trim().isEmpty
-                                    ? null
-                                    : model == null
-                                    ? _models
-                                    : () =>
-                                          _change('send', {'role': selected, 'spaceId': space, 'text': v.text.trim()}),
-                                icon: const Icon(Icons.arrow_upward_rounded),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                  _composer(context, compact),
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _LinkifiedText extends StatefulWidget {
+  const _LinkifiedText({required this.text, required this.files, required this.onOpen, required this.style});
+  final String text;
+  final List<BunnyFileEntry> files;
+  final ValueChanged<BunnyFileEntry> onOpen;
+  final TextStyle style;
+
+  @override
+  State<_LinkifiedText> createState() => _LinkifiedTextState();
+}
+
+class _LinkifiedTextState extends State<_LinkifiedText> {
+  final List<TapGestureRecognizer> _recognizers = [];
+
+  @override
+  void dispose() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final text = widget.text;
+    if (widget.files.isEmpty || text.isEmpty) return Text(text, style: widget.style);
+    final spans = <InlineSpan>[];
+    var index = 0;
+    while (index < text.length) {
+      var bestPos = -1;
+      BunnyFileEntry? bestFile;
+      String? bestName;
+      for (final file in widget.files) {
+        final name = file.name;
+        if (name.isEmpty) continue;
+        final pos = text.indexOf(name, index);
+        if (pos < 0) continue;
+        if (bestPos < 0 || pos < bestPos || (pos == bestPos && name.length > (bestName?.length ?? 0))) {
+          bestPos = pos;
+          bestFile = file;
+          bestName = name;
+        }
+      }
+      if (bestPos < 0) {
+        spans.add(TextSpan(text: text.substring(index)));
+        break;
+      }
+      if (bestPos > index) spans.add(TextSpan(text: text.substring(index, bestPos)));
+      final file = bestFile!;
+      final recognizer = TapGestureRecognizer()..onTap = () => widget.onOpen(file);
+      _recognizers.add(recognizer);
+      spans.add(TextSpan(
+        text: bestName,
+        style: TextStyle(color: colors.primary, decoration: TextDecoration.underline),
+        recognizer: recognizer,
+      ));
+      index = bestPos + bestName!.length;
+    }
+    return Text.rich(TextSpan(style: widget.style, children: spans));
+  }
+}
+
+class _BunnyThinkingBubble extends StatefulWidget {
+  const _BunnyThinkingBubble();
+  @override
+  State<_BunnyThinkingBubble> createState() => _BunnyThinkingBubbleState();
+}
+
+class _BunnyThinkingBubbleState extends State<_BunnyThinkingBubble> {
+  Timer? _timer;
+  int _dots = 1;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _timer?.cancel();
+    _timer = null;
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _timer = Timer.periodic(const Duration(milliseconds: 380), (_) {
+        if (!mounted) return;
+        setState(() => _dots = _dots % 3 + 1);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final disabled = MediaQuery.disableAnimationsOf(context);
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final text = '${zh ? '正在思考' : 'Thinking'}${disabled ? '...' : '.' * _dots}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              BunnyArt(avatar: true),
+              SizedBox(width: 8),
+              Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            key: const Key('bunny.thinking'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              border: Border.all(color: colors.outlineVariant),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(6),
+                topRight: Radius.circular(18),
+                bottomLeft: Radius.circular(18),
+                bottomRight: Radius.circular(18),
+              ),
+            ),
+            child: Text(text, style: TextStyle(fontSize: 15, color: colors.onSurfaceVariant)),
+          ),
+        ],
       ),
     );
   }

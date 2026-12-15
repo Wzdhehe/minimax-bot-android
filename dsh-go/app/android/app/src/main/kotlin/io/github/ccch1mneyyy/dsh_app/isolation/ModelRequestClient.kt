@@ -17,7 +17,7 @@ internal object ModelRequestWire {
     const val CANCEL = IBinder.FIRST_CALL_TRANSACTION + 1
     const val OPEN_FD = IBinder.FIRST_CALL_TRANSACTION + 2
     const val MAX_INLINE_BODY_BYTES = 64 * 1024
-    const val MAX_BODY_BYTES = 1024 * 1024
+    const val MAX_BODY_BYTES = 20 * 1024 * 1024
     const val MAX_WIRE_BYTES = 144 * 1024
 }
 

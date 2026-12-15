@@ -190,6 +190,22 @@ internal class BotProviderStore(private val context: Context) {
         return NativeProvider(provider.getString("apiFormat"), provider.getString("baseUrl"), apiKey)
     }
 
+    /** Native-only authorization for the MiniMax Files API upload helper. The
+     * same provider/key checks apply; the key stays in the returned snapshot. */
+    @Synchronized
+    fun resolveUploadTarget(id: String, model: String): BunnyFileUploadTarget {
+        migrate()
+        val provider = rowList(rows()).firstOrNull { it.getString("providerId") == id }
+        if (provider == null || !provider.optBoolean("enabled", true)) {
+            throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)
+        }
+        if (modelSettings(provider).none { it.modelId == model && it.enabled }) {
+            throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)
+        }
+        val apiKey = readKeyForBroker(id) ?: throw ModelBrokerFailure(ModelBrokerCode.MISSING_KEY)
+        return BunnyFileUploadTarget(provider.getString("baseUrl"), apiKey)
+    }
+
     /** Never registered on a MethodChannel. Only native code can call this. */
     @Synchronized
     fun readKeyForBroker(id: String): String? {
@@ -201,4 +217,32 @@ internal class BotProviderStore(private val context: Context) {
         cipher.updateAAD(aad(id))
         return cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)).toString(Charsets.UTF_8)
     }
+}
+
+/** Native-only snapshot for MiniMax Files API uploads. Only MiniMax hosts are
+ * accepted so the stored provider key cannot be sent to an arbitrary origin. */
+internal class BunnyFileUploadTarget(val baseUrl: String, private val apiKey: String) {
+    init {
+        if (apiKey.isEmpty() || apiKey.length > 8192 || apiKey.any { it.code !in 33..126 }) {
+            throw ModelBrokerFailure(ModelBrokerCode.MISSING_KEY)
+        }
+    }
+
+    fun uploadEndpoint(): String {
+        val uri = try { URI(baseUrl) } catch (_: Exception) {
+            throw ModelBrokerFailure(ModelBrokerCode.INVALID_ENDPOINT)
+        }
+        val host = uri.host?.lowercase() ?: throw ModelBrokerFailure(ModelBrokerCode.INVALID_ENDPOINT)
+        val minimax = host == "minimax.cn" || host == "minimax.io" ||
+            host.endsWith(".minimax.cn") || host.endsWith(".minimax.io")
+        if (uri.scheme != "https" || uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null ||
+            (uri.port != -1 && uri.port != 443) || !minimax) {
+            throw ModelBrokerFailure(ModelBrokerCode.INVALID_ENDPOINT)
+        }
+        return "https://$host/v1/files/upload"
+    }
+
+    fun authorizationHeader(): String = "Bearer $apiKey"
+
+    override fun toString() = "BunnyFileUploadTarget(REDACTED)"
 }

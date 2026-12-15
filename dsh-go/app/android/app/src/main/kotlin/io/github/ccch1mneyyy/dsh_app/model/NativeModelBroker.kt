@@ -21,6 +21,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import io.github.ccch1mneyyy.dsh_app.isolation.ModelRequestWire
 
 /** Host-only launch capability. Contains no provider configuration or API key.
  * Never publish this native session token to an Agent/Flutter settings channel. */
@@ -104,8 +105,8 @@ internal class NativeModelBroker(
                 reply(socket, 401, "unauthorized"); return
             }
             val length = headers["content-length"]
-            if (headers.containsKey("transfer-encoding") || length == null || !length.matches(Regex("[0-9]{1,7}")) ||
-                length.toInt() !in 1..1024 * 1024 ||
+            if (headers.containsKey("transfer-encoding") || length == null || !length.matches(Regex("[0-9]{1,8}")) ||
+                length.toInt() !in 1..ModelRequestWire.MAX_BODY_BYTES ||
                 headers["content-type"]?.substringBefore(';')?.trim() != "application/json") {
                 throw ModelBrokerFailure(ModelBrokerCode.INVALID_REQUEST)
             }

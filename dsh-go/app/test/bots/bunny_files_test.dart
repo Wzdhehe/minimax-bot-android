@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'package:dsh_app/bunny/bunny_files.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'bunny_test_support.dart';
+
+void main() {
+  FakeBunnyClient seeded() {
+    final client = FakeBunnyClient();
+    client.folders.addAll(['工作', '归档/旧']);
+    client.files['f1'] = {
+      ...fileRow('f1', name: 'joke.txt'),
+      'content': '冷笑话内容',
+    };
+    client.files['f2'] = {
+      ...fileRow('f2', name: 'main.dart', type: 'code', size: 500),
+      'content': 'void main() {}',
+    };
+    client.files['f3'] = {
+      ...fileRow('f3', name: 'cat.png', folder: '工作', type: 'image', size: 2048),
+      'content': 'png',
+    };
+    return client;
+  }
+
+  testWidgets('deliverables page searches, filters by type, sorts, and browses folders', (tester) async {
+    final client = seeded();
+    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: client.call)));
+    await tester.pumpAndSettle();
+    expect(find.text('交付物空间'), findsOneWidget);
+    expect(find.text('joke.txt'), findsOneWidget);
+    expect(find.text('main.dart'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.folder.工作')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('bunny.folder.工作')));
+    await tester.pumpAndSettle();
+    expect(find.text('cat.png'), findsOneWidget);
+    expect(find.text('joke.txt'), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.files.crumb.root')));
+    await tester.pumpAndSettle();
+    expect(find.text('joke.txt'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('bunny.files.search')), 'main');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text('main.dart'), findsOneWidget);
+    expect(find.text('joke.txt'), findsNothing);
+    expect(client.fileOps.last['query'], 'main');
+
+    await tester.enterText(find.byKey(const Key('bunny.files.search')), '');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.files.type.code')));
+    await tester.pumpAndSettle();
+    expect(find.text('main.dart'), findsOneWidget);
+    expect(find.text('joke.txt'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('bunny.files.type.all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.files.sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.files.sort.size_desc')));
+    await tester.pumpAndSettle();
+    expect(client.fileOps.last['sort'], 'size_desc');
+  });
+
+  testWidgets('deliverables page creates/renames/moves folders and renames/moves files', (tester) async {
+    final client = seeded();
+    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: client.call)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('bunny.files.newFolder')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.files.nameField')), '资料');
+    await tester.tap(find.byKey(const Key('bunny.files.nameConfirm')));
+    await tester.pumpAndSettle();
+    expect(client.folders, contains('资料'));
+    expect(find.byKey(const Key('bunny.folder.资料')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('bunny.file.menu.f1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重命名').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.files.renameField')), 'new.txt');
+    await tester.tap(find.byKey(const Key('bunny.files.renameConfirm')));
+    await tester.pumpAndSettle();
+    expect(client.files['f1']!['name'], 'new.txt');
+    expect(find.text('new.txt'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('bunny.file.menu.f1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移动').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.folder.pick.工作')));
+    await tester.pumpAndSettle();
+    expect(client.files['f1']!['folder'], '工作');
+    expect(find.text('new.txt'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('bunny.folder.menu.工作')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重命名').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.files.nameField')), '项目');
+    await tester.tap(find.byKey(const Key('bunny.files.nameConfirm')));
+    await tester.pumpAndSettle();
+    expect(client.folders, contains('项目'));
+    expect(find.byKey(const Key('bunny.folder.项目')), findsOneWidget);
+  });
+
+  testWidgets('file viewer reads content and renames/moves from its menu', (tester) async {
+    final client = seeded();
+    await tester.pumpWidget(bunnyApp(BunnyFileViewerPage(call: client.call, fileId: 'f1')));
+    await tester.pumpAndSettle();
+    expect(find.text('冷笑话内容'), findsOneWidget);
+    expect(find.text('joke.txt'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.viewer.menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重命名').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.files.renameField')), 'renamed.txt');
+    await tester.tap(find.byKey(const Key('bunny.files.renameConfirm')));
+    await tester.pumpAndSettle();
+    expect(client.files['f1']!['name'], 'renamed.txt');
+    expect(find.text('renamed.txt'), findsOneWidget);
+  });
+
+  testWidgets('file card opens and exposes rename/move/menu actions', (tester) async {
+    final opened = <String>[];
+    final file = BunnyFileEntry.fromMap(fileRow('f1', name: 'joke.txt'));
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyFileCard(
+        file: file,
+        onOpen: () => opened.add('open'),
+        onRename: () => opened.add('rename'),
+        onMove: () => opened.add('move'),
+        onShowInLibrary: () => opened.add('library'),
+      ),
+    )));
+    expect(find.text('joke.txt'), findsOneWidget);
+    expect(find.text('TXT · 120 B'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.filecard.open.f1')));
+    await tester.tap(find.byKey(const Key('bunny.filecard.menu.f1')));
+    await tester.pumpAndSettle();
+    expect(find.text('在交付物空间查看'), findsOneWidget);
+    await tester.tap(find.text('移动'));
+    await tester.pumpAndSettle();
+    expect(opened, ['open', 'move']);
+  });
+}
