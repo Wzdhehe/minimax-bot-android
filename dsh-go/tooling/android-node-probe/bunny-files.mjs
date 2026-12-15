@@ -101,7 +101,9 @@ export function createDeliverableStore({ db }) {
 
   function rowMeta(row) {
     return {
-      id: row.id, name: row.name, folder: row.folder, mime: row.mime, size: row.size,
+      id: row.id, name: row.name, folder: row.folder,
+      path: row.folder ? row.folder + '/' + row.name : row.name,
+      mime: row.mime, size: row.size,
       type: fileType(row.name, row.mime), createdAt: row.created_at, updatedAt: row.updated_at,
       source: row.source,
     };
@@ -287,10 +289,18 @@ export function createDeliverableStore({ db }) {
     return { path: nextPath };
   }
 
+  function exportAll() {
+    return {
+      folders: selectFolders.all().map(row => row.path),
+      files: selectAllFiles.all().map(row => ({ ...rowMeta(row), text: row.content })),
+    };
+  }
+
   function handle(body) {
     if (!body || typeof body !== 'object') throw Error('invalid_request');
     switch (body.op) {
       case 'list': return list(body);
+      case 'export': return exportAll();
       case 'read': return read(body.id);
       case 'mkdir': return mkdir(body);
       case 'renameFile': return { file: renameFile(body) };
@@ -301,5 +311,5 @@ export function createDeliverableStore({ db }) {
     }
   }
 
-  return { get, filesMeta, list, deliver, read, mkdir, renameFile, moveFile, renameFolder, moveFolder, handle };
+  return { get, filesMeta, list, exportAll, deliver, read, mkdir, renameFile, moveFile, renameFolder, moveFolder, handle };
 }

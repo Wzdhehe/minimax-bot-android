@@ -190,11 +190,20 @@ with tempfile.TemporaryDirectory() as work:
                 state = wait_for('completed')
                 renamed = [m for m in state['messages'] if m.get('files')][-1]['files'][0]
                 assert renamed['name'] == 'joke2.txt' and renamed['folder'] == '归档/笑话'
+                assert state['messages'][-1].get('files') is None
+                assert len([m for m in state['messages'] if m.get('files')]) == 1
                 response('Got file')
                 request('bunny/send', dict(text='See file', file=dict(name='a.txt', base64=inline_b64)))
                 state = wait_for('completed')
                 assert state['messages'][-1]['text'] == 'Got file'
                 assert state['messages'][-2]['file'] == 'a.txt'
+                assert state['messages'][-1].get('files') is None
+                response('Hello again')
+                request('bunny/send', dict(text='hello'))
+                state = wait_for('completed')
+                assert state['messages'][-1]['text'] == 'Hello again'
+                assert state['messages'][-1].get('files') is None
+                assert len([m for m in state['messages'] if m.get('files')]) == 1
                 files = request('bunny/files', dict(op='list'))
                 assert any(f['path'] == '归档' for f in files['folders'])
                 assert any(f['path'] == '归档/笑话' for f in files['folders'])
@@ -218,9 +227,9 @@ with tempfile.TemporaryDirectory() as work:
                 assert state['assistant']['modelId'] == 'assistant' and state['task']['modelId'] == 'worker'
                 texts = [m['text'] for m in state['messages']]
                 assert texts == ['Hi','Hello','Cancel','Continue','Next','Ask','Which?','One','Answered',
-                                 'Deliver joke','写好了','文件已保存','Organize','整理完成','See file','Got file'], texts
+                                 'Deliver joke','写好了','文件已保存','Organize','整理完成','See file','Got file','hello','Hello again'], texts
                 assert [m['role'] for m in state['messages']] == ['user','assistant','user','user','assistant','user',
-                    'assistant','user','assistant','user','assistant','assistant','user','assistant','user','assistant']
+                    'assistant','user','assistant','user','assistant','assistant','user','assistant','user','assistant','user','assistant']
                 ask = [m for m in state['messages'] if m.get('ask')][0]
                 assert ask['ask']['status'] == 'answered' and ask['ask']['answer'] == 'One'
                 assert isinstance(ask['ask']['answeredAt'], int) and isinstance(ask['ask']['skippedAt'], int)

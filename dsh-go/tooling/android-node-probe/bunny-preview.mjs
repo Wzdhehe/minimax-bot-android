@@ -18,6 +18,17 @@ import { createBotFdTransport } from '../../runtime/minimax-bot-host/bot-fd-tran
 import { startBotFdIngress } from '../../runtime/minimax-bot-host/bot-fd-ingress.mjs';
 
 const pin = '787f87af8420e55fb7f3c51e254db696e6eb3ab2';
+const EFFORT_ORDER = ['none', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+function sortEfforts(values) {
+  const list = Array.isArray(values) ? [...new Set(values.filter(v => typeof v === 'string' && v))] : [];
+  return list.map((value, index) => ({ value, index })).sort((a, b) => {
+    const ai = EFFORT_ORDER.indexOf(a.value), bi = EFFORT_ORDER.indexOf(b.value);
+    if (ai !== -1 && bi !== -1) return ai - bi;
+    if (ai !== -1) return -1;
+    if (bi !== -1) return 1;
+    return a.index - b.index;
+  }).map(row => row.value);
+}
 
 export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon, Database, filesystem,
   connections, models, signal, onReady }) {
@@ -55,6 +66,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const write = main.rawDb.prepare('INSERT OR REPLACE INTO preview_messages VALUES (?,?)');
   const ASK_TIMEOUT_MS = 60_000;
   const PERMISSIONS = ['default', 'auto', 'bypassPermissions'];
+  const MAX_CONTEXT_WINDOW = 2_147_483_647;
   const meta = id => {
     const value = JSON.parse(read.get(id)?.meta ?? '{}');
     const ask = value.ask;
@@ -87,8 +99,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (!id || !current) return;
       const fields = {};
       if (current.ask) fields.ask = current.ask;
-      if (current.fileIds?.length) fields.files = [...new Set(current.fileIds)];
-      if (Object.keys(fields).length) patch(id, fields);
+      // Always rewrite files, clearing it to undefined when this turn created
+      // none, so an attachment card can never leak from an earlier turn.
+      fields.files = current.fileIds?.length ? [...new Set(current.fileIds)] : undefined;
+      patch(id, fields);
     },
     wake: id => dispatcher.dispatch(id),
   });
@@ -108,20 +122,26 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const mini = /^MiniMax-(M3\.1-Flash|M4(-Highspeed)?|Internal-Model)$/i.test(modelId);
       return { providerId: row.providerId, modelId, apiFormat:row.apiFormat,
         inputs:settings?.modalities?.input, maxTokens:settings?.limit?.output,
-        efforts:settings?.reasoning === false ? [] : settings?.effortOptions ?? (mini ? ['low','medium','high','xhigh','max'] : []),
+        contextWindow:settings?.limit?.context ?? (mini ? 524288 : undefined),
+        efforts:settings?.reasoning === false ? [] : sortEfforts(settings?.effortOptions ?? (mini ? ['low','medium','high','xhigh','max'] : [])),
         name: descriptor.catalog.providers.find(p => p.providerId === row.providerId).name };
     }));
   function resolve(saved) {
     const {providerId,modelId} = resolveBunnyModel(descriptor, saved);
     const model = available.find(m => m.providerId === providerId && m.modelId === modelId);
-    return {...model, effort:model.efforts.includes(saved?.effort) ? saved.effort : undefined};
+    const override = Number.isSafeInteger(saved?.contextWindow) && saved.contextWindow > 0 && saved.contextWindow <= MAX_CONTEXT_WINDOW
+      ? saved.contextWindow : undefined;
+    return {...model, effort:model.efforts.includes(saved?.effort) ? saved.effort : undefined,
+      contextWindow:override ?? model.contextWindow};
   }
   const probe = createProviderBroker({ modelBroker: createNativeProbeClient(models) });
   const key = 'preview.coordinator';
   async function selection(role) {
     const saved = role === 'task' ? await coordinator.taskModel() : api.readBunnySetting(store.db, key);
     try {
-      return saved ? resolve(role === 'task' ? {...saved, effort:api.readBunnySetting(store.db, key+'.taskEffort')?.value} : saved) : null;
+      return saved ? resolve(role === 'task' ? {...saved,
+        effort:api.readBunnySetting(store.db, key+'.taskEffort')?.value,
+        contextWindow:api.readBunnySetting(store.db, key+'.taskContextWindow')?.value} : saved) : null;
     } catch { return null; }
   }
   let terminal;
@@ -168,12 +188,18 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         return await probe.testProvider(providerId, modelId);
       }
       if (path === '/model') {
-        const {providerId, modelId, effort} = resolve(body);
+        const rawContext = body.contextWindow;
+        if (rawContext !== undefined && rawContext !== null &&
+            (!Number.isSafeInteger(rawContext) || rawContext <= 0 || rawContext > MAX_CONTEXT_WINDOW)) throw Error();
+        const contextWindow = Number.isSafeInteger(rawContext) ? rawContext : undefined;
+        const {providerId, modelId, effort} = resolve({...body, contextWindow});
         if (body.effort && body.effort !== effort) throw Error();
         if (body.role === 'task') {
           await coordinator.setTaskModel({ providerId, modelId });
           api.writeBunnySetting(store.db, key+'.taskEffort', {value:effort ?? null});
-        } else if (body.role === 'assistant') api.writeBunnySetting(store.db, key, { providerId, modelId, effort });
+          api.writeBunnySetting(store.db, key+'.taskContextWindow', {value:contextWindow ?? null});
+        } else if (body.role === 'assistant') api.writeBunnySetting(store.db, key, {
+          providerId, modelId, effort, ...(contextWindow !== undefined && {contextWindow}) });
         else throw Error();
         return {};
       }
