@@ -1,6 +1,33 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-15 Bunny Preview 官方语义整改：主题、Markdown、强度滑块、模型编辑与任意本地附件（e4bb02a）
+
+源码提交 `e4bb02aae5a93e84378dbb445bffbb583fc058c8`（`feat/t-plugins`，tracked 路径显式提交）。本节记录提交后的本机验证；APK 构建与安装结果在下一节补记，不能把未跑的设备验收算作通过。
+
+**官方锚点与证据边界**
+- 语义锚定 `MiniMax-AI/minimax-code@787f87af8420e55fb7f3c51e254db696e6eb3ab2`：`minimax-model-catalog.ts`（M3.1-Flash/M3 context 512000、output 128000，M4 context 400000、output 128000，能力上限）、`thinking-effort.ts`（等级 rank 与保留槽位排序）、`bunny-model-defaults.ts`（`default` 是供应商默认而非常规档位）、`attachment-registration.ts` / `dispatch-attachments.ts` / `multimodal-attachments.ts`（本地资产元数据、仅传本地路径、只有模型支持且未超限的媒体内联、降级 `<attachment>` 文本）以及 Bunny 主对话/任务 Agent 能力说明。
+- 官方公开仓库只含运行时、Agent 工具与 TUI，**没有桌面 GUI 源码**；因此配色/布局以用户提供的官方浅深色截图为准，运行语义以官方源码为准，不声称逐像素复刻官方桌面应用。
+
+**本轮改动**
+- 视觉与主题：`bunny_theme.dart` 改为官方风格蓝/中性色（主色 `#1E9BFF`，深色 `#0E0E10/#161618/#1C1C1E`，浅色白/浅灰表面），移除 `bunny_art.dart` 与按钮的紫色；发送按钮为蓝底白图标，禁用态用高对比中性灰；齿轮设置新增「主题」行，支持跟随系统/浅色/深色并写入既有 `settingsProvider`；交付物空间入口改用 `BunnySlideRoute`（从左侧滑入、反向滑出）。
+- Markdown：新增 `BunnyMarkdown`（`gpt_markdown` + 既有 `MarkdownMath`/`normalizeMath`，长表格横向滚动，代码块横向滚动，仅允许 http/https 与交付物内部链接）；助手气泡改用 Markdown 渲染，修复无 `DshColors` 测试环境的公式颜色回退。
+- 思考强度滑块：与官方 `sortThinkingEffortOptions` 对齐（已知关键字按 rank 弱→强填入原槽位，未知名称与 `default` 保留槽位，`default` 不作为滑档）；标题仅显示「思考强度」与原始档位 ID（如 `max`，未选显示模型默认），移除滑块下所有中文标签；固定预设点更明显；最高档渐变铺满整条轨道；使用重复 + 一次性控制器实现流动高光、呼吸光晕、漂移粒子与选中爆发，尊重 `disableAnimations`。
+- 供应商/模型设置：`provider_model_page.dart` 默认上下文/输出改为官方 512000/128000（M4 为 400000/128000）；输入框以实际默认值预填，helper 文案改为「留空则使用mcode默认值」，留空保存仍为 `null` 但下次进入再次预填；移除「启用此模型」开关并保留原 `enabled` 值；模型行「测试连接」旁新增编辑按钮（`mbot.model.edit.<provider>.<model>`），overflow 菜单也保留编辑入口；思考等级改为可添加/移除/上移下移的 chip，保存时按官方槽位排序规则规范化，并清理空列表。
+- 任意附件：`+` 的「文件」选择器接受任意类型，不再限定 PDF/TXT/MD 或 10MB；非媒体文件（如 zip）在 Flutter 侧按本机资产处理，通过鉴权 loopback 分块上传到隔离 guest 的 `preview_attachments` SQLite 表（单文件上限 128MiB，分块 base64 每块约 384KiB），发送时只带 `attachmentId`，不上传云 API、不写入日志；用户气泡显示本地图片缩略图、文件名/大小与「仅本地 · 未上传云端」。preview 服务端 `bunny-attachments.mjs` 持久化本机资产与虚拟路径 `/attachments/<id>/<name>`，`bunny-actions.mjs` 对未内联附件生成官方风格 `<attachment name=... mime=... reason="unsupported_mime">Media attachment was not sent inline. Local path: ...</attachment>`，并仅在存在附件时向助手/工作任务暴露受限工具 `list_attachments` / `read_attachment`（文本限长、zip 仅通过中央目录解析列条目并按需读取条目，拒绝路径穿越/加密/不支持压缩/条目与总量超限；不提供 shell 或宿主路径访问）。
+- 图片/视频原有云端路径保留（图片缩略图仅用于本地显示）；视频大文件上传失败不再静默转成本地，而是明确报错，小视频沿用 inline 回退；preview `/bunny/state` 的模型默认值与 effort 排序同步官方规则，模型 fallback max_tokens 由 4096 改为 128000。
+
+**本机 Windows 已执行验证**
+- Flutter：`flutter analyze --no-pub lib/bunny lib/ui/chat/render/markdown_math.dart` → `No issues found!`；定向 11 个测试文件（`bunny_home_test`、`bunny_home_state_test`、`bunny_attachments_test`、`bunny_delivery_test`、`bunny_ask_card_test`、`bunny_settings_test`、`bunny_files_test`、`bunny_redesign_test`、`provider_settings_test`、`bot_app_test`、`bot_settings_hub_test`）**53 项全部通过**。新增/更新覆盖：浅深蓝灰配色无紫色与发送按钮对比度、Markdown 标题/LaTeX/表格、官方 effort 排序与原始档位文本、模型默认值 512000/128000、编辑按钮/无启用开关/留空重开预填、任意 zip 通过分块上传且发送体不含 base64、用户附件气泡缩略图与本地标记。
+- JS：`node --check bunny-attachments.mjs bunny-actions.mjs bunny-preview.mjs` 通过；`python dsh-go/tooling/android-node-probe/run-bunny-device.py --preview --bundle-only` 通过（`Verified 104 official Bunny inputs`，`Bunny preview JS bytes: 885431`）；本地 Node `node:sqlite` 冒烟验证附件分块写入/读取/虚拟路径、zip 中央目录读取与路径穿越拒绝，以及 coordinate 循环中的本地降级文案和 `list_attachments`/`read_attachment` 工具调用。`test-bunny-preview.py` 仅做 Python 语法检查；依赖 Linux `.so` 的集成测试 Windows 未运行。
+- `packages/mbot_settings/test/provider_settings_test.dart` 已同步新 chip 输入交互，但本机 Windows 该包缺独立测试依赖配置，未单独运行；对应行为由 `dsh-go/app/test/bots/provider_settings_test.dart` 覆盖。
+
+**明确未完成 / 边界**
+- 单条消息目前仍只支持一个附件；官方最多 4 个附件的多附件列表未实现，也不支持一次选择多个文件。
+- 本地附件存于隔离 guest 的预览 SQLite，通过鉴权 loopback 分块上传，而非 Main 向 guest 的任意文件 FD 导入；未把本地 zip/文档发送给云模型，也未做真实 provider 对本地附件引用/工具读取的端到端验证。
+- 未开放官方桌面任务会话的完整 shell/任意宿主文件系统能力；仅提供受限附件读/zip 列表与文本读取工具。`read_attachment` 不把二进制条目交付给模型，仅返回元数据。
+- 本轮尚未做 APK 构建/设备 UI 验收；用户明确选择人工测试，不以宿主机测试或静态 API 结果代替设备功能通过。ARM64 真机仍未验证。
+
 ## 2026-12-15 交付物地址/格式预览、模型滑块与供应商设置（8cedbd5 + e430cf5）
 
 源码与文档构建时 HEAD：后端修复 `8cedbd5`，Flutter/供应商 UX `e430cf5`；构建和安装 APK 时 HEAD=`e430cf50cf9462950069ed812d6ead369fe0a398`，tracked 工作树干净（仅保留既有未跟踪 `docs/research/*` 与 `.zcode/`）。本轮在 `feat/t-plugins` 只提交明确路径。
