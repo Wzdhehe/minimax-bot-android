@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { createNativeProbeClient } from './native-probe-client.mjs';
 
-function delta(format, event) {
+export function delta(format, event) {
   if (!event || event.error || event.type === 'response.failed' || event.type === 'response.incomplete') throw Error('bunny_model_failed');
   switch (format) {
     case 'anthropic-messages':
@@ -17,7 +17,7 @@ function delta(format, event) {
   }
 }
 
-export function createBunnyTextExecutor({ binding, acceptance, messages, enabled, onDelta, wake }) {
+export function createBunnyTextExecutor({ binding, acceptance, messages, enabled, onDelta, coordinate, onReply, wake }) {
   const client = createNativeProbeClient(binding, 600_000);
   const pending = new Map();
   let active, closed = false;
@@ -67,7 +67,8 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
       if (space) input.unshift({ role: 'system', content: 'Bunny Space context: ' +
         JSON.stringify({ name: space.name, goal: space.goal }) });
       let text = '';
-      await client.stream({ providerId: model.providerId, modelId: model.modelId, messages: input, signal,
+      if (coordinate) text = await coordinate({ client, input, signal, check, userId: delivery.userMessageId });
+      else await client.stream({ providerId: model.providerId, modelId: model.modelId, messages: input, signal,
         async onEvent(event) {
           check();
           const value = delta(model.apiFormat, event);
@@ -81,6 +82,7 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
       if (!text.trim()) throw Error('bunny_empty_reply');
       await messages.upsert({ sessionId, turnId, message: { ...identity, msg_id: 'assistant-' + turnId,
         role: 'assistant', msg_content: text } }, { signal });
+      onReply?.('assistant-' + turnId);
       status = 'completed';
     } catch { status = signal.aborted ? 'aborted' : 'failed'; }
     const result = await acceptance.settle({ sessionId, turnId, leaseId, outcome: status });

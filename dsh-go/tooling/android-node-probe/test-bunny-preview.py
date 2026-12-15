@@ -35,7 +35,7 @@ const bindings = {
   mbot_bot_ingress:{next:()=>sockets.shift()??new Promise(()=>{}),cancel(){}},
   mbot_model_bridge:{open(id,payload){
     const {modelId, providerId} = JSON.parse(payload);
-    if(providerId!=='native' || modelId!==['assistant','worker','assistant','assistant'][4-providers.length])throw Error();
+    if(providerId!=='native' || modelId!==['assistant','assistant','worker','assistant','assistant','assistant'][6-providers.length])throw Error();
     return providers.shift();
   },cancel(){}},
   mbot_snapshots_bridge:{},
@@ -56,10 +56,10 @@ with tempfile.TemporaryDirectory() as work:
         descriptor.chmod(0o600)
         db = [os.open(Path(work, str(i)), os.O_CREAT | os.O_RDWR, 0o600) for i in range(8)]
         desc = os.open(descriptor, os.O_RDONLY)
-        pairs = [socket.socketpair() for _ in range(28)]
+        pairs = [socket.socketpair() for _ in range(50)]
         fds = [b.fileno() for a, b in pairs]
         child = subprocess.Popen(['node','-e',program, *map(Path.resolve, (bundle,Path(work),wrapper)),
-            json.dumps(db), str(desc), json.dumps(fds[:-4]), json.dumps(fds[-4:])], cwd=work, env={'PATH':os.environ['PATH']},
+            json.dumps(db), str(desc), json.dumps(fds[:-6]), json.dumps(fds[-6:])], cwd=work, env={'PATH':os.environ['PATH']},
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, pass_fds=(*db,desc,*fds))
         for fd in [*db,desc]:
             os.close(fd)
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as work:
             b.close()
             a.settimeout(8)
         peers = [a for a,b in pairs]
-        providers = peers[-4:]
+        providers = peers[-6:]
 
         def request(path, body=None, anonymous=False):
             with peers.pop(0) as conn:
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert state['models'] == [] and not state['assistant'] and not state['task']
             if step == 1:
                 assert not state['messages'] and not state['assistant']
-                space = request('bunny/space', dict(name='Example'))['id']
+
                 for role, model in [('assistant','assistant'),('task','worker')]:
                     request('bunny/model', dict(role=role, providerId='native', modelId=model))
 
@@ -114,26 +114,40 @@ with tempfile.TemporaryDirectory() as work:
 
                 response('OK')
                 assert request('bunny/test', dict(providerId='native', modelId='assistant'))['ok']
+                def action(name, args):
+                    provider = providers.pop(0)
+                    event = dict(type='content_block_start', content_block=dict(type='tool_use', name=name, input=args))
+                    provider.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nX-Mbot-Broker-Protocol: 1\r\n\r\ndata: ' +
+                                     json.dumps(event).encode()+b'\n\ndata: [DONE]\n\n')
+                    provider.shutdown(socket.SHUT_WR)
+                action('background_task', dict(prompt='Do this'))
                 response('Hello')
-                request('bunny/send', dict(text='Hi', role='task', spaceId=space))
+                request('bunny/send', dict(text='Hi'))
                 wait_for('completed')
                 response('partial', False)
-                turn = request('bunny/send', dict(text='Cancel', role='assistant'))
+                turn = request('bunny/send', dict(text='Cancel'))
                 for _ in range(10):
                     time.sleep(.05)
                     active = request('bunny/progress')['active']
-                    if active and active['partial']:
+                    if active and active['read']:
                         break
-                assert active['partial'] == 'partial'
+                assert active['read'] and 'partial' not in active
                 request('bunny/stop', turn)
                 wait_for('aborted')
                 response('Next')
-                request('bunny/send', dict(text='Continue', role='assistant'))
+                request('bunny/send', dict(text='Continue', quote=dict(role='assistant',text='Hello')))
                 state = wait_for('completed')
+                action('ask_user', dict(steps=[dict(question='Which?',options=[dict(label='One')])]))
+                request('bunny/send', dict(text='Ask'))
+                row = wait_for('completed')['messages'][-1]
+                assert row['ask']['steps'][0]['question'] == 'Which?'
+                request('bunny/skip', dict(askId=row['id']))
+                state = request('bunny/state')
             if step:
-                assert state['spaces'][0]['id'] == space
+                assert state['messages'][-1]['ask']['status'] == 'skipped'
+                assert state['messages'][0]['read'] and state['messages'][3]['quote']['text'] == 'Hello'
                 assert state['assistant']['modelId'] == 'assistant' and state['task']['modelId'] == 'worker'
-                assert [m['text'] for m in state['messages']] == ['Hi','Hello','Cancel','Continue','Next']
+                assert [m['text'] for m in state['messages']] == ['Hi','Hello','Cancel','Continue','Next','Ask','Which?']
             child.stdin.write(b'q')
             child.stdin.flush()
             assert child.wait(timeout=5) == 0
@@ -143,4 +157,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Android bootstrap on Linux, empty catalog, probe, Space, task, Anthropic stream, stop, next, restart')
+print('PASS: Android bootstrap on Linux, empty catalog, probe, delegation, read, quote, Ask, stop, next, restart')

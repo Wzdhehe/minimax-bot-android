@@ -13,7 +13,7 @@ export function createNativeProbeClient(binding, timeoutMs = 15_000) {
     throw new TypeError('A native model capability is required');
   }
   return Object.freeze({
-    async stream({ providerId, modelId, messages, signal, onEvent }) {
+    async stream({ providerId, modelId, messages, request, signal, onEvent }) {
       const id = randomUUID();
       const controller = new AbortController();
       const abort = () => {
@@ -27,7 +27,7 @@ export function createNativeProbeClient(binding, timeoutMs = 15_000) {
         const fd = await acquireModelFd(async (payload) => {
           try { return await binding.open(id, JSON.stringify(payload)); }
           catch { throw new BrokerError(controller.signal.aborted ? 'broker_cancelled' : 'broker_unavailable'); }
-        }, { providerId, modelId, messages }, controller.signal);
+        }, request ? { providerId, modelId, request } : { providerId, modelId, messages }, controller.signal);
         await streamNativeModelFd({ fd, signal: controller.signal, onEvent, timeoutMs });
       } finally {
         clearTimeout(timeout);
