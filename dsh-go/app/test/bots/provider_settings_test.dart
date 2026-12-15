@@ -171,6 +171,45 @@ void main() {
     expect(tester.widget<TextField>(find.byKey(const Key('mbot.model.output'))).controller!.text, '128000');
   });
 
+  testWidgets('model editor effort chips form one draggable row and remove from tap sheet', (tester) async {
+    final port = _MemoryProviderPort(_catalog());
+    await tester.pumpWidget(bunnyApp(MbotProviderSettingsPage(port: port)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mbot.model.edit.p.MiniMax-M3.1-Flash')));
+    await tester.pumpAndSettle();
+    expect(find.text('推理等级（从低到高）'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mbot.model.effort.up.low')), findsNothing);
+    expect(find.byKey(const ValueKey('mbot.model.effort.down.low')), findsNothing);
+    expect(find.byKey(const ValueKey('mbot.model.effort.remove.low')), findsNothing);
+    final keys = ['max', 'xhigh', 'low', 'medium', 'high'];
+    final ys = <double>{};
+    for (final level in keys) {
+      ys.add(tester.getCenter(find.byKey(ValueKey('mbot.model.effortChip.$level'))).dy);
+    }
+    expect(ys.length, 1);
+
+    final low = find.byKey(const ValueKey('mbot.model.effortChip.low'));
+    final max = find.byKey(const ValueKey('mbot.model.effortChip.max'));
+    expect(tester.getCenter(low).dx, lessThan(tester.getCenter(max).dx));
+    final start = tester.getCenter(max);
+    final lowCenter = tester.getCenter(low);
+    final gesture = await tester.startGesture(start);
+    await tester.pump(const Duration(milliseconds: 650));
+    await gesture.moveTo(Offset(lowCenter.dx - 30, start.dy));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.moveTo(Offset(24, start.dy));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(max).dx, lessThan(tester.getCenter(low).dx));
+
+    await tester.tap(find.byKey(const ValueKey('mbot.model.effortChip.max')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mbot.model.effort.remove.max')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mbot.model.effortChip.max')), findsNothing);
+  });
+
   testWidgets('provider model editor keeps reasoning levels low to high on save', (tester) async {
     final port = _MemoryProviderPort(_catalog());
     await tester.pumpWidget(bunnyApp(MbotProviderSettingsPage(port: port)));

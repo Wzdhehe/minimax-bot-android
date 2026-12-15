@@ -28,7 +28,7 @@ const _zh = {
   'output': '最大输出 Token',
   'defaultLimit': '留空则使用mcode默认值',
   'efforts': '推理等级（从低到高）',
-  'effortHint': '填写模型原生支持的等级，回车添加；可删除并用左右箭头调整顺序，留空沿用原版默认策略。',
+  'effortHint': '长按拖动调整顺序，点击等级可删除；留空沿用原版默认策略。',
   'effortInput': '例如 max，回车添加',
   'editModelAction': '编辑模型',
   'moveEarlier': '前移',
@@ -89,7 +89,7 @@ const _en = {
   'defaultLimit': 'Leave blank to use mcode defaults',
   'efforts': 'Reasoning levels (low to high)',
   'effortHint':
-      'Only enter levels natively supported by this model. Press Enter to add; remove or reorder them with the arrows; leave blank for upstream defaults.',
+      'Long-press and drag to reorder, tap a level to remove it; leave blank for upstream defaults.',
   'effortInput': 'e.g. max; press Enter to add',
   'editModelAction': 'Edit model',
   'moveEarlier': 'Move earlier',

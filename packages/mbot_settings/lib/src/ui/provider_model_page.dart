@@ -89,7 +89,9 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
   late final _output = TextEditingController(
       text: (widget.model.outputLimit ?? mbotDefaultOutputLimit).toString());
   final _effort = TextEditingController();
-  late final List<String> _levels = uniqueEfforts(widget.model.effortOptions);
+  final _effortFocus = FocusNode();
+  late final List<String> _levels =
+      sortThinkingEffortOptions(widget.model.effortOptions);
   late final _inputs = widget.model.inputModalities.toSet();
   bool _invalid = false;
 
@@ -98,6 +100,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
     for (final controller in [_id, _context, _output, _effort]) {
       controller.dispose();
     }
+    _effortFocus.dispose();
     super.dispose();
   }
 
@@ -121,17 +124,137 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
     _effort.clear();
   }
 
-  void _moveEffort(int index, int delta) {
-    final target = index + delta;
-    if (target < 0 || target >= _levels.length) return;
+  void _reorderEffort(int oldIndex, int newIndex) {
+    if (oldIndex >= _levels.length) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    newIndex = newIndex.clamp(0, _levels.length - 1);
+    if (newIndex == oldIndex) return;
     setState(() {
-      final level = _levels.removeAt(index);
-      _levels.insert(target, level);
+      final level = _levels.removeAt(oldIndex);
+      _levels.insert(newIndex, level);
     });
   }
 
   void _removeEffort(String level) {
     setState(() => _levels.remove(level));
+  }
+
+  Future<void> _confirmRemoveEffort(String level, String Function(String) t) async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  level,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            ListTile(
+              key: ValueKey('mbot.model.effort.remove.$level'),
+              leading: Icon(Icons.delete_outline_rounded,
+                  color: Theme.of(context).colorScheme.error),
+              title: Text(
+                t('removeEffort'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              onTap: () => Navigator.pop(context, true),
+            ),
+            ListTile(
+              key: const ValueKey('mbot.model.effort.removeCancel'),
+              title: Text(t('cancel')),
+              onTap: () => Navigator.pop(context, false),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true && mounted) _removeEffort(level);
+  }
+
+  Future<void> _showEffortHelp(String Function(String) t) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('efforts')),
+        content: Text(t('effortHint')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(t('cancel')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _effortChip(BuildContext context, String level, String Function(String) t) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey('mbot.model.effortChip.$level'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _confirmRemoveEffort(level, t),
+        child: Container(
+          height: 44,
+          constraints: const BoxConstraints(minWidth: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Text(
+            level,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _addEffortChip(BuildContext context, String Function(String) t) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('mbot.model.effort.addChip'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          if (_effort.text.trim().isNotEmpty) {
+            _addEffort(_effort.text);
+          } else {
+            _effortFocus.requestFocus();
+          }
+        },
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Icon(Icons.add_rounded, size: 22, color: colors.onSurface),
+        ),
+      ),
+    );
   }
 
   int? _limit(String value) =>
@@ -228,74 +351,57 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.bold)))
+                                ?.copyWith(fontWeight: FontWeight.bold))),
+                    IconButton(
+                      key: const Key('mbot.model.effort.help'),
+                      tooltip: t('effortHint'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints.tightFor(width: 34, height: 34),
+                      icon: Icon(Icons.help_outline_rounded,
+                          size: 19, color: colors.onSurfaceVariant),
+                      onPressed: () => _showEffortHelp(t),
+                    ),
                   ]),
-                  const SizedBox(height: 8),
-                  Text(t('effortHint'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          height: 1.5, color: colors.onSurfaceVariant)),
                   const SizedBox(height: 12),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (var i = 0; i < _levels.length; i++)
-                      Container(
-                        key: ValueKey('mbot.model.effortChip.${_levels[i]}'),
-                        padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: colors.outlineVariant),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_levels[i],
-                                style: const TextStyle(
-                                    fontSize: 13, fontWeight: FontWeight.w600)),
-                            const SizedBox(width: 2),
-                            IconButton(
-                                key: ValueKey(
-                                    'mbot.model.effort.up.${_levels[i]}'),
-                                tooltip: t('moveEarlier'),
-                                visualDensity: VisualDensity.compact,
-                                constraints:
-                                    const BoxConstraints.tightFor(width: 28, height: 28),
-                                padding: EdgeInsets.zero,
-                                iconSize: 16,
-                                icon: const Icon(Icons.arrow_back_rounded),
-                                onPressed:
-                                    i == 0 ? null : () => _moveEffort(i, -1)),
-                            IconButton(
-                                key: ValueKey(
-                                    'mbot.model.effort.down.${_levels[i]}'),
-                                tooltip: t('moveLater'),
-                                visualDensity: VisualDensity.compact,
-                                constraints:
-                                    const BoxConstraints.tightFor(width: 28, height: 28),
-                                padding: EdgeInsets.zero,
-                                iconSize: 16,
-                                icon: const Icon(Icons.arrow_forward_rounded),
-                                onPressed: i == _levels.length - 1
-                                    ? null
-                                    : () => _moveEffort(i, 1)),
-                            IconButton(
-                                key: ValueKey(
-                                    'mbot.model.effort.remove.${_levels[i]}'),
-                                tooltip: t('removeEffort'),
-                                visualDensity: VisualDensity.compact,
-                                constraints:
-                                    const BoxConstraints.tightFor(width: 28, height: 28),
-                                padding: EdgeInsets.zero,
-                                iconSize: 16,
-                                icon: const Icon(Icons.close_rounded),
-                                onPressed: () => _removeEffort(_levels[i])),
-                          ],
-                        ),
-                      ),
-                  ]),
-                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 48,
+                    child: ReorderableListView.builder(
+                      key: const Key('mbot.model.effort.list'),
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.zero,
+                      buildDefaultDragHandles: false,
+                      physics: const ClampingScrollPhysics(),
+                      itemCount: _levels.length + 1,
+                      onReorder: _reorderEffort,
+                      itemBuilder: (context, index) {
+                        if (index == _levels.length) {
+                          return Padding(
+                            key: const ValueKey('mbot.model.effort.addItem'),
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Center(child: _addEffortChip(context, t)),
+                          );
+                        }
+                        final level = _levels[index];
+                        return Padding(
+                          key: ValueKey('mbot.model.effort.item.$level'),
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ReorderableDelayedDragStartListener(
+                            index: index,
+                            child: Center(
+                              child: _effortChip(context, level, t),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   TextField(
                       key: const Key('mbot.model.effort'),
                       controller: _effort,
+                      focusNode: _effortFocus,
                       onSubmitted: _addEffort,
                       decoration: InputDecoration(
                           labelText: t('effortInput'),

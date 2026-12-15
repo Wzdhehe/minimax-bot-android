@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// `524288` → `512K`, `1000000` → `1M`; the same units model context
 /// windows are quoted in throughout the app.
@@ -354,19 +355,19 @@ const _effortPalette = [
   Color(0xFFEF4444),
 ];
 
-Color _effortPaletteColor(int index, int count) {
-  if (count <= 1) return _effortPalette.first;
-  final t = (index / (count - 1)).clamp(0.0, 1.0) * (_effortPalette.length - 1);
-  final low = t.floor().clamp(0, _effortPalette.length - 1);
-  final high = t.ceil().clamp(0, _effortPalette.length - 1);
-  final fraction = t - low;
-  return Color.lerp(_effortPalette[low], _effortPalette[high], fraction) ?? _effortPalette[low];
+Color _effortPaletteAt(double t) {
+  final clamped = t.clamp(0.0, 1.0) * (_effortPalette.length - 1);
+  final low = clamped.floor().clamp(0, _effortPalette.length - 1);
+  final high = clamped.ceil().clamp(0, _effortPalette.length - 1);
+  return Color.lerp(_effortPalette[low], _effortPalette[high], clamped - low) ?? _effortPalette[low];
 }
 
-/// A colorful reasoning-effort slider: weak on the left, strong on the right,
-/// one fixed stop per level. Higher levels get a hotter glow and more moving
-/// sparkles. The animation is a finite burst on selection so widget tests and
-/// reduced-motion can settle; `disableAnimations` skips it entirely.
+/// A reasoning-effort slider: weak on the left, strong on the right, one
+/// preset stop per level and a large solid white thumb. The thumb can be
+/// dragged continuously and magnetically snaps to nearby presets; taps and
+/// programmatic changes settle with the same short animation so colors and
+/// position glide instead of jumping. At the highest level a bright light
+/// streak flows from right to left across the full pill.
 class _BunnyEffortSlider extends StatefulWidget {
   const _BunnyEffortSlider({
     required this.values,
@@ -383,104 +384,264 @@ class _BunnyEffortSlider extends StatefulWidget {
 }
 
 class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProviderStateMixin {
-  late final AnimationController _burst = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 520),
-    value: 1,
-  );
+  static const _height = 68.0;
+  static const _inset = 24.0;
+  static const _snapZone = 0.34;
+
   late final AnimationController _flow = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2200),
+    duration: const Duration(milliseconds: 1600),
   );
+  late final AnimationController _settle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
+
+  double _position = 0;
+  bool _hasPosition = false;
+  bool _dragging = false;
+  double? _dragRaw;
+  int? _snapTarget;
+  double? _settleFrom;
+  double? _settleTo;
+  bool _reduceMotion = false;
+
+  int get _count => widget.values.length;
+  int get _selectedIndex => widget.selected == null ? -1 : widget.values.indexOf(widget.selected!);
 
   @override
   void initState() {
     super.initState();
-    _flow.repeat();
+    final index = _selectedIndex;
+    if (index >= 0) {
+      _position = index.toDouble();
+      _hasPosition = true;
+    }
+    _settle.addListener(_onSettleTick);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _flow.stop();
-      _flow.value = 0;
-      _burst.value = 1;
-    } else if (!_flow.isAnimating) {
-      _flow.repeat();
-    }
+    // Respect the system reduce-motion setting, but not the in-app low-tier
+    // performance heuristic: this explicit effect is part of the control.
+    final reduce = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    _reduceMotion = reduce;
+    _syncFlow();
   }
 
   @override
   void didUpdateWidget(covariant _BunnyEffortSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selected != oldWidget.selected) {
-      if (MediaQuery.disableAnimationsOf(context)) {
-        _burst.value = 1;
-      } else {
-        _burst.forward(from: 0);
+    final oldIndex = oldWidget.selected == null ? -1 : oldWidget.values.indexOf(oldWidget.selected!);
+    final newIndex = _selectedIndex;
+    if (widget.values.length != oldWidget.values.length) {
+      _settle.stop();
+      _position = newIndex >= 0 ? newIndex.toDouble() : 0;
+      _hasPosition = newIndex >= 0;
+    } else if (newIndex < 0) {
+      if (_hasPosition) {
+        _settle.stop();
+        _hasPosition = false;
+        _position = 0;
       }
+    } else if (newIndex != oldIndex && !_dragging) {
+      if (_settleTo != newIndex.toDouble()) _animateToIndex(newIndex);
     }
+    _syncFlow();
   }
 
   @override
   void dispose() {
+    _settle.removeListener(_onSettleTick);
     _flow.dispose();
-    _burst.dispose();
+    _settle.dispose();
     super.dispose();
+  }
+
+  bool get _shouldFlow {
+    if (_reduceMotion || !_hasPosition || _count <= 1) return false;
+    return _position > _count - 2.001;
+  }
+
+  void _syncFlow() {
+    if (_shouldFlow) {
+      if (!_flow.isAnimating) _flow.repeat();
+    } else if (_flow.isAnimating) {
+      _flow.stop();
+    }
+  }
+
+  void _onSettleTick() {
+    final from = _settleFrom;
+    final to = _settleTo;
+    if (from == null || to == null) return;
+    final t = Curves.easeOutCubic.transform(_settle.value);
+    if (mounted) {
+      setState(() => _position = from + (to - from) * t);
+    }
+    if (_settle.isCompleted) {
+      _settleFrom = null;
+      _settleTo = null;
+      _syncFlow();
+    }
+  }
+
+  void _animateToIndex(int index) {
+    if (_count <= 0) return;
+    final target = index.clamp(0, _count - 1).toDouble();
+    if (!_hasPosition) {
+      setState(() {
+        _position = target;
+        _hasPosition = true;
+      });
+      _syncFlow();
+      return;
+    }
+    if ((_position - target).abs() < 0.001) {
+      _syncFlow();
+      return;
+    }
+    _settle.stop();
+    _settleFrom = _position;
+    _settleTo = target;
+    _settle.forward(from: 0);
+  }
+
+  double _indexFromDx(double dx, double width) {
+    if (_count <= 1) return 0;
+    final span = math.max(0.0, width - _inset * 2);
+    if (span <= 0) return 0;
+    return ((dx - _inset) / span).clamp(0.0, 1.0) * (_count - 1);
+  }
+
+  void _selectTarget(int index) {
+    if (_count <= 0) return;
+    final target = index.clamp(0, _count - 1);
+    _snapTarget = null;
+    if (widget.selected != widget.values[target]) {
+      HapticFeedback.selectionClick();
+      widget.onChanged(widget.values[target]);
+    }
+    _animateToIndex(target);
+  }
+
+  void _tapAt(double dx, double width) {
+    if (_count <= 0) return;
+    _selectTarget(_indexFromDx(dx, width).round());
+  }
+
+  void _dragStart(double dx, double width) {
+    if (_count <= 0) return;
+    _settle.stop();
+    _settleFrom = null;
+    _settleTo = null;
+    _dragging = true;
+    _snapTarget = null;
+    final raw = _indexFromDx(dx, width);
+    _dragRaw = raw;
+    setState(() {
+      _position = raw;
+      _hasPosition = true;
+    });
+    _syncFlow();
+  }
+
+  void _dragUpdate(double dx, double width) {
+    if (!_dragging || _count <= 0) return;
+    final raw = _indexFromDx(dx, width);
+    _dragRaw = raw;
+    var position = raw;
+    if (_count > 1) {
+      final nearest = raw.round().clamp(0, _count - 1);
+      final distance = (raw - nearest).abs();
+      if (distance < _snapZone) {
+        final pull = 1 - distance / _snapZone;
+        final eased = Curves.easeOutCubic.transform(pull);
+        position = raw + (nearest - raw) * eased;
+        if (_snapTarget != nearest) {
+          _snapTarget = nearest;
+          if (widget.selected != widget.values[nearest]) {
+            HapticFeedback.selectionClick();
+            widget.onChanged(widget.values[nearest]);
+          }
+        }
+      } else {
+        _snapTarget = null;
+      }
+    }
+    setState(() {
+      _position = position;
+      _hasPosition = true;
+    });
+    _syncFlow();
+  }
+
+  void _dragEnd() {
+    if (!_dragging) return;
+    final raw = _dragRaw ?? _position;
+    final target = raw.round().clamp(0, _count - 1);
+    _dragging = false;
+    _dragRaw = null;
+    _snapTarget = null;
+    if (_count > 0 && widget.selected != widget.values[target]) {
+      HapticFeedback.selectionClick();
+      widget.onChanged(widget.values[target]);
+    }
+    _animateToIndex(target);
+    _syncFlow();
   }
 
   @override
   Widget build(BuildContext context) {
     final values = widget.values;
     if (values.isEmpty) return const SizedBox.shrink();
-    final selectedIndex = widget.selected == null ? -1 : values.indexOf(widget.selected!);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    const height = 68.0;
-    const inset = 24.0;
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final hasSelection = _hasPosition && (_selectedIndex >= 0 || _dragging);
+    final maxEnergy = hasSelection && _count > 1
+        ? ((_position - (_count - 2)) / 1.0).clamp(0.0, 1.0)
+        : 0.0;
+    final trackColor = dark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA);
+    final activeDotColor = Colors.white.withValues(alpha: .58);
+    final inactiveDotColor = dark ? Colors.white.withValues(alpha: .30) : colors.onSurface.withValues(alpha: .26);
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      final span = math.max(0.0, width - inset * 2);
-      double xFor(int index) {
-        if (values.length == 1) return width / 2;
-        return inset + span * (index / (values.length - 1));
-      }
-
-      void pick(double dx) {
-        if (values.length == 1) {
-          widget.onChanged(values.first);
-          return;
+    return SizedBox(
+      height: _height,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        double xFor(int index) {
+          if (values.length == 1) return width / 2;
+          return _inset + math.max(0.0, width - _inset * 2) * (index / (values.length - 1));
         }
-        if (span <= 0) return;
-        final ratio = ((dx - inset) / span).clamp(0.0, 1.0);
-        final index = (ratio * (values.length - 1)).round().clamp(0, values.length - 1);
-        if (values[index] != widget.selected) widget.onChanged(values[index]);
-      }
 
-      return SizedBox(
-        height: height,
-        child: Stack(
+        return Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(
               child: GestureDetector(
                 key: const Key('bunny.effort.slider'),
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => pick(details.localPosition.dx),
-                onHorizontalDragStart: (details) => pick(details.localPosition.dx),
-                onHorizontalDragUpdate: (details) => pick(details.localPosition.dx),
+                onTapUp: (details) => _tapAt(details.localPosition.dx, width),
+                onHorizontalDragStart: (details) => _dragStart(details.localPosition.dx, width),
+                onHorizontalDragUpdate: (details) => _dragUpdate(details.localPosition.dx, width),
+                onHorizontalDragEnd: (_) => _dragEnd(),
+                onHorizontalDragCancel: _dragEnd,
                 child: AnimatedBuilder(
-                  animation: Listenable.merge([_flow, _burst]),
+                  animation: _flow,
                   builder: (context, _) => RepaintBoundary(
                     child: CustomPaint(
                       painter: _EffortTrackPainter(
                         count: values.length,
-                        selectedIndex: selectedIndex,
-                        burst: reduceMotion ? 1 : _burst.value,
-                        flow: reduceMotion ? 0 : _flow.value,
+                        position: _position,
+                        hasSelection: hasSelection,
+                        flow: _reduceMotion ? 0 : _flow.value,
+                        maxEnergy: maxEnergy,
+                        trackColor: trackColor,
+                        activeDotColor: activeDotColor,
+                        inactiveDotColor: inactiveDotColor,
                       ),
-                      size: Size(width, height),
+                      size: Size(width, _height),
                     ),
                   ),
                 ),
@@ -489,232 +650,174 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProvi
             for (var i = 0; i < values.length; i++)
               Positioned(
                 left: xFor(i) - 18,
-                top: (height - 36) / 2,
-                width: 36,
-                height: 36,
-                child: Semantics(
-                  button: true,
-                  label: values[i],
-                  child: GestureDetector(
-                    key: Key('bunny.effort.${values[i]}'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      if (widget.selected != values[i]) widget.onChanged(values[i]);
-                    },
-                    child: const SizedBox.expand(),
+                top: (_height - 36) / 2,
+                child: IgnorePointer(
+                  child: Semantics(
+                    button: true,
+                    label: values[i],
+                    child: SizedBox(
+                      key: Key('bunny.effort.${values[i]}'),
+                      width: 36,
+                      height: 36,
+                    ),
                   ),
                 ),
               ),
           ],
-        ),
-      );
-    });
+        );
+      }),
+    );
   }
 }
 
 class _EffortTrackPainter extends CustomPainter {
   const _EffortTrackPainter({
     required this.count,
-    required this.selectedIndex,
-    required this.burst,
+    required this.position,
+    required this.hasSelection,
     required this.flow,
+    required this.maxEnergy,
+    required this.trackColor,
+    required this.activeDotColor,
+    required this.inactiveDotColor,
   });
 
   final int count;
-  final int selectedIndex;
-  final double burst;
+  final double position;
+  final bool hasSelection;
   final double flow;
+  final double maxEnergy;
+  final Color trackColor;
+  final Color activeDotColor;
+  final Color inactiveDotColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (count <= 0) return;
-    const trackHeight = 42.0;
+    const trackHeight = 38.0;
     const inset = 24.0;
     final rect = Rect.fromLTWH(0, (size.height - trackHeight) / 2, size.width, trackHeight);
     final radius = const Radius.circular(trackHeight / 2);
     final track = RRect.fromRectAndRadius(rect, radius);
-    final colors = [for (var i = 0; i < count; i++) _effortPaletteColor(i, count)];
     final centerY = size.height / 2;
     final span = math.max(0.0, size.width - inset * 2);
-    double xFor(int index) {
+
+    double xFor(double index) {
       if (count == 1) return size.width / 2;
-      return inset + span * (index / (count - 1));
+      return inset + span * (index / (count - 1)).clamp(0.0, 1.0);
     }
 
-    // Dim full track: every stop stays visible in weak → strong order.
-    final trackShader = LinearGradient(
-      colors: [for (final color in colors) color.withValues(alpha: .30)],
-    ).createShader(rect);
-    canvas.drawRRect(track, Paint()..shader = trackShader);
-    final innerStroke = RRect.fromRectAndRadius(rect.deflate(0.8), radius);
+    // Neutral pill track: all strength color lives in the filled part.
+    canvas.drawRRect(track, Paint()..color = trackColor);
     canvas.drawRRect(
-      innerStroke,
+      RRect.fromRectAndRadius(rect.deflate(0.5), radius),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = Colors.black.withValues(alpha: .08),
+        ..strokeWidth = 1
+        ..color = Colors.black.withValues(alpha: .12),
     );
 
-    final hasSelection = selectedIndex >= 0 && selectedIndex < count;
-    final energy = count <= 1 ? 0.0 : (hasSelection ? selectedIndex / (count - 1) : 0.0);
-    final isMax = hasSelection && selectedIndex == count - 1;
-    final pulse = 0.5 - 0.5 * math.cos(flow * math.pi * 2);
-
-    // Moving shimmer across the full dim track while no level is chosen.
-    if (!hasSelection) {
-      canvas.save();
-      canvas.clipRRect(track);
-      final band = math.max(54.0, size.width * .26);
-      final cx = -band + (size.width + band * 2) * flow;
-      final shimmer = Rect.fromLTWH(cx - band / 2, rect.top, band, rect.height);
-      canvas.drawRect(
-        shimmer,
-        Paint()
-          ..shader = LinearGradient(
-            colors: [
-              Colors.white.withValues(alpha: 0),
-              Colors.white.withValues(alpha: .26),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ).createShader(shimmer),
-      );
-      canvas.restore();
-    }
-
     if (hasSelection) {
-      final thumbX = xFor(selectedIndex);
-      // At the highest level the active gradient fills the whole pill,
-      // including the right rounded cap beyond the last knob centre.
-      final activeRight = isMax ? size.width : thumbX;
-      final activeColors = [
-        for (var i = 0; i < count; i++)
-          colors[i].withValues(alpha: i <= selectedIndex ? 1 : 0),
-      ];
+      final thumbX = xFor(position);
+      final atMax = count > 1 && position >= count - 1 - .02;
+      final fillRight = atMax ? size.width : thumbX;
       canvas.save();
       canvas.clipRRect(track);
-      final activeShader = LinearGradient(colors: activeColors).createShader(rect);
-      final activeRect = Rect.fromLTRB(0, rect.top, activeRight, rect.bottom);
-      canvas.drawRect(activeRect, Paint()..shader = activeShader);
+      final fill = Rect.fromLTRB(0, rect.top, fillRight, rect.bottom);
+      final gradient = LinearGradient(
+        colors: [for (var i = 0; i <= 8; i++) _effortPaletteAt(i / 8)],
+      ).createShader(rect);
+      canvas.drawRect(fill, Paint()..shader = gradient);
       canvas.drawRect(
-        activeRect,
+        fill,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: .22), Colors.white.withValues(alpha: 0)],
+            colors: [Colors.white.withValues(alpha: .16), Colors.white.withValues(alpha: 0)],
           ).createShader(rect),
       );
 
-      // Continuous flowing highlight along the active region.
-      final band = math.max(44.0, activeRight * .34);
-      final travel = activeRight + band * 2;
-      final cx = -band + travel * flow;
-      final shimmer = Rect.fromLTRB(
-        math.max(0, cx - band / 2),
-        rect.top,
-        math.min(activeRight, cx + band / 2),
-        rect.bottom,
-      );
-      if (shimmer.width > 0.5) {
-        canvas.drawRect(
-          shimmer,
-          Paint()
-            ..shader = LinearGradient(
-              colors: [
-                Colors.white.withValues(alpha: 0),
-                Colors.white.withValues(alpha: .42 + energy * .16),
-                Colors.white.withValues(alpha: 0),
-              ],
-            ).createShader(Rect.fromLTWH(cx - band / 2, rect.top, band, rect.height)),
-        );
-      }
-      canvas.restore();
-
-      final thumbColor = colors[selectedIndex];
-
-      // Pulsing glow grows with each stronger level.
-      if (selectedIndex >= 0) {
-        final glowRadius = 14.0 + selectedIndex * 2.6 + pulse * 4.5;
-        final glowPaint = Paint()
-          ..color = thumbColor.withValues(alpha: (.32 + energy * .30 + pulse * .14).clamp(0.0, .9))
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6.5 + selectedIndex * 2.0 + pulse * 2.5);
-        canvas.drawCircle(Offset(thumbX, centerY), glowRadius, glowPaint);
-      }
-
-      // Drifting sparkles inside the active area: more at higher levels.
-      final sparkleCount = selectedIndex <= 1 ? 0 : selectedIndex * 4;
-      for (var i = 0; i < sparkleCount; i++) {
-        final seed = (i * 37 + 11) % 97;
-        final travelRatio = (seed / 97 + flow * (0.35 + (i % 4) * 0.12)) % 1.0;
-        final px = inset + (activeRight - inset) * travelRatio;
-        final py = centerY + math.sin((flow * 2 + seed * .13) * math.pi * 2) * (8 + energy * 4);
-        final alpha = (.22 + energy * .40 + pulse * .15) * (isMax ? 1.15 : 1.0);
-        canvas.drawCircle(
-          Offset(px.clamp(8.0, size.width - 8.0), py.clamp(rect.top + 4, rect.bottom - 4)),
-          1.2 + (i % 3) * .65,
-          Paint()..color = Colors.white.withValues(alpha: alpha.clamp(0.0, .85)),
-        );
-      }
-
-      // Finite burst when the level changes: higher levels throw more sparks.
-      if (selectedIndex >= 1 && burst < 1) {
-        final ease = Curves.easeOutCubic.transform(burst);
-        final sparkCount = 3 + selectedIndex * 3;
-        for (var i = 0; i < sparkCount; i++) {
-          final angle = (i / sparkCount) * math.pi * 2 + selectedIndex * .7;
-          final sparkRadius = 15 + 32 * ease;
-          final p = Offset(thumbX + math.cos(angle) * sparkRadius, centerY + math.sin(angle) * sparkRadius * .62);
-          canvas.drawCircle(
-            p,
-            2.4 * (1 - ease) + .6,
-            Paint()..color = thumbColor.withValues(alpha: ((1 - ease) * (.55 + energy * .35)).clamp(0.0, .9)),
+      // Highest level: a light/electric streak and sparks travel right → left.
+      if (maxEnergy > .001) {
+        final band = math.max(92.0, size.width * .34);
+        final period = size.width + band * 2;
+        for (var k = 0; k < 2; k++) {
+          final phase = (flow + k * .5) % 1.0;
+          final cx = size.width + band - period * phase;
+          final bandRect = Rect.fromLTWH(cx - band / 2, rect.top, band, rect.height);
+          canvas.drawRect(
+            bandRect,
+            Paint()
+              ..color = const Color(0xFF8CEBFF).withValues(alpha: .34 * maxEnergy)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 11),
+          );
+          canvas.drawRect(
+            bandRect,
+            Paint()
+              ..shader = LinearGradient(
+                colors: [
+                  const Color(0xFF8CEBFF).withValues(alpha: 0),
+                  Colors.white.withValues(alpha: .88 * maxEnergy),
+                  const Color(0xFF8CEBFF).withValues(alpha: 0),
+                ],
+              ).createShader(bandRect),
+          );
+        }
+        for (var i = 0; i < 7; i++) {
+          final seed = (i * 29 + 7) % 97;
+          final phase = ((seed / 97) + flow * (.72 + (i % 3) * .14)) % 1.0;
+          final x = size.width + 18 - (size.width + 36) * phase;
+          final y = rect.top + 7 + (seed % 23) / 23 * (trackHeight - 14);
+          final tail = 9.0 + (i % 3) * 5;
+          canvas.drawLine(
+            Offset(x, y),
+            Offset(x + tail, y),
+            Paint()
+              ..color = Colors.white.withValues(alpha: .62 * maxEnergy)
+              ..strokeWidth = 1.7
+              ..strokeCap = StrokeCap.round
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.2),
           );
         }
       }
+      canvas.restore();
+    }
 
-      // White knob with a colored core at every level.
-      final knobRadius = 14.0 + (1 - burst) * 1.8 + pulse * .6;
+    // Small solid preset dots, like the reference slider.
+    for (var i = 0; i < count; i++) {
+      final x = xFor(i.toDouble());
+      final active = hasSelection && i <= position + .16;
       canvas.drawCircle(
-        Offset(thumbX, centerY),
-        knobRadius,
-        Paint()
-          ..color = Colors.black.withValues(alpha: .18)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      );
-      canvas.drawCircle(Offset(thumbX, centerY), knobRadius, Paint()..color = Colors.white);
-      canvas.drawCircle(
-        Offset(thumbX, centerY),
-        knobRadius - 4.6,
-        Paint()..color = thumbColor.withValues(alpha: .84 + energy * .14),
+        Offset(x, centerY),
+        4.2,
+        Paint()..color = active ? activeDotColor : inactiveDotColor,
       );
     }
 
-    // Prominent fixed stops: every level shows a white ring and a dark
-    // colored centre so the preset positions stay obvious on any track.
-    for (var i = 0; i < count; i++) {
-      if (i == selectedIndex) continue;
-      final x = xFor(i);
-      final point = Offset(x, centerY);
+    if (hasSelection) {
+      final thumbX = xFor(position);
+      // Large solid white circle; it covers the fill edge so color never ends
+      // in a hard vertical seam.
       canvas.drawCircle(
-        point,
-        5.4,
+        Offset(thumbX, centerY + 1.2),
+        22.8,
         Paint()
-          ..color = Colors.black.withValues(alpha: .16)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+          ..color = Colors.black.withValues(alpha: .30)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5.5),
       );
-      canvas.drawCircle(point, 5.0, Paint()..color = Colors.white.withValues(alpha: .96));
-      canvas.drawCircle(
-        point,
-        2.8,
-        Paint()..color = Color.lerp(colors[i], Colors.black, .28) ?? colors[i],
-      );
+      canvas.drawCircle(Offset(thumbX, centerY), 23.0, Paint()..color = Colors.white);
     }
   }
 
   @override
   bool shouldRepaint(covariant _EffortTrackPainter oldDelegate) =>
       oldDelegate.count != count ||
-      oldDelegate.selectedIndex != selectedIndex ||
-      oldDelegate.burst != burst ||
-      oldDelegate.flow != flow;
+      oldDelegate.position != position ||
+      oldDelegate.hasSelection != hasSelection ||
+      oldDelegate.flow != flow ||
+      oldDelegate.maxEnergy != maxEnergy ||
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.activeDotColor != activeDotColor ||
+      oldDelegate.inactiveDotColor != inactiveDotColor;
 }

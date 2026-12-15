@@ -144,6 +144,61 @@ void main() {
     expect(find.text('自动'), findsOneWidget);
   });
 
+  testWidgets('effort slider supports touch dragging and magnetic preset snap', (tester) async {
+    final client = FakeBunnyClient();
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.models')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('bunny.models.assistant')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final low = find.byKey(const Key('bunny.effort.low'));
+    final high = find.byKey(const Key('bunny.effort.high'));
+    final max = find.byKey(const Key('bunny.effort.max'));
+    await tester.tap(low);
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, 'low');
+
+    final lowCenter = tester.getCenter(low);
+    final highCenter = tester.getCenter(high);
+    final gesture = await tester.startGesture(lowCenter);
+    await gesture.moveTo(Offset(lowCenter.dx + 40, lowCenter.dy));
+    await tester.pump(const Duration(milliseconds: 16));
+    await gesture.moveTo(Offset(highCenter.dx + 8, lowCenter.dy));
+    await tester.pump(const Duration(milliseconds: 16));
+    // Within the snap zone the thumb snaps to high before the finger lifts.
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, 'high');
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, 'high');
+
+    // Dragging all the way to the highest preset keeps working from a dot.
+    final maxCenter = tester.getCenter(max);
+    final second = await tester.startGesture(tester.getCenter(high));
+    await second.moveTo(Offset(maxCenter.dx - 30, maxCenter.dy));
+    await tester.pump(const Duration(milliseconds: 16));
+    await second.moveTo(maxCenter);
+    await tester.pump(const Duration(milliseconds: 16));
+    await second.up();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, 'max');
+    // Highest level starts the repeating right-to-left light effect; keep pumps bounded.
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(find.byKey(const Key('bunny.model.confirm')));
+    await tester.pumpAndSettle();
+    expect(client.state['assistant'], {
+      'providerId': 'p',
+      'modelId': 'MiniMax-M3',
+      'effort': 'max',
+      'contextWindow': 512000,
+    });
+  });
+
   testWidgets('model selection exposes effort levels, context and no delegate button', (tester) async {
     final client = FakeBunnyClient();
     final settings = await memorySettings();
