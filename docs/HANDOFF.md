@@ -26,7 +26,12 @@
 - 单条消息目前仍只支持一个附件；官方最多 4 个附件的多附件列表未实现，也不支持一次选择多个文件。
 - 本地附件存于隔离 guest 的预览 SQLite，通过鉴权 loopback 分块上传，而非 Main 向 guest 的任意文件 FD 导入；未把本地 zip/文档发送给云模型，也未做真实 provider 对本地附件引用/工具读取的端到端验证。
 - 未开放官方桌面任务会话的完整 shell/任意宿主文件系统能力；仅提供受限附件读/zip 列表与文本读取工具。`read_attachment` 不把二进制条目交付给模型，仅返回元数据。
-- 本轮尚未做 APK 构建/设备 UI 验收；用户明确选择人工测试，不以宿主机测试或静态 API 结果代替设备功能通过。ARM64 真机仍未验证。
+- 未做设备上的真实模型/本地附件/UI 交互验收；用户明确选择人工测试，不以宿主机测试或设备启动结果代替功能通过。ARM64 真机仍未验证。
+
+**APK 构建与设备启动（补记）**
+- 构建时 HEAD=`a233a22faff42794895a4310e5b02d44feb8028e`，tracked 工作树干净（仅保留未跟踪 `docs/research/*` 与 `.zcode/`）。因完整 Gradle 重建与运行中的模拟器并发曾导致本机模拟器崩溃，先用插件停止模拟器，按 `run-bunny-device.py --preview` 同等步骤准备（`Verified 104 official Bunny inputs`、`Verified full-ICU archive and producer`、重新准备 Node/SQLite/backup、bundle JS 885431 字节、`prepare-product.py --bunny-preview --abi x86_64 --database-layout primary+bunny`、Flutter `build apk --debug --target-platform android-x64 --flavor x64 --dart-define=BUNNY_PREVIEW=true`）；仅用 `D:/android-setup/gradle-home/init.d` 临时脚本禁用 AGP9 误挂的 `preX64ProfileBuild`/`preX64ReleaseBuild`，构建后已删除。`check_apk` 通过：APK 内 `assets/mbot` 与 `jniLibs/x86_64` 和 staged 产物一致，x86_64 native 库 stored，`prepare-product` 打印 `Verified exact product source inputs, assets and Android native libraries`。
+- APK：`dsh-go/app/build/app/outputs/flutter-apk/app-x64-debug.apk`，`264,583,907` 字节，SHA256 `56edf1d19eed1c790c24ca5bdad0c3ad81caee30c03212e65acab610bb01d4ce`，未入库；Flutter 构建过程只下载/解析了依赖，tracked 工作树保持干净，原有 NDK 版本提示未改。构建后已终止残留 Gradle/Kotlin 守护进程。
+- 设备：通过插件 GUI 重新启动 `mbot-api35`（emulator-5554，API35/x86_64），`adb install -r` 返回 `Success`；随后 force-stop 并 `am start -W -n io.github.ccch1mneyyy.dsh_app.bunny.preview/io.github.ccch1mneyyy.dsh_app.MainActivity`（`am start` 报告 Status timeout/WaitTime 11292，但应用已启动）。主进程 pid 3004，`MiniMaxBotRuntime` 日志按顺序出现 `bot_fgs_requested`、`bot_fgs_foreground`、`bot_assets_manifest_verified`、`bot_isolated_peer_verified`、`bot_grants_sent`、`bot_ready`（约 21.7 秒，bash 侧 READY）。未使用 UI 自动化或截图探查，未执行真实模型回合、附件上传、设置编辑等设备交互，均交由用户人工验证。
 
 ## 2026-12-15 交付物地址/格式预览、模型滑块与供应商设置（8cedbd5 + e430cf5）
 
