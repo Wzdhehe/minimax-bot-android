@@ -1,6 +1,24 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-15 交付物地址/格式预览、模型滑块与供应商设置（8cedbd5 + e430cf5）
+
+源码与文档构建时 HEAD：后端修复 `8cedbd5`，Flutter/供应商 UX `e430cf5`；构建和安装 APK 时 HEAD=`e430cf50cf9462950069ed812d6ead369fe0a398`，tracked 工作树干净（仅保留既有未跟踪 `docs/research/*` 与 `.zcode/`）。本轮在 `feat/t-plugins` 只提交明确路径。
+
+**本轮改动**
+- 交付物空间：`/bunny/files export` 新增，Flutter 将交付物镜像写入应用专属外部目录 `.../BunnyDeliverables`（`path_provider`，无外部权限）；页面与查看页显示真实本地绝对路径及 `/相对路径`，支持复制地址；文件查看按格式渲染 TXT、Markdown（`gpt_markdown`）、代码/JSON（高亮/格式化）、CSV/TSV（表格），图片/视频/音频/PDF 明确提示暂不支持应用内预览（交付物库当前仅存文本）。
+- 模型设置：右上角改为齿轮设置按钮；弹层列出助手模型/工作模型/语音识别模型（`MiniMax ASR · asr-1.0 · 已配置/未配置`）及底部分隔后的「管理供应商」；角色副标题显示 `模型 · 思考档位/默认 · 上下文长度`（如 `MiniMax-M3.1-Flash · max · 512K`，MiniMax 默认 524288）。模型面板改为单页：切换模型、思考强度彩色滑块与只读上下文长度。档位按 `low medium high xhigh max` 从弱到强排序（自定义等级同序保存/展示；preview 服务端也排序）；滑块左低右高、每档一个固定点，选高档位时渐变更亮、光晕/粒子/一次性爆发动效更强（有限动画，尊重 `disableAnimations`），保留「使用默认」与 `bunny.effort.slider` / 每档固定点 key。上下文窗口本轮只展示模型设置值，不做快速切换。
+- 供应商设置：包内标题由「账号与模型」改为「供应商设置」；启用开关移到供应商卡片头部（编辑页移除启用项）；ASR 供应商卡片加入同页并可进入语音识别页；编辑供应商时经 `minimax/bot-settings.readProviderKey`（`BotProviderStore.readKeyForBroker`）读取已存 Key 填入密码框，带显示/隐藏眼睛按钮，保存未改 Key 时不重复写入；目录/guest 仍不含 Key。`BotProviderSettingsPage` 新增可选 `asrPage/asrConfigured`。
+- 修复「重命名后下一轮仍出现附件卡」：设备旧历史显示 `hello` 回合的模型确实调用了 `deliver_file` 新建 `joke.txt`（98B，20:27 创建），并非附件 meta 串到新回合；现在纯问候/致谢/确认回合不再向模型暴露交付物工具（`isGreetingOnly`），系统提示明确仅当用户最新消息要求创建/保存/交付文件时才调用 `deliver_file`，`onReply` 每轮显式写入/清除 `files` meta。旧历史中该既有 `joke.txt` 卡片是修复前模型生成的真实文件，重装不会凭空消除；新回合应无此问题。`test-bunny-preview.py` 增加非交付回合无 `files` 的回归断言（Linux 未跑）。
+
+**本机 Windows 已执行验证**
+- Flutter：`flutter analyze --no-pub lib/bunny lib/bot test/bots/...changed files` → `No issues found!`；定向套件（`bunny_home_test`、`bunny_home_state_test`、`bunny_files_test`、`bunny_delivery_test`、`bunny_attachments_test`、`bunny_ask_card_test`、`bunny_settings_test`、`provider_settings_test`、`bot_app_test`、`bot_settings_hub_test`）**49 项通过**。新增测试覆盖本地地址/镜像同步、Markdown/高亮代码/CSV 渲染、模型 sheet 顺序与滑块选中/上下文、齿轮菜单项、供应商卡片开关/ASR 卡片、保存 Key 掩码与眼睛切换、模型等级保存顺序。全量 `flutter test test/bots` 另出现 17 项失败（`bots_golden_test`、`bot_usage_test` 等既有基线/加载问题）与 10 项跳过，未在本轮修复，不能算全量通过。
+- JS：`node --check bunny-actions.mjs bunny-preview.mjs bunny-files.mjs` 通过；`run-bunny-device.py --preview --bundle-only` 通过（`Verified 104 official Bunny inputs`，`Bunny preview JS bytes: 870408`）；本地 Node 冒烟验证 `isGreetingOnly` 与问候回合请求 tools 仅 `ask_user`、含文件请求仍暴露 `deliver_file`。`test-bunny-preview.py` 仅做 Python 语法检查，依赖 Linux `.so`，Windows 未运行。
+- Kotlin/构建：Flutter x64 debug APK 构建成功（`ORG_GRADLE_PROJECT_mbotPython` 与临时 `init.d` 排除 `preX64ProfileBuild/preX64ReleaseBuild` 的 AGP9 误挂任务；`init.d` 已删除）；APK 为 `app-x64-debug.apk`，264,564,067 字节，SHA256 `a8d08cebcbc915cd9a55bbd0aa82f08e8b0bade6450f5f377a765870d32241d7`，未入库。`BotProviderStore` 注释更新与 `readProviderKey` 编译进该包。
+- 设备：API35/x86_64 `mbot-api35`（emulator-5554）`install -r` 成功，应用重启后 `bot_ready` 与新 UI 出现（截图确认右上角齿轮图标）；`/bunny/state` 显示模型 `efforts` 已排序为 `low/medium/high/xhigh/max`、`contextWindow: 524288`、assistant `effort: max`。**用户明确表示“你不用测试，我人工”**，因此后续交互未由本 agent 在设备上点验；模型 sheet 滑块、供应商编辑 Key 眼睛、设置菜单/ASR 导航、真实模型回合与修复后的新问候回合设备行为以用户人工测试为准，未记录设备验收通过。模拟器期间曾再次不稳定/重启，未使用 headless 启动。设备验证边界：无 ARM64 真机，不能据 x64 结论外推。
+
+**未完成 / 边界**：`test-bunny-preview.py` Linux 集成、Kotlin instrumentation（`ProviderStorageTest` 等）、真实 provider 新滑块/上下文请求参数、AR/大屏适配、正式产品 mbot 设置页的 ASR/供应商行为、旧历史错误卡片清理均未在本轮设备验证；交付物本地镜像仅 app 专属目录，应用内暂不支持二进制交付物预览。
+
 ## 2026-12-15 Bunny Preview 官方交互改造（af03d32 + c511163）
 
 按官方桌面版反馈完成整套移动端交互与预览服务端改造（源码 HEAD 在提交时为 `c5111634c81c5fb5677dadec085223ffb6dcff35`）：移除手动交办与 Space，统一为全局单 Bunny 会话；等待回复只显示「正在思考」省略号气泡并保留停止按钮，不展示流式输出，回合结束加载最终正文；同一回合的多条助手输出（不含思考与工具调用帧）按独立消息存储并渲染为多个气泡；Ask 支持 60 秒倒计时、自动/手动跳过、已跳过态点击「回答问题」重开、重开显示相对时间、选项/自定义输入/提交并按 `askId` 持久化回答；用户消息仅在 API 实际接收/首事件后显示「已读」，失败/中止按 `turn` meta 显示与重试；不加表情，点击或长按任意气泡仅对被选气泡显示复制/回复，回复引用经 `quote` 发送并持久化；权限仅本地三档 `default`（询问）/`auto`（仅高风险询问）/`bypassPermissions`（完全访问），无 `follow`/跟随全局，composer 与设置页均可切换；模型面板按服务端 `models[].efforts` 选择思考强度并提交到 `assistant/task.effort`；composer 如有「+」附件（图片 JPG/PNG/GIF/WEBP ≤10MB、PDF/TXT/MD、视频 MP4/MOV/AVI/MKV；视频经新原生插件 `minimax/bunny-files` 上传 MiniMax Files API `purpose=video_understanding` 换 `mm_file://`，失败仅 ≤512KB 小视频 inline）与条件麦克风；原生模型请求体上限从 1MiB 提到 20MiB（`ModelRequestWire`/`NativeModelRequestHost`/`NativeModelChannels`/`NativeModelBroker`/`BoundedPipeReader`），保持 UID/FD/鉴权检查不变；交付物新增预览主库 `bunny-files.mjs`（`/bunny/files` list/read/mkdir/renameFile/moveFile/renameFolder/moveFolder，助手/工作模型经 `deliver_file` 等工具创建/整理），回合 `files` meta 动态补全当前名称位置，会话内助手正文文件名渲染蓝色可点链接与文件卡片（打开、重命名、移动、在交付物空间查看）；交付物空间支持名称/内容搜索、类型筛选、时间/大小/名称排序、文件夹面包屑/新建/重命名/移动与重开保留；设置页配置 ASR Key（`SecretStore` 的 `bunny_asr`，不明文入库）与「显示麦克风按钮」开关（`SharedPreferences` 的 `bunny_asr_mic`），仅两者都满足才显示麦克风，录音复用 `dsh/voice` 16k WAV，经 MiniMax `speech_to_text`（`model=asr-1.0`）转写，失败仅通用提示且不泄露 Key；预览路径禁用过度下拉变形（`BunnyNoStretchScrollBehavior` + `ClampingScrollPhysics`）。历史每页 30 条 + `nextCursor`，Flutter 列表顶部可加载更早消息。
