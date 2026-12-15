@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-15 语音识别页移除无关的权限模式（971b096）
+
+源码提交 `971b0963d5cb59fe6b5b0600324ab4c5095e6350`。`BunnySettingsPage` 是语音识别设置页（ASR Key、显示麦克风按钮），之前复用了旧设置页布局而误带「权限模式」入口；权限模式只影响工具敏感操作确认，与语音转文字无关，输入框底部已有独立的权限 chip 入口。现已从 `BunnySettingsPage` 删除权限模式行、选择弹层及 `permission`/`onPermission` 参数，`bunny_home.dart` 两个入口同步简化，测试断言不再出现 `bunny.settings.permission` 与「权限模式」。
+
+- 本机验证：`flutter analyze --no-pub lib/bunny/bunny_settings.dart lib/bunny/bunny_home.dart test/bots/bunny_settings_test.dart` → `No issues found!`；`bunny_settings_test.dart` + `bunny_home_test.dart` **11 项通过**。
+- APK：构建时 HEAD=`971b0963d5cb59fe6b5b0600324ab4c5095e6350`，tracked 工作树干净；沿用上次 staged 的 Bunny 运行时（tooling 未变），临时 Gradle init 后构建并删除，`dsh-go/app/build/app/outputs/flutter-apk/app-x64-debug.apk` 为 `264,561,979` 字节，SHA256 `e99fe95ee06da16e4622f35fedfae9d475db58d7d9a7150c2499ef915d096f34`。API35/x86_64 `mbot-api35` 上 `install -r` 成功，force-stop 后重启 pid 3518，日志 `bot_ready`，聊天界面可见。未在设备上人工打开语音识别页点验，页面内容由 widget 测试覆盖；模拟器曾一次停在启动画面叠层，force-stop 重启后恢复，启动页状态竞争尚未修改。
+
 ## 2026-12-15 Bunny Preview 官方语义整改：主题、Markdown、强度滑块、模型编辑与任意本地附件（e4bb02a）
 
 源码提交 `e4bb02aae5a93e84378dbb445bffbb583fc058c8`（`feat/t-plugins`，tracked 路径显式提交）。本节记录提交后的本机验证；APK 构建与安装结果在下一节补记，不能把未跑的设备验收算作通过。
