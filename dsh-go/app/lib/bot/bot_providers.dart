@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:mbot_settings/mbot_settings.dart';
 
 /// This port manages private metadata and submits newly entered keys to native
-/// storage. It never requests or reconstructs a previously saved API key.
+/// storage. Saved keys stay in native storage; the editor may read one back for
+/// its masked key field, and catalog calls never include secret fields.
 class NativeBotProviders implements MbotProviderPort {
   const NativeBotProviders();
   static const _channel = MethodChannel('minimax/bot-settings');
@@ -23,4 +24,12 @@ class NativeBotProviders implements MbotProviderPort {
   @override
   Future<MbotProviderCatalog> selectDefault(String id, String model) =>
       _call('selectDefaultProviderModel', {'providerId': id, 'modelId': model});
+  @override
+  Future<String?> readKey(String providerId) async {
+    try {
+      return await _channel.invokeMethod<String>('readProviderKey', {'providerId': providerId});
+    } catch (_) {
+      return null;
+    }
+  }
 }

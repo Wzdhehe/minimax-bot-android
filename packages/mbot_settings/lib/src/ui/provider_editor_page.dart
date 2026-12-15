@@ -25,7 +25,32 @@ class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
       _busy = false,
       _editing = false,
       _invalid = false,
-      _failed = false;
+      _failed = false,
+      _obscure = true,
+      _keyEdited = false;
+  String _savedKey = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedKey();
+  }
+
+  Future<void> _loadSavedKey() async {
+    final provider = widget.provider;
+    if (provider == null || !provider.hasApiKey) return;
+    String? key;
+    try {
+      key = await widget.port.readKey(provider.id);
+    } catch (_) {}
+    if (!mounted || _keyEdited) return;
+    final value = (key != null && key.isNotEmpty) ? key : (provider.maskedApiKey ?? '');
+    if (value.isEmpty) return;
+    setState(() {
+      _savedKey = value;
+      _key.text = value;
+    });
+  }
 
   @override
   void dispose() {
@@ -85,6 +110,9 @@ class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
       _invalid = false;
     });
     try {
+      final typedKey = _key.text.trim();
+      final keepSaved = widget.provider?.hasApiKey == true &&
+          (typedKey.isEmpty || typedKey == _savedKey);
       final result = await widget.port.save(
           MbotProviderDraft(
             id: widget.provider?.id,
@@ -95,8 +123,7 @@ class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
             modelSettings: _models,
             enabled: _enabled,
           ),
-          newKey:
-              _clearKey || _key.text.trim().isEmpty ? null : _key.text.trim(),
+          newKey: _clearKey || keepSaved ? null : typedKey,
           clearKey: _clearKey);
       _key.clear();
       if (mounted) Navigator.pop(context, result);
@@ -197,9 +224,10 @@ class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
                           key: const Key('mbot.provider.key'),
                           controller: _key,
                           enabled: !_busy && !_clearKey,
-                          obscureText: true,
+                          obscureText: _obscure,
                           enableSuggestions: false,
                           autocorrect: false,
+                          onChanged: (_) => _keyEdited = true,
                           decoration: InputDecoration(
                               prefixIcon:
                                   const Icon(Icons.key_rounded, size: 20),
@@ -207,7 +235,19 @@ class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
                               helperMaxLines: 2,
                               helperText: t(widget.provider?.hasApiKey == true
                                   ? 'keepKey'
-                                  : 'keyHint'))),
+                                  : 'keyHint'),
+                              suffixIcon: IconButton(
+                                  key: const Key('mbot.provider.keyVisibility'),
+                                  tooltip: t(_obscure ? 'showKey' : 'hideKey'),
+                                  onPressed: _busy || _clearKey
+                                      ? null
+                                      : () => setState(
+                                          () => _obscure = !_obscure),
+                                  icon: Icon(
+                                      _obscure
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      size: 20)))),
                       if (widget.provider?.hasApiKey == true)
                         CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
@@ -218,14 +258,6 @@ class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
                                 : (value) =>
                                     setState(() => _clearKey = value == true)),
                       const SizedBox(height: 16),
-                      SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(t('enabled')),
-                          value: _enabled,
-                          onChanged: _busy
-                              ? null
-                              : (value) => setState(() => _enabled = value)),
-                      const SizedBox(height: 24),
                       Row(children: [
                         Expanded(
                             child: Text(t('models'),

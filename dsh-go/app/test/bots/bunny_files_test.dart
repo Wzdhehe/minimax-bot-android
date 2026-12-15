@@ -26,17 +26,30 @@ void main() {
 
   testWidgets('deliverables page searches, filters by type, sorts, and browses folders', (tester) async {
     final client = seeded();
-    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: client.call)));
+    final mirror = FakeMirror();
+    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: client.call, mirror: mirror)));
     await tester.pumpAndSettle();
     expect(find.text('交付物空间'), findsOneWidget);
     expect(find.text('joke.txt'), findsOneWidget);
     expect(find.text('main.dart'), findsOneWidget);
     expect(find.byKey(const Key('bunny.folder.工作')), findsOneWidget);
+    expect(find.text('/joke.txt'), findsOneWidget);
+    expect(find.text('/main.dart'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('bunny.files.address'))).data,
+      '/data/user/0/app/files/BunnyDeliverables',
+    );
+    expect(mirror.written['工作/cat.png'], 'png');
 
     await tester.tap(find.byKey(const Key('bunny.folder.工作')));
     await tester.pumpAndSettle();
     expect(find.text('cat.png'), findsOneWidget);
+    expect(find.text('/工作/cat.png'), findsOneWidget);
     expect(find.text('joke.txt'), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('bunny.files.address'))).data,
+      '/data/user/0/app/files/BunnyDeliverables/工作',
+    );
     await tester.tap(find.byKey(const Key('bunny.files.crumb.root')));
     await tester.pumpAndSettle();
     expect(find.text('joke.txt'), findsOneWidget);
@@ -46,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('main.dart'), findsOneWidget);
     expect(find.text('joke.txt'), findsNothing);
-    expect(client.fileOps.last['query'], 'main');
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'list')['query'], 'main');
 
     await tester.enterText(find.byKey(const Key('bunny.files.search')), '');
     await tester.pump(const Duration(milliseconds: 350));
@@ -62,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bunny.files.sort.size_desc')));
     await tester.pumpAndSettle();
-    expect(client.fileOps.last['sort'], 'size_desc');
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'list')['sort'], 'size_desc');
   });
 
   testWidgets('deliverables page creates/renames/moves folders and renames/moves files', (tester) async {
@@ -108,12 +121,21 @@ void main() {
     expect(find.byKey(const Key('bunny.folder.项目')), findsOneWidget);
   });
 
-  testWidgets('file viewer reads content and renames/moves from its menu', (tester) async {
+  testWidgets('file viewer reads content, shows address, and renames/moves from its menu', (tester) async {
     final client = seeded();
-    await tester.pumpWidget(bunnyApp(BunnyFileViewerPage(call: client.call, fileId: 'f1')));
+    final mirror = FakeMirror();
+    final copied = mockClipboard(tester);
+    await tester.pumpWidget(bunnyApp(BunnyFileViewerPage(call: client.call, fileId: 'f1', mirror: mirror)));
     await tester.pumpAndSettle();
     expect(find.text('冷笑话内容'), findsOneWidget);
     expect(find.text('joke.txt'), findsOneWidget);
+    expect(
+      tester.widget<SelectableText>(find.byKey(const Key('bunny.viewer.address'))).data,
+      '/data/user/0/app/files/BunnyDeliverables/joke.txt',
+    );
+    await tester.tap(find.byKey(const Key('bunny.viewer.copyAddress')));
+    await tester.pump();
+    expect(copied.last, '/data/user/0/app/files/BunnyDeliverables/joke.txt');
     await tester.tap(find.byKey(const Key('bunny.viewer.menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('重命名').last);
@@ -123,6 +145,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.files['f1']!['name'], 'renamed.txt');
     expect(find.text('renamed.txt'), findsOneWidget);
+  });
+
+  testWidgets('file viewer renders markdown, highlighted code and CSV tables by format', (tester) async {
+    final client = seeded();
+    client.files['md'] = {...fileRow('md', name: 'notes.md'), 'content': '# 标题\n\n**粗体**'};
+    client.files['csv'] = {...fileRow('csv', name: 'data.csv'), 'content': 'name,score\nAlice,90\nBob,80'};
+    await tester.pumpWidget(bunnyApp(BunnyFileViewerPage(call: client.call, fileId: 'md')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.viewer.markdown')), findsOneWidget);
+    expect(find.textContaining('标题'), findsOneWidget);
+    await tester.pumpWidget(bunnyApp(BunnyFileViewerPage(key: UniqueKey(), call: client.call, fileId: 'f2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.viewer.code')), findsOneWidget);
+    expect(find.textContaining('void main'), findsOneWidget);
+    await tester.pumpWidget(bunnyApp(BunnyFileViewerPage(key: UniqueKey(), call: client.call, fileId: 'csv')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.viewer.table')), findsOneWidget);
+    expect(find.text('Alice'), findsOneWidget);
+    expect(find.text('Bob'), findsOneWidget);
   });
 
   testWidgets('file card opens and exposes rename/move/menu actions', (tester) async {

@@ -206,7 +206,8 @@ internal class BotProviderStore(private val context: Context) {
         return BunnyFileUploadTarget(provider.getString("baseUrl"), apiKey)
     }
 
-    /** Never registered on a MethodChannel. Only native code can call this. */
+    /** Reads one saved key for native broker calls and the main-app settings
+     * editor's masked key field. Never include it in the catalog or guest. */
     @Synchronized
     fun readKeyForBroker(id: String): String? {
         require(rowList(rows()).any { it.getString("providerId") == id })

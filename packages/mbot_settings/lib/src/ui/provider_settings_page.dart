@@ -12,10 +12,16 @@ class MbotProviderSettingsPage extends StatefulWidget {
       required this.port,
       this.testProvider,
       this.usagePage,
+      this.asrPage,
+      this.asrConfigured,
       this.allowDefault = true});
   final bool allowDefault;
   final MbotProviderPort port;
   final WidgetBuilder? usagePage;
+
+  /// Optional speech-recognition provider card and its settings page.
+  final WidgetBuilder? asrPage;
+  final Future<bool> Function()? asrConfigured;
   final Future<Map<String, Object?>> Function(String id, String model)?
       testProvider;
   @override
@@ -25,12 +31,33 @@ class MbotProviderSettingsPage extends StatefulWidget {
 
 class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
   MbotProviderCatalog? _catalog;
-  bool _busy = false, _editing = false, _failed = false;
+  bool _busy = false, _editing = false, _failed = false, _asrReady = false;
   @override
   void initState() {
     super.initState();
     _refresh();
+    _readAsr();
   }
+
+  Future<void> _readAsr() async {
+    final read = widget.asrConfigured;
+    if (read == null) return;
+    var ready = false;
+    try {
+      ready = await read();
+    } catch (_) {}
+    if (mounted) setState(() => _asrReady = ready);
+  }
+
+  Future<void> _toggleProvider(MbotProvider provider, bool value) =>
+      _run(() => widget.port.save(MbotProviderDraft(
+              id: provider.id,
+              name: provider.name,
+              apiFormat: provider.apiFormat,
+              baseUrl: provider.baseUrl,
+              models: provider.models,
+              enabled: value,
+              modelSettings: provider.modelSettings)));
 
   Future<void> _run(Future<MbotProviderCatalog> Function() operation) async {
     if (_busy || _editing) return;
@@ -246,23 +273,36 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                   onTap: _busy || _editing
                                       ? null
                                       : () => _edit(provider),
-                                  trailing: PopupMenuButton<int>(
-                                      enabled: !_busy && !_editing,
-                                      onSelected: (value) {
-                                        if (value == -1) {
-                                          _delete(provider);
-                                        } else {
-                                          _edit(provider);
-                                        }
-                                      },
-                                      itemBuilder: (_) => [
-                                            PopupMenuItem(
-                                                value: 0,
-                                                child: Text(t('editProvider'))),
-                                            PopupMenuItem(
-                                                value: -1,
-                                                child: Text(t('delete'))),
-                                          ])),
+                                  trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Switch.adaptive(
+                                            key: ValueKey(
+                                                'mbot.provider.toggle.${provider.id}'),
+                                            value: provider.enabled,
+                                            onChanged: _busy || _editing
+                                                ? null
+                                                : (value) => _toggleProvider(
+                                                    provider, value)),
+                                        PopupMenuButton<int>(
+                                            enabled: !_busy && !_editing,
+                                            onSelected: (value) {
+                                              if (value == -1) {
+                                                _delete(provider);
+                                              } else {
+                                                _edit(provider);
+                                              }
+                                            },
+                                            itemBuilder: (_) => [
+                                                  PopupMenuItem(
+                                                      value: 0,
+                                                      child: Text(
+                                                          t('editProvider'))),
+                                                  PopupMenuItem(
+                                                      value: -1,
+                                                      child: Text(t('delete'))),
+                                                ]),
+                                      ])),
                               if (provider.modelSettings.isNotEmpty)
                                 const Divider(indent: 16, endIndent: 16),
                               for (final model in provider.modelSettings)
@@ -327,6 +367,42 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                       ]),
                                 ),
                             ])),
+                      ),
+                    if (widget.asrPage != null)
+                      Card(
+                        key: const Key('mbot.provider.asr'),
+                        margin: const EdgeInsets.only(bottom: 16),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: ListTile(
+                            leading: MediaQuery.sizeOf(context).width < 360
+                                ? null
+                                : CircleAvatar(
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer,
+                                    child: Icon(Icons.graphic_eq_rounded,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary)),
+                            title: Text(t('asrProvider'),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: Text(
+                                '${t('asrKind')} · ${t(_asrReady ? 'keySaved' : 'keyMissing')}'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _busy || _editing
+                                ? null
+                                : () async {
+                                    await Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                            builder: widget.asrPage!));
+                                    if (mounted) await _readAsr();
+                                  },
+                          ),
+                        ),
                       ),
                   ],
                 )),

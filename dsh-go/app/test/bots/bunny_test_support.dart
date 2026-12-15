@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
+import 'package:dsh_app/bunny/bunny_files.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_settings.dart';
 import 'package:dsh_app/bunny/bunny_theme.dart';
@@ -23,7 +24,8 @@ class FakeBunnyClient extends BunnyClient {
           'providerId': 'p',
           'modelId': 'MiniMax-M3',
           'name': 'Local',
-          'efforts': ['low', 'high'],
+          'efforts': ['max', 'xhigh', 'low', 'medium', 'high'],
+          'contextWindow': 524288,
           'apiFormat': 'anthropic-messages',
           'inputs': ['text'],
         },
@@ -32,6 +34,7 @@ class FakeBunnyClient extends BunnyClient {
           'modelId': 'Worker',
           'name': 'Local',
           'efforts': [],
+          'contextWindow': 524288,
           'apiFormat': 'anthropic-messages',
           'inputs': ['text'],
         },
@@ -92,10 +95,13 @@ class FakeBunnyClient extends BunnyClient {
         return {'mode': body['mode']};
       case 'model':
         final role = '${body!['role']}';
+        final models = (state['models'] as List).cast<Map>();
+        final model = models.where((m) => m['providerId'] == body['providerId'] && m['modelId'] == body['modelId']).firstOrNull;
         state[role] = {
           'providerId': body['providerId'],
           'modelId': body['modelId'],
           if (body['effort'] != null) 'effort': body['effort'],
+          if (model?['contextWindow'] != null) 'contextWindow': model!['contextWindow'],
         };
         return {};
       case 'skip':
@@ -129,6 +135,20 @@ class FakeBunnyClient extends BunnyClient {
   Future<Map<String, dynamic>> _files(Map<String, dynamic> body) async {
     fileOps.add(Map<String, dynamic>.from(body));
     final op = body['op'];
+    if (op == 'export') {
+      return {
+        'folders': List<String>.from(folders),
+        'files': files.values.map((f) {
+          final folder = '${f['folder'] ?? ''}';
+          final name = '${f['name'] ?? ''}';
+          return {
+            ...Map<String, dynamic>.from(f),
+            'path': folder.isEmpty ? name : '$folder/$name',
+            'text': f['content'] ?? '',
+          };
+        }).toList(),
+      };
+    }
     if (op == 'list') {
       final folder = '${body['folder'] ?? ''}';
       final query = '${body['query'] ?? ''}'.toLowerCase();
@@ -225,6 +245,7 @@ Map<String, dynamic> fileRow(
   'id': id,
   'name': name,
   'folder': folder,
+  'path': folder.isEmpty ? name : '$folder/$name',
   'mime': 'text/plain',
   'size': size,
   'type': type,
@@ -232,6 +253,33 @@ Map<String, dynamic> fileRow(
   'updatedAt': updatedAt,
   'source': 'agent',
 };
+
+class FakeMirror implements BunnyDeliverablesMirror {
+  FakeMirror({this.root = '/data/user/0/app/files/BunnyDeliverables'});
+  final String root;
+  Map<String, String> written = {};
+  Map<String, dynamic>? lastExport;
+
+  @override
+  Future<String?> sync(Map<String, dynamic> export) async {
+    lastExport = export;
+    final next = <String, String>{};
+    for (final raw in (export['files'] as List? ?? const [])) {
+      if (raw is! Map) continue;
+      final folder = '${raw['folder'] ?? ''}';
+      final name = '${raw['name'] ?? ''}';
+      next[folder.isEmpty ? name : '$folder/$name'] = '${raw['text'] ?? ''}';
+    }
+    written = next;
+    return root;
+  }
+
+  @override
+  Future<String?> writeFile(String path, String content) async {
+    written[path] = content;
+    return '$root/$path';
+  }
+}
 
 class FakePicker implements BunnyPicker {
   BunnyAttachment? image, video, file;

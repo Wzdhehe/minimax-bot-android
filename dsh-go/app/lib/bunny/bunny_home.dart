@@ -16,6 +16,7 @@ import 'bunny_art.dart';
 import 'bunny_ask_card.dart';
 import 'bunny_attachments.dart';
 import 'bunny_files.dart';
+import 'bunny_model_sheet.dart';
 import 'bunny_settings.dart';
 import 'bunny_theme.dart';
 
@@ -81,6 +82,7 @@ class BunnyHome extends StatefulWidget {
     this.settings,
     this.asr,
     this.readFile,
+    this.mirror,
   });
 
   final BunnyClient? client;
@@ -90,6 +92,7 @@ class BunnyHome extends StatefulWidget {
   final BunnySettings? settings;
   final BunnyAsr? asr;
   final Future<Uint8List> Function(String path)? readFile;
+  final BunnyDeliverablesMirror? mirror;
 
   @override
   State<BunnyHome> createState() => _BunnyHomeState();
@@ -102,6 +105,7 @@ class _BunnyHomeState extends State<BunnyHome> {
   late final VoiceBridge voice = widget.voice ?? MethodChannelVoiceBridge();
   late final BunnySettings settings = widget.settings ?? BunnySettings();
   late final BunnyAsr asr = widget.asr ?? BunnyAsr();
+  late final BunnyDeliverablesMirror mirror = widget.mirror ?? DeviceBunnyDeliverablesMirror();
   final draft = TextEditingController();
   final scroll = ScrollController();
 
@@ -335,13 +339,7 @@ class _BunnyHomeState extends State<BunnyHome> {
 
   String roleTitle(String role) => role == 'task' ? label('工作模型', 'Work model') : label('助手模型', 'Assistant model');
 
-  String _modelSummary(String role) {
-    final model = data?[role];
-    if (model is! Map) return label('未选择', 'Not selected');
-    final id = '${model['modelId'] ?? ''}';
-    final effort = model['effort'];
-    return effort is String && effort.isNotEmpty ? '$id · $effort' : id;
-  }
+  String _modelSummary(String role) => bunnyModelSummary(context, data, role);
 
   Widget _badge(IconData icon) {
     final colors = Theme.of(context).colorScheme;
@@ -378,15 +376,15 @@ class _BunnyHomeState extends State<BunnyHome> {
                   enabled: models.isNotEmpty && !busy && !failed && !waiting && !sending,
                   onTap: () => Navigator.pop(context, role),
                 ),
-              const Divider(indent: 20, endIndent: 20, height: 24),
               ListTile(
-                key: const Key('bunny.models.settings'),
-                leading: _badge(Icons.settings_outlined),
+                key: const Key('bunny.models.asr'),
+                leading: _badge(Icons.graphic_eq_rounded),
+                title: Text(label('语音识别模型', 'Speech recognition')),
+                subtitle: Text(_asrSummary, maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: const Icon(Icons.chevron_right),
-                title: Text(label('设置', 'Settings')),
-                subtitle: Text(label('语音识别与权限', 'Speech and permission')),
-                onTap: () => Navigator.pop(context, 'settings'),
+                onTap: () => Navigator.pop(context, 'asr'),
               ),
+              const Divider(indent: 20, endIndent: 20, height: 24),
               ListTile(
                 key: const Key('bunny.models.providers'),
                 leading: _badge(Icons.dns_outlined),
@@ -402,8 +400,13 @@ class _BunnyHomeState extends State<BunnyHome> {
     );
     if (!mounted || choice == null) return;
     if (choice == 'providers') return _providers();
-    if (choice == 'settings') return _openSettings();
+    if (choice == 'asr') return _openSettings();
     await _pickModel(choice);
+  }
+
+  String get _asrSummary {
+    final ready = _asrKey != null && _asrKey!.isNotEmpty;
+    return 'MiniMax ASR · asr-1.0 · ${label(ready ? '已配置' : '未配置', ready ? 'configured' : 'not configured')}';
   }
 
   Future<void> _pickModel(String role) async {
@@ -411,78 +414,18 @@ class _BunnyHomeState extends State<BunnyHome> {
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
-    final selected = data?[role] is Map ? data![role] as Map : const {};
-    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+    if (models.isEmpty) return;
+    final selected = data?[role] is Map
+        ? Map<String, dynamic>.from(data![role] as Map)
+        : <String, dynamic>{};
+    final payload = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: 18),
-          children: [
-            _heading(roleTitle(role)),
-            for (final model in models)
-              ListTile(
-                key: Key('bunny.model.option.$role.${model['providerId']}.${model['modelId']}'),
-                leading: _badge(Icons.hub_outlined),
-                title: Text('${model['modelId']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${model['name'] ?? ''}'),
-                trailing: selected['providerId'] == model['providerId'] && selected['modelId'] == model['modelId']
-                    ? const Icon(Icons.check_circle_rounded)
-                    : null,
-                onTap: () => Navigator.pop(context, model),
-              ),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => BunnyModelSheet(role: role, models: models, selected: selected),
     );
-    if (!mounted || picked == null) return;
-    final efforts = (picked['efforts'] as List? ?? const []).whereType<String>().toList();
-    String? effort;
-    if (efforts.isNotEmpty) {
-      final choice = await showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 18),
-            children: [
-              _heading(label('思考强度', 'Reasoning effort')),
-              ListTile(
-                key: const Key('bunny.effort.default'),
-                title: Text(label('模型默认', 'Model default')),
-                trailing: (selected['providerId'] == picked['providerId'] &&
-                        selected['modelId'] == picked['modelId'] &&
-                        (selected['effort'] == null || '${selected['effort']}'.isEmpty))
-                    ? const Icon(Icons.check_circle_rounded)
-                    : null,
-                onTap: () => Navigator.pop(context, '__default__'),
-              ),
-              for (final value in efforts)
-                ListTile(
-                  key: Key('bunny.effort.$value'),
-                  title: Text(value),
-                  trailing: selected['providerId'] == picked['providerId'] &&
-                          selected['modelId'] == picked['modelId'] &&
-                          selected['effort'] == value
-                      ? const Icon(Icons.check_circle_rounded)
-                      : null,
-                  onTap: () => Navigator.pop(context, value),
-                ),
-            ],
-          ),
-        ),
-      );
-      if (!mounted || choice == null) return;
-      effort = choice == '__default__' ? null : choice;
-    }
-    final payload = <String, dynamic>{
-      'role': role,
-      'providerId': picked['providerId'],
-      'modelId': picked['modelId'],
-      'effort': ?effort,
-    };
+    if (!mounted || payload == null) return;
     await _changeModel(payload);
   }
 
@@ -517,10 +460,19 @@ class _BunnyHomeState extends State<BunnyHome> {
               probe.close();
             }
           },
+          asrPage: (_) => BunnySettingsPage(
+            settings: settings,
+            permission: permission,
+            onPermission: _changePermission,
+          ),
+          asrConfigured: () async => ((await settings.readAsrKey()) ?? '').isNotEmpty,
         ),
       ),
     );
-    if (mounted) await _load();
+    if (mounted) {
+      await _refreshSettings();
+      await _load();
+    }
   }
 
   Future<void> _openSettings() async {
@@ -840,7 +792,7 @@ class _BunnyHomeState extends State<BunnyHome> {
 
   Future<void> _openLibrary() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall)),
+      MaterialPageRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall, mirror: mirror)),
     );
     if (mounted) await _reloadMessages();
   }
@@ -853,7 +805,7 @@ class _BunnyHomeState extends State<BunnyHome> {
   Future<void> _openCardFile(BunnyFileEntry file) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BunnyFileViewerPage(call: _filesCall, fileId: file.id, onChanged: _reloadMessages),
+        builder: (_) => BunnyFileViewerPage(call: _filesCall, fileId: file.id, mirror: mirror, onChanged: _reloadMessages),
       ),
     );
     if (mounted) await _reloadMessages();
@@ -1421,9 +1373,9 @@ class _BunnyHomeState extends State<BunnyHome> {
               padding: const EdgeInsets.only(right: 10),
               child: IconButton(
                 key: const Key('bunny.models'),
-                tooltip: label('模型设置', 'Models'),
+                tooltip: label('设置', 'Settings'),
                 style: actionStyle,
-                icon: const Icon(Icons.tune_rounded, size: 21),
+                icon: const Icon(Icons.settings_outlined, size: 21),
                 onPressed: data != null && !failed && !waiting && !sending ? _models : null,
               ),
             ),

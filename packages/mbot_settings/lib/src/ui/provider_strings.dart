@@ -7,7 +7,7 @@ String providerText(BuildContext context, String key) =>
     (Localizations.localeOf(context).languageCode == 'zh' ? _zh : _en)[key]!;
 
 const _zh = {
-  'title': '账号与模型',
+  'title': '供应商设置',
   'addProvider': '添加供应商',
   'editProvider': '编辑供应商',
   'account': '连接信息',
@@ -15,6 +15,8 @@ const _zh = {
   'name': '供应商名称',
   'format': 'API 协议',
   'keyHint': '请输入供应商的 Key',
+  'showKey': '显示 Key',
+  'hideKey': '隐藏 Key',
   'keepKey': '已保存；留空保留现有 Key',
   'clearKey': '删除已保存的 Key',
   'enabled': '启用供应商',
@@ -25,7 +27,7 @@ const _zh = {
   'context': '上下文窗口',
   'output': '最大输出 Token',
   'defaultLimit': '留空沿用 mcode 默认值',
-  'efforts': '推理等级',
+  'efforts': '推理等级（从低到高）',
   'effortHint': '填写模型原生支持的等级，回车添加；留空沿用原版默认策略。',
   'effortInput': '例如 high，回车添加',
   'attachments': '支持的附件',
@@ -56,9 +58,11 @@ const _zh = {
   'testFailed': '模型连接测试失败',
   'notReady': '本机模型服务尚未就绪',
   'pending': '测试未完成，请检查本机模型服务',
+  'asrProvider': 'MiniMax ASR',
+  'asrKind': '语音识别模型',
 };
 const _en = {
-  'title': 'Accounts & models',
+  'title': 'Provider settings',
   'addProvider': 'Add provider',
   'editProvider': 'Edit provider',
   'account': 'Connection',
@@ -67,6 +71,8 @@ const _en = {
   'name': 'Provider name',
   'format': 'API protocol',
   'keyHint': 'Enter the provider key',
+  'showKey': 'Show key',
+  'hideKey': 'Hide key',
   'keepKey': 'Saved; leave blank to keep the current key',
   'clearKey': 'Delete saved key',
   'enabled': 'Enable provider',
@@ -77,7 +83,7 @@ const _en = {
   'context': 'Context window',
   'output': 'Maximum output tokens',
   'defaultLimit': 'Leave blank for mcode defaults',
-  'efforts': 'Reasoning levels',
+  'efforts': 'Reasoning levels (low to high)',
   'effortHint':
       'Only enter levels natively supported by this model. Press Enter to add; leave blank for upstream defaults.',
   'effortInput': 'e.g. high; press Enter to add',
@@ -112,4 +118,6 @@ const _en = {
   'testFailed': 'Model connection failed',
   'notReady': 'The local model service is not ready',
   'pending': 'Test incomplete. Check the local model service.',
+  'asrProvider': 'MiniMax ASR',
+  'asrKind': 'Speech recognition model',
 };

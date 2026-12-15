@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../ui/chat/render/code_block.dart' show highlightCode;
+import '../ui/theme/typography.dart' show AppType;
 import 'bunny_theme.dart';
 
 typedef BunnyFilesCall = Future<Map<String, dynamic>> Function(String action, [Map<String, dynamic>? body]);
@@ -57,6 +65,197 @@ class BunnyFolderEntry {
   final String path, name, parent;
   final int createdAt, updatedAt;
 }
+
+/// A local mirror of the deliverables library inside the app's own storage,
+/// so every file has a real local path (`/Android/data/<pkg>/files/BunnyDeliverables/...`).
+/// The SQLite library stays authoritative; this is overwritten on each sync.
+abstract class BunnyDeliverablesMirror {
+  /// Mirrors every deliverable/folder and returns the local root path, or null
+  /// when this device has no usable local directory.
+  Future<String?> sync(Map<String, dynamic> export);
+
+  /// Writes one file and returns its local path, or null when unavailable.
+  Future<String?> writeFile(String path, String content);
+}
+
+class DeviceBunnyDeliverablesMirror implements BunnyDeliverablesMirror {
+  DeviceBunnyDeliverablesMirror({Future<Directory> Function()? root}) : _rootProvider = root;
+  final Future<Directory> Function()? _rootProvider;
+  Future<Directory>? _rootFuture;
+  Future<void> _queue = Future<void>.value();
+
+  static Future<Directory> _defaultRoot() async {
+    Directory? base;
+    try {
+      base = await getExternalStorageDirectory();
+    } catch (_) {}
+    try {
+      base ??= await getApplicationDocumentsDirectory();
+    } catch (_) {}
+    if (base == null) throw StateError('no_local_directory');
+    return Directory('${base.path}/BunnyDeliverables');
+  }
+
+  Future<Directory?> _ensureRoot() async {
+    try {
+      final dir = await (_rootFuture ??= (_rootProvider ?? _defaultRoot)());
+      if (!await dir.exists()) await dir.create(recursive: true);
+      return dir;
+    } catch (_) {
+      _rootFuture = null;
+      return null;
+    }
+  }
+
+  static bool _safeRelative(String value) {
+    if (value.isEmpty || value.startsWith('/') || value.contains('\\') || value.contains('\u0000')) return false;
+    return value.split('/').every((part) => part.isNotEmpty && part != '.' && part != '..');
+  }
+
+  Future<T> _serialize<T>(Future<T> Function() action) {
+    final result = Completer<T>();
+    _queue = _queue.then((_) async {
+      try {
+        result.complete(await action());
+      } catch (error, stack) {
+        result.completeError(error, stack);
+      }
+    });
+    return result.future;
+  }
+
+  @override
+  Future<String?> sync(Map<String, dynamic> export) => _serialize(() async {
+    final root = await _ensureRoot();
+    if (root == null) return null;
+    final folders = <String>{};
+    for (final item in (export['folders'] as List? ?? const [])) {
+      final path = item is Map ? '${item['path'] ?? ''}' : '$item';
+      if (_safeRelative(path)) folders.add(path);
+    }
+    final files = <String, String>{};
+    for (final raw in (export['files'] as List? ?? const [])) {
+      if (raw is! Map) continue;
+      final map = Map<String, dynamic>.from(raw);
+      final folder = '${map['folder'] ?? ''}';
+      final name = '${map['name'] ?? ''}';
+      final path = map['path'] is String && '${map['path']}'.isNotEmpty
+          ? '${map['path']}'
+          : (folder.isEmpty ? name : '$folder/$name');
+      if (!_safeRelative(path) || files.containsKey(path)) continue;
+      final slash = path.lastIndexOf('/');
+      if (slash > 0) {
+        var prefix = '';
+        for (final part in path.substring(0, slash).split('/')) {
+          prefix = prefix.isEmpty ? part : '$prefix/$part';
+          folders.add(prefix);
+        }
+      }
+      files[path] = '${map['text'] ?? map['content'] ?? ''}';
+    }
+    for (final folder in folders) {
+      await Directory('${root.path}/$folder').create(recursive: true);
+    }
+    for (final entry in files.entries) {
+      await File('${root.path}/${entry.key}').writeAsString(entry.value, flush: true);
+    }
+    await _prune(root, root, files.keys.toSet(), folders);
+    return root.path;
+  });
+
+  Future<void> _prune(Directory root, Directory dir, Set<String> keepFiles, Set<String> keepFolders) async {
+    if (!await dir.exists()) return;
+    final List<FileSystemEntity> entries;
+    try {
+      entries = await dir.list(followLinks: false).toList();
+    } catch (_) {
+      return;
+    }
+    for (final entity in entries) {
+      if (!entity.path.startsWith(root.path)) continue;
+      final relative = entity.path.substring(root.path.length + 1).replaceAll('\\', '/');
+      if (entity is Directory) {
+        await _prune(root, entity, keepFiles, keepFolders);
+        if (!keepFolders.contains(relative)) {
+          try {
+            if (await entity.list().isEmpty) await entity.delete();
+          } catch (_) {}
+        }
+      } else if (entity is File && !keepFiles.contains(relative)) {
+        try {
+          await entity.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  @override
+  Future<String?> writeFile(String path, String content) => _serialize(() async {
+    final root = await _ensureRoot();
+    if (root == null || !_safeRelative(path)) return null;
+    final file = File('${root.path}/$path');
+    await file.parent.create(recursive: true);
+    await file.writeAsString(content, flush: true);
+    return file.path;
+  });
+}
+
+String bunnyLogicalAddress(String path) => path.isEmpty ? '/' : '/$path';
+
+String bunnyJoinLocalAddress(String root, String relative) {
+  if (relative.isEmpty) return root;
+  return root.endsWith('/') ? '$root$relative' : '$root/$relative';
+}
+
+String bunnyFileExtension(String name) {
+  final dot = name.lastIndexOf('.');
+  if (dot <= 0 || dot == name.length - 1) return '';
+  return name.substring(dot + 1).toLowerCase();
+}
+
+enum BunnyPreviewKind { text, markdown, code, table, unsupported }
+
+const _bunnyCodeExtensions = {
+  'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'py', 'java', 'kt', 'kts', 'go', 'rs', 'c', 'h',
+  'cc', 'cpp', 'cxx', 'hpp', 'cs', 'rb', 'php', 'swift', 'scala', 'sh', 'bash', 'zsh', 'sql',
+  'css', 'scss', 'less', 'html', 'htm', 'xml', 'svg', 'json', 'yaml', 'yml', 'toml', 'ini',
+  'dart', 'vue', 'gradle', 'dockerfile', 'makefile', 'diff', 'patch',
+};
+
+const _bunnyTextExtensions = {
+  'txt', 'text', 'log', 'rst', 'adoc', 'csv', 'tsv', 'markdown', 'md', 'lock',
+};
+
+BunnyPreviewKind bunnyPreviewKind(String name, String mime) {
+  final lower = mime.toLowerCase();
+  if (lower.startsWith('image/') || lower.startsWith('video/') || lower.startsWith('audio/') ||
+      lower == 'application/pdf') {
+    return BunnyPreviewKind.unsupported;
+  }
+  final ext = bunnyFileExtension(name);
+  if (ext == 'md' || ext == 'markdown') return BunnyPreviewKind.markdown;
+  if (ext == 'csv' || ext == 'tsv') return BunnyPreviewKind.table;
+  if (_bunnyCodeExtensions.contains(ext)) return BunnyPreviewKind.code;
+  if (_bunnyTextExtensions.contains(ext) || lower.startsWith('text/') ||
+      lower == 'application/json' || lower == 'application/xml') {
+    return BunnyPreviewKind.text;
+  }
+  return lower == 'application/octet-stream' ? BunnyPreviewKind.unsupported : BunnyPreviewKind.text;
+}
+
+String? bunnyCodeLanguage(String name) => switch (bunnyFileExtension(name)) {
+  'js' || 'mjs' || 'cjs' || 'jsx' => 'javascript',
+  'ts' || 'tsx' => 'typescript',
+  'py' => 'python',
+  'kt' || 'kts' => 'kotlin',
+  'sh' || 'bash' || 'zsh' => 'bash',
+  'html' || 'htm' || 'xml' || 'svg' => 'xml',
+  'yml' => 'yaml',
+  'c' || 'h' => 'c',
+  'cc' || 'cpp' || 'cxx' || 'hpp' => 'cpp',
+  '' => null,
+  _ => bunnyFileExtension(name),
+};
 
 bool _zh(BuildContext context) => Localizations.localeOf(context).languageCode == 'zh';
 
@@ -411,9 +610,10 @@ class _BunnyPromptDialogState extends State<_BunnyPromptDialog> {
 }
 
 class BunnyFileViewerPage extends StatefulWidget {
-  const BunnyFileViewerPage({super.key, required this.call, required this.fileId, this.onChanged});
+  const BunnyFileViewerPage({super.key, required this.call, required this.fileId, this.mirror, this.onChanged});
   final BunnyFilesCall call;
   final String fileId;
+  final BunnyDeliverablesMirror? mirror;
   final Future<void> Function()? onChanged;
 
   @override
@@ -423,12 +623,21 @@ class BunnyFileViewerPage extends StatefulWidget {
 class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
   BunnyFileEntry? _file;
   String? _text;
+  String? _localRoot;
   bool _loading = true, _failed = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  String get _address {
+    final file = _file;
+    if (file == null) return '';
+    return _localRoot != null
+        ? bunnyJoinLocalAddress(_localRoot!, file.path)
+        : bunnyLogicalAddress(file.path);
   }
 
   Future<void> _load() async {
@@ -439,11 +648,14 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
     try {
       final result = await widget.call('files', {'op': 'read', 'id': widget.fileId});
       if (!mounted) return;
+      final file = BunnyFileEntry.fromMap(result);
+      final text = result['text'] as String? ?? '';
       setState(() {
-        _file = BunnyFileEntry.fromMap(result);
-        _text = result['text'] as String? ?? '';
+        _file = file;
+        _text = text;
         _loading = false;
       });
+      await _syncMirror(file, text);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -454,9 +666,95 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
     }
   }
 
+  Future<void> _syncMirror(BunnyFileEntry file, String text) async {
+    final mirror = widget.mirror;
+    if (mirror == null) return;
+    String? root;
+    try {
+      final export = await widget.call('files', {'op': 'export'});
+      root = await mirror.sync(export);
+    } catch (_) {}
+    if (root == null) {
+      try {
+        root = await mirror.writeFile(file.path, text);
+      } catch (_) {}
+    }
+    if (mounted && root != null) setState(() => _localRoot = root);
+  }
+
   Future<void> _changed() async {
     await _load();
     await widget.onChanged?.call();
+  }
+
+  Future<void> _copyAddress() async {
+    final address = _address;
+    if (address.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: address));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(_zh(context) ? '已复制地址' : 'Address copied'),
+      ));
+  }
+
+  Widget _previewBody(BuildContext context, BunnyFileEntry file, String text) {
+    final colors = Theme.of(context).colorScheme;
+    final zh = _zh(context);
+    if (text.isEmpty) {
+      return Text(
+        zh ? '（空文件）' : '(empty file)',
+        style: TextStyle(fontSize: 15, height: 1.6, color: colors.onSurface),
+      );
+    }
+    switch (bunnyPreviewKind(file.name, file.mime)) {
+      case BunnyPreviewKind.markdown:
+        return KeyedSubtree(
+          key: const Key('bunny.viewer.markdown'),
+          child: _BunnyMarkdownView(text: text),
+        );
+      case BunnyPreviewKind.table:
+        return KeyedSubtree(
+          key: const Key('bunny.viewer.table'),
+          child: _BunnyTableView(text: text, name: file.name),
+        );
+      case BunnyPreviewKind.code:
+        var source = text;
+        String? language = bunnyCodeLanguage(file.name);
+        if (bunnyFileExtension(file.name) == 'json') {
+          try {
+            source = const JsonEncoder.withIndent('  ').convert(jsonDecode(text));
+            language = 'json';
+          } catch (_) {}
+        }
+        final span = highlightCode(
+          source,
+          language,
+          Theme.of(context).brightness,
+          style: AppType.mono(color: colors.onSurface, size: 13),
+        );
+        return KeyedSubtree(
+          key: const Key('bunny.viewer.code'),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SelectableText.rich(span),
+          ),
+        );
+      case BunnyPreviewKind.unsupported:
+        return Text(
+          zh
+              ? '该格式暂不支持应用内预览。当前支持 TXT、Markdown、代码/JSON、CSV/TSV。'
+              : 'This format cannot be previewed in the app yet. TXT, Markdown, code/JSON and CSV/TSV are supported.',
+          style: TextStyle(fontSize: 14, height: 1.6, color: colors.onSurfaceVariant),
+        );
+      case BunnyPreviewKind.text:
+        return SelectableText(
+          text,
+          style: TextStyle(fontSize: 15, height: 1.6, color: colors.onSurface),
+        );
+    }
   }
 
   @override
@@ -479,11 +777,14 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                     if (await showBunnyRenameFileDialog(context, widget.call, file)) await _changed();
                   } else if (value == 'move') {
                     if (await showBunnyMoveFileDialog(context, widget.call, file)) await _changed();
+                  } else if (value == 'copyPath') {
+                    await _copyAddress();
                   }
                 },
                 itemBuilder: (context) => [
                   PopupMenuItem(value: 'rename', child: Text(zh ? '重命名' : 'Rename')),
                   PopupMenuItem(value: 'move', child: Text(zh ? '移动' : 'Move')),
+                  PopupMenuItem(value: 'copyPath', child: Text(zh ? '复制地址' : 'Copy address')),
                 ],
               ),
           ],
@@ -518,6 +819,35 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                             Chip(label: Text(bunnyFileDate(file.updatedAt))),
                           ],
                         ),
+                        const SizedBox(height: 12),
+                        Container(
+                          key: const Key('bunny.viewer.addressBar'),
+                          padding: const EdgeInsets.only(left: 12, right: 2),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: colors.outlineVariant),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.link_rounded, size: 17, color: colors.onSurfaceVariant),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: SelectableText(
+                                  _address,
+                                  key: const Key('bunny.viewer.address'),
+                                  style: TextStyle(fontSize: 12, height: 1.35, color: colors.onSurfaceVariant),
+                                ),
+                              ),
+                              IconButton(
+                                key: const Key('bunny.viewer.copyAddress'),
+                                tooltip: zh ? '复制地址' : 'Copy address',
+                                icon: const Icon(Icons.copy_rounded, size: 17),
+                                onPressed: _copyAddress,
+                              ),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 14),
                         Container(
                           padding: const EdgeInsets.all(14),
@@ -526,10 +856,7 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: colors.outlineVariant),
                           ),
-                          child: SelectableText(
-                            (_text ?? '').isEmpty ? (zh ? '（空文件）' : '(empty file)') : _text!,
-                            style: TextStyle(fontSize: 15, height: 1.6, color: colors.onSurface),
-                          ),
+                          child: _previewBody(context, file, _text ?? ''),
                         ),
                       ],
                     ),
@@ -541,9 +868,136 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
   }
 }
 
+class _BunnyMarkdownView extends StatelessWidget {
+  const _BunnyMarkdownView({required this.text});
+  final String text;
+
+  Future<void> _openLink(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final style = TextStyle(fontSize: 15, height: 1.6, color: colors.onSurface);
+    return GptMarkdownTheme(
+      gptThemeData: GptMarkdownThemeData(
+        brightness: theme.brightness,
+        linkColor: colors.primary,
+        linkHoverColor: colors.primary,
+      ),
+      child: SelectionArea(
+        child: GptMarkdown(
+          text,
+          isStreaming: false,
+          style: style,
+          onLinkTap: (url, _) => unawaited(_openLink(url)),
+          imageBuilder: (_, url, _, _) => Text(url, style: style),
+        ),
+      ),
+    );
+  }
+}
+
+class _BunnyTableView extends StatelessWidget {
+  const _BunnyTableView({required this.text, required this.name});
+  final String text;
+  final String name;
+
+  List<List<String>>? _parse() {
+    final tsv = bunnyFileExtension(name) == 'tsv';
+    final delimiter = tsv ? '\t' : ',';
+    final rows = <List<String>>[];
+    var row = <String>[];
+    final field = StringBuffer();
+    var quoted = false;
+    for (var i = 0; i < text.length && rows.length < 300; i++) {
+      final char = text[i];
+      if (quoted) {
+        if (char == '"') {
+          if (i + 1 < text.length && text[i + 1] == '"') {
+            field.write('"');
+            i++;
+          } else {
+            quoted = false;
+          }
+        } else {
+          field.write(char);
+        }
+      } else if (char == '"') {
+        quoted = true;
+      } else if (char == delimiter) {
+        row.add(field.toString());
+        field.clear();
+      } else if (char == '\r') {
+        continue;
+      } else if (char == '\n') {
+        row.add(field.toString());
+        field.clear();
+        rows.add(row);
+        row = <String>[];
+      } else {
+        field.write(char);
+      }
+    }
+    if (field.isNotEmpty || row.isNotEmpty) {
+      row.add(field.toString());
+      rows.add(row);
+    }
+    return rows.isEmpty ? null : rows;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _parse();
+    if (rows == null) return SelectableText(text);
+    final columns = rows.fold<int>(0, (max, row) => row.length > max ? row.length : max).clamp(1, 30);
+    final header = rows.length > 1;
+    final dataRows = header ? rows.skip(1).toList() : rows;
+    final colors = Theme.of(context).colorScheme;
+    Widget cell(String value, {bool bold = false}) => ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 220),
+      child: Text(
+        value,
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w600 : null, color: colors.onSurface),
+      ),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        dataRowMinHeight: 34,
+        dataRowMaxHeight: 86,
+        columnSpacing: 18,
+        horizontalMargin: 8,
+        headingRowHeight: 38,
+        columns: [
+          for (var i = 0; i < columns; i++)
+            DataColumn(label: cell(header && i < rows.first.length ? rows.first[i] : '${i + 1}', bold: true)),
+        ],
+        rows: [
+          for (final row in dataRows)
+            DataRow(
+              cells: [
+                for (var i = 0; i < columns; i++) DataCell(cell(i < row.length ? row[i] : '')),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class BunnyDeliverablesPage extends StatefulWidget {
-  const BunnyDeliverablesPage({super.key, required this.call});
+  const BunnyDeliverablesPage({super.key, required this.call, this.mirror});
   final BunnyFilesCall call;
+  final BunnyDeliverablesMirror? mirror;
 
   @override
   State<BunnyDeliverablesPage> createState() => _BunnyDeliverablesPageState();
@@ -558,6 +1012,7 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
   String _sort = 'time_desc';
   List<BunnyFileEntry> _files = [];
   List<BunnyFolderEntry> _folders = [];
+  String? _localRoot;
   bool _loading = false, _loaded = false, _failed = false;
   int _generation = 0;
 
@@ -607,6 +1062,7 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
         _loaded = true;
         _loading = false;
       });
+      await _syncMirror();
     } catch (_) {
       if (mounted && id == _generation) {
         setState(() {
@@ -615,6 +1071,33 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
         });
       }
     }
+  }
+
+  Future<void> _syncMirror() async {
+    final mirror = widget.mirror;
+    if (mirror == null) return;
+    try {
+      final export = await widget.call('files', {'op': 'export'});
+      final root = await mirror.sync(export);
+      if (mounted && root != null) setState(() => _localRoot = root);
+    } catch (_) {}
+  }
+
+  String _addressFor(String relative) {
+    if (_localRoot != null) return bunnyJoinLocalAddress(_localRoot!, relative);
+    final base = _zh ? '/交付物空间' : '/Deliverables';
+    return relative.isEmpty ? base : '$base/$relative';
+  }
+
+  Future<void> _copyAddress(String address) async {
+    await Clipboard.setData(ClipboardData(text: address));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(_label('已复制地址', 'Address copied')),
+      ));
   }
 
   void _searchChanged(String value) {
@@ -699,7 +1182,12 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
   Future<void> _openFile(BunnyFileEntry file) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BunnyFileViewerPage(call: widget.call, fileId: file.id, onChanged: _load),
+        builder: (_) => BunnyFileViewerPage(
+          call: widget.call,
+          fileId: file.id,
+          mirror: widget.mirror,
+          onChanged: _load,
+        ),
       ),
     );
     if (mounted) await _load();
@@ -842,6 +1330,39 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
                     ),
                   ),
                   _breadcrumbs(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                    child: Container(
+                      key: const Key('bunny.files.addressBar'),
+                      padding: const EdgeInsets.only(left: 12, right: 2),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: colors.outlineVariant),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.link_rounded, size: 16, color: colors.onSurfaceVariant),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _addressFor(_folder),
+                              key: const Key('bunny.files.address'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, height: 1.35, color: colors.onSurfaceVariant),
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('bunny.files.copyAddress'),
+                            tooltip: _label('复制地址', 'Copy address'),
+                            icon: const Icon(Icons.copy_rounded, size: 17),
+                            onPressed: () => _copyAddress(_addressFor(_folder)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   if (_loading && !_loaded) const LinearProgressIndicator(minHeight: 2),
                   Expanded(
                     child: !_loaded && _loading
@@ -883,7 +1404,12 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
                                     key: Key('bunny.folder.${folder.path}'),
                                     leading: Icon(Icons.folder_outlined, color: colors.primary),
                                     title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    subtitle: Text(_label('文件夹', 'Folder')),
+                                    subtitle: Text(
+                                      '${_label('文件夹', 'Folder')} · /${folder.path}',
+                                      key: Key('bunny.folder.path.${folder.path}'),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                     onTap: () {
                                       setState(() => _folder = folder.path);
                                       _load();
@@ -894,10 +1420,12 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
                                       onSelected: (value) {
                                         if (value == 'rename') _renameFolder(folder);
                                         if (value == 'move') _moveFolder(folder);
+                                        if (value == 'copyPath') _copyAddress(_addressFor(folder.path));
                                       },
                                       itemBuilder: (context) => [
                                         PopupMenuItem(value: 'rename', child: Text(_label('重命名', 'Rename'))),
                                         PopupMenuItem(value: 'move', child: Text(_label('移动', 'Move'))),
+                                        PopupMenuItem(value: 'copyPath', child: Text(_label('复制地址', 'Copy address'))),
                                       ],
                                     ),
                                   ),
@@ -906,10 +1434,24 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
                                     key: Key('bunny.file.${file.id}'),
                                     leading: Icon(bunnyFileIcon(file.type), color: colors.onSurfaceVariant),
                                     title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    subtitle: Text(
-                                      '${bunnyFileTypeLabel(context, file.type)} · ${bunnyFileSize(file.size)} · ${bunnyFileDate(file.updatedAt)}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                    isThreeLine: true,
+                                    subtitle: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${bunnyFileTypeLabel(context, file.type)} · ${bunnyFileSize(file.size)} · ${bunnyFileDate(file.updatedAt)}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '/${file.path}',
+                                          key: Key('bunny.file.path.${file.id}'),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant),
+                                        ),
+                                      ],
                                     ),
                                     onTap: () => _openFile(file),
                                     trailing: PopupMenuButton<String>(
@@ -919,11 +1461,13 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
                                         if (value == 'open') _openFile(file);
                                         if (value == 'rename') _renameFile(file);
                                         if (value == 'move') _moveFile(file);
+                                        if (value == 'copyPath') _copyAddress(_addressFor(file.path));
                                       },
                                       itemBuilder: (context) => [
                                         PopupMenuItem(value: 'open', child: Text(_label('打开', 'Open'))),
                                         PopupMenuItem(value: 'rename', child: Text(_label('重命名', 'Rename'))),
                                         PopupMenuItem(value: 'move', child: Text(_label('移动', 'Move'))),
+                                        PopupMenuItem(value: 'copyPath', child: Text(_label('复制地址', 'Copy address'))),
                                       ],
                                     ),
                                   ),

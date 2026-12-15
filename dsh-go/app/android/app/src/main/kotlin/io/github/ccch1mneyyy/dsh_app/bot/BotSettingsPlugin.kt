@@ -4,8 +4,8 @@ package io.github.ccch1mneyyy.dsh_app.bot
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodChannel
 
-/** Key material never crosses back to Dart. A future model broker uses this
- * store inside the host UID, outside the untrusted execution process. */
+/** The catalog crosses to Dart without secret fields. The settings editor may
+ * read one saved key for its masked input field; the runtime guest never sees it. */
 class BotSettingsPlugin : FlutterPlugin {
     private var channel: MethodChannel? = null
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -31,6 +31,7 @@ class BotSettingsPlugin : FlutterPlugin {
                             io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.catalogChanged(binding.applicationContext)
                             result.success(providers.catalog())
                         }
+                        "readProviderKey" -> result.success(providers.readKeyForBroker(call.argument<String>("providerId") ?: throw IllegalArgumentException()))
                         "load" -> result.success(store.load())
                         "save" -> {
                             store.save(call.argument<String>("baseUrl") ?: "", call.argument<String>("model") ?: "",

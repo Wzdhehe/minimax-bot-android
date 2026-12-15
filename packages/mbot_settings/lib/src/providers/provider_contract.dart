@@ -93,6 +93,7 @@ class MbotProvider {
       required List<String> models,
       required this.enabled,
       required this.hasApiKey,
+      this.maskedApiKey,
       List<MbotModelSettings> modelSettings = const []})
       : models = List.unmodifiable(models),
         modelSettings = List.unmodifiable([
@@ -107,6 +108,7 @@ class MbotProvider {
   final List<String> models;
   final bool enabled;
   final bool hasApiKey;
+  final String? maskedApiKey;
   final List<MbotModelSettings> modelSettings;
 
   factory MbotProvider.fromMap(Map<String, dynamic> value) {
@@ -126,7 +128,8 @@ class MbotProvider {
                 Map<String, dynamic>.from(row as Map)))
             .toList(),
         enabled: value['enabled'] == true,
-        hasApiKey: value['hasApiKey'] == true);
+        hasApiKey: value['hasApiKey'] == true,
+        maskedApiKey: value['maskedApiKey'] is String ? value['maskedApiKey'] as String : null);
   }
 }
 
@@ -184,4 +187,8 @@ abstract class MbotProviderPort {
       {String? newKey, bool clearKey = false});
   Future<MbotProviderCatalog> delete(String id);
   Future<MbotProviderCatalog> selectDefault(String id, String model);
+
+  /// Returns the saved provider key for the settings editor, when the
+  /// platform port supports it. The key is never written into the catalog.
+  Future<String?> readKey(String providerId) async => null;
 }

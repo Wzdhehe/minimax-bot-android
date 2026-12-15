@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_home.dart';
+import 'package:dsh_app/bunny/bunny_model_sheet.dart';
 import 'package:dsh_app/bunny/bunny_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'bunny_test_support.dart';
 
 void main() {
+  test('bunny effort sorting is weak to strong and keeps unknown levels', () {
+    expect(bunnySortEfforts(['max', 'xhigh', 'low', 'medium', 'high']), ['low', 'medium', 'high', 'xhigh', 'max']);
+    expect(bunnySortEfforts(['custom-b', 'high', 'low', 'custom-a', 'high']), ['low', 'high', 'custom-b', 'custom-a']);
+  });
+
   testWidgets('provider save waits for retiring runtime without starting twice', (tester) async {
     const channel = MethodChannel('minimax/bot-runtime');
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -138,20 +144,43 @@ void main() {
     expect(find.text('自动'), findsOneWidget);
   });
 
-  testWidgets('model selection exposes effort levels and no delegate button', (tester) async {
+  testWidgets('model selection exposes effort levels, context and no delegate button', (tester) async {
     final client = FakeBunnyClient();
     final settings = await memorySettings();
     await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.models')));
     await tester.pumpAndSettle();
+    expect(find.text('MiniMax-M3 · 默认 · 512K'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.models.assistant')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.models.task')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.models.asr')), findsOneWidget);
+    expect(find.text('语音识别模型'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.models.providers')), findsOneWidget);
+    expect(find.text('管理供应商'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.models.settings')), findsNothing);
     await tester.tap(find.byKey(const Key('bunny.models.assistant')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bunny.model.option.assistant.p.MiniMax-M3')));
-    await tester.pumpAndSettle();
-    expect(find.text('模型默认'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.effort.default')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.effort.slider')), findsOneWidget);
     expect(find.byKey(const Key('bunny.effort.low')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.effort.high')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, '模型默认');
+    final lowX = tester.getCenter(find.byKey(const Key('bunny.effort.low'))).dx;
+    final mediumX = tester.getCenter(find.byKey(const Key('bunny.effort.medium'))).dx;
+    final highX = tester.getCenter(find.byKey(const Key('bunny.effort.high'))).dx;
+    final xhighX = tester.getCenter(find.byKey(const Key('bunny.effort.xhigh'))).dx;
+    final maxX = tester.getCenter(find.byKey(const Key('bunny.effort.max'))).dx;
+    expect(lowX < mediumX && mediumX < highX && highX < xhighX && xhighX < maxX, isTrue);
+    expect(find.text('512K'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.effort.low')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, '低');
     await tester.tap(find.byKey(const Key('bunny.effort.high')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, '高');
+    await tester.tap(find.byKey(const Key('bunny.model.confirm')));
     await tester.pumpAndSettle();
     expect(client.calls.where((c) => c.$1 == 'model').last.$2, <String, dynamic>{
       'role': 'assistant',
@@ -159,13 +188,22 @@ void main() {
       'modelId': 'MiniMax-M3',
       'effort': 'high',
     });
-    expect(client.state['assistant'], {'providerId': 'p', 'modelId': 'MiniMax-M3', 'effort': 'high'});
+    expect(client.state['assistant'], {
+      'providerId': 'p',
+      'modelId': 'MiniMax-M3',
+      'effort': 'high',
+      'contextWindow': 524288,
+    });
     await tester.tap(find.byKey(const Key('bunny.models')));
     await tester.pumpAndSettle();
-    expect(find.text('MiniMax-M3 · high'), findsOneWidget);
+    expect(find.text('MiniMax-M3 · high · 512K'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.models.task')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bunny.model.option.task.p.Worker')));
+    await tester.pumpAndSettle();
+    expect(find.text('此模型未提供思考强度档位'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.effort.slider')), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.model.confirm')));
     await tester.pumpAndSettle();
     expect(client.calls.where((c) => c.$1 == 'model').last.$2, <String, dynamic>{
       'role': 'task',

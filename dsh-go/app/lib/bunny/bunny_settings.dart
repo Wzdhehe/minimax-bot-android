@@ -282,7 +282,7 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
     return ScrollConfiguration(
       behavior: bunnyNoStretchScrollBehavior,
       child: Scaffold(
-        appBar: AppBar(title: Text(_label('Bunny 设置', 'Bunny settings'))),
+        appBar: AppBar(title: Text(_label('语音识别模型', 'Speech recognition'))),
         body: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

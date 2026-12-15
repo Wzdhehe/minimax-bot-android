@@ -3,6 +3,27 @@ import 'package:flutter/material.dart';
 import '../providers/provider_contract.dart';
 import 'provider_strings.dart';
 
+const _effortOrder = ['none', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+/// Canonical weak-to-strong order; unknown custom levels keep insertion order.
+List<String> _sortEfforts(Iterable<String> values) {
+  final unique = <String>[];
+  for (final raw in values) {
+    final value = raw.trim();
+    if (value.isNotEmpty && !unique.contains(value)) unique.add(value);
+  }
+  final indexed = unique.asMap().entries.toList()
+    ..sort((a, b) {
+      final ai = _effortOrder.indexOf(a.value);
+      final bi = _effortOrder.indexOf(b.value);
+      if (ai != -1 && bi != -1) return ai.compareTo(bi);
+      if (ai != -1) return -1;
+      if (bi != -1) return 1;
+      return a.key.compareTo(b.key);
+    });
+  return [for (final entry in indexed) entry.value];
+}
+
 /// A single mcode model, edited independently of provider credentials.
 class MbotModelEditorPage extends StatefulWidget {
   const MbotModelEditorPage(
@@ -20,7 +41,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
   late final _output =
       TextEditingController(text: widget.model.outputLimit?.toString() ?? '');
   final _effort = TextEditingController();
-  late final _levels = widget.model.effortOptions.toSet();
+  late final _levels = _sortEfforts(widget.model.effortOptions).toSet();
   late final _inputs = widget.model.inputModalities.toSet();
   late bool _enabled = widget.model.enabled;
   bool _invalid = false;
@@ -44,7 +65,12 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
       setState(() => _invalid = true);
       return;
     }
-    setState(() => _levels.addAll(levels));
+    setState(() {
+      final merged = _sortEfforts([..._levels, ...levels]);
+      _levels
+        ..clear()
+        ..addAll(merged);
+    });
     _effort.clear();
   }
 
@@ -76,7 +102,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
           enabled: _enabled,
           contextLimit: _limit(_context.text),
           outputLimit: _limit(_output.text),
-          effortOptions: _levels.toList(),
+          effortOptions: _sortEfforts(_levels),
           inputModalities: ['text', ..._inputs.where((mode) => mode != 'text')],
           reasoning: _levels.isEmpty ? widget.model.reasoning : true,
         ));
@@ -152,7 +178,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                               Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final level in {
+                    for (final level in _sortEfforts({
                       ...[
                         'none',
                         'minimal',
@@ -163,7 +189,7 @@ class _MbotModelEditorPageState extends State<MbotModelEditorPage> {
                         'max'
                       ],
                       ..._levels
-                    })
+                    }))
                       FilterChip(
                           label: Text(level),
                           selected: _levels.contains(level),
