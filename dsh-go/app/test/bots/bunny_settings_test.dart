@@ -65,19 +65,16 @@ void main() {
     failing.close();
   });
 
-  testWidgets('settings page saves ASR key, toggles microphone and permission mode', (tester) async {
+  testWidgets('ASR settings page saves key and microphone toggle only', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final store = MemorySecretStore();
     final settings = BunnySettings(store: store, prefs: () async => prefs);
-    final permissions = <String>[];
-    await tester.pumpWidget(bunnyApp(BunnySettingsPage(
-      settings: settings,
-      permission: 'default',
-      onPermission: (mode) async => permissions.add(mode),
-    )));
+    await tester.pumpWidget(bunnyApp(BunnySettingsPage(settings: settings)));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.mic')), findsNothing);
+    expect(find.byKey(const Key('bunny.settings.permission')), findsNothing);
+    expect(find.text('权限模式'), findsNothing);
     await tester.enterText(find.byKey(const Key('bunny.settings.asrKey')), 'asr-key-1');
     await tester.tap(find.byKey(const Key('bunny.settings.saveKey')));
     await tester.pumpAndSettle();
@@ -86,13 +83,5 @@ void main() {
     await tester.tap(find.byKey(const Key('bunny.settings.mic')));
     await tester.pumpAndSettle();
     expect(prefs.getBool('bunny_asr_mic'), isFalse);
-    await tester.tap(find.byKey(const Key('bunny.settings.permission')));
-    await tester.pumpAndSettle();
-    expect(find.text('跟随全局'), findsNothing);
-    expect(find.byKey(const Key('bunny.permission.option.follow')), findsNothing);
-    await tester.tap(find.byKey(const Key('bunny.permission.option.auto')));
-    await tester.pumpAndSettle();
-    expect(permissions, ['auto']);
-    expect(find.text('仅高风险时询问'), findsOneWidget);
   });
 }

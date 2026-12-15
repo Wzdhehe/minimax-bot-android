@@ -131,16 +131,9 @@ class BunnyAsr {
 }
 
 class BunnySettingsPage extends StatefulWidget {
-  const BunnySettingsPage({
-    super.key,
-    required this.settings,
-    required this.permission,
-    required this.onPermission,
-  });
+  const BunnySettingsPage({super.key, required this.settings});
 
   final BunnySettings settings;
-  final String permission;
-  final Future<void> Function(String mode) onPermission;
 
   @override
   State<BunnySettingsPage> createState() => _BunnySettingsPageState();
@@ -153,7 +146,6 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
   bool _saved = false;
   bool _loaded = false;
   bool _working = false;
-  late String _permission = widget.permission;
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
   String _label(String zh, String en) => _zh ? zh : en;
@@ -235,47 +227,6 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
       ..showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(text)));
   }
 
-  Future<void> _choosePermission() async {
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _label('权限模式', 'Permission mode'),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
-            for (final mode in bunnyPermissionModes)
-              ListTile(
-                key: Key('bunny.permission.option.$mode'),
-                leading: Icon(bunnyPermissionIcon(mode)),
-                title: Text(bunnyPermissionTitle(context, mode)),
-                subtitle: Text(bunnyPermissionDescription(context, mode)),
-                trailing: _permission == mode ? const Icon(Icons.check_rounded) : null,
-                onTap: () => Navigator.pop(context, mode),
-              ),
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
-    );
-    if (result == null || !mounted || result == _permission) return;
-    try {
-      await widget.onPermission(result);
-      if (mounted) setState(() => _permission = result);
-    } catch (_) {
-      _notify(_label('权限设置失败', 'Could not update permission'));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -346,22 +297,6 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
                   subtitle: Text(_label('关闭后即使配置了 Key 也不显示麦克风', 'Hides the microphone even when a key is set')),
                   value: _showMic,
                   onChanged: _working || !_loaded ? null : _toggleMic,
-                ),
-                const Divider(height: 30),
-                ListTile(
-                  key: const Key('bunny.settings.permission'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(bunnyPermissionIcon(_permission)),
-                  title: Text(_label('权限模式', 'Permission mode')),
-                  subtitle: Text(bunnyPermissionDescription(context, _permission)),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(bunnyPermissionTitle(context, _permission)),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                  onTap: _choosePermission,
                 ),
               ],
             ),

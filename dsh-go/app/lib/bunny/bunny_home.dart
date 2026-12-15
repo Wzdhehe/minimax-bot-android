@@ -590,11 +590,7 @@ class _BunnyHomeState extends State<BunnyHome> {
               probe.close();
             }
           },
-          asrPage: (_) => BunnySettingsPage(
-            settings: settings,
-            permission: permission,
-            onPermission: _changePermission,
-          ),
+          asrPage: (_) => BunnySettingsPage(settings: settings),
           asrConfigured: () async => ((await settings.readAsrKey()) ?? '').isNotEmpty,
         ),
       ),
@@ -609,11 +605,7 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BunnySettingsPage(
-          settings: settings,
-          permission: permission,
-          onPermission: _changePermission,
-        ),
+        builder: (_) => BunnySettingsPage(settings: settings),
       ),
     );
     if (mounted) await _refreshSettings();
