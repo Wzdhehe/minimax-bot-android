@@ -1,6 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-16 思考强度滑块拖动吸附与自定义推理等级移动端编辑（4c55903）
+
+源码提交 `4c559039af2dfdc5c016a001c16f140def842deb`（`feat/t-plugins`，只提交明确路径）。按用户对官方桌面截图的反馈改造两处交互；官方公开仓库仍无桌面 GUI 源码，视觉以截图为准、保存语义继续锚定 `sortThinkingEffortOptions` 与 `normalizeModelThinkingEffortOptions`。
+
+- 思考强度滑块（`dsh-go/app/lib/bunny/bunny_model_sheet.dart`）：轨道中性色底轨，选中后按 9 个采样点连续插值调色板做渐变填充，滑块改为大号实心白圆（半径 23，带阴影，无彩色圆心/白环），避免生硬竖切色；支持点击与水平拖动圆球，拖动位置连续变化，距最近预设点小于 `_snapZone`（0.34 档距）时按 `easeOutCubic` 磁吸并触发 `HapticFeedback.selectionClick()`，松手 220ms `easeOutCubic` 回正到最近档位；最高档除铺满渐变外，1600ms 循环绘制两条从右向左流动的青色光带与 7 条右→左拖尾线段（`RepaintBoundary` + `CustomPaint`）。动效只尊重系统 `accessibilityFeatures.disableAnimations`，不跟随 App 内低端性能策略的 `MediaQuery.disableAnimations`。预设点语义/测试节点改为 `IgnorePointer`，点击与拖动统一由外层 slider 处理。
+- 自定义推理等级（`packages/mbot_settings/lib/src/ui/provider_model_page.dart`、`provider_strings.dart`）：删除多行 Wrap 与 ←/→/× 按钮，改为「推理等级（从低到高）」标题 + 帮助问号（弹层说明）+ 单行横向 `ReorderableListView` 圆角矩形 chip（low/medium/high/xhigh/max 等）+ 末尾 `+` chip；长按 chip 可前后拖动排序（`ReorderableDelayedDragStartListener`），点击 chip 弹出底部删除确认（删除/取消），保留下方自定义等级输入框与 `+` 添加。`_levels` 初始即按官方 `sortThinkingEffortOptions` 排序；保存仍调用该官方函数规范化（已知关键字弱→强填入槽位，未知名称保留槽位），因此已知等级拖动后的顺序在保存时会按官方规则归一，纯自定义未知等级保留用户拖动槽位。
+- 测试：`dsh-go/app/test/bots/bunny_home_test.dart` 新增滑块拖动吸附测试（拖入吸附区即选中 high、拖动到 max 松手保存 `effort: max`）；`provider_settings_test.dart` 新增 chip 同行、长按拖动排序、点击删除弹层测试。定向 11 个测试文件 **55 项全部通过**；`flutter analyze --no-pub lib/bunny lib/ui/chat/render/markdown_math.dart` → `No issues found!`。
+- APK：构建时 HEAD=`4c559039af2dfdc5c016a001c16f140def842deb`，tracked 工作树干净（仅未跟踪 `docs/research/*` 与 `.zcode/`）。构建尝试时注意：不要 source `flutter.sh` 里的 `PUB_HOSTED_URL` 镜像，否则 `flutter build` 的自动 pub get 会把 `pubspec.lock` 改为镜像/新版依赖，并在 `android_file_picker` 2.4.1 报 `LostDataStore` 未解析；已还原 lock、用 `pub.dev` 缓存离线 `pub get` 并加 `--no-pub` 构建通过。临时 Gradle init 禁用 `preX64ProfileBuild`/`preX64ReleaseBuild` 后已删除，残留 Gradle/Kotlin daemon 已终止。APK：`dsh-go/app/build/app/outputs/flutter-apk/app-x64-debug.apk`，`264,619,855` 字节，SHA256 `a33af74ae6add39d265193086dfdd4eb371d16894a4443c12b9b8c0dcf75cafa`，未入库。
+- 设备：插件 GUI 启动 `mbot-api35`（emulator-5554，API35/x86_64），`install -r` 返回 `Success`，force-stop 后 `am start -W` 启动（输出 Status timeout/WaitTime 15066，应用已启动），主进程 pid 3891，`MiniMaxBotRuntime` 日志出现 `bot_ready`。未做设备 UI 自动化/截图与真实交互验证（用户人工测试）；滑块手感、吸附与最高档光电效果、chip 长按拖动和删除弹层以用户人工验证为准。启动叠层 `leaving` 卡住竞态仍未修改。
+
 ## 2026-12-15 语音识别页移除无关的权限模式（971b096）
 
 源码提交 `971b0963d5cb59fe6b5b0600324ab4c5095e6350`。`BunnySettingsPage` 是语音识别设置页（ASR Key、显示麦克风按钮），之前复用了旧设置页布局而误带「权限模式」入口；权限模式只影响工具敏感操作确认，与语音转文字无关，输入框底部已有独立的权限 chip 入口。现已从 `BunnySettingsPage` 删除权限模式行、选择弹层及 `permission`/`onPermission` 参数，`bunny_home.dart` 两个入口同步简化，测试断言不再出现 `bunny.settings.permission` 与「权限模式」。
