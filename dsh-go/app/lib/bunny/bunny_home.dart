@@ -1584,7 +1584,27 @@ class _BunnyHomeState extends State<BunnyHome> {
               key: const Key('bunny.files'),
               style: actionStyle,
               tooltip: label('交付物空间', 'Deliverables'),
-              icon: const Icon(Icons.folder_open_rounded, size: 21),
+              icon: Builder(
+                builder: (context) => SizedBox.square(
+                  dimension: 18,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final width in [18.0, 12.0])
+                        Container(
+                          width: width,
+                          height: 2,
+                          margin: const EdgeInsets.symmetric(vertical: 3),
+                          decoration: BoxDecoration(
+                            color: IconTheme.of(context).color ?? colors.onSurface,
+                            borderRadius: BorderRadius.circular(1),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
               onPressed: data != null && !failed ? _openLibrary : null,
             ),
           ),

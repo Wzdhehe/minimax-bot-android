@@ -117,7 +117,7 @@ object LaunchScreen {
         // What this launch's own splash was drawn from (set by an earlier launch, Android 13+).
         val applied = LaunchThemeSync.applied(activity)
         val dark = LaunchThemeSync.dark(activity)
-        systemIcon = LaunchThemes.showsIcon(applied, variant)
+        systemIcon = activity.packageName.endsWith(".bunny.preview") || LaunchThemes.showsIcon(applied, variant)
         val dpi = LaunchGeometry.iconDpi(sdk, metrics.densityDpi)
         val app = activity.applicationContext
         val iconRes = mipmapOf(variant)

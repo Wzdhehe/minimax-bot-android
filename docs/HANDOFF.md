@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview 图标与开屏
+
+以 62fe924 为代码基线。仅在 Bunny Preview 调试构建叠加兔子自适应图标、主题单色图层和启动资源。Android 8–11、12+ 与 Flutter 启动画面共用兔子图形，Flutter 字标与读屏名称改为 Bunny。聊天左上角改为两条左对齐短线，仍沿用原入口打开交付物空间。按用户要求未构建、未运行，图标裁切、主题和冷启动衔接待设备验证。
+
 ## 2026-12-16 移动端 Bunny 对官方 787f87a 的功能差异调研（只读，未改代码）
 
 文档：`docs/research/bunny-gap-mobile-vs-official.md`。对比基线：官方 `MiniMax-AI/minimax-code@787f87af8420e55fb7f3c51e254db696e6eb3ab2`（v0.8.5）与移动端 `feat/t-plugins`（`0d52912`，Bunny Preview）。调研只读，未运行测试/构建/设备验证；官方公开仓无桌面 GUI 源码。

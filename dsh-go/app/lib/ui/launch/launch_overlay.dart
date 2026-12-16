@@ -21,6 +21,8 @@ import '../../runtime/runtime_state.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
 
+const _launchName = bool.fromEnvironment('BUNNY_PREVIEW') ? 'Bunny' : AppInfo.name;
+
 /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
 /// as [LaunchController.active] has one. Always in the tree, so the app under it keeps its place.
 ///
@@ -195,7 +197,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
           opacity: _shown,
           child: Semantics(
             container: true,
-            label: AppInfo.name,
+            label: _launchName,
             child: BlockSemantics(
               // A tap anywhere ends it (the page under it takes no taps meanwhile).
               child: GestureDetector(
@@ -317,7 +319,7 @@ class LaunchMark extends StatelessWidget {
               opacity: frame.wordmarkOpacity,
               child: Center(
                 child: Text(
-                  AppInfo.name,
+                  _launchName,
                   maxLines: 1,
                   softWrap: false,
                   // A logo, not a line of reading: the same size at every text scale.
