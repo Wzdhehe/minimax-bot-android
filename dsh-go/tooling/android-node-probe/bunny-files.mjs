@@ -227,6 +227,28 @@ export function createDeliverableStore({ db }) {
     return { ...rowMeta(row), text: row.content };
   }
 
+  function editFile({ id, oldText, newText, version } = {}) {
+    if (typeof id !== 'string' || !id) throw Error('file_missing');
+    if (typeof oldText !== 'string' || !oldText) throw Error('invalid_request');
+    if (typeof newText !== 'string') throw Error('invalid_request');
+    return db.transaction(() => {
+      const row = selectFile.get(id);
+      if (!row) throw Error('file_missing');
+      requireFileVersion(row, version);
+      const content = String(row.content ?? '');
+      const first = content.indexOf(oldText);
+      if (first < 0) throw Error('text_not_found');
+      if (content.indexOf(oldText, first + 1) >= 0) throw Error('text_not_unique');
+      const next = content.slice(0, first) + newText + content.slice(first + oldText.length);
+      if (!next.length || next.length > MAX_CONTENT) throw Error('invalid_content');
+      const now = Date.now();
+      const mime = fileMime(row.name);
+      const size = Buffer.byteLength(next, 'utf8');
+      updateFileContent.run(mime, size, now, row.source, next, id);
+      return rowMeta(selectFile.get(id));
+    })();
+  }
+
   function mkdir({ parent, name } = {}) {
     const dir = cleanFolder(parent ?? '');
     const clean = cleanName(name);
@@ -407,5 +429,5 @@ export function createDeliverableStore({ db }) {
     }
   }
 
-  return { get, filesMeta, list, exportAll, deliver, read, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
+  return { get, filesMeta, list, exportAll, deliver, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
 }

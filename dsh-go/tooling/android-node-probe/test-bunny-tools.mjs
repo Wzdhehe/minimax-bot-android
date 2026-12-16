@@ -6,12 +6,14 @@ import { TOOL_REGISTRY, toolCatalog, toolsForRequest, payload, coordinate } from
 
 const ALL_NAMES = [
   'ask_user', 'background_task', 'deliver_file', 'list_deliverables',
+  'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
   'delete_deliverable', 'delete_folder', 'list_attachments', 'read_attachment',
 ];
 const DELIVERABLE_NAMES = [
-  'deliver_file', 'list_deliverables', 'rename_deliverable', 'move_deliverable',
-  'rename_folder', 'move_folder', 'delete_deliverable', 'delete_folder',
+  'deliver_file', 'list_deliverables', 'search_files', 'read_deliverable', 'edit_deliverable',
+  'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
+  'delete_deliverable', 'delete_folder',
 ];
 const ATTACHMENT_NAMES = ['list_attachments', 'read_attachment'];
 
@@ -44,7 +46,7 @@ assert.ok(!names(toolsForRequest({ role: 'worker' })).includes('ask_user'));
 
 {
   const empty = toolCatalog({});
-  assert.equal(empty.items.length, 12);
+  assert.equal(empty.items.length, 15);
   const byName = Object.fromEntries(empty.items.map(item => [item.name, item]));
   assert.equal(byName.ask_user.availability.assistant.reason, 'assistant-model-required');
   assert.equal(byName.background_task.availability.assistant.reason, 'assistant-model-required');
@@ -59,6 +61,11 @@ assert.ok(!names(toolsForRequest({ role: 'worker' })).includes('ask_user'));
   assert.equal(partial.deliver_file.availability.worker.reason, 'worker-model-required');
   assert.equal(partial.list_attachments.availability.assistant.exposed, false);
   assert.equal(partial.list_attachments.availability.assistant.reason, 'current-attachment-required');
+  assert.equal(partial.search_files.availability.assistant.exposed, true);
+  assert.equal(partial.search_files.risk, 'none');
+  assert.equal(partial.read_deliverable.risk, 'none');
+  assert.equal(partial.edit_deliverable.risk, 'sensitive');
+  assert.equal(partial.edit_deliverable.availability.worker.reason, 'worker-model-required');
   const full = toolCatalog({ assistantSelected: true, workerSelected: true, hasAttachments: true });
   for (const item of full.items) {
     for (const role of item.roles) assert.equal(item.availability[role].exposed, true, `${item.name}:${role}`);

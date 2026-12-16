@@ -58,6 +58,33 @@ export const TOOL_REGISTRY = [
     errors: ['deliverables_unavailable', 'invalid_request'],
   },
   {
+    name: 'search_files',
+    description: 'Search text in the current turn\'s attachments and the deliverables library. Returns matching files with source, id, name, folder and a short snippet. Only these authorized files are searched; other local files, host paths and credentials are never read.',
+    parameters: object({ query: string, limit: { type: 'integer' } }, ['query']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'none',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, query, matches}',
+    errors: ['deliverables_unavailable', 'invalid_field', 'invalid_request'],
+  },
+  {
+    name: 'read_deliverable',
+    description: 'Read an existing text deliverable by id. Files with the same name in different folders have different ids. Use offset and limit to page long content.',
+    parameters: object({ id: string, offset: { type: 'integer' }, limit: { type: 'integer' } }, ['id']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'none',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, id, name, folder, path, mime, size, version, updatedAt, text, offset, nextOffset, truncated}',
+    errors: ['deliverables_unavailable', 'invalid_request', 'file_missing'],
+  },
+  {
+    name: 'edit_deliverable',
+    description: 'Replace one exact text passage in an existing delivered text file by id. Supply the current version from read_deliverable or search_files and an oldText that occurs once. If the file changed or the passage is missing or not unique, nothing is written.',
+    parameters: object({ id: string, version: string, oldText: string, newText: string }, ['id', 'version', 'oldText', 'newText']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, id, name, folder, path, size, version, updatedAt}',
+    errors: ['deliverables_unavailable', 'invalid_request', 'file_missing', 'version_conflict', 'text_not_found', 'text_not_unique', 'invalid_content'],
+  },
+  {
     name: 'rename_deliverable',
     description: 'Rename a delivered file by its id.',
     parameters: object({ id: string, newName: string }, ['id', 'newName']),
@@ -316,9 +343,10 @@ function isTrashPath(value) {
 // into Trash, and "bypassPermissions" never asks.
 export function permissionRequired(mode, name, params, context = {}) {
   const overwrite = name === 'deliver_file' && context?.overwrite === true;
+  const editsExisting = name === 'edit_deliverable';
   if (!SENSITIVE_ACTIONS.has(name) && !overwrite) return null;
   if (mode === 'bypassPermissions') return null;
-  const highRisk = overwrite || DESTRUCTIVE_ACTIONS.has(name) || (name === 'move_deliverable'
+  const highRisk = overwrite || editsExisting || DESTRUCTIVE_ACTIONS.has(name) || (name === 'move_deliverable'
     ? isTrashPath(params?.folder)
     : name === 'move_folder'
       ? isTrashPath(params?.parent) || isTrashPath(params?.folder)
@@ -355,7 +383,7 @@ export function permissionTargetVersion(name, params, files) {
         : null;
       return typeof state?.version === 'string' ? state.version : null;
     }
-    if (['rename_deliverable', 'move_deliverable', 'delete_deliverable'].includes(name)) {
+    if (['rename_deliverable', 'move_deliverable', 'delete_deliverable', 'edit_deliverable'].includes(name)) {
       const row = typeof store.get === 'function' ? store.get(params?.id) : null;
       if (!row) return 'missing';
       if (typeof row.version === 'string' && row.version) return row.version;
@@ -414,12 +442,19 @@ function permissionQuestion(name, params, files, target = null) {
     return `Bunny 请求在${where}创建文件「${nameText}」。是否允许？`;
   }
   let fileName = '';
-  if ((name === 'move_deliverable' || name === 'rename_deliverable' || name === 'delete_deliverable') && typeof params?.id === 'string' && files?.store?.get) {
+  if ((name === 'move_deliverable' || name === 'rename_deliverable' || name === 'delete_deliverable' || name === 'edit_deliverable') && typeof params?.id === 'string' && files?.store?.get) {
     try {
       fileName = permissionText(files.store.get(params.id)?.name, '');
     } catch {}
   }
   const file = fileName || permissionText(params?.id, '文件');
+  if (name === 'edit_deliverable') {
+    let row = null;
+    try { row = typeof params?.id === 'string' && files?.store?.get ? files.store.get(params.id) : null; } catch {}
+    const where = row && typeof row.folder === 'string' && row.folder
+      ? `（位置：「${permissionText(row.folder, '')}」）` : '（根目录）';
+    return `Bunny 请求修改文件「${file}」${where}中的原文。修改后文件内容会变化，是否允许？`;
+  }
   if (name === 'move_deliverable') return `Bunny 请求将文件「${file}」移动到「${folder(params?.folder)}」。是否允许？`;
   if (name === 'rename_deliverable') return `Bunny 请求将文件「${file}」重命名为「${permissionText(params?.newName, '')}」。是否允许？`;
   if (name === 'rename_folder') return `Bunny 请求将文件夹「${permissionText(params?.folder, '')}」重命名为「${permissionText(params?.newName, '')}」。是否允许？`;
@@ -708,8 +743,113 @@ async function executeAttachment(name, params, attachments, zipBudget) {
     return JSON.stringify({ ok: false, error: String(error?.message || 'invalid_attachment') });
   }
 }
+const MAX_SEARCH_RESULTS = 20;
+const MAX_SEARCH_QUERY = 200;
+
+function isSearchableTextName(name, mime) {
+  if (typeof mime === 'string' && mime.toLowerCase().startsWith('text/')) return true;
+  if (typeof mime === 'string' && /^application\/(?:json|xml|x-yaml|yaml|javascript|csv|sql)/i.test(mime)) return true;
+  return typeof name === 'string' && /\.(?:txt|md|markdown|json|csv|tsv|log|js|mjs|ts|jsx|tsx|py|java|kt|go|rs|c|h|cpp|sh|sql|html|htm|css|xml|yaml|yml)$/i.test(name);
+}
+
+function searchSnippet(text, needle) {
+  const at = text.toLowerCase().indexOf(needle);
+  if (at < 0) return null;
+  const start = Math.max(0, at - 48);
+  const end = Math.min(text.length, at + needle.length + 72);
+  return (start > 0 ? '…' : '') + text.slice(start, end).replace(/\s+/g, ' ').trim() + (end < text.length ? '…' : '');
+}
+
+// Searches only this turn's attachment items and the deliverables library.
+// Never walks host paths, other sessions or credential stores.
+async function searchAuthorizedFiles(params, files) {
+  if (typeof params?.query !== 'string') return JSON.stringify({ ok: false, error: 'invalid_field' });
+  const query = params.query.trim();
+  if (!query || query.length > MAX_SEARCH_QUERY) return JSON.stringify({ ok: false, error: 'invalid_field' });
+  const limit = params.limit === undefined ? 10 : params.limit;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_SEARCH_RESULTS) {
+    return JSON.stringify({ ok: false, error: 'invalid_request' });
+  }
+  const attachments = files?.attachments;
+  const store = files?.store;
+  if (!store && !attachments?.items?.length) return JSON.stringify({ ok: false, error: 'deliverables_unavailable' });
+  const needle = query.toLowerCase();
+  const matches = [];
+  const items = Array.isArray(attachments?.items) ? attachments.items.slice(0, 100) : [];
+  for (const item of items) {
+    if (matches.length >= limit) break;
+    if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') continue;
+    let matched = item.name.toLowerCase().includes(needle);
+    let snippet = null;
+    let zipEntries;
+    let size = Number.isSafeInteger(item.size) ? item.size : null;
+    const zip = /\.zip$/i.test(item.name) || item.mime === 'application/zip';
+    try {
+      if (isReference(item)) {
+        if (zip && attachments?.reader) {
+          const page = await attachments.reader.listZip(item.id, { limit: 100 });
+          const hits = (page?.entries ?? [])
+            .filter(entry => typeof entry?.name === 'string' && entry.name.toLowerCase().includes(needle))
+            .slice(0, 5);
+          if (hits.length) { matched = true; zipEntries = hits.map(entry => entry.name); }
+        } else if (!zip && attachments?.reader && isSearchableTextName(item.name, item.mime)) {
+          const referenceText = await attachments.reader.readText(item.id, { offset: 0, limit: 32000 });
+          if (!referenceText.binary && typeof referenceText.text === 'string') {
+            snippet = searchSnippet(referenceText.text, needle);
+            if (snippet) matched = true;
+          }
+        }
+      } else if (attachments?.store) {
+        const row = attachments.store.read(item.id);
+        if (Number.isSafeInteger(row.size)) size = row.size;
+        if (zip) {
+          const hits = listZipEntries(row.data)
+            .filter(entry => typeof entry?.name === 'string' && entry.name.toLowerCase().includes(needle))
+            .slice(0, 5);
+          if (hits.length) { matched = true; zipEntries = hits.map(entry => entry.name); }
+        } else if (isSearchableTextName(item.name, item.mime)) {
+          let text;
+          try { text = new TextDecoder('utf8', { fatal: true }).decode(row.data); } catch {}
+          if (text !== undefined) {
+            snippet = searchSnippet(text, needle);
+            if (snippet) matched = true;
+          }
+        }
+      }
+    } catch {
+      // Unavailable or revoked attachments drop out instead of widening access.
+    }
+    if (!matched) continue;
+    matches.push({ source: 'attachment', id: item.id, name: item.name,
+      mime: typeof item.mime === 'string' ? item.mime : null, size,
+      ...(isReference(item) ? { reference: true } : {}),
+      ...(snippet ? { snippet } : {}), ...(zipEntries ? { entries: zipEntries } : {}) });
+  }
+  if (store && matches.length < limit) {
+    let listed;
+    try { listed = store.list({ query }); } catch (error) {
+      return JSON.stringify({ ok: false, error: String(error?.message || 'deliverables_unavailable') });
+    }
+    for (const file of listed.files ?? []) {
+      if (matches.length >= limit) break;
+      try {
+        const row = store.read(file.id);
+        const snippet = searchSnippet(String(row.text ?? ''), needle);
+        if (!file.name.toLowerCase().includes(needle) && snippet === null) continue;
+        matches.push({ source: 'deliverable', id: file.id, name: file.name, folder: file.folder,
+          path: file.path, mime: file.mime, size: file.size, version: file.version,
+          ...(snippet ? { snippet } : {}) });
+      } catch {
+        // A file removed between list and read is skipped.
+      }
+    }
+  }
+  return JSON.stringify({ ok: true, query, matches });
+}
+
 async function executeDeliverable(name, params, files, createdIds, options = {}) {
   if (name === 'list_attachments' || name === 'read_attachment') return await executeAttachment(name, params, files?.attachments, options.zipBudget);
+  if (name === 'search_files') return await searchAuthorizedFiles(params, files);
   if (name === 'list_deliverables') {
     if (!files?.store) return JSON.stringify({ ok: false, error: 'deliverables_unavailable' });
     try {
@@ -721,6 +861,36 @@ async function executeDeliverable(name, params, files, createdIds, options = {})
   if (!files?.store) return JSON.stringify({ ok: false, error: 'deliverables_unavailable' });
   try {
     const version = typeof options.targetVersion === 'string' ? options.targetVersion : undefined;
+    if (name === 'read_deliverable') {
+      if (typeof params.id !== 'string' || !params.id) return JSON.stringify({ ok: false, error: 'invalid_request' });
+      const offset = params.offset === undefined ? 0 : params.offset;
+      const limit = params.limit === undefined ? 32000 : params.limit;
+      if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 32000) {
+        return JSON.stringify({ ok: false, error: 'invalid_request' });
+      }
+      const row = files.store.read(params.id);
+      const text = typeof row.text === 'string' ? row.text : '';
+      const piece = text.slice(offset, offset + limit);
+      const nextOffset = offset + piece.length < text.length ? offset + piece.length : null;
+      return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder, path: row.path,
+        mime: row.mime, size: row.size, version: row.version, updatedAt: row.updatedAt,
+        offset, text: piece, truncated: nextOffset !== null, nextOffset });
+    }
+    if (name === 'edit_deliverable') {
+      if (typeof params.id !== 'string' || !params.id || typeof params.version !== 'string' || !params.version ||
+          typeof params.oldText !== 'string' || !params.oldText || typeof params.newText !== 'string') {
+        return JSON.stringify({ ok: false, error: 'invalid_request' });
+      }
+      const row = files.store.get(params.id);
+      if (!row) return JSON.stringify({ ok: false, error: 'file_missing' });
+      if (row.version !== params.version || (version !== undefined && version !== row.version)) {
+        return JSON.stringify({ ok: false, error: 'version_conflict', id: row.id, version: row.version });
+      }
+      const updated = files.store.editFile({ id: row.id, oldText: params.oldText, newText: params.newText,
+        version: version ?? params.version });
+      return JSON.stringify({ ok: true, id: updated.id, name: updated.name, folder: updated.folder,
+        path: updated.path, size: updated.size, version: updated.version, updatedAt: updated.updatedAt });
+    }
     if (name === 'deliver_file') {
       const args = { name: params.name, content: params.content, folder: params.folder ?? '', source: 'agent' };
       if (typeof files.store.targetState === 'function') {
@@ -770,7 +940,7 @@ export function isGreetingOnly(text) {
 function currentTargetVersion(store, name, params) {
   if (!store) return undefined;
   try {
-    if (['rename_deliverable', 'move_deliverable', 'delete_deliverable'].includes(name)) {
+    if (['rename_deliverable', 'move_deliverable', 'delete_deliverable', 'edit_deliverable'].includes(name)) {
       const row = typeof store.get === 'function' ? store.get(params?.id) : null;
       return typeof row?.version === 'string' && row.version ? row.version : undefined;
     }
