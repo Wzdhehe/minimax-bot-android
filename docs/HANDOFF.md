@@ -13,6 +13,16 @@ P1、P2 后按[本地文件任务卡](handoff/T-Bunny-LocalFiles.md)做 P3d → 
 
 [开发计划书](BUNNY-ROADMAP.md) 新增 H1–H3。H1 本地搜索与消息定位可随 U1 时间戳推进。H2 筛选与 H3 逐条清理依赖 D1–D3 的真实上下文来源，禁止自动删除。尚未实现，不改变当前工具与审批开工顺序。
 
+## U1 消息时间戳与长会话分页（8fc2efa）
+
+源码提交：`8fc2efa3639f3638fa2c24f3a8c9e5a287fc46af`（`feat/t-plugins`，仅暂存本阶段 10 个文件；并行未提交改动继续保留在工作树：`bunny_home.dart` 的 `sigma: 28`、`bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart` 及未跟踪调研文件；暂存区 `bunny_home.dart` 使用基线 `sigma: 16`，提交后工作树仅剩 sigma 行差异）。
+
+- 时间来源（`dsh-go/runtime/minimax-bot-host/bunny-store-session.mjs`、`dsh-go/tooling/android-node-probe/bunny-probe-parts.mjs`）：`history()` 输出只含 `{id, role, text, createdAtMs?}`，不泄露 raw/思考/工具等；`attachMessageTimes(rawDb, sessionId, page)` 以参数化 SQL 从 `local_runtime_message_rows.created_at_ms` 按当前 session 与 msg_id 附加持久时间（最多 200 ids，无 DB/异常/无行原样返回且不修改源对象）；`historyTime` 依次读取顶层 `createdAtMs`、`raw.createdAtMs`、`raw.timestamp`、`raw.created_at`，仅接受安全正整数（`>0` 且 `<=8640000000000000`），其余留空。`bunny-preview.mjs`、`bunny-chat-probe.mjs`、`test-bunny-store.mjs` 的 `probeIngress` 传入 `main.rawDb`。
+- 时间线展示（`dsh-go/app/lib/bunny/bunny_timeline.dart`、`bunny_home.dart`）：`bunnyTimelineMarks()` 仅在首条可靠时间、本地跨日、相邻可靠消息时间差（绝对值）≥5 分钟时标出居中时间；无可靠时间行不显示且不推进比较基准；分隔文本使用 `MaterialLocalizations.formatShortDate/formatTimeOfDay` 与 `MediaQuery.alwaysUse24HourFormatOf`（首条/跨日含日期与时间，同日仅时间）。点选气泡时操作行末尾显示完整本地时间（`bunny.fulltime.<id>`），无可靠时间不显示；`_actions` 改为 `Row(mainAxisSize:min)` 保持复制/回复顺序与原有 36 高度布局。
+- 分页与恢复（`bunny_timeline.dart`、`bunny_home.dart`）：`mergeBunnyLatest()` 保留已加载更旧前缀、以最新页覆盖重叠 id、丢弃 `local-`/`_pending`/`_error` 临时行，仅当前缀仍存在时保留旧 cursor 否则采用最新页 cursor；`mergeBunnyOlder()` 前插并跨页去重；`_load`/`_loadOlder` 改用合并结果。`_BunnyHomeState` 监听生命周期，`paused`/`hidden` 标记，`resumed` 且 `data != null && !busy && !sending` 时执行 `_load(reconnect: false)`。
+- 本机已验证：`node --check` 相关 JS 全部通过；`test-bunny-model-media/model-budget/local-files(23 passed)/attachments/tools/permission/preview-ask/permission-decisions/overwrite/timeline` 全部 PASS；`node --test bunny-store-session.test.mjs` 24 pass/0 fail；`flutter analyze --no-pub lib/bunny test/bots/bunny_timeline_test.dart` → `No issues found!`；定向 10 个 Flutter 测试文件（`bunny_model_media`、`bunny_local_files`、`bunny_attachments`、`bunny_model_budget`、`bunny_delivery`、`bunny_files`、`bunny_ask_card`、`bunny_home`、`bunny_home_state`、`bunny_timeline`）**90 项全部通过**（新增 `bunny_timeline_test.dart` 9 项：时间取值校验、分隔规则、1,000 条混合消息跨日/翻页/刷新去重、12/24 小时偏好、切后台恢复与边界去重、滚动位置与已读保持）。
+- 未验证：`test-bunny-store.mjs` 为依赖 Linux bundle wrapper 的集成脚本，本机未运行；依赖 Linux `.so` 的 `test-bunny-preview.py` 未运行；全量 `flutter test test/bots` 既有 17 项基线失败（16 golden + `bot_usage_test.dart` 缺 `MbotProviderPort.readKey`）未处理；本阶段无 Kotlin/原生改动，未构建 APK、未做 Android 设备验证。
+
 ## Bunny 正方形 App 图标
 
 [主图标](assets/bunny/bunny-app.png)改为 1024 × 1024 直角满底，圆形仅作头像。Android 自适应图标保留安全区与主题单色层，最终外轮廓由桌面决定。此次正方形图标调整未重新构建或运行 App。
