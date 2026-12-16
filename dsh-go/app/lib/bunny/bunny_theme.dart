@@ -133,3 +133,157 @@ class BunnySlideRoute<T> extends PageRouteBuilder<T> {
         },
       );
 }
+
+/// Frosted glass material for Bunny's floating chrome (top bar, composer,
+/// modal sheets and dialogs). Only a few small, static regions blur at once:
+/// the blur is bounded to the clipped shape so it stays cheap on mobile GPUs,
+/// and high-contrast mode skips the filter for an opaque fallback.
+class BunnyGlassBackdrop extends StatelessWidget {
+  const BunnyGlassBackdrop({super.key, required this.child, this.borderRadius, this.sigma = 18});
+
+  final Widget child;
+  final BorderRadius? borderRadius;
+  final double sigma;
+
+  @override
+  Widget build(BuildContext context) {
+    final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+    Widget result = child;
+    if (!highContrast) {
+      result = BackdropFilter(
+        filterConfig: ImageFilterConfig.blur(sigmaX: sigma, sigmaY: sigma, bounded: true),
+        child: result,
+      );
+    }
+    return borderRadius == null ? ClipRect(child: result) : ClipRRect(borderRadius: borderRadius!, child: result);
+  }
+}
+
+/// Translucent fill drawn over [BunnyGlassBackdrop]; falls back to an opaque
+/// surface when the blur is off (high contrast).
+Color bunnyGlassFill(BuildContext context, {double light = .72, double dark = .66}) {
+  final theme = Theme.of(context);
+  if (MediaQuery.maybeHighContrastOf(context) ?? false) return theme.colorScheme.surfaceContainerLow;
+  return theme.colorScheme.surfaceContainerLow.withValues(alpha: theme.brightness == Brightness.dark ? dark : light);
+}
+
+Color bunnyGlassHairline(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.colorScheme.outlineVariant.withValues(alpha: theme.brightness == Brightness.dark ? .75 : .85);
+}
+
+/// A modal bottom sheet with frosted glass background and a drawn drag handle
+/// (the stock handle sits outside a transparent sheet, so it is rendered here).
+Future<T?> showBunnySheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool useSafeArea = false,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    showDragHandle: false,
+    isScrollControlled: isScrollControlled,
+    useSafeArea: useSafeArea,
+    builder: (sheetContext) => _BunnyGlassSheet(
+      key: const Key('bunny.sheet.glass'),
+      child: Builder(builder: builder),
+    ),
+  );
+}
+
+class _BunnyGlassSheet extends StatelessWidget {
+  const _BunnyGlassSheet({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.vertical(top: Radius.circular(28));
+    final colors = Theme.of(context).colorScheme;
+    return BunnyGlassBackdrop(
+      borderRadius: radius,
+      sigma: 20,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: bunnyGlassFill(context, light: .84, dark: .78),
+          borderRadius: radius,
+          border: Border(top: BorderSide(color: bunnyGlassHairline(context), width: .5)),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 6),
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outline.withValues(alpha: .7),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Flexible(child: child),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A dialog with the same frosted glass surface as sheets.
+Future<T?> showBunnyDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) {
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    builder: (dialogContext) => _BunnyGlassDialog(
+      key: const Key('bunny.dialog.glass'),
+      child: Builder(builder: builder),
+    ),
+  );
+}
+
+class _BunnyGlassDialog extends StatelessWidget {
+  const _BunnyGlassDialog({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(24));
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: BunnyGlassBackdrop(
+          borderRadius: radius,
+          sigma: 20,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: bunnyGlassFill(context, light: .86, dark: .82),
+              borderRadius: radius,
+              border: Border.all(color: bunnyGlassHairline(context), width: .5),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Padding(padding: const EdgeInsets.fromLTRB(22, 20, 22, 14), child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

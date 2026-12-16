@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_markdown.dart';
 import 'package:dsh_app/bunny/bunny_theme.dart';
 import 'package:dsh_app/ui/chat/render/markdown_math.dart';
@@ -29,6 +30,65 @@ void main() {
     expect(find.textContaining('标题'), findsOneWidget);
     expect(find.byType(MathFormula), findsWidgets);
     expect(find.textContaining('A'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Bunny top bar, composer and sheets use bounded frosted glass blur', (tester) async {
+    final client = FakeBunnyClient();
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.top.glass')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.composer.glass')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('bunny.top.glass')), matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byKey(const Key('bunny.composer.glass')), matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+    // Only the floating top bar and the composer blur at rest.
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('bunny.models')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('bunny.sheet.glass')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('bunny.sheet.glass')), matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.byKey(const Key('bunny.sheet.glass')))).pop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Bunny dialogs use the frosted glass surface', (tester) async {
+    await tester.pumpWidget(
+      bunnyApp(
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showBunnyDialog<void>(
+                  context: context,
+                  builder: (_) => const Text('glass dialog'),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.dialog.glass')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('bunny.dialog.glass')), matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+    expect(find.text('glass dialog'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

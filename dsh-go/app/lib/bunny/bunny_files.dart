@@ -400,7 +400,7 @@ Future<bool> showBunnyRenameFileDialog(
   BunnyFileEntry file,
 ) async {
   final zh = _zh(context);
-  final name = await showDialog<String>(
+  final name = await showBunnyDialog<String>(
     context: context,
     builder: (context) => _BunnyPromptDialog(
       title: zh ? '重命名' : 'Rename',
@@ -456,9 +456,8 @@ Future<String?> pickBunnyFolder(
     if (exclude == null || exclude.isEmpty) return true;
     return f.path != exclude && !f.path.startsWith('$exclude/');
   }).toList();
-  final choice = await showModalBottomSheet<String>(
+  final choice = await showBunnySheet<String>(
     context: context,
-    showDragHandle: true,
     isScrollControlled: true,
     builder: (context) => SafeArea(
       child: ConstrainedBox(
@@ -546,7 +545,7 @@ Future<String?> promptBunnyName(
   required String title,
   required String hint,
   String initial = '',
-}) => showDialog<String>(
+}) => showBunnyDialog<String>(
   context: context,
   builder: (context) => _BunnyPromptDialog(
     title: title,
@@ -588,21 +587,34 @@ class _BunnyPromptDialogState extends State<_BunnyPromptDialog> {
   @override
   Widget build(BuildContext context) {
     final zh = _zh(context);
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
-        key: widget.fieldKey,
-        controller: _controller,
-        autofocus: true,
-        maxLength: widget.maxLength,
-        decoration: InputDecoration(hintText: widget.hint),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(zh ? '取消' : 'Cancel')),
-        FilledButton(
-          key: widget.confirmKey,
-          onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          child: Text(zh ? '确定' : 'OK'),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.title,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          key: widget.fieldKey,
+          controller: _controller,
+          autofocus: true,
+          maxLength: widget.maxLength,
+          decoration: InputDecoration(hintText: widget.hint),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(zh ? '取消' : 'Cancel')),
+            const SizedBox(width: 8),
+            FilledButton(
+              key: widget.confirmKey,
+              onPressed: () => Navigator.pop(context, _controller.text.trim()),
+              child: Text(zh ? '确定' : 'OK'),
+            ),
+          ],
         ),
       ],
     );
