@@ -25,6 +25,7 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileException
 import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileRegistry
 import java.io.Closeable
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
 import java.util.concurrent.Executors
@@ -102,6 +103,7 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "pick" -> pick(call, result)
+            "registerMedia" -> registerMedia(call, result)
             "authorize" -> {
                 val raw = call.argument<List<*>>("fileIds")
                 if (raw == null || raw.any { it !is String }) {
@@ -210,7 +212,7 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
                     }
                     try {
                         val id = BunnyLocalFileRegistry.add(value.afd, value.pfd, value.startOffset,
-                            value.seekable, value.stream, value.size)
+                            value.seekable, value.stream, value.size, value.name, value.mime, "file")
                         waiting?.success(mapOf(
                             "fileId" to id,
                             "name" to value.name,
@@ -236,6 +238,141 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
             result.error("local_file_unavailable", "File is not available", null)
         }
         return true
+    }
+
+    private data class MediaFile(
+        val pfd: ParcelFileDescriptor,
+        val size: Long,
+        val name: String,
+        val mime: String,
+    )
+
+    /**
+     * Registers an image file already materialized by the app's own picker in
+     * an app cache directory. No path or bytes leave Main; callers receive only
+     * an opaque id and bounded metadata. The model broker later re-checks the
+     * turn grant, registered type and byte limit when reading it.
+     */
+    private fun registerMedia(call: MethodCall, result: MethodChannel.Result) {
+        if (!MainActivity.inForeground) {
+            result.error("unavailable", "Media registration needs the app in foreground", null); return
+        }
+        val path = call.argument<String>("path")
+        val rawName = call.argument<String>("name")
+        val mime = call.argument<String>("mime")
+        if (path.isNullOrEmpty() || path.length > 1024 || path.contains('\u0000') ||
+            rawName == null || mime == null) {
+            result.error("invalid_args", "Invalid media registration", null); return
+        }
+        try {
+            worker.execute {
+                var owned: ParcelFileDescriptor? = null
+                var failure = "local_file_unavailable"
+                var response: Map<String, Any?>? = null
+                try {
+                    val media = openMedia(path, rawName, mime)
+                    owned = media.pfd
+                    val id = BunnyLocalFileRegistry.add(null, media.pfd, 0L, true, null, media.size,
+                        media.name, media.mime, "image")
+                    response = mapOf(
+                        "fileId" to id,
+                        "name" to media.name,
+                        "mime" to media.mime,
+                        "size" to media.size,
+                        "seekable" to true,
+                    )
+                    owned = null
+                } catch (error: BunnyLocalFileException) {
+                    failure = error.code
+                } catch (_: Throwable) {
+                    failure = "local_file_unavailable"
+                }
+                val leftover = owned
+                main.post {
+                    val value = response
+                    if (value != null) {
+                        result.success(value)
+                    } else {
+                        try { leftover?.close() } catch (_: Exception) { }
+                        val code = when (failure) {
+                            "file_too_large", "invalid_image", "invalid_file",
+                            "local_file_revoked", "insufficient_space", "local_file_unavailable" -> failure
+                            else -> "local_file_unavailable"
+                        }
+                        result.error(code, "Media is not available", null)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            result.error("local_file_unavailable", "Media is not available", null)
+        }
+    }
+
+    private fun openMedia(path: String, rawName: String, mimeArg: String): MediaFile {
+        val file = try { File(path).canonicalFile } catch (_: Exception) {
+            throw BunnyLocalFileException("invalid_image")
+        }
+        val roots = listOfNotNull(context.cacheDir, context.externalCacheDir).mapNotNull {
+            try { it.canonicalFile } catch (_: Exception) { null }
+        }
+        if (roots.none { root -> file.path == root.path || file.path.startsWith(root.path + File.separator) } ||
+            !file.isFile || !file.canRead()) {
+            throw BunnyLocalFileException("invalid_image")
+        }
+        val safeName = rawName.substringAfterLast('/').substringAfterLast('\\')
+            .filter { it >= ' ' && it != '\u007f' && it != '"' }.take(255).ifEmpty { "image.jpg" }
+        val ext = safeName.substringAfterLast('.', "").lowercase()
+        val mime = when (ext) {
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "gif" -> "image/gif"
+            "webp" -> "image/webp"
+            else -> throw BunnyLocalFileException("invalid_image")
+        }
+        if (mimeArg != mime) throw BunnyLocalFileException("invalid_image")
+        val size = try { file.length() } catch (_: Exception) {
+            throw BunnyLocalFileException("local_file_unavailable")
+        }
+        if (size <= 0) throw BunnyLocalFileException("invalid_image")
+        if (size > MAX_MEDIA_IMAGE_BYTES) throw BunnyLocalFileException("file_too_large")
+        val pfd = try {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        } catch (_: Exception) {
+            throw BunnyLocalFileException("local_file_unavailable")
+        }
+        try {
+            val fd = pfd.fileDescriptor
+            val actual = try { Os.fstat(fd).st_size } catch (_: Exception) {
+                throw BunnyLocalFileException("local_file_unavailable")
+            }
+            if (actual != size || actual <= 0) throw BunnyLocalFileException("local_file_unavailable")
+            if (actual > MAX_MEDIA_IMAGE_BYTES) throw BunnyLocalFileException("file_too_large")
+            val header = ByteArray(12)
+            val count = try {
+                Os.pread(fd, header, 0, minOf(header.size, actual.toInt()), 0L)
+            } catch (_: Exception) {
+                throw BunnyLocalFileException("local_file_unavailable")
+            }
+            if (!imageMagic(mime, header, count)) throw BunnyLocalFileException("invalid_image")
+            return MediaFile(pfd, actual, safeName, mime)
+        } catch (error: Exception) {
+            try { pfd.close() } catch (_: Exception) { }
+            throw if (error is BunnyLocalFileException) error else BunnyLocalFileException("local_file_unavailable")
+        }
+    }
+
+    private fun imageMagic(mime: String, header: ByteArray, count: Int): Boolean {
+        fun at(index: Int) = header[index].toInt() and 0xff
+        fun ascii(offset: Int, text: String) = count >= offset + text.length &&
+            text.indices.all { index -> at(offset + index) == text[index].code }
+        return when (mime) {
+            "image/jpeg" -> count >= 3 && at(0) == 0xff && at(1) == 0xd8 && at(2) == 0xff
+            "image/png" -> count >= 8 && at(0) == 0x89 && at(1) == 0x50 && at(2) == 0x4e && at(3) == 0x47 &&
+                at(4) == 0x0d && at(5) == 0x0a && at(6) == 0x1a && at(7) == 0x0a
+            "image/gif" -> ascii(0, "GIF87a") || ascii(0, "GIF89a")
+            "image/webp" -> count >= 12 && ascii(0, "RIFF") && ascii(8, "WEBP")
+            else -> false
+        }
     }
 
     private fun probe(uri: Uri, signal: CancellationSignal): Prepared {
@@ -329,6 +466,7 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
     companion object {
         private const val CHANNEL = "minimax/bunny-local-files"
         private const val REQUEST = 0x6D4C
+        private const val MAX_MEDIA_IMAGE_BYTES = 10 * 1024 * 1024
         private val MIME = Regex("^[A-Za-z0-9][A-Za-z0-9!#^_.+-]{0,63}/[A-Za-z0-9][A-Za-z0-9!#^_.+-]{0,63}$")
     }
 }

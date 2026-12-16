@@ -8,7 +8,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'bunny_local_common.dart';
+
 const bunnyImageMaxBytes = 10 * 1024 * 1024;
+// Small images stay inline (bytes + thumbnail); larger ones become bounded
+// native references read only inside Main for the authorized turn.
+const bunnyImageInlineMaxBytes = 256 * 1024;
+const _localFilesChannel = MethodChannel('minimax/bunny-local-files');
 const bunnyVideoMaxBytes = 512 * 1024 * 1024;
 const bunnyDocMaxBytes = 10 * 1024 * 1024;
 // The guest accepts at most 699052 base64 chars for inline text documents.
@@ -157,6 +163,7 @@ class BunnyAttachment {
         throw const BunnyAttachmentException('invalid_file');
       }
       final payload = <String, dynamic>{'name': name, 'mime': mime, 'local': true, 'fileId': localId};
+      if (kind == BunnyAttachmentKind.image) payload['media'] = 'image';
       if (sizeKnown) payload['size'] = size;
       return payload;
     }
@@ -326,6 +333,77 @@ abstract class BunnyPicker {
   Future<BunnyAttachment?> pickFile();
 }
 
+/// Registers an app-cache image as an opaque native media reference. Only
+/// the id and bounded metadata return; no path, URI or bytes leave Main.
+Future<BunnyAttachment> registerBunnyImageReference({
+  required String path,
+  required String name,
+  required String mime,
+  required int size,
+}) async {
+  if (path.isEmpty || path.length > 1024 || path.contains('\u0000')) {
+    throw const BunnyAttachmentException('invalid_image');
+  }
+  checkBunnyAttachment(name, size, BunnyAttachmentKind.image);
+  if (mime != bunnyMimeFor(name)) {
+    throw const BunnyAttachmentException('invalid_image');
+  }
+  try {
+    final result = await _localFilesChannel.invokeMapMethod<String, dynamic>('registerMedia', {
+      'path': path,
+      'name': name,
+      'mime': mime,
+    });
+    if (result == null) throw const BunnyAttachmentException('local_file_unavailable');
+    final fileId = result['fileId'];
+    final rName = result['name'];
+    final rMime = result['mime'];
+    final rSize = result['size'];
+    final seekable = result['seekable'];
+    if (fileId is! String || !isBunnyLocalFileId(fileId) ||
+        rName != name || rMime != mime ||
+        rSize is! int || rSize != size || seekable != true) {
+      throw const BunnyAttachmentException('local_file_unavailable');
+    }
+    return BunnyAttachment(
+      name: name,
+      mime: mime,
+      kind: BunnyAttachmentKind.image,
+      size: size,
+      localFileId: fileId,
+      seekable: true,
+    );
+  } on PlatformException catch (error) {
+    throw BunnyAttachmentException(bunnyLocalFileError(error.code));
+  } on MissingPluginException {
+    throw const BunnyAttachmentException('local_file_unavailable');
+  }
+}
+
+/// Chooses the inline or native-reference path for a picked image.
+Future<BunnyAttachment> makePickedBunnyImage({
+  required String path,
+  required String name,
+  required int size,
+  required Future<Uint8List> Function() readBytes,
+}) async {
+  checkBunnyAttachment(name, size, BunnyAttachmentKind.image);
+  final mime = bunnyMimeFor(name);
+  if (size > bunnyImageInlineMaxBytes) {
+    return registerBunnyImageReference(path: path, name: name, mime: mime, size: size);
+  }
+  final bytes = await readBytes();
+  checkBunnyAttachment(name, bytes.length, BunnyAttachmentKind.image);
+  return BunnyAttachment(
+    name: name,
+    mime: mime,
+    kind: BunnyAttachmentKind.image,
+    size: bytes.length,
+    bytes: bytes,
+    thumb: await bunnyMakeThumbnail(bytes),
+  );
+}
+
 class DeviceBunnyPicker implements BunnyPicker {
   const DeviceBunnyPicker();
 
@@ -339,16 +417,15 @@ class DeviceBunnyPicker implements BunnyPicker {
       requestFullMetadata: false,
     );
     if (x == null) return null;
-    final bytes = await x.readAsBytes();
     final name = x.name.isEmpty ? 'image.jpg' : x.name;
-    checkBunnyAttachment(name, bytes.length, BunnyAttachmentKind.image);
-    return BunnyAttachment(
+    final size = await x.length();
+    // Validate the extension and the 10 MiB ceiling before reading any bytes.
+    checkBunnyAttachment(name, size, BunnyAttachmentKind.image);
+    return makePickedBunnyImage(
+      path: x.path,
       name: name,
-      mime: bunnyMimeFor(name),
-      kind: BunnyAttachmentKind.image,
-      size: bytes.length,
-      bytes: bytes,
-      thumb: await bunnyMakeThumbnail(bytes),
+      size: size,
+      readBytes: x.readAsBytes,
     );
   }
 

@@ -54,6 +54,7 @@ internal fun NativeProvider.preparePayload(modelId: String, payload: JSONObject)
         // A request body cannot choose where or how its Key is injected.
         val configured = prepare(modelId, JSONArray())
         val body = JSONObject(payload.toString())
+        materializeBunnyMediaRefs(body, apiFormat)
         if (apiFormat != "google-generative-ai") body.put("model", modelId).put("stream", true)
         return NativeModelRequest(configured.url, configured.headers, body.toString())
     } catch (error: ModelBrokerFailure) {

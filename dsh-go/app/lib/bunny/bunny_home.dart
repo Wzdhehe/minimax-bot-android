@@ -1057,6 +1057,10 @@ class _BunnyHomeState extends State<BunnyHome> {
         final assetId = await client.uploadAttachment(picked);
         picked = picked.withAssetId(assetId);
       }
+      final replaced = attachment;
+      if (replaced?.localFileId != null) {
+        await localFiles?.release(replaced!.localFileId!);
+      }
       if (!mounted) return;
       setState(() {
         attachment = picked;

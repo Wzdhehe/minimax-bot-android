@@ -182,7 +182,7 @@ export const MODEL_REQUEST_MAX_BYTES = 1024 * 1024;
 const MAX_SEGMENT_TEXT = 262144;
 const MAX_ACTION_ARGS = 64000;
 const MAX_TOOL_STEPS = 6;
-const MAX_IMAGES = 10 * 1024 * 1024;
+export const MODEL_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEOS = 50 * 1024 * 1024;
 const MAX_DOC = 10 * 1024 * 1024;
 const FILE_EXT = new Map(Object.entries({
@@ -233,7 +233,17 @@ export function fileOf(file, model) {
       // cross this boundary. Content is read on demand through the local reader.
       if (typeof file.fileId !== 'string' || !/^lf_[A-Za-z0-9_-]{8,120}$/.test(file.fileId)) throw Error('invalid_file');
       if (file.assetId !== undefined || file.path !== undefined) throw Error('invalid_file');
+      let media;
+      if (file.media !== undefined) {
+        if (file.media !== 'image') throw Error('invalid_file');
+        const ext = name.split('.').pop().toLowerCase();
+        const expected = FILE_EXT.get(ext);
+        if (!expected || !expected.startsWith('image/') || file.mime !== expected) throw Error('invalid_file');
+        if (model.inputs && !model.inputs.includes('image')) throw Error('unsupported_file');
+        media = 'image';
+      }
       return { name, local: true, mime: file.mime, kind: 'reference',
+        ...(media ? { media } : {}),
         ...(file.size !== undefined ? { size: file.size } : {}), localFileId: file.fileId };
     }
     const assetId = typeof file.assetId === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(file.assetId) ? file.assetId : undefined;
@@ -264,7 +274,7 @@ export function fileOf(file, model) {
   }
   const data = file.base64;
   if (typeof data !== 'string' || !data.length) throw Error('invalid_file');
-  const limit = kind === 'image' ? MAX_IMAGES : kind === 'video' ? MAX_VIDEOS : MAX_DOC;
+  const limit = kind === 'image' ? MODEL_IMAGE_MAX_BYTES : kind === 'video' ? MAX_VIDEOS : MAX_DOC;
   // Decode bounds before Buffer.from so oversized payloads cannot allocate.
   if (data.length > Math.ceil(limit / 3) * 4 + 4) throw Error('file_too_large');
   const bytes = Buffer.from(data, 'base64');
@@ -281,6 +291,10 @@ function card(args) {
       options: options.map(o => ({ label: clean(o.label, 200), description: o.description ? clean(o.description, 300) : '' })) };
   });
   return { steps, createdAt: Date.now(), status: 'pending' };
+}
+
+function mediaRef(file) {
+  return { mbot_media_ref: { id: file.localFileId, mime: file.mime, name: file.name } };
 }
 
 function mediaAnthropic(file) {
@@ -461,7 +475,7 @@ export function payload(model, input, tools, file, agent = 'assistant') {
     working[lastUserIndex].content += '\nFile: ' + JSON.stringify({ name: fileInfo.name, text: fileInfo.text });
     fileInfo = null;
   }
-  if (fileInfo?.localFileId && lastUserIndex >= 0) {
+  if (fileInfo?.localFileId && fileInfo.media !== 'image' && lastUserIndex >= 0) {
     const esc = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     working[lastUserIndex].content += '\n<attachment name="' + esc(fileInfo.name) +
       '" mime="' + esc(fileInfo.mime) + '"' +
@@ -470,7 +484,7 @@ export function payload(model, input, tools, file, agent = 'assistant') {
       'Local file reference. Use list_attachments and read_attachment with this id to read content on demand.\n</attachment>';
     fileInfo = null;
   }
-  if (fileInfo?.local && lastUserIndex >= 0) {
+  if (fileInfo?.local && !fileInfo.localFileId && lastUserIndex >= 0) {
     // Official demotion reference: the raw file is not inlined; its path is shared.
     const esc = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     const localPath = fileInfo.path || `/attachments/${fileInfo.assetId || 'local'}/${fileInfo.name}`;
@@ -493,7 +507,8 @@ export function payload(model, input, tools, file, agent = 'assistant') {
       }
       if (m.role === 'system') return { role: 'user', content: m.content };
       if (m.role === 'user' && fileInfo && idx === lastUserIndex) {
-        return { role: 'user', content: [{ type: 'text', text: m.content }, mediaAnthropic(fileInfo)] };
+        return { role: 'user', content: [{ type: 'text', text: m.content },
+          fileInfo.localFileId ? mediaRef(fileInfo) : mediaAnthropic(fileInfo)] };
       }
       return { role: m.role, content: m.content };
     });
@@ -514,7 +529,8 @@ export function payload(model, input, tools, file, agent = 'assistant') {
         contents.push({ role: 'model', parts });
       } else if (m.role !== 'system') {
         const parts = [{ text: m.content }];
-        if (fileInfo && idx === lastUserIndex) parts.push({ inlineData: { mimeType: fileInfo.mime, data: fileInfo.data } });
+        if (fileInfo && idx === lastUserIndex) parts.push(fileInfo.localFileId ? mediaRef(fileInfo)
+          : { inlineData: { mimeType: fileInfo.mime, data: fileInfo.data } });
         contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts });
       }
     }
@@ -533,10 +549,14 @@ export function payload(model, input, tools, file, agent = 'assistant') {
         continue;
       }
       if (m.role === 'user' && fileInfo && idx === lastUserIndex) {
-        const url = 'data:' + fileInfo.mime + ';base64,' + fileInfo.data;
-        const media = fileInfo.kind === 'pdf' ? { type: 'input_file', filename: fileInfo.name, file_data: url }
-          : fileInfo.kind === 'video' ? { type: 'input_video', video_url: url } : { type: 'input_image', image_url: url };
-        items.push({ role: 'user', content: [{ type: 'input_text', text: m.content }, media] });
+        const content = [{ type: 'input_text', text: m.content }];
+        if (fileInfo.localFileId) content.push(mediaRef(fileInfo));
+        else {
+          const url = 'data:' + fileInfo.mime + ';base64,' + fileInfo.data;
+          content.push(fileInfo.kind === 'pdf' ? { type: 'input_file', filename: fileInfo.name, file_data: url }
+            : fileInfo.kind === 'video' ? { type: 'input_video', video_url: url } : { type: 'input_image', image_url: url });
+        }
+        items.push({ role: 'user', content });
         continue;
       }
       items.push({ role: m.role, content: m.content });
@@ -551,6 +571,7 @@ export function payload(model, input, tools, file, agent = 'assistant') {
         tool_calls: [{ id: m.toolCall.id, type: 'function', function: { name: m.toolCall.name, arguments: JSON.stringify(m.toolCall.args ?? {}) } }] };
     }
     if (m.role === 'user' && fileInfo && idx === lastUserIndex) {
+      if (fileInfo.localFileId) return { role: 'user', content: [{ type: 'text', text: m.content }, mediaRef(fileInfo)] };
       const url = 'data:' + fileInfo.mime + ';base64,' + fileInfo.data;
       const part = fileInfo.kind === 'video' ? { type: 'video_url', video_url: { url } } : { type: 'image_url', image_url: { url } };
       return { role: 'user', content: [{ type: 'text', text: m.content }, part] };

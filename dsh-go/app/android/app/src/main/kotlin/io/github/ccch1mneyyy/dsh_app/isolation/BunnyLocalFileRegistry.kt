@@ -30,6 +30,9 @@ internal object BunnyLocalFileRegistry {
         val seekable: Boolean,
         val stream: InputStream?,
         val initialSize: Long?,
+        val name: String?,
+        val mime: String?,
+        val mediaKind: String?,
     ) : Closeable {
         private val lock = Any()
         private val closed = AtomicBoolean(false)
@@ -151,7 +154,8 @@ internal object BunnyLocalFileRegistry {
     }
 
     fun add(afd: AssetFileDescriptor?, pfd: ParcelFileDescriptor?, startOffset: Long, seekable: Boolean,
-            stream: InputStream?, size: Long?): String {
+            stream: InputStream?, size: Long?, name: String? = null, mime: String? = null,
+            mediaKind: String? = null): String {
         val id = newId()
         val retired = ArrayList<Entry>()
         synchronized(lock) {
@@ -161,7 +165,7 @@ internal object BunnyLocalFileRegistry {
                 activeTurn.remove(oldest)
                 entries.remove(oldest)?.let { retired.add(it) }
             }
-            entries[id] = Entry(epoch, afd, pfd, startOffset, seekable, stream, size)
+            entries[id] = Entry(epoch, afd, pfd, startOffset, seekable, stream, size, name, mime, mediaKind)
         }
         retired.forEach { it.close() }
         return id
@@ -241,5 +245,39 @@ internal object BunnyLocalFileRegistry {
         val (status, entry) = authorization(id, hostEpoch)
         if (status != "ok" || entry == null) throw BunnyLocalFileException(status)
         return entry.read(offset, length)
+    }
+
+    /**
+     * Model-only bounded read for one authorized turn. Verifies the current
+     * runtime epoch, active-turn grant, registered kind/mime, seekability and
+     * byte length before returning content. Re-checks the grant per chunk so a
+     * concurrent revoke/end-turn stops the read.
+     */
+    fun readMedia(id: String, expectedKind: String, expectedMime: String, maxBytes: Int): ByteArray {
+        if (maxBytes <= 0 || !BunnyLocalFileWire.validId(id)) throw BunnyLocalFileException("invalid_request")
+        val epoch = currentEpoch
+        if (epoch == 0L) throw BunnyLocalFileException("local_file_unavailable")
+        val first = authorization(id, epoch)
+        val entry = first.second ?: throw BunnyLocalFileException(if (first.first == "ok") "local_file_unavailable" else first.first)
+        if (first.first != "ok") throw BunnyLocalFileException(first.first)
+        if (entry.mediaKind != expectedKind || entry.mime != expectedMime) throw BunnyLocalFileException("invalid_request")
+        val info = entry.currentInfo()
+        if (!info.second) throw BunnyLocalFileException("not_seekable")
+        val size = info.first ?: throw BunnyLocalFileException("size_unknown")
+        if (size <= 0 || size > maxBytes) throw BunnyLocalFileException("file_too_large")
+        val total = size.toInt()
+        val out = ByteArray(total)
+        var offset = 0
+        while (offset < total) {
+            val check = authorization(id, epoch)
+            if (check.first != "ok" || check.second !== entry) {
+                throw BunnyLocalFileException(if (check.first == "ok") "local_file_unavailable" else check.first)
+            }
+            val chunk = entry.read(offset.toLong(), minOf(BunnyLocalFileWire.MAX_RANGE, total - offset))
+            if (chunk.isEmpty()) throw BunnyLocalFileException("local_file_unavailable")
+            System.arraycopy(chunk, 0, out, offset, chunk.size)
+            offset += chunk.size
+        }
+        return out
     }
 }

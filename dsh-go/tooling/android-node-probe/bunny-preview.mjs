@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
-import { coordinate, quoteOf, fileOf, toolCatalog, PERMISSION_TTL_MS } from './bunny-actions.mjs';
+import { coordinate, quoteOf, fileOf, toolCatalog, PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES } from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
 import { createBindingLocalFileProvider } from './bunny-local-files.mjs';
@@ -215,6 +215,11 @@ export function createPreviewSendController({
         const base = fileOf(fileInput, model);
         if (!base.localFileId || !localProvider) throw Error('local_file_unavailable');
         const info = await localProvider.info(base.localFileId);
+        if (base.media === 'image') {
+          if (info.seekable !== true) throw Error('not_seekable');
+          if (info.size === null || !Number.isSafeInteger(info.size) || info.size <= 0) throw Error('size_unknown');
+          if (info.size > MODEL_IMAGE_MAX_BYTES) throw Error('file_too_large');
+        }
         const merged = { ...fileInput, ...(info.size !== null ? { size: info.size } : {}) };
         if (info.size === null) delete merged.size;
         referenceFile = fileOf(merged, model);
