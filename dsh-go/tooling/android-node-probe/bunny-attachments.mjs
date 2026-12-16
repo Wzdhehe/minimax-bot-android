@@ -7,9 +7,15 @@ import { randomUUID } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 
 export const MAX_LOCAL_ATTACHMENT_BYTES = 128 * 1024 * 1024;
-const MAX_ZIP_ENTRIES = 200;
-const MAX_ZIP_ENTRY_BYTES = 8 * 1024 * 1024;
-const MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
+export const MAX_ZIP_ENTRIES = 200;
+export const MAX_ZIP_ENTRY_BYTES = 8 * 1024 * 1024;
+export const MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
+
+// The old ZIP read flow charges only entries selected in this turn. Callers
+// pass one shared budget through all read_attachment calls of a turn.
+export function createZipBudget() {
+  return { used: 0 };
+}
 
 function cleanName(value) {
   if (typeof value !== 'string') throw Error('invalid_name');
@@ -89,7 +95,6 @@ function zipDirectory(buffer) {
     const name = safeEntryName(dir ? rawName.slice(0, -1) : rawName);
     if (flags & 1) throw Error('zip_encrypted');
     if (method !== 0 && method !== 8) throw Error('zip_unsupported_method');
-    if (uncompressed > MAX_ZIP_ENTRY_BYTES) throw Error('zip_entry_too_large');
     entries.push({ name, dir, method, crc, compressed, uncompressed, localOffset });
     pos = end;
   }
@@ -100,11 +105,20 @@ export function listZipEntries(buffer) {
   return zipDirectory(buffer).map(({ name, dir, uncompressed }) => ({ name, dir, size: uncompressed }));
 }
 
-export function readZipEntry(buffer, entryName) {
+export function readZipEntry(buffer, entryName, budget = createZipBudget()) {
   const wanted = safeEntryName(entryName);
   const entries = zipDirectory(buffer);
   const entry = entries.find(item => item.name === wanted && !item.dir);
   if (!entry) throw Error('entry_not_found');
+  const remaining = Math.max(0, MAX_ZIP_TOTAL_BYTES - budget.used);
+  // Precheck only the selected entry. Unread entries and the archive's total
+  // declared size never consume or trigger this decompression budget.
+  if (entry.uncompressed > MAX_ZIP_ENTRY_BYTES) throw Error('zip_entry_too_large');
+  if (entry.uncompressed > remaining) throw Error('zip_total_too_large');
+  const charge = bytes => {
+    budget.used = Math.min(MAX_ZIP_TOTAL_BYTES, budget.used + bytes);
+  };
+  const overflow = () => remaining <= MAX_ZIP_ENTRY_BYTES ? 'zip_total_too_large' : 'zip_entry_too_large';
   const p = entry.localOffset;
   if (p + 30 > buffer.length || buffer.readUInt32LE(p) !== 0x04034b50) throw Error('invalid_zip');
   const nameLen = buffer.readUInt16LE(p + 26);
@@ -115,15 +129,28 @@ export function readZipEntry(buffer, entryName) {
   const data = buffer.subarray(start, end);
   let out;
   if (entry.method === 0) {
-    if (data.length !== entry.uncompressed) throw Error('invalid_zip');
-    out = Buffer.from(data);
-  } else {
-    try {
-      out = inflateRawSync(data, { maxOutputLength: MAX_ZIP_ENTRY_BYTES });
-    } catch {
+    if (data.length !== entry.uncompressed) {
+      if (data.length > MAX_ZIP_ENTRY_BYTES || data.length > remaining) {
+        charge(data.length);
+        throw Error(data.length > remaining ? overflow() : 'zip_entry_too_large');
+      }
+      charge(data.length);
       throw Error('invalid_zip');
     }
-    if (out.length > MAX_ZIP_ENTRY_BYTES) throw Error('zip_entry_too_large');
+    out = Buffer.from(data);
+    charge(out.length);
+  } else {
+    const limit = Math.min(MAX_ZIP_ENTRY_BYTES, remaining);
+    try {
+      out = inflateRawSync(data, { maxOutputLength: limit });
+    } catch (error) {
+      if (error?.code === 'ERR_BUFFER_TOO_LARGE') {
+        charge(limit + 1);
+        throw Error(overflow());
+      }
+      throw Error('invalid_zip');
+    }
+    charge(out.length);
   }
   if (out.length !== entry.uncompressed) throw Error('invalid_zip');
   if (crc32(out) !== entry.crc) throw Error('invalid_zip');

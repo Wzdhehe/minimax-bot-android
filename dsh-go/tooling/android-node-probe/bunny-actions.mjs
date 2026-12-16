@@ -4,7 +4,7 @@
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
 import { createHash, randomUUID } from 'node:crypto';
-import { listZipEntries, readZipEntry } from './bunny-attachments.mjs';
+import { createZipBudget, listZipEntries, readZipEntry } from './bunny-attachments.mjs';
 
 const string = { type: 'string' };
 const object = (properties, required) => ({ type: 'object', properties, required });
@@ -112,7 +112,7 @@ export const TOOL_REGISTRY = [
   },
   {
     name: 'list_attachments',
-    description: 'List the local files the user attached to this turn. Local attachments are not uploaded to the cloud model.',
+    description: 'List the local files the user attached to this turn.',
     parameters: object({}, []),
     category: 'attachments', roles: ['assistant', 'worker'], risk: 'none',
     requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER },
@@ -121,12 +121,12 @@ export const TOOL_REGISTRY = [
   },
   {
     name: 'read_attachment',
-    description: 'Read a text attachment by id, or list a zip archive. Pass entry to read one text entry inside a zip. Local files stay on the device except the returned text.',
+    description: 'Read a text attachment by id, or list a zip archive. Pass entry to read one text entry inside a zip.',
     parameters: object({ id: string, entry: { type: 'string' } }, ['id']),
     category: 'attachments', roles: ['assistant', 'worker'], risk: 'none',
     requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER },
     resultFormat: 'json: {ok, id, name, path, text|zip|binary}',
-    errors: ['unexpected_action', 'attachments_unavailable', 'attachment_not_found', 'binary_entry', 'binary_attachment', 'invalid_attachment', 'invalid_request'],
+    errors: ['unexpected_action', 'attachments_unavailable', 'attachment_not_found', 'binary_entry', 'binary_attachment', 'zip_entry_too_large', 'zip_total_too_large', 'invalid_attachment', 'invalid_request'],
   },
 ];
 
@@ -219,7 +219,8 @@ export function fileOf(file, model) {
   if (!file) return;
   const name = clean(file.name, 255);
   if (/[\/\\]/.test(name)) throw Error('invalid_file');
-  // Local-only attachments (for example zip archives) never leave the phone.
+  // Local attachments stay on the device as raw assets; their metadata and any
+  // text returned by list_attachments/read_attachment can enter model requests.
   if (file.local === true) {
     if (typeof file.mime !== 'string' || !file.mime.length || file.mime.length > 100) throw Error('invalid_file');
     if (file.size !== undefined && (!Number.isSafeInteger(file.size) || file.size < 0)) throw Error('invalid_file');
@@ -449,7 +450,7 @@ export function payload(model, input, tools, file, agent = 'assistant') {
     fileInfo = null;
   }
   if (fileInfo?.local && lastUserIndex >= 0) {
-    // Official demotion reference: the file stays local; only its path is shared.
+    // Official demotion reference: the raw file is not inlined; its path is shared.
     const esc = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     const localPath = fileInfo.path || `/attachments/${fileInfo.assetId || 'local'}/${fileInfo.name}`;
     working[lastUserIndex].content += '\n<attachment name="' + esc(fileInfo.name) +
@@ -554,7 +555,7 @@ function fitRequest(model, messages, tools, file, agent) {
   return request;
 }
 
-function executeAttachment(name, params, attachments) {
+function executeAttachment(name, params, attachments, zipBudget) {
   const items = attachments?.items ?? [];
   if (name === 'list_attachments') {
     return JSON.stringify({ ok: true, total: items.length,
@@ -570,7 +571,7 @@ function executeAttachment(name, params, attachments) {
     const isZip = ext === 'zip' || row.mime === 'application/zip';
     if (isZip) {
       if (typeof params.entry === 'string' && params.entry.trim()) {
-        const data = readZipEntry(row.data, params.entry.trim());
+        const data = readZipEntry(row.data, params.entry.trim(), zipBudget);
         let text;
         try { text = new TextDecoder('utf8', { fatal: true }).decode(data); }
         catch { return JSON.stringify({ ok: false, error: 'binary_entry' }); }
@@ -591,7 +592,7 @@ function executeAttachment(name, params, attachments) {
 }
 
 function executeDeliverable(name, params, files, createdIds, options = {}) {
-  if (name === 'list_attachments' || name === 'read_attachment') return executeAttachment(name, params, files?.attachments);
+  if (name === 'list_attachments' || name === 'read_attachment') return executeAttachment(name, params, files?.attachments, options.zipBudget);
   if (name === 'list_deliverables') {
     if (!files?.store) return JSON.stringify({ ok: false, error: 'deliverables_unavailable' });
     try {
@@ -677,6 +678,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const segments = [];
   const createdFiles = [];
+  const attachmentBudget = createZipBudget();
   run.fileIds = createdFiles;
   if (run.permission?.action) {
     const signature = permissionSignature(run.permission.action, run.permission.params);
@@ -685,7 +687,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     if (run.permission.allow) {
       try {
         result = executeDeliverable(run.permission.action, run.permission.params, files, createdFiles,
-          { targetVersion: run.permission.targetVersion });
+          { targetVersion: run.permission.targetVersion, zipBudget: attachmentBudget });
         let failed = true;
         try { failed = JSON.parse(result)?.ok === false; } catch { failed = true; }
         outcome = failed ? 'failed' : 'executed';
@@ -844,7 +846,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         ? deliverTarget?.version
         : currentTargetVersion(files?.store, action.name, action.params);
       const result = executeDeliverable(action.name, action.params, files, createdFiles,
-        { targetVersion: executionVersion });
+        { targetVersion: executionVersion, zipBudget: attachmentBudget });
       messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
       messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
     }

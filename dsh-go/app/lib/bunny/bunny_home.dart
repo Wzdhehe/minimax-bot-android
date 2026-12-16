@@ -88,17 +88,46 @@ class BunnyClient {
   /// Streams a local-only attachment into the guest attachment asset store in
   /// bounded chunks. The file bytes stay on the device; only the asset id is sent.
   Future<String> uploadAttachment(BunnyAttachment attachment) async {
+    final declared = attachment.size;
+    if (declared <= 0) throw const BunnyAttachmentException('invalid_file');
+    if (declared > bunnyLocalUploadMaxBytes) {
+      throw const BunnyAttachmentException('file_too_large');
+    }
+    final bytes = attachment.bytes;
+    String? path;
+    if (bytes != null) {
+      if (bytes.length > bunnyLocalUploadMaxBytes) {
+        throw const BunnyAttachmentException('file_too_large');
+      }
+      if (bytes.length != declared) {
+        throw const BunnyAttachmentException('invalid_file');
+      }
+    } else {
+      path = attachment.path;
+      if (path == null || path.isEmpty) {
+        throw const BunnyAttachmentException('file_invalid');
+      }
+      final actual = await File(path).length();
+      if (actual <= 0) throw const BunnyAttachmentException('invalid_file');
+      if (actual > bunnyLocalUploadMaxBytes) {
+        throw const BunnyAttachmentException('file_too_large');
+      }
+      if (actual != declared) {
+        throw const BunnyAttachmentException('invalid_file');
+      }
+    }
     final begin = await call('attachment', {
       'op': 'begin',
       'name': attachment.name,
       'mime': attachment.mime,
-      'size': attachment.size,
+      'size': declared,
     });
     final id = begin['id'];
     if (id is! String || id.isEmpty) throw const FormatException();
     const chunkSize = 384 * 1024;
     final pending = <int>[];
     var sequence = 0;
+    var received = 0;
     Future<void> flush() async {
       if (pending.isEmpty) return;
       final data = base64Encode(pending);
@@ -111,28 +140,30 @@ class BunnyClient {
       });
     }
 
-    Future<void> add(List<int> bytes) async {
+    Future<void> add(List<int> chunk) async {
+      received += chunk.length;
+      if (received > declared) {
+        throw const BunnyAttachmentException('file_too_large');
+      }
       var offset = 0;
-      while (offset < bytes.length) {
-        final take = (bytes.length - offset).clamp(0, chunkSize - pending.length);
-        pending.addAll(bytes.sublist(offset, offset + take));
+      while (offset < chunk.length) {
+        final take = (chunk.length - offset).clamp(0, chunkSize - pending.length);
+        pending.addAll(chunk.sublist(offset, offset + take));
         offset += take;
         if (pending.length >= chunkSize) await flush();
       }
     }
 
     try {
-      final bytes = attachment.bytes;
       if (bytes != null) {
         await add(bytes);
       } else {
-        final path = attachment.path;
-        if (path == null || path.isEmpty) {
-          throw const BunnyAttachmentException('file_invalid');
-        }
-        await for (final chunk in File(path).openRead()) {
+        await for (final chunk in File(path!).openRead()) {
           await add(chunk);
         }
+      }
+      if (received != declared) {
+        throw const BunnyAttachmentException('invalid_file');
       }
       await flush();
       await call('attachment', {'op': 'finish', 'id': id});
@@ -822,7 +853,7 @@ class _BunnyHomeState extends State<BunnyHome> {
               key: const Key('bunny.attach.file'),
               leading: _badge(Icons.attach_file_rounded),
               title: Text(label('文件', 'File')),
-              subtitle: Text(label('任意文件；不能交给模型的仅保留在本地，不上传云端', 'Any file; model-unsupported files stay local and are not uploaded')),
+              subtitle: Text(label('任意文件；由助手按需读取内容', 'Any file; read on demand by the assistant')),
               onTap: () => Navigator.pop(context, BunnyAttachmentKind.file),
             ),
             const SizedBox(height: 12),
@@ -1362,7 +1393,7 @@ class _BunnyHomeState extends State<BunnyHome> {
                   ),
                   if (local)
                     Text(
-                      label('仅本地 · 未上传云端', 'Local only · not uploaded'),
+                      label('本地文件', 'Local file'),
                       style: TextStyle(fontSize: 10.5, color: textColor.withValues(alpha: .8)),
                     ),
                 ],
@@ -1455,7 +1486,7 @@ class _BunnyHomeState extends State<BunnyHome> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              '${item.name} · ${bunnyFileSize(item.size)}${item.localOnly ? ' · ${label('仅本地', 'Local only')}' : ''}',
+              '${item.name} · ${bunnyFileSize(item.size)}${item.localOnly ? ' · ${label('本地文件', 'Local file')}' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, color: colors.onSurface),

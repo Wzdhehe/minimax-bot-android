@@ -15,6 +15,8 @@ const bunnyDocMaxBytes = 10 * 1024 * 1024;
 const bunnyTextInlineMaxBytes = 512 * 1024;
 const bunnyVideoInlineFallbackBytes = 512 * 1024;
 const bunnyThumbMaxBytes = 120 * 1024;
+// Legacy copy-import path only (local asset upload to the guest store).
+const bunnyLocalUploadMaxBytes = 128 * 1024 * 1024;
 
 const _imageExts = {'jpg', 'jpeg', 'png', 'gif', 'webp'};
 const _videoExts = {'mp4', 'mov', 'avi', 'mkv'};
@@ -342,25 +344,33 @@ class DeviceBunnyPicker implements BunnyPicker {
     if (f == null) return null;
     final name = f.name;
     checkBunnyAttachmentName(name);
-    final length = f.lengthSync() ?? await f.length();
-    if (length != null && length <= 0) {
+    final reported = f.lengthSync() ?? await f.length();
+    if (reported != null && reported <= 0) {
       throw const BunnyAttachmentException('invalid_file');
+    }
+    if (reported != null && reported > bunnyLocalUploadMaxBytes) {
+      throw const BunnyAttachmentException('file_too_large');
     }
     final mime = bunnyMimeFor(name);
     final path = f.path;
     if (path != null && path.isNotEmpty) {
+      final actual = await File(path).length();
+      if (actual <= 0) throw const BunnyAttachmentException('invalid_file');
+      if (actual > bunnyLocalUploadMaxBytes) {
+        throw const BunnyAttachmentException('file_too_large');
+      }
       return BunnyAttachment(
         name: name,
         mime: mime,
         kind: BunnyAttachmentKind.file,
-        size: length ?? await File(path).length(),
+        size: actual,
         path: path,
         localOnly: true,
       );
     }
     final builder = BytesBuilder(copy: false);
     await for (final chunk in f.readAsByteStream()) {
-      if (builder.length + chunk.length > 128 * 1024 * 1024) {
+      if (builder.length + chunk.length > bunnyLocalUploadMaxBytes) {
         throw const BunnyAttachmentException('file_too_large');
       }
       builder.add(chunk);

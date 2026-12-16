@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_settings.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,13 +60,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bunny.attach')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('任意文件'), findsOneWidget);
+    expect(find.textContaining('任意文件；由助手按需读取内容'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.attach.file')));
     await tester.pumpAndSettle();
     expect(picker.fileCalls, 1);
     expect(find.byKey(const Key('bunny.attachment')), findsOneWidget);
     expect(find.textContaining('archive.zip'), findsOneWidget);
-    expect(find.textContaining('仅本地'), findsOneWidget);
+    expect(find.textContaining('本地文件'), findsOneWidget);
+    expect(find.textContaining('仅本地'), findsNothing);
+    expect(find.textContaining('未上传'), findsNothing);
     expect(client.calls.where((c) => c.$1 == 'attachment').map((c) => c.$2?['op']).toList(),
         ['begin', 'chunk', 'finish']);
     expect(client.sentBodies, isEmpty);
@@ -81,6 +85,8 @@ void main() {
       'attachmentId': 'att-1',
     });
     expect(file.containsKey('base64'), isFalse);
+    expect(find.text('本地文件'), findsOneWidget);
+    expect(find.textContaining('未上传'), findsNothing);
   });
 
   testWidgets('video attachment uploads through native Files API and sends mm_file ref', (tester) async {
@@ -247,4 +253,222 @@ void main() {
     expect(find.text('语音转写失败'), findsOneWidget);
     expect(find.textContaining('asr-secret'), findsNothing);
   });
+
+  testWidgets('oversized local attachment is rejected before any upload begins', (tester) async {
+    final client = FakeBunnyClient();
+    final picker = FakePicker()
+      ..file = const BunnyAttachment(
+        name: 'big.zip',
+        mime: 'application/zip',
+        kind: BunnyAttachmentKind.file,
+        size: bunnyLocalUploadMaxBytes + 1,
+        localOnly: true,
+      );
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, picker: picker, settings: settings)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach.file')));
+    await tester.pumpAndSettle();
+    expect(find.text('文件过大'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.attachment')), findsNothing);
+    expect(client.calls.where((c) => c.$1 == 'attachment'), isEmpty);
+  });
+
+  testWidgets('attachment whose bytes differ from declared size is rejected locally', (tester) async {
+    final client = FakeBunnyClient();
+    final picker = FakePicker()
+      ..file = BunnyAttachment(
+        name: 'note.txt',
+        mime: 'text/plain',
+        kind: BunnyAttachmentKind.file,
+        size: 4,
+        bytes: Uint8List.fromList([1, 2, 3]),
+        localOnly: true,
+      );
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, picker: picker, settings: settings)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach.file')));
+    await tester.pumpAndSettle();
+    expect(find.text('文件无效'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.attachment')), findsNothing);
+    expect(client.calls.where((c) => c.$1 == 'attachment'), isEmpty);
+  });
+
+  test('local upload preflights size and verifies real path bytes', () async {
+    final client = FakeBunnyClient();
+    final dir = await Directory.systemTemp.createTemp('bunny-upload-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/note.txt');
+    await file.writeAsBytes([1, 2, 3, 4, 5]);
+
+    final id = await client.uploadAttachment(BunnyAttachment(
+      name: 'note.txt',
+      mime: 'text/plain',
+      kind: BunnyAttachmentKind.file,
+      size: 5,
+      path: file.path,
+      localOnly: true,
+    ));
+    expect(id, 'att-1');
+    expect(
+      client.calls.where((c) => c.$1 == 'attachment').map((c) => c.$2?['op']).toList(),
+      ['begin', 'chunk', 'finish'],
+    );
+
+    client.calls.clear();
+    await expectLater(
+      client.uploadAttachment(BunnyAttachment(
+        name: 'note.txt',
+        mime: 'text/plain',
+        kind: BunnyAttachmentKind.file,
+        size: 4,
+        path: file.path,
+        localOnly: true,
+      )),
+      throwsA(isA<BunnyAttachmentException>().having((e) => e.code, 'code', 'invalid_file')),
+    );
+    expect(client.calls.where((c) => c.$1 == 'attachment'), isEmpty);
+
+    await expectLater(
+      client.uploadAttachment(const BunnyAttachment(
+        name: 'big.zip',
+        mime: 'application/zip',
+        kind: BunnyAttachmentKind.file,
+        size: bunnyLocalUploadMaxBytes + 1,
+        localOnly: true,
+      )),
+      throwsA(isA<BunnyAttachmentException>().having((e) => e.code, 'code', 'file_too_large')),
+    );
+    expect(client.calls.where((c) => c.$1 == 'attachment'), isEmpty);
+  });
+
+  group('DeviceBunnyPicker legacy file precheck', () {
+    late FilePickerPlatform original;
+    late _BunnyFilePickerPlatform platform;
+    late Directory temp;
+    late File disk;
+
+    setUp(() async {
+      original = FilePickerPlatform.instance;
+      platform = _BunnyFilePickerPlatform();
+      FilePickerPlatform.instance = platform;
+      temp = await Directory.systemTemp.createTemp('bunny-picker-');
+      disk = File('${temp.path}/note.txt');
+      await disk.writeAsBytes([1, 2, 3, 4, 5]);
+    });
+
+    tearDown(() async {
+      FilePickerPlatform.instance = original;
+      await temp.delete(recursive: true);
+    });
+
+    test('reported size above 128 MiB is rejected before path access', () async {
+      platform.selected = _BunnyPickedFile(
+        fileName: 'big.zip',
+        filePath: '${temp.path}/missing.zip',
+        reportedLength: bunnyLocalUploadMaxBytes + 1,
+      );
+      await expectLater(
+        const DeviceBunnyPicker().pickFile(),
+        throwsA(isA<BunnyAttachmentException>().having((e) => e.code, 'code', 'file_too_large')),
+      );
+    });
+
+    test('actual path length overrides stale reported metadata', () async {
+      platform.selected = _BunnyPickedFile(
+        fileName: 'note.txt',
+        filePath: disk.path,
+        reportedLength: 99,
+      );
+      final picked = await const DeviceBunnyPicker().pickFile();
+      expect(picked, isNotNull);
+      expect(picked!.size, 5);
+      expect(picked.path, disk.path);
+      expect(picked.localOnly, isTrue);
+      expect(picked.bytes, isNull);
+    });
+
+    test('bytes-only picker returns actual streamed bytes', () async {
+      platform.selected = _BunnyPickedFile(
+        fileName: 'memory.txt',
+        reportedLength: null,
+        content: Uint8List.fromList([7, 8, 9]),
+      );
+      final picked = await const DeviceBunnyPicker().pickFile();
+      expect(picked, isNotNull);
+      expect(picked!.size, 3);
+      expect(picked.bytes, [7, 8, 9]);
+      expect(picked.path, isNull);
+    });
+  });
+}
+
+final class _BunnyPickedFile extends PlatformFile {
+  _BunnyPickedFile({
+    required this.fileName,
+    this.filePath,
+    this.reportedLength,
+    Uint8List? content,
+  }) : content = content ?? Uint8List(0);
+
+  final String fileName;
+  final String? filePath;
+  final int? reportedLength;
+  final Uint8List content;
+
+  @override
+  String get name => fileName;
+
+  @override
+  Uri get uri => filePath == null ? Uri.parse('memory:$fileName') : Uri.file(filePath!);
+
+  @override
+  String? get path => filePath;
+
+  @override
+  Never get xFile => throw UnsupportedError('The fake picker has no xFile');
+
+  @override
+  int? lengthSync() => reportedLength;
+
+  @override
+  Future<int?> length() async => reportedLength;
+
+  @override
+  Future<Uint8List> readAsBytes() async => content;
+
+  @override
+  Stream<Uint8List> readAsByteStream() async* {
+    if (filePath != null) {
+      await for (final chunk in File(filePath!).openRead()) {
+        yield Uint8List.fromList(chunk);
+      }
+    } else if (content.isNotEmpty) {
+      yield content;
+    }
+  }
+}
+
+final class _BunnyFilePickerPlatform extends FilePickerPlatform {
+  PlatformFile? selected;
+
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => selected;
 }
