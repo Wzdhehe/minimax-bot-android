@@ -105,6 +105,7 @@ void main() {
       'op': 'renameFile',
       'id': 'f1',
       'name': 'renamed.txt',
+      'version': 'file-version-f1',
     });
     await tester.tap(find.byKey(const Key('bunny.filecard.menu.f1')));
     await tester.pumpAndSettle();
@@ -116,6 +117,7 @@ void main() {
       'op': 'moveFile',
       'id': 'f1',
       'folder': '工作',
+      'version': 'file-version-f1',
     });
 
     await tester.tap(find.byKey(const Key('bunny.files')));
