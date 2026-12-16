@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="54" android:translateY="60" android:rotation="-5" android:scaleX=".49" android:scaleY=".49">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M-34,-21 C-61,-82 -20,-96 -12,-32 Q0,-34 12,-32 C24,-98 63,-73 33,-21 C70,15 43,43 0,43 C-47,43 -69,14 -34,-21 Z M19,-31 C29,-76 46,-64 28,-26 Z M-19,-31 C-29,-76 -46,-64 -28,-26 Z M-26,2 a6,8 0,1 0,12 0 a6,8 0,1 0,-12 0 M14,2 a6,8 0,1 0,12 0 a6,8 0,1 0,-12 0 M-5,6 Q0,16 5,6 Z" />
+    </group>
+</vector>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Same contours and tilt as lib/bunny/bunny_art.dart, within the adaptive icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="54" android:translateY="60" android:rotation="-5" android:scaleX=".49" android:scaleY=".49">
+        <path android:fillColor="#235AC6" android:fillAlpha=".42" android:pathData="M-34,-16 C-61,-77 -20,-91 -12,-27 Q0,-29 12,-27 C24,-93 63,-68 33,-16 C70,20 43,48 0,48 C-47,48 -69,19 -34,-16 Z" />
+        <path android:fillColor="#FCFEFF" android:strokeColor="#D9F2FF" android:strokeWidth="2"
+            android:pathData="M-34,-21 C-61,-82 -20,-96 -12,-32 Q0,-34 12,-32 C24,-98 63,-73 33,-21 C70,15 43,43 0,43 C-47,43 -69,14 -34,-21 Z" />
+        <path android:fillColor="#E1F2FF" android:pathData="M-48,8 Q-37,32 0,32 Q38,32 47,8 Q43,43 0,43 Q-42,43 -48,8Z" />
+        <path android:fillColor="#FFABBF" android:pathData="M19,-31 C29,-76 46,-64 28,-26 Z M-19,-31 C-29,-76 -46,-64 -28,-26 Z" />
+        <path android:fillColor="#17293F" android:pathData="M-26,2 a6,8 0,1 0,12 0 a6,8 0,1 0,-12 0 M14,2 a6,8 0,1 0,12 0 a6,8 0,1 0,-12 0 M-3,7 a3,3 0,1 0,6 0 a3,3 0,1 0,-6 0" />
+        <path android:fillColor="#FFFFFF" android:pathData="M-24,-1 a2,2 0,1 0,4 0 a2,2 0,1 0,-4 0 M16,-1 a2,2 0,1 0,4 0 a2,2 0,1 0,-4 0" />
+        <path android:fillColor="#FFABBF" android:pathData="M-38,13 a7,4 0,1 0,14 0 a7,4 0,1 0,-14 0 M24,13 a7,4 0,1 0,14 0 a7,4 0,1 0,-14 0" />
+        <path android:strokeColor="#17293F" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M-8,11 Q-4,17 0,9 Q4,17 8,11" />
+    </group>
+</vector>
