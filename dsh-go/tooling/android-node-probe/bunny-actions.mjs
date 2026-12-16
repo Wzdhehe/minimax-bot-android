@@ -7,33 +7,172 @@ import { listZipEntries, readZipEntry } from './bunny-attachments.mjs';
 
 const string = { type: 'string' };
 const object = (properties, required) => ({ type: 'object', properties, required });
-const ask = { name: 'ask_user', description: 'Ask the user for a decision in an interactive card. Use one call.',
-  parameters: object({ steps: { type: 'array', minItems: 1, maxItems: 4, items: object({
-    question: string, selectionMode: { type: 'string', enum: ['single', 'multiple'] },
-    options: { type: 'array', maxItems: 8, items: object({ label: string, description: string }, ['label']) },
-  }, ['question', 'options']) } }, ['steps']) };
-const delegate = { name: 'background_task', description: 'Delegate complex writing or analysis to the work model. Supply a self-contained prompt. Its answer goes directly to the user.',
-  parameters: object({ prompt: string }, ['prompt']) };
-const deliver = { name: 'deliver_file', description: 'Save a text file deliverable in the user deliverables library and attach it to this turn. Use it for any file the user asked you to produce (for example .txt, .md, .csv, source code). Supply the complete final content. Re-using the same name in the same folder replaces that file.',
-  parameters: object({ name: string, content: string, folder: { type: 'string' } }, ['name', 'content']) };
-const listDeliverables = { name: 'list_deliverables', description: 'List delivered files and folders. Optional query matches file names and text content.',
-  parameters: object({ query: { type: 'string' } }, []) };
-const renameDeliverable = { name: 'rename_deliverable', description: 'Rename a delivered file by its id.',
-  parameters: object({ id: string, newName: string }, ['id', 'newName']) };
-const moveDeliverable = { name: 'move_deliverable', description: 'Move a delivered file to a folder path (empty string is the root). Missing folders are created.',
-  parameters: object({ id: string, folder: string }, ['id', 'folder']) };
-const renameFolder = { name: 'rename_folder', description: 'Rename a deliverables folder by its path.',
-  parameters: object({ folder: string, newName: string }, ['folder', 'newName']) };
-const moveFolder = { name: 'move_folder', description: 'Move a deliverables folder under a parent path (empty string is the root).',
-  parameters: object({ folder: string, parent: string }, ['folder', 'parent']) };
-const deleteDeliverable = { name: 'delete_deliverable', description: 'Delete a delivered file by its id. This cannot be undone.',
-  parameters: object({ id: string }, ['id']) };
-const deleteFolder = { name: 'delete_folder', description: 'Delete a deliverables folder and every file inside it. This cannot be undone.',
-  parameters: object({ folder: string }, ['folder']) };
-const listAttachments = { name: 'list_attachments', description: 'List the local files the user attached to this turn. Local attachments are not uploaded to the cloud model.',
-  parameters: object({}, []) };
-const readAttachment = { name: 'read_attachment', description: 'Read a text attachment by id, or list a zip archive. Pass entry to read one text entry inside a zip. Local files stay on the device except the returned text.',
-  parameters: object({ id: string, entry: { type: 'string' } }, ['id']) };
+const DELIVERABLE_ASSISTANT = ['model', 'not-greeting'];
+const DELIVERABLE_WORKER = ['model', 'worker-model'];
+const ATTACHMENT_ASSISTANT = ['model', 'not-greeting', 'current-attachment'];
+const ATTACHMENT_WORKER = ['model', 'worker-model', 'current-attachment'];
+
+// Single source of truth for model request tools, role/condition checks, risk
+// classification and the read-only settings catalog. Keep definitions plain:
+// only name/description/parameters are serialized into provider requests.
+export const TOOL_REGISTRY = [
+  {
+    name: 'ask_user',
+    description: 'Ask the user for a decision in an interactive card. Use one call.',
+    parameters: object({ steps: { type: 'array', minItems: 1, maxItems: 4, items: object({
+      question: string, selectionMode: { type: 'string', enum: ['single', 'multiple'] },
+      options: { type: 'array', maxItems: 8, items: object({ label: string, description: string }, ['label']) },
+    }, ['question', 'options']) } }, ['steps']),
+    category: 'interaction', roles: ['assistant'], risk: 'none',
+    requires: { assistant: ['model'] },
+    resultFormat: 'ask-card (pauses the turn; no tool result)',
+    errors: ['invalid_steps', 'invalid_options', 'invalid_field', 'reply_limit'],
+  },
+  {
+    name: 'background_task',
+    description: 'Delegate complex writing or analysis to the work model. Supply a self-contained prompt. Its answer goes directly to the user.',
+    parameters: object({ prompt: string }, ['prompt']),
+    category: 'delegation', roles: ['assistant'], risk: 'none',
+    requires: { assistant: ['model', 'worker-model'] },
+    resultFormat: 'delegated worker text shown to the user',
+    errors: ['unexpected_action', 'invalid_field', 'reply_limit'],
+  },
+  {
+    name: 'deliver_file',
+    description: 'Save a text file deliverable in the user deliverables library and attach it to this turn. Use it for any file the user asked you to produce (for example .txt, .md, .csv, source code). Supply the complete final content. Re-using the same name in the same folder replaces that file.',
+    parameters: object({ name: string, content: string, folder: { type: 'string' } }, ['name', 'content']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'write',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, id, name, folder, size}',
+    errors: ['invalid_field', 'deliverables_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'list_deliverables',
+    description: 'List delivered files and folders. Optional query matches file names and text content.',
+    parameters: object({ query: { type: 'string' } }, []),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'none',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, folders, files}',
+    errors: ['deliverables_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'rename_deliverable',
+    description: 'Rename a delivered file by its id.',
+    parameters: object({ id: string, newName: string }, ['id', 'newName']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, id, name, folder}',
+    errors: ['deliverables_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'move_deliverable',
+    description: 'Move a delivered file to a folder path (empty string is the root). Missing folders are created.',
+    parameters: object({ id: string, folder: string }, ['id', 'folder']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, id, name, folder}',
+    errors: ['deliverables_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'rename_folder',
+    description: 'Rename a deliverables folder by its path.',
+    parameters: object({ folder: string, newName: string }, ['folder', 'newName']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, path}',
+    errors: ['deliverables_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'move_folder',
+    description: 'Move a deliverables folder under a parent path (empty string is the root).',
+    parameters: object({ folder: string, parent: string }, ['folder', 'parent']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, path}',
+    errors: ['deliverables_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'delete_deliverable',
+    description: 'Delete a delivered file by its id. This cannot be undone.',
+    parameters: object({ id: string }, ['id']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'destructive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, id, name, folder}',
+    errors: ['deliverables_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'delete_folder',
+    description: 'Delete a deliverables folder and every file inside it. This cannot be undone.',
+    parameters: object({ folder: string }, ['folder']),
+    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'destructive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, path}',
+    errors: ['deliverables_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'list_attachments',
+    description: 'List the local files the user attached to this turn. Local attachments are not uploaded to the cloud model.',
+    parameters: object({}, []),
+    category: 'attachments', roles: ['assistant', 'worker'], risk: 'none',
+    requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER },
+    resultFormat: 'json: {ok, total, attachments}',
+    errors: ['unexpected_action', 'attachments_unavailable', 'invalid_request'],
+  },
+  {
+    name: 'read_attachment',
+    description: 'Read a text attachment by id, or list a zip archive. Pass entry to read one text entry inside a zip. Local files stay on the device except the returned text.',
+    parameters: object({ id: string, entry: { type: 'string' } }, ['id']),
+    category: 'attachments', roles: ['assistant', 'worker'], risk: 'none',
+    requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER },
+    resultFormat: 'json: {ok, id, name, path, text|zip|binary}',
+    errors: ['unexpected_action', 'attachments_unavailable', 'attachment_not_found', 'binary_entry', 'binary_attachment', 'invalid_attachment', 'invalid_request'],
+  },
+];
+
+export function toolsForRequest({ role, greeting = false, hasWorker = false, hasAttachments = false }) {
+  return TOOL_REGISTRY.filter(tool => tool.roles.includes(role)).filter(tool => {
+    const required = tool.requires[role] ?? [];
+    if (role === 'assistant') {
+      if (required.includes('worker-model') && !hasWorker) return false;
+      if (required.includes('not-greeting') && greeting) return false;
+      if (required.includes('current-attachment') && !hasAttachments) return false;
+    } else if (required.includes('current-attachment') && !hasAttachments) return false;
+    return true;
+  }).map(({ name, description, parameters }) => ({ name, description, parameters }));
+}
+
+export function toolCatalog({ assistantSelected = false, workerSelected = false, hasAttachments = false, greeting = false } = {}) {
+  return {
+    assistantSelected, workerSelected, hasAttachments, greeting,
+    items: TOOL_REGISTRY.map(tool => {
+      const availability = {};
+      for (const role of tool.roles) {
+        const required = tool.requires[role] ?? [];
+        let reason = null;
+        if (role === 'assistant') {
+          if (required.includes('model') && !assistantSelected) reason = 'assistant-model-required';
+          else if (required.includes('worker-model') && !workerSelected) reason = 'worker-model-required';
+          else if (required.includes('not-greeting') && greeting) reason = 'greeting-hidden';
+          else if (required.includes('current-attachment') && !hasAttachments) reason = 'current-attachment-required';
+        } else if (required.includes('model') && !workerSelected) reason = 'worker-model-required';
+        else if (required.includes('current-attachment') && !hasAttachments) reason = 'current-attachment-required';
+        availability[role] = { exposed: reason === null, reason };
+      }
+      return {
+        name: tool.name,
+        description: tool.description,
+        category: tool.category,
+        risk: tool.risk,
+        roles: [...tool.roles],
+        requires: Object.fromEntries(tool.roles.map(role => [role, [...(tool.requires[role] ?? [])]])),
+        inputs: Object.keys(tool.parameters.properties ?? {}),
+        resultFormat: tool.resultFormat,
+        errors: [...tool.errors],
+        availability,
+      };
+    }),
+  };
+}
 
 const MAX_REQUEST_BYTES = 16_000_000;
 const MAX_SEGMENT_TEXT = 262144;
@@ -136,8 +275,8 @@ function mediaAnthropic(file) {
     source: { type: 'base64', media_type: file.mime, data: file.data } };
 }
 
-const SENSITIVE_ACTIONS = new Set(['rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder', 'delete_deliverable', 'delete_folder']);
-const DESTRUCTIVE_ACTIONS = new Set(['delete_deliverable', 'delete_folder']);
+const SENSITIVE_ACTIONS = new Set(TOOL_REGISTRY.filter(tool => tool.risk === 'sensitive' || tool.risk === 'destructive').map(tool => tool.name));
+const DESTRUCTIVE_ACTIONS = new Set(TOOL_REGISTRY.filter(tool => tool.risk === 'destructive').map(tool => tool.name));
 const TRASH_SEGMENT = /^(?:trash|\.trash|回收站|废纸篓|垃圾桶)$/i;
 
 function isTrashPath(value) {
@@ -555,6 +694,7 @@ export async function coordinate(run, { client, input, signal, check, files }, m
           prompt += '\n' + attached.map(item =>
             `Local attachment: ${JSON.stringify({ id: item.id, name: item.name, mime: item.mime, size: item.size, path: item.path })}`).join('\n');
         }
+        const workerTools = toolsForRequest({ role: 'worker', hasAttachments: Boolean(files?.attachments?.items?.length) });
         await work(run.worker, [{ role: 'user', content: prompt }], workerTools, null, 'worker', depth + 1);
         return;
       }
@@ -579,12 +719,15 @@ export async function coordinate(run, { client, input, signal, check, files }, m
     throw Error('tool_loop_limit');
   }
 
-  const attachmentTools = files?.attachments?.items?.length ? [listAttachments, readAttachment] : [];
-  const workerTools = [deliver, listDeliverables, renameDeliverable, moveDeliverable, renameFolder, moveFolder, deleteDeliverable, deleteFolder, ...attachmentTools];
-  // A plain greeting or acknowledgement never needs file tools. Omitting them
-  // prevents a model from replaying an earlier deliver_file turn on "hello".
-  const allowDeliverables = !isGreetingOnly(latestUserText);
-  const assistantTools = [ask, ...(run.worker ? [delegate] : []), ...(allowDeliverables ? workerTools : [])];
+  // Tools are derived from the single registry: no delegate without a worker
+  // model, no file tools for a plain greeting, and attachment tools only when
+  // the current turn actually carries local attachments.
+  const assistantTools = toolsForRequest({
+    role: 'assistant',
+    greeting: isGreetingOnly(latestUserText),
+    hasWorker: Boolean(run.worker),
+    hasAttachments: Boolean(files?.attachments?.items?.length),
+  });
   await work(run.model, input, assistantTools, run.file, 'assistant', 0);
   return segments;
 }

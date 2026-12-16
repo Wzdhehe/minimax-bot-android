@@ -131,9 +131,10 @@ class BunnyAsr {
 }
 
 class BunnySettingsPage extends StatefulWidget {
-  const BunnySettingsPage({super.key, required this.settings});
+  const BunnySettingsPage({super.key, required this.settings, this.tools});
 
   final BunnySettings settings;
+  final Map<String, dynamic>? tools;
 
   @override
   State<BunnySettingsPage> createState() => _BunnySettingsPageState();
@@ -227,6 +228,97 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
       ..showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(text)));
   }
 
+  String _toolTitle(String name) => switch (name) {
+    'ask_user' => _label('向用户提问', 'Ask user'),
+    'background_task' => _label('派给工作模型', 'Delegate task'),
+    'deliver_file' => _label('保存交付文件', 'Save deliverable'),
+    'list_deliverables' => _label('查看交付文件', 'List deliverables'),
+    'rename_deliverable' => _label('重命名文件', 'Rename file'),
+    'move_deliverable' => _label('移动文件', 'Move file'),
+    'rename_folder' => _label('重命名文件夹', 'Rename folder'),
+    'move_folder' => _label('移动文件夹', 'Move folder'),
+    'delete_deliverable' => _label('删除文件', 'Delete file'),
+    'delete_folder' => _label('删除文件夹', 'Delete folder'),
+    'list_attachments' => _label('查看本轮附件', 'List attachments'),
+    'read_attachment' => _label('读取附件内容', 'Read attachment'),
+    _ => name,
+  };
+
+  String _toolRole(String role) => switch (role) {
+    'assistant' => _label('助手', 'Assistant'),
+    'worker' => _label('工作模型', 'Worker'),
+    _ => role,
+  };
+
+  String _toolRisk(String risk) => switch (risk) {
+    'destructive' => _label('删除，不可撤销', 'Delete, irreversible'),
+    'sensitive' => _label('敏感操作，受权限模式约束', 'Sensitive, permission-gated'),
+    'write' => _label('写入文件', 'Writes files'),
+    _ => _label('无文件写入', 'No file writes'),
+  };
+
+  String _toolStatus(Map item, String role) {
+    final availability = item['availability'];
+    final info = availability is Map ? availability[role] : null;
+    if (info is! Map) return _label('不可用', 'Unavailable');
+    if (info['exposed'] == true) {
+      final requires = item['requires'];
+      final req = requires is Map && requires[role] is List ? (requires[role] as List) : const [];
+      if (req.contains('not-greeting')) return _label('可用（普通请求）', 'Available (regular requests)');
+      return _label('可用', 'Available');
+    }
+    return switch ('${info['reason']}') {
+      'assistant-model-required' => _label('未选择助手模型', 'Assistant model not selected'),
+      'worker-model-required' => _label('未选择工作模型', 'Worker model not selected'),
+      'current-attachment-required' => _label('需要本轮本地附件', 'Needs a local attachment this turn'),
+      'greeting-hidden' => _label('问候或致谢时不提供', 'Hidden for greetings'),
+      _ => _label('不可用', 'Unavailable'),
+    };
+  }
+
+  Widget _toolList(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final items = (widget.tools?['items'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          _label('连接运行后显示可用工具范围。', 'Available tool scope appears after connecting to the runtime.'),
+          style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant, height: 1.45),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (final item in items)
+          Builder(builder: (context) {
+            final name = '${item['name'] ?? ''}';
+            final roles = (item['roles'] as List? ?? const []).whereType<String>().toList();
+            final inputs = (item['inputs'] as List? ?? const []).whereType<String>().toList();
+            final status = roles.map((role) => '${_toolRole(role)}：${_toolStatus(item, role)}').join(' · ');
+            final detail = '${_toolRisk('${item['risk'] ?? ''}')} · ${_label('输入', 'Inputs')}：${inputs.isEmpty ? _label('无', 'none') : inputs.join('、')}';
+            return ListTile(
+              key: Key('bunny.settings.tool.$name'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text('${_toolTitle(name)} · $name', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 2),
+                  Text(status, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant, height: 1.35)),
+                  Text(detail, style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant, height: 1.35)),
+                ],
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -298,6 +390,21 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
                   value: _showMic,
                   onChanged: _working || !_loaded ? null : _toggleMic,
                 ),
+                const Divider(height: 34),
+                Text(
+                  _label('工具与能力', 'Tools & capabilities'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _label(
+                    '按角色和当前配置显示可用范围。每轮请求会根据是否问候、是否选择工作模型及本轮本地附件动态下发，不会每条消息发送全部工具。',
+                    'Shows scope by role and current configuration. Each request dynamically exposes tools by greeting, worker-model selection and current-turn local attachments instead of sending every tool every time.',
+                  ),
+                  style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant, height: 1.45),
+                ),
+                const SizedBox(height: 8),
+                KeyedSubtree(key: const Key('bunny.settings.tools'), child: _toolList(context)),
               ],
             ),
           ),

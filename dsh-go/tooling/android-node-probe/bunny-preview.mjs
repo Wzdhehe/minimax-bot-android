@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
-import { coordinate, quoteOf, fileOf, permissionAnswerAllows } from './bunny-actions.mjs';
+import { coordinate, quoteOf, fileOf, permissionAnswerAllows, toolCatalog } from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
 import fs from 'node:fs';
@@ -351,8 +351,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
   });
   async function state() {
-    return { preview:true, models:available, assistant:await selection('assistant'), task:await selection('task'),
-      permission: permission(), ...await history(), active:active(), terminal };
+    const assistant = await selection('assistant');
+    const task = await selection('task');
+    return { preview:true, models:available, assistant, task,
+      permission: permission(),
+      tools: toolCatalog({ assistantSelected: Boolean(assistant), workerSelected: Boolean(task),
+        hasAttachments: Boolean(current?.attachments?.length) }),
+      ...await history(), active:active(), terminal };
   }
   async function mutate(path, body) {
     if (path === '/history') return history(body.before);

@@ -543,6 +543,11 @@ class _BunnyHomeState extends State<BunnyHome> {
     return 'MiniMax ASR · asr-1.0 · ${label(ready ? '已配置' : '未配置', ready ? 'configured' : 'not configured')}';
   }
 
+  Map<String, dynamic>? get _toolState {
+    final tools = data?['tools'];
+    return tools is Map ? Map<String, dynamic>.from(tools) : null;
+  }
+
   Future<void> _pickModel(String role) async {
     final models = (data?['models'] as List? ?? const [])
         .whereType<Map>()
@@ -593,7 +598,7 @@ class _BunnyHomeState extends State<BunnyHome> {
               probe.close();
             }
           },
-          asrPage: (_) => BunnySettingsPage(settings: settings),
+          asrPage: (_) => BunnySettingsPage(settings: settings, tools: _toolState),
           asrConfigured: () async => ((await settings.readAsrKey()) ?? '').isNotEmpty,
         ),
       ),
@@ -608,7 +613,7 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BunnySettingsPage(settings: settings),
+        builder: (_) => BunnySettingsPage(settings: settings, tools: _toolState),
       ),
     );
     if (mounted) await _refreshSettings();
