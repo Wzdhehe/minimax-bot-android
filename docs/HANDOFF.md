@@ -13,6 +13,17 @@ P1、P2 后按[本地文件任务卡](handoff/T-Bunny-LocalFiles.md)做 P3d → 
 
 [开发计划书](BUNNY-ROADMAP.md) 新增 H1–H3。H1 本地搜索与消息定位可随 U1 时间戳推进。H2 筛选与 H3 逐条清理依赖 D1–D3 的真实上下文来源，禁止自动删除。尚未实现，不改变当前工具与审批开工顺序。
 
+## C1 授权文件读/查/写/替换工具（b161933）
+
+源码提交：`b161933d500db7f2aed9a573e28633dcfea0b21f`（`feat/t-plugins`，仅暂存 5 个文件；并行未提交改动继续保留在工作树）。A1 所需的官方 Assignment 服务源码未包含在当前 104 份缓存输入中，且 P0 Linux 验证待办，本阶段先完成依赖 P1/P2/P3d 已满足的 C1。
+
+- 工具注册表（`bunny-actions.mjs`、`bunny_settings.dart`）：新增 3 项并纳入角色/条件/风险/设置目录——`search_files`（deliverables 类、无写入风险、需模型且问候隐藏，检索本轮附件与交付物库）、`read_deliverable`（按 id 分页读取文本交付物，附 folder/path/version）、`edit_deliverable`（敏感操作，按 id+version+唯一 oldText→newText 替换，default/auto 审批、bypass 不询问）。工具总数 15，设置页补齐中英文标签。
+- 存储校验（`bunny-files.mjs`）：新增 `editFile({id, oldText, newText, version})`，事务内校验当前版本、`oldText` 恰好出现一次、结果非空且不超过 262144 字符，失败分别返回 `version_conflict`/`text_not_found`/`text_not_unique`/`invalid_content` 且不改原内容；版本不匹配时即使原文仍存在也拒绝。
+- 权限与审批（`bunny-actions.mjs`）：`permissionRequired` 将 `edit_deliverable` 在 default/auto 判为高风险；`permissionTargetVersion`/`currentTargetVersion` 绑定 `store.get(id).version`；审批问题展示实际文件名与所在文件夹（根目录标注）；批准后执行同时核对模型传入 version 与宿主捕获 targetVersion，迟到批准遇版本变化返回 `version_conflict` 且不写入；拒绝/冲突不记成功结果。
+- 搜索边界（`bunny-actions.mjs`）：`search_files` 只遍历本轮 `attachments.items` 与 deliverables store；文本附件/交付物/引用文本按 UTF-8 匹配并返回有上限截断片段（不返回全文或宿主路径）；ZIP 仅匹配条目名；二进制只按名称命中；revoked/异常附件跳过；不访问其他本地文件或凭据，查询长度 ≤200、结果数 1..20。
+- 本机已验证：`node --check bunny-actions.mjs bunny-files.mjs` 通过；全部可执行 JS 脚本 PASS（含新增 `test-bunny-authorized-files.mjs`：同名异目录读取/分页、版本与唯一原文编辑、三档审批与迟到批准、搜索范围/片段/凭据隔离/错误参数；`test-bunny-tools.mjs` 更新为 15 工具并校验 `edit_deliverable` 敏感标记与工作模型可用性）；`node --test bunny-store-session.test.mjs` 24 pass/0 fail；`flutter analyze --no-pub lib/bunny test/bots/bunny_timeline_test.dart` → No issues；定向 11 个 Flutter 测试文件（含 `bunny_settings_test.dart`）**94 项全部通过**。
+- 未验证：`test-bunny-store.mjs`（Linux bundle 集成）与依赖 Linux `.so` 的 `test-bunny-preview.py` 未运行；全量 `flutter test test/bots` 既有 17 项基线失败未处理；本阶段无 Kotlin/原生改动，未构建 APK、未做 Android 设备验证；P0、A1–A4、U2、D1–D3、H1–H3 等仍待开发。
+
 ## U1 消息时间戳与长会话分页（8fc2efa）
 
 源码提交：`8fc2efa3639f3638fa2c24f3a8c9e5a287fc46af`（`feat/t-plugins`，仅暂存本阶段 10 个文件；并行未提交改动继续保留在工作树：`bunny_home.dart` 的 `sigma: 28`、`bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart` 及未跟踪调研文件；暂存区 `bunny_home.dart` 使用基线 `sigma: 16`，提交后工作树仅剩 sigma 行差异）。
