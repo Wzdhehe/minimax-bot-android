@@ -279,6 +279,7 @@ async function runCalls(calls, { files, permissionMode = 'bypassPermissions' } =
   assert.equal(referenceHit.reference, true);
   assert.match(referenceHit.snippet, /reference needle-alpha/);
   const binaryHit = result.matches.find(m => m.id === 'att-bin');
+  assert.ok(binaryHit, 'binary attachments still match by name');
   assert.equal(binaryHit.snippet, undefined, 'binary attachments match by name only');
   const deliverableMatches = result.matches.filter(m => m.source === 'deliverable');
   assert.deepEqual(new Set(deliverableMatches.map(m => m.id)), new Set([short.id, duplicate.id, big.id]));
@@ -297,6 +298,8 @@ async function runCalls(calls, { files, permissionMode = 'bypassPermissions' } =
 
   const secret = await runCalls([{ name: 'search_files', args: { query: 'CREDENTIAL_SECRET_TOKEN' } }], { files });
   assert.deepEqual(secret.results.get('c0').matches, []);
+  const revokedByName = await runCalls([{ name: 'search_files', args: { query: 'vault-secret' } }], { files });
+  assert.deepEqual(revokedByName.results.get('c0').matches, [], 'revoked references drop out even when the name matches');
   const limited = await runCalls([{ name: 'search_files', args: { query: 'needle-alpha', limit: 1 } }], { files });
   assert.equal(limited.results.get('c0').matches.length, 1);
   const badQuery = await runCalls([{ name: 'search_files', args: { query: '   ' } }], { files });

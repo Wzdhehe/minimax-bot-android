@@ -73,16 +73,16 @@ function fakeStore(seed) {
   };
 }
 
-function permissionCardFor(createdAt, { requestId = 'perm_' + randomUUID(), action = 'move_deliverable', params = { id: 'f1', folder: 'Trash' }, source = { kind: 'main', sessionId: 's1' } } = {}) {
+function permissionCardFor(createdAt, { requestId = 'perm_' + randomUUID(), action = 'move_deliverable', params = { id: 'f1', folder: 'Trash' }, source = { kind: 'main', sessionId: 's1' }, risk = action.startsWith('delete_') ? 'high' : 'normal', targetVersion = null } = {}) {
   const expiresAt = createdAt + PERMISSION_TTL_MS;
   return {
     schemaVersion: 1,
     requestId,
     action,
     params,
-    risk: action.startsWith('delete_') ? 'high' : 'normal',
+    risk,
     digest: permissionDigest(action, params),
-    targetVersion: null,
+    targetVersion,
     createdAt,
     expiresAt,
     source,
@@ -165,7 +165,19 @@ const target = () => ({ f1: { id: 'f1', name: 'joke.txt', folder: '', mime: 'tex
   assert.equal(isStructuredPermission({ action: 'move_deliverable', params: { id: 'f1' }, risk: 'high' }), false);
   assert.throws(() => validatePermissionCard({ ...permission, digest: '0'.repeat(64) }), /permission_card_invalid/);
   assert.throws(() => validatePermissionCard({ ...permission, requestId: 'bad' }), /permission_card_invalid/);
-  assert.throws(() => validatePermissionCard({ ...permission, action: 'deliver_file' }), /permission_card_invalid/);
+  const fileVersion = 'a'.repeat(64);
+  const overwrite = permissionCardFor(base, { action: 'deliver_file',
+    params: { name: 'report.txt', content: 'new', folder: '' }, risk: 'high', targetVersion: fileVersion });
+  assert.equal(validatePermissionCard(overwrite), overwrite);
+  assert.equal(isStructuredPermission(overwrite), true);
+  for (const invalid of [
+    { ...overwrite, risk: 'normal' },
+    { ...overwrite, targetVersion: null },
+    { ...overwrite, targetVersion: 'absent' },
+    { ...overwrite, targetVersion: 'short' },
+    { ...overwrite, targetVersion: 'A'.repeat(64) },
+  ]) assert.throws(() => validatePermissionCard(invalid), /permission_card_invalid/);
+  assert.throws(() => validatePermissionCard({ ...permission, action: 'background_task', digest: permissionDigest('background_task', permission.params) }), /permission_card_invalid/);
   assert.throws(() => validatePermissionCard({ ...permission, expiresAt: permission.expiresAt + 1 }), /permission_card_invalid/);
   assert.equal(permissionSourceMatches(permission.source, { kind: 'main', sessionId: 's1', runId: 'r1' }), true);
   assert.equal(permissionSourceMatches(permission.source, { kind: 'main', sessionId: 's2', runId: 'r1' }), false);

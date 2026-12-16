@@ -1051,6 +1051,35 @@ await test('list_attachments reports reference items without path', async () => 
   assert.deepEqual(parsed.attachments[1], { id: legacy.id, name: 'note.txt', mime: 'text/plain', size: 4, path: legacy.path });
 });
 
+await test('readText trims trailing invalid UTF-8 without empty-success progress loops', async () => {
+  for (const options of [{}, { size: null }]) {
+    const { provider } = createBufferProvider(Buffer.from([0x61, 0xE4]), FID.buffer, options);
+    const reader = createLocalFileReader({ provider });
+    const first = await reader.readText(FID.buffer, { offset: 0, limit: 100 });
+    assert.equal(first.binary, false);
+    assert.equal(first.text, 'a');
+    assert.equal(first.offset, 0);
+    assert.equal(first.nextOffset, 1);
+    assert.equal(first.truncated, true);
+    const second = await reader.readText(FID.buffer, { offset: first.nextOffset, limit: 100 });
+    assert.equal(second.binary, true);
+    assert.equal(second.text, '');
+    assert.equal(second.offset, 1);
+    assert.equal(second.nextOffset, 1);
+  }
+  for (const bytes of [[0xE4], [0xC3], [0x80], [0xFF], [0xE4, 0xBD], [0xF0, 0x9F, 0x98]]) {
+    for (const options of [{}, { size: null }]) {
+      const { provider } = createBufferProvider(Buffer.from(bytes), FID.buffer, options);
+      const reader = createLocalFileReader({ provider });
+      const result = await reader.readText(FID.buffer, { offset: 0, limit: 100 });
+      assert.equal(result.binary, true, 'invalid UTF-8 must be binary: ' + bytes.join(','));
+      assert.equal(result.text, '');
+      assert.equal(result.offset, 0);
+      assert.equal(result.nextOffset, 0);
+    }
+  }
+});
+
 await test('readText UTF-8 pagination keeps characters whole and NUL marks binary', async () => {
   const text = '😀你好🚀世界abc中文测试结束🎉📦';
   const bytes = Buffer.from(text, 'utf8');

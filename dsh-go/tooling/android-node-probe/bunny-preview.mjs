@@ -56,11 +56,18 @@ export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 const PREVIEW_ERROR_CODES = new Set([
   'version_conflict', 'unsupported_file', 'request_too_large', 'file_too_large',
   'invalid_file', 'local_file_unavailable', 'local_file_revoked', 'not_seekable',
-  'size_unknown',
+  'size_unknown', 'permission_expired', 'ask_state_changed',
+]);
+const ASK_STATE_ERRORS = new Set([
+  'permission_closed', 'permission_changed', 'permission_missing', 'permission_source_mismatch',
+  'permission_message_mismatch', 'permission_schema_mismatch', 'permission_request_mismatch',
+  'permission_digest_mismatch', 'permission_version_mismatch', 'permission_decision_invalid',
+  'permission_decision_required', 'ask_changed', 'ask_closed', 'ask_busy',
 ]);
 
 export function previewErrorCode(error) {
-  const code = error && typeof error === 'object' ? error.message : '';
+  const raw = error && typeof error === 'object' ? error.message : '';
+  const code = ASK_STATE_ERRORS.has(raw) ? 'ask_state_changed' : raw;
   return PREVIEW_ERROR_CODES.has(code) ? code : 'preview_unavailable';
 }
 
@@ -190,6 +197,7 @@ export function createPreviewSendController({
     let decision;
     let card;
     let structured;
+    let held = false;
     try {
     if (askId !== undefined) {
       const ask = meta(askId)?.ask;
@@ -197,6 +205,7 @@ export function createPreviewSendController({
       decision = classifyAskSend(ask, now(), timeoutMs);
       if (inflightAsks.has(askId)) throw Error('ask_busy');
       inflightAsks.add(askId);
+      held = true;
       if (decision.kind === 'permission') {
         card = validatePermissionCard(decision.permission);
         structured = readPermissionDecision(body.permission, card);
@@ -301,7 +310,7 @@ export function createPreviewSendController({
         throw error;
       }
     } finally {
-      if (askId !== undefined) inflightAsks.delete(askId);
+      if (held && askId !== undefined) inflightAsks.delete(askId);
     }
   };
 }

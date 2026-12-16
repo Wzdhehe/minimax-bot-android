@@ -158,6 +158,14 @@ export const TOOL_REGISTRY = [
   },
 ];
 
+// Actions that can require user approval. `deliver_file` is included because
+// overwriting an existing target is gated even though normal writes are not;
+// the permission validator adds the overwrite-only constraints for that action.
+export const APPROVAL_ACTIONS = new Set([
+  ...TOOL_REGISTRY.filter(tool => tool.risk === 'sensitive' || tool.risk === 'destructive').map(tool => tool.name),
+  'deliver_file',
+]);
+
 export function toolsForRequest({ role, greeting = false, hasWorker = false, hasAttachments = false }) {
   return TOOL_REGISTRY.filter(tool => tool.roles.includes(role)).filter(tool => {
     const required = tool.requires[role] ?? [];
@@ -330,7 +338,6 @@ function mediaAnthropic(file) {
     source: { type: 'base64', media_type: file.mime, data: file.data } };
 }
 
-const SENSITIVE_ACTIONS = new Set(TOOL_REGISTRY.filter(tool => tool.risk === 'sensitive' || tool.risk === 'destructive').map(tool => tool.name));
 const DESTRUCTIVE_ACTIONS = new Set(TOOL_REGISTRY.filter(tool => tool.risk === 'destructive').map(tool => tool.name));
 const TRASH_SEGMENT = /^(?:trash|\.trash|回收站|废纸篓|垃圾桶)$/i;
 
@@ -344,7 +351,8 @@ function isTrashPath(value) {
 export function permissionRequired(mode, name, params, context = {}) {
   const overwrite = name === 'deliver_file' && context?.overwrite === true;
   const editsExisting = name === 'edit_deliverable';
-  if (!SENSITIVE_ACTIONS.has(name) && !overwrite) return null;
+  const gated = name === 'deliver_file' ? overwrite : APPROVAL_ACTIONS.has(name);
+  if (!gated) return null;
   if (mode === 'bypassPermissions') return null;
   const highRisk = overwrite || editsExisting || DESTRUCTIVE_ACTIONS.has(name) || (name === 'move_deliverable'
     ? isTrashPath(params?.folder)
@@ -553,6 +561,10 @@ export function payload(model, input, tools, file, agent = 'assistant') {
   }
   if (apiFormat === 'google-generative-ai') {
     const contents = [];
+    const systemParts = [{ text: system }];
+    for (const m of working) {
+      if (m.role === 'system') systemParts.push({ text: typeof m.content === 'string' ? m.content : String(m.content ?? '') });
+    }
     for (let idx = 0; idx < working.length; idx++) {
       const m = working[idx];
       if (m.role === 'tool') {
@@ -569,7 +581,7 @@ export function payload(model, input, tools, file, agent = 'assistant') {
         contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts });
       }
     }
-    return { contents, systemInstruction: { parts: [{ text: system }] },
+    return { contents, systemInstruction: { parts: systemParts },
       ...(effort && { generationConfig: { thinkingConfig: { thinkingLevel: effort.toUpperCase() } } }),
       ...(tools.length && { tools: [{ functionDeclarations: tools }] }) };
   }
@@ -818,6 +830,7 @@ async function searchAuthorizedFiles(params, files) {
       }
     } catch {
       // Unavailable or revoked attachments drop out instead of widening access.
+      matched = false;
     }
     if (!matched) continue;
     matches.push({ source: 'attachment', id: item.id, name: item.name,

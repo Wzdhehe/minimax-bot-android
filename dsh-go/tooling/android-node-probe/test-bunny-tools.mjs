@@ -128,6 +128,23 @@ for (const apiFormat of formats) {
   assertPlainTools(worker, apiFormat);
 }
 
+{
+  const spaceContext = 'SPACE_CONTEXT_SENT_ONCE';
+  const input = [
+    { role: 'system', content: spaceContext },
+    { role: 'user', content: 'hello' },
+  ];
+  for (const apiFormat of formats) {
+    const request = payload(modelFor(apiFormat), input, toolsForRequest({ role: 'assistant' }), null, 'assistant');
+    const serialized = JSON.stringify(request);
+    assert.equal(serialized.split(spaceContext).length - 1, 1, apiFormat + ' keeps Space context exactly once');
+    if (apiFormat === 'google-generative-ai') {
+      assert.ok(request.systemInstruction.parts.some(part => part.text === spaceContext), 'Google maps Space context into systemInstruction');
+      assert.equal(JSON.stringify(request.contents).includes(spaceContext), false, 'Google does not duplicate Space context in contents');
+    }
+  }
+}
+
 function textEvents(apiFormat, text) {
   if (apiFormat === 'anthropic-messages') {
     return [{ type: 'content_block_delta', delta: { type: 'text_delta', text } }];

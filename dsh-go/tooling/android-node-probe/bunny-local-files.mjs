@@ -77,8 +77,7 @@ function uint64(buffer, offset) {
 }
 
 function decodeUtf8Prefix(bytes, limit) {
-  let trim = 0;
-  while (trim <= Math.min(3, bytes.length)) {
+  for (let trim = 0; trim <= 3 && trim < bytes.length; trim++) {
     const slice = bytes.subarray(0, bytes.length - trim);
     if (slice.includes(0)) return { binary: true };
     try {
@@ -89,9 +88,9 @@ function decodeUtf8Prefix(bytes, limit) {
         if (!clipped) clipped = text.slice(0, 2);
         return { text: clipped, consumed: Buffer.byteLength(clipped, 'utf8'), truncated: true };
       }
-      return { text, consumed: slice.length, truncated: false };
+      return { text, consumed: slice.length, truncated: trim > 0 };
     } catch {
-      trim++;
+      // Try trimming up to three bytes of an incomplete trailing code point.
     }
   }
   return { binary: true };

@@ -100,7 +100,13 @@ assert.equal(previewErrorCode(Error('invalid_file')), 'invalid_file');
 assert.equal(previewErrorCode(Error('not_seekable')), 'not_seekable');
 assert.equal(previewErrorCode(Error('version_conflict')), 'version_conflict');
 assert.equal(previewErrorCode(Error('local path /data/user/0/secret')), 'preview_unavailable');
-assert.equal(previewErrorCode(Error('permission_decision_required')), 'preview_unavailable');
+assert.equal(previewErrorCode(Error('permission_decision_required')), 'ask_state_changed');
+assert.equal(previewErrorCode(Error('permission_closed')), 'ask_state_changed');
+assert.equal(previewErrorCode(Error('ask_changed')), 'ask_state_changed');
+assert.equal(previewErrorCode(Error('permission_version_mismatch')), 'ask_state_changed');
+assert.equal(previewErrorCode(Error('ask_busy')), 'ask_state_changed');
+assert.equal(previewErrorCode(Error('permission_expired')), 'permission_expired');
+assert.equal(previewErrorCode(Error('permission_card_invalid')), 'preview_unavailable');
 assert.equal(previewErrorCode(null), 'preview_unavailable');
 
 // mm_file:// references are accepted only by anthropic-messages models that

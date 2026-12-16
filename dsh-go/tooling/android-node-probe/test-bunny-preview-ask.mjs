@@ -344,4 +344,26 @@ for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
   assert.equal(skipHarness.readAsk('n2').status, 'answered');
 }
 
+{
+  const h = makeHarness();
+  h.seed('n4', normalAsk(base));
+  h.time.now = base + 1000;
+  const body = { text: 'One', askId: 'n4' };
+  const results = await Promise.allSettled([
+    h.controller(body),
+    h.controller(body),
+    h.controller(body),
+  ]);
+  assert.equal(results.filter(row => row.status === 'fulfilled').length, 1);
+  assert.equal(results.filter(row => row.status === 'rejected').length, 2);
+  for (const row of results.filter(row => row.status === 'rejected')) {
+    assert.match(String(row.reason?.message ?? row.reason), /ask_busy/);
+  }
+  assert.equal(h.submissions.length, 1);
+  assert.equal(h.submissions[0].text, 'One');
+  assert.equal(h.runs.length, 1);
+  assert.equal(h.readAsk('n4').status, 'answered');
+  assert.equal(h.readAsk('n4').answer, 'One');
+}
+
 console.log('PASS: P2a/P2b expired/skipped permission rejected server-side; structured decision required; normal Ask late answer accepted');

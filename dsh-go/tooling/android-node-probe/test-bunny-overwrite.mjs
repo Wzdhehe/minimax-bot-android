@@ -12,6 +12,8 @@ import {
   permissionSignature,
 } from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
+import { createPermissionStore } from './bunny-permissions.mjs';
+import { createPreviewSendController } from './bunny-preview.mjs';
 
 function testDb() {
   const raw = new DatabaseSync(':memory:');
@@ -435,6 +437,113 @@ function approval(card, allow) {
   assert.equal(run.ask.permission.digest.length, 64);
   assert.equal(permissionSignature('deliver_file', params), permissionSignature('deliver_file', { ...params }));
   assert.notEqual(run.ask.permission.digest, permissionSignature('move_deliverable', params));
+}
+
+// The real preview path persists the overwrite card it is shown and a
+// structured decision consumed once may execute that exact target version.
+function overwriteSendHarness(db, permission, ask) {
+  const permissions = createPermissionStore({ db });
+  permissions.create({ messageId: 'ask-overwrite', permission });
+  const asks = new Map([['ask-overwrite', { ask }]]);
+  const submissions = [], runs = [];
+  const controller = createPreviewSendController({
+    meta: id => asks.get(id),
+    patch: (id, fields) => {
+      const value = { ...(asks.get(id) ?? {}) };
+      for (const [key, item] of Object.entries(fields)) {
+        if (item === undefined) delete value[key]; else value[key] = item;
+      }
+      asks.set(id, value);
+      return value;
+    },
+    selection: async role => role === 'assistant' ? model : null,
+    permissionMode: () => 'default',
+    attachments: { get() { throw Error('unexpected_attachment'); } },
+    quoteOf: () => undefined,
+    fileOf: () => undefined,
+    permissions,
+    source: () => ({ kind: 'main', sessionId: 's1' }),
+    submitText: async (text, runId) => {
+      submissions.push({ text, runId });
+      return { stop: async () => 'accepted', completion: Promise.resolve({ status: 'completed' }) };
+    },
+    onStart(run) { runs.push(run); },
+    onFinish() {},
+    createId: () => 'run-overwrite-' + (runs.length + 1),
+  });
+  return { controller, permissions, submissions, runs };
+}
+function decisionBody(permission, decision = 'allow') {
+  return {
+    text: decision === 'allow' ? '允许' : '拒绝',
+    askId: 'ask-overwrite',
+    permission: {
+      schemaVersion: 1, requestId: permission.requestId, decision,
+      digest: permission.digest, targetVersion: permission.targetVersion,
+    },
+  };
+}
+
+{
+  const { db, store } = makeStore();
+  const original = store.deliver({ name: 'note.txt', content: 'old content', folder: '工作' });
+  const params = { name: 'note.txt', content: 'approved content', folder: '工作' };
+  const { run } = await askFor(store, params);
+  assert.ok(run.ask);
+  const h = overwriteSendHarness(db, run.ask.permission, run.ask);
+  const approval = await h.controller(decisionBody(run.ask.permission));
+  assert.ok(approval.id);
+  assert.equal(h.submissions.length, 1);
+  assert.equal(h.runs.length, 1);
+  assert.equal(h.runs[0].permission.allow, true);
+  assert.equal(h.runs[0].permission.targetVersion, original.version);
+  assert.equal(h.permissions.get(run.ask.permission.requestId).status, 'claimed');
+  await assert.rejects(() => h.controller(decisionBody(run.ask.permission)), /permission_closed/);
+  assert.equal(h.submissions.length, 1);
+  const client = scriptedClient([textEvents('已覆盖')]);
+  const segments = await coordinate(h.runs[0], {
+    client, input: [{ role: 'user', content: '允许' }], check() {}, files: { store },
+  }, () => {});
+  assert.deepEqual(segments, ['已覆盖']);
+  const after = store.read(original.id);
+  assert.equal(after.text, 'approved content');
+  assert.notEqual(after.version, original.version);
+}
+
+{
+  const { db, store } = makeStore();
+  const original = store.deliver({ name: 'deny.txt', content: 'keep content', folder: '' });
+  const { run } = await askFor(store, { name: 'deny.txt', content: 'rejected content', folder: '' });
+  const h = overwriteSendHarness(db, run.ask.permission, run.ask);
+  await h.controller(decisionBody(run.ask.permission, 'deny'));
+  assert.equal(h.runs[0].permission.allow, false);
+  const client = scriptedClient([textEvents('已取消')]);
+  const segments = await coordinate(h.runs[0], {
+    client, input: [{ role: 'user', content: '拒绝' }], check() {}, files: { store },
+  }, () => {});
+  assert.deepEqual(segments, ['已取消']);
+  assert.equal(store.read(original.id).text, 'keep content');
+}
+
+{
+  const { db, store } = makeStore();
+  const original = store.deliver({ name: 'race.txt', content: 'before', folder: '工作' });
+  const { run } = await askFor(store, { name: 'race.txt', content: 'approved stale', folder: '工作' });
+  const h = overwriteSendHarness(db, run.ask.permission, run.ask);
+  await h.controller(decisionBody(run.ask.permission));
+  store.deliver({ name: 'race.txt', content: 'changed meanwhile', folder: '工作' });
+  const outcomes = [];
+  const client = scriptedClient([textEvents('已报告冲突')]);
+  const segments = await coordinate(h.runs[0], {
+    client, input: [{ role: 'user', content: '允许' }], check() {}, files: { store },
+    onPermissionOutcome: (requestId, outcome, result) => outcomes.push({ requestId, outcome, result }),
+  }, () => {});
+  assert.deepEqual(segments, ['已报告冲突']);
+  assert.equal(outcomes.length, 1);
+  assert.equal(outcomes[0].outcome, 'failed');
+  assert.equal(JSON.parse(outcomes[0].result).error, 'version_conflict');
+  assert.equal(store.read(original.id).text, 'changed meanwhile');
+  assert.equal(h.runs[0].permissionOutcome, undefined);
 }
 
 console.log('PASS: P2c deliver_file create/overwrite modes, target versions, conflicts, retry confirmation and direct library version checks');

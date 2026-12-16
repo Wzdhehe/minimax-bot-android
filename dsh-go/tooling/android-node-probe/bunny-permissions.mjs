@@ -2,13 +2,11 @@
 // Persistent structured permission requests for Bunny preview. The host owns
 // the action, canonical params digest, target version, source and expiry; a
 // UI decision can only reference them by request ID and exact version fields.
-import { PERMISSION_TTL_MS, TOOL_REGISTRY, permissionDigest } from './bunny-actions.mjs';
+import { APPROVAL_ACTIONS, PERMISSION_TTL_MS, permissionDigest } from './bunny-actions.mjs';
 
 const REQUEST_ID = /^perm_[A-Za-z0-9-]{8,64}$/;
 const DIGEST = /^[a-f0-9]{64}$/;
-const SENSITIVE = new Set(TOOL_REGISTRY
-  .filter(tool => tool.risk === 'sensitive' || tool.risk === 'destructive')
-  .map(tool => tool.name));
+const FILE_VERSION = /^[a-f0-9]{64}$/;
 
 function plainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -18,7 +16,7 @@ export function validatePermissionCard(permission) {
   if (!plainObject(permission)) throw Error('permission_card_invalid');
   if (permission.schemaVersion !== 1) throw Error('permission_card_invalid');
   if (typeof permission.requestId !== 'string' || !REQUEST_ID.test(permission.requestId)) throw Error('permission_card_invalid');
-  if (typeof permission.action !== 'string' || !SENSITIVE.has(permission.action)) throw Error('permission_card_invalid');
+  if (typeof permission.action !== 'string' || !APPROVAL_ACTIONS.has(permission.action)) throw Error('permission_card_invalid');
   if (!plainObject(permission.params)) throw Error('permission_card_invalid');
   if (typeof permission.digest !== 'string' || !DIGEST.test(permission.digest) ||
       permission.digest !== permissionDigest(permission.action, permission.params)) throw Error('permission_card_invalid');
@@ -32,6 +30,11 @@ export function validatePermissionCard(permission) {
   if (!plainObject(permission.source) || typeof permission.source.kind !== 'string' || !permission.source.kind ||
       typeof permission.source.sessionId !== 'string' || !permission.source.sessionId) throw Error('permission_card_invalid');
   if (permission.risk !== 'high' && permission.risk !== 'normal') throw Error('permission_card_invalid');
+  // An overwrite card must bind the host-captured existing file version and
+  // carry the high-risk label. New-file writes never produce a card.
+  if (permission.action === 'deliver_file' &&
+      (permission.risk !== 'high' || typeof permission.targetVersion !== 'string' ||
+        !FILE_VERSION.test(permission.targetVersion))) throw Error('permission_card_invalid');
   return permission;
 }
 
