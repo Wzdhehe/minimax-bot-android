@@ -65,7 +65,7 @@ export async function runBunnyChat({ api, installMobileFilesystem, Database, nat
     classifyQueuedItem: () => 'ready',
     onPreparing: completions.prepareExecution, onExecution: completions.observe });
   const turns = api.createTurnSubmissionService({ queue, completions, dispatcher, activeTurnId: () => undefined });
-  const ports = probeIngress(api, sessions, messages, { turns, queue, abort: textExecutor.abort });
+  const ports = probeIngress(api, sessions, messages, { turns, queue, abort: textExecutor.abort }, main.rawDb);
   const session = createBunnyStoreSession({ store, worklines, coordinator, ...ports, enabled,
     readWorklines: api.readBunnyWorklines, textExecutor,
     resolveModel: () => model });

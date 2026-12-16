@@ -24,6 +24,7 @@ import 'bunny_markdown.dart';
 import 'bunny_model_sheet.dart';
 import 'bunny_settings.dart';
 import 'bunny_theme.dart';
+import 'bunny_timeline.dart';
 
 typedef BunnyData = Map<String, dynamic>;
 
@@ -222,7 +223,7 @@ class BunnyHome extends StatefulWidget {
   State<BunnyHome> createState() => _BunnyHomeState();
 }
 
-class _BunnyHomeState extends State<BunnyHome> {
+class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   late final BunnyClient client = widget.client ?? BunnyClient();
   late final BunnyPicker picker = widget.picker ?? const DeviceBunnyPicker();
   late final BunnyLocalFilePicker? localFiles = widget.localFiles ??
@@ -247,6 +248,7 @@ class _BunnyHomeState extends State<BunnyHome> {
   BunnyAttachment? attachment;
   String? _asrKey;
   bool _showMic = true;
+  bool _backgrounded = false;
   ThemeMode _localThemeMode = ThemeMode.system;
   int generation = 0;
   int _localSeq = 0;
@@ -268,6 +270,7 @@ class _BunnyHomeState extends State<BunnyHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) LaunchController.active.value?.ready(waitsForEngine: false);
@@ -277,7 +280,21 @@ class _BunnyHomeState extends State<BunnyHome> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _backgrounded = true;
+      return;
+    }
+    if (state != AppLifecycleState.resumed || !_backgrounded) return;
+    _backgrounded = false;
+    // Coming back may have missed terminal state while the process was paused.
+    // Refresh through the merge path so loaded older pages and the anchor stay.
+    if (mounted && data != null && !busy && !sending) unawaited(_load(reconnect: false));
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     pollTimer?.cancel();
     generation++;
     scroll.removeListener(_onScroll);
@@ -324,10 +341,16 @@ class _BunnyHomeState extends State<BunnyHome> {
       final state = await client.call('state');
       if (!mounted || id != generation) return;
       if (state['preview'] != true) throw const FormatException();
-      final list = (state['messages'] as List? ?? const [])
+      final incoming = (state['messages'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      final merged = mergeBunnyLatest(
+        current: messages,
+        latest: incoming,
+        currentCursor: nextCursor,
+        latestCursor: state['nextCursor'] as String?,
+      );
       final active = state['active'];
       final activeId = active is Map ? active['id'] as String? : null;
       final terminal = state['terminal'] as String?;
@@ -342,8 +365,8 @@ class _BunnyHomeState extends State<BunnyHome> {
       }
       setState(() {
         data = state;
-        messages = list;
-        nextCursor = state['nextCursor'] as String?;
+        messages = merged.messages;
+        nextCursor = merged.nextCursor;
         waiting = activeId != null;
         activeRead = active is Map && active['read'] == true;
         _activeId = activeId;
@@ -376,11 +399,14 @@ class _BunnyHomeState extends State<BunnyHome> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final known = messages.map((m) => '${m['id']}').toSet();
-      final fresh = older.where((m) => !known.contains('${m['id']}')).toList();
+      final merged = mergeBunnyOlder(
+        current: messages,
+        older: older,
+        nextCursor: page['nextCursor'] as String?,
+      );
       setState(() {
-        messages = [...fresh, ...messages];
-        nextCursor = page['nextCursor'] as String?;
+        messages = merged.messages;
+        nextCursor = merged.nextCursor;
         loadingOlder = false;
       });
     } catch (_) {
@@ -1240,6 +1266,31 @@ class _BunnyHomeState extends State<BunnyHome> {
     return out;
   }
 
+  Widget _timeSeparator(BuildContext context, BunnyTimeMark mark) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      key: Key('bunny.time.${mark.id}'),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Center(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow.withValues(alpha: .72),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: bunnyGlassHairline(context), width: .5),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            child: Text(
+              bunnyFormatTimeMark(context, mark),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: colors.onSurfaceVariant),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _actions(BunnyData row) {
     final id = '${row['id']}';
     final compact = TextButton.styleFrom(
@@ -1248,10 +1299,12 @@ class _BunnyHomeState extends State<BunnyHome> {
       minimumSize: const Size(0, 32),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
+    final created = bunnyMessageCreatedAtMs(row);
+    final fullTime = created == null ? null : bunnyFormatFullTime(context, created);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Wrap(
-        spacing: 2,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           TextButton.icon(
             key: Key('bunny.copy.$id'),
@@ -1260,6 +1313,7 @@ class _BunnyHomeState extends State<BunnyHome> {
             icon: const Icon(Icons.copy_rounded, size: 15),
             label: Text(label('复制', 'Copy')),
           ),
+          const SizedBox(width: 2),
           TextButton.icon(
             key: Key('bunny.reply.$id'),
             style: compact,
@@ -1267,6 +1321,19 @@ class _BunnyHomeState extends State<BunnyHome> {
             icon: const Icon(Icons.reply_rounded, size: 15),
             label: Text(label('回复', 'Reply')),
           ),
+          if (fullTime != null) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                fullTime,
+                key: Key('bunny.fulltime.$id'),
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1874,6 +1941,7 @@ class _BunnyHomeState extends State<BunnyHome> {
       ...messages,
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
     ];
+    final timeMarks = bunnyTimelineMarks(messages);
     final empty = messages.isEmpty && !waiting;
     final media = MediaQuery.of(context);
     final topInset = media.padding.top + kToolbarHeight;
@@ -1995,7 +2063,17 @@ class _BunnyHomeState extends State<BunnyHome> {
                                         } else {
                                           child = _assistantBubble(row);
                                         }
-                                        return RepaintBoundary(key: ValueKey(id), child: child);
+                                        final mark = timeMarks[id];
+                                        final entry = mark == null
+                                            ? child
+                                            : Column(
+                                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                children: [
+                                                  _timeSeparator(context, mark),
+                                                  child,
+                                                ],
+                                              );
+                                        return RepaintBoundary(key: ValueKey(id), child: entry);
                                       },
                                     ),
                             ),

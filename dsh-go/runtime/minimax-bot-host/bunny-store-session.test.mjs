@@ -363,6 +363,45 @@ test('history reads only the active root and returns text without private metada
   }
 });
 
+test('history carries only a reliable persisted time and never extra metadata', async () => {
+  const rows = [
+    { msgId: 'a', role: 'user', text: 'one', createdAtMs: 1797416400000, raw: { timestamp: 1, private: 'x' } },
+    { msgId: 'b', role: 'assistant', text: 'two', raw: { timestamp: 1797416460000, private: 'x' }, thinking: 'private' },
+    { msgId: 'c', role: 'assistant', text: 'three', raw: { created_at: '1797416520000' } },
+    { msgId: 'd', role: 'user', text: 'four', raw: { createdAtMs: 1797416580000 } },
+    { msgId: 'e', role: 'assistant', text: 'old', raw: { private: true } },
+  ];
+  const badTimes = [0, -5, 1.5, 'abc', '12.5', 8640000000000001, NaN, Infinity, null, true];
+  for (const bad of badTimes) {
+    rows.push({ msgId: 'bad-' + String(bad), role: 'user', text: 'x',
+      raw: { timestamp: bad }, createdAtMs: bad });
+  }
+  const { session } = fixture({
+    coordinator: { withMainSession: run => run('current'), reportViewState: assert.fail },
+    query: { async listMessages(id, options) {
+      assert.equal(id, 'current');
+      assert.deepEqual(options, { limit: 100 });
+      return { hasMore: false, messages: rows };
+    } },
+  });
+  const page = await session.history({ limit: 100 });
+  assert.deepEqual(page, {
+    sessionId: 'current',
+    messages: [
+      { id: 'a', role: 'user', text: 'one', createdAtMs: 1797416400000 },
+      { id: 'b', role: 'assistant', text: 'two', createdAtMs: 1797416460000 },
+      { id: 'c', role: 'assistant', text: 'three', createdAtMs: 1797416520000 },
+      { id: 'd', role: 'user', text: 'four', createdAtMs: 1797416580000 },
+      { id: 'e', role: 'assistant', text: 'old' },
+      ...badTimes.map(bad => ({ id: 'bad-' + String(bad), role: 'user', text: 'x' })),
+    ],
+    hasMore: false,
+  });
+  const serialized = JSON.stringify(page);
+  assert.ok(!serialized.includes('private'));
+  assert.ok(!serialized.includes('thinking'));
+});
+
 test('a retired or malformed history page cannot be displayed', async () => {
   for (const close of [true, false]) {
     const gate = Promise.withResolvers();

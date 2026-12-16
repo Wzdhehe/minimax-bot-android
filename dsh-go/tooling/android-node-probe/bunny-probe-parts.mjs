@@ -68,7 +68,39 @@ export function probeQueue(api, main, sessions) {
   return { completions, queue, acceptance, capability };
 }
 
-export function probeIngress(api, sessions, messages, dispatch) {
+/** Attaches the persisted row column `created_at_ms` to compatibility history
+ * messages without narrowing the official message query contract. */
+export function attachMessageTimes(rawDb, sessionId, page) {
+  if (!rawDb || typeof rawDb.prepare !== 'function' || !page || !Array.isArray(page.messages) ||
+      typeof sessionId !== 'string' || !sessionId) return page;
+  const ids = [];
+  for (const message of page.messages) {
+    const id = message?.msgId;
+    if (typeof id === 'string' && id && id.length <= 256 && !ids.includes(id)) ids.push(id);
+  }
+  if (!ids.length || ids.length > 200) return page;
+  const times = new Map();
+  try {
+    const statement = rawDb.prepare('SELECT msg_id, created_at_ms FROM local_runtime_message_rows ' +
+      'WHERE session_id = ? AND msg_id IN (' + ids.map(() => '?').join(',') + ')');
+    const rows = statement.all ? statement.all(sessionId, ...ids) : statement(sessionId, ...ids);
+    for (const row of rows ?? []) {
+      const id = row?.msg_id, time = row?.created_at_ms;
+      if (typeof id === 'string' && Number.isSafeInteger(time) && time > 0 && time <= 8640000000000000) {
+        times.set(id, time);
+      }
+    }
+  } catch {
+    return page;
+  }
+  if (!times.size) return page;
+  return { ...page, messages: page.messages.map(message => {
+    const time = typeof message?.msgId === 'string' ? times.get(message.msgId) : undefined;
+    return time === undefined ? message : { ...message, createdAtMs: time };
+  }) };
+}
+
+export function probeIngress(api, sessions, messages, dispatch, rawDb = null) {
   const { turns, queue } = dispatch;
   const submission = api.createV1CompatibleTurnSubmission({
     turns, attachmentMaterializer: { async materialize({ message }) {
@@ -80,5 +112,8 @@ export function probeIngress(api, sessions, messages, dispatch) {
     submission, turns: { abort: dispatch.abort }, sessions: { repository: sessions, queue,
       messages: { repository: messages, query: { list: ({ sessionId, ...options }) => messages.list(sessionId, options) } } },
   });
-  return { ingress, query };
+  if (!rawDb) return { ingress, query };
+  const listMessages = query.listMessages;
+  return { ingress, query: { ...query,
+    listMessages: async (sessionId, options) => attachMessageTimes(rawDb, sessionId, await listMessages(sessionId, options)) } };
 }

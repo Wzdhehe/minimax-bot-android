@@ -3,6 +3,18 @@
 // already bound official lazy store. Never infer eligibility from stored data.
 const failure = code => Object.assign(new Error(code), { code });
 
+function historyTime(row) {
+  if (!row || typeof row !== 'object') return undefined;
+  const candidates = [row.createdAtMs, row.raw?.createdAtMs, row.raw?.timestamp, row.raw?.created_at];
+  for (const value of candidates) {
+    const number = typeof value === 'string' && /^[0-9]{1,16}$/.test(value) ? Number(value) : value;
+    if (typeof number === 'number' && Number.isSafeInteger(number) && number > 0 && number <= 8640000000000000) {
+      return number;
+    }
+  }
+  return undefined;
+}
+
 export function createBunnyStoreSession({ store, enabled, readWorklines, worklines, coordinator, ingress, query, textExecutor, resolveModel }) {
   if (typeof enabled !== 'function' || typeof readWorklines !== 'function' ||
       typeof store?.open !== 'function' || typeof store.close !== 'function') {
@@ -155,13 +167,18 @@ export function createBunnyStoreSession({ store, enabled, readWorklines, worklin
               page.nextCursor === before || page.nextCursor.length > 256))) throw failure('bunny_history_invalid');
         // Display text only. Never export raw records, tool arguments, private
         // reasoning, attachment locations, or a session selected by the caller.
+        // Time is the persisted row time when the query layer exposes it, or the
+        // normalized display timestamp of that same row; untrusted values are
+        // dropped so old rows without a reliable time render no timestamp.
         const messages = [];
         for (const row of page.messages) {
           if (!['user', 'assistant'].includes(row?.role) || row.kind || !row.text) continue;
           if (typeof row.msgId !== 'string' || !row.msgId.trim() || typeof row.text !== 'string') {
             throw failure('bunny_history_invalid');
           }
-          messages.push({ id: row.msgId, role: row.role, text: row.text });
+          const createdAtMs = historyTime(row);
+          messages.push({ id: row.msgId, role: row.role, text: row.text,
+            ...(createdAtMs !== undefined ? { createdAtMs } : {}) });
         }
         return { sessionId, messages, hasMore: page.hasMore, ...(page.hasMore ? { nextCursor: page.nextCursor } : {}) };
       });

@@ -308,7 +308,7 @@ async function execute(dir) {
   const { roots, coordinator, messages } = probeRoot(api, main, dataDir, store, sessions, created, pointer);
   const dispatch = createDispatchFixture(api, main, sessions, coordinator, messages);
   const { queue, turns, wakes } = dispatch;
-  const { ingress, query } = probeIngress(api, sessions, messages, dispatch);
+  const { ingress, query } = probeIngress(api, sessions, messages, dispatch, main.rawDb);
   const session = createBunnyStoreSession({ store, worklines, coordinator, ingress, query, enabled: () => enabled(true, policy), readWorklines: api.readBunnyWorklines });
   try {
     let calls = 0;

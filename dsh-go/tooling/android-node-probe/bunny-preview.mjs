@@ -400,7 +400,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     classifyQueuedItem: () => current ? 'ready' : 'defer',
     onPreparing: completions.prepareExecution, onExecution: completions.observe });
   const turns = api.createTurnSubmissionService({ queue, completions, dispatcher, activeTurnId: () => undefined });
-  const ports = probeIngress(api, sessions, messages, { turns, queue, abort: executor.abort });
+  const ports = probeIngress(api, sessions, messages, { turns, queue, abort: executor.abort }, main.rawDb);
   const session = createBunnyStoreSession({ store, worklines, coordinator, ...ports, enabled,
     readWorklines: api.readBunnyWorklines, textExecutor: executor, resolveModel: () => current.model });
   const mainView = await session.enterMain(null);
