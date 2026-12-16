@@ -1,9 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'bunny_test_support.dart';
+
+Map<String, dynamic> _permissionMessage(int now, {String status = 'pending', int? skippedAt}) {
+  final ask = <String, dynamic>{
+    'steps': [
+      {
+        'question': 'Bunny 请求移动文件。是否允许？',
+        'multiple': false,
+        'options': [
+          {'label': 'allow', 'description': ''},
+          {'label': 'deny', 'description': ''},
+        ],
+      },
+    ],
+    'createdAt': now,
+    'expiresAt': now + 60000,
+    'status': status,
+    'permission': {
+      'schemaVersion': 1,
+      'requestId': 'perm_test-0001',
+      'action': 'move_deliverable',
+      'params': {'id': 'f1', 'folder': 'Trash'},
+      'risk': 'high',
+      'digest': List.filled(64, 'a').join(),
+      'targetVersion': null,
+      'createdAt': now,
+      'expiresAt': now + 60000,
+      'source': {'kind': 'main', 'sessionId': 's1'},
+    },
+  };
+  if (skippedAt != null) ask['skippedAt'] = skippedAt;
+  return {
+    'id': 'p1',
+    'role': 'assistant',
+    'text': 'Bunny 请求移动文件。是否允许？',
+    'ask': ask,
+  };
+}
 
 void main() {
   testWidgets('history pagination loads older messages above the current page', (tester) async {
@@ -57,7 +95,7 @@ void main() {
     expect(find.text('回复失败'), findsNothing);
   });
 
-  testWidgets('send error keeps the optimistic bubble with a retry button', (tester) async {
+  testWidgets('send error keeps the optimistic bubble, restores draft and shows a localized message', (tester) async {
     final client = FakeBunnyClient();
     client.failSend = 'offline';
     final settings = await memorySettings();
@@ -68,12 +106,170 @@ void main() {
     await tester.tap(find.byKey(const Key('bunny.send')));
     await tester.pump();
     expect(find.text('发送失败'), findsOneWidget);
+    expect(find.text('发送失败，已保留输入'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const Key('bunny.draft'))).controller!.text, '会失败');
     await tester.tap(find.byKey(const Key('bunny.retry.local-1')));
     await tester.pump();
     expect(client.sentBodies.length, 2);
     expect(client.sentBodies.last, {'text': '会失败'});
     expect(find.text('发送失败'), findsNothing);
     expect(find.byKey(const Key('bunny.thinking')), findsOneWidget);
+  });
+
+  testWidgets('failed send restores the reply quote and draft', (tester) async {
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      {'id': 'a1', 'role': 'assistant', 'text': '引用来源'},
+    ];
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const Key('bunny.bubble.a1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.menu.reply.a1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.quote')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('bunny.draft')), '引用回复');
+    await tester.pump();
+    client.failSend = 'offline';
+    await tester.tap(find.byKey(const Key('bunny.send')));
+    await tester.pump();
+    expect(find.text('发送失败'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.quote')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('bunny.quote')),
+        matching: find.textContaining('Bunny: 引用来源'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(find.byKey(const Key('bunny.draft'))).controller!.text, '引用回复');
+  });
+
+  testWidgets('stale ask response removes the optimistic row, shows a message and reloads state', (tester) async {
+    final client = FakeBunnyClient();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final steps = [
+      {
+        'question': 'Which?',
+        'multiple': false,
+        'options': [
+          {'label': 'One', 'description': ''},
+          {'label': 'Two', 'description': ''},
+        ],
+      },
+    ];
+    client.state['messages'] = [
+      {
+        'id': 'q1',
+        'role': 'assistant',
+        'text': 'Which?',
+        'ask': {'steps': steps, 'createdAt': now, 'status': 'pending'},
+      },
+    ];
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('bunny.ask.q1')), findsOneWidget);
+    final stateCalls = client.calls.where((call) => call.$1 == 'state').length;
+    client.handler = (action, body) async {
+      if (action == 'send') {
+        client.state['messages'] = [
+          {
+            'id': 'q1',
+            'role': 'assistant',
+            'text': 'Which?',
+            'ask': {
+              'steps': steps,
+              'createdAt': now,
+              'status': 'skipped',
+              'skippedAt': now + 1000,
+            },
+          },
+        ];
+        throw const BunnyAttachmentException('ask_state_changed');
+      }
+      return {};
+    };
+    await tester.tap(find.byKey(const Key('bunny.ask.option.q1.0.One')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.ask.submit.q1')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('请求状态已变化，请按最新卡片操作'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.bubble.local-1')), findsNothing);
+    expect(find.byKey(const Key('bunny.retry.local-1')), findsNothing);
+    expect(find.byKey(const Key('bunny.thinking')), findsNothing);
+    expect(client.calls.where((call) => call.$1 == 'send').length, 1);
+    expect(client.calls.where((call) => call.$1 == 'state').length, stateCalls + 1);
+    expect(find.textContaining('已跳过'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.submit.q1')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.answer.q1')), findsOneWidget);
+    expect(client.calls.where((call) => call.$1 == 'send').length, 1);
+  });
+
+  testWidgets('expired permission response removes the optimistic row and reloads state', (tester) async {
+    final client = FakeBunnyClient();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    client.state['messages'] = [_permissionMessage(now)];
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('bunny.ask.p1')), findsOneWidget);
+    final stateCalls = client.calls.where((call) => call.$1 == 'state').length;
+    client.handler = (action, body) async {
+      if (action == 'send') {
+        client.state['messages'] = [_permissionMessage(now, status: 'skipped', skippedAt: now + 60000)];
+        throw const BunnyAttachmentException('permission_expired');
+      }
+      return {};
+    };
+    await tester.tap(find.byKey(const Key('bunny.ask.option.p1.0.allow')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.ask.submit.p1')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('审批已过期，请重新申请'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.bubble.local-1')), findsNothing);
+    expect(find.byKey(const Key('bunny.retry.local-1')), findsNothing);
+    expect(find.byKey(const Key('bunny.thinking')), findsNothing);
+    expect(client.calls.where((call) => call.$1 == 'send').length, 1);
+    expect(client.calls.where((call) => call.$1 == 'state').length, stateCalls + 1);
+    expect(find.textContaining('已过期 ·'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.submit.p1')), findsNothing);
+    expect(client.calls.where((call) => call.$1 == 'send').length, 1);
+  });
+
+  testWidgets('expired permission skip shows a message and refreshes state', (tester) async {
+    final client = FakeBunnyClient();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    client.state['messages'] = [_permissionMessage(now)];
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('bunny.ask.p1')), findsOneWidget);
+    final stateCalls = client.calls.where((call) => call.$1 == 'state').length;
+    client.handler = (action, body) async {
+      if (action == 'skip') {
+        client.state['messages'] = [_permissionMessage(now, status: 'skipped', skippedAt: now + 60000)];
+        throw const BunnyAttachmentException('permission_expired');
+      }
+      return {};
+    };
+    await tester.tap(find.byKey(const Key('bunny.ask.skip.p1')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('审批已过期，请重新申请'), findsOneWidget);
+    expect(find.text('跳过失败'), findsNothing);
+    expect(client.calls.where((call) => call.$1 == 'skip').length, 1);
+    expect(client.calls.where((call) => call.$1 == 'state').length, stateCalls + 1);
+    expect(find.textContaining('已过期 ·'), findsOneWidget);
   });
 
   testWidgets('connection failure can reconnect', (tester) async {

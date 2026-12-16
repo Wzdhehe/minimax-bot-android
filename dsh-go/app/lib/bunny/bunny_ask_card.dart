@@ -237,7 +237,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '${_label('刚刚', 'now')} ${_remaining}s',
+            _label('剩余 ${_remaining}s', '${_remaining}s left'),
             key: Key('bunny.ask.countdown.${widget.messageId}'),
             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),

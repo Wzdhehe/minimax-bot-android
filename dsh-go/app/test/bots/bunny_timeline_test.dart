@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
+
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_timeline.dart';
 import 'package:flutter/material.dart';
@@ -98,8 +100,8 @@ void main() {
       currentCursor: 'cursor-old',
       latestCursor: 'cursor-latest',
     );
-    expect(disjoint.messages.map((row) => row['id']), ['m0', 'm2']);
-    expect(disjoint.nextCursor, 'cursor-old');
+    expect(disjoint.messages.map((row) => row['id']), ['m2']);
+    expect(disjoint.nextCursor, 'cursor-latest', reason: 'disjoint pages are never stitched');
 
     final empty = mergeBunnyLatest(
       current: [m0],
@@ -384,5 +386,358 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('bunny.read.m29')), findsOneWidget);
     expect(find.text('消息 29'), findsOneWidget);
+  });
+
+  testWidgets('refresh bridges disjoint latest pages through history and keeps the old cursor', (tester) async {
+    tester.view.physicalSize = const Size(420, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      for (var i = 1; i <= 15; i++) _row('m$i', null, text: '消息 $i'),
+    ];
+    client.state['nextCursor'] = 'old-cursor';
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.bubble.m15')), findsOneWidget);
+
+    client.state['messages'] = [
+      _row('m18', null, text: '消息 18'),
+      _row('m19', null, text: '消息 19'),
+    ];
+    client.state['nextCursor'] = 'c19';
+    client.handler = (action, body) async {
+      if (action != 'history') return {};
+      final before = body?['before'];
+      if (before == 'c19') {
+        return {
+          '__handled__': true,
+          'messages': [_row('m16', null, text: '消息 16'), _row('m17', null, text: '消息 17')],
+          'nextCursor': 'c17',
+        };
+      }
+      if (before == 'c17') {
+        return {
+          '__handled__': true,
+          'messages': [_row('m15', null, text: '消息 15'), _row('m16', null, text: '消息 16')],
+          'nextCursor': 'c14',
+        };
+      }
+      return {'__handled__': true, 'messages': <Map<String, dynamic>>[], 'nextCursor': null};
+    };
+    _background(tester);
+    await tester.pump();
+    _foreground(tester);
+    await tester.pumpAndSettle();
+    expect(
+      client.calls.where((call) => call.$1 == 'history').map((call) => call.$2).toList(),
+      [{'before': 'c19'}, {'before': 'c17'}],
+    );
+    final dynamic live = tester.state(find.byType(BunnyHome));
+    expect(
+      (live.messages as List).map((row) => row['id']).toList(),
+      [for (var i = 1; i <= 19; i++) 'm$i'],
+    );
+    expect(live.nextCursor, 'old-cursor');
+    expect(find.byType(ListView), findsOneWidget);
+  });
+
+  testWidgets('bridge paging stops at 20 pages and keeps only the contiguous tail with its cursor', (tester) async {
+    tester.view.physicalSize = const Size(420, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      for (var i = 0; i < 20; i++) _row('old$i', null, text: '旧消息 $i'),
+    ];
+    client.state['nextCursor'] = 'old-c';
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.bubble.old19')), findsOneWidget);
+
+    client.state['messages'] = [_row('new', null, text: '最新')];
+    client.state['nextCursor'] = 'p0';
+    var historyCalls = 0;
+    client.handler = (action, body) async {
+      if (action != 'history') return {};
+      final before = body?['before'] as String?;
+      historyCalls += 1;
+      if (before == 'p20') {
+        return {'__handled__': true, 'messages': <Map<String, dynamic>>[], 'nextCursor': null};
+      }
+      final n = before != null && before.startsWith('p') ? int.tryParse(before.substring(1)) : null;
+      if (n != null && n < 20) {
+        return {
+          '__handled__': true,
+          'messages': [_row('b$n', null, text: '桥$n')],
+          'nextCursor': 'p${n + 1}',
+        };
+      }
+      return {'__handled__': true, 'messages': <Map<String, dynamic>>[], 'nextCursor': null};
+    };
+    _background(tester);
+    await tester.pump();
+    _foreground(tester);
+    await tester.pumpAndSettle();
+    expect(historyCalls, 20);
+    expect(
+      client.calls.where((call) => call.$1 == 'history').map((call) => call.$2?['before']).toList(),
+      [for (var i = 0; i < 20; i++) 'p$i'],
+    );
+    final dynamic live = tester.state(find.byType(BunnyHome));
+    expect(
+      (live.messages as List).map((row) => row['id']).toList(),
+      [for (var i = 19; i >= 0; i--) 'b$i', 'new'],
+    );
+    expect(live.nextCursor, 'p20');
+
+    final controller = tester.widget<ListView>(find.byType(ListView)).controller!;
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(historyCalls, 21);
+    expect(client.calls.where((call) => call.$1 == 'history').last.$2, {'before': 'p20'});
+    expect(live.nextCursor, isNull);
+  });
+
+  testWidgets('stale older page cannot overwrite a newer refresh', (tester) async {
+    tester.view.physicalSize = const Size(420, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = FakeBunnyClient();
+    final stale = Completer<Map<String, dynamic>>();
+    client.state['messages'] = [
+      for (var i = 2; i <= 21; i++) _row('m$i', null, text: '消息 $i'),
+    ];
+    client.state['nextCursor'] = 'c-old';
+    client.handler = (action, body) async {
+      if (action != 'history') return {};
+      if (body?['before'] == 'c-old') return stale.future;
+      if (body?['before'] == 'c-new') {
+        return {'__handled__': true, 'messages': <Map<String, dynamic>>[], 'nextCursor': null};
+      }
+      return {'__handled__': true, 'messages': <Map<String, dynamic>>[], 'nextCursor': null};
+    };
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    final controller = tester.widget<ListView>(find.byType(ListView)).controller!;
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pump();
+    expect(client.calls.where((call) => call.$1 == 'history').length, 1);
+    controller.jumpTo(0);
+    await tester.pump();
+
+    client.state['messages'] = [
+      for (var i = 2; i <= 22; i++) _row('m$i', null, text: '消息 $i'),
+    ];
+    client.state['nextCursor'] = 'c-new';
+    _background(tester);
+    await tester.pump();
+    _foreground(tester);
+    final dynamic live = tester.state(find.byType(BunnyHome));
+    await pumpUntil(tester, () {
+      final dynamic state = tester.state(find.byType(BunnyHome));
+      final rows = state.messages as List;
+      return rows.isNotEmpty && '${rows.last['id']}' == 'm22';
+    }, frames: 30);
+    final expected = [for (var i = 2; i <= 22; i++) 'm$i'];
+    expect((live.messages as List).map((row) => row['id']).toList(), expected);
+    expect(live.nextCursor, 'c-new');
+
+    stale.complete({
+      '__handled__': true,
+      'messages': [_row('m0', null, text: '消息 0'), _row('m1', null, text: '消息 1')],
+      'nextCursor': 'c-stale',
+    });
+    await tester.pump();
+    await tester.pump();
+    expect((live.messages as List).map((row) => row['id']).toList(), expected);
+    expect(live.nextCursor, 'c-new');
+
+    controller.jumpTo(0);
+    await tester.pump();
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(client.calls.where((call) => call.$1 == 'history').last.$2, {'before': 'c-new'});
+  });
+
+  testWidgets('background refresh with new messages keeps the reverse-list anchor', (tester) async {
+    tester.view.physicalSize = const Size(420, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = FakeBunnyClient();
+    final base = _at(2026, 11, 7, 8, 0);
+    final initial = <Map<String, dynamic>>[
+      for (var i = 0; i < 30; i++)
+        _row('m$i', base + i * 6 * 60 * 1000, role: i.isEven ? 'assistant' : 'user', text: '消息 $i'),
+    ];
+    client.state['messages'] = initial;
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    final controller = tester.widget<ListView>(find.byType(ListView)).controller!;
+    controller.jumpTo(300);
+    await tester.pump();
+    final oldPixels = controller.position.pixels;
+    final oldMax = controller.position.maxScrollExtent;
+    final anchorFinder = find.byKey(const Key('bunny.bubble.m26'));
+    expect(anchorFinder, findsOneWidget);
+    final anchorY = tester.getTopLeft(anchorFinder).dy;
+
+    client.state['messages'] = [
+      ...initial,
+      for (var i = 0; i < 4; i++)
+        _row('n$i', base + (30 + i) * 6 * 60 * 1000, role: 'assistant', text: '新消息 $i'),
+    ];
+    _background(tester);
+    await tester.pump();
+    _foreground(tester);
+    await tester.pumpAndSettle();
+    final refreshed = tester.widget<ListView>(find.byType(ListView)).controller!;
+    final newPixels = refreshed.position.pixels;
+    final newMax = refreshed.position.maxScrollExtent;
+    expect(newMax, greaterThan(oldMax));
+    expect(newPixels, greaterThan(oldPixels));
+    expect(find.byKey(const Key('bunny.bubble.m26')), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const Key('bunny.bubble.m26'))).dy, closeTo(anchorY, 0.5));
+  });
+
+  testWidgets('refresh bridges a full page gap and rebuilds seventy messages in order', (tester) async {
+    tester.view.physicalSize = const Size(420, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = FakeBunnyClient();
+    final all = [for (var i = 0; i < 70; i++) _row('m$i', null, text: '消息 $i')];
+    client.state['messages'] = all.sublist(0, 40);
+    client.state['nextCursor'] = 'c0';
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+
+    client.state['messages'] = all.sublist(40);
+    client.state['nextCursor'] = 'm40';
+    client.handler = (action, body) async {
+      if (action == 'history' && body?['before'] == 'm40') {
+        return {'__handled__': true, 'messages': all.sublist(10, 40), 'nextCursor': 'm10'};
+      }
+      return {};
+    };
+    _background(tester);
+    await tester.pump();
+    _foreground(tester);
+    await tester.pumpAndSettle();
+    expect(
+      client.calls.where((call) => call.$1 == 'history').map((call) => call.$2).toList(),
+      [{'before': 'm40'}],
+    );
+    final dynamic live = tester.state(find.byType(BunnyHome));
+    expect(
+      (live.messages as List).map((row) => row['id']).toList(),
+      [for (var i = 0; i < 70; i++) 'm$i'],
+    );
+    expect(live.nextCursor, 'c0');
+    final controller = tester.widget<ListView>(find.byType(ListView)).controller!;
+    controller.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.text('消息 69'), findsOneWidget);
+  });
+
+  testWidgets('refresh bridges one full page to restore a thousand-message sequence', (tester) async {
+    tester.view.physicalSize = const Size(420, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = FakeBunnyClient();
+    final all = [for (var i = 0; i < 1000; i++) _row('m$i', null, text: '消息 $i')];
+    client.state['messages'] = all.sublist(0, 970);
+    client.state['nextCursor'] = 'c-base';
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+
+    client.state['messages'] = all.sublist(970);
+    client.state['nextCursor'] = 'm970';
+    client.handler = (action, body) async {
+      if (action == 'history' && body?['before'] == 'm970') {
+        return {'__handled__': true, 'messages': all.sublist(940, 970), 'nextCursor': 'm940'};
+      }
+      return {};
+    };
+    _background(tester);
+    await tester.pump();
+    _foreground(tester);
+    await tester.pumpAndSettle();
+    expect(
+      client.calls.where((call) => call.$1 == 'history').map((call) => call.$2).toList(),
+      [{'before': 'm970'}],
+    );
+    final dynamic live = tester.state(find.byType(BunnyHome));
+    final ids = (live.messages as List).map((row) => row['id']).toList();
+    expect(ids.length, 1000);
+    expect(ids, [for (var i = 0; i < 1000; i++) 'm$i']);
+    expect(live.nextCursor, 'c-base');
+  });
+
+  testWidgets('bridge stops at six hundred rows and older pages can still be loaded', (tester) async {
+    tester.view.physicalSize = const Size(420, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = FakeBunnyClient();
+    final all = [for (var i = 0; i < 700; i++) _row('m$i', null, text: '消息 $i')];
+    client.state['messages'] = all.sublist(0, 30);
+    client.state['nextCursor'] = 'c-start';
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+
+    client.state['messages'] = all.sublist(670);
+    client.state['nextCursor'] = 'm670';
+    var historyCalls = 0;
+    client.handler = (action, body) async {
+      if (action != 'history') return {};
+      final before = body?['before'] as String?;
+      final end = before != null && before.startsWith('m') ? int.tryParse(before.substring(1)) : null;
+      if (end == null) {
+        return {'__handled__': true, 'messages': <Map<String, dynamic>>[], 'nextCursor': null};
+      }
+      historyCalls += 1;
+      final start = end - 30 < 0 ? 0 : end - 30;
+      return {
+        '__handled__': true,
+        'messages': all.sublist(start, end),
+        'nextCursor': start > 0 ? 'm$start' : null,
+      };
+    };
+    _background(tester);
+    await tester.pump();
+    _foreground(tester);
+    await tester.pumpAndSettle();
+    expect(historyCalls, 20);
+    dynamic live = tester.state(find.byType(BunnyHome));
+    var ids = (live.messages as List).map((row) => row['id']).toList();
+    expect(ids.length, 600);
+    expect(ids.first, 'm100');
+    expect(ids.last, 'm699');
+    expect(live.nextCursor, 'm100');
+
+    for (var page = 0; page < 4; page++) {
+      final controller = tester.widget<ListView>(find.byType(ListView)).controller!;
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    expect(historyCalls, 24);
+    live = tester.state(find.byType(BunnyHome));
+    ids = (live.messages as List).map((row) => row['id']).toList();
+    expect(ids.length, 700);
+    expect(ids, [for (var i = 0; i < 700; i++) 'm$i']);
+    expect(live.nextCursor, isNull);
   });
 }

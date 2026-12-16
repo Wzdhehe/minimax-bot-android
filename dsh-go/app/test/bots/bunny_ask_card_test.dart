@@ -78,7 +78,7 @@ void main() {
     )));
     await tester.pump();
     expect(find.text('Which?'), findsOneWidget);
-    expect(find.text('刚刚 55s'), findsOneWidget);
+    expect(find.text('剩余 55s'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.ask.skip.ask-1')));
     await tester.pump();
     expect(skipped, 1);
@@ -415,7 +415,7 @@ void main() {
     ];
     for (final (id, decision, outcome, header, label, needsReview) in cases) {
       final permission = {
-        ..._permission(base, requestId: 'perm_' + id),
+        ..._permission(base, requestId: 'perm_$id'),
         'decision': decision,
         'outcome': outcome,
       };

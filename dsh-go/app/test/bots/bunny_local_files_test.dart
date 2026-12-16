@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
+
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_local_files.dart';
@@ -28,6 +30,7 @@ BunnyAttachment _reference({
 
 class FakeLocalFiles implements BunnyLocalFilePicker {
   final pickQueue = <BunnyAttachment?>[];
+  Completer<BunnyAttachment?>? pendingPick;
   Object? pickError;
   Object? authorizeError;
   final calls = <(String, Object?)>[];
@@ -40,6 +43,11 @@ class FakeLocalFiles implements BunnyLocalFilePicker {
       final error = pickError!;
       pickError = null;
       throw error;
+    }
+    final pending = pendingPick;
+    if (pending != null) {
+      pendingPick = null;
+      return pending.future;
     }
     return pickQueue.isEmpty ? null : pickQueue.removeAt(0);
   }
@@ -480,6 +488,16 @@ void main() {
       expect(local.calls.where((c) => c.$1 == 'authorize').length, 1);
       expect(local.calls.where((c) => c.$1 == 'revokeTurn').length, 1);
       expect(client.sentBodies.length, 1);
+      expect(find.text('发送失败，已保留输入'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(const Key('bunny.draft'))).controller!.text, '看看');
+      expect(find.byKey(const Key('bunny.attachment')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('bunny.attachment')),
+          matching: find.textContaining('report.pdf'),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const Key('bunny.retry.local-1')));
       await tester.pump();
@@ -494,6 +512,59 @@ void main() {
         'fileId': 'lf_Abcdefgh_1234',
         'size': 2048,
       });
+    });
+
+    testWidgets('background refresh after a failed send keeps the restored draft and attachment', (tester) async {
+      final client = FakeBunnyClient();
+      final local = FakeLocalFiles()..pickQueue.add(_reference());
+      final settings = await memorySettings();
+      await tester.pumpWidget(
+        bunnyApp(BunnyHome(client: client, localFiles: local, settings: settings)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bunny.attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bunny.attach.file')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('bunny.draft')), '保留输入');
+      await tester.pump();
+      client.failSend = 'offline';
+      await tester.tap(find.byKey(const Key('bunny.send')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('发送失败，已保留输入'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(const Key('bunny.draft'))).controller!.text, '保留输入');
+      expect(find.byKey(const Key('bunny.attachment')), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(client.calls.where((call) => call.$1 == 'state').length, 2);
+      expect(tester.widget<TextField>(find.byKey(const Key('bunny.draft'))).controller!.text, '保留输入');
+      expect(find.byKey(const Key('bunny.attachment')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('bunny.attachment')),
+          matching: find.textContaining('report.pdf'),
+        ),
+        findsOneWidget,
+      );
+      expect(local.calls.where((c) => c.$1 == 'endTurn'), isEmpty);
+      expect(local.calls.where((c) => c.$1 == 'release'), isEmpty);
+
+      await tester.tap(find.byKey(const Key('bunny.send')));
+      await tester.pump();
+      await tester.pump();
+      expect(local.calls.where((c) => c.$1 == 'authorize').length, 2);
+      expect(client.sentBodies.length, 2);
+      final resent = client.sentBodies.last['file'] as Map<String, dynamic>;
+      expect(resent['fileId'], 'lf_Abcdefgh_1234');
     });
 
     testWidgets('disposing a draft releases the picked file', (tester) async {
@@ -511,6 +582,76 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       expect(local.calls.where((c) => c.$1 == 'release').map((c) => c.$2).toList(), ['lf_Abcdefgh_1234']);
+    });
+
+    testWidgets('unmount during local pick releases the newly picked reference', (tester) async {
+      final client = FakeBunnyClient();
+      final local = FakeLocalFiles();
+      final pending = Completer<BunnyAttachment?>();
+      local.pendingPick = pending;
+      final settings = await memorySettings();
+      await tester.pumpWidget(
+        bunnyApp(BunnyHome(client: client, localFiles: local, settings: settings)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bunny.attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bunny.attach.file')));
+      await tester.pump();
+      expect(local.calls.where((c) => c.$1 == 'pick').length, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      pending.complete(_reference(id: 'lf_Cdefghij_5678'));
+      await tester.pump();
+      await tester.pump();
+      expect(local.calls.where((c) => c.$1 == 'release').map((c) => c.$2).toList(), ['lf_Cdefghij_5678']);
+    });
+
+    testWidgets('in-flight send keeps the turn grant and waiting state when a reload is requested', (tester) async {
+      final client = FakeBunnyClient();
+      final local = FakeLocalFiles()..pickQueue.add(_reference());
+      final settings = await memorySettings();
+      await tester.pumpWidget(
+        bunnyApp(BunnyHome(client: client, localFiles: local, settings: settings)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bunny.attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bunny.attach.file')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('bunny.draft')), '先发');
+      await tester.pump();
+      final pendingSend = Completer<Map<String, dynamic>>();
+      client.handler = (action, body) async {
+        if (action == 'send') return pendingSend.future;
+        return {'__handled__': false};
+      };
+      await tester.tap(find.byKey(const Key('bunny.send')));
+      await tester.pump();
+      final dynamic live = tester.state(find.byType(BunnyHome));
+      expect(live.sending, isTrue);
+      expect(live.waiting, isTrue);
+      expect(local.calls.where((c) => c.$1 == 'authorize').length, 1);
+      final stateCalls = client.calls.where((call) => call.$1 == 'state').length;
+
+      await tester.tap(find.byKey(const Key('bunny.files')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byType(BackButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(client.calls.where((call) => call.$1 == 'state').length, stateCalls);
+      expect(local.calls.where((c) => c.$1 == 'endTurn'), isEmpty);
+      expect(local.calls.where((c) => c.$1 == 'revokeTurn'), isEmpty);
+      expect(live.sending, isTrue);
+      expect(live.waiting, isTrue);
+
+      pendingSend.complete({'id': 'run-1'});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(live.sending, isFalse);
     });
   });
 }

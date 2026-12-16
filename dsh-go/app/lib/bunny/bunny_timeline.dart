@@ -121,7 +121,10 @@ BunnyHistoryMerge mergeBunnyLatest({
       break;
     }
   }
-  final older = anchor >= 0 ? currentRows.sublist(0, anchor) : currentRows;
+  if (anchor < 0) {
+    return BunnyHistoryMerge(messages: latestRows, nextCursor: latestCursor);
+  }
+  final older = currentRows.sublist(0, anchor);
   final prefix = <Map<String, dynamic>>[];
   final prefixIds = <String>{};
   for (final row in older) {

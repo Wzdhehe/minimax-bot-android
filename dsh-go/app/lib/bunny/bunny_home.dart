@@ -28,8 +28,8 @@ import 'bunny_timeline.dart';
 
 typedef BunnyData = Map<String, dynamic>;
 
-// Stable send-time codes surfaced by the preview server. Everything else stays
-// a generic transport failure; these never carry paths, URLs or request data.
+// Stable preview action codes surfaced by the server. Everything else stays a
+// generic transport failure; these never carry paths, URLs or request data.
 const _sendErrorCodes = <String>{
   'unsupported_file',
   'request_too_large',
@@ -39,7 +39,11 @@ const _sendErrorCodes = <String>{
   'local_file_revoked',
   'not_seekable',
   'size_unknown',
+  'permission_expired',
+  'ask_state_changed',
 };
+const _historyBridgeMaxPages = 20;
+const _historyBridgeMaxRows = 600;
 
 class BunnyClient {
   static const _native = MethodChannel('minimax/bot-runtime');
@@ -256,6 +260,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Map<String, dynamic>? _lastPayload;
   final Map<String, Map<String, dynamic>> _payloads = {};
   final Set<String> _skipping = {};
+  final Map<String, GlobalKey> _rowKeys = {};
   double _composerHeight = 112;
 
   void _onComposerSize(Size size) {
@@ -310,6 +315,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     client.close();
     asr.close();
     draft.dispose();
+    _rowKeys.clear();
     super.dispose();
   }
 
@@ -317,6 +323,29 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!scroll.hasClients) return;
     final position = scroll.position;
     if (position.maxScrollExtent - position.pixels < 200) _loadOlder();
+  }
+
+  ({String id, double y})? _captureScrollAnchor() {
+    if (!scroll.hasClients || messages.isEmpty) return null;
+    final center = MediaQuery.sizeOf(context).height / 2;
+    String? bestId;
+    double? bestY;
+    double? bestDistance;
+    for (final row in messages) {
+      final id = '${row['id']}';
+      if (row['_pending'] == true || row['_error'] != null || id.startsWith('local-')) continue;
+      final render = _rowKeys[id]?.currentContext?.findRenderObject();
+      if (render is! RenderBox || !render.attached || !render.hasSize) continue;
+      final y = render.localToGlobal(Offset.zero).dy;
+      final distance = (y - center).abs();
+      if (bestDistance == null || distance < bestDistance) {
+        bestId = id;
+        bestY = y;
+        bestDistance = distance;
+      }
+    }
+    if (bestId == null || bestY == null) return null;
+    return (id: bestId, y: bestY);
   }
 
   Future<void> _refreshSettings() async {
@@ -330,6 +359,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _load({bool reconnect = true}) async {
+    if (sending) return;
     pollTimer?.cancel();
     final id = ++generation;
     setState(() {
@@ -345,12 +375,62 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final merged = mergeBunnyLatest(
-        current: messages,
-        latest: incoming,
-        currentCursor: nextCursor,
-        latestCursor: state['nextCursor'] as String?,
-      );
+      final currentIds = messages
+          .where((row) => row['_pending'] != true && row['_error'] == null && !'${row['id']}'.startsWith('local-'))
+          .map((row) => '${row['id']}')
+          .toSet();
+      bool overlaps(List<Map<String, dynamic>> rows) => rows.any((row) =>
+          row['_pending'] != true &&
+          row['_error'] == null &&
+          !'${row['id']}'.startsWith('local-') &&
+          currentIds.contains('${row['id']}'));
+      var latest = incoming;
+      var latestCursor = state['nextCursor'] as String?;
+      if (currentIds.isNotEmpty && incoming.isNotEmpty && !overlaps(latest)) {
+        var pages = 0;
+        var cursor = latestCursor;
+        while (cursor != null && pages < _historyBridgeMaxPages && !overlaps(latest)) {
+          final page = await client.call('history', {'before': cursor});
+          if (!mounted || id != generation) return;
+          final older = (page['messages'] as List? ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+          pages += 1;
+          final next = page['nextCursor'] as String?;
+          if (older.isEmpty) {
+            cursor = next;
+            continue;
+          }
+          final known = latest.map((row) => '${row['id']}').toSet();
+          final fresh = <Map<String, dynamic>>[];
+          for (final row in older) {
+            if (known.add('${row['id']}')) fresh.add(row);
+          }
+          if (fresh.isEmpty) {
+            cursor = next;
+            continue;
+          }
+          if (latest.length + fresh.length > _historyBridgeMaxRows) break;
+          latest = [...fresh, ...latest];
+          cursor = next;
+        }
+        latestCursor = cursor;
+      }
+      final bridgedWithoutOverlap = latest != incoming && !overlaps(latest);
+      final merged = bridgedWithoutOverlap
+          ? mergeBunnyLatest(
+              current: const [],
+              latest: latest,
+              currentCursor: null,
+              latestCursor: latestCursor,
+            )
+          : mergeBunnyLatest(
+              current: messages,
+              latest: latest,
+              currentCursor: nextCursor,
+              latestCursor: latestCursor,
+            );
       final active = state['active'];
       final activeId = active is Map ? active['id'] as String? : null;
       final terminal = state['terminal'] as String?;
@@ -363,6 +443,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         await localFiles?.endTurn();
         if (!mounted || id != generation) return;
       }
+      final anchor = _captureScrollAnchor();
+      final position = scroll.hasClients ? scroll.position : null;
+      final anchorPixels = position?.pixels;
+      final anchorMax = position?.maxScrollExtent;
       setState(() {
         data = state;
         messages = merged.messages;
@@ -375,6 +459,46 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         loadingOlder = false;
         if (activeId == null) selectedId = null;
       });
+      if (anchor != null) {
+        var passes = 0;
+        void keepAnchor() {
+          if (!mounted || !scroll.hasClients) return;
+          final current = scroll.position;
+          final render = _rowKeys[anchor.id]?.currentContext?.findRenderObject();
+          if (render is RenderBox && render.attached && render.hasSize) {
+            final renderY = render.localToGlobal(Offset.zero).dy;
+            final deltaY = renderY - anchor.y;
+            if (deltaY.abs() > 0.5) {
+              final target = (current.pixels - deltaY)
+                  .clamp(current.minScrollExtent, current.maxScrollExtent)
+                  .toDouble();
+              if ((current.pixels - target).abs() > 0.5) current.jumpTo(target);
+            }
+            return;
+          }
+          if (anchorPixels == null || anchorMax == null) return;
+          final target = (anchorPixels + (current.maxScrollExtent - anchorMax))
+              .clamp(current.minScrollExtent, current.maxScrollExtent)
+              .toDouble();
+          if ((current.pixels - target).abs() <= 0.5) return;
+          current.jumpTo(target);
+          passes += 1;
+          if (passes < 5) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => keepAnchor());
+            WidgetsBinding.instance.scheduleFrame();
+          }
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) => keepAnchor());
+      } else if (anchorPixels != null && anchorMax != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !scroll.hasClients) return;
+          final current = scroll.position;
+          final target = (anchorPixels + (current.maxScrollExtent - anchorMax))
+              .clamp(current.minScrollExtent, current.maxScrollExtent)
+              .toDouble();
+          if ((current.pixels - target).abs() > 0.5) current.jumpTo(target);
+        });
+      }
       if (activeId != null) _poll(id, activeId);
     } catch (_) {
       if (mounted && id == generation) {
@@ -382,6 +506,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           busy = false;
           failed = true;
           waiting = false;
+          loadingOlder = false;
           _activeId = null;
         });
       }
@@ -391,10 +516,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _loadOlder() async {
     final cursor = nextCursor;
     if (cursor == null || loadingOlder || busy) return;
+    final id = generation;
     setState(() => loadingOlder = true);
     try {
       final page = await client.call('history', {'before': cursor});
-      if (!mounted) return;
+      if (!mounted || id != generation) return;
       final older = (page['messages'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -410,7 +536,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         loadingOlder = false;
       });
     } catch (_) {
-      if (mounted) setState(() => loadingOlder = false);
+      if (mounted && id == generation) setState(() => loadingOlder = false);
     }
   }
 
@@ -753,6 +879,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     FocusManager.instance.primaryFocus?.unfocus();
     final localId = 'local-${++_localSeq}';
     final currentAttachment = attachment;
+    final currentQuote = replyQuote;
     final optimistic = <String, dynamic>{
       'id': localId,
       'role': 'user',
@@ -820,20 +947,43 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         unawaited(localFiles?.revokeTurn() ?? Future<void>.value());
       }
       if (!mounted) return;
+      final errorCode = error is BunnyAttachmentException ? error.code : null;
+      if (errorCode == 'permission_expired' || errorCode == 'ask_state_changed') {
+        setState(() {
+          messages.removeWhere((row) => '${row['id']}' == localId);
+          _payloads.remove(localId);
+          if (_lastPayload == savedPayload) _lastPayload = null;
+          sending = false;
+          waiting = false;
+          _activeId = null;
+          if (clearComposer) {
+            if (draft.text.isEmpty) draft.text = text;
+            attachment ??= currentAttachment;
+            replyQuote ??= currentQuote;
+          }
+        });
+        _showError(_attachmentError(errorCode!));
+        await _load(reconnect: false);
+        return;
+      }
       optimistic['_pending'] = false;
       optimistic['_error'] = 'send_failed';
       _payloads[localId] = Map<String, dynamic>.from(savedPayload);
-      final restoreDraft = clearComposer && error is BunnyAttachmentException;
       setState(() {
         sending = false;
         waiting = false;
         _activeId = null;
-        if (restoreDraft) {
+        if (clearComposer) {
           if (draft.text.isEmpty) draft.text = text;
           attachment ??= currentAttachment;
+          replyQuote ??= currentQuote;
         }
       });
-      if (error is BunnyAttachmentException) _showError(_attachmentError(error.code));
+      if (errorCode != null) {
+        _showError(_attachmentError(errorCode));
+      } else {
+        _showError(label('发送失败，已保留输入', 'Could not send; input kept'));
+      }
     }
   }
 
@@ -879,6 +1029,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     try {
       await client.call('skip', {'askId': id});
       if (mounted) await _load(reconnect: false);
+    } on BunnyAttachmentException catch (error) {
+      if (error.code == 'permission_expired' || error.code == 'ask_state_changed') {
+        _showError(_attachmentError(error.code));
+        if (mounted) await _load(reconnect: false);
+      } else {
+        _showError(label('跳过失败', 'Could not skip'));
+      }
     } catch (_) {
       _showError(label('跳过失败', 'Could not skip'));
     } finally {
@@ -913,6 +1070,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   String _attachmentError(String code) {
+    if (code == 'permission_expired') return label('审批已过期，请重新申请', 'Approval expired; request again');
+    if (code == 'ask_state_changed') return label('请求状态已变化，请按最新卡片操作', 'Request changed; use the latest card');
     if (code == 'file_too_large') return label('文件过大', 'File is too large');
     if (code == 'invalid_image') return label('仅支持 JPG/PNG/GIF/WEBP 图片', 'Only JPG/PNG/GIF/WEBP images are supported');
     if (code == 'invalid_video') return label('仅支持 MP4/MOV/AVI/MKV 视频', 'Only MP4/MOV/AVI/MKV videos are supported');
@@ -1005,9 +1164,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           if (mounted) setState(() => uploading = false);
           return;
         }
+        if (!mounted) {
+          final id = local.localFileId;
+          if (id != null) await localFiles!.release(id);
+          return;
+        }
         final previous = attachment;
         if (previous?.localFileId != null) await localFiles!.release(previous!.localFileId!);
-        if (!mounted) return;
+        if (!mounted) {
+          final id = local.localFileId;
+          if (id != null) await localFiles!.release(id);
+          return;
+        }
         setState(() {
           attachment = local;
           uploading = false;
@@ -1169,7 +1337,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _reloadMessages() async {
-    if (!mounted) return;
+    if (!mounted || sending) return;
     await _load(reconnect: false);
   }
 
@@ -2073,7 +2241,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                   child,
                                                 ],
                                               );
-                                        return RepaintBoundary(key: ValueKey(id), child: entry);
+                                        final keyed = row['_thinking'] == true
+                                            ? entry
+                                            : KeyedSubtree(
+                                                key: _rowKeys.putIfAbsent(id, () => GlobalKey()),
+                                                child: entry,
+                                              );
+                                        return RepaintBoundary(key: ValueKey(id), child: keyed);
                                       },
                                     ),
                             ),
