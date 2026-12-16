@@ -1,17 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny 开工入口 · 审计后修订
+
+先读[首批任务卡](handoff/T-Bunny-Start.md)与[开发计划第 7 节](BUNNY-ROADMAP.md)。Windows 第一单只做 **P2a 失效审批拒绝**，保留普通 Ask 超时补答。Linux 可并行修 P0。接下来 P1 → P2b → P2c，独立任务、通知和代码执行后排。
+
+[审计报告](research/bunny-roadmap-audit.md)核对的是 `5358d54`，报告提交 `316b3b0`。本次仅更新文档。过期审批、同名覆盖、请求大小与 ZIP 累计限制仍待修复。下方设备记录只证明当时构建启动到主聊，未覆盖之后的兔子资源、审批执行或 Bunny 真实模型回合。正式入口和 Preview 分开验收。
+
 ## Bunny 历史记录与存储规划
 
 [开发计划书](BUNNY-ROADMAP.md) 新增 H1–H3。H1 本地搜索与消息定位可随 U1 时间戳推进。H2 筛选与 H3 逐条清理依赖 D1–D3 的真实上下文来源，禁止自动删除。尚未实现，不改变当前工具与审批开工顺序。
 
-## Bunny 单人开工顺序
-
-先读[第一批工具与审批](handoff/T-Bunny-Start.md)，再按[开发计划书](BUNNY-ROADMAP.md)推进。A4 的主聊审批、U2 状态分区、N1 六类本地通知和 D1–D3 无感压缩均为计划，尚未验收。Windows 可直接做 P1 和 P2，P0 的 Linux 验收单列。
-
 ## Bunny 正方形 App 图标
 
-[主图标](assets/bunny/bunny-app.png)改为 1024 × 1024 直角满底，圆形仅作头像。Android 自适应图标保留安全区与主题单色层，最终外轮廓由桌面决定。未构建或运行 App。
+[主图标](assets/bunny/bunny-app.png)改为 1024 × 1024 直角满底，圆形仅作头像。Android 自适应图标保留安全区与主题单色层，最终外轮廓由桌面决定。此次正方形图标调整未重新构建或运行 App。
 
 ## Bunny 下一阶段入口
 
@@ -19,14 +21,14 @@
 
 ## Bunny Preview 图标与开屏
 
-以 62fe924 为代码基线。仅在 Bunny Preview 调试构建叠加兔子自适应图标、主题单色图层和启动资源。Android 8–11、12+ 与 Flutter 启动画面共用兔子图形，Flutter 字标与读屏名称改为 Bunny。聊天左上角改为两条左对齐短线，仍沿用原入口打开交付物空间。按用户要求未构建、未运行，图标裁切、主题和冷启动衔接待设备验证。
+以 62fe924 为代码基线。仅在 Bunny Preview 调试构建叠加兔子自适应图标、主题单色图层和启动资源。Android 8–11、12+ 与 Flutter 启动画面共用兔子图形，Flutter 字标与读屏名称改为 Bunny。聊天左上角改为两条左对齐短线，仍沿用原入口打开交付物空间。本次兔子资源改动后未重新构建、未运行，图标裁切、主题和冷启动衔接待设备验证。
 
 ## 2026-12-16 气泡固定间距、交付物权限确认/删除与顶部渐变毛玻璃（62fe924）
 
 源码提交：`62fe92458d1c81663c7ffb963cac8e463f96d558`（`feat/t-plugins`，仅提交明确路径；保留并行调研提交 `6a47829`）。构建与安装时 HEAD=`62fe92458d1c81663c7ffb963cac8e463f96d558`，tracked 工作树干净（仅未跟踪 `docs/research/*` 与 `.zcode/`）。
 
 - 气泡间距固定（`bunny_home.dart`）：助手/用户气泡底部始终用 `SizedBox(height: 36)` 预留复制/回复操作行高度，未选中时子树仍无按钮（`findsNothing` 语义不变），选中时气泡位置与高度不变；`bunny_home_state_test.dart` 增加选中前后两个气泡矩形完全一致的几何断言。
-- 权限确认（`bunny-actions.mjs`、`bunny-preview.mjs`）：三档权限模式此前仅保存/显示、未拦截工具，现按语义执行：`default` 询问所有敏感交付物变更（重命名/移动文件或文件夹、删除文件/文件夹）；`auto` 仅询问高风险操作（删除工具，以及移动到 `Trash`/`回收站`/`废纸篓`/`垃圾桶`/`.trash` 路径的移动）；`bypassPermissions` 直接执行。拦截时不再执行原工具，而是复用 Ask 卡片展示权限请求（`ask.permission = {action, params, risk}`，问题含目标文件名/文件夹与目标路径，选项 `allow`/`deny`）。`/send` 读取该 ask 的 `permission` 与回答并写入新 run：允许时在下一回合模型调用前自动执行一次并把结果注入模型上下文（同签名重试返回缓存结果、不重复执行）；拒绝时向模型返回 `permission_denied` 且不执行；跳过/超时不执行。新增模型工具 `delete_deliverable`、`delete_folder`（均受权限门控），`BunnyAskCard` 对权限卡显示盾牌图标并把 `allow`/`deny` 本地化为「允许/拒绝」提交。
+- 权限确认（`bunny-actions.mjs`、`bunny-preview.mjs`）：三档权限模式此前仅保存/显示、未拦截工具，现按语义执行：`default` 询问所有敏感交付物变更（重命名/移动文件或文件夹、删除文件/文件夹）；`auto` 仅询问高风险操作（删除工具，以及移动到 `Trash`/`回收站`/`废纸篓`/`垃圾桶`/`.trash` 路径的移动）；`bypassPermissions` 直接执行。拦截时不再执行原工具，而是复用 Ask 卡片展示权限请求（`ask.permission = {action, params, risk}`，问题含目标文件名/文件夹与目标路径，选项 `allow`/`deny`）。`/send` 读取该 ask 的 `permission` 与回答并写入新 run：允许时在下一回合模型调用前自动执行一次并把结果注入模型上下文（同签名重试返回缓存结果、不重复执行）；拒绝时向模型返回 `permission_denied` 且不执行；跳过或超时当下不执行，但旧卡仍能补交批准并执行，见 DEF-01。新增模型工具 `delete_deliverable`、`delete_folder`（均受权限门控），`BunnyAskCard` 对权限卡显示盾牌图标并把 `allow`/`deny` 本地化为「允许/拒绝」提交。
 - 交付物空间删除（`bunny-files.mjs`、`bunny-files.dart`、`bunny_home.dart`）：preview store 新增 `deleteFile`/`deleteFolder`（删除文件夹递归删除其下文件与子文件夹，根目录拒绝）；`/bunny/files` 接入 `deleteFile`/`deleteFolder`；交付物空间文件/文件夹菜单、文件查看页菜单与聊天气泡文件卡菜单新增红色「删除」，均先弹毛玻璃确认框说明不可撤销，确认后删除并刷新/回退；本地交付物镜像同步会清理已删除文件。
 - 顶部渐变毛玻璃（`bunny_theme.dart`、`bunny_home.dart`）：新增 `BunnyGradientGlassBackdrop`，去掉顶部整条底色与底部 hairline 边框，改为 7 段非重叠水平带（前 6 段 `BackdropFilter.grouped`，共享 `BackdropGroup` 捕获一次背景，sigma 自上而下 16→2.67 递减，最底段不模糊）叠加由底透明到顶半透明的渐变填充，弱化硬边界；高对比度模式跳过模糊仅保留渐变底色。输入框圆角毛玻璃、弹层和对话框涂装保持不变。
 - 本机验证：`flutter analyze --no-pub lib/bunny` → `No issues found!`；定向 11 个 bots 测试文件（`bunny_home`、`bunny_home_state`、`bunny_attachments`、`bunny_delivery`、`bunny_ask_card`、`bunny_settings`、`bunny_files`、`bunny_redesign`、`provider_settings`、`bot_app`、`bot_settings_hub`）**59 项全部通过**；`test/bots/bunny_redesign_test.dart` 断言顶部 6 个共享/有界模糊层、无底部 `decoration`，输入框 1 个模糊层；`bunny_ask_card_test.dart` 覆盖权限盾牌与「允许」提交，`bunny_files_test.dart` 覆盖文件/文件夹删除确认与取消。
