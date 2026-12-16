@@ -321,6 +321,7 @@ class BunnyFileCard extends StatelessWidget {
     required this.onRename,
     required this.onMove,
     required this.onShowInLibrary,
+    this.onDelete,
   });
 
   final BunnyFileEntry file;
@@ -328,6 +329,7 @@ class BunnyFileCard extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onMove;
   final VoidCallback onShowInLibrary;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -381,11 +383,18 @@ class BunnyFileCard extends StatelessWidget {
               if (value == 'rename') onRename();
               if (value == 'move') onMove();
               if (value == 'library') onShowInLibrary();
+              if (value == 'delete') onDelete?.call();
             },
             itemBuilder: (context) => [
               PopupMenuItem(value: 'rename', child: Text(zh ? '重命名' : 'Rename')),
               PopupMenuItem(value: 'move', child: Text(zh ? '移动' : 'Move')),
               PopupMenuItem(value: 'library', child: Text(zh ? '在交付物空间查看' : 'Show in deliverables')),
+              if (onDelete != null)
+                PopupMenuItem(
+                  key: Key('bunny.filecard.menu.delete.${file.id}'),
+                  value: 'delete',
+                  child: Text(zh ? '删除' : 'Delete', style: TextStyle(color: colors.error)),
+                ),
             ],
           ),
         ],
@@ -534,6 +543,78 @@ Future<bool> showBunnyMoveFileDialog(
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(zh ? '移动失败' : 'Move failed')),
+      );
+    }
+    return false;
+  }
+}
+
+Future<bool> showBunnyDeleteConfirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) async {
+  final zh = _zh(context);
+  final result = await showBunnyDialog<bool>(
+    context: context,
+    builder: (context) {
+      final colors = Theme.of(context).colorScheme;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
+          Text(message, style: TextStyle(fontSize: 14, height: 1.5, color: colors.onSurfaceVariant)),
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                key: const Key('bunny.files.deleteCancel'),
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(zh ? '取消' : 'Cancel'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                key: const Key('bunny.files.deleteConfirm'),
+                style: FilledButton.styleFrom(backgroundColor: colors.error, foregroundColor: colors.onError),
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(zh ? '删除' : 'Delete'),
+              ),
+            ],
+          ),
+        ],
+      );
+    },
+  );
+  return result == true;
+}
+
+Future<bool> deleteBunnyFile(
+  BuildContext context,
+  BunnyFilesCall call,
+  BunnyFileEntry file,
+) async {
+  final zh = _zh(context);
+  final confirmed = await showBunnyDeleteConfirmDialog(
+    context,
+    title: zh ? '删除文件' : 'Delete file',
+    message: zh
+        ? '确定删除「${file.name}」吗？此操作无法撤销。'
+        : 'Delete “${file.name}”? This cannot be undone.',
+  );
+  if (!confirmed || !context.mounted) return false;
+  try {
+    await call('files', {'op': 'deleteFile', 'id': file.id});
+    return true;
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(zh ? '删除失败' : 'Delete failed')),
       );
     }
     return false;
@@ -789,6 +870,12 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                     if (await showBunnyRenameFileDialog(context, widget.call, file)) await _changed();
                   } else if (value == 'move') {
                     if (await showBunnyMoveFileDialog(context, widget.call, file)) await _changed();
+                  } else if (value == 'delete') {
+                    final deleted = await deleteBunnyFile(context, widget.call, file);
+                    if (deleted && mounted) {
+                      await widget.onChanged?.call();
+                      if (mounted) Navigator.of(this.context).pop();
+                    }
                   } else if (value == 'copyPath') {
                     await _copyAddress();
                   }
@@ -796,6 +883,11 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                 itemBuilder: (context) => [
                   PopupMenuItem(value: 'rename', child: Text(zh ? '重命名' : 'Rename')),
                   PopupMenuItem(value: 'move', child: Text(zh ? '移动' : 'Move')),
+                  PopupMenuItem(
+                    key: const Key('bunny.viewer.menu.delete'),
+                    value: 'delete',
+                    child: Text(zh ? '删除' : 'Delete', style: TextStyle(color: colors.error)),
+                  ),
                   PopupMenuItem(value: 'copyPath', child: Text(zh ? '复制地址' : 'Copy address')),
                 ],
               ),
@@ -1191,6 +1283,36 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
     }
   }
 
+  Future<void> _deleteFolder(BunnyFolderEntry folder) async {
+    final confirmed = await showBunnyDeleteConfirmDialog(
+      context,
+      title: _label('删除文件夹', 'Delete folder'),
+      message: _label(
+        '确定删除文件夹「${folder.name}」及其中的全部文件吗？此操作无法撤销。',
+        'Delete folder “${folder.name}” and all files inside? This cannot be undone.',
+      ),
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await widget.call('files', {'op': 'deleteFolder', 'path': folder.path});
+      if (mounted && (_folder == folder.path || _folder.startsWith('${folder.path}/'))) {
+        _folder = '';
+      }
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_label('删除失败', 'Delete failed'))),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteFile(BunnyFileEntry file) async {
+    final deleted = await deleteBunnyFile(context, widget.call, file);
+    if (deleted && mounted) await _load();
+  }
+
   Future<void> _openFile(BunnyFileEntry file) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -1433,11 +1555,17 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
                                         if (value == 'rename') _renameFolder(folder);
                                         if (value == 'move') _moveFolder(folder);
                                         if (value == 'copyPath') _copyAddress(_addressFor(folder.path));
+                                        if (value == 'delete') _deleteFolder(folder);
                                       },
                                       itemBuilder: (context) => [
                                         PopupMenuItem(value: 'rename', child: Text(_label('重命名', 'Rename'))),
                                         PopupMenuItem(value: 'move', child: Text(_label('移动', 'Move'))),
                                         PopupMenuItem(value: 'copyPath', child: Text(_label('复制地址', 'Copy address'))),
+                                        PopupMenuItem(
+                                          key: Key('bunny.folder.menu.delete.${folder.path}'),
+                                          value: 'delete',
+                                          child: Text(_label('删除', 'Delete'), style: TextStyle(color: colors.error)),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -1474,12 +1602,18 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
                                         if (value == 'rename') _renameFile(file);
                                         if (value == 'move') _moveFile(file);
                                         if (value == 'copyPath') _copyAddress(_addressFor(file.path));
+                                        if (value == 'delete') _deleteFile(file);
                                       },
                                       itemBuilder: (context) => [
                                         PopupMenuItem(value: 'open', child: Text(_label('打开', 'Open'))),
                                         PopupMenuItem(value: 'rename', child: Text(_label('重命名', 'Rename'))),
                                         PopupMenuItem(value: 'move', child: Text(_label('移动', 'Move'))),
                                         PopupMenuItem(value: 'copyPath', child: Text(_label('复制地址', 'Copy address'))),
+                                        PopupMenuItem(
+                                          key: Key('bunny.file.menu.delete.${file.id}'),
+                                          value: 'delete',
+                                          child: Text(_label('删除', 'Delete'), style: TextStyle(color: colors.error)),
+                                        ),
                                       ],
                                     ),
                                   ),

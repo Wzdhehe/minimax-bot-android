@@ -94,7 +94,8 @@ export function createDeliverableStore({ db }) {
   const updateFileFolder = db.prepare('UPDATE preview_files SET folder=?, updated_at=? WHERE id=?');
   const insertFolder = db.prepare('INSERT OR IGNORE INTO preview_folders (path,created_at,updated_at) VALUES (?,?,?)');
   const touchFolder = db.prepare('UPDATE preview_folders SET updated_at=? WHERE path=?');
-  const deleteFolder = db.prepare('DELETE FROM preview_folders WHERE path=?');
+  const deleteFolderRow = db.prepare('DELETE FROM preview_folders WHERE path=?');
+  const deleteFileRow = db.prepare('DELETE FROM preview_files WHERE id=?');
   const renameFolderRows = db.prepare('UPDATE preview_folders SET path=?, updated_at=? WHERE path=?');
   const moveFolderFiles = db.prepare('UPDATE preview_files SET folder=?, updated_at=? WHERE folder=?');
   const moveFolderSubfolders = db.prepare('UPDATE preview_folders SET path=?, updated_at=? WHERE path=?');
@@ -289,6 +290,30 @@ export function createDeliverableStore({ db }) {
     return { path: nextPath };
   }
 
+  function deleteFile({ id } = {}) {
+    if (typeof id !== 'string' || !id) throw Error('file_missing');
+    const row = selectFile.get(id);
+    if (!row) throw Error('file_missing');
+    deleteFileRow.run(id);
+    return rowMeta(row);
+  }
+
+  function deleteFolder({ path } = {}) {
+    const oldPath = cleanFolder(path);
+    if (!oldPath) throw Error('invalid_folder');
+    const folders = selectFolders.all();
+    if (!folders.some(row => row.path === oldPath)) throw Error('folder_missing');
+    db.transaction(() => {
+      for (const row of selectAllFiles.all()) {
+        if (row.folder === oldPath || row.folder.startsWith(oldPath + '/')) deleteFileRow.run(row.id);
+      }
+      for (const row of folders) {
+        if (row.path === oldPath || row.path.startsWith(oldPath + '/')) deleteFolderRow.run(row.path);
+      }
+    })();
+    return { path: oldPath };
+  }
+
   function exportAll() {
     return {
       folders: selectFolders.all().map(row => row.path),
@@ -305,11 +330,13 @@ export function createDeliverableStore({ db }) {
       case 'mkdir': return mkdir(body);
       case 'renameFile': return { file: renameFile(body) };
       case 'moveFile': return { file: moveFile(body) };
+      case 'deleteFile': return { file: deleteFile(body) };
       case 'renameFolder': return { folder: renameFolder(body) };
       case 'moveFolder': return { folder: moveFolder(body) };
+      case 'deleteFolder': return { folder: deleteFolder(body) };
       default: throw Error('invalid_request');
     }
   }
 
-  return { get, filesMeta, list, exportAll, deliver, read, mkdir, renameFile, moveFile, renameFolder, moveFolder, handle };
+  return { get, filesMeta, list, exportAll, deliver, read, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle };
 }

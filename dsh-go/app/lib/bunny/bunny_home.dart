@@ -965,6 +965,10 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (await showBunnyMoveFileDialog(context, _filesCall, file) && mounted) await _reloadMessages();
   }
 
+  Future<void> _deleteCardFile(BunnyFileEntry file) async {
+    if (await deleteBunnyFile(context, _filesCall, file) && mounted) await _reloadMessages();
+  }
+
   void _select(BunnyData row) {
     final id = '${row['id']}';
     if (selectedId == id) return;
@@ -1136,6 +1140,7 @@ class _BunnyHomeState extends State<BunnyHome> {
                       onRename: () => _renameCardFile(file),
                       onMove: () => _moveCardFile(file),
                       onShowInLibrary: _openLibrary,
+                      onDelete: () => _deleteCardFile(file),
                     ),
                 ],
               ),
@@ -1148,7 +1153,9 @@ class _BunnyHomeState extends State<BunnyHome> {
               onAnswer: _answerAsk,
               busy: sending || waiting,
             ),
-          if (selected) _actions(row),
+          // Always reserve the action row so selecting a bubble never changes
+          // its height or shifts the bubbles around it.
+          SizedBox(height: 36, child: selected ? _actions(row) : null),
         ],
       ),
     );
@@ -1256,7 +1263,7 @@ class _BunnyHomeState extends State<BunnyHome> {
                 ],
               ),
             ),
-          if (messageSelected) _actions(row),
+          SizedBox(height: 36, child: messageSelected ? _actions(row) : null),
         ],
       ),
     );
@@ -1568,10 +1575,6 @@ class _BunnyHomeState extends State<BunnyHome> {
       key: const Key('bunny.topBar'),
       height: topInset + kToolbarHeight,
       padding: EdgeInsets.only(top: topInset, left: 12, right: 12),
-      decoration: BoxDecoration(
-        color: bunnyGlassFill(context, light: .68, dark: .64),
-        border: Border(bottom: BorderSide(color: bunnyGlassHairline(context), width: .5)),
-      ),
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -1610,7 +1613,7 @@ class _BunnyHomeState extends State<BunnyHome> {
         ],
       ),
     );
-    return BunnyGlassBackdrop(key: const Key('bunny.top.glass'), sigma: 16, child: header);
+    return BunnyGradientGlassBackdrop(key: const Key('bunny.top.glass'), sigma: 16, child: header);
   }
 
   @override

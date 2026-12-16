@@ -159,6 +159,91 @@ class BunnyGlassBackdrop extends StatelessWidget {
   }
 }
 
+/// Frosted glass that fades vertically: transparent at the bottom and blurred
+/// toward the top. It uses a few non-overlapping horizontal blur bands that
+/// share one [BackdropGroup], so the backdrop is captured once while the blur
+/// strength ramps smoothly and the lower edge has no hard boundary.
+class BunnyGradientGlassBackdrop extends StatelessWidget {
+  const BunnyGradientGlassBackdrop({
+    super.key,
+    required this.child,
+    this.sigma = 16,
+    this.bands = defaultBands,
+  });
+
+  static const int defaultBands = 7;
+
+  final Widget child;
+  final double sigma;
+  final int bands;
+
+  @override
+  Widget build(BuildContext context) {
+    final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+    final theme = Theme.of(context);
+    final surface = theme.colorScheme.surfaceContainerLow;
+    final dark = theme.brightness == Brightness.dark;
+    final topAlpha = highContrast ? .96 : (dark ? .68 : .72);
+    final midAlpha = highContrast ? .88 : (dark ? .32 : .36);
+    final fill = LinearGradient(
+      begin: Alignment.bottomCenter,
+      end: Alignment.topCenter,
+      colors: [
+        surface.withValues(alpha: 0),
+        surface.withValues(alpha: midAlpha),
+        surface.withValues(alpha: topAlpha),
+      ],
+      stops: const [0, .42, 1],
+    );
+    final count = bands < 2 ? 2 : bands;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipRect(
+              child: highContrast
+                  ? DecoratedBox(decoration: BoxDecoration(gradient: fill))
+                  : BackdropGroup(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final height = constraints.maxHeight;
+                          final bandHeight = height / count;
+                          return Stack(
+                            children: [
+                              for (var i = 0; i < count - 1; i++)
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  top: i * bandHeight,
+                                  height: bandHeight,
+                                  child: ClipRect(
+                                    child: BackdropFilter.grouped(
+                                      filterConfig: ImageFilterConfig.blur(
+                                        sigmaX: sigma * (1 - i / (count - 1)),
+                                        sigmaY: sigma * (1 - i / (count - 1)),
+                                        bounded: true,
+                                      ),
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
+                                ),
+                              Positioned.fill(
+                                child: DecoratedBox(decoration: BoxDecoration(gradient: fill)),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 /// Translucent fill drawn over [BunnyGlassBackdrop]; falls back to an opaque
 /// surface when the blur is off (high contrast).
 Color bunnyGlassFill(BuildContext context, {double light = .72, double dark = .66}) {

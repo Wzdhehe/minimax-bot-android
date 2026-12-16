@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Host-side regression checks for deliverable permissions and deletion.
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { coordinate, permissionAnswerAllows, permissionRequired } from './bunny-actions.mjs';
+import { createDeliverableStore } from './bunny-files.mjs';
+
+function testDb() {
+  const raw = new DatabaseSync(':memory:');
+  return {
+    exec: sql => raw.exec(sql),
+    prepare(sql) {
+      const stmt = raw.prepare(sql);
+      return {
+        run: (...args) => stmt.run(...args),
+        get: (...args) => stmt.get(...args),
+        all: (...args) => stmt.all(...args),
+      };
+    },
+    transaction(fn) {
+      return (...args) => {
+        raw.exec('BEGIN');
+        try {
+          const result = fn(...args);
+          raw.exec('COMMIT');
+          return result;
+        } catch (error) {
+          raw.exec('ROLLBACK');
+          throw error;
+        }
+      };
+    },
+  };
+}
+
+const model = { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 1000 };
+
+function textEvents(value) {
+  return [
+    { type: 'content_block_start', content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', delta: { type: 'text_delta', text: value } },
+    { type: 'content_block_stop' },
+  ];
+}
+
+function toolEvents(name, args, id = 'tool_1') {
+  return [
+    { type: 'content_block_start', content_block: { type: 'tool_use', id, name, input: {} } },
+    { type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: JSON.stringify(args) } },
+    { type: 'content_block_stop' },
+  ];
+}
+
+function scriptedClient(steps) {
+  const client = {
+    requests: [],
+    async stream({ request, onEvent }) {
+      client.requests.push(request);
+      const events = steps.shift();
+      assert.ok(events, 'missing scripted response');
+      for (const event of events) onEvent(event);
+    },
+  };
+  return client;
+}
+
+function fakeStore(seed) {
+  const rows = new Map(Object.entries(seed));
+  const calls = [];
+  return {
+    calls,
+    get(id) {
+      const row = rows.get(id);
+      return row ? { ...row } : null;
+    },
+    list() {
+      return { folders: [], files: [...rows.values()].map(row => ({ ...row })) };
+    },
+    deliver() {
+      throw Error('unexpected_deliver');
+    },
+    moveFile({ id, folder }) {
+      calls.push(['moveFile', { id, folder }]);
+      const row = rows.get(id);
+      if (!row) throw Error('file_missing');
+      row.folder = folder ?? '';
+      return { ...row };
+    },
+    renameFile({ id, name }) {
+      calls.push(['renameFile', { id, name }]);
+      const row = rows.get(id);
+      if (!row) throw Error('file_missing');
+      row.name = name;
+      return { ...row };
+    },
+    deleteFile({ id }) {
+      calls.push(['deleteFile', { id }]);
+      const row = rows.get(id);
+      if (!row) throw Error('file_missing');
+      rows.delete(id);
+      return { ...row };
+    },
+    deleteFolder({ path }) {
+      calls.push(['deleteFolder', { path }]);
+      return { path };
+    },
+    renameFolder({ path }) {
+      return { path };
+    },
+    moveFolder({ path }) {
+      return { path };
+    },
+    mkdir() {
+      throw Error('unexpected_mkdir');
+    },
+    read() {
+      throw Error('unexpected_read');
+    },
+  };
+}
+
+// Real SQLite-backed store delete operations.
+{
+  const db = testDb();
+  const store = createDeliverableStore({ db });
+  const file = store.deliver({ name: 'joke.txt', content: '冷笑话', folder: '工作' });
+  const nested = store.deliver({ name: 'note.md', content: 'note', folder: '工作/子' });
+  const keep = store.deliver({ name: 'keep.txt', content: 'keep', folder: '其它' });
+  assert.equal(store.handle({ op: 'deleteFile', id: file.id }).file.id, file.id);
+  assert.equal(store.get(file.id), null);
+  assert.throws(() => store.handle({ op: 'deleteFile', id: file.id }), /file_missing/);
+  store.handle({ op: 'deleteFolder', path: '工作' });
+  assert.equal(store.get(nested.id), null);
+  const listed = store.list();
+  assert.ok(!listed.folders.some(folder => folder.path === '工作' || folder.path.startsWith('工作/')));
+  assert.ok(listed.files.some(row => row.id === keep.id));
+  assert.throws(() => store.handle({ op: 'deleteFolder', path: '工作' }), /folder_missing/);
+  assert.throws(() => store.handle({ op: 'deleteFolder', path: '' }), /invalid_folder/);
+}
+
+// Permission mode classification and answer parsing.
+assert.equal(permissionRequired('default', 'deliver_file', {}), null);
+assert.equal(permissionRequired('bypassPermissions', 'delete_deliverable', {}), null);
+assert.ok(permissionRequired('default', 'move_deliverable', { id: 'f1', folder: '归档' }));
+assert.equal(permissionRequired('auto', 'move_deliverable', { id: 'f1', folder: '归档' }), null);
+assert.ok(permissionRequired('auto', 'move_deliverable', { id: 'f1', folder: 'Trash' }));
+assert.ok(permissionRequired('auto', 'move_deliverable', { id: 'f1', folder: '回收站/旧' }));
+assert.ok(permissionRequired('auto', 'move_folder', { folder: 'a', parent: 'Trash' }));
+assert.ok(permissionRequired('default', 'delete_deliverable', { id: 'f1' }));
+assert.ok(permissionRequired('auto', 'delete_deliverable', { id: 'f1' }));
+assert.ok(permissionRequired('auto', 'delete_folder', { folder: 'a' }));
+assert.equal(permissionRequired('auto', 'rename_deliverable', { id: 'f1', newName: 'b.txt' }), null);
+assert.ok(permissionRequired('default', 'rename_deliverable', { id: 'f1', newName: 'b.txt' }));
+assert.equal(permissionAnswerAllows('允许'), true);
+assert.equal(permissionAnswerAllows('Allow'), true);
+assert.equal(permissionAnswerAllows('yes'), true);
+assert.equal(permissionAnswerAllows('拒绝'), false);
+assert.equal(permissionAnswerAllows('不允许'), false);
+assert.equal(permissionAnswerAllows('deny'), false);
+assert.equal(permissionAnswerAllows(''), false);
+
+// Default mode intercepts a Trash move into a pending permission ask.
+{
+  const store = fakeStore({ f1: { id: 'f1', name: 'joke.txt', folder: '', mime: 'text/plain', size: 3, type: 'doc' } });
+  const client = scriptedClient([toolEvents('move_deliverable', { id: 'f1', folder: 'Trash' })]);
+  const run = { id: 'r1', model, read: false, worker: null, permissionMode: 'default' };
+  const input = [{ role: 'user', content: '删除 joke.txt' }];
+  const segments = await coordinate(run, { client, input, check() {}, files: { store } }, () => {});
+  assert.equal(store.calls.length, 0);
+  assert.equal(run.ask.status, 'pending');
+  assert.equal(run.ask.permission.action, 'move_deliverable');
+  assert.deepEqual(run.ask.permission.params, { id: 'f1', folder: 'Trash' });
+  assert.deepEqual(run.ask.steps[0].options.map(o => o.label), ['allow', 'deny']);
+  assert.match(run.ask.steps[0].question, /joke\.txt/);
+  assert.match(run.ask.steps[0].question, /Trash/);
+  assert.equal(segments.at(-1), run.ask.steps[0].question);
+}
+
+// Granted permission executes once before the model continues.
+{
+  const store = fakeStore({ f1: { id: 'f1', name: 'joke.txt', folder: '', mime: 'text/plain', size: 3, type: 'doc' } });
+  const client = scriptedClient([textEvents('已移到回收站')]);
+  const run = {
+    id: 'r2', model, read: false, worker: null, permissionMode: 'default',
+    permission: { action: 'move_deliverable', params: { id: 'f1', folder: 'Trash' }, allow: true },
+  };
+  const input = [{ role: 'user', content: '允许' }];
+  const segments = await coordinate(run, { client, input, check() {}, files: { store } }, () => {});
+  assert.deepEqual(store.calls, [['moveFile', { id: 'f1', folder: 'Trash' }]]);
+  assert.match(input[0].content, /granted permission/i);
+  assert.match(JSON.stringify(client.requests[0].messages.at(-1)), /already executed/i);
+  assert.deepEqual(segments, ['已移到回收站']);
+  assert.equal(run.ask, undefined);
+}
+
+// Denied permission tells the model not to retry and keeps the file.
+{
+  const store = fakeStore({ f1: { id: 'f1', name: 'joke.txt', folder: '', mime: 'text/plain', size: 3, type: 'doc' } });
+  const client = scriptedClient([
+    toolEvents('move_deliverable', { id: 'f1', folder: 'Trash' }),
+    textEvents('已取消删除'),
+  ]);
+  const run = {
+    id: 'r3', model, read: false, worker: null, permissionMode: 'default',
+    permission: { action: 'move_deliverable', params: { id: 'f1', folder: 'Trash' }, allow: false },
+  };
+  const input = [{ role: 'user', content: '拒绝' }];
+  const segments = await coordinate(run, { client, input, check() {}, files: { store } }, () => {});
+  assert.equal(store.calls.length, 0);
+  assert.match(JSON.stringify(client.requests[1].messages), /permission_denied/);
+  assert.deepEqual(segments, ['已取消删除']);
+}
+
+// Auto mode skips prompts for ordinary moves but still asks for delete tools.
+{
+  const store = fakeStore({ f1: { id: 'f1', name: 'joke.txt', folder: '', mime: 'text/plain', size: 3, type: 'doc' } });
+  const client = scriptedClient([
+    toolEvents('move_deliverable', { id: 'f1', folder: '归档' }),
+    textEvents('已整理'),
+  ]);
+  const run = { id: 'r4', model, read: false, worker: null, permissionMode: 'auto' };
+  await coordinate(run, { client, input: [{ role: 'user', content: '整理' }], check() {}, files: { store } }, () => {});
+  assert.deepEqual(store.calls, [['moveFile', { id: 'f1', folder: '归档' }]]);
+  assert.equal(run.ask, undefined);
+
+  const deleteStore = fakeStore({ f1: { id: 'f1', name: 'joke.txt', folder: '', mime: 'text/plain', size: 3, type: 'doc' } });
+  const deleteClient = scriptedClient([toolEvents('delete_deliverable', { id: 'f1' })]);
+  const deleteRun = { id: 'r5', model, read: false, worker: null, permissionMode: 'auto' };
+  await coordinate(deleteRun, { client: deleteClient, input: [{ role: 'user', content: '删除' }], check() {}, files: { store: deleteStore } }, () => {});
+  assert.equal(deleteStore.calls.length, 0);
+  assert.equal(deleteRun.ask.permission.action, 'delete_deliverable');
+  assert.match(deleteRun.ask.steps[0].question, /无法撤销/);
+}
+
+// Bypass mode executes destructive tools directly.
+{
+  const store = fakeStore({ f1: { id: 'f1', name: 'joke.txt', folder: '', mime: 'text/plain', size: 3, type: 'doc' } });
+  const client = scriptedClient([
+    toolEvents('delete_deliverable', { id: 'f1' }),
+    textEvents('已删除'),
+  ]);
+  const run = { id: 'r6', model, read: false, worker: null, permissionMode: 'bypassPermissions' };
+  await coordinate(run, { client, input: [{ role: 'user', content: '删除' }], check() {}, files: { store } }, () => {});
+  assert.deepEqual(store.calls, [['deleteFile', { id: 'f1' }]]);
+  assert.equal(run.ask, undefined);
+}
+
+console.log('PASS: deliverable delete store, permission modes, ask card metadata, allow/deny execution');

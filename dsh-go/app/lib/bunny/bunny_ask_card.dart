@@ -60,6 +60,25 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
   String _label(String zh, String en) => _zh ? zh : en;
+  bool get _isPermission => widget.ask['permission'] is Map;
+
+  String _optionLabel(Map<dynamic, dynamic> option) {
+    final raw = '${option['label'] ?? ''}';
+    if (!_isPermission) return raw;
+    if (raw == 'allow') return _label('允许', 'Allow');
+    if (raw == 'deny') return _label('拒绝', 'Deny');
+    return raw;
+  }
+
+  String _optionDescription(Map<dynamic, dynamic> option) {
+    final raw = '${option['description'] ?? ''}';
+    if (!_isPermission) return raw;
+    if (raw.isNotEmpty) return raw;
+    final label = '${option['label'] ?? ''}';
+    if (label == 'allow') return _label('仅本次允许', 'Allow once');
+    if (label == 'deny') return _label('不执行此操作', 'Do not run');
+    return '';
+  }
 
   @override
   void initState() {
@@ -125,7 +144,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
       final chosen = _selected[i] ?? const <String>{};
       final labels = <String>[
         for (final option in options)
-          if (chosen.contains(option['label'])) '${option['label']}',
+          if (chosen.contains(option['label'])) _optionLabel(option),
       ];
       final custom = (_custom[i]?.text ?? '').trim();
       if (custom.isNotEmpty) labels.add(custom);
@@ -196,7 +215,12 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(Icons.help_outline_rounded, size: 20, color: colors.primary),
+          child: Icon(
+            _isPermission ? Icons.shield_outlined : Icons.help_outline_rounded,
+            key: _isPermission ? Key('bunny.ask.permission.${widget.messageId}') : null,
+            size: 20,
+            color: colors.primary,
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -244,10 +268,10 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${option['label']}'),
-                        if ('${option['description'] ?? ''}'.isNotEmpty)
+                        Text(_optionLabel(option)),
+                        if (_optionDescription(option).isNotEmpty)
                           Text(
-                            '${option['description']}',
+                            _optionDescription(option),
                             style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
                           ),
                       ],

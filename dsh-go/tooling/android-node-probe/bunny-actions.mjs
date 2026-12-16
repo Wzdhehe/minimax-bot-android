@@ -26,6 +26,10 @@ const renameFolder = { name: 'rename_folder', description: 'Rename a deliverable
   parameters: object({ folder: string, newName: string }, ['folder', 'newName']) };
 const moveFolder = { name: 'move_folder', description: 'Move a deliverables folder under a parent path (empty string is the root).',
   parameters: object({ folder: string, parent: string }, ['folder', 'parent']) };
+const deleteDeliverable = { name: 'delete_deliverable', description: 'Delete a delivered file by its id. This cannot be undone.',
+  parameters: object({ id: string }, ['id']) };
+const deleteFolder = { name: 'delete_folder', description: 'Delete a deliverables folder and every file inside it. This cannot be undone.',
+  parameters: object({ folder: string }, ['folder']) };
 const listAttachments = { name: 'list_attachments', description: 'List the local files the user attached to this turn. Local attachments are not uploaded to the cloud model.',
   parameters: object({}, []) };
 const readAttachment = { name: 'read_attachment', description: 'Read a text attachment by id, or list a zip archive. Pass entry to read one text entry inside a zip. Local files stay on the device except the returned text.',
@@ -130,6 +134,87 @@ function mediaAnthropic(file) {
   if (file.ref) return { type: file.kind, source: { type: 'url', url: file.ref } };
   return { type: file.kind === 'pdf' ? 'document' : file.kind,
     source: { type: 'base64', media_type: file.mime, data: file.data } };
+}
+
+const SENSITIVE_ACTIONS = new Set(['rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder', 'delete_deliverable', 'delete_folder']);
+const DESTRUCTIVE_ACTIONS = new Set(['delete_deliverable', 'delete_folder']);
+const TRASH_SEGMENT = /^(?:trash|\.trash|回收站|废纸篓|垃圾桶)$/i;
+
+function isTrashPath(value) {
+  return typeof value === 'string' && value.split(/[\\/]+/).some(part => TRASH_SEGMENT.test(part.trim()));
+}
+
+// Permission modes mirror the preview settings labels: "default" asks before
+// any sensitive deliverable mutation, "auto" only asks for deletion-like moves
+// into Trash, and "bypassPermissions" never asks.
+export function permissionRequired(mode, name, params) {
+  if (!SENSITIVE_ACTIONS.has(name)) return null;
+  if (mode === 'bypassPermissions') return null;
+  const highRisk = DESTRUCTIVE_ACTIONS.has(name) || (name === 'move_deliverable'
+    ? isTrashPath(params?.folder)
+    : name === 'move_folder'
+      ? isTrashPath(params?.parent) || isTrashPath(params?.folder)
+      : false);
+  if (mode === 'auto') return highRisk ? { highRisk: true } : null;
+  return { highRisk };
+}
+
+// Signature ties a permission decision to the exact call the user approved.
+export function permissionSignature(name, params) {
+  const canonical = value => {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+    }
+    return value;
+  };
+  return name + ':' + JSON.stringify(canonical(params ?? {}));
+}
+
+export function permissionAnswerAllows(answer) {
+  const text = String(answer ?? '').trim().toLowerCase().replace(/[。.!！\s]+$/g, '');
+  if (!text) return false;
+  if (/^(?:不|拒绝|取消|deny|disallow|no|reject|cancel)/.test(text)) return false;
+  return /^(?:允许|同意|allow|approve|yes|ok|confirm)/.test(text);
+}
+
+function permissionText(value, fallback) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return (text || fallback).slice(0, 80);
+}
+
+function permissionQuestion(name, params, files) {
+  const folder = value => permissionText(value, '') || '根目录';
+  let fileName = '';
+  if ((name === 'move_deliverable' || name === 'rename_deliverable' || name === 'delete_deliverable') && typeof params?.id === 'string' && files?.store?.get) {
+    try {
+      fileName = permissionText(files.store.get(params.id)?.name, '');
+    } catch {}
+  }
+  const file = fileName || permissionText(params?.id, '文件');
+  if (name === 'move_deliverable') return `Bunny 请求将文件「${file}」移动到「${folder(params?.folder)}」。是否允许？`;
+  if (name === 'rename_deliverable') return `Bunny 请求将文件「${file}」重命名为「${permissionText(params?.newName, '')}」。是否允许？`;
+  if (name === 'rename_folder') return `Bunny 请求将文件夹「${permissionText(params?.folder, '')}」重命名为「${permissionText(params?.newName, '')}」。是否允许？`;
+  if (name === 'move_folder') return `Bunny 请求将文件夹「${permissionText(params?.folder, '')}」移动到「${folder(params?.parent)}」。是否允许？`;
+  if (name === 'delete_deliverable') return `Bunny 请求删除文件「${file}」。此操作无法撤销，是否允许？`;
+  if (name === 'delete_folder') return `Bunny 请求删除文件夹「${permissionText(params?.folder, '')}」及其中的全部文件。此操作无法撤销，是否允许？`;
+  return 'Bunny 请求执行敏感操作。是否允许？';
+}
+
+function permissionCard(name, params, files, highRisk) {
+  return {
+    steps: [{
+      question: permissionQuestion(name, params, files),
+      multiple: false,
+      options: [
+        { label: 'allow', description: '' },
+        { label: 'deny', description: '' },
+      ],
+    }],
+    createdAt: Date.now(),
+    status: 'pending',
+    permission: { action: name, params: params ?? {}, risk: highRisk ? 'high' : 'normal' },
+  };
 }
 
 export function payload(model, input, tools, file, agent = 'assistant') {
@@ -311,6 +396,14 @@ function executeDeliverable(name, params, files, createdIds) {
       const row = files.store.moveFile({ id: params.id, folder: params.folder ?? '' });
       return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder });
     }
+    if (name === 'delete_deliverable') {
+      const row = files.store.deleteFile({ id: params.id });
+      return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder });
+    }
+    if (name === 'delete_folder') {
+      const row = files.store.deleteFolder({ path: params.folder });
+      return JSON.stringify({ ok: true, path: row.path });
+    }
     if (name === 'rename_folder') {
       const row = files.store.renameFolder({ path: params.folder, name: params.newName });
       return JSON.stringify({ ok: true, path: row.path });
@@ -338,6 +431,20 @@ export async function coordinate(run, { client, input, signal, check, files }, m
   const segments = [];
   const createdFiles = [];
   run.fileIds = createdFiles;
+  if (run.permission?.action) {
+    const signature = permissionSignature(run.permission.action, run.permission.params);
+    let result;
+    if (run.permission.allow) {
+      result = executeDeliverable(run.permission.action, run.permission.params, files, createdFiles);
+      input.at(-1).content = 'The user granted permission. The action was already executed and returned: ' +
+        result + '\nUser reply: ' + input.at(-1).content;
+    } else {
+      result = JSON.stringify({ ok: false, error: 'permission_denied' });
+      input.at(-1).content = 'The user denied permission for this action; it was not executed. Do not retry unless asked.\nUser reply: ' +
+        input.at(-1).content;
+    }
+    run.permissionOutcome = { signature, result };
+  }
   let callSeq = 0;
   const nextCallId = () => 'call_' + (++callSeq);
 
@@ -451,6 +558,20 @@ export async function coordinate(run, { client, input, signal, check, files }, m
         await work(run.worker, [{ role: 'user', content: prompt }], workerTools, null, 'worker', depth + 1);
         return;
       }
+      const gate = permissionRequired(run.permissionMode ?? 'default', action.name, action.params);
+      if (gate) {
+        const signature = permissionSignature(action.name, action.params);
+        if (run.permissionOutcome?.signature === signature) {
+          const result = run.permissionOutcome.result;
+          messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+          messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
+          continue;
+        }
+        run.permissionOutcome = undefined;
+        run.ask = permissionCard(action.name, action.params, files, gate.highRisk);
+        if (!stepSegments.length) segments.push(run.ask.steps[0].question);
+        return;
+      }
       const result = executeDeliverable(action.name, action.params, files, createdFiles);
       messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
       messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
@@ -459,7 +580,7 @@ export async function coordinate(run, { client, input, signal, check, files }, m
   }
 
   const attachmentTools = files?.attachments?.items?.length ? [listAttachments, readAttachment] : [];
-  const workerTools = [deliver, listDeliverables, renameDeliverable, moveDeliverable, renameFolder, moveFolder, ...attachmentTools];
+  const workerTools = [deliver, listDeliverables, renameDeliverable, moveDeliverable, renameFolder, moveFolder, deleteDeliverable, deleteFolder, ...attachmentTools];
   // A plain greeting or acknowledgement never needs file tools. Omitting them
   // prevents a model from replaying an earlier deliver_file turn on "hello".
   const allowDeliverables = !isGreetingOnly(latestUserText);

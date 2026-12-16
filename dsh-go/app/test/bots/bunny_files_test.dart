@@ -121,6 +121,37 @@ void main() {
     expect(find.byKey(const Key('bunny.folder.项目')), findsOneWidget);
   });
 
+  testWidgets('deliverables page deletes a file and a folder after confirmation', (tester) async {
+    final client = seeded();
+    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: client.call)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.file.menu.f1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.file.menu.delete.f1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('此操作无法撤销'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.files.deleteCancel')));
+    await tester.pumpAndSettle();
+    expect(client.files.containsKey('f1'), isTrue);
+    await tester.tap(find.byKey(const Key('bunny.file.menu.f1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.file.menu.delete.f1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.files.deleteConfirm')));
+    await tester.pumpAndSettle();
+    expect(client.files.containsKey('f1'), isFalse);
+    expect(find.text('joke.txt'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('bunny.folder.menu.工作')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.folder.menu.delete.工作')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.files.deleteConfirm')));
+    await tester.pumpAndSettle();
+    expect(client.files.containsKey('f3'), isFalse);
+    expect(client.folders.contains('工作'), isFalse);
+  });
+
   testWidgets('file viewer reads content, shows address, and renames/moves from its menu', (tester) async {
     final client = seeded();
     final mirror = FakeMirror();
@@ -145,6 +176,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.files['f1']!['name'], 'renamed.txt');
     expect(find.text('renamed.txt'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.viewer.menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.viewer.menu.delete')), findsOneWidget);
   });
 
   testWidgets('file viewer renders markdown, highlighted code and CSV tables by format', (tester) async {
@@ -176,6 +210,7 @@ void main() {
         onRename: () => opened.add('rename'),
         onMove: () => opened.add('move'),
         onShowInLibrary: () => opened.add('library'),
+        onDelete: () => opened.add('delete'),
       ),
     )));
     expect(find.text('joke.txt'), findsOneWidget);
@@ -187,5 +222,10 @@ void main() {
     await tester.tap(find.text('移动'));
     await tester.pumpAndSettle();
     expect(opened, ['open', 'move']);
+    await tester.tap(find.byKey(const Key('bunny.filecard.menu.f1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.filecard.menu.delete.f1')));
+    await tester.pumpAndSettle();
+    expect(opened, ['open', 'move', 'delete']);
   });
 }

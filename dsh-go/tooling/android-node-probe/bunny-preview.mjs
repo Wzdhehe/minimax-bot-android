@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
-import { coordinate, quoteOf, fileOf } from './bunny-actions.mjs';
+import { coordinate, quoteOf, fileOf, permissionAnswerAllows } from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
 import fs from 'node:fs';
@@ -262,8 +262,15 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           assetId: asset.id, path: asset.path };
         runAttachments.push(asset);
       }
+      const pendingPermission = ask?.permission && typeof ask.permission === 'object' ? ask.permission : undefined;
       const run = { id:randomUUID(), read:false, model, worker:await selection('task'),
-        quote:quoteOf(body.quote), file:fileOf(fileInput, model), attachments: runAttachments };
+        quote:quoteOf(body.quote), file:fileOf(fileInput, model), attachments: runAttachments,
+        permissionMode: permission(),
+        permission: pendingPermission && typeof pendingPermission.action === 'string' ? {
+          action: pendingPermission.action,
+          params: pendingPermission.params && typeof pendingPermission.params === 'object' ? pendingPermission.params : {},
+          allow: permissionAnswerAllows(body.text),
+        } : undefined };
       current = run;
       terminal = undefined;
       const finish = status => {

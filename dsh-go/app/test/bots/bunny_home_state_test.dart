@@ -101,11 +101,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.copy.u1')), findsNothing);
     expect(find.byKey(const Key('bunny.reply.a1')), findsNothing);
+    final userRect = tester.getRect(find.byKey(const Key('bunny.bubble.u1')));
+    final assistantRect = tester.getRect(find.byKey(const Key('bunny.bubble.a1')));
     await tester.tap(find.byKey(const Key('bunny.bubble.u1')));
     await tester.pump();
     expect(find.byKey(const Key('bunny.copy.u1')), findsOneWidget);
     expect(find.byKey(const Key('bunny.reply.u1')), findsOneWidget);
     expect(find.byKey(const Key('bunny.copy.a1')), findsNothing);
+    // Selecting a bubble reveals the action row inside reserved space and
+    // never shifts the bubbles around it.
+    expect(tester.getRect(find.byKey(const Key('bunny.bubble.u1'))), userRect);
+    expect(tester.getRect(find.byKey(const Key('bunny.bubble.a1'))), assistantRect);
     await tester.tap(find.byKey(const Key('bunny.copy.u1')));
     await tester.pump();
     expect(copied, ['你好']);
@@ -114,6 +120,8 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('bunny.copy.u1')), findsNothing);
     expect(find.byKey(const Key('bunny.copy.a1')), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('bunny.bubble.u1'))), userRect);
+    expect(tester.getRect(find.byKey(const Key('bunny.bubble.a1'))), assistantRect);
     // The reply actions line up with the assistant bubble's left edge.
     expect(
       tester.getTopLeft(find.byKey(const Key('bunny.copy.a1'))).dx,

@@ -143,6 +143,43 @@ void main() {
     expect(skipped, 1);
   });
 
+  testWidgets('permission ask renders a shield and submits the localized allow answer', (tester) async {
+    String? answer;
+    final ask = {
+      'steps': [
+        {
+          'question': 'Bunny 请求将文件「joke.txt」移动到「Trash」。是否允许？',
+          'multiple': false,
+          'options': [
+            {'label': 'allow', 'description': ''},
+            {'label': 'deny', 'description': ''},
+          ],
+        },
+      ],
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+      'status': 'pending',
+      'permission': {'action': 'move_deliverable', 'params': {'id': 'f1', 'folder': 'Trash'}, 'risk': 'high'},
+    };
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyAskCard(
+        messageId: 'perm-1',
+        ask: ask,
+        onSkip: (id) async {},
+        onAnswer: (id, text) async => answer = text,
+      ),
+    )));
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.ask.permission.perm-1')), findsOneWidget);
+    expect(find.text('允许'), findsOneWidget);
+    expect(find.text('拒绝'), findsOneWidget);
+    expect(find.text('仅本次允许'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.ask.option.perm-1.0.allow')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.ask.submit.perm-1')));
+    await tester.pump();
+    expect(answer, '允许');
+  });
+
   test('relative time formatting', () {
     final base = DateTime(2026, 12, 15, 10, 0);
     expect(bunnyRelativeTime(base, base.add(const Duration(seconds: 10)), zh: true), '刚刚');
