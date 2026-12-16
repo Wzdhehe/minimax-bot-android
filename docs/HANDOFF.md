@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny 正方形 App 图标
+
+[主图标](assets/bunny/bunny-app.png)改为 1024 × 1024 直角满底，圆形仅作头像。Android 自适应图标保留安全区与主题单色层，最终外轮廓由桌面决定。未构建或运行 App。
+
 ## Bunny 下一阶段入口
 
 先读[开发计划书](BUNNY-ROADMAP.md)和[图标素材](assets/bunny/README.md)。原始差异报告以 0d52912 为准。62fe924 已补部分交付物审批与删除，9093eb4 含兔子开屏和双横线所需全部资源，勿仅取 fd5c748。新计划中的侧栏、时间戳、独立任务、代码执行、定时与本地通知均待开发。后续按卡分工，保留单一全局主聊。
