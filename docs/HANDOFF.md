@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny 历史记录与存储规划
+
+[开发计划书](BUNNY-ROADMAP.md) 新增 H1–H3。H1 本地搜索与消息定位可随 U1 时间戳推进。H2 筛选与 H3 逐条清理依赖 D1–D3 的真实上下文来源，禁止自动删除。尚未实现，不改变当前工具与审批开工顺序。
+
 ## Bunny 单人开工顺序
 
 先读[第一批工具与审批](handoff/T-Bunny-Start.md)，再按[开发计划书](BUNNY-ROADMAP.md)推进。A4 的主聊审批、U2 状态分区、N1 六类本地通知和 D1–D3 无感压缩均为计划，尚未验收。Windows 可直接做 P1 和 P2，P0 的 Linux 验收单列。
