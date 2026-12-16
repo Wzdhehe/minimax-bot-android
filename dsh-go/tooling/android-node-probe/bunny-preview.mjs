@@ -47,8 +47,170 @@ function sortEfforts(values) {
   return sorted;
 }
 
+export const ASK_TIMEOUT_MS = 60_000;
+
+function validAskTime(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+export function askKindOf(ask) {
+  if (!ask || typeof ask !== 'object' || Array.isArray(ask)) throw Error('invalid_ask');
+  if (!Object.prototype.hasOwnProperty.call(ask, 'permission') || ask.permission === undefined) return 'ask';
+  const permission = ask.permission;
+  if (!permission || typeof permission !== 'object' || Array.isArray(permission) ||
+      typeof permission.action !== 'string' || !permission.action.trim()) throw Error('invalid_permission_ask');
+  if (permission.params !== undefined && (!permission.params || typeof permission.params !== 'object' || Array.isArray(permission.params))) {
+    throw Error('invalid_permission_ask');
+  }
+  return 'permission';
+}
+
+export function expireAskForTime(ask, nowMs, timeoutMs = ASK_TIMEOUT_MS) {
+  if (!ask || typeof ask !== 'object' || ask.status !== 'pending') return ask;
+  if (!validAskTime(ask.createdAt) || !Number.isFinite(nowMs)) return ask;
+  if (nowMs >= ask.createdAt + timeoutMs) {
+    return { ...ask, status: 'skipped', skippedAt: ask.createdAt + timeoutMs };
+  }
+  return ask;
+}
+
+export function classifyAskSend(ask, nowMs, timeoutMs = ASK_TIMEOUT_MS) {
+  const kind = askKindOf(ask);
+  if (kind === 'permission') {
+    if (!validAskTime(ask.createdAt)) throw Error('invalid_ask_time');
+    if (ask.status !== 'pending') throw Error('permission_closed');
+    if (nowMs >= ask.createdAt + timeoutMs) throw Error('permission_expired');
+    return { kind, permission: ask.permission };
+  }
+  if (ask.status !== 'pending' && ask.status !== 'skipped') throw Error('ask_closed');
+  return { kind };
+}
+
+export function createPreviewAskStore({ read, write, now = Date.now, timeoutMs = ASK_TIMEOUT_MS }) {
+  const meta = id => {
+    const value = JSON.parse(read(id) ?? '{}');
+    const ask = value.ask;
+    if (ask) {
+      const next = expireAskForTime(ask, now(), timeoutMs);
+      if (next !== ask) { value.ask = next; write(id, JSON.stringify(value)); }
+    }
+    return value;
+  };
+  const save = (id, value) => write(id, JSON.stringify(value));
+  const patch = (id, fields) => {
+    const value = { ...meta(id) };
+    for (const [key, item] of Object.entries(fields)) {
+      if (item === undefined) delete value[key]; else value[key] = item;
+    }
+    save(id, value);
+    return value;
+  };
+  return { meta, save, patch, now, timeoutMs };
+}
+
+export function skipPreviewAsk({ askId, meta, patch, now = Date.now, timeoutMs = ASK_TIMEOUT_MS }) {
+  if (typeof askId !== 'string' || !askId.trim()) throw Error('ask_not_found');
+  const ask = meta(askId)?.ask;
+  if (!ask) throw Error('ask_not_found');
+  const kind = askKindOf(ask);
+  if (ask.status === 'answered') throw Error('ask_answered');
+  if (ask.status === 'skipped') return {};
+  if (ask.status !== 'pending') throw Error('ask_closed');
+  if (kind === 'permission' && !validAskTime(ask.createdAt)) throw Error('invalid_ask_time');
+  if (kind === 'permission' && now() >= ask.createdAt + timeoutMs) throw Error('permission_expired');
+  patch(askId, { ask: { ...ask, status: 'skipped', skippedAt: now() } });
+  return {};
+}
+
+export function createPreviewSendController({
+  now = Date.now,
+  timeoutMs = ASK_TIMEOUT_MS,
+  meta,
+  patch,
+  selection,
+  permissionMode,
+  attachments,
+  quoteOf,
+  fileOf,
+  permissionAnswerAllows,
+  submitText,
+  onStart,
+  onFinish,
+  createId = randomUUID,
+}) {
+  const inflightAsks = new Set();
+  return async function send(body) {
+    if (!body || typeof body !== 'object' || body.role || body.spaceId ||
+        typeof body.text !== 'string' || !body.text.trim() || body.text.length > 16000) throw Error('invalid_send');
+    const hasAskId = body.askId !== undefined && body.askId !== null && body.askId !== '';
+    if (hasAskId && (typeof body.askId !== 'string' || !body.askId.trim())) throw Error('invalid_ask');
+    const askId = hasAskId ? body.askId : undefined;
+    let decision;
+    if (askId !== undefined) {
+      const ask = meta(askId)?.ask;
+      if (!ask) throw Error('ask_not_found');
+      decision = classifyAskSend(ask, now(), timeoutMs);
+      if (inflightAsks.has(askId)) throw Error('ask_busy');
+      inflightAsks.add(askId);
+    }
+    try {
+      const model = await selection('assistant');
+      if (!model) throw Error('model_unavailable');
+      let fileInput = body.file;
+      const runAttachments = [];
+      if (fileInput && typeof fileInput === 'object' && typeof fileInput.attachmentId === 'string') {
+        const asset = attachments.get(fileInput.attachmentId);
+        if (!asset) throw Error('attachment_missing');
+        if (fileInput.name !== undefined && fileInput.name !== asset.name) throw Error('attachment_name_mismatch');
+        fileInput = { name: asset.name, mime: asset.mime, local: true, size: asset.size,
+          assetId: asset.id, path: asset.path };
+        runAttachments.push(asset);
+      }
+      const worker = await selection('task');
+      let permission;
+      if (askId !== undefined) {
+        const ask = meta(askId)?.ask;
+        if (!ask) throw Error('ask_not_found');
+        const fresh = classifyAskSend(ask, now(), timeoutMs);
+        if (fresh.kind !== decision.kind) throw Error('ask_changed');
+        if (fresh.kind === 'permission') {
+          const earlier = decision.permission, current = fresh.permission;
+          if (earlier.action !== current.action ||
+              JSON.stringify(earlier.params ?? {}) !== JSON.stringify(current.params ?? {})) throw Error('permission_changed');
+          permission = current;
+        }
+      }
+      const run = { id: createId(), read: false, model, worker,
+        quote: quoteOf(body.quote), file: fileOf(fileInput, model), attachments: runAttachments,
+        permissionMode: permissionMode(),
+        permission: permission ? {
+          action: permission.action,
+          params: permission.params && typeof permission.params === 'object' ? permission.params : {},
+          allow: permissionAnswerAllows(body.text),
+        } : undefined };
+      onStart(run);
+      const finish = status => onFinish(run, status);
+      try {
+        const receipt = await submitText(body.text.trim(), run.id);
+        run.receipt = receipt;
+        if (askId !== undefined) {
+          const latest = meta(askId)?.ask ?? {};
+          patch(askId, { ask: { ...latest, status: 'answered', answeredAt: now(), answer: body.text.trim() } });
+        }
+        receipt.completion.then(result => finish(result.status), () => finish('unknown'));
+        return { id: run.id };
+      } catch (error) {
+        finish('unknown');
+        throw error;
+      }
+    } finally {
+      if (askId !== undefined) inflightAsks.delete(askId);
+    }
+  };
+}
+
 export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon, Database, filesystem,
-  connections, models, signal, onReady }) {
+  connections, models, signal, onReady, now = Date.now }) {
   const descriptor = readRuntimeDescriptorFd({ fd: descriptorFd, expectedOwnerUid: ownerUid });
   if (descriptor.pinCommit !== pin || dataFds.length !== 8 || new Set(dataFds).size !== 8 ||
       dataFds.some(fd => !Number.isSafeInteger(fd) || fd < 3 || fd === descriptorFd)) throw Error('preview_invalid');
@@ -82,28 +244,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   main.rawDb.exec('CREATE TABLE IF NOT EXISTS preview_messages (id TEXT PRIMARY KEY, meta TEXT NOT NULL)');
   const read = main.rawDb.prepare('SELECT meta FROM preview_messages WHERE id=?');
   const write = main.rawDb.prepare('INSERT OR REPLACE INTO preview_messages VALUES (?,?)');
-  const ASK_TIMEOUT_MS = 60_000;
   const PERMISSIONS = ['default', 'auto', 'bypassPermissions'];
   const MAX_CONTEXT_WINDOW = 2_147_483_647;
-  const meta = id => {
-    const value = JSON.parse(read.get(id)?.meta ?? '{}');
-    const ask = value.ask;
-    if (ask && ask.status === 'pending' && typeof ask.createdAt === 'number' &&
-        Date.now() >= ask.createdAt + ASK_TIMEOUT_MS) {
-      value.ask = { ...ask, status: 'skipped', skippedAt: ask.createdAt + ASK_TIMEOUT_MS };
-      write.run(id, JSON.stringify(value));
-    }
-    return value;
-  };
-  const save = (id, value) => write.run(id, JSON.stringify(value));
-  const patch = (id, fields) => {
-    const value = { ...meta(id) };
-    for (const [key, item] of Object.entries(fields)) {
-      if (item === undefined) delete value[key]; else value[key] = item;
-    }
-    save(id, value);
-    return value;
-  };
+  const { meta, patch } = createPreviewAskStore({
+    read: id => read.get(id)?.meta,
+    write: (id, json) => write.run(id, json),
+    now,
+  });
   const executor = createBunnyTextExecutor({ binding: models, acceptance, messages, enabled,
     async coordinate(ctx) {
       const run = current;
@@ -192,6 +339,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const saved = api.readBunnySetting(store.db, 'preview.permission')?.value;
     return PERMISSIONS.includes(saved) ? saved : 'default';
   };
+  const sendController = createPreviewSendController({
+    now, meta, patch, selection,
+    permissionMode: permission,
+    attachments, quoteOf, fileOf, permissionAnswerAllows,
+    submitText: (text, id) => session.submitText(null, text, id),
+    onStart(run) { current = run; terminal = undefined; },
+    onFinish(run, status) {
+      if (current === run) { terminal = status; current = undefined; }
+      if (run.userId) patch(run.userId, { turn: status });
+    },
+  });
   async function state() {
     return { preview:true, models:available, assistant:await selection('assistant'), task:await selection('task'),
       permission: permission(), ...await history(), active:active(), terminal };
@@ -240,49 +398,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         else throw Error();
         return {};
       }
-      const ask = body.askId ? meta(body.askId).ask : undefined;
-      if (body.askId && !ask) throw Error();
-      if (path === '/skip') {
-        if (!ask || ask.status === 'answered') throw Error();
-        if (ask.status !== 'skipped') patch(body.askId, {ask:{...ask,status:'skipped',skippedAt:ask.skippedAt ?? Date.now()}});
-        return {};
-      }
-      if (path !== '/send' || body.role || body.spaceId || typeof body.text !== 'string' ||
-          !body.text.trim() || body.text.length > 16000) throw Error();
-      if (ask && ask.status === 'answered') throw Error();
-      const model = await selection('assistant');
-      if (!model) throw Error();
-      let fileInput = body.file;
-      const runAttachments = [];
-      if (fileInput && typeof fileInput === 'object' && typeof fileInput.attachmentId === 'string') {
-        const asset = attachments.get(fileInput.attachmentId);
-        if (!asset) throw Error();
-        if (fileInput.name !== undefined && fileInput.name !== asset.name) throw Error();
-        fileInput = { name: asset.name, mime: asset.mime, local: true, size: asset.size,
-          assetId: asset.id, path: asset.path };
-        runAttachments.push(asset);
-      }
-      const pendingPermission = ask?.permission && typeof ask.permission === 'object' ? ask.permission : undefined;
-      const run = { id:randomUUID(), read:false, model, worker:await selection('task'),
-        quote:quoteOf(body.quote), file:fileOf(fileInput, model), attachments: runAttachments,
-        permissionMode: permission(),
-        permission: pendingPermission && typeof pendingPermission.action === 'string' ? {
-          action: pendingPermission.action,
-          params: pendingPermission.params && typeof pendingPermission.params === 'object' ? pendingPermission.params : {},
-          allow: permissionAnswerAllows(body.text),
-        } : undefined };
-      current = run;
-      terminal = undefined;
-      const finish = status => {
-        if (current === run) { terminal = status; current = undefined; }
-        if (run.userId) patch(run.userId, { turn: status });
-      };
-      try {
-        run.receipt = await session.submitText(null, body.text.trim(), run.id);
-        if (ask) patch(body.askId, {ask:{...ask,status:'answered',answeredAt:Date.now(),answer:body.text.trim()}});
-        run.receipt.completion.then(result => finish(result.status), () => finish('unknown'));
-      } catch { finish('unknown'); throw Error(); }
-      return { id: run.id };
+      if (path === '/skip') return skipPreviewAsk({ askId: body?.askId, meta, patch, now, timeoutMs: ASK_TIMEOUT_MS });
+      if (path !== '/send') throw Error();
+      return await sendController(body);
     } finally { saving = false; }
   }
   const transport = createBotFdTransport();

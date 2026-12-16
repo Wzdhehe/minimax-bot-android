@@ -180,6 +180,106 @@ void main() {
     expect(answer, '允许');
   });
 
+  testWidgets('permission card reaches terminal state at deadline and hides all answer controls', (tester) async {
+    final base = DateTime(2026, 12, 15, 10, 0);
+    var now = base.add(const Duration(seconds: 1));
+    var skipped = 0;
+    var answered = 0;
+    final ask = {
+      'steps': [
+        {
+          'question': 'Bunny 请求删除文件「a.txt」。',
+          'multiple': false,
+          'options': [
+            {'label': 'allow', 'description': ''},
+            {'label': 'deny', 'description': ''},
+          ],
+        },
+      ],
+      'createdAt': base.millisecondsSinceEpoch,
+      'status': 'pending',
+      'permission': {'action': 'delete_deliverable', 'params': {'id': 'f1'}, 'risk': 'high'},
+    };
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyAskCard(
+        messageId: 'perm-deadline',
+        ask: ask,
+        now: () => now,
+        onSkip: (id) async => skipped++,
+        onAnswer: (id, text) async => answered++,
+      ),
+    )));
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.ask.option.perm-deadline.0.allow')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.submit.perm-deadline')), findsOneWidget);
+
+    now = base.add(const Duration(seconds: 60));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(skipped, 1);
+    expect(find.textContaining('已过期 ·'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.answer.perm-deadline')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.submit.perm-deadline')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.option.perm-deadline.0.allow')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.custom.perm-deadline.0')), findsNothing);
+    expect(answered, 0);
+  });
+
+  testWidgets('skipped and answered permission cards stay terminal without reopen or authorize controls', (tester) async {
+    final base = DateTime(2026, 12, 15, 10, 0);
+    final skippedAsk = {
+      'steps': [
+        {
+          'question': 'Bunny 请求删除文件「a.txt」。',
+          'multiple': false,
+          'options': [
+            {'label': 'allow', 'description': ''},
+            {'label': 'deny', 'description': ''},
+          ],
+        },
+      ],
+      'createdAt': base.millisecondsSinceEpoch,
+      'status': 'skipped',
+      'skippedAt': base.millisecondsSinceEpoch + 5000,
+      'permission': {'action': 'delete_deliverable', 'params': {'id': 'f1'}, 'risk': 'high'},
+    };
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyAskCard(
+        messageId: 'perm-skipped',
+        ask: skippedAsk,
+        now: () => base.add(const Duration(minutes: 2)),
+        onSkip: (id) async {},
+        onAnswer: (id, text) async {},
+      ),
+    )));
+    await tester.pump();
+    expect(find.textContaining('已跳过 ·'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.answer.perm-skipped')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.submit.perm-skipped')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.option.perm-skipped.0.allow')), findsNothing);
+
+    final answeredAsk = {
+      ...skippedAsk,
+      'status': 'answered',
+      'answer': '拒绝',
+      'answeredAt': base.millisecondsSinceEpoch + 1000,
+    };
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyAskCard(
+        messageId: 'perm-answered',
+        ask: answeredAsk,
+        now: () => base.add(const Duration(minutes: 2)),
+        onSkip: (id) async {},
+        onAnswer: (id, text) async {},
+      ),
+    )));
+    await tester.pump();
+    expect(find.text('已回答'), findsOneWidget);
+    expect(find.text('拒绝'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.submit.perm-answered')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.option.perm-answered.0.allow')), findsNothing);
+  });
+
   test('relative time formatting', () {
     final base = DateTime(2026, 12, 15, 10, 0);
     expect(bunnyRelativeTime(base, base.add(const Duration(seconds: 10)), zh: true), '刚刚');

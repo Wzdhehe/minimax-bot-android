@@ -156,6 +156,10 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   }
 
   Future<void> _submit() async {
+    if (_isPermission && (_status != 'pending' || _remaining <= 0)) {
+      if (mounted) setState(() {});
+      return;
+    }
     final answer = _buildAnswer().trim();
     if (answer.isEmpty || widget.busy) return;
     await widget.onAnswer(widget.messageId, answer);
@@ -200,8 +204,13 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
       );
     } else if (effective == 'skipped') {
       final skippedAt = (widget.ask['skippedAt'] as num?)?.toInt() ?? (_createdAt + widget.timeoutSeconds * 1000);
+      final statusLabel = _isPermission
+          ? (skippedAt >= _createdAt + widget.timeoutSeconds * 1000
+              ? _label('已过期', 'Expired')
+              : _label('已跳过', 'Skipped'))
+          : _label('已跳过', 'Skipped');
       trailing = Text(
-        '${_label('已跳过', 'Skipped')} · ${_clock(DateTime.fromMillisecondsSinceEpoch(skippedAt))}',
+        '$statusLabel · ${_clock(DateTime.fromMillisecondsSinceEpoch(skippedAt))}',
         style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
       );
     } else {
@@ -306,6 +315,9 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
     if (effective == 'pending' && _remaining <= 0) effective = 'skipped';
     final steps = _steps;
     final answer = widget.ask['answer'] as String?;
+    final canEdit = _isPermission
+        ? effective == 'pending'
+        : (effective == 'pending' || effective == 'skipped');
     return Container(
       key: Key('bunny.ask.${widget.messageId}'),
       margin: const EdgeInsets.only(top: 8),
@@ -324,7 +336,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
               padding: const EdgeInsets.fromLTRB(28, 8, 0, 0),
               child: Text(answer, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant, height: 1.4)),
             ),
-          if (effective == 'skipped' && !_expanded)
+          if (!_isPermission && effective == 'skipped' && !_expanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(28, 8, 0, 0),
               child: FilledButton.tonal(
@@ -337,7 +349,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
                 child: Text(_label('回答问题', 'Answer')),
               ),
             ),
-          if (_expanded && effective != 'answered') ...[
+          if (_expanded && canEdit) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(28, 8, 0, 0),
               child: Text(
