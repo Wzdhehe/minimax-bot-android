@@ -1,6 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-16 移动端 Bunny 对官方 787f87a 的功能差异调研（只读，未改代码）
+
+文档：`docs/research/bunny-gap-mobile-vs-official.md`。对比基线：官方 `MiniMax-AI/minimax-code@787f87af8420e55fb7f3c51e254db696e6eb3ab2`（v0.8.5）与移动端 `feat/t-plugins`（`0d52912`，Bunny Preview）。调研只读，未运行测试/构建/设备验证；官方公开仓无桌面 GUI 源码。
+
+- 已复用：官方双库存储、队列、回合准入/结算、重开恢复、`BunnyWorklineService`/`ArtifactLibraryService` 初始化；Flutter 单主会话、停止/重试/引用/Ask 卡、三档权限、模型/effort 面板、任意本地附件（分块入预览 SQLite）、文本交付物空间、ASR、主题/Markdown/滑块/毛玻璃。
+- 主要缺失：Space 工作线（仅 `test-bunny-store.mjs`/`bunny-chat-probe.mjs` 宿主夹具，预览 HTTP 拒绝 `spaceId`、无 UI）；后台任务 Assignments（仅同回合同步递归的 `background_task`，无独立任务会话/报告/审批/等待/`/tasks`）；记忆、工作状态账本、分段压缩与 `/new-bunny`、会话检索、重置备份恢复、表情/跨窗口已读、定时唤醒、项目/工作树、模型预设与远程默认模型、子代理/PTC/`send_to_user`/`working_state`、onboarding/遥测/反馈。交付物库为自建 `preview_files`，不是官方 library（无产出会话跳转/分类/导入）；附件单条仅 1 个（官方 4 个）。
+- 边界：本地附件/ASR 未经真实 provider 与设备验证；正式入口 `BotEntry` 未切（`main.dart:38` 的 `BUNNY_PREVIEW`）；门控在预览中使用模拟 snapshot；ARM64 未验证。ASR 接口支持 `stream=true` SSE 但移动端未启用（一次性返回）。详细证据与未读取清单见文档。
+
 ## 2026-12-16 启动画面卡住修复、回复操作左对齐与毛玻璃界面（9e25c55 + b2b7253）
 
 源码提交：`9e25c55d23c6d416b97e54d622970fdcf622af59`（启动画面竞态与回复操作左对齐）、`b2b725329a78dfbb8500ed11a938871d92b2fc74`（顶部/输入区/弹层/对话框毛玻璃）。构建与安装时 HEAD=`b2b725329a78dfbb8500ed11a938871d92b2fc74`，tracked 工作树干净（仅未跟踪 `docs/research/*` 与 `.zcode/`）。
