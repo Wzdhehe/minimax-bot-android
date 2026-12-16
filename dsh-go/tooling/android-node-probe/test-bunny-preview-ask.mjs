@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// P2a server-side regression checks: expired/skipped permission cards cannot
-// start a run or change deliverables; normal Ask can still be answered late.
+// P2a/P2b server-side regression checks: expired, skipped or unstructured
+// permission cards cannot start a run or change deliverables; normal Ask can
+// still be answered late and permission cards require an exact structured
+// decision bound to the persisted request.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import {
   ASK_TIMEOUT_MS,
@@ -9,7 +12,8 @@ import {
   createPreviewSendController,
   skipPreviewAsk,
 } from './bunny-preview.mjs';
-import { coordinate, permissionAnswerAllows } from './bunny-actions.mjs';
+import { coordinate, permissionDigest, PERMISSION_TTL_MS } from './bunny-actions.mjs';
+import { createPermissionStore } from './bunny-permissions.mjs';
 
 const base = 1_800_000_000_000;
 const model = { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 1000 };
@@ -73,7 +77,8 @@ function targetStore(initial) {
   };
 }
 
-function permissionAsk(createdAt, action = 'move_deliverable', params = { id: 'f1', folder: 'Trash' }) {
+function permissionAsk(createdAt, { requestId = 'perm_' + randomUUID(), action = 'move_deliverable', params = { id: 'f1', folder: 'Trash' }, source = { kind: 'main', sessionId: 's1' } } = {}) {
+  const expiresAt = createdAt + PERMISSION_TTL_MS;
   return {
     steps: [{
       question: 'Bunny 请求将文件「joke.txt」移动到「Trash」。是否允许？',
@@ -81,8 +86,35 @@ function permissionAsk(createdAt, action = 'move_deliverable', params = { id: 'f
       options: [{ label: 'allow', description: '' }, { label: 'deny', description: '' }],
     }],
     createdAt,
+    expiresAt,
     status: 'pending',
-    permission: { action, params, risk: 'high' },
+    permission: {
+      schemaVersion: 1,
+      requestId,
+      action,
+      params,
+      risk: 'high',
+      digest: permissionDigest(action, params),
+      targetVersion: null,
+      createdAt,
+      expiresAt,
+      source,
+    },
+  };
+}
+
+function decisionBody(askId, ask, decision = 'allow', text) {
+  const permission = ask.permission;
+  return {
+    text: text ?? (decision === 'allow' ? '允许' : '拒绝'),
+    askId,
+    permission: {
+      schemaVersion: 1,
+      requestId: permission.requestId,
+      decision,
+      digest: permission.digest,
+      targetVersion: permission.targetVersion,
+    },
   };
 }
 
@@ -98,18 +130,24 @@ function normalAsk(createdAt, status = 'pending') {
   };
 }
 
-function makeHarness({ clock = base, selection } = {}) {
+function makeHarness({ clock = base, selection, sourceSession = 's1' } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE preview_messages (id TEXT PRIMARY KEY, meta TEXT NOT NULL)');
   const read = db.prepare('SELECT meta FROM preview_messages WHERE id=?');
   const write = db.prepare('INSERT OR REPLACE INTO preview_messages VALUES (?,?)');
   const time = { now: clock };
+  const permissions = createPermissionStore({ db, now: () => time.now });
   const askStore = createPreviewAskStore({
     read: id => read.get(id)?.meta,
     write: (id, json) => write.run(id, json),
     now: () => time.now,
   });
-  const seed = (id, ask) => write.run(id, JSON.stringify({ ask: { ...ask } }));
+  const seed = (id, ask, { register = true } = {}) => {
+    if (register && ask?.permission?.requestId) {
+      permissions.create({ messageId: id, permission: ask.permission, nowMs: time.now });
+    }
+    write.run(id, JSON.stringify({ ask: { ...ask } }));
+  };
   const readAsk = id => JSON.parse(read.get(id)?.meta ?? '{}').ask;
   const submissions = [];
   const runs = [];
@@ -122,7 +160,8 @@ function makeHarness({ clock = base, selection } = {}) {
     attachments: { get: () => { throw Error('unexpected_attachment'); } },
     quoteOf: () => undefined,
     fileOf: () => undefined,
-    permissionAnswerAllows,
+    permissions,
+    source: () => sourceSession ? { kind: 'main', sessionId: sourceSession } : null,
     submitText: async (text, id) => {
       submissions.push({ text, id });
       return { stop: async () => 'accepted', completion: Promise.resolve({ status: 'completed' }) };
@@ -131,7 +170,7 @@ function makeHarness({ clock = base, selection } = {}) {
     onFinish() {},
     createId: () => 'run-' + (runs.length + 1),
   });
-  return { db, time, askStore, seed, readAsk, submissions, runs, controller };
+  return { db, time, askStore, permissions, seed, readAsk, submissions, runs, controller };
 }
 
 function initialTarget() {
@@ -141,14 +180,18 @@ function initialTarget() {
 {
   const h = makeHarness();
   const store = targetStore(initialTarget());
-  h.seed('m1', permissionAsk(base));
+  const ask = permissionAsk(base);
+  h.seed('m1', ask);
   h.time.now = base + ASK_TIMEOUT_MS - 1;
-  const result = await h.controller({ text: '允许', askId: 'm1' });
+  const result = await h.controller(decisionBody('m1', ask));
   assert.equal(result.id, 'run-1');
   assert.equal(h.submissions.length, 1);
   assert.equal(h.runs.length, 1);
   assert.equal(h.runs[0].permission.allow, true);
   assert.deepEqual(h.runs[0].permission.params, { id: 'f1', folder: 'Trash' });
+  const record = h.permissions.get(ask.permission.requestId);
+  assert.equal(record.status, 'claimed');
+  assert.equal(record.decision, 'allow');
   const answered = h.readAsk('m1');
   assert.equal(answered.status, 'answered');
   assert.equal(answered.answer, '允许');
@@ -164,12 +207,16 @@ function initialTarget() {
 {
   const h = makeHarness();
   const store = targetStore(initialTarget());
-  h.seed('m2', permissionAsk(base));
+  const ask = permissionAsk(base);
+  h.seed('m2', ask);
   h.time.now = base + 1000;
-  await h.controller({ text: '拒绝', askId: 'm2' });
+  await h.controller(decisionBody('m2', ask, 'deny'));
   assert.equal(h.submissions.length, 1);
   assert.equal(h.runs.length, 1);
   assert.equal(h.runs[0].permission.allow, false);
+  const record = h.permissions.get(ask.permission.requestId);
+  assert.equal(record.status, 'completed');
+  assert.equal(record.outcome, 'denied');
   const input = [{ role: 'user', content: '拒绝' }];
   const segments = await coordinate(h.runs[0], { client: scriptedClient([textEvents('已取消')]), input, check() {}, files: { store } }, () => {});
   assert.deepEqual(segments, ['已取消']);
@@ -184,7 +231,8 @@ function initialTarget() {
 {
   const h = makeHarness();
   const store = targetStore(initialTarget());
-  h.seed('m3', permissionAsk(base));
+  const ask = permissionAsk(base);
+  h.seed('m3', ask);
   h.time.now = base + 5000;
   assert.deepEqual(skipPreviewAsk({
     askId: 'm3', meta: h.askStore.meta, patch: h.askStore.patch,
@@ -192,42 +240,45 @@ function initialTarget() {
   }), {});
   assert.equal(h.readAsk('m3').status, 'skipped');
   assert.equal(h.readAsk('m3').skippedAt, base + 5000);
-  await assert.rejects(() => h.controller({ text: '允许', askId: 'm3' }));
+  await assert.rejects(() => h.controller(decisionBody('m3', ask)), /permission_closed/);
   assert.equal(h.submissions.length, 0);
   assert.equal(h.runs.length, 0);
   assert.equal(store.calls.length, 0);
   assert.equal(store.rows.get('f1').version, 1);
   assert.equal(h.readAsk('m3').status, 'skipped');
+  assert.equal(h.permissions.get(ask.permission.requestId).status, 'pending');
 }
 
 for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
   const h = makeHarness();
   const store = targetStore(initialTarget());
-  h.seed('m4', permissionAsk(base));
+  const ask = permissionAsk(base);
+  h.seed('m4', ask);
   h.time.now = base + offset;
-  await assert.rejects(() => h.controller({ text: '允许', askId: 'm4' }));
+  await assert.rejects(() => h.controller(decisionBody('m4', ask)), /permission_expired/);
   assert.equal(h.submissions.length, 0);
   assert.equal(h.runs.length, 0);
   assert.equal(store.calls.length, 0);
-  const ask = h.readAsk('m4');
-  assert.equal(ask.status, 'skipped');
-  assert.equal(ask.skippedAt, base + ASK_TIMEOUT_MS);
-  assert.equal(ask.answer, undefined);
+  const stored = h.readAsk('m4');
+  assert.equal(stored.status, 'skipped');
+  assert.equal(stored.skippedAt, base + ASK_TIMEOUT_MS);
+  assert.equal(stored.answer, undefined);
 }
 
 {
   const rejected = [
     ['answered', { ...permissionAsk(base), status: 'answered', answer: '允许', answeredAt: base + 1 }],
-    ['invalid-time', { ...permissionAsk(base), createdAt: 'not-a-number' }],
-    ['negative-time', { ...permissionAsk(base), createdAt: -1 }],
+    ['invalid-time', { ...permissionAsk(base), createdAt: 'not-a-number', permission: { ...permissionAsk(base).permission, createdAt: 'not-a-number', expiresAt: 'not-a-number' } }],
+    ['negative-time', { ...permissionAsk(-1) }],
     ['unknown-status', { ...permissionAsk(base), status: 'waiting' }],
     ['malformed-permission', { ...permissionAsk(base), permission: {} }],
-    ['array-params', { ...permissionAsk(base), permission: { action: 'move_deliverable', params: [] } }],
+    ['array-params', { ...permissionAsk(base), permission: { ...permissionAsk(base).permission, params: [] } }],
   ];
   for (const [name, ask] of rejected) {
     const h = makeHarness();
-    h.seed(name, ask);
-    await assert.rejects(() => h.controller({ text: '允许', askId: name }), Error, name);
+    h.seed(name, ask, { register: false });
+    const body = ask.permission?.requestId ? decisionBody(name, ask) : { text: '允许', askId: name };
+    await assert.rejects(() => h.controller(body), Error, name);
     assert.equal(h.submissions.length, 0, name);
     assert.equal(h.runs.length, 0, name);
   }
@@ -239,12 +290,14 @@ for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
 {
   const h = makeHarness();
   const store = targetStore(initialTarget());
-  h.seed('m5', permissionAsk(base));
+  const ask = permissionAsk(base);
+  h.seed('m5', ask);
   h.time.now = base + 1000;
+  const body = decisionBody('m5', ask);
   const results = await Promise.allSettled([
-    h.controller({ text: '允许', askId: 'm5' }),
-    h.controller({ text: '允许', askId: 'm5' }),
-    h.controller({ text: '允许', askId: 'm5' }),
+    h.controller(body),
+    h.controller(body),
+    h.controller(body),
   ]);
   assert.equal(results.filter(row => row.status === 'fulfilled').length, 1);
   assert.equal(results.filter(row => row.status === 'rejected').length, 2);
@@ -253,7 +306,7 @@ for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
   await coordinate(h.runs[0], { client: scriptedClient([textEvents('完成')]), input: [{ role: 'user', content: '允许' }], check() {}, files: { store } }, () => {});
   assert.equal(store.calls.length, 1);
   assert.equal(store.rows.get('f1').version, 2);
-  await assert.rejects(() => h.controller({ text: '允许', askId: 'm5' }));
+  await assert.rejects(() => h.controller(body), /permission_closed/);
   assert.equal(h.submissions.length, 1);
   assert.equal(h.readAsk('m5').status, 'answered');
 }
@@ -291,4 +344,4 @@ for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
   assert.equal(skipHarness.readAsk('n2').status, 'answered');
 }
 
-console.log('PASS: P2a expired/skipped permission rejected server-side; normal Ask late answer accepted');
+console.log('PASS: P2a/P2b expired/skipped permission rejected server-side; structured decision required; normal Ask late answer accepted');

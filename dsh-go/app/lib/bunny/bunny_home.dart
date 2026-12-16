@@ -727,6 +727,7 @@ class _BunnyHomeState extends State<BunnyHome> {
     final askId = payload['askId'];
     if (askId != null && (_askAnswered('$askId') || (row['ask'] is Map && (row['ask'] as Map)['status'] == 'answered'))) {
       payload.remove('askId');
+      payload.remove('permission');
     }
     return payload;
   }
@@ -763,6 +764,12 @@ class _BunnyHomeState extends State<BunnyHome> {
   Future<void> _answerAsk(String id, String text) async {
     if (sending || waiting || !ready) return;
     await _sendPayload({'text': text, 'askId': id});
+  }
+
+  Future<void> _answerPermission(String id, String decision, Map<String, dynamic> permission) async {
+    if (sending || waiting || !ready) return;
+    final text = decision == 'allow' ? label('允许', 'Allow') : label('拒绝', 'Deny');
+    await _sendPayload({'text': text, 'askId': id, 'permission': permission});
   }
 
   String _attachmentError(String code) {
@@ -1156,6 +1163,7 @@ class _BunnyHomeState extends State<BunnyHome> {
               ask: Map<String, dynamic>.from(ask),
               onSkip: _skipAsk,
               onAnswer: _answerAsk,
+              onPermissionDecision: _answerPermission,
               busy: sending || waiting,
             ),
           // Always reserve the action row so selecting a bubble never changes

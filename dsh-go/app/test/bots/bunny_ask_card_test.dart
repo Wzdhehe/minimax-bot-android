@@ -5,6 +5,48 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'bunny_test_support.dart';
 
+String get _digest => List.filled(64, 'a').join();
+
+Map<String, dynamic> _permission(
+  DateTime base, {
+  String requestId = 'perm_test-0001',
+  String action = 'move_deliverable',
+  Map<String, dynamic> params = const {'id': 'f1', 'folder': 'Trash'},
+  String? targetVersion,
+}) => {
+  'schemaVersion': 1,
+  'requestId': requestId,
+  'action': action,
+  'params': params,
+  'risk': 'high',
+  'digest': _digest,
+  'targetVersion': targetVersion,
+  'createdAt': base.millisecondsSinceEpoch,
+  'expiresAt': base.millisecondsSinceEpoch + 60000,
+  'source': {'kind': 'main', 'sessionId': 's1'},
+};
+
+Map<String, dynamic> _steps(String question) => {
+  'steps': [
+    {
+      'question': question,
+      'multiple': false,
+      'options': [
+        {'label': 'allow', 'description': ''},
+        {'label': 'deny', 'description': ''},
+      ],
+    },
+  ],
+};
+
+Map<String, dynamic> _permissionAsk(DateTime base, Map<String, dynamic> permission) => {
+  ..._steps('Bunny 请求将文件「joke.txt」移动到「Trash」。是否允许？'),
+  'createdAt': base.millisecondsSinceEpoch,
+  'expiresAt': base.millisecondsSinceEpoch + 60000,
+  'status': 'pending',
+  'permission': permission,
+};
+
 void main() {
   testWidgets('pending countdown can skip, reopen shows relative time and submits answer', (tester) async {
     final base = DateTime(2026, 12, 15, 10, 0);
@@ -143,29 +185,23 @@ void main() {
     expect(skipped, 1);
   });
 
-  testWidgets('permission ask renders a shield and submits the localized allow answer', (tester) async {
-    String? answer;
-    final ask = {
-      'steps': [
-        {
-          'question': 'Bunny 请求将文件「joke.txt」移动到「Trash」。是否允许？',
-          'multiple': false,
-          'options': [
-            {'label': 'allow', 'description': ''},
-            {'label': 'deny', 'description': ''},
-          ],
-        },
-      ],
-      'createdAt': DateTime.now().millisecondsSinceEpoch,
-      'status': 'pending',
-      'permission': {'action': 'move_deliverable', 'params': {'id': 'f1', 'folder': 'Trash'}, 'risk': 'high'},
-    };
+  testWidgets('structured permission card emits only the exact allow decision payload', (tester) async {
+    final base = DateTime(2026, 12, 15, 10, 0);
+    final permission = _permission(base, requestId: 'perm_test-0001', targetVersion: 'v1');
+    String? decision;
+    Map<String, dynamic>? payload;
+    var answerCalls = 0;
     await tester.pumpWidget(bunnyApp(Scaffold(
       body: BunnyAskCard(
         messageId: 'perm-1',
-        ask: ask,
+        ask: _permissionAsk(base, permission),
+        now: () => base.add(const Duration(seconds: 1)),
         onSkip: (id) async {},
-        onAnswer: (id, text) async => answer = text,
+        onAnswer: (id, text) async => answerCalls++,
+        onPermissionDecision: (id, value, structured) async {
+          decision = value;
+          payload = structured;
+        },
       ),
     )));
     await tester.pump();
@@ -173,11 +209,114 @@ void main() {
     expect(find.text('允许'), findsOneWidget);
     expect(find.text('拒绝'), findsOneWidget);
     expect(find.text('仅本次允许'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.custom.perm-1.0')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.submit.perm-1')), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.ask.option.perm-1.0.allow')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('bunny.ask.submit.perm-1')));
     await tester.pump();
-    expect(answer, '允许');
+    expect(decision, 'allow');
+    expect(payload, {
+      'schemaVersion': 1,
+      'requestId': 'perm_test-0001',
+      'decision': 'allow',
+      'digest': _digest,
+      'targetVersion': 'v1',
+    });
+    expect(answerCalls, 0);
+  });
+
+  testWidgets('structured permission card emits a deny decision with null target version', (tester) async {
+    final base = DateTime(2026, 12, 15, 10, 0);
+    final permission = _permission(base, requestId: 'perm_test-0002');
+    String? decision;
+    Map<String, dynamic>? payload;
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyAskCard(
+        messageId: 'perm-2',
+        ask: _permissionAsk(base, permission),
+        now: () => base.add(const Duration(seconds: 1)),
+        onSkip: (id) async {},
+        onAnswer: (id, text) async {},
+        onPermissionDecision: (id, value, structured) async {
+          decision = value;
+          payload = structured;
+        },
+      ),
+    )));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.ask.option.perm-2.0.deny')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.ask.submit.perm-2')));
+    await tester.pump();
+    expect(decision, 'deny');
+    expect(payload, {
+      'schemaVersion': 1,
+      'requestId': 'perm_test-0002',
+      'decision': 'deny',
+      'digest': _digest,
+      'targetVersion': null,
+    });
+  });
+
+  testWidgets('unstructured and reissue-required permission cards hide authorize controls', (tester) async {
+    final base = DateTime(2026, 12, 15, 10, 0);
+    var decisions = 0;
+    var answers = 0;
+    final legacy = {
+      ..._steps('Bunny 请求删除文件「a.txt」。是否允许？'),
+      'createdAt': base.millisecondsSinceEpoch,
+      'status': 'pending',
+      'permission': {
+        'action': 'delete_deliverable',
+        'params': {'id': 'f1'},
+        'risk': 'high',
+      },
+    };
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyAskCard(
+        messageId: 'perm-legacy',
+        ask: legacy,
+        now: () => base.add(const Duration(seconds: 1)),
+        onSkip: (id) async {},
+        onAnswer: (id, text) async => answers++,
+        onPermissionDecision: (id, value, structured) async => decisions++,
+      ),
+    )));
+    await tester.pump();
+    expect(find.text('需要重新申请'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.option.perm-legacy.0.allow')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.submit.perm-legacy')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.custom.perm-legacy.0')), findsNothing);
+
+    final unavailable = {
+      ...legacy,
+      'status': 'skipped',
+      'skippedAt': base.millisecondsSinceEpoch + 1000,
+      'permission': {
+        'action': 'delete_deliverable',
+        'params': {'id': 'f1'},
+        'risk': 'high',
+        'unavailable': 'reissue_required',
+      },
+    };
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyAskCard(
+        messageId: 'perm-legacy-2',
+        ask: unavailable,
+        now: () => base.add(const Duration(minutes: 2)),
+        onSkip: (id) async {},
+        onAnswer: (id, text) async => answers++,
+        onPermissionDecision: (id, value, structured) async => decisions++,
+      ),
+    )));
+    await tester.pump();
+    expect(find.text('需要重新申请'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.answer.perm-legacy-2')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.submit.perm-legacy-2')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.option.perm-legacy-2.0.allow')), findsNothing);
+    expect(decisions, 0);
+    expect(answers, 0);
   });
 
   testWidgets('permission card reaches terminal state at deadline and hides all answer controls', (tester) async {
@@ -185,25 +324,17 @@ void main() {
     var now = base.add(const Duration(seconds: 1));
     var skipped = 0;
     var answered = 0;
-    final ask = {
-      'steps': [
-        {
-          'question': 'Bunny 请求删除文件「a.txt」。',
-          'multiple': false,
-          'options': [
-            {'label': 'allow', 'description': ''},
-            {'label': 'deny', 'description': ''},
-          ],
-        },
-      ],
-      'createdAt': base.millisecondsSinceEpoch,
-      'status': 'pending',
-      'permission': {'action': 'delete_deliverable', 'params': {'id': 'f1'}, 'risk': 'high'},
-    };
+    final permission = _permission(base, requestId: 'perm_test-0003', action: 'delete_deliverable', params: {'id': 'f1'});
     await tester.pumpWidget(bunnyApp(Scaffold(
       body: BunnyAskCard(
         messageId: 'perm-deadline',
-        ask: ask,
+        ask: {
+          ..._steps('Bunny 请求删除文件「a.txt」。是否允许？'),
+          'createdAt': base.millisecondsSinceEpoch,
+          'expiresAt': base.millisecondsSinceEpoch + 60000,
+          'status': 'pending',
+          'permission': permission,
+        },
         now: () => now,
         onSkip: (id) async => skipped++,
         onAnswer: (id, text) async => answered++,
@@ -227,21 +358,14 @@ void main() {
 
   testWidgets('skipped and answered permission cards stay terminal without reopen or authorize controls', (tester) async {
     final base = DateTime(2026, 12, 15, 10, 0);
+    final permission = _permission(base, requestId: 'perm_test-0004', action: 'delete_deliverable', params: {'id': 'f1'});
     final skippedAsk = {
-      'steps': [
-        {
-          'question': 'Bunny 请求删除文件「a.txt」。',
-          'multiple': false,
-          'options': [
-            {'label': 'allow', 'description': ''},
-            {'label': 'deny', 'description': ''},
-          ],
-        },
-      ],
+      ..._steps('Bunny 请求删除文件「a.txt」。是否允许？'),
       'createdAt': base.millisecondsSinceEpoch,
+      'expiresAt': base.millisecondsSinceEpoch + 60000,
       'status': 'skipped',
       'skippedAt': base.millisecondsSinceEpoch + 5000,
-      'permission': {'action': 'delete_deliverable', 'params': {'id': 'f1'}, 'risk': 'high'},
+      'permission': permission,
     };
     await tester.pumpWidget(bunnyApp(Scaffold(
       body: BunnyAskCard(
@@ -263,6 +387,7 @@ void main() {
       'status': 'answered',
       'answer': '拒绝',
       'answeredAt': base.millisecondsSinceEpoch + 1000,
+      'permission': {...permission, 'decision': 'deny', 'outcome': 'denied'},
     };
     await tester.pumpWidget(bunnyApp(Scaffold(
       body: BunnyAskCard(
@@ -274,10 +399,54 @@ void main() {
       ),
     )));
     await tester.pump();
-    expect(find.text('已回答'), findsOneWidget);
+    expect(find.text('已拒绝'), findsOneWidget);
     expect(find.text('拒绝'), findsOneWidget);
     expect(find.byKey(const Key('bunny.ask.submit.perm-answered')), findsNothing);
     expect(find.byKey(const Key('bunny.ask.option.perm-answered.0.allow')), findsNothing);
+  });
+
+  testWidgets('answered permission cards reflect executed, failed and needs-review outcomes', (tester) async {
+    final base = DateTime(2026, 12, 15, 10, 0);
+    final cases = [
+      ('perm-executed', 'allow', 'executed', '已执行', '允许', false),
+      ('perm-failed', 'allow', 'failed', '执行失败', '允许', false),
+      ('perm-review', 'allow', 'needs_review', '结果待核对', '允许', true),
+      ('perm-claimed', 'allow', 'claimed', '结果待核对', '允许', true),
+    ];
+    for (final (id, decision, outcome, header, label, needsReview) in cases) {
+      final permission = {
+        ..._permission(base, requestId: 'perm_' + id),
+        'decision': decision,
+        'outcome': outcome,
+      };
+      await tester.pumpWidget(bunnyApp(Scaffold(
+        body: BunnyAskCard(
+          messageId: id,
+          ask: {
+            ..._steps('Bunny 请求将文件「joke.txt」移动到「Trash」。是否允许？'),
+            'createdAt': base.millisecondsSinceEpoch,
+            'expiresAt': base.millisecondsSinceEpoch + 60000,
+            'status': 'answered',
+            'answeredAt': base.millisecondsSinceEpoch + 1000,
+            'answer': '允许',
+            'permission': permission,
+          },
+          now: () => base.add(const Duration(seconds: 2)),
+          onSkip: (id) async {},
+          onAnswer: (id, text) async {},
+        ),
+      )));
+      await tester.pump();
+      expect(find.text(header), findsOneWidget, reason: id);
+      expect(find.text(label), findsOneWidget, reason: id);
+      expect(find.byKey(Key('bunny.ask.submit.$id')), findsNothing, reason: id);
+      expect(find.byKey(Key('bunny.ask.option.$id.0.allow')), findsNothing, reason: id);
+      expect(
+        find.textContaining('操作结果待核对，不会自动重放'),
+        needsReview ? findsOneWidget : findsNothing,
+        reason: id,
+      );
+    }
   });
 
   test('relative time formatting', () {

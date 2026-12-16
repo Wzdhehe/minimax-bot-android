@@ -3,6 +3,7 @@
 // user a question, delegate a self-contained task to the work model, and
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
+import { createHash, randomUUID } from 'node:crypto';
 import { listZipEntries, readZipEntry } from './bunny-attachments.mjs';
 
 const string = { type: 'string' };
@@ -310,6 +311,47 @@ export function permissionSignature(name, params) {
   return name + ':' + JSON.stringify(canonical(params ?? {}));
 }
 
+export const PERMISSION_TTL_MS = 60_000;
+
+export function permissionDigest(name, params) {
+  return createHash('sha256').update(permissionSignature(name, params)).digest('hex');
+}
+
+export function permissionTargetVersion(name, params, files) {
+  const store = files?.store;
+  if (!store) return null;
+  try {
+    if (['rename_deliverable', 'move_deliverable', 'delete_deliverable'].includes(name)) {
+      const row = typeof store.get === 'function' ? store.get(params?.id) : null;
+      if (!row) return 'missing';
+      return createHash('sha256').update(JSON.stringify({
+        id: row.id, name: row.name, folder: row.folder,
+        size: row.size ?? null, updatedAt: row.updatedAt ?? null,
+      })).digest('hex');
+    }
+    if (['rename_folder', 'move_folder', 'delete_folder'].includes(name)) {
+      const path = typeof params?.folder === 'string' ? params.folder : '';
+      const all = typeof store.list === 'function' ? store.list() : null;
+      if (!all) return null;
+      const prefix = path ? path + '/' : '';
+      const folders = (all.folders ?? [])
+        .map(folder => typeof folder === 'string' ? folder : folder.path)
+        .filter(folder => folder === path || folder.startsWith(prefix)).sort();
+      const files = (all.files ?? [])
+        .filter(row => row.folder === path || (row.folder ?? '').startsWith(prefix))
+        .map(row => ({ id: row.id, name: row.name, folder: row.folder, size: row.size ?? null, updatedAt: row.updatedAt ?? null }))
+        .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      return createHash('sha256').update(JSON.stringify({ path, folders, files })).digest('hex');
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+// Legacy parsing helper kept for backward-compatible imports only. It must
+// never authorize a structured permission card; only the host-saved request
+// and an explicit structured decision can do that.
 export function permissionAnswerAllows(answer) {
   const text = String(answer ?? '').trim().toLowerCase().replace(/[。.!！\s]+$/g, '');
   if (!text) return false;
@@ -340,19 +382,34 @@ function permissionQuestion(name, params, files) {
   return 'Bunny 请求执行敏感操作。是否允许？';
 }
 
-function permissionCard(name, params, files, highRisk) {
+function permissionCard(name, params, files, highRisk, source) {
+  const createdAt = Date.now();
+  const cleanParams = params && typeof params === 'object' && !Array.isArray(params) ? params : {};
+  const expiresAt = createdAt + PERMISSION_TTL_MS;
   return {
     steps: [{
-      question: permissionQuestion(name, params, files),
+      question: permissionQuestion(name, cleanParams, files),
       multiple: false,
       options: [
         { label: 'allow', description: '' },
         { label: 'deny', description: '' },
       ],
     }],
-    createdAt: Date.now(),
+    createdAt,
+    expiresAt,
     status: 'pending',
-    permission: { action: name, params: params ?? {}, risk: highRisk ? 'high' : 'normal' },
+    permission: {
+      schemaVersion: 1,
+      requestId: 'perm_' + randomUUID(),
+      action: name,
+      params: cleanParams,
+      risk: highRisk ? 'high' : 'normal',
+      digest: permissionDigest(name, cleanParams),
+      targetVersion: permissionTargetVersion(name, cleanParams, files),
+      createdAt,
+      expiresAt,
+      source: source && typeof source === 'object' ? { ...source } : null,
+    },
   };
 }
 
@@ -564,7 +621,7 @@ export function isGreetingOnly(text) {
   return typeof text === 'string' && GREETING_ONLY.test(text.trim());
 }
 
-export async function coordinate(run, { client, input, signal, check, files }, markRead) {
+export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome }, markRead) {
   const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const segments = [];
@@ -573,15 +630,28 @@ export async function coordinate(run, { client, input, signal, check, files }, m
   if (run.permission?.action) {
     const signature = permissionSignature(run.permission.action, run.permission.params);
     let result;
+    let outcome;
     if (run.permission.allow) {
-      result = executeDeliverable(run.permission.action, run.permission.params, files, createdFiles);
+      try {
+        result = executeDeliverable(run.permission.action, run.permission.params, files, createdFiles);
+        let failed = true;
+        try { failed = JSON.parse(result)?.ok === false; } catch { failed = true; }
+        outcome = failed ? 'failed' : 'executed';
+      } catch (error) {
+        outcome = 'failed';
+        result = JSON.stringify({ ok: false, error: String(error?.message || 'permission_failed') });
+        onPermissionOutcome?.(run.permission.requestId, outcome, result);
+        throw error;
+      }
       input.at(-1).content = 'The user granted permission. The action was already executed and returned: ' +
         result + '\nUser reply: ' + input.at(-1).content;
     } else {
       result = JSON.stringify({ ok: false, error: 'permission_denied' });
+      outcome = 'denied';
       input.at(-1).content = 'The user denied permission for this action; it was not executed. Do not retry unless asked.\nUser reply: ' +
         input.at(-1).content;
     }
+    if (outcome !== 'denied') onPermissionOutcome?.(run.permission.requestId, outcome, result);
     run.permissionOutcome = { signature, result };
   }
   let callSeq = 0;
@@ -708,7 +778,7 @@ export async function coordinate(run, { client, input, signal, check, files }, m
           continue;
         }
         run.permissionOutcome = undefined;
-        run.ask = permissionCard(action.name, action.params, files, gate.highRisk);
+        run.ask = permissionCard(action.name, action.params, files, gate.highRisk, run.source);
         if (!stepSegments.length) segments.push(run.ask.steps[0].question);
         return;
       }

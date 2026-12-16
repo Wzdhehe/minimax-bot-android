@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
-import { coordinate, quoteOf, fileOf, permissionAnswerAllows, toolCatalog } from './bunny-actions.mjs';
+import { coordinate, quoteOf, fileOf, toolCatalog, PERMISSION_TTL_MS } from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
+import { createPermissionStore, projectPermissionAsk, validatePermissionCard } from './bunny-permissions.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
@@ -47,10 +48,15 @@ function sortEfforts(values) {
   return sorted;
 }
 
-export const ASK_TIMEOUT_MS = 60_000;
+export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 
 function validAskTime(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function askDeadline(ask, timeoutMs) {
+  if (ask && typeof ask === 'object' && ask.permission !== undefined && validAskTime(ask.expiresAt)) return ask.expiresAt;
+  return validAskTime(ask?.createdAt) ? ask.createdAt + timeoutMs : null;
 }
 
 export function askKindOf(ask) {
@@ -67,9 +73,10 @@ export function askKindOf(ask) {
 
 export function expireAskForTime(ask, nowMs, timeoutMs = ASK_TIMEOUT_MS) {
   if (!ask || typeof ask !== 'object' || ask.status !== 'pending') return ask;
-  if (!validAskTime(ask.createdAt) || !Number.isFinite(nowMs)) return ask;
-  if (nowMs >= ask.createdAt + timeoutMs) {
-    return { ...ask, status: 'skipped', skippedAt: ask.createdAt + timeoutMs };
+  const deadline = askDeadline(ask, timeoutMs);
+  if (deadline === null || !Number.isFinite(nowMs)) return ask;
+  if (nowMs >= deadline) {
+    return { ...ask, status: 'skipped', skippedAt: deadline };
   }
   return ask;
 }
@@ -78,8 +85,10 @@ export function classifyAskSend(ask, nowMs, timeoutMs = ASK_TIMEOUT_MS) {
   const kind = askKindOf(ask);
   if (kind === 'permission') {
     if (!validAskTime(ask.createdAt)) throw Error('invalid_ask_time');
-    if (ask.status !== 'pending') throw Error('permission_closed');
-    if (nowMs >= ask.createdAt + timeoutMs) throw Error('permission_expired');
+    const deadline = askDeadline(ask, timeoutMs);
+    if (deadline === null) throw Error('invalid_ask_time');
+    if (ask.status !== 'pending') throw Error(nowMs >= deadline ? 'permission_expired' : 'permission_closed');
+    if (nowMs >= deadline) throw Error('permission_expired');
     return { kind, permission: ask.permission };
   }
   if (ask.status !== 'pending' && ask.status !== 'skipped') throw Error('ask_closed');
@@ -117,9 +126,26 @@ export function skipPreviewAsk({ askId, meta, patch, now = Date.now, timeoutMs =
   if (ask.status === 'skipped') return {};
   if (ask.status !== 'pending') throw Error('ask_closed');
   if (kind === 'permission' && !validAskTime(ask.createdAt)) throw Error('invalid_ask_time');
-  if (kind === 'permission' && now() >= ask.createdAt + timeoutMs) throw Error('permission_expired');
+  if (kind === 'permission' && askDeadline(ask, timeoutMs) !== null && now() >= askDeadline(ask, timeoutMs)) throw Error('permission_expired');
   patch(askId, { ask: { ...ask, status: 'skipped', skippedAt: now() } });
   return {};
+}
+
+function readPermissionDecision(value, card) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('permission_decision_required');
+  if (value.schemaVersion !== 1) throw Error('permission_decision_invalid');
+  if (typeof value.requestId !== 'string' || value.requestId !== card.requestId) throw Error('permission_request_mismatch');
+  if (value.decision !== 'allow' && value.decision !== 'deny') throw Error('permission_decision_invalid');
+  if (typeof value.digest !== 'string' || value.digest !== card.digest) throw Error('permission_digest_mismatch');
+  if (!Object.prototype.hasOwnProperty.call(value, 'targetVersion') ||
+      value.targetVersion !== card.targetVersion) throw Error('permission_version_mismatch');
+  return {
+    schemaVersion: 1,
+    requestId: card.requestId,
+    decision: value.decision,
+    digest: card.digest,
+    targetVersion: card.targetVersion,
+  };
 }
 
 export function createPreviewSendController({
@@ -132,7 +158,8 @@ export function createPreviewSendController({
   attachments,
   quoteOf,
   fileOf,
-  permissionAnswerAllows,
+  permissions,
+  source = () => null,
   submitText,
   onStart,
   onFinish,
@@ -146,14 +173,23 @@ export function createPreviewSendController({
     if (hasAskId && (typeof body.askId !== 'string' || !body.askId.trim())) throw Error('invalid_ask');
     const askId = hasAskId ? body.askId : undefined;
     let decision;
+    let card;
+    let structured;
+    try {
     if (askId !== undefined) {
       const ask = meta(askId)?.ask;
       if (!ask) throw Error('ask_not_found');
       decision = classifyAskSend(ask, now(), timeoutMs);
       if (inflightAsks.has(askId)) throw Error('ask_busy');
       inflightAsks.add(askId);
+      if (decision.kind === 'permission') {
+        card = validatePermissionCard(decision.permission);
+        structured = readPermissionDecision(body.permission, card);
+        if (!permissions) throw Error('permissions_unavailable');
+        const record = permissions.get(card.requestId);
+        if (!record || record.messageId !== askId) throw Error('permission_missing');
+      }
     }
-    try {
       const model = await selection('assistant');
       if (!model) throw Error('model_unavailable');
       let fileInput = body.file;
@@ -167,39 +203,68 @@ export function createPreviewSendController({
         runAttachments.push(asset);
       }
       const worker = await selection('task');
-      let permission;
+      const quote = quoteOf(body.quote);
+      const file = fileOf(fileInput, model);
+      const runId = createId();
+      let claimed = null;
       if (askId !== undefined) {
         const ask = meta(askId)?.ask;
         if (!ask) throw Error('ask_not_found');
         const fresh = classifyAskSend(ask, now(), timeoutMs);
         if (fresh.kind !== decision.kind) throw Error('ask_changed');
         if (fresh.kind === 'permission') {
-          const earlier = decision.permission, current = fresh.permission;
-          if (earlier.action !== current.action ||
-              JSON.stringify(earlier.params ?? {}) !== JSON.stringify(current.params ?? {})) throw Error('permission_changed');
-          permission = current;
+          const freshCard = validatePermissionCard(fresh.permission);
+          if (freshCard.requestId !== card.requestId || freshCard.digest !== card.digest ||
+              freshCard.targetVersion !== card.targetVersion) throw Error('permission_changed');
+          if (!permissions) throw Error('permissions_unavailable');
+          const currentSource = source();
+          if (!currentSource) throw Error('permission_source_unavailable');
+          const actorSource = { ...currentSource, runId };
+          claimed = permissions.claim({
+            requestId: card.requestId,
+            messageId: askId,
+            schemaVersion: card.schemaVersion,
+            decision: structured.decision,
+            digest: structured.digest,
+            targetVersion: structured.targetVersion,
+            source: actorSource,
+            nowMs: now(),
+          });
         }
       }
-      const run = { id: createId(), read: false, model, worker,
-        quote: quoteOf(body.quote), file: fileOf(fileInput, model), attachments: runAttachments,
-        permissionMode: permissionMode(),
-        permission: permission ? {
-          action: permission.action,
-          params: permission.params && typeof permission.params === 'object' ? permission.params : {},
-          allow: permissionAnswerAllows(body.text),
-        } : undefined };
+      let permission;
+      if (claimed) {
+        permission = {
+          requestId: claimed.requestId,
+          action: claimed.action,
+          params: claimed.params,
+          digest: claimed.digest,
+          targetVersion: claimed.targetVersion,
+          allow: claimed.decision === 'allow',
+        };
+      }
+      const run = { id: runId, read: false, model, worker, quote, file: file,
+        attachments: runAttachments, permissionMode: permissionMode(),
+        ...(permission ? { permission } : {}) };
       onStart(run);
       const finish = status => onFinish(run, status);
+      if (claimed) {
+        const latest = meta(askId)?.ask ?? {};
+        patch(askId, { ask: { ...latest, status: 'answered', answeredAt: now(), answer: body.text.trim() } });
+      }
       try {
         const receipt = await submitText(body.text.trim(), run.id);
         run.receipt = receipt;
-        if (askId !== undefined) {
+        if (askId !== undefined && !claimed) {
           const latest = meta(askId)?.ask ?? {};
           patch(askId, { ask: { ...latest, status: 'answered', answeredAt: now(), answer: body.text.trim() } });
         }
         receipt.completion.then(result => finish(result.status), () => finish('unknown'));
         return { id: run.id };
       } catch (error) {
+        if (claimed && claimed.decision === 'allow') {
+          try { permissions.markUncertain?.(claimed.requestId, now(), 'submit_failed'); } catch {}
+        }
         finish('unknown');
         throw error;
       }
@@ -230,6 +295,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   else if (version !== 1) throw Error('preview_schema_unknown');
   const files = createDeliverableStore({ db: main.rawDb });
   const attachments = createAttachmentStore({ db: main.rawDb });
+  const permissions = createPermissionStore({ db: main.rawDb, now });
+  permissions.recoverInterrupted(now());
   const review = { async assertWritable(value) {
     if (typeof value !== 'string' || value.length > 10000 || value.includes('\0')) throw Error('invalid_space');
   } };
@@ -239,7 +306,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const sessions = api.createSessionRepository({ db: main.db });
   const { coordinator, messages } = probeRoot(api, main, dataDir, store, sessions, [], {});
   const { queue, completions, acceptance, capability } = probeQueue(api, main, sessions);
-  let current, closed = false, saving = false;
+  let current, closed = false, saving = false, mainSessionId;
+  const source = () => mainSessionId ? { kind: 'main', sessionId: mainSessionId } : null;
   const enabled = () => !closed && !signal.aborted;
   main.rawDb.exec('CREATE TABLE IF NOT EXISTS preview_messages (id TEXT PRIMARY KEY, meta TEXT NOT NULL)');
   const read = main.rawDb.prepare('SELECT meta FROM preview_messages WHERE id=?');
@@ -255,6 +323,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     async coordinate(ctx) {
       const run = current;
       run.userId = ctx.userId;
+      run.source = { kind: 'main', sessionId: mainSessionId, runId: run.id, userMessageId: ctx.userId };
       const record = () => patch(ctx.userId, {
         read: run.read,
         quote: run.quote,
@@ -267,12 +336,22 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         filePath: run.file?.path,
       });
       record();
-      return coordinate(run, { ...ctx, files: { store: files, attachments: { store: attachments, items: run.attachments ?? [] } } }, () => { run.read = true; record(); });
+      return coordinate(run, {
+        ...ctx,
+        files: { store: files, attachments: { store: attachments, items: run.attachments ?? [] } },
+        onPermissionOutcome(requestId, outcome, result) {
+          if (typeof requestId !== 'string' || !requestId) return;
+          if (!permissions.finish(requestId, outcome, result, now())) throw Error('permission_outcome_not_recorded');
+        },
+      }, () => { run.read = true; record(); });
     },
     onReply(ids) {
       const id = Array.isArray(ids) ? ids.at(-1) : ids;
       if (!id || !current) return;
       const fields = {};
+      if (current.ask?.permission) {
+        permissions.create({ messageId: id, permission: current.ask.permission, nowMs: now() });
+      }
       if (current.ask) fields.ask = current.ask;
       // Always rewrite files, clearing it to undefined when this turn created
       // none, so an attachment card can never leak from an earlier turn.
@@ -290,7 +369,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const ports = probeIngress(api, sessions, messages, { turns, queue, abort: executor.abort });
   const session = createBunnyStoreSession({ store, worklines, coordinator, ...ports, enabled,
     readWorklines: api.readBunnyWorklines, textExecutor: executor, resolveModel: () => current.model });
-  await session.enterMain(null);
+  const mainView = await session.enterMain(null);
+  if (typeof mainView?.sessionId !== 'string' || !mainView.sessionId) throw Error('preview_main_unavailable');
+  mainSessionId = mainView.sessionId;
   const available = projectNativeCatalog(descriptor.catalog ?? { providers: [] }).upserts.flatMap(row =>
     row.models.map(modelId => {
       const settings = row.modelSettings?.find(s => s.modelId === modelId);
@@ -324,6 +405,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   let terminal;
   const hydrate = m => {
     const value = { ...m, ...meta(m.id) };
+    if (value.ask?.permission) {
+      const record = permissions.get(value.ask.permission.requestId);
+      value.ask = projectPermissionAsk(value.ask, record, now());
+    }
     if (value.files) {
       const resolved = files.filesMeta(value.files);
       if (resolved.length) value.files = resolved; else delete value.files;
@@ -342,7 +427,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const sendController = createPreviewSendController({
     now, meta, patch, selection,
     permissionMode: permission,
-    attachments, quoteOf, fileOf, permissionAnswerAllows,
+    attachments, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run) { current = run; terminal = undefined; },
     onFinish(run, status) {

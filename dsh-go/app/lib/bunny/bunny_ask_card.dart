@@ -23,6 +23,7 @@ class BunnyAskCard extends StatefulWidget {
     required this.ask,
     required this.onSkip,
     required this.onAnswer,
+    this.onPermissionDecision,
     this.now,
     this.timeoutSeconds = 60,
     this.busy = false,
@@ -32,6 +33,7 @@ class BunnyAskCard extends StatefulWidget {
   final Map<String, dynamic> ask;
   final Future<void> Function(String messageId) onSkip;
   final Future<void> Function(String messageId, String answer) onAnswer;
+  final Future<void> Function(String messageId, String decision, Map<String, dynamic> permission)? onPermissionDecision;
   final DateTime Function()? now;
   final int timeoutSeconds;
   final bool busy;
@@ -60,7 +62,46 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
   String _label(String zh, String en) => _zh ? zh : en;
-  bool get _isPermission => widget.ask['permission'] is Map;
+  Map<String, dynamic>? get _permission => widget.ask['permission'] is Map
+      ? Map<String, dynamic>.from(widget.ask['permission'] as Map)
+      : null;
+  bool get _isPermission => _permission != null;
+  bool get _isStructuredPermission {
+    final permission = _permission;
+    if (permission == null) return false;
+    if (permission['schemaVersion'] != 1) return false;
+    if (permission['requestId'] is! String || (permission['requestId'] as String).isEmpty) return false;
+    if (permission['digest'] is! String || (permission['digest'] as String).isEmpty) return false;
+    if (!permission.containsKey('targetVersion')) return false;
+    final targetVersion = permission['targetVersion'];
+    return targetVersion == null || targetVersion is String;
+  }
+
+  String? get _selectedPermissionDecision {
+    final chosen = _selected[0];
+    if (chosen == null) return null;
+    if (chosen.contains('allow')) return 'allow';
+    if (chosen.contains('deny')) return 'deny';
+    return null;
+  }
+
+  Map<String, dynamic>? _permissionPayload(String decision) {
+    final permission = _permission;
+    if (permission == null || !_isStructuredPermission) return null;
+    return {
+      'schemaVersion': 1,
+      'requestId': permission['requestId'],
+      'decision': decision,
+      'digest': permission['digest'],
+      'targetVersion': permission['targetVersion'],
+    };
+  }
+
+  String _permissionDecisionLabel(Object? decision) {
+    if (decision == 'allow') return _label('允许', 'Allowed');
+    if (decision == 'deny') return _label('拒绝', 'Denied');
+    return _label('已处理', 'Handled');
+  }
 
   String _optionLabel(Map<dynamic, dynamic> option) {
     final raw = '${option['label'] ?? ''}';
@@ -156,8 +197,15 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   }
 
   Future<void> _submit() async {
-    if (_isPermission && (_status != 'pending' || _remaining <= 0)) {
-      if (mounted) setState(() {});
+    if (_isPermission) {
+      if (!_isStructuredPermission || _status != 'pending' || _remaining <= 0) {
+        if (mounted) setState(() {});
+        return;
+      }
+      final decision = _selectedPermissionDecision;
+      final payload = decision == null ? null : _permissionPayload(decision);
+      if (decision == null || payload == null || widget.onPermissionDecision == null || widget.busy) return;
+      await widget.onPermissionDecision!(widget.messageId, decision, payload);
       return;
     }
     final answer = _buildAnswer().trim();
@@ -202,6 +250,11 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
           ),
         ],
       );
+    } else if (effective == 'invalid') {
+      trailing = Text(
+        _label('需要重新申请', 'Request again'),
+        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+      );
     } else if (effective == 'skipped') {
       final skippedAt = (widget.ask['skippedAt'] as num?)?.toInt() ?? (_createdAt + widget.timeoutSeconds * 1000);
       final statusLabel = _isPermission
@@ -214,8 +267,27 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
         style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
       );
     } else {
+      final permission = _permission;
+      String statusLabel;
+      if (permission != null) {
+        final outcome = '${permission['outcome'] ?? ''}';
+        final decision = permission['decision'];
+        statusLabel = switch (outcome) {
+          'needs_review' || 'claimed' => _label('结果待核对', 'Needs review'),
+          'failed' => _label('执行失败', 'Failed'),
+          'executed' => _label('已执行', 'Executed'),
+          'denied' => _label('已拒绝', 'Denied'),
+          _ => decision == 'allow'
+              ? _label('已允许', 'Allowed')
+              : decision == 'deny'
+                  ? _label('已拒绝', 'Denied')
+                  : _label('已回答', 'Answered'),
+        };
+      } else {
+        statusLabel = _label('已回答', 'Answered');
+      }
       trailing = Text(
-        _label('已回答', 'Answered'),
+        statusLabel,
         style: TextStyle(fontSize: 12, color: colors.primary, fontWeight: FontWeight.w600),
       );
     }
@@ -290,19 +362,21 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
                   ),
               ],
             ),
-          const SizedBox(height: 8),
-          TextField(
-            key: Key('bunny.ask.custom.${widget.messageId}.$index'),
-            controller: _controller(index),
-            enabled: !widget.busy,
-            maxLength: 2000,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              isDense: true,
-              counterText: '',
-              hintText: _label('其他回答', 'Other answer'),
+          if (!_isPermission) ...[
+            const SizedBox(height: 8),
+            TextField(
+              key: Key('bunny.ask.custom.${widget.messageId}.$index'),
+              controller: _controller(index),
+              enabled: !widget.busy,
+              maxLength: 2000,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                counterText: '',
+                hintText: _label('其他回答', 'Other answer'),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -311,13 +385,22 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final permission = _permission;
     var effective = _status;
     if (effective == 'pending' && _remaining <= 0) effective = 'skipped';
+    if (_isPermission && permission?['unavailable'] == 'reissue_required' && effective != 'answered') {
+      effective = 'invalid';
+    }
+    if (_isPermission && !_isStructuredPermission && effective == 'pending') effective = 'invalid';
     final steps = _steps;
     final answer = widget.ask['answer'] as String?;
     final canEdit = _isPermission
-        ? effective == 'pending'
+        ? (effective == 'pending' && _isStructuredPermission)
         : (effective == 'pending' || effective == 'skipped');
+    final permissionDecision = _isPermission ? _selectedPermissionDecision : null;
+    final canSubmit = _isPermission
+        ? (_isStructuredPermission && permissionDecision != null)
+        : _buildAnswer().trim().isNotEmpty;
     return Container(
       key: Key('bunny.ask.${widget.messageId}'),
       margin: const EdgeInsets.only(top: 8),
@@ -331,7 +414,28 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _header(context, effective),
-          if (effective == 'answered' && answer != null && answer.isNotEmpty)
+          if (effective == 'answered' && _isPermission)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 8, 0, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _permissionDecisionLabel(permission?['decision']),
+                    style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant, height: 1.4),
+                  ),
+                  if (const ['claimed', 'needs_review'].contains('${permission?['outcome'] ?? ''}'))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        _label('操作结果待核对，不会自动重放', 'Result needs review; it will not be replayed automatically'),
+                        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant, height: 1.35),
+                      ),
+                    ),
+                ],
+              ),
+            )
+          else if (effective == 'answered' && answer != null && answer.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(28, 8, 0, 0),
               child: Text(answer, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant, height: 1.4)),
@@ -355,7 +459,9 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
               child: Text(
                 effective == 'skipped'
                     ? bunnyRelativeTime(DateTime.fromMillisecondsSinceEpoch(_createdAt), _now, zh: _zh)
-                    : _label('请选择或输入回答', 'Choose or type an answer'),
+                    : _isPermission
+                        ? _label('选择允许或拒绝', 'Choose allow or deny')
+                        : _label('请选择或输入回答', 'Choose or type an answer'),
                 key: Key('bunny.ask.relative.${widget.messageId}'),
                 style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
               ),
@@ -373,7 +479,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
                 const SizedBox(width: 6),
                 FilledButton(
                   key: Key('bunny.ask.submit.${widget.messageId}'),
-                  onPressed: widget.busy || _buildAnswer().trim().isEmpty ? null : _submit,
+                  onPressed: widget.busy || !canSubmit ? null : _submit,
                   child: Text(_label('提交', 'Submit')),
                 ),
               ],
