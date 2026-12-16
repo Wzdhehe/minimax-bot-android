@@ -114,6 +114,11 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('bunny.copy.u1')), findsNothing);
     expect(find.byKey(const Key('bunny.copy.a1')), findsOneWidget);
+    // The reply actions line up with the assistant bubble's left edge.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('bunny.copy.a1'))).dx,
+      closeTo(tester.getTopLeft(find.byKey(const Key('bunny.bubble.a1'))).dx, 0.5),
+    );
     await tester.longPress(find.byKey(const Key('bunny.bubble.a1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.menu.copy.a1')), findsOneWidget);

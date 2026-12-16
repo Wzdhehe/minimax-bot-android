@@ -90,7 +90,11 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     super.initState();
     _c.addListener(_sync);
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _c.firstFrame();
+      if (!mounted) return;
+      _c.firstFrame();
+      // The hand-over or readiness may have arrived while this layer was still
+      // being built (before the listener above), so look at the phase once more.
+      _sync();
     });
   }
 
@@ -100,6 +104,9 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     if (old.controller != widget.controller) {
       old.controller.removeListener(_sync);
       widget.controller.addListener(_sync);
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _sync();
+      });
     }
   }
 

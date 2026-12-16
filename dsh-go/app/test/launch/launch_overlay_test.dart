@@ -264,6 +264,35 @@ void main() {
     });
   });
 
+  testWidgets('a controller already leaving before the layer mounts still fades away', (tester) async {
+    usePhone(tester);
+    icon = (await tester.runAsync(() => flatImage(320, 320, const Color(0xFF4F68B7))))!;
+    final c = LaunchController(snapshot: snapshotFor(icon: icon), channel: channel);
+    await c.handOver(null, removed: true);
+    c.ready(waitsForEngine: false);
+    expect(c.phase, LaunchPhase.leaving);
+    await tester.pumpWidget(launchApp(c));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+    await tester.pump();
+    expect(c.phase, LaunchPhase.gone);
+    expect(find.byKey(LaunchOverlay.skipKey), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('a controller already leaving before the layer mounts goes at once with 减少动画', (tester) async {
+    usePhone(tester);
+    icon = (await tester.runAsync(() => flatImage(320, 320, const Color(0xFF4F68B7))))!;
+    final c = LaunchController(snapshot: snapshotFor(icon: icon), channel: channel);
+    await c.handOver(null, removed: true);
+    c.ready(waitsForEngine: false);
+    expect(c.phase, LaunchPhase.leaving);
+    await tester.pumpWidget(launchApp(c, reduceMotion: true));
+    await tester.pump();
+    expect(c.phase, LaunchPhase.gone);
+    expect(find.byKey(LaunchOverlay.skipKey), findsNothing);
+  });
+
   testWidgets('减少动画: the icon stays still and the layer is gone the moment the app is ready', (tester) async {
     final c = await start(tester, sdk: 30, systemSplash: false, reduceMotion: true);
     await tester.pump();

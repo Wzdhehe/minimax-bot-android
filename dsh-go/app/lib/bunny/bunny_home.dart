@@ -1039,7 +1039,7 @@ class _BunnyHomeState extends State<BunnyHome> {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     return Padding(
-      padding: EdgeInsets.only(top: 4, left: row['role'] == 'user' ? 0 : 38),
+      padding: const EdgeInsets.only(top: 4),
       child: Wrap(
         spacing: 2,
         children: [
