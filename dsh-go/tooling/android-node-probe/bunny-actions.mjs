@@ -176,7 +176,9 @@ export function toolCatalog({ assistantSelected = false, workerSelected = false,
   };
 }
 
-const MAX_REQUEST_BYTES = 16_000_000;
+// Matches the native JNI payload cap enforced by OpenModel (UTF-8 bytes of the
+// final JSON wrapper including providerId, modelId and request).
+export const MODEL_REQUEST_MAX_BYTES = 1024 * 1024;
 const MAX_SEGMENT_TEXT = 262144;
 const MAX_ACTION_ARGS = 64000;
 const MAX_TOOL_STEPS = 6;
@@ -559,18 +561,30 @@ export function payload(model, input, tools, file, agent = 'assistant') {
     ...(tools.length && { tools: tools.map(t => ({ type: 'function', function: t })) }) };
 }
 
-function fitRequest(model, messages, tools, file, agent) {
+// Final UTF-8 bytes of the exact wrapper sent through the native model bridge.
+export function requestByteLength(model, request) {
+  return Buffer.byteLength(JSON.stringify({ providerId: model.providerId, modelId: model.modelId, request }), 'utf8');
+}
+
+// Drops the oldest complete user turn while preserving any leading system
+// context. Tool calls/results inside the current turn are never split.
+function trimOldestTurn(messages) {
+  const first = messages.findIndex(m => m.role === 'user');
+  if (first < 0) return false;
+  const next = messages.findIndex((m, i) => i > first && m.role === 'user');
+  if (next <= first) return false;
+  messages.splice(first, next - first);
+  return true;
+}
+
+export function fitRequest(model, messages, tools, file, agent) {
   let request = payload(model, messages, tools, file, agent);
-  let size = Buffer.byteLength(JSON.stringify(request));
-  while (size > MAX_REQUEST_BYTES && messages.filter(m => m.role === 'user').length > 1) {
-    const first = messages.findIndex(m => m.role === 'user');
-    const next = messages.findIndex((m, i) => i > first && m.role === 'user');
-    if (next <= first) break;
-    messages.splice(0, next);
+  let size = requestByteLength(model, request);
+  while (size > MODEL_REQUEST_MAX_BYTES && trimOldestTurn(messages)) {
     request = payload(model, messages, tools, file, agent);
-    size = Buffer.byteLength(JSON.stringify(request));
+    size = requestByteLength(model, request);
   }
-  if (size > MAX_REQUEST_BYTES) throw Error('request_too_large');
+  if (size > MODEL_REQUEST_MAX_BYTES) throw Error('request_too_large');
   return request;
 }
 

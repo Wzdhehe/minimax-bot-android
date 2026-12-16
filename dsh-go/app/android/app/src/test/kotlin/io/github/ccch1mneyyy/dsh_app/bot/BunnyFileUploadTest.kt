@@ -44,8 +44,8 @@ class BunnyFileUploadTest {
         }
     }
 
-    @Test fun modelWireKeepsBoundedTwentyMiBRequest() {
-        assertEquals(20 * 1024 * 1024, ModelRequestWire.MAX_BODY_BYTES)
+    @Test fun modelWireKeepsBoundedOneMiBRequest() {
+        assertEquals(1024 * 1024, ModelRequestWire.MAX_BODY_BYTES)
         assertTrue(ModelRequestWire.MAX_BODY_BYTES <= 32 * 1024 * 1024)
     }
 }

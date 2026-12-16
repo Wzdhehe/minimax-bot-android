@@ -51,6 +51,19 @@ function sortEfforts(values) {
 
 export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 
+// Only stable, user-actionable codes cross the local preview HTTP boundary.
+// Any other failure remains the generic preview_unavailable response.
+const PREVIEW_ERROR_CODES = new Set([
+  'version_conflict', 'unsupported_file', 'request_too_large', 'file_too_large',
+  'invalid_file', 'local_file_unavailable', 'local_file_revoked', 'not_seekable',
+  'size_unknown',
+]);
+
+export function previewErrorCode(error) {
+  const code = error && typeof error === 'object' ? error.message : '';
+  return PREVIEW_ERROR_CODES.has(code) ? code : 'preview_unavailable';
+}
+
 function validAskTime(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
@@ -535,8 +548,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       reply(200, await mutate(req.url.slice(6), JSON.parse(Buffer.concat(bytes).toString('utf8'))));
     } catch (error) {
-      const code = error && typeof error === 'object' ? error.message : '';
-      reply(409, { error: code === 'version_conflict' ? 'version_conflict' : 'preview_unavailable' });
+      reply(409, { error: previewErrorCode(error) });
     }
   });
   await transport.listenServer(server);

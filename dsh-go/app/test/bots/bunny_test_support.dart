@@ -27,7 +27,7 @@ class FakeBunnyClient extends BunnyClient {
           'efforts': ['max', 'xhigh', 'low', 'medium', 'high'],
           'contextWindow': 512000,
           'apiFormat': 'anthropic-messages',
-          'inputs': ['text'],
+          'inputs': ['text', 'image', 'video'],
         },
         {
           'providerId': 'p',
@@ -36,7 +36,7 @@ class FakeBunnyClient extends BunnyClient {
           'efforts': [],
           'contextWindow': 512000,
           'apiFormat': 'anthropic-messages',
-          'inputs': ['text'],
+          'inputs': ['text', 'image', 'video'],
         },
       ],
       'assistant': {'providerId': 'p', 'modelId': 'MiniMax-M3'},

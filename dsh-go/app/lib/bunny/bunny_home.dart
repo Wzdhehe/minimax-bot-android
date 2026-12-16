@@ -27,6 +27,19 @@ import 'bunny_theme.dart';
 
 typedef BunnyData = Map<String, dynamic>;
 
+// Stable send-time codes surfaced by the preview server. Everything else stays
+// a generic transport failure; these never carry paths, URLs or request data.
+const _sendErrorCodes = <String>{
+  'unsupported_file',
+  'request_too_large',
+  'file_too_large',
+  'invalid_file',
+  'local_file_unavailable',
+  'local_file_revoked',
+  'not_seekable',
+  'size_unknown',
+};
+
 class BunnyClient {
   static const _native = MethodChannel('minimax/bot-runtime');
   final _http = HttpClient()..findProxy = (_) => 'DIRECT';
@@ -72,14 +85,15 @@ class BunnyClient {
     final data = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
       if (response.statusCode == 409) {
+        Object? code;
         try {
           final error = jsonDecode(data);
-          if (error is Map && error['error'] == 'version_conflict') {
-            throw const BunnyConflictException();
-          }
-        } on BunnyConflictException {
-          rethrow;
+          if (error is Map) code = error['error'];
         } catch (_) {}
+        if (code == 'version_conflict') throw const BunnyConflictException();
+        if (code is String && _sendErrorCodes.contains(code)) {
+          throw BunnyAttachmentException(code);
+        }
       }
       throw const FormatException();
     }
@@ -783,10 +797,15 @@ class _BunnyHomeState extends State<BunnyHome> {
       optimistic['_pending'] = false;
       optimistic['_error'] = 'send_failed';
       _payloads[localId] = Map<String, dynamic>.from(savedPayload);
+      final restoreDraft = clearComposer && error is BunnyAttachmentException;
       setState(() {
         sending = false;
         waiting = false;
         _activeId = null;
+        if (restoreDraft) {
+          if (draft.text.isEmpty) draft.text = text;
+          attachment ??= currentAttachment;
+        }
       });
       if (error is BunnyAttachmentException) _showError(_attachmentError(error.code));
     }
@@ -852,11 +871,35 @@ class _BunnyHomeState extends State<BunnyHome> {
     await _sendPayload({'text': text, 'askId': id, 'permission': permission});
   }
 
+  Map<String, dynamic>? _assistantModelEntry() {
+    final selected = data?['assistant'];
+    if (selected is! Map) return null;
+    final models = data?['models'];
+    if (models is! List) return null;
+    for (final entry in models) {
+      if (entry is Map &&
+          entry['providerId'] == selected['providerId'] &&
+          entry['modelId'] == selected['modelId']) {
+        return Map<String, dynamic>.from(entry);
+      }
+    }
+    return null;
+  }
+
   String _attachmentError(String code) {
     if (code == 'file_too_large') return label('文件过大', 'File is too large');
     if (code == 'invalid_image') return label('仅支持 JPG/PNG/GIF/WEBP 图片', 'Only JPG/PNG/GIF/WEBP images are supported');
     if (code == 'invalid_video') return label('仅支持 MP4/MOV/AVI/MKV 视频', 'Only MP4/MOV/AVI/MKV videos are supported');
     if (code == 'invalid_file') return label('文件无效', 'Invalid file');
+    if (code == 'unsupported_file' || code == 'unsupported_model') {
+      return label('当前模型不支持此文件类型', 'This model does not support this file type');
+    }
+    if (code == 'unsupported_protocol') {
+      return label('当前模型协议不支持视频引用', 'This model protocol does not support video references');
+    }
+    if (code == 'request_too_large') {
+      return label('请求超出大小预算，请精简内容或附件', 'Request exceeds the size budget; shorten the chat or attachment');
+    }
     if (code == 'local_file_revoked') {
       return label('文件授权已失效，请重新选择文件', 'File access expired; choose the file again');
     }
@@ -879,7 +922,10 @@ class _BunnyHomeState extends State<BunnyHome> {
         code == 'entry_not_found' || code == 'ambiguous_entry') {
       return label('压缩包格式不受支持或已损坏', 'Unsupported or damaged archive');
     }
-    if (code == 'unsupported_provider' || code == 'video_upload_failed' || code.startsWith('upload_')) {
+    if (code == 'unsupported_provider') {
+      return label('当前模型不支持视频上传', 'This model does not support video upload');
+    }
+    if (code == 'video_upload_failed' || code.startsWith('upload_')) {
       return label('视频上传失败', 'Video upload failed');
     }
     return label('附件添加失败', 'Could not attach file');
@@ -964,28 +1010,48 @@ class _BunnyHomeState extends State<BunnyHome> {
         final model = data?['assistant'];
         final providerId = model is Map ? model['providerId'] as String? : null;
         final modelId = model is Map ? model['modelId'] as String? : null;
-        String? ref;
-        try {
-          final path = picked.path;
-          if (path == null) throw const BunnyAttachmentException('invalid_video');
-          ref = await uploader.upload(
-            path: path,
-            name: picked.name,
-            mime: picked.mime,
-            providerId: providerId,
-            modelId: modelId,
-          );
-        } catch (_) {
+        final modelEntry = _assistantModelEntry();
+        final format = modelEntry?['apiFormat'];
+        final rawInputs = modelEntry?['inputs'];
+        final inputs = rawInputs is List ? rawInputs.whereType<String>().toSet() : null;
+        if (inputs != null && !inputs.contains('video')) {
+          throw const BunnyAttachmentException('unsupported_model');
+        }
+        if (format != 'anthropic-messages') {
+          // Only anthropic-messages accepts mm_file:// references. Other
+          // protocols may inline a small video when the model accepts video.
           if (picked.size <= bunnyVideoInlineFallbackBytes) {
             final path = picked.path;
-            if (path == null) rethrow;
+            if (path == null) throw const BunnyAttachmentException('invalid_video');
             final bytes = await (widget.readFile?.call(path) ?? File(path).readAsBytes());
             picked = picked.withBytes(bytes);
           } else {
-            throw const BunnyAttachmentException('video_upload_failed');
+            throw const BunnyAttachmentException('unsupported_protocol');
           }
+        } else {
+          String? ref;
+          try {
+            final path = picked.path;
+            if (path == null) throw const BunnyAttachmentException('invalid_video');
+            ref = await uploader.upload(
+              path: path,
+              name: picked.name,
+              mime: picked.mime,
+              providerId: providerId,
+              modelId: modelId,
+            );
+          } catch (_) {
+            if (picked.size <= bunnyVideoInlineFallbackBytes) {
+              final path = picked.path;
+              if (path == null) rethrow;
+              final bytes = await (widget.readFile?.call(path) ?? File(path).readAsBytes());
+              picked = picked.withBytes(bytes);
+            } else {
+              throw const BunnyAttachmentException('video_upload_failed');
+            }
+          }
+          if (ref != null) picked = picked.withRef(ref);
         }
-        if (ref != null) picked = picked.withRef(ref);
       }
       if (picked.localOnly) {
         final assetId = await client.uploadAttachment(picked);
