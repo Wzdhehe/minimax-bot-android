@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny 单人开工顺序
+
+先读[第一批工具与审批](handoff/T-Bunny-Start.md)，再按[开发计划书](BUNNY-ROADMAP.md)推进。A4 的主聊审批、U2 状态分区、N1 六类本地通知和 D1–D3 无感压缩均为计划，尚未验收。Windows 可直接做 P1 和 P2，P0 的 Linux 验收单列。
+
 ## Bunny 正方形 App 图标
 
 [主图标](assets/bunny/bunny-app.png)改为 1024 × 1024 直角满底，圆形仅作头像。Android 自适应图标保留安全区与主题单色层，最终外轮廓由桌面决定。未构建或运行 App。
