@@ -74,7 +74,7 @@ internal class BunnyLocalFileClient(private val host: IBinder, private val sessi
             writeInt(length)
         }
         try {
-            val bytes = reply.readByteArray() ?: throw BunnyLocalFileException("local_file_unavailable")
+            val bytes = reply.createByteArray() ?: throw BunnyLocalFileException("local_file_unavailable")
             if (reply.dataAvail() != 0 || bytes.size > length) throw BunnyLocalFileException("local_file_unavailable")
             return bytes
         } catch (error: BunnyLocalFileException) {

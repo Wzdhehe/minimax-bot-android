@@ -30,6 +30,7 @@ internal object BunnyLocalFileRegistry {
         val seekable: Boolean,
         val stream: InputStream?,
         val initialSize: Long?,
+        val declaredLength: Long?,
         val name: String?,
         val mime: String?,
         val mediaKind: String?,
@@ -45,9 +46,20 @@ internal object BunnyLocalFileRegistry {
                 val fd = pfd?.fileDescriptor ?: throw BunnyLocalFileException("local_file_unavailable")
                 return try {
                     val end = Os.lseek(fd, 0, OsConstants.SEEK_END)
-                    val size = if (end >= startOffset) end - startOffset else initialSize
                     try { Os.lseek(fd, startOffset, OsConstants.SEEK_SET) } catch (_: Exception) { }
+                    val physical = try {
+                        BunnyLocalFileBounds.physicalLength(end, startOffset)
+                    } catch (_: IllegalArgumentException) {
+                        throw BunnyLocalFileException("local_file_unavailable")
+                    }
+                    val size = try {
+                        BunnyLocalFileBounds.effectiveSize(declaredLength, physical, initialSize)
+                    } catch (_: IllegalArgumentException) {
+                        throw BunnyLocalFileException("local_file_unavailable")
+                    }
                     size to true
+                } catch (error: BunnyLocalFileException) {
+                    throw error
                 } catch (_: SecurityException) {
                     throw BunnyLocalFileException("local_file_revoked")
                 } catch (_: ErrnoException) {
@@ -63,12 +75,18 @@ internal object BunnyLocalFileRegistry {
                 if (closed.get()) throw BunnyLocalFileException("local_file_unavailable")
                 if (length !in 1..BunnyLocalFileWire.MAX_RANGE) throw BunnyLocalFileException("invalid_request")
                 if (offset < 0) throw BunnyLocalFileException("invalid_request")
+                val readable = try {
+                    BunnyLocalFileBounds.readableCount(offset, length, declaredLength)
+                } catch (_: IllegalArgumentException) {
+                    throw BunnyLocalFileException("invalid_request")
+                }
                 if (!seekable) {
                     if (offset != sequentialOffset) throw BunnyLocalFileException("not_seekable")
+                    if (readable == 0) return ByteArray(0)
                     val input = stream ?: throw BunnyLocalFileException("local_file_unavailable")
-                    val buffer = ByteArray(length)
+                    val buffer = ByteArray(readable)
                     return try {
-                        val count = input.read(buffer, 0, length)
+                        val count = input.read(buffer, 0, readable)
                         if (count <= 0) ByteArray(0) else {
                             sequentialOffset += count
                             buffer.copyOf(count)
@@ -79,16 +97,18 @@ internal object BunnyLocalFileRegistry {
                         throw BunnyLocalFileException("local_file_unavailable")
                     }
                 }
-                val fd = pfd?.fileDescriptor ?: throw BunnyLocalFileException("local_file_unavailable")
-                val absolute = startOffset + offset
-                if (absolute < startOffset || absolute < 0 || offset > Long.MAX_VALUE - startOffset) {
+                val absolute = try {
+                    BunnyLocalFileBounds.absoluteOffset(startOffset, offset)
+                } catch (_: IllegalArgumentException) {
                     throw BunnyLocalFileException("invalid_request")
                 }
-                val buffer = ByteArray(length)
+                if (readable == 0) return ByteArray(0)
+                val fd = pfd?.fileDescriptor ?: throw BunnyLocalFileException("local_file_unavailable")
+                val buffer = ByteArray(readable)
                 return try {
-                    val count = Os.pread(fd, buffer, 0, length, absolute)
+                    val count = Os.pread(fd, buffer, 0, readable, absolute)
                     if (count < 0) throw BunnyLocalFileException("local_file_unavailable")
-                    buffer.copyOf(minOf(count, length))
+                    buffer.copyOf(minOf(count, readable))
                 } catch (error: BunnyLocalFileException) {
                     throw error
                 } catch (error: ErrnoException) {
@@ -103,7 +123,8 @@ internal object BunnyLocalFileRegistry {
         }
 
         override fun close() {
-            if (closed.compareAndSet(false, true)) {
+            synchronized(lock) {
+                if (!closed.compareAndSet(false, true)) return
                 try { stream?.close() } catch (_: Exception) { }
                 try { afd?.close() } catch (_: Exception) { }
                 try { pfd?.close() } catch (_: Exception) { }
@@ -154,8 +175,8 @@ internal object BunnyLocalFileRegistry {
     }
 
     fun add(afd: AssetFileDescriptor?, pfd: ParcelFileDescriptor?, startOffset: Long, seekable: Boolean,
-            stream: InputStream?, size: Long?, name: String? = null, mime: String? = null,
-            mediaKind: String? = null): String {
+            stream: InputStream?, size: Long?, declaredLength: Long?, name: String? = null,
+            mime: String? = null, mediaKind: String? = null): String {
         val id = newId()
         val retired = ArrayList<Entry>()
         synchronized(lock) {
@@ -165,7 +186,7 @@ internal object BunnyLocalFileRegistry {
                 activeTurn.remove(oldest)
                 entries.remove(oldest)?.let { retired.add(it) }
             }
-            entries[id] = Entry(epoch, afd, pfd, startOffset, seekable, stream, size, name, mime, mediaKind)
+            entries[id] = Entry(epoch, afd, pfd, startOffset, seekable, stream, size, declaredLength, name, mime, mediaKind)
         }
         retired.forEach { it.close() }
         return id

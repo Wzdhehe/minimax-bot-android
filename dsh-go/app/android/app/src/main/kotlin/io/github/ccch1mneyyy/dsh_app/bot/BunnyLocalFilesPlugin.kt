@@ -22,13 +22,17 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import io.github.ccch1mneyyy.dsh_app.MainActivity
+import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileBounds
 import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileException
 import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileRegistry
 import java.io.Closeable
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * SAF-backed local file references for Bunny. Picking opens one document with
@@ -45,6 +49,7 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
         val seekable: Boolean,
         val stream: InputStream?,
         val size: Long?,
+        val declaredLength: Long?,
         val name: String,
         val mime: String,
     ) : Closeable {
@@ -59,9 +64,11 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
     private var channel: MethodChannel? = null
     private var binding: ActivityPluginBinding? = null
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "mbot-bunny-local-files").apply { isDaemon = true }
-    }
+    private val worker = ThreadPoolExecutor(
+        4, 4, 30L, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(8),
+        ThreadFactory { task -> Thread(task, "mbot-bunny-local-files").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy()
+    ).apply { allowCoreThreadTimeOut(true) }
     private var picking = false
     private var pendingPick: MethodChannel.Result? = null
     private var pendingProbe: MethodChannel.Result? = null
@@ -212,7 +219,8 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
                     }
                     try {
                         val id = BunnyLocalFileRegistry.add(value.afd, value.pfd, value.startOffset,
-                            value.seekable, value.stream, value.size, value.name, value.mime, "file")
+                            value.seekable, value.stream, value.size, value.declaredLength,
+                            value.name, value.mime, "file")
                         waiting?.success(mapOf(
                             "fileId" to id,
                             "name" to value.name,
@@ -231,6 +239,7 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
             }
         } catch (_: Exception) {
             probeToken += 1
+            try { signal.cancel() } catch (_: Exception) { }
             main.removeCallbacks(timeout)
             probeTimeout = null
             probeSignal = null
@@ -273,7 +282,7 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
                     val media = openMedia(path, rawName, mime)
                     owned = media.pfd
                     val id = BunnyLocalFileRegistry.add(null, media.pfd, 0L, true, null, media.size,
-                        media.name, media.mime, "image")
+                        null, media.name, media.mime, "image")
                     response = mapOf(
                         "fileId" to id,
                         "name" to media.name,
@@ -412,6 +421,11 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
         try {
             val pfd = afd.parcelFileDescriptor ?: throw BunnyLocalFileException("local_file_unavailable")
             val startOffset = if (afd.startOffset >= 0L) afd.startOffset else 0L
+            val declaredLength = try {
+                BunnyLocalFileBounds.declaredLimit(afd.length)
+            } catch (_: IllegalArgumentException) {
+                throw BunnyLocalFileException("local_file_unavailable")
+            }
             val fd = pfd.fileDescriptor ?: throw BunnyLocalFileException("local_file_unavailable")
             val seekable = try {
                 Os.lseek(fd, 0, OsConstants.SEEK_CUR)
@@ -427,13 +441,37 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
                 } catch (_: SecurityException) {
                     throw BunnyLocalFileException("local_file_revoked")
                 } catch (_: ErrnoException) {
+                    null
+                }
+                if (end != null) {
+                    try { Os.lseek(fd, startOffset, OsConstants.SEEK_SET) } catch (_: Exception) { }
+                }
+                val physical = if (end != null && end >= startOffset) {
+                    try {
+                        BunnyLocalFileBounds.physicalLength(end, startOffset)
+                    } catch (_: IllegalArgumentException) {
+                        throw BunnyLocalFileException("local_file_unavailable")
+                    }
+                } else {
+                    null
+                }
+                val size = try {
+                    if (declaredLength != null) {
+                        BunnyLocalFileBounds.effectiveSize(declaredLength, physical, null)
+                    } else {
+                        physical
+                    }
+                } catch (_: IllegalArgumentException) {
                     throw BunnyLocalFileException("local_file_unavailable")
                 }
-                val size = if (end >= startOffset) end - startOffset else (reported ?: afd.length.takeIf { it >= 0 })
-                try { Os.lseek(fd, startOffset, OsConstants.SEEK_SET) } catch (_: Exception) { }
-                return Prepared(afd, pfd, startOffset, true, null, size, safeName, mime)
+                if (size == null) throw BunnyLocalFileException("local_file_unavailable")
+                return Prepared(afd, pfd, startOffset, true, null, size, declaredLength, safeName, mime)
             }
-            val size = reported ?: afd.length.takeIf { it >= 0 }
+            val size = try {
+                BunnyLocalFileBounds.effectiveSize(declaredLength, null, reported)
+            } catch (_: IllegalArgumentException) {
+                throw BunnyLocalFileException("local_file_unavailable")
+            }
             val stream = try {
                 afd.createInputStream()
             } catch (_: SecurityException) {
@@ -441,7 +479,7 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
             } catch (_: Exception) {
                 throw BunnyLocalFileException("local_file_unavailable")
             }
-            return Prepared(afd, pfd, startOffset, false, stream, size, safeName, mime)
+            return Prepared(afd, pfd, startOffset, false, stream, size, declaredLength, safeName, mime)
         } catch (error: Exception) {
             try { afd.close() } catch (_: Exception) { }
             throw if (error is BunnyLocalFileException) error else BunnyLocalFileException("local_file_unavailable")
