@@ -1,6 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-16 启动画面卡住修复、回复操作左对齐与毛玻璃界面（9e25c55 + b2b7253）
+
+源码提交：`9e25c55d23c6d416b97e54d622970fdcf622af59`（启动画面竞态与回复操作左对齐）、`b2b725329a78dfbb8500ed11a938871d92b2fc74`（顶部/输入区/弹层/对话框毛玻璃）。构建与安装时 HEAD=`b2b725329a78dfbb8500ed11a938871d92b2fc74`，tracked 工作树干净（仅未跟踪 `docs/research/*` 与 `.zcode/`）。
+
+- 启动画面卡住修复（`dsh-go/app/lib/ui/launch/launch_overlay.dart`）：`handOver`/`ready` 可能在 `LaunchOverlay` 挂载并注册 `_sync` 监听之前就把 controller 推进到 `leaving`（现场通过 VM service 读到 `_phase=leaving`、`_reduced=true`、`_leave/_play` 均 `dismissed/value 0`，界面停在启动图且 `IgnorePointer.ignoring=true`，调用一次 `notifyListeners` 即消失）。现在 `initState` 挂载后的首帧回调里额外调用 `_sync()`，`didUpdateWidget` 更换 controller 时同样补一次 `_sync()`，覆盖“挂载前已进入 leaving”的竞态。新增两个回归测试（已离开后才挂载，普通与减少动画两条路径）断言最终 `gone` 且 `launch-skip` 移除。
+- AI 回复操作左对齐（`bunny_home.dart` `_actions`）：去掉助手消息“复制/回复”行额外的 `left: 38` 缩进，与助手气泡左边缘对齐；`bunny_home_state_test.dart` 增加几何断言。
+- 毛玻璃界面（`bunny_theme.dart`、`bunny_home.dart`、`bunny_files.dart`）：新增 `BunnyGlassBackdrop`（`ImageFilterConfig.blur(..., bounded: true)` 限定形状内采样 + Clip）、`bunnyGlassFill`/`bunnyGlassHairline`、`showBunnySheet`、`showBunnyDialog`，高对比度模式下跳过模糊改用不透明表面。聊天页改为无 `AppBar` 的 Stack 布局：顶部整条毛玻璃栏（状态栏+工具栏，内含左侧文件夹圆钮、中间 Bunny 胶囊标题、右侧设置圆钮）、底部毛玻璃输入框浮在消息列表之上（`_MeasureSize` 测量输入区高度用于列表留白），消息滚动到顶部/底部时从毛玻璃后透出模糊内容；`AnnotatedRegion<dshSystemOverlay>` 接管状态栏图标明暗。模型/主题/权限/附件/气泡菜单、文件夹选择底部弹层及重命名/新建文件夹对话框统一走毛玻璃容器，并自定义拖拽手柄（原生 handle 在透明背景下会悬空）。性能控制：静止聊天界面仅 2 个静态有界模糊区域（顶栏与输入框），弹层/对话框打开时各 1 个，无持续动画模糊；高对比度自动降级。未给其他页面（交付物空间/设置页）AppBar 加模糊。
+- 本机验证：`flutter analyze --no-pub lib/bunny lib/ui/launch/launch_overlay.dart` → `No issues found!`；定向 12 个测试文件（11 个 bots 套件 + `test/launch/launch_overlay_test.dart`）**74 项全部通过**；`launch_overlay`/`launch_cold`/`launch_root`/`bunny_home_state` 单独 49 项通过。新增测试断言静止时聊天页恰好 2 个 `BackdropFilter`、弹层与对话框各 1 个玻璃模糊层，以及窄屏 320×568 浅/深色无溢出。
+- APK：`dsh-go/app/build/app/outputs/flutter-apk/app-x64-debug.apk`，`264,585,135` 字节，SHA256 `472f403b7fd3ea3069634c3bde64482043fab66497553d2aa2e572adcaceef6e`，未入库。临时 Gradle init 已删除、残留 daemon 已终止；本轮构建仍用 `--no-pub` 与 pub.dev 缓存，避免镜像写回 `pubspec.lock`。
+- 设备：插件 GUI 启动 `mbot-api35`（emulator-5554，API35/x86_64），`install -r` 成功，force-stop 后 `am start -W`（WaitTime 12341）启动，主进程 pid 4210；`DshLaunch` 日志 `[dsh-app] launch: ready 12927 ms, first frame 12927 ms, handed over 13129 ms, gone 13265 ms`，随后 `MiniMaxBotRuntime: bot_ready`；未再卡启动画面（此前 VM service 手动触发同步的旧进程已随重装替换）。截图抽查可见顶部与输入框半透明毛玻璃、标题胶囊；弹层/对话框外观由 widget 测试覆盖，未做设备上的真实模型/滑动交互验收。
+
 ## 2026-12-16 思考强度滑块拖动吸附与自定义推理等级移动端编辑（4c55903）
 
 源码提交 `4c559039af2dfdc5c016a001c16f140def842deb`（`feat/t-plugins`，只提交明确路径）。按用户对官方桌面截图的反馈改造两处交互；官方公开仓库仍无桌面 GUI 源码，视觉以截图为准、保存语义继续锚定 `sortThinkingEffortOptions` 与 `normalizeModelThinkingEffortOptions`。
