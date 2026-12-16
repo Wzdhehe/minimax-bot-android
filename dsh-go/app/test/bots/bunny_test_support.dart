@@ -178,7 +178,7 @@ class FakeBunnyClient extends BunnyClient {
       return {
         'folders': [
           for (final path in folders)
-            {'path': path, 'name': path.split('/').last, 'parent': path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : ''},
+            {'path': path, 'name': path.split('/').last, 'parent': path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '', 'version': 'fv-$path'},
         ],
         'files': rows.map((f) => Map<String, dynamic>.from(f)..remove('content')).toList(),
       };
@@ -212,13 +212,13 @@ class FakeBunnyClient extends BunnyClient {
         return folder == oldPath || folder.startsWith('$oldPath/');
       });
       folders.removeWhere((path) => path == oldPath || path.startsWith('$oldPath/'));
-      return {'folder': {'path': oldPath, 'name': oldPath.split('/').last, 'parent': oldPath.contains('/') ? oldPath.substring(0, oldPath.lastIndexOf('/')) : ''}};
+      return {'folder': {'path': oldPath, 'name': oldPath.split('/').last, 'parent': oldPath.contains('/') ? oldPath.substring(0, oldPath.lastIndexOf('/')) : '', 'version': 'fv-$oldPath'}};
     }
     if (op == 'mkdir') {
       final parent = '${body['parent'] ?? ''}';
       final path = parent.isEmpty ? '${body['name']}' : '$parent/${body['name']}';
       if (!folders.contains(path)) folders.add(path);
-      return {'folder': {'path': path, 'name': path.split('/').last, 'parent': parent}};
+      return {'folder': {'path': path, 'name': path.split('/').last, 'parent': parent, 'version': 'fv-$path'}};
     }
     if (op == 'renameFolder') {
       final oldPath = '${body['path']}';
@@ -238,7 +238,7 @@ class FakeBunnyClient extends BunnyClient {
           file['folder'] = next + '${file['folder']}'.substring(oldPath.length);
         }
       }
-      return {'folder': {'path': next, 'name': next.split('/').last, 'parent': parent}};
+      return {'folder': {'path': next, 'name': next.split('/').last, 'parent': parent, 'version': 'fv-$next'}};
     }
     if (op == 'moveFolder') {
       final oldPath = '${body['path']}';
@@ -258,7 +258,7 @@ class FakeBunnyClient extends BunnyClient {
           file['folder'] = next + '${file['folder']}'.substring(oldPath.length);
         }
       }
-      return {'folder': {'path': next, 'name': next.split('/').last, 'parent': parent}};
+      return {'folder': {'path': next, 'name': next.split('/').last, 'parent': parent, 'version': 'fv-$next'}};
     }
     throw StateError('bad op $op');
   }
@@ -285,6 +285,7 @@ Map<String, dynamic> fileRow(
   'createdAt': updatedAt,
   'updatedAt': updatedAt,
   'source': 'agent',
+  'version': 'file-version-$id',
 };
 
 class FakeMirror implements BunnyDeliverablesMirror {

@@ -69,7 +69,19 @@ class BunnyClient {
     }
     final response = await request.close().timeout(const Duration(seconds: 60));
     final data = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 10));
-    if (response.statusCode != 200) throw const FormatException();
+    if (response.statusCode != 200) {
+      if (response.statusCode == 409) {
+        try {
+          final error = jsonDecode(data);
+          if (error is Map && error['error'] == 'version_conflict') {
+            throw const BunnyConflictException();
+          }
+        } on BunnyConflictException {
+          rethrow;
+        } catch (_) {}
+      }
+      throw const FormatException();
+    }
     return jsonDecode(data) as BunnyData;
   }
 
@@ -970,15 +982,21 @@ class _BunnyHomeState extends State<BunnyHome> {
   }
 
   Future<void> _renameCardFile(BunnyFileEntry file) async {
-    if (await showBunnyRenameFileDialog(context, _filesCall, file) && mounted) await _reloadMessages();
+    if (await showBunnyRenameFileDialog(context, _filesCall, file, onConflict: _reloadMessages) && mounted) {
+      await _reloadMessages();
+    }
   }
 
   Future<void> _moveCardFile(BunnyFileEntry file) async {
-    if (await showBunnyMoveFileDialog(context, _filesCall, file) && mounted) await _reloadMessages();
+    if (await showBunnyMoveFileDialog(context, _filesCall, file, onConflict: _reloadMessages) && mounted) {
+      await _reloadMessages();
+    }
   }
 
   Future<void> _deleteCardFile(BunnyFileEntry file) async {
-    if (await deleteBunnyFile(context, _filesCall, file) && mounted) await _reloadMessages();
+    if (await deleteBunnyFile(context, _filesCall, file, onConflict: _reloadMessages) && mounted) {
+      await _reloadMessages();
+    }
   }
 
   void _select(BunnyData row) {

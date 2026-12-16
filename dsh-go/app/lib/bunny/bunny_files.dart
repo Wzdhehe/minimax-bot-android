@@ -15,6 +15,12 @@ import 'bunny_theme.dart';
 
 typedef BunnyFilesCall = Future<Map<String, dynamic>> Function(String action, [Map<String, dynamic>? body]);
 
+/// Raised when the host rejects a library mutation because the record changed
+/// since it was read. Callers refresh the view and ask the user to confirm again.
+class BunnyConflictException implements Exception {
+  const BunnyConflictException();
+}
+
 class BunnyFileEntry {
   BunnyFileEntry({
     required this.id,
@@ -26,6 +32,7 @@ class BunnyFileEntry {
     required this.createdAt,
     required this.updatedAt,
     required this.source,
+    required this.version,
   });
 
   factory BunnyFileEntry.fromMap(Map<String, dynamic> map) => BunnyFileEntry(
@@ -38,9 +45,10 @@ class BunnyFileEntry {
     createdAt: (map['createdAt'] as num?)?.toInt() ?? 0,
     updatedAt: (map['updatedAt'] as num?)?.toInt() ?? 0,
     source: '${map['source'] ?? 'agent'}',
+    version: '${map['version'] ?? ''}',
   );
 
-  final String id, name, folder, mime, type, source;
+  final String id, name, folder, mime, type, source, version;
   final int size, createdAt, updatedAt;
   String get path => folder.isEmpty ? name : '$folder/$name';
 }
@@ -52,6 +60,7 @@ class BunnyFolderEntry {
     required this.parent,
     required this.createdAt,
     required this.updatedAt,
+    this.version = '',
   });
 
   factory BunnyFolderEntry.fromMap(Map<String, dynamic> map) => BunnyFolderEntry(
@@ -60,9 +69,10 @@ class BunnyFolderEntry {
     parent: '${map['parent'] ?? ''}',
     createdAt: (map['createdAt'] as num?)?.toInt() ?? 0,
     updatedAt: (map['updatedAt'] as num?)?.toInt() ?? 0,
+    version: '${map['version'] ?? ''}',
   );
 
-  final String path, name, parent;
+  final String path, name, parent, version;
   final int createdAt, updatedAt;
 }
 
@@ -406,8 +416,9 @@ class BunnyFileCard extends StatelessWidget {
 Future<bool> showBunnyRenameFileDialog(
   BuildContext context,
   BunnyFilesCall call,
-  BunnyFileEntry file,
-) async {
+  BunnyFileEntry file, {
+  Future<void> Function()? onConflict,
+}) async {
   final zh = _zh(context);
   final name = await showBunnyDialog<String>(
     context: context,
@@ -422,12 +433,16 @@ Future<bool> showBunnyRenameFileDialog(
   );
   if (name == null || name.isEmpty || name == file.name) return false;
   try {
-    await call('files', {'op': 'renameFile', 'id': file.id, 'name': name});
+    await call('files', {'op': 'renameFile', 'id': file.id, 'name': name, 'version': file.version});
     return true;
-  } catch (_) {
+  } catch (error) {
+    final conflict = error is BunnyConflictException;
+    if (conflict) await onConflict?.call();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(zh ? '重命名失败' : 'Rename failed')),
+        SnackBar(content: Text(conflict
+            ? (zh ? '文件已更新，请重新确认' : 'File changed; confirm again')
+            : (zh ? '重命名失败' : 'Rename failed'))),
       );
     }
     return false;
@@ -532,17 +547,22 @@ Future<bool> showBunnyMoveFileDialog(
   BunnyFilesCall call,
   BunnyFileEntry file, {
   String newFolderParent = '',
+  Future<void> Function()? onConflict,
 }) async {
   final zh = _zh(context);
   final target = await pickBunnyFolder(context, call, newFolderParent: newFolderParent);
   if (target == null || target == file.folder) return false;
   try {
-    await call('files', {'op': 'moveFile', 'id': file.id, 'folder': target});
+    await call('files', {'op': 'moveFile', 'id': file.id, 'folder': target, 'version': file.version});
     return true;
-  } catch (_) {
+  } catch (error) {
+    final conflict = error is BunnyConflictException;
+    if (conflict) await onConflict?.call();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(zh ? '移动失败' : 'Move failed')),
+        SnackBar(content: Text(conflict
+            ? (zh ? '文件已更新，请重新确认' : 'File changed; confirm again')
+            : (zh ? '移动失败' : 'Move failed'))),
       );
     }
     return false;
@@ -597,8 +617,9 @@ Future<bool> showBunnyDeleteConfirmDialog(
 Future<bool> deleteBunnyFile(
   BuildContext context,
   BunnyFilesCall call,
-  BunnyFileEntry file,
-) async {
+  BunnyFileEntry file, {
+  Future<void> Function()? onConflict,
+}) async {
   final zh = _zh(context);
   final confirmed = await showBunnyDeleteConfirmDialog(
     context,
@@ -609,12 +630,16 @@ Future<bool> deleteBunnyFile(
   );
   if (!confirmed || !context.mounted) return false;
   try {
-    await call('files', {'op': 'deleteFile', 'id': file.id});
+    await call('files', {'op': 'deleteFile', 'id': file.id, 'version': file.version});
     return true;
-  } catch (_) {
+  } catch (error) {
+    final conflict = error is BunnyConflictException;
+    if (conflict) await onConflict?.call();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(zh ? '删除失败' : 'Delete failed')),
+        SnackBar(content: Text(conflict
+            ? (zh ? '文件已更新，请重新确认' : 'File changed; confirm again')
+            : (zh ? '删除失败' : 'Delete failed'))),
       );
     }
     return false;
@@ -867,11 +892,11 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                 tooltip: zh ? '更多操作' : 'More',
                 onSelected: (value) async {
                   if (value == 'rename') {
-                    if (await showBunnyRenameFileDialog(context, widget.call, file)) await _changed();
+                    if (await showBunnyRenameFileDialog(context, widget.call, file, onConflict: _changed)) await _changed();
                   } else if (value == 'move') {
-                    if (await showBunnyMoveFileDialog(context, widget.call, file)) await _changed();
+                    if (await showBunnyMoveFileDialog(context, widget.call, file, onConflict: _changed)) await _changed();
                   } else if (value == 'delete') {
-                    final deleted = await deleteBunnyFile(context, widget.call, file);
+                    final deleted = await deleteBunnyFile(context, widget.call, file, onConflict: _changed);
                     if (deleted && mounted) {
                       await widget.onChanged?.call();
                       if (mounted) Navigator.of(this.context).pop();
@@ -1241,7 +1266,7 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
     );
     if (name == null || name.isEmpty || name == folder.name || !mounted) return;
     try {
-      final result = await widget.call('files', {'op': 'renameFolder', 'path': folder.path, 'name': name});
+      final result = await widget.call('files', {'op': 'renameFolder', 'path': folder.path, 'name': name, 'version': folder.version});
       final next = '${result['folder']?['path'] ?? folder.path}';
       if (mounted) {
         if (_folder == folder.path) {
@@ -1251,10 +1276,14 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
         }
       }
       await _load();
-    } catch (_) {
+    } catch (error) {
+      final conflict = error is BunnyConflictException;
+      if (conflict) await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_label('重命名失败', 'Rename failed'))),
+          SnackBar(content: Text(conflict
+              ? _label('内容已更新，请重新确认', 'Content changed; confirm again')
+              : _label('重命名失败', 'Rename failed'))),
         );
       }
     }
@@ -1264,7 +1293,7 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
     final target = await pickBunnyFolder(context, widget.call, exclude: folder.path, newFolderParent: '');
     if (target == null || target == folder.parent || !mounted) return;
     try {
-      final result = await widget.call('files', {'op': 'moveFolder', 'path': folder.path, 'parent': target});
+      final result = await widget.call('files', {'op': 'moveFolder', 'path': folder.path, 'parent': target, 'version': folder.version});
       final next = '${result['folder']?['path'] ?? folder.path}';
       if (mounted) {
         if (_folder == folder.path) {
@@ -1274,10 +1303,14 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
         }
       }
       await _load();
-    } catch (_) {
+    } catch (error) {
+      final conflict = error is BunnyConflictException;
+      if (conflict) await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_label('移动失败', 'Move failed'))),
+          SnackBar(content: Text(conflict
+              ? _label('内容已更新，请重新确认', 'Content changed; confirm again')
+              : _label('移动失败', 'Move failed'))),
         );
       }
     }
@@ -1294,22 +1327,26 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
     );
     if (!confirmed || !mounted) return;
     try {
-      await widget.call('files', {'op': 'deleteFolder', 'path': folder.path});
+      await widget.call('files', {'op': 'deleteFolder', 'path': folder.path, 'version': folder.version});
       if (mounted && (_folder == folder.path || _folder.startsWith('${folder.path}/'))) {
         _folder = '';
       }
       await _load();
-    } catch (_) {
+    } catch (error) {
+      final conflict = error is BunnyConflictException;
+      if (conflict) await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_label('删除失败', 'Delete failed'))),
+          SnackBar(content: Text(conflict
+              ? _label('内容已更新，请重新确认', 'Content changed; confirm again')
+              : _label('删除失败', 'Delete failed'))),
         );
       }
     }
   }
 
   Future<void> _deleteFile(BunnyFileEntry file) async {
-    final deleted = await deleteBunnyFile(context, widget.call, file);
+    final deleted = await deleteBunnyFile(context, widget.call, file, onConflict: _load);
     if (deleted && mounted) await _load();
   }
 
@@ -1328,12 +1365,13 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
   }
 
   Future<void> _renameFile(BunnyFileEntry file) async {
-    final changed = await showBunnyRenameFileDialog(context, widget.call, file);
+    final changed = await showBunnyRenameFileDialog(context, widget.call, file, onConflict: _load);
     if (changed && mounted) await _load();
   }
 
   Future<void> _moveFile(BunnyFileEntry file) async {
-    final changed = await showBunnyMoveFileDialog(context, widget.call, file, newFolderParent: _folder);
+    final changed = await showBunnyMoveFileDialog(context, widget.call, file,
+        newFolderParent: _folder, onConflict: _load);
     if (changed && mounted) await _load();
   }
 

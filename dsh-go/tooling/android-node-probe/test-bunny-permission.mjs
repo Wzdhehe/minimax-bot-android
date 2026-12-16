@@ -126,16 +126,19 @@ function fakeStore(seed) {
   const file = store.deliver({ name: 'joke.txt', content: '冷笑话', folder: '工作' });
   const nested = store.deliver({ name: 'note.md', content: 'note', folder: '工作/子' });
   const keep = store.deliver({ name: 'keep.txt', content: 'keep', folder: '其它' });
-  assert.equal(store.handle({ op: 'deleteFile', id: file.id }).file.id, file.id);
+  const fileVersion = store.get(file.id).version;
+  assert.ok(typeof fileVersion === 'string' && fileVersion.length === 64);
+  assert.equal(store.handle({ op: 'deleteFile', id: file.id, version: fileVersion }).file.id, file.id);
   assert.equal(store.get(file.id), null);
-  assert.throws(() => store.handle({ op: 'deleteFile', id: file.id }), /file_missing/);
-  store.handle({ op: 'deleteFolder', path: '工作' });
+  assert.throws(() => store.handle({ op: 'deleteFile', id: file.id, version: fileVersion }), /file_missing/);
+  const workVersion = store.list().folders.find(folder => folder.path === '工作').version;
+  store.handle({ op: 'deleteFolder', path: '工作', version: workVersion });
   assert.equal(store.get(nested.id), null);
   const listed = store.list();
   assert.ok(!listed.folders.some(folder => folder.path === '工作' || folder.path.startsWith('工作/')));
   assert.ok(listed.files.some(row => row.id === keep.id));
-  assert.throws(() => store.handle({ op: 'deleteFolder', path: '工作' }), /folder_missing/);
-  assert.throws(() => store.handle({ op: 'deleteFolder', path: '' }), /invalid_folder/);
+  assert.throws(() => store.handle({ op: 'deleteFolder', path: '工作', version: workVersion }), /folder_missing/);
+  assert.throws(() => store.handle({ op: 'deleteFolder', path: '', version: workVersion }), /invalid_folder/);
 }
 
 // Permission mode classification and answer parsing.

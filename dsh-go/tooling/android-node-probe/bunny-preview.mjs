@@ -518,7 +518,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         bytes.push(chunk);
       }
       reply(200, await mutate(req.url.slice(6), JSON.parse(Buffer.concat(bytes).toString('utf8'))));
-    } catch { reply(409, { error: 'preview_unavailable' }); }
+    } catch (error) {
+      const code = error && typeof error === 'object' ? error.message : '';
+      reply(409, { error: code === 'version_conflict' ? 'version_conflict' : 'preview_unavailable' });
+    }
   });
   await transport.listenServer(server);
   const pump = startBotFdIngress({ transport, next: connections.next, signal });

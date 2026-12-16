@@ -207,16 +207,23 @@ with tempfile.TemporaryDirectory() as work:
                 files = request('bunny/files', dict(op='list'))
                 assert any(f['path'] == '归档' for f in files['folders'])
                 assert any(f['path'] == '归档/笑话' for f in files['folders'])
-                changed = request('bunny/files', dict(op='renameFile', id=file_id, name='joke3.txt'))['file']
+                file_version = request('bunny/files', dict(op='read', id=file_id))['version']
+                assert isinstance(file_version, str) and len(file_version) == 64
+                changed = request('bunny/files', dict(op='renameFile', id=file_id, name='joke3.txt', version=file_version))['file']
                 assert changed['name'] == 'joke3.txt'
-                moved = request('bunny/files', dict(op='moveFile', id=file_id, folder=''))['file']
+                moved = request('bunny/files', dict(op='moveFile', id=file_id, folder='', version=changed['version']))['file']
                 assert moved['folder'] == ''
                 assert request('bunny/files', dict(op='mkdir', parent='', name='资料'))['folder']['path'] == '资料'
                 assert request('bunny/files', dict(op='mkdir', parent='资料', name='子'))['folder']['path'] == '资料/子'
-                request('bunny/files', dict(op='moveFile', id=file_id, folder='资料/子'))
-                assert request('bunny/files', dict(op='renameFolder', path='资料/子', name='笑话'))['folder']['path'] == '资料/笑话'
+                into_sub = request('bunny/files', dict(op='moveFile', id=file_id, folder='资料/子', version=moved['version']))['file']
+                assert into_sub['folder'] == '资料/子'
+                folder_version = next(f['version'] for f in request('bunny/files', dict(op='list'))['folders'] if f['path'] == '资料/子')
+                renamed_folder = request('bunny/files', dict(op='renameFolder', path='资料/子', name='笑话', version=folder_version))['folder']
+                assert renamed_folder['path'] == '资料/笑话'
+                assert isinstance(renamed_folder['version'], str) and len(renamed_folder['version']) == 64
                 assert request('bunny/files', dict(op='mkdir', parent='', name='其它'))['folder']['path'] == '其它'
-                assert request('bunny/files', dict(op='moveFolder', path='资料/笑话', parent='其它'))['folder']['path'] == '其它/笑话'
+                moved_folder = request('bunny/files', dict(op='moveFolder', path='资料/笑话', parent='其它', version=renamed_folder['version']))['folder']
+                assert moved_folder['path'] == '其它/笑话'
                 final = request('bunny/files', dict(op='read', id=file_id))
                 assert final['folder'] == '其它/笑话' and final['name'] == 'joke3.txt' and final['text'] == '冷笑话内容'
                 assert request('bunny/files', dict(op='mkdir', parent='其它/笑话', name='joke3.txt'), expect=409) == dict(error='preview_unavailable')

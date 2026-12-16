@@ -100,6 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.files['f1']!['name'], 'new.txt');
     expect(find.text('new.txt'), findsOneWidget);
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'renameFile')['version'], 'file-version-f1');
 
     await tester.tap(find.byKey(const Key('bunny.file.menu.f1')));
     await tester.pumpAndSettle();
@@ -109,6 +110,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.files['f1']!['folder'], '工作');
     expect(find.text('new.txt'), findsNothing);
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'moveFile')['version'], 'file-version-f1');
 
     await tester.tap(find.byKey(const Key('bunny.folder.menu.工作')));
     await tester.pumpAndSettle();
@@ -119,6 +121,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.folders, contains('项目'));
     expect(find.byKey(const Key('bunny.folder.项目')), findsOneWidget);
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'renameFolder')['version'], 'fv-工作');
   });
 
   testWidgets('deliverables page deletes a file and a folder after confirmation', (tester) async {
@@ -141,6 +144,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.files.containsKey('f1'), isFalse);
     expect(find.text('joke.txt'), findsNothing);
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'deleteFile')['version'], 'file-version-f1');
 
     await tester.tap(find.byKey(const Key('bunny.folder.menu.工作')));
     await tester.pumpAndSettle();
@@ -150,6 +154,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.files.containsKey('f3'), isFalse);
     expect(client.folders.contains('工作'), isFalse);
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'deleteFolder')['version'], 'fv-工作');
   });
 
   testWidgets('file viewer reads content, shows address, and renames/moves from its menu', (tester) async {
@@ -227,5 +232,34 @@ void main() {
     await tester.tap(find.byKey(const Key('bunny.filecard.menu.delete.f1')));
     await tester.pumpAndSettle();
     expect(opened, ['open', 'move', 'delete']);
+  });
+
+  testWidgets('library conflict refreshes content and asks to confirm again', (tester) async {
+    final client = seeded();
+    var listCalls = 0;
+    var conflict = false;
+    Future<Map<String, dynamic>> call(String action, [Map<String, dynamic>? body]) async {
+      if (action == 'files' && body?['op'] == 'list') listCalls++;
+      if (conflict && action == 'files' && body?['op'] == 'renameFile') {
+        client.files['f1']!['name'] = 'latest.txt';
+        throw const BunnyConflictException();
+      }
+      return client.call(action, body);
+    }
+    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: call)));
+    await tester.pumpAndSettle();
+    final before = listCalls;
+    conflict = true;
+    await tester.tap(find.byKey(const Key('bunny.file.menu.f1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重命名').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.files.renameField')), 'stale-name.txt');
+    await tester.tap(find.byKey(const Key('bunny.files.renameConfirm')));
+    await tester.pumpAndSettle();
+    expect(listCalls, greaterThan(before));
+    expect(find.text('latest.txt'), findsOneWidget);
+    expect(find.text('文件已更新，请重新确认'), findsOneWidget);
+    expect(client.files['f1']!['name'], 'latest.txt');
   });
 }

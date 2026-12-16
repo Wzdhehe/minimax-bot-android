@@ -2,7 +2,7 @@
 // Preview-only deliverables library. Text files live in the preview main
 // database so the library survives a reopen and stays searchable; no shell or
 // arbitrary host path is ever touched.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const MAX_NAME = 200;
 const MAX_FOLDER_DEPTH = 8;
@@ -76,6 +76,14 @@ function likeEscape(text) {
   return text.replace(/[\\%_]/g, ch => '\\' + ch);
 }
 
+function fileVersion(row) {
+  return createHash('sha256').update(JSON.stringify({
+    id: row.id, name: row.name, folder: row.folder, mime: row.mime,
+    size: row.size, source: row.source, updatedAt: row.updated_at,
+    content: createHash('sha256').update(String(row.content ?? '')).digest('hex'),
+  })).digest('hex');
+}
+
 export function createDeliverableStore({ db }) {
   db.exec(`CREATE TABLE IF NOT EXISTS preview_folders (
     path TEXT PRIMARY KEY, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
@@ -106,12 +114,26 @@ export function createDeliverableStore({ db }) {
       path: row.folder ? row.folder + '/' + row.name : row.name,
       mime: row.mime, size: row.size,
       type: fileType(row.name, row.mime), createdAt: row.created_at, updatedAt: row.updated_at,
-      source: row.source,
+      source: row.source, version: fileVersion(row),
     };
   }
 
-  function folderRow(path, createdAt, updatedAt) {
-    return { path, name: baseName(path), parent: parentPath(path), createdAt, updatedAt };
+  function folderVersion(path, folderRows = selectFolders.all(), fileRows = selectAllFiles.all()) {
+    const clean = cleanFolder(path);
+    const prefix = clean ? clean + '/' : '';
+    const folders = folderRows
+      .filter(row => !clean || row.path === clean || row.path.startsWith(prefix))
+      .map(row => ({ path: row.path, updatedAt: row.updated_at }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    const files = fileRows
+      .filter(row => !clean || row.folder === clean || row.folder.startsWith(prefix))
+      .map(row => ({ id: row.id, name: row.name, folder: row.folder, version: fileVersion(row) }))
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return createHash('sha256').update(JSON.stringify({ path: clean, folders, files })).digest('hex');
+  }
+
+  function folderRow(path, createdAt, updatedAt, version) {
+    return { path, name: baseName(path), parent: parentPath(path), createdAt, updatedAt, version };
   }
 
   function ensureFolder(path) {
@@ -136,8 +158,11 @@ export function createDeliverableStore({ db }) {
   }
 
   function list({ folder, query, type, sort } = {}) {
-    const folders = selectFolders.all().map(row => folderRow(row.path, row.created_at, row.updated_at));
-    let rows = selectAllFiles.all();
+    const folderRows = selectFolders.all();
+    const allRows = selectAllFiles.all();
+    const folders = folderRows.map(row => folderRow(row.path, row.created_at, row.updated_at,
+      folderVersion(row.path, folderRows, allRows)));
+    let rows = allRows;
     if (typeof folder === 'string') {
       const clean = cleanFolder(folder);
       rows = rows.filter(row => row.folder === clean);
@@ -161,23 +186,39 @@ export function createDeliverableStore({ db }) {
     return { folders, files: rows.map(rowMeta) };
   }
 
-  function deliver({ name, content, folder, source = 'agent' } = {}) {
+  function targetState({ name, folder } = {}) {
+    const clean = cleanName(name);
+    const dir = cleanFolder(folder ?? '');
+    const row = selectAllFiles.all().find(item => item.folder === dir && item.name === clean) ?? null;
+    return {
+      name: clean, folder: dir, target: joinFolder(dir, clean),
+      exists: Boolean(row), id: row?.id ?? null,
+      version: row ? fileVersion(row) : 'absent',
+    };
+  }
+
+  function deliver({ name, content, folder, source = 'agent', baseVersion } = {}) {
     const clean = cleanName(name);
     const dir = cleanFolder(folder ?? '');
     if (typeof content !== 'string' || content.length > MAX_CONTENT || !content.length) throw Error('invalid_content');
-    ensureFolder(dir);
+    if (baseVersion !== undefined && typeof baseVersion !== 'string') throw Error('version_conflict');
     const mime = fileMime(clean);
     const size = Buffer.byteLength(content, 'utf8');
-    const now = Date.now();
-    const existing = selectAllFiles.all().find(row => row.folder === dir && row.name === clean);
-    if (existing) {
-      updateFileContent.run(mime, size, now, source, content, existing.id);
-      return { ...rowMeta(selectFile.get(existing.id)), created: false };
-    }
-    if (selectFolders.all().some(row => row.path === joinFolder(dir, clean))) throw Error('name_conflict');
-    const id = 'file_' + randomUUID();
-    insertFile.run(id, clean, dir, mime, size, now, now, source, content);
-    return { ...rowMeta(selectFile.get(id)), created: true };
+    return db.transaction(() => {
+      const existing = selectAllFiles.all().find(row => row.folder === dir && row.name === clean);
+      const current = existing ? fileVersion(existing) : 'absent';
+      if (baseVersion !== undefined && baseVersion !== current) throw Error('version_conflict');
+      const now = Date.now();
+      if (existing) {
+        updateFileContent.run(mime, size, now, source, content, existing.id);
+        return { ...rowMeta(selectFile.get(existing.id)), created: false };
+      }
+      if (selectFolders.all().some(row => row.path === joinFolder(dir, clean))) throw Error('name_conflict');
+      ensureFolder(dir);
+      const id = 'file_' + randomUUID();
+      insertFile.run(id, clean, dir, mime, size, now, now, source, content);
+      return { ...rowMeta(selectFile.get(id)), created: true };
+    })();
   }
 
   function read(id) {
@@ -190,57 +231,77 @@ export function createDeliverableStore({ db }) {
     const dir = cleanFolder(parent ?? '');
     const clean = cleanName(name);
     const path = joinFolder(dir, clean);
-    if (selectFolders.all().some(row => row.path === path) ||
-        selectAllFiles.all().some(row => joinFolder(row.folder, row.name) === path)) {
-      throw Error('name_conflict');
-    }
-    ensureFolder(path);
-    const row = selectFolders.all().find(item => item.path === path);
-    return { folder: folderRow(row.path, row.created_at, row.updated_at) };
+    return db.transaction(() => {
+      if (selectFolders.all().some(row => row.path === path) ||
+          selectAllFiles.all().some(row => joinFolder(row.folder, row.name) === path)) {
+        throw Error('name_conflict');
+      }
+      ensureFolder(path);
+      const folderRows = selectFolders.all();
+      const row = folderRows.find(item => item.path === path);
+      return { folder: folderRow(row.path, row.created_at, row.updated_at,
+        folderVersion(path, folderRows, selectAllFiles.all())) };
+    })();
   }
 
-  function renameFile({ id, name } = {}) {
-    const row = selectFile.get(id);
-    if (!row) throw Error('file_missing');
-    const clean = cleanName(name);
-    if (clean === row.name) return rowMeta(row);
-    if (selectAllFiles.all().some(item => item.folder === row.folder && item.name === clean)) throw Error('name_conflict');
-    if (selectFolders.all().some(item => item.path === joinFolder(row.folder, clean))) throw Error('name_conflict');
-    const now = Date.now();
-    updateFileName.run(clean, now, id);
-    const updated = selectFile.get(id);
-    const mime = fileMime(updated.name);
-    if (mime !== updated.mime) db.prepare('UPDATE preview_files SET mime=? WHERE id=?').run(mime, id);
-    return rowMeta(selectFile.get(id));
+  function requireFileVersion(row, version) {
+    if (typeof version !== 'string' || !version || version !== fileVersion(row)) throw Error('version_conflict');
   }
 
-  function moveFile({ id, folder } = {}) {
-    const row = selectFile.get(id);
-    if (!row) throw Error('file_missing');
-    const dir = cleanFolder(folder ?? '');
-    if (dir === row.folder) return rowMeta(row);
-    ensureFolder(dir);
-    if (selectAllFiles.all().some(item => item.id !== id && item.folder === dir && item.name === row.name)) throw Error('name_conflict');
-    if (selectFolders.all().some(item => item.path === joinFolder(dir, row.name))) throw Error('name_conflict');
-    updateFileFolder.run(dir, Date.now(), id);
-    return rowMeta(selectFile.get(id));
+  function renameFile({ id, name, version } = {}) {
+    return db.transaction(() => {
+      const row = selectFile.get(id);
+      if (!row) throw Error('file_missing');
+      requireFileVersion(row, version);
+      const clean = cleanName(name);
+      if (clean === row.name) return rowMeta(row);
+      if (selectAllFiles.all().some(item => item.folder === row.folder && item.name === clean)) throw Error('name_conflict');
+      if (selectFolders.all().some(item => item.path === joinFolder(row.folder, clean))) throw Error('name_conflict');
+      const now = Date.now();
+      updateFileName.run(clean, now, id);
+      const updated = selectFile.get(id);
+      const mime = fileMime(updated.name);
+      if (mime !== updated.mime) db.prepare('UPDATE preview_files SET mime=? WHERE id=?').run(mime, id);
+      return rowMeta(selectFile.get(id));
+    })();
   }
 
-  function renameFolder({ path, name } = {}) {
+  function moveFile({ id, folder, version } = {}) {
+    return db.transaction(() => {
+      const row = selectFile.get(id);
+      if (!row) throw Error('file_missing');
+      requireFileVersion(row, version);
+      const dir = cleanFolder(folder ?? '');
+      if (dir === row.folder) return rowMeta(row);
+      if (selectAllFiles.all().some(item => item.id !== id && item.folder === dir && item.name === row.name)) throw Error('name_conflict');
+      if (selectFolders.all().some(item => item.path === joinFolder(dir, row.name))) throw Error('name_conflict');
+      ensureFolder(dir);
+      updateFileFolder.run(dir, Date.now(), id);
+      return rowMeta(selectFile.get(id));
+    })();
+  }
+
+  function requireFolderVersion(version, expected) {
+    if (typeof version !== 'string' || !version || version !== expected) throw Error('version_conflict');
+  }
+
+  function renameFolder({ path, name, version } = {}) {
     const oldPath = cleanFolder(path);
     if (!oldPath) throw Error('invalid_folder');
     const clean = cleanName(name);
     const parent = parentPath(oldPath);
     const nextPath = joinFolder(parent, clean);
-    if (nextPath === oldPath) return { path: oldPath };
-    const folders = selectFolders.all();
-    if (!folders.some(row => row.path === oldPath)) throw Error('folder_missing');
-    if (folders.some(row => row.path === nextPath) ||
-        selectAllFiles.all().some(row => joinFolder(row.folder, row.name) === nextPath)) {
-      throw Error('name_conflict');
-    }
-    const now = Date.now();
-    db.transaction(() => {
+    return db.transaction(() => {
+      const folders = selectFolders.all();
+      const files = selectAllFiles.all();
+      if (!folders.some(row => row.path === oldPath)) throw Error('folder_missing');
+      requireFolderVersion(version, folderVersion(oldPath, folders, files));
+      if (nextPath === oldPath) return { path: oldPath, version };
+      if (folders.some(row => row.path === nextPath) ||
+          files.some(row => joinFolder(row.folder, row.name) === nextPath)) {
+        throw Error('name_conflict');
+      }
+      const now = Date.now();
       for (const row of folders) {
         if (row.path === oldPath) {
           renameFolderRows.run(nextPath, now, oldPath);
@@ -248,32 +309,34 @@ export function createDeliverableStore({ db }) {
           moveFolderSubfolders.run(nextPath + row.path.slice(oldPath.length), now, row.path);
         }
       }
-      for (const row of selectAllFiles.all()) {
+      for (const row of files) {
         if (row.folder === oldPath || row.folder.startsWith(oldPath + '/')) {
           const moved = nextPath + row.folder.slice(oldPath.length);
           updateFileFolder.run(moved, now, row.id);
         }
       }
+      return { path: nextPath, version: folderVersion(nextPath) };
     })();
-    return { path: nextPath };
   }
 
-  function moveFolder({ path, parent } = {}) {
+  function moveFolder({ path, parent, version } = {}) {
     const oldPath = cleanFolder(path);
     if (!oldPath) throw Error('invalid_folder');
     const targetParent = cleanFolder(parent ?? '');
     if (targetParent === oldPath || targetParent.startsWith(oldPath + '/')) throw Error('invalid_folder');
     const nextPath = joinFolder(targetParent, baseName(oldPath));
-    if (nextPath === oldPath) return { path: oldPath };
-    const folders = selectFolders.all();
-    if (!folders.some(row => row.path === oldPath)) throw Error('folder_missing');
-    if (folders.some(row => row.path === nextPath) ||
-        selectAllFiles.all().some(row => joinFolder(row.folder, row.name) === nextPath)) {
-      throw Error('name_conflict');
-    }
-    ensureFolder(targetParent);
-    const now = Date.now();
-    db.transaction(() => {
+    return db.transaction(() => {
+      const folders = selectFolders.all();
+      const files = selectAllFiles.all();
+      if (!folders.some(row => row.path === oldPath)) throw Error('folder_missing');
+      requireFolderVersion(version, folderVersion(oldPath, folders, files));
+      if (nextPath === oldPath) return { path: oldPath, version };
+      if (folders.some(row => row.path === nextPath) ||
+          files.some(row => joinFolder(row.folder, row.name) === nextPath)) {
+        throw Error('name_conflict');
+      }
+      ensureFolder(targetParent);
+      const now = Date.now();
       for (const row of folders) {
         if (row.path === oldPath) {
           renameFolderRows.run(nextPath, now, oldPath);
@@ -281,37 +344,43 @@ export function createDeliverableStore({ db }) {
           moveFolderSubfolders.run(nextPath + row.path.slice(oldPath.length), now, row.path);
         }
       }
-      for (const row of selectAllFiles.all()) {
+      for (const row of files) {
         if (row.folder === oldPath || row.folder.startsWith(oldPath + '/')) {
-          updateFileFolder.run(nextPath + row.folder.slice(oldPath.length), now, row.id);
+          const moved = nextPath + row.folder.slice(oldPath.length);
+          updateFileFolder.run(moved, now, row.id);
         }
       }
+      return { path: nextPath, version: folderVersion(nextPath) };
     })();
-    return { path: nextPath };
   }
 
-  function deleteFile({ id } = {}) {
-    if (typeof id !== 'string' || !id) throw Error('file_missing');
-    const row = selectFile.get(id);
-    if (!row) throw Error('file_missing');
-    deleteFileRow.run(id);
-    return rowMeta(row);
+  function deleteFile({ id, version } = {}) {
+    return db.transaction(() => {
+      if (typeof id !== 'string' || !id) throw Error('file_missing');
+      const row = selectFile.get(id);
+      if (!row) throw Error('file_missing');
+      requireFileVersion(row, version);
+      deleteFileRow.run(id);
+      return rowMeta(row);
+    })();
   }
 
-  function deleteFolder({ path } = {}) {
+  function deleteFolder({ path, version } = {}) {
     const oldPath = cleanFolder(path);
     if (!oldPath) throw Error('invalid_folder');
-    const folders = selectFolders.all();
-    if (!folders.some(row => row.path === oldPath)) throw Error('folder_missing');
-    db.transaction(() => {
-      for (const row of selectAllFiles.all()) {
+    return db.transaction(() => {
+      const folders = selectFolders.all();
+      const files = selectAllFiles.all();
+      if (!folders.some(row => row.path === oldPath)) throw Error('folder_missing');
+      requireFolderVersion(version, folderVersion(oldPath, folders, files));
+      for (const row of files) {
         if (row.folder === oldPath || row.folder.startsWith(oldPath + '/')) deleteFileRow.run(row.id);
       }
       for (const row of folders) {
         if (row.path === oldPath || row.path.startsWith(oldPath + '/')) deleteFolderRow.run(row.path);
       }
+      return { path: oldPath };
     })();
-    return { path: oldPath };
   }
 
   function exportAll() {
@@ -338,5 +407,5 @@ export function createDeliverableStore({ db }) {
     }
   }
 
-  return { get, filesMeta, list, exportAll, deliver, read, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle };
+  return { get, filesMeta, list, exportAll, deliver, read, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
 }

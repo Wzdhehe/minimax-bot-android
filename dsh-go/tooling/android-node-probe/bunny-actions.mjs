@@ -40,12 +40,12 @@ export const TOOL_REGISTRY = [
   },
   {
     name: 'deliver_file',
-    description: 'Save a text file deliverable in the user deliverables library and attach it to this turn. Use it for any file the user asked you to produce (for example .txt, .md, .csv, source code). Supply the complete final content. Re-using the same name in the same folder replaces that file.',
+    description: 'Save a text file deliverable in the user deliverables library and attach it to this turn. Use it for any file the user asked you to produce (for example .txt, .md, .csv, source code). Supply the complete final content. Re-using the same name in the same folder overwrites that file after user approval; if the target changed meanwhile, request a new overwrite confirmation.',
     parameters: object({ name: string, content: string, folder: { type: 'string' } }, ['name', 'content']),
     category: 'deliverables', roles: ['assistant', 'worker'], risk: 'write',
     requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
-    resultFormat: 'json: {ok, id, name, folder, size}',
-    errors: ['invalid_field', 'deliverables_unavailable', 'invalid_request'],
+    resultFormat: 'json: {ok, id, name, folder, size, created}',
+    errors: ['invalid_field', 'deliverables_unavailable', 'invalid_request', 'name_conflict', 'version_conflict'],
   },
   {
     name: 'list_deliverables',
@@ -287,10 +287,11 @@ function isTrashPath(value) {
 // Permission modes mirror the preview settings labels: "default" asks before
 // any sensitive deliverable mutation, "auto" only asks for deletion-like moves
 // into Trash, and "bypassPermissions" never asks.
-export function permissionRequired(mode, name, params) {
-  if (!SENSITIVE_ACTIONS.has(name)) return null;
+export function permissionRequired(mode, name, params, context = {}) {
+  const overwrite = name === 'deliver_file' && context?.overwrite === true;
+  if (!SENSITIVE_ACTIONS.has(name) && !overwrite) return null;
   if (mode === 'bypassPermissions') return null;
-  const highRisk = DESTRUCTIVE_ACTIONS.has(name) || (name === 'move_deliverable'
+  const highRisk = overwrite || DESTRUCTIVE_ACTIONS.has(name) || (name === 'move_deliverable'
     ? isTrashPath(params?.folder)
     : name === 'move_folder'
       ? isTrashPath(params?.parent) || isTrashPath(params?.folder)
@@ -321,9 +322,16 @@ export function permissionTargetVersion(name, params, files) {
   const store = files?.store;
   if (!store) return null;
   try {
+    if (name === 'deliver_file') {
+      const state = typeof store.targetState === 'function'
+        ? store.targetState({ name: params?.name, folder: params?.folder ?? '' })
+        : null;
+      return typeof state?.version === 'string' ? state.version : null;
+    }
     if (['rename_deliverable', 'move_deliverable', 'delete_deliverable'].includes(name)) {
       const row = typeof store.get === 'function' ? store.get(params?.id) : null;
       if (!row) return 'missing';
+      if (typeof row.version === 'string' && row.version) return row.version;
       return createHash('sha256').update(JSON.stringify({
         id: row.id, name: row.name, folder: row.folder,
         size: row.size ?? null, updatedAt: row.updatedAt ?? null,
@@ -331,6 +339,7 @@ export function permissionTargetVersion(name, params, files) {
     }
     if (['rename_folder', 'move_folder', 'delete_folder'].includes(name)) {
       const path = typeof params?.folder === 'string' ? params.folder : '';
+      if (typeof store.folderVersion === 'function') return store.folderVersion(path);
       const all = typeof store.list === 'function' ? store.list() : null;
       if (!all) return null;
       const prefix = path ? path + '/' : '';
@@ -364,8 +373,19 @@ function permissionText(value, fallback) {
   return (text || fallback).slice(0, 80);
 }
 
-function permissionQuestion(name, params, files) {
+function permissionQuestion(name, params, files, target = null) {
   const folder = value => permissionText(value, '') || '根目录';
+  if (name === 'deliver_file') {
+    const nameText = permissionText(target?.name ?? params?.name, '文件');
+    const folderPath = typeof target?.folder === 'string'
+      ? target.folder
+      : (typeof params?.folder === 'string' ? params.folder : '');
+    const where = folderPath ? `「${permissionText(folderPath, '')}」` : '根目录';
+    if (target?.exists) {
+      return `Bunny 请求覆盖同名文件「${nameText}」（位置：${where}）。覆盖后原有内容将被替换，是否允许？`;
+    }
+    return `Bunny 请求在${where}创建文件「${nameText}」。是否允许？`;
+  }
   let fileName = '';
   if ((name === 'move_deliverable' || name === 'rename_deliverable' || name === 'delete_deliverable') && typeof params?.id === 'string' && files?.store?.get) {
     try {
@@ -382,13 +402,16 @@ function permissionQuestion(name, params, files) {
   return 'Bunny 请求执行敏感操作。是否允许？';
 }
 
-function permissionCard(name, params, files, highRisk, source) {
+function permissionCard(name, params, files, highRisk, source, target = null) {
   const createdAt = Date.now();
   const cleanParams = params && typeof params === 'object' && !Array.isArray(params) ? params : {};
   const expiresAt = createdAt + PERMISSION_TTL_MS;
+  const targetVersion = name === 'deliver_file' && typeof target?.version === 'string'
+    ? target.version
+    : permissionTargetVersion(name, cleanParams, files);
   return {
     steps: [{
-      question: permissionQuestion(name, cleanParams, files),
+      question: permissionQuestion(name, cleanParams, files, target),
       multiple: false,
       options: [
         { label: 'allow', description: '' },
@@ -405,7 +428,7 @@ function permissionCard(name, params, files, highRisk, source) {
       params: cleanParams,
       risk: highRisk ? 'high' : 'normal',
       digest: permissionDigest(name, cleanParams),
-      targetVersion: permissionTargetVersion(name, cleanParams, files),
+      targetVersion,
       createdAt,
       expiresAt,
       source: source && typeof source === 'object' ? { ...source } : null,
@@ -567,7 +590,7 @@ function executeAttachment(name, params, attachments) {
   }
 }
 
-function executeDeliverable(name, params, files, createdIds) {
+function executeDeliverable(name, params, files, createdIds, options = {}) {
   if (name === 'list_attachments' || name === 'read_attachment') return executeAttachment(name, params, files?.attachments);
   if (name === 'list_deliverables') {
     if (!files?.store) return JSON.stringify({ ok: false, error: 'deliverables_unavailable' });
@@ -579,33 +602,38 @@ function executeDeliverable(name, params, files, createdIds) {
   }
   if (!files?.store) return JSON.stringify({ ok: false, error: 'deliverables_unavailable' });
   try {
+    const version = typeof options.targetVersion === 'string' ? options.targetVersion : undefined;
     if (name === 'deliver_file') {
-      const row = files.store.deliver({ name: params.name, content: params.content, folder: params.folder ?? '', source: 'agent' });
+      const args = { name: params.name, content: params.content, folder: params.folder ?? '', source: 'agent' };
+      if (typeof files.store.targetState === 'function') {
+        args.baseVersion = typeof options.targetVersion === 'string' ? options.targetVersion : null;
+      }
+      const row = files.store.deliver(args);
       createdIds.push(row.id);
-      return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder, size: row.size });
+      return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder, size: row.size, created: row.created === true });
     }
     if (name === 'rename_deliverable') {
-      const row = files.store.renameFile({ id: params.id, name: params.newName });
+      const row = files.store.renameFile({ id: params.id, name: params.newName, ...(version ? { version } : {}) });
       return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder });
     }
     if (name === 'move_deliverable') {
-      const row = files.store.moveFile({ id: params.id, folder: params.folder ?? '' });
+      const row = files.store.moveFile({ id: params.id, folder: params.folder ?? '', ...(version ? { version } : {}) });
       return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder });
     }
     if (name === 'delete_deliverable') {
-      const row = files.store.deleteFile({ id: params.id });
+      const row = files.store.deleteFile({ id: params.id, ...(version ? { version } : {}) });
       return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder });
     }
     if (name === 'delete_folder') {
-      const row = files.store.deleteFolder({ path: params.folder });
+      const row = files.store.deleteFolder({ path: params.folder, ...(version ? { version } : {}) });
       return JSON.stringify({ ok: true, path: row.path });
     }
     if (name === 'rename_folder') {
-      const row = files.store.renameFolder({ path: params.folder, name: params.newName });
+      const row = files.store.renameFolder({ path: params.folder, name: params.newName, ...(version ? { version } : {}) });
       return JSON.stringify({ ok: true, path: row.path });
     }
     if (name === 'move_folder') {
-      const row = files.store.moveFolder({ path: params.folder, parent: params.parent ?? '' });
+      const row = files.store.moveFolder({ path: params.folder, parent: params.parent ?? '', ...(version ? { version } : {}) });
       return JSON.stringify({ ok: true, path: row.path });
     }
   } catch (error) { return JSON.stringify({ ok: false, error: String(error?.message || 'invalid_request') }); }
@@ -621,6 +649,29 @@ export function isGreetingOnly(text) {
   return typeof text === 'string' && GREETING_ONLY.test(text.trim());
 }
 
+function currentTargetVersion(store, name, params) {
+  if (!store) return undefined;
+  try {
+    if (['rename_deliverable', 'move_deliverable', 'delete_deliverable'].includes(name)) {
+      const row = typeof store.get === 'function' ? store.get(params?.id) : null;
+      return typeof row?.version === 'string' && row.version ? row.version : undefined;
+    }
+    if (['rename_folder', 'move_folder', 'delete_folder'].includes(name) && typeof store.folderVersion === 'function') {
+      return store.folderVersion(typeof params?.folder === 'string' ? params.folder : '');
+    }
+  } catch {}
+  return undefined;
+}
+
+function deliverTargetState(store, params) {
+  if (!store || typeof store.targetState !== 'function') return null;
+  try {
+    return store.targetState({ name: params?.name, folder: params?.folder ?? '' });
+  } catch {
+    return null;
+  }
+}
+
 export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome }, markRead) {
   const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
@@ -633,7 +684,8 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     let outcome;
     if (run.permission.allow) {
       try {
-        result = executeDeliverable(run.permission.action, run.permission.params, files, createdFiles);
+        result = executeDeliverable(run.permission.action, run.permission.params, files, createdFiles,
+          { targetVersion: run.permission.targetVersion });
         let failed = true;
         try { failed = JSON.parse(result)?.ok === false; } catch { failed = true; }
         outcome = failed ? 'failed' : 'executed';
@@ -643,7 +695,9 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         onPermissionOutcome?.(run.permission.requestId, outcome, result);
         throw error;
       }
-      input.at(-1).content = 'The user granted permission. The action was already executed and returned: ' +
+      input.at(-1).content = (outcome === 'executed'
+        ? 'The user granted permission. The action was already executed and returned: '
+        : 'The user granted permission, but the action failed and nothing was changed: ') +
         result + '\nUser reply: ' + input.at(-1).content;
     } else {
       result = JSON.stringify({ ok: false, error: 'permission_denied' });
@@ -652,7 +706,9 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         input.at(-1).content;
     }
     if (outcome !== 'denied') onPermissionOutcome?.(run.permission.requestId, outcome, result);
-    run.permissionOutcome = { signature, result };
+    let conflict = false;
+    try { conflict = outcome === 'failed' && JSON.parse(result)?.error === 'version_conflict'; } catch {}
+    if (!conflict) run.permissionOutcome = { signature, result };
   }
   let callSeq = 0;
   const nextCallId = () => 'call_' + (++callSeq);
@@ -768,7 +824,9 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         await work(run.worker, [{ role: 'user', content: prompt }], workerTools, null, 'worker', depth + 1);
         return;
       }
-      const gate = permissionRequired(run.permissionMode ?? 'default', action.name, action.params);
+      const deliverTarget = action.name === 'deliver_file' ? deliverTargetState(files?.store, action.params) : null;
+      const gate = permissionRequired(run.permissionMode ?? 'default', action.name, action.params,
+        { overwrite: deliverTarget?.exists === true });
       if (gate) {
         const signature = permissionSignature(action.name, action.params);
         if (run.permissionOutcome?.signature === signature) {
@@ -778,11 +836,15 @@ export async function coordinate(run, { client, input, signal, check, files, onP
           continue;
         }
         run.permissionOutcome = undefined;
-        run.ask = permissionCard(action.name, action.params, files, gate.highRisk, run.source);
+        run.ask = permissionCard(action.name, action.params, files, gate.highRisk, run.source, deliverTarget);
         if (!stepSegments.length) segments.push(run.ask.steps[0].question);
         return;
       }
-      const result = executeDeliverable(action.name, action.params, files, createdFiles);
+      const executionVersion = action.name === 'deliver_file'
+        ? deliverTarget?.version
+        : currentTargetVersion(files?.store, action.name, action.params);
+      const result = executeDeliverable(action.name, action.params, files, createdFiles,
+        { targetVersion: executionVersion });
       messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
       messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
     }
