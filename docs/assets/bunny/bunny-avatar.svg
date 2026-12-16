@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72">
+<defs><linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#87DEFF"/><stop offset=".5" stop-color="#299CFF"/><stop offset="1" stop-color="#4353DE"/></linearGradient></defs><circle cx="54" cy="54" r="36" fill="url(#sky)"/><g transform="translate(54 60) rotate(-5) scale(.49)" fill="none" fill-rule="evenodd">
+  <path d="M-34,-16 C-61,-77 -20,-91 -12,-27 Q0,-29 12,-27 C24,-93 63,-68 33,-16 C70,20 43,48 0,48 C-47,48 -69,19 -34,-16 Z" fill="#235AC6" fill-opacity=".42"/>
+  <path d="M-34,-21 C-61,-82 -20,-96 -12,-32 Q0,-34 12,-32 C24,-98 63,-73 33,-21 C70,15 43,43 0,43 C-47,43 -69,14 -34,-21 Z" fill="#FCFEFF" stroke="#D9F2FF" stroke-width="2"/>
+  <path d="M-48,8 Q-37,32 0,32 Q38,32 47,8 Q43,43 0,43 Q-42,43 -48,8Z" fill="#E1F2FF"/>
+  <path d="M19,-31 C29,-76 46,-64 28,-26 Z M-19,-31 C-29,-76 -46,-64 -28,-26 Z" fill="#FFABBF"/>
+  <path d="M-26,2 a6,8 0,1 0,12 0 a6,8 0,1 0,-12 0 M14,2 a6,8 0,1 0,12 0 a6,8 0,1 0,-12 0 M-3,7 a3,3 0,1 0,6 0 a3,3 0,1 0,-6 0" fill="#17293F"/>
+  <path d="M-24,-1 a2,2 0,1 0,4 0 a2,2 0,1 0,-4 0 M16,-1 a2,2 0,1 0,4 0 a2,2 0,1 0,-4 0" fill="#FFFFFF"/>
+  <path d="M-38,13 a7,4 0,1 0,14 0 a7,4 0,1 0,-14 0 M24,13 a7,4 0,1 0,14 0 a7,4 0,1 0,-14 0" fill="#FFABBF"/>
+  <path d="M-8,11 Q-4,17 0,9 Q4,17 8,11" stroke="#17293F" stroke-width="3" stroke-linecap="round"/>
+</g>
+</svg>

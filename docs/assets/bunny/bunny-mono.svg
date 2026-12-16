@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 108 108">
+<g transform="translate(54 60) rotate(-5) scale(.49)" fill="none" fill-rule="evenodd">
+  <path d="M-34,-21 C-61,-82 -20,-96 -12,-32 Q0,-34 12,-32 C24,-98 63,-73 33,-21 C70,15 43,43 0,43 C-47,43 -69,14 -34,-21 Z M19,-31 C29,-76 46,-64 28,-26 Z M-19,-31 C-29,-76 -46,-64 -28,-26 Z M-26,2 a6,8 0,1 0,12 0 a6,8 0,1 0,-12 0 M14,2 a6,8 0,1 0,12 0 a6,8 0,1 0,-12 0 M-5,6 Q0,16 5,6 Z" fill="#FFFFFF"/>
+</g>
+</svg>

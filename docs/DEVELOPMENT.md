@@ -16,7 +16,7 @@ python dsh-go/tooling/android-node-probe/run-bunny-device.py --preview
 
 3. 脚本自动补装缺失的两组 npm 工具，校验 104 个上游文件和 full-ICU producer 41826964330，重建 Node JNI、SQLite、backup、Bunny JS 和产品 JNI。预览资源在 mobile-runtime-bundle/build/bunny-preview 下，旧预览移至 previous-*。Flutter 仅在 --dart-define=BUNNY_PREVIEW=true 时切换。APK 仍写入 dsh-go/app/build/app/outputs/flutter-apk/app-x64-debug.apk，会替换该路径的上次构建输出。安装前检查 applicationId、脚本与原生库字节及未压缩状态。脚本只对 emulator-5554 执行 install -r 和启动，等待本次进程的 bot_ready，不能据此断言模型已经回复。
 4. 首次进入只有一个 Bunny。点右上角模型设置 → 管理供应商，添加 anthropic-messages，Base URL 填 `https://api.minimax.cn/anthropic/v1`，模型填 `MiniMax-M3.1-Flash`。新包需要在界面单独录入有效 Key。不要传给脚本或写在报告里。保存后运行时重启，模型菜单可点一次测试连接，会产生真实请求。回首页分别选助手模型、工作模型，可以同选一个。没有全局默认选择器。
-5. 发短句，确认真实回复。再要长文，看到增量后点停止，再发一条验证续聊。左上角建空间，点交办后发消息验证工作模型。关闭交办切回助手。重开核对历史与两项选择。Space 是同一主会话中的上下文，历史列表共用，模型历史只取本空间完成的配对。自动拆任务、文件交付、官方账号策略和多模态仍未接入。
+5. 发短句确认真实回复。再要长文，等待期点停止，续聊并重开核对历史与两项选择。主聊保持全局，工作模型由助手调用。左上双横线当前打开交付物页。独立后台任务、侧栏与代码执行的验收顺序见[开发计划书](BUNNY-ROADMAP.md)。
 
 排障时只回报 HEAD、失败阶段、有限错误码和测试结果。下载失败可以用 --source 指向官方 787f87af8420e55fb7f3c51e254db696e6eb3ab2 的 LF 原始文件树，勿用旧 97818b2，勿关闭 TLS 或改摘要。可先用 --preview --bundle-only 单测 JS 打包。不带 --preview 会走旧 instrumentation 工程。若脚本停在 bunny_ready_not_observed，核对实际 Activity 与启动阶段，勿清库。若已发送但连接中断，先重连核对历史，避免重复扣费。
 

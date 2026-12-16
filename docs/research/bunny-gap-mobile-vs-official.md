@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 移动端 Bunny Preview 对比官方 Bunny 仓库的功能差异
 
+> 后续排期见[移动端开发计划书](../BUNNY-ROADMAP.md)。本文保留调研时的证据，后续权限、删除与图标变化以计划书和交接为准。
+
 调研日期：2026-12-16。只读调研，未修改代码、未运行测试/构建/设备验证。
 
 - 官方基准：`MiniMax-AI/minimax-code@787f87af8420e55fb7f3c51e254db696e6eb3ab2`（v0.8.5，2026-12-12）。证据来自官方公开仓库的 git tree、`gh api` 直读文件与本地缓存的 104 份官方输入（`dsh-go/tooling/android-node-probe/build/bunny-upstream/787f87af8420e55fb7f3c51e254db696e6eb3ab2/`）。
