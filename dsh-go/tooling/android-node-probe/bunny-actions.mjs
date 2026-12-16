@@ -5,6 +5,7 @@
 // system access; every action is validated here.
 import { createHash, randomUUID } from 'node:crypto';
 import { createZipBudget, listZipEntries, readZipEntry } from './bunny-attachments.mjs';
+import { createLocalFileReader } from './bunny-local-files.mjs';
 
 const string = { type: 'string' };
 const object = (properties, required) => ({ type: 'object', properties, required });
@@ -112,7 +113,7 @@ export const TOOL_REGISTRY = [
   },
   {
     name: 'list_attachments',
-    description: 'List the local files the user attached to this turn.',
+    description: 'List the local files the user attached to this turn with their opaque ids, names, types and sizes.',
     parameters: object({}, []),
     category: 'attachments', roles: ['assistant', 'worker'], risk: 'none',
     requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER },
@@ -121,12 +122,12 @@ export const TOOL_REGISTRY = [
   },
   {
     name: 'read_attachment',
-    description: 'Read a text attachment by id, or list a zip archive. Pass entry to read one text entry inside a zip.',
-    parameters: object({ id: string, entry: { type: 'string' } }, ['id']),
+    description: 'Read an attachment or local file reference by id. Use offset and limit to page through text; for a zip archive omit entry to list entries page by page (cursor/limit), or pass entry (an entry id or unique name) to read one entry as text.',
+    parameters: object({ id: string, entry: { type: 'string' }, cursor: { type: 'string' }, offset: { type: 'integer' }, limit: { type: 'integer' } }, ['id']),
     category: 'attachments', roles: ['assistant', 'worker'], risk: 'none',
     requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER },
-    resultFormat: 'json: {ok, id, name, path, text|zip|binary}',
-    errors: ['unexpected_action', 'attachments_unavailable', 'attachment_not_found', 'binary_entry', 'binary_attachment', 'zip_entry_too_large', 'zip_total_too_large', 'invalid_attachment', 'invalid_request'],
+    resultFormat: 'json: {ok, id, name, text|zip|binary, nextOffset?, nextCursor?, truncated?}',
+    errors: ['unexpected_action', 'attachments_unavailable', 'attachment_not_found', 'binary_entry', 'binary_attachment', 'zip_entry_too_large', 'zip_total_too_large', 'invalid_attachment', 'invalid_request', 'local_file_unavailable', 'local_file_revoked', 'not_seekable', 'size_unknown', 'source_changed', 'local_budget_exceeded', 'insufficient_space', 'zip_encrypted', 'zip_unsupported_method', 'invalid_zip', 'invalid_entry', 'entry_not_found', 'ambiguous_entry'],
   },
 ];
 
@@ -219,11 +220,20 @@ export function fileOf(file, model) {
   if (!file) return;
   const name = clean(file.name, 255);
   if (/[\/\\]/.test(name)) throw Error('invalid_file');
+  if (file.fileId !== undefined && file.local !== true) throw Error('invalid_file');
   // Local attachments stay on the device as raw assets; their metadata and any
   // text returned by list_attachments/read_attachment can enter model requests.
   if (file.local === true) {
     if (typeof file.mime !== 'string' || !file.mime.length || file.mime.length > 100) throw Error('invalid_file');
     if (file.size !== undefined && (!Number.isSafeInteger(file.size) || file.size < 0)) throw Error('invalid_file');
+    if (file.fileId !== undefined) {
+      // SAF-backed reference: only the opaque id, name, mime and optional size
+      // cross this boundary. Content is read on demand through the local reader.
+      if (typeof file.fileId !== 'string' || !/^lf_[A-Za-z0-9_-]{8,120}$/.test(file.fileId)) throw Error('invalid_file');
+      if (file.assetId !== undefined || file.path !== undefined) throw Error('invalid_file');
+      return { name, local: true, mime: file.mime, kind: 'reference',
+        ...(file.size !== undefined ? { size: file.size } : {}), localFileId: file.fileId };
+    }
     const assetId = typeof file.assetId === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(file.assetId) ? file.assetId : undefined;
     const path = typeof file.path === 'string' && file.path.length <= 512 && !/[\u0000-\u001f]/.test(file.path) ? file.path : undefined;
     return { name, local: true, mime: file.mime, size: Number.isSafeInteger(file.size) ? file.size : 0,
@@ -449,6 +459,15 @@ export function payload(model, input, tools, file, agent = 'assistant') {
     working[lastUserIndex].content += '\nFile: ' + JSON.stringify({ name: fileInfo.name, text: fileInfo.text });
     fileInfo = null;
   }
+  if (fileInfo?.localFileId && lastUserIndex >= 0) {
+    const esc = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    working[lastUserIndex].content += '\n<attachment name="' + esc(fileInfo.name) +
+      '" mime="' + esc(fileInfo.mime) + '"' +
+      (Number.isSafeInteger(fileInfo.size) ? ' size="' + fileInfo.size + '"' : '') +
+      ' fileId="' + esc(fileInfo.localFileId) + '">\n' +
+      'Local file reference. Use list_attachments and read_attachment with this id to read content on demand.\n</attachment>';
+    fileInfo = null;
+  }
   if (fileInfo?.local && lastUserIndex >= 0) {
     // Official demotion reference: the raw file is not inlined; its path is shared.
     const esc = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -555,16 +574,80 @@ function fitRequest(model, messages, tools, file, agent) {
   return request;
 }
 
-function executeAttachment(name, params, attachments, zipBudget) {
+const REFERENCE = 'reference';
+const ATTACHMENT_ERRORS = new Set([
+  'unexpected_action', 'attachments_unavailable', 'attachment_not_found', 'binary_entry',
+  'binary_attachment', 'zip_entry_too_large', 'zip_total_too_large', 'invalid_attachment',
+  'invalid_request', 'local_file_unavailable', 'local_file_revoked', 'not_seekable',
+  'size_unknown', 'source_changed', 'local_budget_exceeded', 'insufficient_space',
+  'zip_encrypted', 'zip_unsupported_method', 'invalid_zip', 'invalid_entry',
+  'entry_not_found', 'ambiguous_entry',
+]);
+
+function isReference(item) {
+  return item?.kind === REFERENCE;
+}
+
+function refError(error, fallback = 'invalid_attachment') {
+  const code = typeof error?.message === 'string' && ATTACHMENT_ERRORS.has(error.message) ? error.message : fallback;
+  return JSON.stringify({ ok: false, error: code });
+}
+
+async function readReference(reader, item, params) {
+  if (!reader) return JSON.stringify({ ok: false, error: 'local_file_unavailable' });
+  const id = item.id;
+  const entry = params.entry === undefined ? null : (typeof params.entry === 'string' ? params.entry.trim() : '');
+  if (params.entry !== undefined && !entry) return JSON.stringify({ ok: false, error: 'invalid_request' });
+  const offset = params.offset === undefined ? 0 : params.offset;
+  const limit = params.limit === undefined ? 32000 : params.limit;
+  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 32000) {
+    return JSON.stringify({ ok: false, error: 'invalid_request' });
+  }
+  if (params.cursor !== undefined && typeof params.cursor !== 'string') return JSON.stringify({ ok: false, error: 'invalid_request' });
+  try {
+    const zip = /\.zip$/i.test(item.name) || item.mime === 'application/zip';
+    if (zip) {
+      if (entry) {
+        if (params.cursor !== undefined && params.cursor !== '') return JSON.stringify({ ok: false, error: 'invalid_request' });
+        const data = await reader.readZipEntry(id, entry);
+        let text;
+        try { text = new TextDecoder('utf8', { fatal: true }).decode(data); }
+        catch { return JSON.stringify({ ok: false, error: 'binary_entry', id, name: item.name, entry }); }
+        const piece = text.slice(offset, offset + limit);
+        const nextOffset = offset + piece.length < text.length ? offset + piece.length : null;
+        return JSON.stringify({ ok: true, id, name: item.name, entry, size: data.length, offset,
+          text: piece, truncated: nextOffset !== null, nextOffset });
+      }
+      const pageLimit = params.limit === undefined ? 50 : params.limit;
+      if (pageLimit > 100) return JSON.stringify({ ok: false, error: 'invalid_request' });
+      if (params.offset !== undefined && params.offset !== 0) return JSON.stringify({ ok: false, error: 'invalid_request' });
+      const page = await reader.listZip(id, { cursor: params.cursor, limit: pageLimit });
+      return JSON.stringify({ ok: true, id, name: item.name, mime: item.mime, size: item.size ?? null, zip: true,
+        entries: page.entries, nextCursor: page.nextCursor, totalEntries: page.totalEntries, truncated: page.nextCursor !== null });
+    }
+    if (entry) return JSON.stringify({ ok: false, error: 'invalid_request' });
+    if (params.cursor !== undefined && params.cursor !== '') return JSON.stringify({ ok: false, error: 'invalid_request' });
+    const result = await reader.readText(id, { offset, limit });
+    if (result.binary) return JSON.stringify({ ok: false, error: 'binary_attachment', id, name: item.name, mime: item.mime, size: result.size });
+    return JSON.stringify({ ok: true, id, name: item.name, mime: item.mime, size: result.size, offset: result.offset,
+      nextOffset: result.truncated ? result.nextOffset : null, text: result.text, truncated: result.truncated });
+  } catch (error) { return refError(error); }
+}
+
+async function executeAttachment(name, params, attachments, zipBudget) {
   const items = attachments?.items ?? [];
   if (name === 'list_attachments') {
     return JSON.stringify({ ok: true, total: items.length,
-      attachments: items.slice(0, 40).map(item => ({ id: item.id, name: item.name, mime: item.mime, size: item.size, path: item.path })) });
+      attachments: items.slice(0, 40).map(item => isReference(item)
+        ? { id: item.id, name: item.name, mime: item.mime, size: item.size ?? null, reference: true }
+        : { id: item.id, name: item.name, mime: item.mime, size: item.size, path: item.path }) });
   }
   if (name !== 'read_attachment') throw Error('unexpected_action');
+  const id = typeof params?.id === 'string' ? params.id : '';
+  const item = items.find(candidate => candidate.id === id);
+  if (!item) return JSON.stringify({ ok: false, error: 'attachment_not_found' });
+  if (isReference(item)) return await readReference(attachments?.reader, item, params ?? {});
   if (!attachments?.store) return JSON.stringify({ ok: false, error: 'attachments_unavailable' });
-  const id = typeof params.id === 'string' ? params.id : '';
-  if (!items.some(item => item.id === id)) return JSON.stringify({ ok: false, error: 'attachment_not_found' });
   try {
     const row = attachments.store.read(id);
     const ext = row.name.split('.').pop()?.toLowerCase() ?? '';
@@ -590,9 +673,8 @@ function executeAttachment(name, params, attachments, zipBudget) {
     return JSON.stringify({ ok: false, error: String(error?.message || 'invalid_attachment') });
   }
 }
-
-function executeDeliverable(name, params, files, createdIds, options = {}) {
-  if (name === 'list_attachments' || name === 'read_attachment') return executeAttachment(name, params, files?.attachments, options.zipBudget);
+async function executeDeliverable(name, params, files, createdIds, options = {}) {
+  if (name === 'list_attachments' || name === 'read_attachment') return await executeAttachment(name, params, files?.attachments, options.zipBudget);
   if (name === 'list_deliverables') {
     if (!files?.store) return JSON.stringify({ ok: false, error: 'deliverables_unavailable' });
     try {
@@ -679,6 +761,10 @@ export async function coordinate(run, { client, input, signal, check, files, onP
   const segments = [];
   const createdFiles = [];
   const attachmentBudget = createZipBudget();
+  const localReader = files?.attachments?.provider ? createLocalFileReader({ provider: files.attachments.provider }) : null;
+  const turnFiles = files?.attachments
+    ? { ...files, attachments: { ...files.attachments, ...(localReader ? { reader: localReader } : {}) } }
+    : files;
   run.fileIds = createdFiles;
   if (run.permission?.action) {
     const signature = permissionSignature(run.permission.action, run.permission.params);
@@ -686,7 +772,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     let outcome;
     if (run.permission.allow) {
       try {
-        result = executeDeliverable(run.permission.action, run.permission.params, files, createdFiles,
+        result = await executeDeliverable(run.permission.action, run.permission.params, turnFiles, createdFiles,
           { targetVersion: run.permission.targetVersion, zipBudget: attachmentBudget });
         let failed = true;
         try { failed = JSON.parse(result)?.ok === false; } catch { failed = true; }
@@ -817,12 +903,13 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       if (action.name === 'background_task') {
         if (!run.worker || depth > 0) throw Error('unexpected_action');
         let prompt = clean(action.params.prompt, 32000);
-        const attached = files?.attachments?.items ?? [];
+        const attached = turnFiles?.attachments?.items ?? [];
         if (attached.length) {
-          prompt += '\n' + attached.map(item =>
-            `Local attachment: ${JSON.stringify({ id: item.id, name: item.name, mime: item.mime, size: item.size, path: item.path })}`).join('\n');
+          prompt += '\n' + attached.map(item => isReference(item)
+            ? 'Local file reference: ' + JSON.stringify({ id: item.id, name: item.name, mime: item.mime, size: item.size ?? null, reference: true })
+            : 'Local attachment: ' + JSON.stringify({ id: item.id, name: item.name, mime: item.mime, size: item.size, path: item.path })).join('\n');
         }
-        const workerTools = toolsForRequest({ role: 'worker', hasAttachments: Boolean(files?.attachments?.items?.length) });
+        const workerTools = toolsForRequest({ role: 'worker', hasAttachments: Boolean(turnFiles?.attachments?.items?.length) });
         await work(run.worker, [{ role: 'user', content: prompt }], workerTools, null, 'worker', depth + 1);
         return;
       }
@@ -845,7 +932,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       const executionVersion = action.name === 'deliver_file'
         ? deliverTarget?.version
         : currentTargetVersion(files?.store, action.name, action.params);
-      const result = executeDeliverable(action.name, action.params, files, createdFiles,
+      const result = await executeDeliverable(action.name, action.params, turnFiles, createdFiles,
         { targetVersion: executionVersion, zipBudget: attachmentBudget });
       messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
       messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });

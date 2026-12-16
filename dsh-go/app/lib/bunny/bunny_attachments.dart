@@ -43,6 +43,9 @@ class BunnyAttachment {
     this.thumb,
     this.localOnly = false,
     this.assetId,
+    this.localFileId,
+    this.sizeKnown = true,
+    this.seekable,
   });
 
   final String name;
@@ -55,6 +58,11 @@ class BunnyAttachment {
   final Uint8List? thumb;
   final bool localOnly;
   final String? assetId;
+  final String? localFileId;
+  final bool sizeKnown;
+  final bool? seekable;
+
+  bool get isReference => localFileId != null;
 
   BunnyAttachment withRef(String value) => BunnyAttachment(
     name: name,
@@ -67,6 +75,9 @@ class BunnyAttachment {
     thumb: thumb,
     localOnly: localOnly,
     assetId: assetId,
+    localFileId: localFileId,
+    sizeKnown: sizeKnown,
+    seekable: seekable,
   );
 
   BunnyAttachment withBytes(Uint8List value) => BunnyAttachment(
@@ -80,6 +91,9 @@ class BunnyAttachment {
     thumb: thumb,
     localOnly: localOnly,
     assetId: assetId,
+    localFileId: localFileId,
+    sizeKnown: true,
+    seekable: seekable,
   );
 
   BunnyAttachment withThumb(Uint8List? value) => BunnyAttachment(
@@ -93,6 +107,9 @@ class BunnyAttachment {
     thumb: value,
     localOnly: localOnly,
     assetId: assetId,
+    localFileId: localFileId,
+    sizeKnown: sizeKnown,
+    seekable: seekable,
   );
 
   BunnyAttachment withLocalOnly(bool value) => BunnyAttachment(
@@ -106,6 +123,9 @@ class BunnyAttachment {
     thumb: thumb,
     localOnly: value,
     assetId: assetId,
+    localFileId: localFileId,
+    sizeKnown: sizeKnown,
+    seekable: seekable,
   );
 
   BunnyAttachment withAssetId(String value) => BunnyAttachment(
@@ -119,6 +139,9 @@ class BunnyAttachment {
     thumb: thumb,
     localOnly: localOnly,
     assetId: value,
+    localFileId: localFileId,
+    sizeKnown: sizeKnown,
+    seekable: seekable,
   );
 
   String? get thumbBase64 {
@@ -128,6 +151,15 @@ class BunnyAttachment {
   }
 
   Map<String, dynamic> toSend() {
+    final localId = localFileId;
+    if (localId != null) {
+      if (!RegExp(r'^lf_[A-Za-z0-9_-]{8,120}$').hasMatch(localId)) {
+        throw const BunnyAttachmentException('invalid_file');
+      }
+      final payload = <String, dynamic>{'name': name, 'mime': mime, 'local': true, 'fileId': localId};
+      if (sizeKnown) payload['size'] = size;
+      return payload;
+    }
     if (localOnly) {
       final id = assetId;
       if (id == null || id.isEmpty) {

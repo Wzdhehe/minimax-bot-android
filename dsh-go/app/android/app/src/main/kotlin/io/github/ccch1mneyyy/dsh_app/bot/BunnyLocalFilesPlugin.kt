@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package io.github.ccch1mneyyy.dsh_app.bot
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.res.AssetFileDescriptor
+import android.net.Uri
+import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
+import io.github.ccch1mneyyy.dsh_app.MainActivity
+import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileException
+import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileRegistry
+import java.io.Closeable
+import java.io.FileNotFoundException
+import java.io.InputStream
+import java.util.concurrent.Executors
+
+/**
+ * SAF-backed local file references for Bunny. Picking opens one document with
+ * read-only access and keeps the descriptor in the Main registry; only an
+ * opaque id, display name, mime and optional size cross to Flutter/guest. No
+ * cache copy, path, URI or persistable permission is produced by this plugin.
+ */
+class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler,
+    PluginRegistry.ActivityResultListener {
+    private data class Prepared(
+        val afd: AssetFileDescriptor,
+        val pfd: ParcelFileDescriptor,
+        val startOffset: Long,
+        val seekable: Boolean,
+        val stream: InputStream?,
+        val size: Long?,
+        val name: String,
+        val mime: String,
+    ) : Closeable {
+        override fun close() {
+            try { stream?.close() } catch (_: Exception) { }
+            try { afd.close() } catch (_: Exception) { }
+            try { pfd.close() } catch (_: Exception) { }
+        }
+    }
+
+    private lateinit var context: Context
+    private var channel: MethodChannel? = null
+    private var binding: ActivityPluginBinding? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "mbot-bunny-local-files").apply { isDaemon = true }
+    }
+    private var picking = false
+    private var pendingPick: MethodChannel.Result? = null
+    private var pendingProbe: MethodChannel.Result? = null
+    private var probeSignal: CancellationSignal? = null
+    private var probeTimeout: Runnable? = null
+    private var probeToken = 0L
+
+    override fun onAttachedToEngine(flutterEngine: FlutterPlugin.FlutterPluginBinding) {
+        context = flutterEngine.applicationContext
+        channel = MethodChannel(flutterEngine.binaryMessenger, CHANNEL).also { it.setMethodCallHandler(this) }
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        channel?.setMethodCallHandler(null)
+        channel = null
+        cancelPending()
+        runCatching { BunnyLocalFileRegistry.releaseAll() }
+        worker.shutdownNow()
+    }
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        this.binding = binding
+        binding.addActivityResultListener(this)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        binding?.removeActivityResultListener(this)
+        binding = null
+        cancelPending()
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) = onAttachedToActivity(binding)
+
+    override fun onDetachedFromActivity() {
+        onDetachedFromActivityForConfigChanges()
+        picking = false
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "pick" -> pick(call, result)
+            "authorize" -> {
+                val raw = call.argument<List<*>>("fileIds")
+                if (raw == null || raw.any { it !is String }) {
+                    result.error("invalid_args", "Invalid file ids", null); return
+                }
+                try {
+                    @Suppress("UNCHECKED_CAST")
+                    BunnyLocalFileRegistry.authorize(raw as List<String>)
+                    result.success(null)
+                } catch (error: BunnyLocalFileException) {
+                    result.error(error.code, "Local file is unavailable", null)
+                }
+            }
+            "revokeTurn" -> { BunnyLocalFileRegistry.revokeTurn(); result.success(null) }
+            "endTurn" -> { BunnyLocalFileRegistry.endTurn(); result.success(null) }
+            "release" -> {
+                val id = call.argument<String>("fileId")
+                if (id == null) result.error("invalid_args", "Invalid file id", null)
+                else { BunnyLocalFileRegistry.release(id); result.success(null) }
+            }
+            "releaseAll" -> { BunnyLocalFileRegistry.releaseAll(); result.success(null) }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun pick(call: MethodCall, result: MethodChannel.Result) {
+        val activity = binding?.activity
+        if (activity == null || !MainActivity.inForeground || call.argument<Boolean>("userGesture") != true) {
+            result.error("unavailable", "File selection needs a foreground tap", null); return
+        }
+        if (picking || pendingPick != null || pendingProbe != null) {
+            result.error("busy", "A file selection is already active", null); return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        picking = true
+        pendingPick = result
+        try {
+            activity.startActivityForResult(intent, REQUEST)
+        } catch (_: ActivityNotFoundException) {
+            picking = false; pendingPick = null
+            result.error("unavailable", "No system file selector", null)
+        } catch (_: Exception) {
+            picking = false; pendingPick = null
+            result.error("unavailable", "No system file selector", null)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != REQUEST) return false
+        picking = false
+        val result = pendingPick ?: return true
+        pendingPick = null
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            result.success(null); return true
+        }
+        val clipCount = data.clipData?.itemCount ?: if (data.data != null) 1 else 0
+        if (clipCount != 1) {
+            result.error("invalid_selection", "Select one file", null); return true
+        }
+        val uri = data.clipData?.getItemAt(0)?.uri ?: data.data
+        if (uri == null || uri.scheme != "content") {
+            result.error("local_file_unavailable", "Unsupported file", null); return true
+        }
+        val token = ++probeToken
+        val signal = CancellationSignal()
+        probeSignal = signal
+        pendingProbe = result
+        val timeout = Runnable {
+            if (probeToken != token) return@Runnable
+            probeToken += 1
+            probeSignal = null
+            probeTimeout = null
+            try { signal.cancel() } catch (_: Exception) { }
+            val waiting = pendingProbe
+            pendingProbe = null
+            waiting?.error("local_file_unavailable", "File is not available", null)
+        }
+        probeTimeout = timeout
+        main.postDelayed(timeout, 30_000L)
+        try {
+            worker.execute {
+                var prepared: Prepared? = null
+                var failure = "local_file_unavailable"
+                try {
+                    prepared = probe(uri, signal)
+                } catch (error: BunnyLocalFileException) {
+                    failure = error.code
+                } catch (_: Throwable) {
+                    failure = "local_file_unavailable"
+                }
+                val value = prepared
+                main.post {
+                    if (probeToken != token) { value?.close(); return@post }
+                    main.removeCallbacks(timeout)
+                    probeTimeout = null
+                    probeSignal = null
+                    val waiting = pendingProbe
+                    pendingProbe = null
+                    if (value == null) {
+                        waiting?.error(failure, "File is not available", null)
+                        return@post
+                    }
+                    try {
+                        val id = BunnyLocalFileRegistry.add(value.afd, value.pfd, value.startOffset,
+                            value.seekable, value.stream, value.size)
+                        waiting?.success(mapOf(
+                            "fileId" to id,
+                            "name" to value.name,
+                            "mime" to value.mime,
+                            "size" to value.size,
+                            "seekable" to value.seekable,
+                        ))
+                    } catch (error: BunnyLocalFileException) {
+                        value.close()
+                        waiting?.error(error.code, "File is not available", null)
+                    } catch (_: Throwable) {
+                        value.close()
+                        waiting?.error("local_file_unavailable", "File is not available", null)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            probeToken += 1
+            main.removeCallbacks(timeout)
+            probeTimeout = null
+            probeSignal = null
+            pendingProbe = null
+            result.error("local_file_unavailable", "File is not available", null)
+        }
+        return true
+    }
+
+    private fun probe(uri: Uri, signal: CancellationSignal): Prepared {
+        var name = "file"
+        var reported: Long? = null
+        try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null, null, null, signal)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val ni = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val si = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (ni >= 0 && !cursor.isNull(ni)) name = cursor.getString(ni).orEmpty()
+                    if (si >= 0 && !cursor.isNull(si)) reported = cursor.getLong(si).takeIf { it >= 0 }
+                }
+            }
+        } catch (_: SecurityException) {
+            throw BunnyLocalFileException("local_file_revoked")
+        } catch (_: Exception) {
+            if (signal.isCanceled) throw BunnyLocalFileException("local_file_unavailable")
+        }
+        val safeName = name.substringAfterLast('/').substringAfterLast('\\')
+            .filter { it >= ' ' && it != '\u007f' && it != '"' }.take(255).ifEmpty { "file" }
+        val mime = try {
+            context.contentResolver.getType(uri)?.takeIf { it.matches(MIME) }
+        } catch (_: Exception) { null } ?: "application/octet-stream"
+        val afd = try {
+            context.contentResolver.openAssetFileDescriptor(uri, "r", signal)
+        } catch (_: SecurityException) {
+            throw BunnyLocalFileException("local_file_revoked")
+        } catch (error: ErrnoException) {
+            throw BunnyLocalFileException(if (error.errno == OsConstants.ENOSPC) "insufficient_space" else "local_file_unavailable")
+        } catch (_: FileNotFoundException) {
+            throw BunnyLocalFileException("local_file_unavailable")
+        } catch (_: Exception) {
+            throw BunnyLocalFileException("local_file_unavailable")
+        } ?: throw BunnyLocalFileException("local_file_unavailable")
+        try {
+            val pfd = afd.parcelFileDescriptor ?: throw BunnyLocalFileException("local_file_unavailable")
+            val startOffset = if (afd.startOffset >= 0L) afd.startOffset else 0L
+            val fd = pfd.fileDescriptor ?: throw BunnyLocalFileException("local_file_unavailable")
+            val seekable = try {
+                Os.lseek(fd, 0, OsConstants.SEEK_CUR)
+                true
+            } catch (error: SecurityException) {
+                throw BunnyLocalFileException("local_file_revoked")
+            } catch (_: ErrnoException) {
+                false
+            }
+            if (seekable) {
+                val end = try {
+                    Os.lseek(fd, 0, OsConstants.SEEK_END)
+                } catch (_: SecurityException) {
+                    throw BunnyLocalFileException("local_file_revoked")
+                } catch (_: ErrnoException) {
+                    throw BunnyLocalFileException("local_file_unavailable")
+                }
+                val size = if (end >= startOffset) end - startOffset else (reported ?: afd.length.takeIf { it >= 0 })
+                try { Os.lseek(fd, startOffset, OsConstants.SEEK_SET) } catch (_: Exception) { }
+                return Prepared(afd, pfd, startOffset, true, null, size, safeName, mime)
+            }
+            val size = reported ?: afd.length.takeIf { it >= 0 }
+            val stream = try {
+                afd.createInputStream()
+            } catch (_: SecurityException) {
+                throw BunnyLocalFileException("local_file_revoked")
+            } catch (_: Exception) {
+                throw BunnyLocalFileException("local_file_unavailable")
+            }
+            return Prepared(afd, pfd, startOffset, false, stream, size, safeName, mime)
+        } catch (error: Exception) {
+            try { afd.close() } catch (_: Exception) { }
+            throw if (error is BunnyLocalFileException) error else BunnyLocalFileException("local_file_unavailable")
+        }
+    }
+
+    private fun cancelPending() {
+        probeToken += 1
+        probeTimeout?.let { main.removeCallbacks(it) }
+        probeTimeout = null
+        try { probeSignal?.cancel() } catch (_: Exception) { }
+        probeSignal = null
+        val pick = pendingPick
+        pendingPick = null
+        pick?.success(null)
+        val probe = pendingProbe
+        pendingProbe = null
+        probe?.error("local_file_unavailable", "File selection was cancelled", null)
+        picking = false
+    }
+
+    companion object {
+        private const val CHANNEL = "minimax/bunny-local-files"
+        private const val REQUEST = 0x6D4C
+        private val MIME = Regex("^[A-Za-z0-9][A-Za-z0-9!#^_.+-]{0,63}/[A-Za-z0-9][A-Za-z0-9!#^_.+-]{0,63}$")
+    }
+}

@@ -4,6 +4,7 @@
 #include <uv.h>
 #include <unistd.h>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -21,6 +22,10 @@ jmethodID file_size_method = nullptr;
 jmethodID file_move_method = nullptr;
 jmethodID file_remove_method = nullptr;
 jmethodID file_append_method = nullptr;
+#ifdef MBOT_PRODUCT_NODE
+jmethodID bunny_info_method = nullptr;
+jmethodID bunny_read_method = nullptr;
+#endif
 std::atomic<int> opens{0};
 std::atomic<int> file_commits{0};
 std::atomic<bool> bot_connection_waiting{false};
@@ -348,6 +353,188 @@ void CommitFile(const v8::FunctionCallbackInfo<v8::Value>& args, int operation) 
   task->work.data = task;
   if (uv_queue_work(node::GetCurrentEventLoop(isolate), &task->work, RunFile, FinishFile) != 0) FinishFile(&task->work, UV_ECANCELED);
 }
+#ifdef MBOT_PRODUCT_NODE
+struct BunnyWork {
+  uv_work_t work{};
+  v8::Isolate* isolate;
+  v8::Global<v8::Promise::Resolver> resolver;
+  v8::Global<v8::Context> context;
+  std::u16string fileId;
+  int64_t offset = 0;
+  int length = 0;
+  int operation = 0;
+  bool info_ok = false;
+  std::string info;
+  std::vector<unsigned char> bytes;
+  std::string error;
+};
+std::atomic<int> bunny_ops{0};
+
+void RunBunny(uv_work_t* request) {
+  auto* task = static_cast<BunnyWork*>(request->data);
+  JNIEnv* env = nullptr;
+  bool attached = false;
+  if (java_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_EDETACHED) {
+    if (java_vm->AttachCurrentThread(&env, nullptr) != JNI_OK) { task->error = "local_file_unavailable"; return; }
+    attached = true;
+  }
+  if (env) {
+    auto id = env->NewString(reinterpret_cast<const jchar*>(task->fileId.data()), task->fileId.size());
+    if (!id || env->ExceptionCheck()) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      task->error = "local_file_unavailable";
+    } else if (task->operation == 0) {
+      auto response = static_cast<jstring>(env->CallObjectMethod(dispatcher, bunny_info_method, id));
+      if (env->ExceptionCheck() || !response) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        task->error = "local_file_unavailable";
+      } else {
+        const char* chars = env->GetStringUTFChars(response, nullptr);
+        if (chars) {
+          task->info.assign(chars);
+          env->ReleaseStringUTFChars(response, chars);
+        }
+        if (task->info.empty()) task->error = "local_file_unavailable";
+        else if (task->info[0] == '!') { task->error = task->info.substr(1); task->info.clear(); }
+        else task->info_ok = true;
+        env->DeleteLocalRef(response);
+      }
+    } else {
+      auto response = env->CallObjectMethod(dispatcher, bunny_read_method, id,
+          static_cast<jlong>(task->offset), static_cast<jint>(task->length));
+      if (env->ExceptionCheck() || !response) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        task->error = "local_file_unavailable";
+      } else {
+        jclass byte_array = env->FindClass("[B");
+        jclass string_type = env->FindClass("java/lang/String");
+        if (env->ExceptionCheck()) {
+          env->ExceptionClear();
+          task->error = "local_file_unavailable";
+        } else if (byte_array && env->IsInstanceOf(response, byte_array)) {
+          auto* array = static_cast<jbyteArray>(response);
+          const jsize length = env->GetArrayLength(array);
+          if (length < 0 || length > task->length) task->error = "local_file_unavailable";
+          else if (length > 0) {
+            task->bytes.resize(static_cast<size_t>(length));
+            env->GetByteArrayRegion(array, 0, length, reinterpret_cast<jbyte*>(task->bytes.data()));
+            if (env->ExceptionCheck()) {
+              env->ExceptionClear();
+              task->bytes.clear();
+              task->error = "local_file_unavailable";
+            }
+          }
+        } else if (string_type && env->IsInstanceOf(response, string_type)) {
+          const char* chars = env->GetStringUTFChars(static_cast<jstring>(response), nullptr);
+          if (chars) {
+            task->error.assign(chars);
+            env->ReleaseStringUTFChars(static_cast<jstring>(response), chars);
+          }
+          if (task->error.empty()) task->error = "local_file_unavailable";
+        } else {
+          task->error = "local_file_unavailable";
+        }
+        if (byte_array) env->DeleteLocalRef(byte_array);
+        if (string_type) env->DeleteLocalRef(string_type);
+        env->DeleteLocalRef(response);
+      }
+    }
+    if (id) env->DeleteLocalRef(id);
+  }
+  if (attached) java_vm->DetachCurrentThread();
+}
+
+void FinishBunny(uv_work_t* request, int status) {
+  auto* task = static_cast<BunnyWork*>(request->data);
+  v8::HandleScope handles(task->isolate);
+  auto context = task->context.Get(task->isolate);
+  v8::Context::Scope entered(context);
+  auto resolver = task->resolver.Get(task->isolate);
+  if (status == 0 && task->operation == 0 && task->info_ok) {
+    auto result = v8::String::NewFromUtf8(task->isolate, task->info.c_str(), v8::NewStringType::kNormal,
+        static_cast<int>(task->info.size())).ToLocalChecked();
+    resolver->Resolve(context, result).FromMaybe(false);
+  } else if (status == 0 && task->operation == 1 && task->error.empty()) {
+    auto backing = v8::ArrayBuffer::NewBackingStore(task->isolate, task->bytes.size());
+    if (!task->bytes.empty()) std::memcpy(backing->Data(), task->bytes.data(), task->bytes.size());
+    auto buffer = v8::ArrayBuffer::New(task->isolate, std::move(backing));
+    resolver->Resolve(context, v8::Uint8Array::New(buffer, 0, task->bytes.size())).FromMaybe(false);
+  } else {
+    RejectFile(context, resolver, task->error.empty() ? "local_file_unavailable" : task->error.c_str());
+  }
+  bunny_ops.fetch_sub(1);
+  delete task;
+}
+
+void BunnyInfo(const v8::FunctionCallbackInfo<v8::Value>& args) {
+  auto* isolate = args.GetIsolate();
+  auto context = isolate->GetCurrentContext();
+  auto resolver = v8::Promise::Resolver::New(context).ToLocalChecked();
+  args.GetReturnValue().Set(resolver->GetPromise());
+  if (args.Length() != 1 || !args[0]->IsString() || args[0].As<v8::String>()->Length() == 0 ||
+      args[0].As<v8::String>()->Length() > 132) {
+    RejectFile(context, resolver, "local_file_unavailable");
+    return;
+  }
+  int active = bunny_ops.load();
+  bool admitted = false;
+  while (active < 8) {
+    if (bunny_ops.compare_exchange_weak(active, active + 1)) { admitted = true; break; }
+  }
+  if (!admitted) { RejectFile(context, resolver, "local_file_unavailable"); return; }
+  auto* task = new BunnyWork;
+  task->isolate = isolate;
+  task->resolver.Reset(isolate, resolver);
+  task->context.Reset(isolate, context);
+  task->operation = 0;
+  v8::String::Value id(isolate, args[0]);
+  task->fileId.assign(reinterpret_cast<const char16_t*>(*id), id.length());
+  task->work.data = task;
+  if (uv_queue_work(node::GetCurrentEventLoop(isolate), &task->work, RunBunny, FinishBunny) != 0) {
+    FinishBunny(&task->work, UV_ECANCELED);
+  }
+}
+
+void BunnyRead(const v8::FunctionCallbackInfo<v8::Value>& args) {
+  auto* isolate = args.GetIsolate();
+  auto context = isolate->GetCurrentContext();
+  auto resolver = v8::Promise::Resolver::New(context).ToLocalChecked();
+  args.GetReturnValue().Set(resolver->GetPromise());
+  if (args.Length() != 3 || !args[0]->IsString() || args[0].As<v8::String>()->Length() == 0 ||
+      args[0].As<v8::String>()->Length() > 132 || !args[1]->IsNumber() || !args[2]->IsNumber()) {
+    RejectFile(context, resolver, "invalid_request");
+    return;
+  }
+  const double offset_value = args[1].As<v8::Number>()->Value();
+  const double length_value = args[2].As<v8::Number>()->Value();
+  if (!std::isfinite(offset_value) || !std::isfinite(length_value) || offset_value < 0 ||
+      offset_value > 9007199254740991.0 || std::floor(offset_value) != offset_value ||
+      length_value < 1 || length_value > 65536 || std::floor(length_value) != length_value) {
+    RejectFile(context, resolver, "invalid_request");
+    return;
+  }
+  int active = bunny_ops.load();
+  bool admitted = false;
+  while (active < 8) {
+    if (bunny_ops.compare_exchange_weak(active, active + 1)) { admitted = true; break; }
+  }
+  if (!admitted) { RejectFile(context, resolver, "local_file_unavailable"); return; }
+  auto* task = new BunnyWork;
+  task->isolate = isolate;
+  task->resolver.Reset(isolate, resolver);
+  task->context.Reset(isolate, context);
+  task->operation = 1;
+  task->offset = static_cast<int64_t>(offset_value);
+  task->length = static_cast<int>(length_value);
+  v8::String::Value id(isolate, args[0]);
+  task->fileId.assign(reinterpret_cast<const char16_t*>(*id), id.length());
+  task->work.data = task;
+  if (uv_queue_work(node::GetCurrentEventLoop(isolate), &task->work, RunBunny, FinishBunny) != 0) {
+    FinishBunny(&task->work, UV_ECANCELED);
+  }
+}
+#endif
+
 void PublishFile(const v8::FunctionCallbackInfo<v8::Value>& args) { CommitFile(args, 0); }
 void ReplaceFile(const v8::FunctionCallbackInfo<v8::Value>& args) { CommitFile(args, 1); }
 void ReadFile(const v8::FunctionCallbackInfo<v8::Value>& args) { CommitFile(args, 2); }
@@ -373,6 +560,8 @@ void InitializeFiles(v8::Local<v8::Object> exports, v8::Local<v8::Value>, v8::Lo
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "readSync"), v8::Function::New(context, ReadFileSync).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "replaceSync"), v8::Function::New(context, ReplaceFileSync).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "removeSync"), v8::Function::New(context, RemoveFileSync).ToLocalChecked()).Check();
+  exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyInfo"), v8::Function::New(context, BunnyInfo).ToLocalChecked()).Check();
+  exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyRead"), v8::Function::New(context, BunnyRead).ToLocalChecked()).Check();
 #endif
 }
 // Node's macro emits a TU-local `_module` regardless of the public module name.
@@ -462,7 +651,10 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
   failure_method = env->GetMethodID(type, "reportFailure", "(Ljava/lang/String;)V");
   progress_method = env->GetMethodID(type, "reportStartupPhase", "(Ljava/lang/String;)Z");
   wait_stop_method = env->GetMethodID(type, "waitForStop", "()I");
-  if (!asset_read_method || !ready_method || !failure_method || !wait_stop_method || !progress_method) return JNI_ERR;
+  bunny_info_method = env->GetMethodID(type, "bunnyLocalInfo", "(Ljava/lang/String;)Ljava/lang/String;");
+  bunny_read_method = env->GetMethodID(type, "bunnyLocalRead", "(Ljava/lang/String;JI)Ljava/lang/Object;");
+  if (!asset_read_method || !ready_method || !failure_method || !wait_stop_method || !progress_method ||
+      !bunny_info_method || !bunny_read_method) return JNI_ERR;
   JNINativeMethod method{const_cast<char*>("start"),
       const_cast<char*>("(Ljava/lang/String;IILjava/lang/String;[I)I"), reinterpret_cast<void*>(StartProduct)};
 #else

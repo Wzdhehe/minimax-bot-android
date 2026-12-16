@@ -6,7 +6,7 @@ import org.junit.Test
 
 class RuntimeDatabaseLayoutTest {
     private val common = setOf("session", "model_host", "model_session", "file_host", "file_session",
-        "snapshot_host", "snapshot_session", "descriptor")
+        "snapshot_host", "snapshot_session", "local_host", "local_session", "descriptor")
     private val primary = listOf("db", "wal", "shm", "journal")
     private val dual = primary + listOf("bunny_db", "bunny_wal", "bunny_shm", "bunny_journal")
 

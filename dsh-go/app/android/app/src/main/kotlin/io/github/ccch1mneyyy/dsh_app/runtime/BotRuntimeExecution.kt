@@ -19,6 +19,8 @@ import android.system.StructTimeval
 import io.github.ccch1mneyyy.dsh_app.bot.BotProviderStore
 import io.github.ccch1mneyyy.dsh_app.bot.NativeModelChannels
 import io.github.ccch1mneyyy.dsh_app.bot.NativeModelRequestHost
+import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileHost
+import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileRegistry
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseFiles
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeFileCommitHost
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeSnapshotHost
@@ -61,6 +63,8 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
     private var database: RuntimeDatabaseFiles? = null
     private var fileHost: RuntimeFileCommitHost? = null
     private var snapshotHost: RuntimeSnapshotHost? = null
+    private var localHost: BunnyLocalFileHost? = null
+    @Volatile private var localEpoch: Long = 0L
     private var modelHost: NativeModelRequestHost? = null
     private var channels: NativeModelChannels? = null
     private var broker: NativeModelBroker? = null
@@ -130,6 +134,9 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                 val source = RuntimeDatabaseFiles.open(context, layout).also { database = it }
                 source.acquireExecutionLease()
                 val snapshots = RuntimeSnapshotHost.open(context, source, uid, session).also { snapshotHost = it }
+                val localEpoch = BunnyLocalFileRegistry.beginRuntime()
+                this.localEpoch = localEpoch
+                val local = BunnyLocalFileHost(Process.myUid(), uid, target, localEpoch).also { localHost = it }
                 val descriptor = RuntimeDescriptorSession("/mbot-code/runtime.mjs", assets.pinCommit,
                     run.port, run.token, catalogJson = catalog)
                 RuntimeDescriptor.writeForTransfer(File(context.noBackupFilesDir, "minimax-bot-descriptor"), descriptor).use { descriptorFile ->
@@ -140,6 +147,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                             putBinder("model_host", model); putString("model_session", model.session)
                             putBinder("file_host", files); putString("file_session", files.session)
                             putBinder("snapshot_host", snapshots); putString("snapshot_session", session)
+                            putBinder("local_host", local); putString("local_session", local.session)
                             putParcelable("descriptor", descriptorFile)
                             check(data.size == layout.keys.size)
                             layout.keys.forEachIndexed { index, key -> putParcelable(key, data[index]) }
@@ -221,6 +229,8 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                 if (target != null) dead.get(10, TimeUnit.SECONDS)
                 else if (connected.isDone && !connected.isCompletedExceptionally) throw IOException()
                 snapshotHost?.close()
+                localHost?.close(); localHost = null
+                if (localEpoch != 0L) { BunnyLocalFileRegistry.endRuntime(localEpoch); localEpoch = 0L }
                 fileHost?.closeAsync()?.get(10, TimeUnit.SECONDS)
                 modelHost?.close(); channels?.close(); broker?.close()
                 database?.close()

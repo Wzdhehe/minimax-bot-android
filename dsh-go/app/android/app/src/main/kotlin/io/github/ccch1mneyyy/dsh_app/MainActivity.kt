@@ -43,6 +43,7 @@ class MainActivity : FlutterActivity() {
         return FlutterEngine(applicationContext).also { engine ->
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bot.BotSettingsPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bot.BunnyFileUploadPlugin())
+            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bot.BunnyLocalFilesPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bot.MbotSystemSettingsPlugin())
             engine.plugins.add(RuntimePlugin())
             engine.plugins.add(PhonePlugin())

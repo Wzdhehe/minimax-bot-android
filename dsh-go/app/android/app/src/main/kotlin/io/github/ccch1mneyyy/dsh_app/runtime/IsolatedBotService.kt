@@ -160,9 +160,10 @@ class IsolatedBotService : Service() {
         val model = data.getBinder("model_host"); val modelSession = data.getString("model_session")
         val fileHost = data.getBinder("file_host"); val fileSession = data.getString("file_session")
         val snapshots = data.getBinder("snapshot_host"); val snapshotSession = data.getString("snapshot_session")
+        val localHost = data.getBinder("local_host"); val localSession = data.getString("local_session")
         val reply = message.replyTo
-        if (files.any { it == null } || model == null || fileHost == null || snapshots == null || reply == null ||
-            listOf(modelSession, fileSession, snapshotSession).any { it == null || !it.matches(Regex("[0-9a-f]{64}")) } ||
+        if (files.any { it == null } || model == null || fileHost == null || snapshots == null || localHost == null || reply == null ||
+            listOf(modelSession, fileSession, snapshotSession, localSession).any { it == null || !it.matches(Regex("[0-9a-f]{64}")) } ||
             stopping.get() || !started.compareAndSet(false, true)) {
             files.forEach { try { it?.close() } catch (_: Exception) { } }; return
         }
@@ -174,7 +175,7 @@ class IsolatedBotService : Service() {
                 if (!assets.layout.accepts(fields) || files.size != assets.layout.keys.size + 1 ||
                     files.map { it!!.fd }.toSet().size != files.size) throw IOException("bot_database_grant_invalid")
                 EmbeddedBotNode.configure(this, model, modelSession!!, fileHost, fileSession!!, snapshots, snapshotSession!!,
-                    assets::read,
+                    localHost, localSession!!, assets::read,
                     ready = {
                         if (stopping.get()) false else {
                             acceptingConnections.set(true)

@@ -3,6 +3,8 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileClient
+import io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileException
 import io.github.ccch1mneyyy.dsh_app.isolation.ModelRequestClient
 import io.github.ccch1mneyyy.dsh_app.isolation.GrantedConnectionQueue
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeFileCommitClient
@@ -20,6 +22,7 @@ internal object EmbeddedBotNode {
     @Volatile private var modelClient: ModelRequestClient? = null
     @Volatile private var fileClient: RuntimeFileCommitClient? = null
     @Volatile private var snapshotClient: RuntimeSnapshotClient? = null
+    @Volatile private var localFileClient: BunnyLocalFileClient? = null
     private val configurationClaimed = AtomicBoolean()
     private val accepting = AtomicBoolean(true)
     private val stopSignal = java.util.concurrent.CountDownLatch(1)
@@ -29,6 +32,7 @@ internal object EmbeddedBotNode {
     private val startupProgress = BotRuntimeStartupProgress { android.util.Log.i("MiniMaxBotRuntime", it) }
     fun configure(context: android.content.Context, modelHost: IBinder, modelSession: String,
                   fileHost: IBinder, fileSession: String, snapshotHost: IBinder, snapshotSession: String,
+                  localHost: IBinder, localSession: String,
                   readAsset: (String) -> ByteArray, ready: () -> Boolean, failed: (String) -> Unit) {
         val uid = android.os.Process.myUid()
         check(uid != context.applicationInfo.uid && uid % 100000 in 99000..99999) { "bot_runtime_isolation_required" }
@@ -36,6 +40,7 @@ internal object EmbeddedBotNode {
         configureModelBroker(modelHost, modelSession)
         configureFileBroker(fileHost, fileSession)
         configureSnapshotBroker(snapshotHost, snapshotSession)
+        configureLocalFileBroker(localHost, localSession)
         assetReader = readAsset; readySignal = ready; failureSignal = failed
     }
     fun readStaticAsset(name: String): ByteArray = checkNotNull(assetReader)(name)
@@ -43,7 +48,7 @@ internal object EmbeddedBotNode {
     fun reportFailure(phase: String) { failureSignal?.invoke(phase) }
     fun reportStartupPhase(phase: String): Boolean = startupProgress.report(phase)
     fun waitForStop(): Int { try { stopSignal.await() } catch (_: InterruptedException) { Thread.currentThread().interrupt() }; return 0 }
-    fun stop() { accepting.set(false); startupProgress.close(); botConnections.close(); stopSignal.countDown() }
+    fun stop() { accepting.set(false); startupProgress.close(); botConnections.close(); localFileClient = null; stopSignal.countDown() }
     private val botConnections = GrantedConnectionQueue<ParcelFileDescriptor>()
     fun offerBotConnection(fd: ParcelFileDescriptor) = botConnections.offer(fd)
     fun takeBotConnection(): Int {
@@ -56,6 +61,8 @@ internal object EmbeddedBotNode {
     fun configureModelBroker(host: IBinder, session: String) { modelClient = ModelRequestClient(host, session) }
     fun configureFileBroker(host: IBinder, session: String) { fileClient = RuntimeFileCommitClient(host, session) }
     fun configureSnapshotBroker(host: IBinder, session: String) { snapshotClient = RuntimeSnapshotClient(host, session) }
+    fun configureLocalFileBroker(host: IBinder, session: String) { localFileClient = BunnyLocalFileClient(host, session) }
+    fun closeLocalFileBroker() { localFileClient = null }
     fun closeSnapshotBroker() { snapshotClient = null }
     fun copyRuntimeSnapshot(name: String): Int = try {
         when (snapshotClient?.copy(name)) {
@@ -134,6 +141,14 @@ internal object EmbeddedBotNode {
     }
     fun openModelFd(id: String, body: String): Int = try { modelClient?.open(id, body)?.detachFd() ?: -1 } catch (_: Exception) { -1 }
     fun cancelModelFd(id: String) { try { modelClient?.cancel(id) } catch (_: Exception) { } }
+    fun bunnyLocalInfo(fileId: String): String = try {
+        localFileClient?.info(fileId) ?: "!local_file_unavailable"
+    } catch (error: BunnyLocalFileException) { "!" + error.code }
+    catch (_: Exception) { "!local_file_unavailable" }
+    fun bunnyLocalRead(fileId: String, offset: Long, length: Int): Any = try {
+        localFileClient?.read(fileId, offset, length) ?: "local_file_unavailable"
+    } catch (error: BunnyLocalFileException) { error.code }
+    catch (_: Exception) { "local_file_unavailable" }
     fun load() { check(configurationClaimed.get()); System.loadLibrary("mbot_node_runtime") }
     external fun start(script: String, descriptorFd: Int, ownerUid: Int, nativeLibraries: String, dataFds: IntArray): Int
     override fun toString() = "EmbeddedBotNode(REDACTED)"

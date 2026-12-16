@@ -4,6 +4,7 @@
 import { coordinate, quoteOf, fileOf, toolCatalog, PERMISSION_TTL_MS } from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
+import { createBindingLocalFileProvider } from './bunny-local-files.mjs';
 import { createPermissionStore, projectPermissionAsk, validatePermissionCard } from './bunny-permissions.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -156,6 +157,7 @@ export function createPreviewSendController({
   selection,
   permissionMode,
   attachments,
+  localProvider = null,
   quoteOf,
   fileOf,
   permissions,
@@ -194,7 +196,19 @@ export function createPreviewSendController({
       if (!model) throw Error('model_unavailable');
       let fileInput = body.file;
       const runAttachments = [];
-      if (fileInput && typeof fileInput === 'object' && typeof fileInput.attachmentId === 'string') {
+      let referenceFile;
+      if (fileInput && typeof fileInput === 'object' && typeof fileInput.fileId === 'string') {
+        if (fileInput.attachmentId !== undefined) throw Error('invalid_file');
+        const base = fileOf(fileInput, model);
+        if (!base.localFileId || !localProvider) throw Error('local_file_unavailable');
+        const info = await localProvider.info(base.localFileId);
+        const merged = { ...fileInput, ...(info.size !== null ? { size: info.size } : {}) };
+        if (info.size === null) delete merged.size;
+        referenceFile = fileOf(merged, model);
+        runAttachments.push({ id: referenceFile.localFileId, name: referenceFile.name, mime: referenceFile.mime,
+          size: info.size ?? null, seekable: info.seekable, kind: 'reference' });
+        fileInput = merged;
+      } else if (fileInput && typeof fileInput === 'object' && typeof fileInput.attachmentId === 'string') {
         const asset = attachments.get(fileInput.attachmentId);
         if (!asset) throw Error('attachment_missing');
         if (fileInput.name !== undefined && fileInput.name !== asset.name) throw Error('attachment_name_mismatch');
@@ -204,7 +218,7 @@ export function createPreviewSendController({
       }
       const worker = await selection('task');
       const quote = quoteOf(body.quote);
-      const file = fileOf(fileInput, model);
+      const file = referenceFile ?? fileOf(fileInput, model);
       const runId = createId();
       let claimed = null;
       if (askId !== undefined) {
@@ -274,7 +288,7 @@ export function createPreviewSendController({
   };
 }
 
-export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon, Database, filesystem,
+export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon, Database, filesystem, files: nativeFiles,
   connections, models, signal, onReady, now = Date.now }) {
   const descriptor = readRuntimeDescriptorFd({ fd: descriptorFd, expectedOwnerUid: ownerUid });
   if (descriptor.pinCommit !== pin || dataFds.length !== 8 || new Set(dataFds).size !== 8 ||
@@ -295,6 +309,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   else if (version !== 1) throw Error('preview_schema_unknown');
   const files = createDeliverableStore({ db: main.rawDb });
   const attachments = createAttachmentStore({ db: main.rawDb });
+  const localProvider = createBindingLocalFileProvider(nativeFiles);
   const permissions = createPermissionStore({ db: main.rawDb, now });
   permissions.recoverInterrupted(now());
   const review = { async assertWritable(value) {
@@ -330,7 +345,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         file: run.file?.name,
         fileThumb: run.file?.thumb,
         fileMime: run.file?.mime,
-        fileKind: run.file?.local ? 'local' : run.file?.kind,
+        fileKind: run.file?.localFileId ? 'reference' : run.file?.local ? 'local' : run.file?.kind,
         fileSize: run.file?.size,
         fileId: run.file?.assetId,
         filePath: run.file?.path,
@@ -338,7 +353,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       record();
       return coordinate(run, {
         ...ctx,
-        files: { store: files, attachments: { store: attachments, items: run.attachments ?? [] } },
+        files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
+          ...(localProvider ? { provider: localProvider } : {}) } },
         onPermissionOutcome(requestId, outcome, result) {
           if (typeof requestId !== 'string' || !requestId) return;
           if (!permissions.finish(requestId, outcome, result, now())) throw Error('permission_outcome_not_recorded');
@@ -427,7 +443,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const sendController = createPreviewSendController({
     now, meta, patch, selection,
     permissionMode: permission,
-    attachments, quoteOf, fileOf, permissions, source,
+    attachments, localProvider, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run) { current = run; terminal = undefined; },
     onFinish(run, status) {

@@ -12,7 +12,7 @@ internal enum class RuntimeDatabaseLayout(val id: String) {
         private val primary = listOf("db", "wal", "shm", "journal")
         private val secondary = primary.map { "bunny_$it" }
         private val base = setOf("session", "descriptor", "model_host", "model_session", "file_host",
-            "file_session", "snapshot_host", "snapshot_session")
+            "file_session", "snapshot_host", "snapshot_session", "local_host", "local_session")
         val allKeys = primary + secondary
         fun fromManifest(value: Any?): RuntimeDatabaseLayout = when (value) {
             null, PRIMARY.id -> PRIMARY // Existing signed manifests predate this field.

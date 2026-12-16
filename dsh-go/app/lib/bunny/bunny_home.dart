@@ -18,6 +18,7 @@ import '../ui_config/ui_config_state.dart';
 import 'bunny_art.dart';
 import 'bunny_ask_card.dart';
 import 'bunny_attachments.dart';
+import 'bunny_local_files.dart';
 import 'bunny_files.dart';
 import 'bunny_markdown.dart';
 import 'bunny_model_sheet.dart';
@@ -184,6 +185,7 @@ class BunnyHome extends StatefulWidget {
     super.key,
     this.client,
     this.picker,
+    this.localFiles,
     this.uploader,
     this.voice,
     this.settings,
@@ -194,6 +196,7 @@ class BunnyHome extends StatefulWidget {
 
   final BunnyClient? client;
   final BunnyPicker? picker;
+  final BunnyLocalFilePicker? localFiles;
   final BunnyVideoUploader? uploader;
   final VoiceBridge? voice;
   final BunnySettings? settings;
@@ -208,6 +211,8 @@ class BunnyHome extends StatefulWidget {
 class _BunnyHomeState extends State<BunnyHome> {
   late final BunnyClient client = widget.client ?? BunnyClient();
   late final BunnyPicker picker = widget.picker ?? const DeviceBunnyPicker();
+  late final BunnyLocalFilePicker? localFiles = widget.localFiles ??
+      (widget.picker == null ? const DeviceBunnyLocalFilePicker() : null);
   late final BunnyVideoUploader uploader = widget.uploader ?? const ChannelBunnyVideoUploader();
   late final VoiceBridge voice = widget.voice ?? MethodChannelVoiceBridge();
   late final BunnySettings settings = widget.settings ?? BunnySettings();
@@ -222,6 +227,7 @@ class _BunnyHomeState extends State<BunnyHome> {
   bool busy = false, failed = false, sending = false, waiting = false, activeRead = false;
   bool loadingOlder = false, uploading = false, recording = false, transcribing = false;
   String? _activeId;
+  bool _localTurnAuthorized = false;
   String? selectedId;
   BunnyData? replyQuote;
   BunnyAttachment? attachment;
@@ -262,6 +268,14 @@ class _BunnyHomeState extends State<BunnyHome> {
     generation++;
     scroll.removeListener(_onScroll);
     scroll.dispose();
+    final current = attachment;
+    if (current?.localFileId != null) {
+      unawaited(localFiles?.release(current!.localFileId!) ?? Future<void>.value());
+    }
+    if (_localTurnAuthorized) {
+      _localTurnAuthorized = false;
+      unawaited(localFiles?.endTurn() ?? Future<void>.value());
+    }
     client.close();
     asr.close();
     draft.dispose();
@@ -306,6 +320,11 @@ class _BunnyHomeState extends State<BunnyHome> {
       if (terminal == 'completed' || terminal == 'aborted') {
         _lastPayload = null;
         _payloads.clear();
+      }
+      if (_localTurnAuthorized && activeId == null) {
+        _localTurnAuthorized = false;
+        await localFiles?.endTurn();
+        if (!mounted || id != generation) return;
       }
       setState(() {
         data = state;
@@ -704,14 +723,17 @@ class _BunnyHomeState extends State<BunnyHome> {
       if (payload['file'] is Map && currentAttachment?.thumbBase64 != null)
         'fileThumb': currentAttachment!.thumbBase64,
       if (payload['file'] is Map)
-        'fileKind': currentAttachment?.localOnly == true
-            ? 'local'
-            : switch (currentAttachment?.kind) {
-                BunnyAttachmentKind.image => 'image',
-                BunnyAttachmentKind.video => 'video',
-                _ => 'file',
-              },
-      if (payload['file'] is Map && currentAttachment != null) 'fileSize': currentAttachment.size,
+        'fileKind': currentAttachment?.localFileId != null
+            ? 'reference'
+            : currentAttachment?.localOnly == true
+                ? 'local'
+                : switch (currentAttachment?.kind) {
+                    BunnyAttachmentKind.image => 'image',
+                    BunnyAttachmentKind.video => 'video',
+                    _ => 'file',
+                  },
+      if (payload['file'] is Map && currentAttachment != null && currentAttachment.sizeKnown)
+        'fileSize': currentAttachment.size,
       if (payload['askId'] != null) '_askId': payload['askId'],
     };
     final savedPayload = Map<String, dynamic>.from(payload);
@@ -734,6 +756,16 @@ class _BunnyHomeState extends State<BunnyHome> {
       }
     });
     try {
+      final filePayload = savedPayload['file'];
+      final localRefId = filePayload is Map && filePayload['fileId'] is String
+          ? filePayload['fileId'] as String
+          : null;
+      if (localRefId != null) {
+        final referencePicker = localFiles;
+        if (referencePicker == null) throw const BunnyAttachmentException('local_file_unavailable');
+        await referencePicker.authorize([localRefId]);
+        _localTurnAuthorized = true;
+      }
       final result = await client.call('send', savedPayload);
       if (!mounted) return;
       final turnId = result['id'] as String?;
@@ -742,7 +774,11 @@ class _BunnyHomeState extends State<BunnyHome> {
       setState(() => sending = false);
       final token = ++generation;
       _poll(token, turnId);
-    } catch (_) {
+    } catch (error) {
+      if (_localTurnAuthorized) {
+        _localTurnAuthorized = false;
+        unawaited(localFiles?.revokeTurn() ?? Future<void>.value());
+      }
       if (!mounted) return;
       optimistic['_pending'] = false;
       optimistic['_error'] = 'send_failed';
@@ -752,6 +788,7 @@ class _BunnyHomeState extends State<BunnyHome> {
         waiting = false;
         _activeId = null;
       });
+      if (error is BunnyAttachmentException) _showError(_attachmentError(error.code));
     }
   }
 
@@ -820,6 +857,28 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (code == 'invalid_image') return label('仅支持 JPG/PNG/GIF/WEBP 图片', 'Only JPG/PNG/GIF/WEBP images are supported');
     if (code == 'invalid_video') return label('仅支持 MP4/MOV/AVI/MKV 视频', 'Only MP4/MOV/AVI/MKV videos are supported');
     if (code == 'invalid_file') return label('文件无效', 'Invalid file');
+    if (code == 'local_file_revoked') {
+      return label('文件授权已失效，请重新选择文件', 'File access expired; choose the file again');
+    }
+    if (code == 'not_seekable') {
+      return label('该文件不支持随机读取，请改选本地文件', 'This file cannot be read randomly; choose a local file');
+    }
+    if (code == 'size_unknown') {
+      return label('无法获取文件大小，请改选其他文件', 'Could not determine the file size; choose another file');
+    }
+    if (code == 'insufficient_space') {
+      return label('存储空间不足，请清理空间后重试', 'Not enough storage space');
+    }
+    if (code == 'local_file_unavailable' || code == 'invalid_selection' || code == 'unavailable') {
+      return label('文件不可用，请重新选择', 'File unavailable; choose again');
+    }
+    if (code == 'local_budget_exceeded') {
+      return label('本次读取已达上限，请在新回合继续', 'Read limit reached for this turn');
+    }
+    if (code.startsWith('zip_') || code == 'invalid_zip' || code == 'invalid_entry' ||
+        code == 'entry_not_found' || code == 'ambiguous_entry') {
+      return label('压缩包格式不受支持或已损坏', 'Unsupported or damaged archive');
+    }
     if (code == 'unsupported_provider' || code == 'video_upload_failed' || code.startsWith('upload_')) {
       return label('视频上传失败', 'Video upload failed');
     }
@@ -868,6 +927,21 @@ class _BunnyHomeState extends State<BunnyHome> {
     if (!ready || waiting || sending || uploading || transcribing) return;
     setState(() => uploading = true);
     try {
+      if (kind == BunnyAttachmentKind.file && localFiles != null) {
+        final local = await localFiles!.pickFile();
+        if (local == null) {
+          if (mounted) setState(() => uploading = false);
+          return;
+        }
+        final previous = attachment;
+        if (previous?.localFileId != null) await localFiles!.release(previous!.localFileId!);
+        if (!mounted) return;
+        setState(() {
+          attachment = local;
+          uploading = false;
+        });
+        return;
+      }
       BunnyAttachment? picked;
       if (kind == BunnyAttachmentKind.image) {
         picked = await picker.pickImage();
@@ -1334,7 +1408,11 @@ class _BunnyHomeState extends State<BunnyHome> {
   Widget _userAttachment(BunnyData row, ColorScheme colors) {
     final id = '${row['id']}';
     final name = '${row['file']}';
-    final local = row['fileKind'] == 'local';
+    final kind = row['fileKind'];
+    final local = kind == 'local';
+    final reference = kind == 'reference';
+    final sizeRaw = row['fileSize'];
+    final sizeLabel = sizeRaw is int ? bunnyFileSize(sizeRaw) : label('大小未知', 'Size unknown');
     final thumbRaw = row['fileThumb'];
     Uint8List? thumb;
     if (thumbRaw is String && thumbRaw.isNotEmpty) {
@@ -1391,9 +1469,18 @@ class _BunnyHomeState extends State<BunnyHome> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: textColor),
                   ),
+                  Text(
+                    sizeLabel,
+                    style: TextStyle(fontSize: 10.5, color: textColor.withValues(alpha: .8)),
+                  ),
                   if (local)
                     Text(
                       label('本地文件', 'Local file'),
+                      style: TextStyle(fontSize: 10.5, color: textColor.withValues(alpha: .8)),
+                    ),
+                  if (reference)
+                    Text(
+                      label('引用文件', 'Referenced file'),
                       style: TextStyle(fontSize: 10.5, color: textColor.withValues(alpha: .8)),
                     ),
                 ],
@@ -1439,6 +1526,14 @@ class _BunnyHomeState extends State<BunnyHome> {
     );
   }
 
+  Future<void> _removeAttachment() async {
+    final current = attachment;
+    if (current == null) return;
+    setState(() => attachment = null);
+    final id = current.localFileId;
+    if (id != null) await localFiles?.release(id);
+  }
+
   Widget _attachmentChip(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     if (uploading && attachment == null) {
@@ -1449,7 +1544,7 @@ class _BunnyHomeState extends State<BunnyHome> {
           children: [
             const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
             const SizedBox(width: 8),
-            Text(label('上传中...', 'Uploading...'), style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant)),
+            Text(label('准备中...', 'Preparing...'), style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant)),
           ],
         ),
       );
@@ -1486,7 +1581,7 @@ class _BunnyHomeState extends State<BunnyHome> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              '${item.name} · ${bunnyFileSize(item.size)}${item.localOnly ? ' · ${label('本地文件', 'Local file')}' : ''}',
+              '${item.name} · ${item.sizeKnown ? bunnyFileSize(item.size) : label('大小未知', 'Size unknown')}${item.localFileId != null ? ' · ${label('引用文件', 'Referenced file')}' : item.localOnly ? ' · ${label('本地文件', 'Local file')}' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, color: colors.onSurface),
@@ -1497,7 +1592,7 @@ class _BunnyHomeState extends State<BunnyHome> {
             tooltip: label('移除附件', 'Remove attachment'),
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.close_rounded, size: 16),
-            onPressed: uploading ? null : () => setState(() => attachment = null),
+            onPressed: uploading ? null : _removeAttachment,
           ),
         ],
       ),
