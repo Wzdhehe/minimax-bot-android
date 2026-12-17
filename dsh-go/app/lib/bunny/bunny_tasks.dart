@@ -518,6 +518,7 @@ class BunnyTaskTimelineItem {
     required this.createdAtMs,
     this.role,
     this.text,
+    this.messageExtras = const {},
     this.thinking,
     this.tool,
     this.request,
@@ -532,6 +533,7 @@ class BunnyTaskTimelineItem {
   final int createdAtMs;
   final String? role;
   final String? text;
+  final Map<String, dynamic> messageExtras;
   final BunnyTaskThinking? thinking;
   final BunnyTaskToolCall? tool;
   final BunnyTaskRequest? request;
@@ -811,6 +813,7 @@ class _Draft {
     required this.createdAtMs,
     this.role,
     this.text,
+    this.messageExtras = const {},
     this.toolDraft,
     this.requestRaw,
     this.requestSessionId,
@@ -826,6 +829,7 @@ class _Draft {
   int createdAtMs;
   final String? role;
   final String? text;
+  final Map<String, dynamic> messageExtras;
   final _ToolDraft? toolDraft;
   final Map<String, dynamic>? requestRaw;
   final String? requestSessionId;
@@ -935,6 +939,12 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
         seq: seq,
         createdAtMs: at,
         role: type == 'message.user' ? 'user' : 'assistant',
+        messageExtras: {
+          if (payload['quote'] is Map) 'quote': payload['quote'],
+          if (payload['file'] is String) 'file': payload['file'],
+          if (payload['fileSize'] is int) 'fileSize': payload['fileSize'],
+          if (payload['fileKind'] is String) 'fileKind': payload['fileKind'],
+        },
         text: _string(payload['text']),
       ));
       continue;
@@ -1128,6 +1138,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
           createdAtMs: draft.createdAtMs,
           role: draft.role,
           text: draft.text ?? '',
+          messageExtras: draft.messageExtras,
         ),
         BunnyTaskItemKind.thinking => BunnyTaskTimelineItem(
           kind: draft.kind,

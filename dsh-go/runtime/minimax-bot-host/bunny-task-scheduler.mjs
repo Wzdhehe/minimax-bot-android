@@ -144,6 +144,9 @@ function createStore(rawDb, now) {
   try {
     rawDb.exec(RUNTIME_DDL);
     rawDb.exec(INPUTS_DDL);
+    rawDb.exec(`CREATE TABLE IF NOT EXISTS bunny_task_input_extras (
+      input_id INTEGER PRIMARY KEY REFERENCES ${TASK_INPUTS_TABLE}(input_id) ON DELETE CASCADE,
+      payload TEXT NOT NULL)`);
     rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_INPUTS_TABLE}_pending ON ${TASK_INPUTS_TABLE} (session_id, state)`);
     rawDb.exec(REQUESTS_DDL);
     rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_REQUESTS_TABLE}_pending ON ${TASK_REQUESTS_TABLE} (session_id, status)`);
@@ -218,7 +221,10 @@ function createStore(rawDb, now) {
     updatedAtMs: Number(row.updated_at_ms),
   } : undefined;
 
+  const getExtras = rawDb.prepare('SELECT payload FROM bunny_task_input_extras WHERE input_id=?');
+  const putExtras = rawDb.prepare('INSERT INTO bunny_task_input_extras VALUES (?,?)');
   const inputRow = row => row ? {
+    extras: JSON.parse(getExtras.get(row.input_id)?.payload ?? 'null') ?? undefined,
     inputId: Number(row.input_id),
     sessionId: row.session_id,
     kind: row.kind,
@@ -286,6 +292,7 @@ function createStore(rawDb, now) {
       const result = insertInput.run(row.sessionId, row.kind, row.content, row.requestRef ?? null,
         row.permissionJson ?? null, row.state ?? TASK_INPUT_STATES.pending, row.queueRequestId,
         row.queueItemId ?? null, row.turnId ?? null, row.createdAtMs, row.updatedAtMs);
+      if (row.extras) putExtras.run(Number(result.lastInsertRowid), JSON.stringify(row.extras));
       return this.input(Number(result.lastInsertRowid));
     },
     pendingInputs(sessionId) {
@@ -704,6 +711,7 @@ export function createBunnyTaskScheduler({
       }
       const round = {
         id: createId(),
+        extras: selectedInput?.extras,
         sessionId: view.sessionId,
         inputId: selectedInput?.inputId ?? null,
         kind,
@@ -1067,7 +1075,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId } = {}) {
+  async function append({ sessionId, text, requestId, extras } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1086,7 +1094,8 @@ export function createBunnyTaskScheduler({
       const queueRequestId = queueKey('task-append', sessionId, id);
       const existing = store.inputByQueue(sessionId, queueRequestId);
       if (existing) {
-        if (existing.kind === TASK_INPUT_KINDS.append && existing.content === content) {
+        if (existing.kind === TASK_INPUT_KINDS.append && existing.content === content &&
+            JSON.stringify(existing.extras) === JSON.stringify(extras)) {
           await pumpLocked();
           return { sessionId, requestId: id, kind: TASK_INPUT_KINDS.append, reused: true };
         }
@@ -1097,7 +1106,7 @@ export function createBunnyTaskScheduler({
       const activeHere = activeRound?.sessionId === sessionId;
       store.atomic(() => {
         store.inputInsert({
-          sessionId, kind: TASK_INPUT_KINDS.append, content, queueRequestId,
+          sessionId, kind: TASK_INPUT_KINDS.append, content, queueRequestId, extras,
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
         const nextState = WAITING_STATES.has(runtime.state)
@@ -1456,6 +1465,7 @@ export function createBunnyTaskScheduler({
     if (!round || round.sessionId !== sessionId || round.finished) throw failure('bunny_task_unavailable');
     return {
       runId: round.id,
+      ...(round.extras ? { extras: cloneJson(round.extras) } : {}),
       kind: round.kind,
       role: 'task',
       permissionMode: round.permissionMode,

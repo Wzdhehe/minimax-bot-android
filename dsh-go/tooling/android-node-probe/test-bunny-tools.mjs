@@ -685,3 +685,17 @@ for (const apiFormat of formats) {
 }
 
 console.log('PASS: P1 tool registry, role/condition lists, tool catalog, four protocols and tool result validation');
+
+{
+  const model = modelFor('anthropic-messages');
+  const client = scriptedClient([textEvents(model.apiFormat, 'read')]);
+  const run = { id: 'task-media', role: 'task', model,
+    quote: { role: 'assistant', text: 'earlier answer' },
+    file: { kind: 'image', name: 'test.png', mime: 'image/png', data: 'YWJj' } };
+  await coordinate(run, {
+    client, input: [{ role: 'user', content: 'inspect this' }], check() {},
+  }, () => {});
+  const blocks = client.requests[0].messages.at(-1).content;
+  assert.ok(blocks.some(item => item.type === 'image' && item.source.data === 'YWJj'));
+  assert.ok(blocks.some(item => item.type === 'text' && item.text.includes('earlier answer')));
+}

@@ -901,3 +901,20 @@ test('terminal transitions notify onTaskEnded and isolate a failing callback', a
   assert.equal(seen.length, before, 'late stop on an already cancelled task emits no terminal callback');
   await scheduler.close();
 });
+
+test('task follow-up keeps its own quote and attachment through the queue and retry', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100, content: '任务 A' });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  const extras = { quote: { role: 'assistant', text: 'select one' }, attachmentId: 'asset-1' };
+  const request = { sessionId: 'task-a', text: 'read this', requestId: 'attach-1', extras };
+  await scheduler.append(request);
+  assert.equal((await scheduler.append(request)).reused, true);
+  await assert.rejects(scheduler.append({ ...request, extras: { attachmentId: 'asset-2' } }), /bunny_task_invalid/);
+  assert.equal(scheduler.roundFor('task-a').extras, undefined);
+  world.finish(scheduler, world.submissions[0]);
+  await waitFor(() => world.calls.submits.length === 2, 'follow-up');
+  assert.deepEqual(scheduler.roundFor('task-a').extras, extras);
+  world.finish(scheduler, world.submissions[1]);
+});

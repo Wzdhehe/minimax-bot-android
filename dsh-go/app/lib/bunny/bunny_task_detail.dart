@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
 import 'bunny_files.dart';
-import 'bunny_markdown.dart';
+import 'bunny_home.dart';
+import 'bunny_attachments.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
 import 'bunny_tasks.dart';
 import 'bunny_theme.dart';
 import 'bunny_timeline.dart';
 
-/// Replay of one background task with shared Ask/permission actions, follow-up
-/// input and a confirmed stop action. It shares the same taskId as the sidebar,
+/// Chat with a work model using the same composer and bubbles as the main
+/// conversation. It shares the same taskId as the sidebar,
 /// main chat cards, reports and notifications.
 class BunnyTaskDetailPage extends StatefulWidget {
   const BunnyTaskDetailPage({
@@ -21,8 +23,16 @@ class BunnyTaskDetailPage extends StatefulWidget {
     required this.sessionId,
     this.settings,
     this.initialSummary,
+    this.client,
+    this.picker,
+    this.catalog,
+    this.changePermission,
   });
 
+  final BunnyClient? client;
+  final BunnyPicker? picker;
+  final BunnyData? catalog;
+  final Future<void> Function(String)? changePermission;
   final BunnyTaskCall call;
   final String sessionId;
   final BunnySettings? settings;
@@ -37,6 +47,17 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   final List<Map<String, dynamic>> _events = [];
   int _cursor = 0;
   bool _hasMore = false;
+  int _olderThrough = 0;
+  final _scroll = ScrollController();
+
+  void _followLatest([int attempts = 4]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients || _scroll.position.isScrollingNotifier.value) return;
+      if (_scroll.position.extentAfter <= 1) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      if (attempts > 1) _followLatest(attempts - 1);
+    });
+  }
   bool _loading = true;
   bool _loadingMore = false;
   bool _polling = false;
@@ -44,7 +65,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   Object? _moreError;
   int _generation = 0;
   Timer? _pollTimer;
-  final TextEditingController _append = TextEditingController();
+  late final BunnyData _catalog = {...?widget.catalog};
   bool _appending = false;
   bool _stopping = false;
   String? _appendRequestId;
@@ -78,7 +99,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   void dispose() {
     _generation++;
     _pollTimer?.cancel();
-    _append.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -153,32 +174,33 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     }
   }
 
-  Future<void> _sendAppend() async {
+  Future<bool> _sendAppend(BunnyData payload) async {
     final task = _task;
-    if (task == null || _appending) return;
+    if (task == null || _appending) return false;
     final zh = _zh;
-    final text = _append.text.trim();
-    if (text.isEmpty) return;
+    final text = payload['text'] as String;
+    final signature = jsonEncode(payload);
+    if (text.isEmpty) return false;
     if (text.length > 16000) {
       _showActionError(zh ? '追加内容不能超过 16000 字' : 'Follow-up text must stay under 16000 characters');
-      return;
+      return false;
     }
     String requestId;
-    if (_appendRequestId != null && _appendRequestText == text) {
+    if (_appendRequestId != null && _appendRequestText == signature) {
       requestId = _appendRequestId!;
     } else {
       requestId = 'ui-${DateTime.now().microsecondsSinceEpoch}';
       _appendRequestId = requestId;
-      _appendRequestText = text;
+      _appendRequestText = signature;
     }
     setState(() {
       _appending = true;
       _actionError = null;
     });
     try {
-      await widget.call('task/append', {'sessionId': widget.sessionId, 'text': text, 'requestId': requestId});
-      if (!mounted) return;
-      _append.clear();
+      await widget.call('task/append', {'sessionId': widget.sessionId, ...payload, 'requestId': requestId});
+      if (!mounted) return false;
+
       _appendRequestId = null;
       _appendRequestText = '';
       setState(() {
@@ -186,10 +208,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         _actionError = null;
       });
       await _load();
+      return true;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _appending = false);
       _showActionError(bunnyTaskErrorText(error, zh));
+      return false;
     }
   }
 
@@ -205,13 +229,22 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       });
     }
     try {
-      final response = await widget.call('task', {'sessionId': widget.sessionId});
-      final parsed = bunnyParseTaskPage(response, widget.sessionId, 0);
+      var response = await widget.call('task', {'sessionId': widget.sessionId});
+      var parsed = bunnyParseTaskPage(response, widget.sessionId, 0);
+      final latest = (parsed['task'] as BunnyTaskModel).latestSeq;
+      final older = parsed['hasMore'] == true && latest > 50 ? latest - 50 : 0;
+      if (older > 0 && mounted && generation == _generation) {
+        response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': older});
+        parsed = bunnyParseTaskPage(response, widget.sessionId, older);
+      }
       if (!mounted || generation != _generation) return;
       final task = parsed['task'] as BunnyTaskModel;
       final events = parsed['events'] as List<Map<String, dynamic>>;
       setState(() {
         _task = task;
+        _olderThrough = older;
+        final raw = response['task'];
+        if (raw is Map && raw['model'] is Map) _catalog['assistant'] = raw['model'];
         _events
           ..clear()
           ..addAll(events);
@@ -221,6 +254,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         _error = null;
         _moreError = null;
       });
+      _followLatest();
       await _markSeen();
       _schedulePoll();
     } catch (error) {
@@ -229,6 +263,33 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         _loading = false;
         _error = error;
       });
+    }
+  }
+
+  Future<void> _loadEarlier() async {
+    if (_loading || _loadingMore || _olderThrough <= 0) return;
+    final generation = _generation;
+    final end = _olderThrough;
+    final after = end > 50 ? end - 50 : 0;
+    setState(() { _loadingMore = true; _moreError = null; });
+    try {
+      final response = await widget.call('task', {
+        'sessionId': widget.sessionId, 'afterSeq': after, 'limit': end - after,
+      });
+      final parsed = bunnyParseTaskPage(response, widget.sessionId, after);
+      if (!mounted || generation != _generation) return;
+      final earlier = (parsed['events'] as List<BunnyData>).where((e) => (e['seq'] as int) <= end);
+      setState(() {
+        _events.insertAll(0, earlier);
+        _olderThrough = after;
+      });
+    } catch (error) {
+      if (mounted && generation == _generation) setState(() => _moreError = error);
+    } finally {
+      if (mounted && generation == _generation) {
+        setState(() => _loadingMore = false);
+        _schedulePoll();
+      }
     }
   }
 
@@ -289,12 +350,14 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       if (!mounted || generation != _generation) return;
       final events = parsed['events'] as List<Map<String, dynamic>>;
+      final follow = events.isNotEmpty && _scroll.hasClients && _scroll.position.extentAfter < 72;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
         _events.addAll(events);
         _cursor = parsed['nextCursor'] as int;
         _hasMore = parsed['hasMore'] as bool;
       });
+      if (follow) _followLatest();
       await _markSeen();
     } catch (_) {
       // Keep the last good replay; the next one-shot poll retries while active.
@@ -340,114 +403,62 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     final theme = Theme.of(context);
     final zh = _zh;
     final title = _task?.displayTitle(zh) ?? (zh ? '任务详情' : 'Task details');
-    return ScrollConfiguration(
-      behavior: bunnyNoStretchScrollBehavior,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          actions: [
-            IconButton(
-              key: const Key('bunny.task.refresh'),
-              tooltip: zh ? '刷新任务' : 'Refresh task',
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: _loading ? null : _load,
-            ),
-          ],
-        ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 740),
-              child: Column(
-                children: [
-                  if (_loading && _task != null) const LinearProgressIndicator(minHeight: 2),
-                  Expanded(child: _body(context, theme, zh)),
-                  if (_task != null && !_isCancelled(_task!.state)) _appendBar(context, theme, zh),
+    return BunnyHome(
+      client: widget.client,
+      picker: widget.picker,
+      settings: widget.settings,
+      taskChat: BunnyTaskChat(
+        send: _sendAppend,
+        showTime: _showFullTime,
+        catalog: _catalog,
+        changePermission: widget.changePermission,
+        layout: (composer, bubble) => ScrollConfiguration(
+            behavior: bunnyNoStretchScrollBehavior,
+            child: Scaffold(
+              appBar: AppBar(
+                title: TextButton(
+                  key: const Key('bunny.task.header'),
+                  onPressed: _task == null ? null : () => showModalBottomSheet<void>(
+                    context: context, showDragHandle: true, useSafeArea: true,
+                    builder: (context) => SingleChildScrollView(child: _header(context, theme, zh, _task!)),
+                  ),
+                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+                actions: [
+                  if (_task != null) _StateChip(state: _task!.state, zh: zh),
+                  if (_task != null && _isActive(_task!.state))
+                    IconButton(
+                      key: const Key('bunny.task.stop'),
+                      tooltip: zh ? '停止任务' : 'Stop task',
+                      onPressed: _stopping ? null : _stopTask,
+                      icon: const Icon(Icons.stop_circle_outlined),
+                    ),
+                  IconButton(
+                    key: const Key('bunny.task.refresh'),
+                    tooltip: zh ? '刷新任务' : 'Refresh task',
+                    icon: const Icon(Icons.refresh_rounded),
+                    onPressed: _loading ? null : _load,
+                  ),
                 ],
               ),
+              body: SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 740),
+                    child: Column(
+                      children: [
+                        if (_loading && _task != null) const LinearProgressIndicator(minHeight: 2),
+                        if (_actionError != null)
+                          Text(_actionError!, key: const Key('bunny.task.actionError'), style: TextStyle(color: theme.colorScheme.error)),
+                        Expanded(child: _body(context, theme, zh, bubble)),
+                        if (_task != null && !_isCancelled(_task!.state)) composer,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
         ),
-      ),
-    );
-  }
-
-  Widget _appendBar(BuildContext context, ThemeData theme, bool zh) {
-    final colors = theme.colorScheme;
-    final task = _task;
-    final active = task != null && _isActive(task.state);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_actionError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                _actionError!,
-                key: const Key('bunny.task.actionError'),
-                style: TextStyle(fontSize: 12, color: colors.error, height: 1.35),
-              ),
-            ),
-          if (active)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    zh ? '任务在后台运行，可以随时补充要求。' : 'The task runs in the background; you can add requirements at any time.',
-                    style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  key: const Key('bunny.task.stop'),
-                  onPressed: _stopping ? null : _stopTask,
-                  icon: _stopping
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.stop_circle_outlined, size: 18),
-                  label: Text(zh ? '停止任务' : 'Stop task'),
-                ),
-              ],
-            ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('bunny.task.append.field'),
-                  controller: _append,
-                  enabled: !_appending,
-                  minLines: 1,
-                  maxLines: 4,
-                  maxLength: 16000,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _sendAppend(),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    counterText: '',
-                    hintText: zh ? '给任务追加要求…' : 'Add a follow-up for this task…',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                key: const Key('bunny.task.append.send'),
-                tooltip: zh ? '追加要求' : 'Send follow-up',
-                onPressed: _appending ? null : _sendAppend,
-                icon: _appending
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.send_rounded, size: 18),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -463,7 +474,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     );
   }
 
-  Widget _body(BuildContext context, ThemeData theme, bool zh) {
+  Widget _body(BuildContext context, ThemeData theme, bool zh, Widget Function(BunnyData) bubble) {
     final task = _task;
     if (task == null && _loading) {
       return const Center(
@@ -509,10 +520,16 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
+        controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          _header(context, theme, zh, task),
+          if (_olderThrough > 0)
+            TextButton(
+              key: const Key('bunny.task.earlier'),
+              onPressed: _loadingMore ? null : _loadEarlier,
+              child: Text(zh ? '加载更早的消息' : 'Load earlier messages'),
+            ),
           if (showPending) ...[
             const SizedBox(height: 10),
             _requestCard(pending, pending: true),
@@ -549,9 +566,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                   ),
                 ),
               ),
-            _timelineItem(context, item, zh, nowMs),
+            _timelineItem(context, item, zh, nowMs, bubble),
           ],
-          if (_hasMore || _loadingMore || _moreError != null)
+          if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(),
+          if (_hasMore || _moreError != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Column(
@@ -566,7 +584,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                         style: TextStyle(fontSize: 12, color: colors.error),
                       ),
                     ),
-                  FilledButton.tonal(
+                  if (_hasMore) FilledButton.tonal(
                     key: const Key('bunny.task.loadMore'),
                     onPressed: _loadingMore ? null : _loadMore,
                     child: Text(_loadingMore ? (zh ? '加载中…' : 'Loading…') : (zh ? '加载更多' : 'Load more')),
@@ -579,9 +597,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     );
   }
 
-  Widget _timelineItem(BuildContext context, BunnyTaskTimelineItem item, bool zh, int nowMs) {
+  Widget _timelineItem(BuildContext context, BunnyTaskTimelineItem item, bool zh, int nowMs, Widget Function(BunnyData) bubble) {
     return switch (item.kind) {
-      BunnyTaskItemKind.message => _MessageBubble(item: item, zh: zh, showTime: _showFullTime),
+      BunnyTaskItemKind.message => KeyedSubtree(
+        key: Key('bunny.task.message.${item.seq}'),
+        child: bubble({...item.messageExtras, 'id': item.id, 'role': item.role, 'text': item.text, 'createdAtMs': item.createdAtMs}),
+      ),
       BunnyTaskItemKind.thinking => _ThinkingCard(
         key: ValueKey('thinking-${item.seq}'),
         thinking: item.thinking!,
@@ -615,7 +636,6 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     final colors = theme.colorScheme;
     final stateColor = bunnyTaskStateColor(context, task.state);
     return Container(
-      key: const Key('bunny.task.header'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
@@ -636,7 +656,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                 ),
               ),
               const SizedBox(width: 10),
-              _StateChip(state: task.state, zh: zh),
+
             ],
           ),
           const SizedBox(height: 10),
@@ -762,63 +782,6 @@ class _StateChip extends StatelessWidget {
             bunnyTaskStateLabel(state, zh),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.item, required this.zh, required this.showTime});
-  final BunnyTaskTimelineItem item;
-  final bool zh;
-  final ValueChanged<int> showTime;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final user = item.role == 'user';
-    final text = item.text ?? '';
-    final bubbleColor = user ? colors.primaryContainer : colors.surfaceContainerLow;
-    final textColor = user ? colors.onPrimaryContainer : colors.onSurface;
-    final radius = BorderRadius.only(
-      topLeft: const Radius.circular(16),
-      topRight: const Radius.circular(16),
-      bottomLeft: Radius.circular(user ? 16 : 4),
-      bottomRight: Radius.circular(user ? 4 : 16),
-    );
-    final bubble = ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: user ? 540 : 640),
-      child: Material(
-        color: bubbleColor,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: colors.outlineVariant.withValues(alpha: .6))),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: Key('bunny.task.message.${item.seq}'),
-          onTap: item.createdAtMs > 0 ? () => showTime(item.createdAtMs) : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: user
-                ? Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: textColor, height: 1.45))
-                : BunnyMarkdown(text: text, style: theme.textTheme.bodyMedium?.copyWith(color: textColor, height: 1.45)),
-          ),
-        ),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Column(
-        crossAxisAlignment: user ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, right: 4, bottom: 3),
-            child: Text(
-              user ? (zh ? '你' : 'You') : (zh ? '工作模型' : 'Work model'),
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.onSurfaceVariant),
-            ),
-          ),
-          if (user) Align(alignment: Alignment.centerRight, child: bubble) else Align(alignment: Alignment.centerLeft, child: bubble),
         ],
       ),
     );

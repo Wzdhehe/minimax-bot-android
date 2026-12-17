@@ -1506,6 +1506,6 @@ export async function coordinate(run, { client, input, signal, check, files, onP
   const requestTools = role === 'task'
     ? toolsForRequest({ role: 'task', hasAttachments })
     : toolsForRequest({ role: 'assistant', greeting: isGreetingOnly(latestUserText), hasWorker: Boolean(run.worker), hasAttachments });
-  await work(run.model, input, requestTools, role === 'task' ? null : run.file, role, 0);
+  await work(run.model, input, requestTools, run.file, role, 0);
   return segments;
 }

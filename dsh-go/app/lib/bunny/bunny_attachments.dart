@@ -405,7 +405,8 @@ Future<BunnyAttachment> makePickedBunnyImage({
 }
 
 class DeviceBunnyPicker implements BunnyPicker {
-  const DeviceBunnyPicker();
+  const DeviceBunnyPicker({this.queued = false});
+  final bool queued;
 
   @override
   Future<BunnyAttachment?> pickImage() async {
@@ -421,6 +422,13 @@ class DeviceBunnyPicker implements BunnyPicker {
     final size = await x.length();
     // Validate the extension and the 10 MiB ceiling before reading any bytes.
     checkBunnyAttachment(name, size, BunnyAttachmentKind.image);
+    // Queued tasks cannot borrow the foreground turn's temporary SAF grant.
+    if (queued && size > bunnyImageInlineMaxBytes) {
+      final bytes = await x.readAsBytes();
+      checkBunnyAttachment(name, bytes.length, BunnyAttachmentKind.image);
+      return BunnyAttachment(name: name, mime: bunnyMimeFor(name), kind: BunnyAttachmentKind.image,
+          size: bytes.length, bytes: bytes, thumb: await bunnyMakeThumbnail(bytes));
+    }
     return makePickedBunnyImage(
       path: x.path,
       name: name,

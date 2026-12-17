@@ -451,12 +451,14 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
         dedupeKey: 'task:created',
       });
     },
-    userMessage(sessionId, { roundId, kind, turnId, messageId, text } = {}) {
+    userMessage(sessionId, { roundId, kind, turnId, messageId, text, quote, file, fileKind, fileSize } = {}) {
       if (!identifier(sessionId) || typeof messageId !== 'string' || !messageId) return undefined;
       return append(sessionId, {
         type: TASK_EVENT_TYPES.messageUser,
         payload: {
           messageId, turnId, text,
+          ...(quote ? { quote: { role: quote.role, text: quote.text } } : {}),
+          ...(file ? { file, fileKind, ...(Number.isSafeInteger(fileSize) ? { fileSize } : {}) } : {}),
           ...(typeof kind === 'string' && kind ? { kind } : {}),
         },
         ...(identifier(roundId) ? { roundId } : {}),

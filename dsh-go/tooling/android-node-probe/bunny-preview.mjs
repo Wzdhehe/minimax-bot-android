@@ -610,20 +610,38 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     abort: (...args) => context.abort(...args),
     close: async () => {},
   };
+  // Resolve local files from trusted storage again at dispatch. A queued
+  // task never inherits another turn's file grant or a client-provided path.
+  function taskMedia(extras, model) {
+    const items = [];
+    let input = extras?.file;
+    if (extras?.attachmentId) {
+      const asset = attachments.get(extras.attachmentId);
+      if (!asset) throw Error('attachment_missing');
+      items.push(asset);
+      input = { name: asset.name, mime: asset.mime, local: true, size: asset.size,
+        assetId: asset.id, path: asset.path };
+    }
+    if (!input) return { items };
+    const entry = available.find(m => m.providerId === model?.providerId && m.modelId === model?.modelId);
+    if (!entry) throw Error('bunny_model_unavailable');
+    return { items, file: fileOf(input, entry) };
+  }
   const taskExecutor = createBunnyTextExecutor({
     binding: models, acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
     async coordinate(ctx) {
       const round = tasks.roundFor(ctx.sessionId);
+      const media = taskMedia(round.extras, ctx.model);
       const run = {
         id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
-        permissionMode: round.permissionMode,
+        permissionMode: round.permissionMode, file: media.file, quote: round.extras?.quote,
         source: { kind: 'task', sessionId: ctx.sessionId, runId: round.runId, userMessageId: ctx.userId },
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),
         ...(round.permission ? { permission: round.permission } : {}),
       };
       const result = await coordinate(run, {
         ...ctx,
-        files: { store: files, attachments: { store: attachments, items: [],
+        files: { store: files, attachments: { store: attachments, items: media.items,
           ...(localProvider ? { provider: localProvider } : {}) } },
         onPermissionOutcome(requestId, outcome, outcomeResult) {
           if (typeof requestId !== 'string' || !requestId) return;
@@ -641,7 +659,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     onUserMessage({ sessionId, turnId, messageId, text }) {
       const round = taskRound(sessionId);
       taskRecorder.userMessage(sessionId, {
-        roundId: round?.runId, kind: round?.kind, turnId, messageId, text,
+        roundId: round?.runId, kind: round?.kind, turnId, messageId,
+        text, quote: round?.extras?.quote, file: round?.extras?.name,
+        fileKind: round?.extras?.fileKind, fileSize: round?.extras?.fileSize,
       });
     },
     onFailure: ({ userMessageId, error }) => {
@@ -856,8 +876,26 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (path === '/task') return taskQuery.getTask(body ?? {});
     if (path === '/task/inbox') return taskInbox();
     if (path === '/task/append') {
-      if (!onlyKeys(body, ['sessionId', 'text', 'requestId'])) throw Error('bunny_task_invalid');
+      if (!onlyKeys(body, ['sessionId', 'text', 'requestId', 'quote', 'file'])) throw Error('bunny_task_invalid');
+      const extras = {};
+      if (body.quote) extras.quote = quoteOf(body.quote);
+      if (body.file) {
+        const { name, attachmentId, mime, base64, ref, thumb, local } = body.file;
+        if (local === true) {
+          if (typeof attachmentId !== 'string' || !attachmentId) throw Error('attachment_missing');
+          extras.attachmentId = attachmentId;
+        } else {
+          extras.file = { name, mime, ...(ref ? { ref } : { base64 }), ...(thumb ? { thumb } : {}) };
+        }
+        const task = await tasks.getTask(body.sessionId);
+        const { file } = taskMedia(extras, task?.model);
+        if (name !== file.name) throw Error('attachment_name_mismatch');
+        extras.name = file.name;
+        extras.fileKind = file.local ? 'local' : file.kind ?? 'file';
+        if (Number.isSafeInteger(file.size)) extras.fileSize = file.size;
+      }
       return tasks.append({
+        ...(Object.keys(extras).length ? { extras } : {}),
         sessionId: body.sessionId, text: body.text,
         ...(body.requestId !== undefined ? { requestId: body.requestId } : {}),
       });

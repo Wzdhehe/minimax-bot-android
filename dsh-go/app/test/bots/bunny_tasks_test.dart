@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
@@ -563,11 +564,15 @@ void main() {
     expect(calls.single.$2, {'sessionId': 'task-1'});
     expect(await settings.readTaskSeenSeqs(), {'task-1': 10});
     expect(find.byKey(const Key('bunny.task.header')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.header')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.title')), findsOneWidget);
     expect(find.text('汇总 CSV 并生成报告'), findsWidgets);
     expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已完成')), findsOneWidget);
     expect(find.text('默认空间'), findsOneWidget);
     expect(find.text('report.md 包含每月汇总'), findsOneWidget);
+    Navigator.of(tester.element(find.byKey(const Key('bunny.task.title')))).pop();
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.stage.r1')), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.tool.r1:1')), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.tool.r1:2')), findsOneWidget);
@@ -705,6 +710,32 @@ void main() {
     expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已完成')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  testWidgets('long task opens at the tail and fetches the previous range once', (tester) async {
+    final calls = <BunnyData>[];
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      sessionId: 'task-1',
+      call: (action, [body]) async {
+        calls.add(body!);
+        final after = body['afterSeq'] as int? ?? 0;
+        final end = after + (body['limit'] as int? ?? 50);
+        return detailResponse(taskDetail(latestSeq: 60), [
+          for (int i = after + 1; i <= end; i++)
+            taskEvent(seq: i, type: 'message.user', payload: {'text': 'user $i'}),
+        ], hasMore: end < 60);
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('user 60'), findsOneWidget);
+    final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.earlier')));
+    await tester.pumpAndSettle();
+    expect(find.text('user 1'), findsOneWidget);
+    expect(calls.last, {'sessionId': 'task-1', 'afterSeq': 0, 'limit': 10});
+    expect(find.byKey(const Key('bunny.task.earlier')), findsNothing);
   });
 
   testWidgets('task detail paginates events by cursor and updates seen sequence', (tester) async {
@@ -1110,6 +1141,10 @@ void main() {
     final appends = <Map<String, dynamic>>[];
     final stops = <Map<String, dynamic>>[];
     await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      picker: FakePicker()..file = BunnyAttachment(
+        name: 'dates.txt', mime: 'text/plain', kind: BunnyAttachmentKind.file,
+        size: 3, bytes: Uint8List.fromList([97, 98, 99]),
+      ),
       call: (action, [body]) async {
         if (action == 'task/append') {
           appendAttempts++;
@@ -1137,11 +1172,22 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.stop')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.message.1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.reply_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach.file')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.attachment')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('bunny.task.append.field')), '补充日期范围');
     await tester.pump();
     await tester.tap(find.byKey(const Key('bunny.task.append.send')));
     await tester.pumpAndSettle();
     expect(appends.length, 1);
+    expect(appends.single['quote'], {'role': 'user', 'text': '开始处理'});
+    expect(appends.single['file']['base64'], 'YWJj');
     expect(appends.single['sessionId'], 'task-1');
     expect(appends.single['text'], '补充日期范围');
     expect(appends.single['requestId'], isA<String>());
@@ -1601,6 +1647,10 @@ void main() {
     await tester.pumpAndSettle();
     final toolToggle = find.byKey(const Key('bunny.task.tool.toggle.r1:1'));
     final thinkingToggle = find.byKey(const Key('bunny.task.thinking.toggle.3'));
+    final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
+    expect(scroll.offset, greaterThan(0));
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(toolToggle);
     await tester.tap(toolToggle);
     await tester.pump();

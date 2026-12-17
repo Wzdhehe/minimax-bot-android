@@ -208,6 +208,17 @@ class BunnyClient {
   void close() => _http.close(force: true);
 }
 
+/// A task owns its timeline and transport. The conversation widgets, draft,
+/// quote selection, attachment picker and voice controls belong to this surface.
+class BunnyTaskChat {
+  const BunnyTaskChat({required this.layout, required this.send, required this.catalog, required this.showTime, this.changePermission});
+  final Widget Function(Widget composer, Widget Function(BunnyData) bubble) layout;
+  final Future<bool> Function(BunnyData) send;
+  final BunnyData catalog;
+  final ValueChanged<int> showTime;
+  final Future<void> Function(String)? changePermission;
+}
+
 class BunnyHome extends StatefulWidget {
   const BunnyHome({
     super.key,
@@ -220,8 +231,10 @@ class BunnyHome extends StatefulWidget {
     this.asr,
     this.readFile,
     this.mirror,
+    this.taskChat,
   });
 
+  final BunnyTaskChat? taskChat;
   final BunnyClient? client;
   final BunnyPicker? picker;
   final BunnyLocalFilePicker? localFiles;
@@ -238,7 +251,7 @@ class BunnyHome extends StatefulWidget {
 
 class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   late final BunnyClient client = widget.client ?? BunnyClient();
-  late final BunnyPicker picker = widget.picker ?? const DeviceBunnyPicker();
+  late final BunnyPicker picker = widget.picker ?? DeviceBunnyPicker(queued: widget.taskChat != null);
   late final BunnyLocalFilePicker? localFiles = widget.localFiles ??
       (widget.picker == null ? const DeviceBunnyLocalFilePicker() : null);
   late final BunnyVideoUploader uploader = widget.uploader ?? const ChannelBunnyVideoUploader();
@@ -292,6 +305,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    if (widget.taskChat != null) {
+      data = widget.taskChat!.catalog;
+      if (widget.settings != null) _refreshSettings();
+      return;
+    }
     WidgetsBinding.instance.addObserver(this);
     scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -336,7 +354,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _localTurnAuthorized = false;
       unawaited(localFiles?.endTurn() ?? Future<void>.value());
     }
-    client.close();
+    if (widget.taskChat == null || widget.client == null) client.close();
     asr.close();
     draft.dispose();
     _rowKeys.clear();
@@ -719,7 +737,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _changePermission(String mode) async {
-    await client.call('permission', {'mode': mode});
+    final change = widget.taskChat?.changePermission;
+    if (change != null) {
+      await change(mode);
+    } else {
+      await client.call('permission', {'mode': mode});
+    }
     if (!mounted) return;
     setState(() {
       if (data != null) data!['permission'] = mode;
@@ -1007,6 +1030,23 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         _showError(label('附件无法发送', 'Could not send attachment'));
         return;
       }
+    }
+    final chat = widget.taskChat;
+    if (chat != null) {
+      setState(() => sending = true);
+      try {
+        if (await chat.send(payload) && mounted) {
+          draft.clear();
+          setState(() {
+            replyQuote = null;
+            attachment = null;
+            selectedId = null;
+          });
+        }
+      } finally {
+        if (mounted) setState(() => sending = false);
+      }
+      return;
     }
     await _sendPayload(payload, clearComposer: true);
   }
@@ -1303,7 +1343,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!ready || waiting || sending || uploading || transcribing) return;
     setState(() => uploading = true);
     try {
-      if (kind == BunnyAttachmentKind.file && localFiles != null) {
+      if (kind == BunnyAttachmentKind.file && localFiles != null && widget.taskChat == null) {
         final local = await localFiles!.pickFile();
         if (local == null) {
           if (mounted) setState(() => uploading = false);
@@ -1505,6 +1545,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           call: _taskCall,
           sessionId: sessionId,
           initialSummary: summary,
+          client: client,
+          picker: widget.picker,
+          catalog: {'models': data?['models'], 'permission': permission, 'assistant': data?['task']},
+          changePermission: _changePermission,
           settings: settings,
         ),
       ),
@@ -1562,6 +1606,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final id = '${row['id']}';
     if (selectedId == id) return;
     setState(() => selectedId = id);
+    final time = row['createdAtMs'];
+    if (time is int && time > 0) widget.taskChat?.showTime(time);
   }
 
   Future<void> _copy(BunnyData row) async {
@@ -2151,9 +2197,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               _quoteBar(context),
               _attachmentChip(context),
               TextField(
-                key: const Key('bunny.draft'),
+                key: widget.taskChat == null ? const Key('bunny.draft') : const Key('bunny.task.append.field'),
                 controller: draft,
-                enabled: !busy,
+                enabled: !busy && (widget.taskChat == null || !sending),
                 minLines: 1,
                 maxLines: compact ? 1 : 4,
                 maxLength: 16000,
@@ -2219,7 +2265,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                     ValueListenableBuilder<TextEditingValue>(
                       valueListenable: draft,
                       builder: (context, value, _) => IconButton.filled(
-                        key: const Key('bunny.send'),
+                        key: widget.taskChat == null ? const Key('bunny.send') : const Key('bunny.task.append.send'),
                         tooltip: label('发送', 'Send'),
                         style: IconButton.styleFrom(
                           backgroundColor: colors.primary,
@@ -2354,6 +2400,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final task = widget.taskChat;
+    if (task != null) {
+      return task.layout(
+        _composer(context, MediaQuery.sizeOf(context).width < 400),
+        (row) => row['role'] == 'user' ? _userBubble(row) : _assistantBubble(row),
+      );
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final model = data?['assistant'];
@@ -2527,7 +2580,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                             if (requestEntry is BunnyTaskInboxEntry) {
                                               child = _taskRequestBubble(requestEntry);
                                             } else if (row['_thinking'] == true) {
-                                              child = const _BunnyThinkingBubble();
+                                              child = const BunnyThinkingBubble();
                                             } else if (row['role'] == 'user') {
                                               child = _userBubble(row);
                                             } else {
@@ -2643,13 +2696,13 @@ class _MeasureSizeState extends State<_MeasureSize> {
   }
 }
 
-class _BunnyThinkingBubble extends StatefulWidget {
-  const _BunnyThinkingBubble();
+class BunnyThinkingBubble extends StatefulWidget {
+  const BunnyThinkingBubble({super.key});
   @override
-  State<_BunnyThinkingBubble> createState() => _BunnyThinkingBubbleState();
+  State<BunnyThinkingBubble> createState() => BunnyThinkingBubbleState();
 }
 
-class _BunnyThinkingBubbleState extends State<_BunnyThinkingBubble> {
+class BunnyThinkingBubbleState extends State<BunnyThinkingBubble> {
   Timer? _timer;
   int _dots = 1;
 
