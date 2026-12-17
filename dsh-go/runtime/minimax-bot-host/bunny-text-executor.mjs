@@ -2,6 +2,53 @@
 // Text-only QueueTurnExecutor. No endpoint, credentials or process tools.
 import { createHash } from 'node:crypto';
 import { createNativeProbeClient } from './native-probe-client.mjs';
+import {
+  computeContextBudget, estimateMessageTokens, estimateTokens, extractUsage, hashMessages,
+  mergeUsage, resolveOutputLimit, trimOldestTurn,
+} from './bunny-context-budget.mjs';
+
+const HISTORY_PAGE_LIMIT = 100;
+const HISTORY_MAX_PAGES = 100;
+const HISTORY_MAX_MESSAGES = 10000;
+// Mirrors NativeProvider.kt's native messages fallback max_tokens.
+const FALLBACK_NATIVE_MAX_OUTPUT_TOKENS = 4096;
+
+// Only completed exchanges owned by this adapter and this Space may become
+// context. A turn may save several assistant bubbles; collect every one that
+// belongs to the same user turn before moving on. Never replay rejected,
+// interrupted, tool or system records.
+function extractHistory(rows, spaceId) {
+  const history = [];
+  if (!Array.isArray(rows)) return history;
+  for (let i = 0; i < rows.length;) {
+    const user = rows[i];
+    const owned = user?.role === 'user' && !user.kind &&
+      typeof user.bunnyTurn === 'string' && user.bunnySpace === spaceId &&
+      typeof user.msg_content === 'string';
+    if (!owned) { i++; continue; }
+    const answers = [];
+    let j = i + 1;
+    while (j < rows.length) {
+      const answer = rows[j];
+      if (answer.role !== 'assistant' || answer.kind || answer.bunnyTurn !== user.bunnyTurn ||
+          answer.bunnySpace !== user.bunnySpace || typeof answer.msg_content !== 'string') break;
+      answers.push(answer.msg_content);
+      j++;
+    }
+    if (answers.length) {
+      history.push({ role: 'user', content: user.msg_content },
+        { role: 'assistant', content: answers.join('\n') });
+      i = j;
+    } else i++;
+  }
+  return history;
+}
+
+function historyTokenEstimate(history, space) {
+  let tokens = estimateMessageTokens(history);
+  if (space) tokens += estimateTokens('Bunny Space context: ' + JSON.stringify({ name: space.name, goal: space.goal }));
+  return tokens;
+}
 
 export function delta(format, event) {
   if (!event || event.error || event.type === 'response.failed' || event.type === 'response.incomplete') throw Error('bunny_model_failed');
@@ -17,7 +64,7 @@ export function delta(format, event) {
   }
 }
 
-export function createBunnyTextExecutor({ binding, acceptance, messages, enabled, onDelta, coordinate, onReply, wake }) {
+export function createBunnyTextExecutor({ binding, acceptance, messages, enabled, onDelta, coordinate, onReply, wake, usage }) {
   const client = createNativeProbeClient(binding, 600_000);
   const pending = new Map();
   let active, closed = false;
@@ -30,8 +77,12 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
     if (!allowed() || !sessionId || !requestId || !text?.trim() || !model?.providerId || !model.modelId ||
         !['anthropic-messages','openai-completions','openai-responses','google-generative-ai'].includes(model.apiFormat) ||
         pending.size >= 32 || pending.has(requestId)) throw Error('bunny_submission_unavailable');
-    const entry = { sessionId, text, model: { providerId: model.providerId, modelId: model.modelId,
-      apiFormat: model.apiFormat }, space: space ? { id: space.id, name: space.name, goal: space.goal } : null };
+    const modelSnapshot = { providerId: model.providerId, modelId: model.modelId, apiFormat: model.apiFormat };
+    if (typeof model.effort === 'string' && model.effort.trim()) modelSnapshot.effort = model.effort.trim();
+    if (Number.isSafeInteger(model.contextWindow) && model.contextWindow > 0) modelSnapshot.contextWindow = model.contextWindow;
+    if (Number.isSafeInteger(model.maxTokens) && model.maxTokens > 0) modelSnapshot.maxTokens = model.maxTokens;
+    const entry = { sessionId, text, model: modelSnapshot,
+      space: space ? { id: space.id, name: space.name, goal: space.goal } : null };
     pending.set(requestId, entry);
     return () => { if (pending.get(requestId) === entry) pending.delete(requestId); };
   }
@@ -44,34 +95,32 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
         if (!allowed() || signal.aborted) throw Error('bunny_turn_closed');
       };
       check();
-      const previous = await messages.list(sessionId, { limit: 40 });
-      check();
-      const history = [];
-      // Only completed exchanges owned by this adapter and this Space may
-      // become context. A turn may save several assistant bubbles; collect
-      // every one that belongs to the same user turn before moving on. Do not
-      // replay rejected, interrupted, tool or system records.
-      for (let i = 0; i < previous.messages.length;) {
-        const user = previous.messages[i];
-        const owned = user?.role === 'user' && !user.kind &&
-          typeof user.bunnyTurn === 'string' && user.bunnySpace === (space?.id ?? null) &&
-          typeof user.msg_content === 'string';
-        if (!owned) { i++; continue; }
-        const answers = [];
-        let j = i + 1;
-        while (j < previous.messages.length) {
-          const answer = previous.messages[j];
-          if (answer.role !== 'assistant' || answer.kind || answer.bunnyTurn !== user.bunnyTurn ||
-              answer.bunnySpace !== user.bunnySpace || typeof answer.msg_content !== 'string') break;
-          answers.push(answer.msg_content);
-          j++;
+      // Load history page by page instead of a fixed 40-message slice. Pages
+      // are chronological newest-first from the query API and are prepended;
+      // stop once the model window is already exceeded (older turns could not
+      // fit) or the store reports no older page. Hard caps bound memory.
+      const windowTokens = resolveOutputLimit({ model, effort: model.effort }).windowTokens;
+      const spaceId = space?.id ?? null;
+      const pages = [];
+      let rowsLoaded = 0;
+      let before;
+      for (let pageIndex = 0; pageIndex < HISTORY_MAX_PAGES && rowsLoaded < HISTORY_MAX_MESSAGES; pageIndex++) {
+        const page = await messages.list(sessionId, { limit: HISTORY_PAGE_LIMIT,
+          ...(before !== undefined ? { before } : {}) });
+        check();
+        const batch = Array.isArray(page?.messages) ? page.messages : [];
+        if (batch.length) {
+          pages.unshift(batch);
+          rowsLoaded += batch.length;
         }
-        if (answers.length) {
-          history.push({ role: 'user', content: user.msg_content },
-            { role: 'assistant', content: answers.join('\n') });
-          i = j;
-        } else i++;
+        const loadedHistory = extractHistory(pages.flat(), spaceId);
+        if (historyTokenEstimate(loadedHistory, space) >= windowTokens) break;
+        const cursor = page?.nextCursor;
+        if (page?.hasMore !== true || typeof cursor !== 'string' || !cursor ||
+            cursor === before || !batch.length) break;
+        before = cursor;
       }
+      const history = extractHistory(pages.flat(), spaceId);
       const identity = { bunnyTurn: turnId, bunnySpace: space?.id ?? null };
       const committed = await messages.commitUserMessage({ sessionId, turnId, source: 'api',
         message: { ...identity, msg_id: delivery.userMessageId, role: 'user', msg_content: entry.text } });
@@ -82,13 +131,28 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
         JSON.stringify({ name: space.name, goal: space.goal }) });
       let segments = [];
       if (coordinate) {
-        const value = await coordinate({ client, input, signal, check, userId: delivery.userMessageId });
+        const value = await coordinate({ client, input, signal, check, userId: delivery.userMessageId,
+          sessionId, usage, model: entry.model });
         segments = Array.isArray(value) ? value : [value];
       } else {
+        // Native messages fallback (probe/chat verification only) has a fixed
+        // native Anthropic max_tokens of 4096 and sends no tool schemas, so it
+        // trims with the same 4096 output reserve and conservative window cap.
+        const fallbackModel = { ...model, maxTokens: FALLBACK_NATIVE_MAX_OUTPUT_TOKENS, effort: undefined };
+        const lastUser = [...input].reverse().find(message => message?.role === 'user');
+        const budget = computeContextBudget({ model: fallbackModel, effort: undefined, system: '',
+          tools: [], attachments: null, latestUser: lastUser ? lastUser.content : undefined,
+          contextLimit: fallbackModel.contextWindow });
+        while (estimateMessageTokens(input) > budget.availableInputTokens) {
+          if (!trimOldestTurn(input)) throw Error('context_window_too_small');
+        }
         let text = '';
+        let fallbackUsage = null;
         await client.stream({ providerId: model.providerId, modelId: model.modelId, messages: input, signal,
           async onEvent(event) {
             check();
+            const part = extractUsage(model.apiFormat, event);
+            if (part) fallbackUsage = mergeUsage(fallbackUsage, part);
             const value = delta(model.apiFormat, event);
             if (value === undefined || value === null || value === '') return;
             if (typeof value !== 'string' || text.length + value.length > 262144) throw Error('bunny_delta_invalid');
@@ -96,6 +160,14 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
             await onDelta?.({ sessionId, turnId, text: value });
           },
         });
+        if (usage && sessionId && fallbackUsage?.inputTokens > 0) {
+          try {
+            usage.record({ sessionId, model: fallbackModel, effort: undefined, system: '', tools: [],
+              contextLimit: fallbackModel.contextWindow, inputTokens: fallbackUsage.inputTokens,
+              outputTokens: fallbackUsage.outputTokens ?? 0, messageCount: input.length,
+              messagesHash: hashMessages(input), fixedTokens: 0 });
+          } catch {}
+        }
         segments = [text];
       }
       check();

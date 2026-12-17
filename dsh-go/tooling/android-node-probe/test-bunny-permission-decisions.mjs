@@ -16,7 +16,7 @@ import {
 } from './bunny-permissions.mjs';
 
 const base = 1_800_000_000_000;
-const model = { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 1000 };
+const model = { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 200000 };
 
 function textEvents(value) {
   return [

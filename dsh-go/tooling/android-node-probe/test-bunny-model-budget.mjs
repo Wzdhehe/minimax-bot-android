@@ -7,15 +7,25 @@ import {
   MODEL_REQUEST_MAX_BYTES,
   requestByteLength,
   fitRequest,
+  planRequest,
   payload,
   fileOf,
   toolsForRequest,
+  coordinate,
+  systemPromptFor,
 } from './bunny-actions.mjs';
 import { previewErrorCode } from './bunny-preview.mjs';
+import {
+  PROTOCOL_OUTPUT_FIELDS,
+  computeContextBudget,
+  estimateTokens,
+  resolveOutputLimit,
+  resolveRequestOutputLimit,
+} from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 
 const model = {
   providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages',
-  efforts: [], contextWindow: 1000, maxTokens: 1000, inputs: ['text', 'video'],
+  efforts: [], contextWindow: 4_000_000, maxTokens: 1000, inputs: ['text', 'video'],
 };
 const tools = toolsForRequest({ role: 'assistant' });
 
@@ -131,4 +141,194 @@ assert.throws(
   /unsupported_file/,
 );
 
-console.log('PASS: P3b final UTF-8 request budget, boundaries, error codes and mm_file capability');
+// D1: every protocol's final request body carries the budgeted output limit
+// (dynamic clamp included) and keeps protocol-specific output fields.
+{
+  const configured = { providerId: 'p', modelId: 'm', efforts: [], contextWindow: 100000, maxTokens: 128000 };
+  for (const [apiFormat, field] of Object.entries(PROTOCOL_OUTPUT_FIELDS)) {
+    const model = { ...configured, apiFormat };
+    const plan = planRequest(model, [{ role: 'user', content: 'hello' }], tools, null, 'assistant');
+    const limit = resolveOutputLimit({ model, effort: model.effort });
+    assert.equal(limit.maxOutputTokens, 50000, apiFormat + ' window clamps output to half');
+    assert.equal(plan.output.maxOutputTokens, 50000, apiFormat + ' planned output equals clamped cap');
+    assert.ok(plan.output.maxOutputTokens <= model.maxTokens);
+    if (apiFormat === 'anthropic-messages') {
+      assert.equal(plan.request.max_tokens, 50000);
+    } else if (apiFormat === 'openai-completions') {
+      assert.equal(plan.request.max_completion_tokens, 50000);
+      assert.deepEqual(plan.request.stream_options, { include_usage: true });
+      assert.equal('max_tokens' in plan.request, false);
+    } else if (apiFormat === 'openai-responses') {
+      assert.equal(plan.request.max_output_tokens, 50000);
+    } else {
+      assert.equal(plan.request.generationConfig.maxOutputTokens, 50000);
+    }
+    // Direct payload() calls must also carry the protocol output limit.
+    const direct = payload(model, [{ role: 'user', content: 'hello' }], tools, null, 'assistant');
+    assert.equal(requestByteLength(model, direct), requestByteLength(model, plan.request));
+    assert.ok(requestByteLength(model, plan.request) <= MODEL_REQUEST_MAX_BYTES);
+
+    const effortModel = { ...model, effort: 'high', maxTokens: 4096 };
+    const effortPlan = planRequest(effortModel, [{ role: 'user', content: 'hello' }], tools, null, 'assistant');
+    assert.equal(effortPlan.budget.thinkingReserveTokens, 16384);
+    assert.equal(effortPlan.output.maxOutputTokens, 4096);
+    if (apiFormat === 'anthropic-messages') {
+      assert.deepEqual(effortPlan.request.output_config, { effort: 'high' });
+      assert.equal(effortPlan.request.max_tokens, 4096);
+    } else if (apiFormat === 'google-generative-ai') {
+      assert.equal(effortPlan.request.generationConfig.maxOutputTokens, 4096);
+      assert.deepEqual(effortPlan.request.generationConfig.thinkingConfig, { thinkingLevel: 'HIGH' });
+    } else if (apiFormat === 'openai-responses') {
+      assert.deepEqual(effortPlan.request.reasoning, { effort: 'high' });
+      assert.equal(effortPlan.request.max_output_tokens, 4096);
+    } else {
+      assert.equal(effortPlan.request.max_completion_tokens, 4096);
+      assert.equal(effortPlan.request.reasoning_effort, 'high');
+    }
+  }
+  const noneModel = { ...configured, apiFormat: 'anthropic-messages', effort: 'none', maxTokens: 4096 };
+  const noneRequest = payload(noneModel, [{ role: 'user', content: 'hello' }], tools, null, 'assistant');
+  assert.deepEqual(noneRequest.thinking, { type: 'disabled' });
+}
+
+// D1: token budget trims the oldest complete turn while byte budget stays
+// independent; latest user turn and Space system context remain.
+{
+  const model = {
+    providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages',
+    efforts: [], contextWindow: 8000, maxTokens: 1000,
+  };
+  const messages = [
+    { role: 'system', content: 'space context' },
+    { role: 'user', content: '旧'.repeat(30000) },
+    { role: 'assistant', content: '旧回答' },
+    { role: 'user', content: '最新问题' },
+  ];
+  const plan = planRequest(model, messages, [], null, 'assistant');
+  const serialized = JSON.stringify(plan.request);
+  assert.ok(plan.estimatedInputTokens <= plan.budget.inputCapacityTokens);
+  assert.ok(!serialized.includes('旧'.repeat(100)));
+  assert.ok(serialized.includes('最新问题'));
+  assert.ok(serialized.includes('space context'));
+  assert.ok(JSON.stringify(plan.request.messages[0]).includes('space context'));
+  assert.ok(plan.request.system.includes('Bunny'));
+  assert.equal(plan.request.max_tokens, 1000);
+  const single = [{ role: 'user', content: '旧'.repeat(30000) }];
+  assert.throws(() => planRequest(model, single, [], null, 'assistant'), /context_window_too_small/);
+  assert.equal(previewErrorCode(Error('context_window_too_small')), 'context_window_too_small');
+}
+
+// D1: whole tool-call/result groups stay together when a turn is trimmed.
+{
+  const model = {
+    providerId: 'p', modelId: 'm', apiFormat: 'openai-completions',
+    efforts: [], contextWindow: 6000, maxTokens: 1000,
+  };
+  const big = 'x'.repeat(24000);
+  const messages = [
+    { role: 'system', content: 'sys' },
+    { role: 'user', content: 'old' },
+    { role: 'assistant', content: '', toolCall: { id: 'call_1', name: 'search_files', args: { query: 'q' } } },
+    { role: 'tool', toolCallId: 'call_1', name: 'search_files', content: big },
+    { role: 'assistant', content: 'old answer' },
+    { role: 'user', content: 'hello' },
+    { role: 'assistant', content: '', toolCall: { id: 'call_2', name: 'list_deliverables', args: {} } },
+    { role: 'tool', toolCallId: 'call_2', name: 'list_deliverables', content: '{"ok":true}' },
+    { role: 'user', content: 'latest' },
+  ];
+  const plan = planRequest(model, messages, [], null, 'assistant');
+  const serialized = JSON.stringify(plan.request);
+  assert.ok(!serialized.includes(big));
+  assert.ok(!serialized.includes('call_1'));
+  assert.ok(serialized.includes('call_2'));
+  assert.ok(serialized.includes('latest'));
+}
+
+// D1: large window retains history that the old fixed 40/byte paths would
+// have dropped, while a smaller window for the same history trims it.
+{
+  const history = [];
+  for (let i = 0; i < 60; i++) {
+    history.push({ role: 'user', content: 'question ' + i + ' ' + 'x'.repeat(200) },
+      { role: 'assistant', content: 'answer ' + i + ' ' + 'y'.repeat(200) });
+  }
+  history.push({ role: 'user', content: 'current' });
+  const bigModel = {
+    providerId: 'p', modelId: 'm', apiFormat: 'openai-responses',
+    efforts: [], contextWindow: 1_000_000, maxTokens: 1000,
+  };
+  const kept = planRequest(bigModel, history.map(m => ({ ...m })), [], null, 'assistant');
+  assert.equal(kept.messageCount, history.length);
+  const smallModel = { ...bigModel, contextWindow: 4000 };
+  const trimmed = planRequest(smallModel, history.map(m => ({ ...m })), [], null, 'assistant');
+  assert.ok(trimmed.messageCount < history.length);
+  const serialized = JSON.stringify(trimmed.request);
+  assert.ok(serialized.includes('current'));
+  assert.ok(!serialized.includes('question 0'));
+  const largeBudget = computeContextBudget({ model: bigModel, system: systemPromptFor('assistant'),
+    tools: [], attachments: null, latestUser: 'current' });
+  const smallBudget = computeContextBudget({ model: smallModel, system: systemPromptFor('assistant'),
+    tools: [], attachments: null, latestUser: 'current' });
+  assert.equal(largeBudget.windowTokens, 1_000_000);
+  assert.ok(smallBudget.availableInputTokens < largeBudget.availableInputTokens);
+  assert.equal(estimateTokens('question 0'), 4);
+  const dynamic = resolveRequestOutputLimit({ model: { ...bigModel, maxTokens: 128000 }, estimatedInputTokens: 850000 });
+  assert.equal(dynamic.maxOutputTokens, 100000);
+  assert.ok(dynamic.maxOutputTokens <= dynamic.ceilingOutputTokens);
+  assert.throws(() => resolveRequestOutputLimit({ model: bigModel, estimatedInputTokens: 999000 }),
+    /context_window_too_small/);
+}
+
+// D1: request reconstruction recalculates after tool results are appended and
+// stops with a stable error instead of splitting the current tool exchange.
+{
+  async function runWithToolResult(text) {
+    const model = {
+      providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages',
+      efforts: [], contextWindow: 20000, maxTokens: 128000,
+    };
+    const requests = [];
+    const client = {
+      async stream({ request, onEvent }) {
+        requests.push(request);
+        if (requests.length === 1) {
+          await onEvent({ type: 'content_block_start',
+            content_block: { type: 'tool_use', id: 'read_1', name: 'read_attachment', input: {} } });
+          await onEvent({ type: 'content_block_delta',
+            delta: { type: 'input_json_delta', partial_json: JSON.stringify({ id: 'att_1' }) } });
+          await onEvent({ type: 'content_block_stop' });
+        } else {
+          await onEvent({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'done' } });
+        }
+      },
+    };
+    const files = { attachments: {
+      items: [{ id: 'att_1', name: 'a.txt', mime: 'text/plain', size: text.length, path: '/attachments/att_1/a.txt' }],
+      store: { read() { return { id: 'att_1', name: 'a.txt', mime: 'text/plain',
+        size: text.length, path: '/attachments/att_1/a.txt', data: Buffer.from(text) }; } },
+    } };
+    const run = { id: 'r', model, read: false, worker: null };
+    const input = [{ role: 'user', content: 'read the file' }];
+    try {
+      const segments = await coordinate(run, { client, input, check() {}, files }, () => {});
+      return { requests, segments, error: null };
+    } catch (error) {
+      return { requests, segments: null, error };
+    }
+  }
+  const small = await runWithToolResult('ok');
+  assert.equal(small.error, null);
+  assert.equal(small.requests.length, 2);
+  assert.ok(small.requests.every(request => request.max_tokens > 0));
+  const toolMessage = small.requests[1].messages.at(-1);
+  assert.equal(toolMessage.role, 'user');
+  assert.equal(toolMessage.content[0].type, 'tool_result');
+  assert.equal(JSON.parse(toolMessage.content[0].content).text, 'ok');
+
+  const huge = await runWithToolResult('a'.repeat(33000));
+  assert.ok(huge.error);
+  assert.equal(huge.error.message, 'context_window_too_small');
+  assert.equal(huge.requests.length, 1, 'oversized tool result must not trigger a second provider call');
+}
+
+console.log('PASS: P3b/D1 final UTF-8 request budget, token budget, protocol output fields, boundaries, error codes and mm_file capability');

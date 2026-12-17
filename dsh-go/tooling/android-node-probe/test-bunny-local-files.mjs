@@ -327,7 +327,7 @@ function createBufferProvider(bytes, fileId, options = {}) {
 }
 
 function anthropicModel() {
-  return { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 1000, maxTokens: 1000 };
+  return { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 4_000_000, maxTokens: 1000 };
 }
 
 function textEvents(value) {

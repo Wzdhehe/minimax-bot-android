@@ -259,7 +259,7 @@ function zipBuffer(entries) {
       return { ...item, data: archive };
     } },
   };
-  const model = { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 1000, maxTokens: 1000 };
+  const model = { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 200000, maxTokens: 1000 };
   const textEvents = value => [
     { type: 'content_block_start', content_block: { type: 'text', text: '' } },
     { type: 'content_block_delta', delta: { type: 'text_delta', text: value } },

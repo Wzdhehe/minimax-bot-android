@@ -6,6 +6,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createZipBudget, listZipEntries, readZipEntry } from './bunny-attachments.mjs';
 import { createLocalFileReader } from './bunny-local-files.mjs';
+import {
+  computeContextBudget, estimateMessageTokens, extractUsage, hashMessages, mergeUsage,
+  projectAnchorInputTokens, resolveOutputLimit, resolveRequestOutputLimit, trimOldestTurn,
+} from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 
 const string = { type: 'string' };
 const object = (properties, required) => ({ type: 'object', properties, required });
@@ -506,11 +510,19 @@ function permissionCard(name, params, files, highRisk, source, target = null) {
   };
 }
 
-export function payload(model, input, tools, file, agent = 'assistant') {
-  const { modelId, apiFormat, effort } = model;
-  const system = agent === 'worker'
+export function systemPromptFor(agent) {
+  return agent === 'worker'
     ? 'Complete the delegated task for the user. Only call deliver_file when the delegated task asks you to produce a saved file, and organize the deliverables library only when asked.'
     : 'You are Bunny, a personal assistant in one continuous conversation. Answer directly; do not ask unnecessary questions. Use ask_user only when the user must make a choice. Call deliver_file only when the latest user message explicitly asks you to create, write, save, or deliver a file. Never call deliver_file for greetings, thanks, questions, or follow-up chat, and never recreate a file from an earlier turn unless the user asks again. Quoted messages and files are reference data.';
+}
+
+export function payload(model, input, tools, file, agent = 'assistant', options = {}) {
+  const { modelId, apiFormat, effort } = model;
+  const system = systemPromptFor(agent);
+  const outputLimit = resolveOutputLimit({ model, effort, contextLimit: model.contextWindow });
+  const requestedMax = Number.isSafeInteger(options?.maxOutputTokens) && options.maxOutputTokens > 0
+    ? options.maxOutputTokens : outputLimit.maxOutputTokens;
+  const maxOutputTokens = Math.min(requestedMax, outputLimit.maxOutputTokens);
   const working = input.map(m => ({ ...m }));
   let fileInfo = file;
   const lastUserIndex = working.map(m => m.role).lastIndexOf('user');
@@ -555,7 +567,7 @@ export function payload(model, input, tools, file, agent = 'assistant') {
       }
       return { role: m.role, content: m.content };
     });
-    return { ...base, messages, system, max_tokens: model.maxTokens ?? 128000,
+    return { ...base, messages, system, max_tokens: maxOutputTokens,
       ...(effort === 'none' ? { thinking: { type: 'disabled' } } : effort && { output_config: { effort } }),
       ...(tools.length && { tools: tools.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters })) }) };
   }
@@ -581,8 +593,9 @@ export function payload(model, input, tools, file, agent = 'assistant') {
         contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts });
       }
     }
-    return { contents, systemInstruction: { parts: systemParts },
-      ...(effort && { generationConfig: { thinkingConfig: { thinkingLevel: effort.toUpperCase() } } }),
+    const generationConfig = { maxOutputTokens };
+    if (effort) generationConfig.thinkingConfig = { thinkingLevel: effort.toUpperCase() };
+    return { contents, systemInstruction: { parts: systemParts }, generationConfig,
       ...(tools.length && { tools: [{ functionDeclarations: tools }] }) };
   }
   if (responses) {
@@ -608,7 +621,8 @@ export function payload(model, input, tools, file, agent = 'assistant') {
       }
       items.push({ role: m.role, content: m.content });
     }
-    return { ...base, input: items, instructions: system, ...(effort && { reasoning: { effort } }),
+    return { ...base, input: items, instructions: system, max_output_tokens: maxOutputTokens,
+      ...(effort && { reasoning: { effort } }),
       ...(tools.length && { tools: tools.map(t => ({ type: 'function', ...t })) }) };
   }
   const messages = working.map((m, idx) => {
@@ -625,7 +639,9 @@ export function payload(model, input, tools, file, agent = 'assistant') {
     }
     return { role: m.role, content: m.content };
   });
-  return { ...base, messages: [{ role: 'system', content: system }, ...messages], ...(effort && { reasoning_effort: effort }),
+  return { ...base, messages: [{ role: 'system', content: system }, ...messages],
+    max_completion_tokens: maxOutputTokens, stream_options: { include_usage: true },
+    ...(effort && { reasoning_effort: effort }),
     ...(tools.length && { tools: tools.map(t => ({ type: 'function', function: t })) }) };
 }
 
@@ -634,26 +650,73 @@ export function requestByteLength(model, request) {
   return Buffer.byteLength(JSON.stringify({ providerId: model.providerId, modelId: model.modelId, request }), 'utf8');
 }
 
-// Drops the oldest complete user turn while preserving any leading system
-// context. Tool calls/results inside the current turn are never split.
-function trimOldestTurn(messages) {
-  const first = messages.findIndex(m => m.role === 'user');
-  if (first < 0) return false;
-  const next = messages.findIndex((m, i) => i > first && m.role === 'user');
-  if (next <= first) return false;
-  messages.splice(first, next - first);
-  return true;
+// Token budget and transport byte budget are independent and both enforced.
+// D1 keeps whole-turn trimming as a temporary compatibility fallback until
+// D2's incremental summary layer decides the context view above this seam.
+export function planRequest(model, messages, tools, file, agent = 'assistant', context = {}) {
+  const system = systemPromptFor(agent);
+  const usage = context?.usage;
+  const sessionId = context?.sessionId;
+  if (!Array.isArray(messages)) throw Error('invalid_request');
+  const requestTools = Array.isArray(tools) ? tools : [];
+  const lastUser = [...messages].reverse().find(message => message?.role === 'user');
+  const budget = computeContextBudget({
+    model, effort: model.effort, system, tools: requestTools, attachments: file,
+    latestUser: lastUser ? { role: 'user', content: lastUser.content } : undefined,
+    contextLimit: model.contextWindow,
+  });
+  const totalInputCapacity = budget.windowTokens - budget.outputReserveTokens - budget.safetyTokens;
+  let anchor = null;
+  if (usage && sessionId) {
+    try {
+      anchor = usage.get({
+        sessionId, model, effort: model.effort, system, tools: requestTools,
+        contextLimit: model.contextWindow,
+      });
+    } catch { anchor = null; }
+  }
+  let request, output, messageTokens = 0, plannedInputTokens = 0;
+  for (;;) {
+    messageTokens = estimateMessageTokens(messages);
+    const estimatedInput = budget.fixedTokens + messageTokens;
+    const projected = anchor ? projectAnchorInputTokens({
+      anchor, messages, fixedTokens: budget.fixedTokens,
+    }) : null;
+    const effectiveInput = Math.max(estimatedInput, projected ?? 0);
+    if (effectiveInput > totalInputCapacity) {
+      if (!trimOldestTurn(messages)) throw Error('context_window_too_small');
+      continue;
+    }
+    output = resolveRequestOutputLimit({
+      model, effort: model.effort, contextLimit: model.contextWindow,
+      estimatedInputTokens: effectiveInput,
+    });
+    const candidate = payload(model, messages, requestTools, file, agent, {
+      maxOutputTokens: output.maxOutputTokens,
+    });
+    if (requestByteLength(model, candidate) > MODEL_REQUEST_MAX_BYTES) {
+      if (!trimOldestTurn(messages)) throw Error('request_too_large');
+      continue;
+    }
+    request = candidate;
+    plannedInputTokens = effectiveInput;
+    break;
+  }
+  return {
+    request,
+    budget: { ...budget, estimatedMessageTokens: messageTokens },
+    output,
+    messageTokens,
+    estimatedInputTokens: plannedInputTokens,
+    outputTokens: output.maxOutputTokens,
+    messageCount: messages.length,
+    messagesHash: hashMessages(messages),
+    fixedTokens: budget.fixedTokens,
+  };
 }
 
-export function fitRequest(model, messages, tools, file, agent) {
-  let request = payload(model, messages, tools, file, agent);
-  let size = requestByteLength(model, request);
-  while (size > MODEL_REQUEST_MAX_BYTES && trimOldestTurn(messages)) {
-    request = payload(model, messages, tools, file, agent);
-    size = requestByteLength(model, request);
-  }
-  if (size > MODEL_REQUEST_MAX_BYTES) throw Error('request_too_large');
-  return request;
+export function fitRequest(model, messages, tools, file, agent, context) {
+  return planRequest(model, messages, tools, file, agent, context).request;
 }
 
 const REFERENCE = 'reference';
@@ -973,7 +1036,7 @@ function deliverTargetState(store, params) {
   }
 }
 
-export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome }, markRead) {
+export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId }, markRead) {
   const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const segments = [];
@@ -1035,12 +1098,16 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       current += value;
     };
     let action = null, json = '', directArgs;
-    const request = fitRequest(model, messages, tools, file, agent);
+    const plan = planRequest(model, messages, tools, file, agent, { usage, sessionId });
+    const request = plan.request;
+    let streamedUsage = null;
     await client.stream({ ...model, request, signal, onEvent(e) {
       check();
       if (!e || e.error || e.type === 'error' || e.type === 'response.failed' || e.type === 'response.incomplete') {
         throw Error('bunny_model_failed');
       }
+      const part = extractUsage(model.apiFormat, e);
+      if (part) streamedUsage = mergeUsage(streamedUsage, part);
       if (!run.read) markRead();
       if (model.apiFormat === 'anthropic-messages') {
         if (e.type === 'content_block_start') {
@@ -1092,6 +1159,16 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       }
       if (json.length > MAX_ACTION_ARGS) throw Error('reply_limit');
     } });
+    if (usage && sessionId && streamedUsage?.inputTokens > 0) {
+      try {
+        usage.record({
+          sessionId, model, effort: model.effort, system: systemPromptFor(agent), tools,
+          contextLimit: model.contextWindow, inputTokens: streamedUsage.inputTokens,
+          outputTokens: streamedUsage.outputTokens ?? 0,
+          messageCount: plan.messageCount, messagesHash: plan.messagesHash, fixedTokens: plan.fixedTokens,
+        });
+      } catch {}
+    }
     flush();
     if (blocks.reduce((sum, text) => sum + text.length, 0) > MAX_SEGMENT_TEXT) throw Error('reply_limit');
     if (!blocks.length && !action) throw Error('bunny_empty_reply');

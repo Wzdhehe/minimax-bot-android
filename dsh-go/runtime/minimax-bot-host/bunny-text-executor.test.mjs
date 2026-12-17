@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBunnyTextExecutor } from './bunny-text-executor.mjs';
 
-function setup({ beforeStart, list = async () => ({ messages: [] }), settle = async () => ({ status: 'settled' }) } = {}) {
+function setup({ beforeStart, list = async () => ({ messages: [] }), settle = async () => ({ status: 'settled' }),
+  coordinate, usage, model = {}, upsert } = {}) {
   const requests = [], writes = [], outcomes = [];
   let enabled = true;
   const textExecutor = createBunnyTextExecutor({
@@ -18,14 +19,16 @@ function setup({ beforeStart, list = async () => ({ messages: [] }), settle = as
     messages: {
       list,
       commitUserMessage({ message }) { writes.push(message); return { created: true }; },
-      upsert() { throw Error('unexpected_reply'); },
+      upsert: upsert ?? (() => { throw Error('unexpected_reply'); }),
     },
     enabled: () => enabled,
+    coordinate,
+    usage,
     wake() {},
   });
   const entry = { sessionId: 'root', requestId: 'request', text: 'question',
     space: { id: 'a', name: 'First', goal: 'Read' },
-    model: { providerId: 'native', modelId: 'one', apiFormat: 'anthropic-messages', baseUrl: 'private-detail' } };
+    model: { providerId: 'native', modelId: 'one', apiFormat: 'anthropic-messages', baseUrl: 'private-detail', ...model } };
   const delivery = { sessionId: 'root', requestedTurnId: 'turn', userMessageId: 'id',
     input: { text: 'question' }, ingress: { clientRequestId: 'request', provenance: { source: 'api' } },
     async beforeSubmit() {}, onAccepted() {}, beforeStart: beforeStart ?? (async () => {}) };
@@ -92,4 +95,85 @@ test('an exception in the accepted callback settles the lease and does not trap 
   assert.deepEqual(f.outcomes, ['failed']);
   await f.textExecutor.close();
   assert.deepEqual(f.requests, []);
+});
+
+function paginatedList(rows, calls) {
+  return async (sessionId, options = {}) => {
+    calls.push({ sessionId, ...options });
+    const limit = options.limit ?? 100;
+    let end = rows.length;
+    if (options.before) {
+      end = rows.findIndex(row => row.msg_id === options.before);
+      assert.ok(end >= 0, 'cursor must reference an existing row');
+    }
+    const start = Math.max(0, end - limit);
+    const page = rows.slice(start, end);
+    const hasMore = start > 0;
+    return { messages: page, hasMore, ...(hasMore ? { nextCursor: page[0].msg_id } : {}) };
+  };
+}
+
+test('history pagination loads more than 40 messages in chronological order', async () => {
+  const rows = [];
+  for (let i = 0; i < 70; i++) {
+    rows.push({ msg_id: 'u' + i, role: 'user', bunnyTurn: 't' + i, bunnySpace: null, msg_content: 'question ' + i },
+      { msg_id: 'a' + i, role: 'assistant', bunnyTurn: 't' + i, bunnySpace: null, msg_content: 'answer ' + i });
+  }
+  assert.equal(rows.length, 140);
+  const calls = [];
+  const f = setup({ list: paginatedList(rows, calls), model: { contextWindow: 1_000_000, maxTokens: 1000 } });
+  f.entry.space = null;
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'failed' });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].limit, 100);
+  assert.equal(calls[0].before, undefined);
+  assert.equal(calls[1].before, rows[40].msg_id);
+  const sent = f.requests[0].messages;
+  assert.equal(sent.length, 141);
+  assert.deepEqual(sent[0], { role: 'user', content: 'question 0' });
+  assert.deepEqual(sent[1], { role: 'assistant', content: 'answer 0' });
+  assert.deepEqual(sent.at(-1), { role: 'user', content: 'question' });
+});
+
+test('history paging stops once loaded history exceeds the model window', async () => {
+  const big = '汉'.repeat(1200);
+  const rows = [];
+  for (let i = 0; i < 120; i++) {
+    rows.push({ msg_id: 'u' + i, role: 'user', bunnyTurn: 't' + i, bunnySpace: null, msg_content: big + i },
+      { msg_id: 'a' + i, role: 'assistant', bunnyTurn: 't' + i, bunnySpace: null, msg_content: big + i });
+  }
+  const calls = [];
+  const f = setup({ list: paginatedList(rows, calls), model: { contextWindow: 6000, maxTokens: 1000 } });
+  f.entry.space = null;
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'failed' });
+  assert.equal(calls.length, 1, 'older page is not fetched after the window is exceeded');
+  assert.deepEqual(f.requests[0].messages, [{ role: 'user', content: 'question' }]);
+});
+
+test('coordinate receives session, usage anchors and the frozen staged model snapshot', async () => {
+  const captured = [];
+  const usage = { get() { return null; }, record() { return true; }, invalidate() { return 0; }, clear() {} };
+  const f = setup({
+    coordinate: async ctx => { captured.push(ctx); return 'hello'; },
+    upsert: async input => { f.writes.push(input.message); },
+    usage,
+    model: { effort: 'high', contextWindow: 32000, maxTokens: 4096 },
+  });
+  f.textExecutor.stage(f.entry);
+  f.entry.model.modelId = 'changed-after-stage';
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'completed' });
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].sessionId, 'root');
+  assert.equal(captured[0].usage, usage);
+  assert.equal(captured[0].userId, 'id');
+  assert.deepEqual(captured[0].model, {
+    providerId: 'native', modelId: 'one', apiFormat: 'anthropic-messages',
+    effort: 'high', contextWindow: 32000, maxTokens: 4096,
+  });
+  assert.equal(f.writes.length, 2);
 });

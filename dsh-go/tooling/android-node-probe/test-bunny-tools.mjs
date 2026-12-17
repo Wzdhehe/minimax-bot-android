@@ -77,7 +77,7 @@ assert.ok(!names(toolsForRequest({ role: 'worker' })).includes('ask_user'));
 }
 
 const formats = ['anthropic-messages', 'openai-completions', 'openai-responses', 'google-generative-ai'];
-const modelFor = apiFormat => ({ providerId: 'p', modelId: 'm', apiFormat, efforts: [], contextWindow: 1000, maxTokens: 1000 });
+const modelFor = apiFormat => ({ providerId: 'p', modelId: 'm', apiFormat, efforts: [], contextWindow: 200000, maxTokens: 1000 });
 
 function requestToolNames(request, apiFormat) {
   const tools = request.tools ?? [];

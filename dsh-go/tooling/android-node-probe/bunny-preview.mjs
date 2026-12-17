@@ -14,6 +14,7 @@ import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-st
 import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
+import { createUsageAnchorStore } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 import { resolveBunnyModel } from '../../runtime/minimax-bot-host/bunny-access.mjs';
 import { projectNativeCatalog } from '../../runtime/minimax-bot-host/model-catalog-projection.mjs';
 import { readRuntimeDescriptorFd } from '../../runtime/minimax-bot-host/runtime-descriptor.mjs';
@@ -55,8 +56,8 @@ export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 // Any other failure remains the generic preview_unavailable response.
 const PREVIEW_ERROR_CODES = new Set([
   'version_conflict', 'unsupported_file', 'request_too_large', 'file_too_large',
-  'invalid_file', 'local_file_unavailable', 'local_file_revoked', 'not_seekable',
-  'size_unknown', 'permission_expired', 'ask_state_changed',
+  'context_window_too_small', 'invalid_file', 'local_file_unavailable', 'local_file_revoked',
+  'not_seekable', 'size_unknown', 'permission_expired', 'ask_state_changed',
 ]);
 const ASK_STATE_ERRORS = new Set([
   'permission_closed', 'permission_changed', 'permission_missing', 'permission_source_mismatch',
@@ -349,6 +350,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const { coordinator, messages } = probeRoot(api, main, dataDir, store, sessions, [], {});
   const { queue, completions, acceptance, capability } = probeQueue(api, main, sessions);
   let current, closed = false, saving = false, mainSessionId;
+  const usageAnchors = createUsageAnchorStore();
   const source = () => mainSessionId ? { kind: 'main', sessionId: mainSessionId } : null;
   const enabled = () => !closed && !signal.aborted;
   main.rawDb.exec('CREATE TABLE IF NOT EXISTS preview_messages (id TEXT PRIMARY KEY, meta TEXT NOT NULL)');
@@ -361,7 +363,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     write: (id, json) => write.run(id, json),
     now,
   });
-  const executor = createBunnyTextExecutor({ binding: models, acceptance, messages, enabled,
+  const executor = createBunnyTextExecutor({ binding: models, acceptance, messages, enabled, usage: usageAnchors,
     async coordinate(ctx) {
       const run = current;
       run.userId = ctx.userId;
@@ -529,6 +531,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         } else if (body.role === 'assistant') api.writeBunnySetting(store.db, key, {
           providerId, modelId, effort, ...(contextWindow !== undefined && {contextWindow}) });
         else throw Error();
+        usageAnchors.clear();
         return {};
       }
       if (path === '/skip') return skipPreviewAsk({ askId: body?.askId, meta, patch, now, timeoutMs: ASK_TIMEOUT_MS });
@@ -574,6 +577,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     await pump.close().catch(() => {});
     transport.close();
     await executor.close();
+    usageAnchors.clear();
     await dispatcher.close();
     completions.close();
     session.close();

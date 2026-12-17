@@ -30,7 +30,7 @@ function makeStore() {
   return store;
 }
 
-const model = { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 1000, maxTokens: 1000 };
+const model = { providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 200000, maxTokens: 1000 };
 
 function textEvents(value) {
   return [
