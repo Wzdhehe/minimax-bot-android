@@ -7,6 +7,28 @@
 
 先读 [`dsh-go/AGENTS.md`](../dsh-go/AGENTS.md)、[开发计划书](BUNNY-ROADMAP.md)、[差异报告](research/bunny-gap-mobile-vs-official.md) 与 [开发入口](DEVELOPMENT.md)。正式入口与 Preview 分开验收；Windows 无法运行依赖 Linux `.so` 的 `test-bunny-preview.py` / `test-bunny-store.mjs` / `test-bunny-chat.mjs`，不得写成通过。
 
+## 2026-12-17 A1 官方 Assignment 创建与崩溃幂等恢复（6204d5d）
+
+推送状态：已推送 `origin/feat/t-plugins`（2026-12-17，`33c0e8f..6204d5d`，远端核对 `6204d5dc65b8cce5072c646a33efdf3e0fb1f905`；上一阶段供应链补齐 `33c0e8f` 见下节）。Linux FD 真双库集成测试 `test-bunny-assignment.mjs` 尚未在 Linux 执行，A1 的 Linux 验收与 P0 均保留 `待验`。
+
+源码提交：`6204d5d`（`feat/t-plugins`，7 个明确路径：新增 `bunny-assignments.mjs`、`bunny-assignments.test.mjs`、`test-bunny-assignment.mjs`；修改 `bunny-preview.mjs`、`bunny-probe-parts.mjs`、`test-bunny-store.mjs`、`test-fd-vfs.py`。未暂存并行 Flutter 改动、未跟踪调研文件与 `.zcode/`）。
+
+- 新增 `dsh-go/runtime/minimax-bot-host/bunny-assignments.mjs`：组合官方 `createAssignmentTaskRepository`、`SessionRecordService.createSession` 与 `BunnyWorklineService`；`create` 校验非空/长度/`doneWhen`（字符串或官方 `⟦check:{json}⟧`）并拒绝未知字段（不填桌面 `project/worktree/computerUse/review`）。仅 Bunny 主会话可调用，其他/缺失调用方零副作用拒绝。默认懒创建内部 Space（名称 `内部空间`，409 冲突重读），任务目录 `<space>/artifacts/<sid8>-slug`；任务会话字段对齐官方（`sessionType:'branch'`、`sessionKind:'conversation'`、`parentSessionId:null`、`visibility:'hidden'`、`agentName:'bunny'`、`purpose:createBunnyAssignmentPurpose(caller)`、模型快照 `effectiveModel/effectiveModelThinking/effectiveModelContextWindow/effectiveModelMaxOutputTokens`）；`repo.openInSpace` 写入 goal/doneWhen/userWords/assigner/`via:'create'`/`depth:1`/`requestId`/`requestAssignerSessionId`、Space 链接与事件；首条消息由官方 `renderTaskFirstMessage` 渲染后存入 `pendingStart`（排队，等待 A2 调度消费）。
+- 幂等与恢复：主库创建日志表 `bunny_assignment_creates`（PK `(caller_session_id, request_id)`，状态 `prepared/session_created/complete/cleanup_pending`）；同进程 key 串行锁，重放先查官方 `repo.list({request})`，再按日志残留清理/补完；失败清理仅删除通过 `assertConfinedWorkspace` 校验的 `artifacts/<sid8>-*` 目录，越界日志路径不删外部文件；启动 `recoverPending` 在 store 可用时扫描并补完/清理；`storeAvailable` 防止 Bunny 库不可用时误删会话。`getTask/listTasks` 要求调用方为 Bunny root、会话为对应 purpose 的 hidden branch conversation；缺失会话按官方列表过滤；模型不可用时保留快照并标记 `model.available=false` / `modelError:'bunny_model_unavailable'`，不静默改派。
+- `bunny-preview.mjs`：创建并注入 `assignments`（官方仓库、`creation`、sessions、worklines、`main.rawDb`、官方 purpose/renderer、模型目录校验、`storeAvailable`）并在启动时 `await assignments.recoverPending()`；`bunny-probe-parts.mjs` 为 `SessionRecordService` 补齐 `resolveRequestedModel`。A1 尚未把 `assignments` 接入主聊工具/HTTP/调度/UI（A2/A3/U2/A4）。
+- 测试：新增 `bunny-assignments.test.mjs` 12 个 node:test 用例（输入/准则/目录名；非 Bunny 与非法输入零副作用；官方会话/链接/分配/首条消息；显式空间与模型校验；顺序/并发同 requestId 去重；默认 Space 409；失败清理与重试；cleanup_pending 恢复；各步骤崩溃恢复；重启读回/缺会话过滤/模型不可用标记；越界路径保护；错配日志清理复用官方任务）全部 PASS。新增 `test-bunny-assignment.mjs` Linux 真实双库八 FD 集成测试（create / seed-crashes / recover / restart 四阶段跨进程，含并发/顺序幂等、显式空间、崩溃残留恢复、重启读取、模型不可用标记、缺会话过滤、跨调用方隔离），并接入 `test-fd-vfs.py --bunny-source` 与 `test-bunny-store.mjs --build-store` 离线构建入口；Windows 仅执行 `node --check`、`node --test` 单测与离线构建/预览编译。
+- 验证（Windows 本机实际执行，2026-12-17）：`node --check` 上述 JS 全部通过；`node --test bunny-assignments.test.mjs` 12 pass/0 fail；`node test-bunny-store.mjs --preview <dir> <官方缓存源>` 编译 PASS（产物含 `bunny_assignment_creates`/`recoverPending`）；`node test-bunny-store.mjs --build-store <dir> <官方缓存源>` 离线构建 PASS；无参数运行 `test-bunny-assignment.mjs` 明确输出 BLOCKED 并以退出码 2 结束。
+- 未验证/边界：`test-bunny-assignment.mjs`（Linux FD `.so` + 官方 store bundle）、`test-bunny-store.mjs` 运行、`test-bunny-preview.py`、`test-bunny-chat.mjs` 及 `test-fd-vfs.py --bunny-source` 未在本机 Windows 执行，Linux 验收与 P0 保留 `待验`；未构建 APK/运行模拟器或真机；A2 调度/等待态释放槽/取消、A3 事件分页、U2 Flutter、A4 审批/Ask/报告/通知钩子均未实现；`bunny_home.dart` 并行改动未触碰。
+
+## 2026-12-17 官方 Assignment 供应链补齐（33c0e8f）
+
+推送状态：已推送 `origin/feat/t-plugins`（2026-12-17，`bfaa587..33c0e8f`，远端核对 `33c0e8f18db82e0f4c48a70189b4cf0d046965ee`）。
+
+源码提交：`33c0e8f`（`feat/t-plugins`，仅修改 `bunny-probe-parts.mjs` 与 `test-bunny-store.mjs`：接入官方 pin `787f87af...` 的 Assignment 仓库/任务输入/purpose/报告/link/coordinator-text/usage schema 共 125 条输入 SHA256 校验，打包导出 `createAssignmentTaskRepository`/purpose/renderer/任务表对象，`probeSchema` 建 `api.tokenUsage` 表，`probeRoot` 补 `resolveRequestedModel`，`probeQueue` 准入 Bunny root 与带官方 assignment purpose 的隐藏 branch conversation）。
+
+- 验证（Windows 本机实际执行）：`test-bunny-store.mjs --preview` 两次 PASS（首次供应链接入、第二次含 preview 接线）；Windows 预览编译通过。官方缓存根 `dsh-go/tooling/android-node-probe/build/bunny-upstream/787f87af8420e55fb7f3c51e254db696e6eb3ab2` 已含全部输入与参考源码（LF、SHA256 校验）。
+- 未验证/边界：Linux FD 真双库与官方 store 运行未执行；A1 之外的调度/事件/UI/审批未实现。
+
 ## 2026-12-16 D3 并发、取消、恢复与摘要一致性（55b39e0）
 
 推送状态：已推送 `origin/feat/t-plugins`（2026-12-16，GitHub 网络恢复后 `9c96179..bfaa587`，远端核对含 D1 `371550b`/`1ffeb50`、D2 `f94d694`/`fb278dd`、D3 `55b39e0`/`bfaa587`）。

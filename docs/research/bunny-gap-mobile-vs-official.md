@@ -22,7 +22,7 @@
 | 双库独立存储（`state.db`+`bunny.db`）、队列、回合准入/结算、重开恢复 | 有 | 有（`bunny-probe-parts.mjs` 复用官方服务） | 已复用 |
 | 交付物面板 | `/library`：全量产物 + 分类 + 跳产出会话 | `/bunny/files`：自建 `preview_files` 文本库 | 有壳缩水 |
 | Space（事项工作线） | 主提示词/工具/目录镜像/TUI `/space` 全链 | 仅宿主层 `BunnyStoreSession` 夹具；HTTP/UI 无 | 产品缺失 |
-| 后台任务（Assignments） | 独立任务会话、后台运行、报告回传、审批/等待、`/tasks` | 名为 `background_task` 的工具，实为同回合同步递归 | 名义同名，实质缺失 |
+| 后台任务（Assignments） | 独立任务会话、后台运行、报告回传、审批/等待、`/tasks` | 官方供应链（33c0e8f）+ A1 宿主层创建/幂等恢复（6204d5d，Linux 集成待验）；`background_task` 仍为同回合同步递归；无调度/HTTP/UI | 部分对齐，产品入口缺失 |
 | 记忆 / 工作状态账本 / 会话检索 / 分段压缩 / 新建对话 | 全套模块与数据表 | 无 | 完全缺失 |
 | 重置备份恢复 / 表情 / 已读同步 / 定时唤醒 / onboarding / 遥测 | 全套 | 无（仅回合级「已读」文案） | 完全缺失 |
 | 模型预设（Apollo presets、默认模型） | 有 | 无；只有助手/任务模型手选 | 缺失 |
@@ -40,8 +40,8 @@
 ### 2. 后台委派任务 Assignments / 任务会话
 - **官方**：表 `local_runtime_assignment_tasks` + `local_runtime_assignment_task_events`（`sessionId/assignerSessionId/assignerAgentName/assignerWasRoot/via/depth/reportBack/goal/doneWhen/userWords/originChannel/pendingStart*/completion*/review*/revision`，`idx_assignment_tasks_session` 唯一）；工具 `assignment_create / send / summary / cancel / stop`、`send_to_user`（`agent-tools/src/desktop/local-assignment-tools.ts`）；`done_when` 支持字符串或机器检查 `file_exists|contains|not_contains|heading`（存储编码 `⟦check:{json}⟧`）；新任务默认继承本轮附件（最多 64 个、总计 256MiB），可带 `computer_use` 授权；`MAX_ACTIVE_ASSIGNMENTS=20`；任务会话 `sessionKind:'conversation'`，`purpose` 前缀 `bunny-assignment:`（`packages/shared/src/bunny-assignment-purpose.ts`）。
 - **状态与报告**：状态 queued/running/waiting_approval/waiting_answer/completed/failed/stopped/review_failed（`tui/features/bunny/space.ts` 标签）；`<task-report>` 字段含任务/会话 ID/任务链接/发起/状态/用户原话/任务说明/完成标准/最终回复/交付的文件/交付物/证据/未标角色（`packages/shared/src/bunny-task-report.ts`）；链接格式 `#bunny/(task|space|cron)/<id>`（`packages/shared/src/bunny-links.ts`）；`bunny.verdictGate` 开启时才暴露 `review_of` / `assignment_claim_verdict`；已关闭任务的后台命令/子代理完成后写 `task.background_finished`，以 `background_task` 唤醒 Bunny 主对话而非重开任务会话。
-- **移动端**：`bunny-actions.mjs` 有 `background_task` 工具，但 `coordinate()` 的 `work()` 在 `action.name === 'background_task'` 时直接 `await work(run.worker, …)` —— **同一请求/同一回合内同步递归调用工作模型**，结果拼进同一次回复；无独立会话、无队列、无后台运行、无报告回传/审批/等待、无 `/tasks`。
-- **判定**：仅名字相同，实质完全缺失。
+- **移动端**：`bunny-actions.mjs` 有 `background_task` 工具，但 `coordinate()` 的 `work()` 在 `action.name === 'background_task'` 时直接 `await work(run.worker, …)` —— **同一请求/同一回合内同步递归调用工作模型**，结果拼进同一次回复；无队列、无后台运行、无报告回传/审批/等待、无 `/tasks`。2026-12-17：已补齐官方 Assignment 供应链（`33c0e8f`）并新增宿主层 `bunny-assignments.mjs`（`6204d5d`），可按官方仓库创建独立任务会话、内部 Space、assignment 行/事件/首条消息与主库幂等恢复日志，Windows 单测 12/12 通过；尚未接入主聊工具/HTTP/调度/事件分页/审批/UI（A2–A4/U2），Linux FD 真双库集成测试 `test-bunny-assignment.mjs` 已编写但未执行。
+- **判定**：官方数据层与 A1 创建编排已接入，产品级调度/回传/审批/UI 仍缺失；Linux 验收待验。
 
 ### 3. 长期记忆 Memory
 - **官方**：`remember` 工具（action add/update/forget，`type/content/basis/example/quote`，`basis` 只能「用户原话」或「用户确认」，出处 `${sessionId}/${messageId}`，`service/bunny/memory/remember.tool.ts`）；`memory.service.ts`、`disk-layout.ts`（`memory/memory.md`、`forgotten.md`、`daily/YYYY/MM/DD.md`）、`format.ts`（`MAX_MEMORY_TOKENS=5000`、超限按最旧淘汰）、`validation.ts`、`triggers.ts`（空闲 30 分钟 capture、每日 lint，`bunny.memory.idle`）、`workdir-tools.ts`（`list_files/read_file/write_file/edit_file/read_message/conversation_search/conversation_read`）；表 `local_runtime_bunny_memory_cursors`；`bunny.memory.enabled` 显式开启才运行（默认关）；提示词片段 `memory-{capture,format,lint,policy}.md`；组合见 `application/session/bunny-memory-composition.ts`。
