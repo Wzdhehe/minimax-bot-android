@@ -9,7 +9,7 @@
 
 ## 2026-12-17 U2 任务侧栏、资料入口与只读详情回放（521fc64）
 
-推送状态：源码提交 `521fc64` 已提交本地（`feat/t-plugins`）；加上 A3 的 `779c3ad`、`6819579`，三者均因 `git push origin feat/t-plugins` 连接 `github.com:443` 失败而尚未推送，远端 HEAD 仍为 `da8b39c`，待网络恢复后补推并核对远端 hash。Flutter 测试已编写但本机无 Flutter/Dart SDK 未能运行，A3 的 Linux 集成与 P0 仍保留 `待验`。
+推送状态：源码提交 `521fc64` 与文档提交 `a67cc77` 已推送至 `origin/feat/t-plugins`（网络恢复后补推成功，A3 的 `779c3ad`、`6819579` 同批推送）。Flutter 测试已编写但本机无 Flutter/Dart SDK 未能运行，A3 的 Linux 集成与 P0 仍保留 `待验`。
 
 源码提交：`521fc64`（`feat/t-plugins`，9 个明确路径：新增 `dsh-go/app/lib/bunny/bunny_tasks.dart`、`bunny_task_sidebar.dart`、`bunny_task_detail.dart`、`dsh-go/app/test/bots/bunny_tasks_test.dart`；修改 `bunny_home.dart`、`bunny_settings.dart`、`bunny_test_support.dart`、`bunny_delivery_test.dart`、`bunny_local_files_test.dart`。`bunny_home.dart` 以独立索引 blob 暂存，只提交 U2 差异，并行未提交的 `sigma: 28`、`bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart` 与 `shaders/` 均保留未暂存）。
 
@@ -22,7 +22,7 @@
 
 ## 2026-12-17 A3 任务事件投影与游标分页查询（779c3ad）
 
-推送状态：源码提交 `779c3ad` 与文档提交 `6819579` 已创建本地提交（`feat/t-plugins`）；重试 `git push origin feat/t-plugins` 均因 `Failed to connect to github.com port 443` / `Connection was reset` 失败，远端 HEAD 仍为 A2 文档提交 `da8b39c`，待网络恢复后补推并核对远端 hash。Linux 真双库与真实 preview HTTP 集成尚未在本机执行，A3 的 Linux 验收与 P0 均保留 `待验`。
+推送状态：源码提交 `779c3ad` 与文档提交 `6819579` 已创建本地提交（`feat/t-plugins`）；此前 `git push` 因 `github.com:443` 连接失败受阻，已随 U2 文档提交 `a67cc77` 同批推送至 `origin/feat/t-plugins`。Linux 真双库与真实 preview HTTP 集成尚未在本机执行，A3 的 Linux 验收与 P0 均保留 `待验`。
 
 源码提交：`779c3ad`（`feat/t-plugins`，10 个明确路径：新增 `dsh-go/runtime/minimax-bot-host/bunny-task-events.mjs`、`bunny-task-events.test.mjs`；修改 `bunny-task-scheduler.mjs`、`bunny-task-scheduler.test.mjs`、`bunny-text-executor.mjs`、`bunny-text-executor.test.mjs`、`bunny-actions.mjs`、`bunny-preview.mjs`、`test-bunny-model-budget.mjs`、`test-bunny-tools.mjs`。未暂存并行 Flutter 改动、未跟踪调研文件与 `.zcode/`）。
 
