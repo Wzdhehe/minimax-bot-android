@@ -381,7 +381,7 @@ BunnyTaskInbox bunnyParseTaskInbox(Map<String, dynamic> response) {
 
 const String _taskLinkPrefix = '#bunny/task/';
 
-/// Parses the official in-device task link target (#bunny/task/<id>) and
+/// Parses the official in-device task link target (`#bunny/task/<id>`) and
 /// http(s) URLs carrying the same fragment. Anything else is never a task link.
 String? bunnyTaskLinkTarget(String url) {
   final trimmed = url.trim();
@@ -870,10 +870,10 @@ class _ToolDraft {
 }
 
 class _StageDraft {
-  _StageDraft({this.roundId, this.kind, this.dispatch = false});
+  _StageDraft({this.roundId});
   final String? roundId;
   String? kind;
-  bool dispatch;
+  bool dispatch = false;
   String status = 'running';
   String? state;
   String? error;
@@ -939,7 +939,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
     }
 
     if (type == 'thinking.summary') {
-      final text = _string(payload['text'])?.trim() ?? '';
+      final text = _string(payload['text']).trim();
       if (text.isEmpty) continue;
       draftList.add(_Draft(
         kind: BunnyTaskItemKind.thinking,
@@ -983,7 +983,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
         tool.truncated = tool.truncated || truncated;
         if (draft.createdAtMs <= 0) draft.createdAtMs = at;
       } else {
-        if (tool.finishedAtMs == null) tool.finishedAtMs = at;
+        tool.finishedAtMs ??= at;
         tool.status = _nonEmpty(payload['status']) ?? 'completed';
         final duration = payload['durationMs'];
         if (duration is int && duration >= 0) tool.durationMs = duration;
@@ -1027,17 +1027,14 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
       final requestId = _nonEmpty(payload['requestId']) ?? _nonEmpty(permission?['requestId']);
       if (requestId == null) continue;
       final key = 'request:$requestId';
-      var draft = drafts[key];
-      if (draft == null) {
-        draft = addDraft(key, _Draft(
-          kind: BunnyTaskItemKind.request,
-          id: requestId,
-          seq: seq,
-          createdAtMs: at,
-          requestRaw: <String, dynamic>{'requestId': requestId, 'createdAtMs': at},
-          requestSessionId: _nonEmpty(event['sessionId']),
-        ));
-      }
+      final draft = drafts[key] ??= addDraft(key, _Draft(
+        kind: BunnyTaskItemKind.request,
+        id: requestId,
+        seq: seq,
+        createdAtMs: at,
+        requestRaw: <String, dynamic>{'requestId': requestId, 'createdAtMs': at},
+        requestSessionId: _nonEmpty(event['sessionId']),
+      ));
       final raw = draft.requestRaw!;
       for (final field in const ['kind', 'status', 'question', 'steps', 'permission', 'turnId', 'messageId', 'expiresAtMs']) {
         if (payload[field] != null) raw[field] = payload[field];
@@ -1050,17 +1047,14 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
       final requestId = _nonEmpty(payload['requestId']);
       if (requestId == null) continue;
       final key = 'request:$requestId';
-      var draft = drafts[key];
-      if (draft == null) {
-        draft = addDraft(key, _Draft(
-          kind: BunnyTaskItemKind.request,
-          id: requestId,
-          seq: seq,
-          createdAtMs: at,
-          requestRaw: <String, dynamic>{'requestId': requestId, 'createdAtMs': at},
-          requestSessionId: _nonEmpty(event['sessionId']),
-        ));
-      }
+      final draft = drafts[key] ??= addDraft(key, _Draft(
+        kind: BunnyTaskItemKind.request,
+        id: requestId,
+        seq: seq,
+        createdAtMs: at,
+        requestRaw: <String, dynamic>{'requestId': requestId, 'createdAtMs': at},
+        requestSessionId: _nonEmpty(event['sessionId']),
+      ));
       final raw = draft.requestRaw!;
       for (final field in const ['kind', 'status', 'answer', 'decision', 'outcome']) {
         if (payload[field] != null) raw[field] = payload[field];
@@ -1072,16 +1066,13 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
     if (type == 'round.started' || type == 'round.ended') {
       final key = 'round:${roundId ?? seq}';
       final isStart = type == 'round.started';
-      var draft = drafts[key];
-      if (draft == null) {
-        draft = addDraft(key, _Draft(
-          kind: BunnyTaskItemKind.stage,
-          id: roundId ?? 'round:$seq',
-          seq: seq,
-          createdAtMs: at,
-          stageDraft: _StageDraft(roundId: roundId),
-        ));
-      }
+      final draft = drafts[key] ??= addDraft(key, _Draft(
+        kind: BunnyTaskItemKind.stage,
+        id: roundId ?? 'round:$seq',
+        seq: seq,
+        createdAtMs: at,
+        stageDraft: _StageDraft(roundId: roundId),
+      ));
       final stage = draft.stageDraft!;
       final kind = _nonEmpty(payload['kind']);
       if (kind != null) stage.kind = kind;

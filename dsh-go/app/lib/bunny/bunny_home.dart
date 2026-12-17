@@ -1728,8 +1728,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: maxWidth),
                     child: BunnyTaskReportCard(
-                      report: report!,
-                      onOpenTask: () => unawaited(_openTaskFromLink(report!.taskId)),
+                      report: report,
+                      onOpenTask: () => unawaited(_openTaskFromLink(report.taskId)),
                     ),
                   ),
                 ],

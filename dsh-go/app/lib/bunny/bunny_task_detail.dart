@@ -49,6 +49,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   bool _stopping = false;
   String? _appendRequestId;
   String _appendRequestText = '';
+  String? _actionError;
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
 
@@ -84,11 +85,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
 
   void _showActionError(String text) {
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+    setState(() => _actionError = text);
   }
 
   Future<void> _openArtifact(BunnyTaskArtifact artifact) async {
@@ -126,7 +123,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _stopping = true);
+    setState(() {
+      _stopping = true;
+      _actionError = null;
+    });
     try {
       await widget.call('task/stop', {'sessionId': widget.sessionId});
       if (!mounted) return;
@@ -157,14 +157,20 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       _appendRequestId = requestId;
       _appendRequestText = text;
     }
-    setState(() => _appending = true);
+    setState(() {
+      _appending = true;
+      _actionError = null;
+    });
     try {
       await widget.call('task/append', {'sessionId': widget.sessionId, 'text': text, 'requestId': requestId});
       if (!mounted) return;
       _append.clear();
       _appendRequestId = null;
       _appendRequestText = '';
-      setState(() => _appending = false);
+      setState(() {
+        _appending = false;
+        _actionError = null;
+      });
       await _load();
     } catch (error) {
       if (!mounted) return;
@@ -366,6 +372,15 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_actionError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                _actionError!,
+                key: const Key('bunny.task.actionError'),
+                style: TextStyle(fontSize: 12, color: colors.error, height: 1.35),
+              ),
+            ),
           if (active)
             Row(
               children: [
@@ -486,7 +501,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
           _header(context, theme, zh, task),
           if (showPending) ...[
             const SizedBox(height: 10),
-            _requestCard(pending!, pending: true),
+            _requestCard(pending, pending: true),
           ],
           if (_error != null)
             Padding(
@@ -1062,7 +1077,6 @@ class _ArtifactRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final name = artifact.name.trim().isNotEmpty ? artifact.name.trim() : artifact.artifactId;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Container(

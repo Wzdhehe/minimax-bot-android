@@ -64,7 +64,7 @@ void main() {
       onOpenTask: (taskId) async => opened.add(taskId),
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bunny.filecard.open.f1')));
+    await tester.tap(find.byKey(const Key('bunny.file.f1')));
     await tester.pumpAndSettle();
     expect(find.byType(BunnyFileViewerPage), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.viewer.openTask')));
@@ -167,9 +167,11 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(BunnyFileViewerPage), findsNothing);
+    await tester.scrollUntilVisible(find.byKey(const Key('bunny.task.title')), -400, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.title')), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(const Key('bunny.task.artifact.f2')));
+    await tester.scrollUntilVisible(find.byKey(const Key('bunny.task.artifact.f2')), 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bunny.task.artifact.f2')));
     await tester.pumpAndSettle();
@@ -177,6 +179,8 @@ void main() {
     expect(find.byKey(const Key('bunny.viewer.code')), findsOneWidget);
     expect(find.textContaining('22'), findsWidgets);
     await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('bunny.task.title')), -400, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.title')), findsOneWidget);
   });

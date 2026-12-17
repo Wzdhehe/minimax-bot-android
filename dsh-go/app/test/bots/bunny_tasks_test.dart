@@ -71,7 +71,7 @@ Map<String, dynamic> taskEvent({
   'type': type,
   'createdAtMs': at + seq,
   'payload': payload,
-  if (roundId != null) 'roundId': roundId,
+  'roundId': ?roundId,
   if (truncated) 'truncated': true,
 };
 
@@ -257,7 +257,7 @@ void main() {
         'decision': 'deny',
         'outcome': 'denied',
       }),
-      taskEvent(seq: 13, type: 'round.ended', roundId: 'r1', at: 1000, payload: {'status': 'completed', 'state': 'completed'}),
+      taskEvent(seq: 13, type: 'round.ended', roundId: 'r1', at: 7988, payload: {'status': 'completed', 'state': 'completed'}),
       taskEvent(seq: 14, type: 'task.ended', at: 1000, payload: {'state': 'completed'}),
       taskEvent(seq: 14, type: 'task.ended', at: 1000, payload: {'state': 'failed'}),
     ];
@@ -291,7 +291,7 @@ void main() {
     final terminals = items.where((item) => item.kind == BunnyTaskItemKind.terminal).toList();
     expect(terminals.length, 1);
     expect(terminals.single.terminal!.state, 'completed');
-    expect(items.map((item) => item.seq).toList(), [1, 2, 3, 6, 8, 9, 10, 13, 14]);
+    expect(items.map((item) => item.seq).toList(), [1, 2, 3, 6, 8, 9, 10, 14]);
   });
 
   test('timeline keeps public thinking summaries separate and honors truncation', () {
@@ -399,7 +399,8 @@ void main() {
     expect(find.textContaining('等你处理 · 2'), findsOneWidget);
     expect(find.text('等待授权'), findsOneWidget);
     expect(find.text('等你回答'), findsOneWidget);
-    expect(find.text('进行中'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('bunny.tasks.filter.active')), matching: find.text('进行中')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.task.state.run'))).data, '进行中');
     expect(find.text('排队中'), findsOneWidget);
     expect(find.text('已完成'), findsOneWidget);
     expect(find.text('失败'), findsOneWidget);
@@ -784,9 +785,12 @@ void main() {
       if (action == 'task') {
         detailCalls.add(body == null ? null : Map<String, dynamic>.from(body));
         final detail = taskDetail(id: 't1', title: '汇总任务', latestSeq: 1, updatedAtMs: DateTime.now().millisecondsSinceEpoch);
-        return detailResponse(detail, [
-          taskEvent(sessionId: 't1', seq: 1, type: 'message.user', payload: {'text': '任务原始消息', 'messageId': 'tm1', 'turnId': 'r1'}),
-        ]);
+        return {
+          '__handled__': true,
+          ...detailResponse(detail, [
+            taskEvent(sessionId: 't1', seq: 1, type: 'message.user', payload: {'text': '任务原始消息', 'messageId': 'tm1', 'turnId': 'r1'}),
+          ]),
+        };
       }
       return {'__handled__': false};
     };
@@ -845,9 +849,12 @@ void main() {
     client.handler = (action, body) async {
       if (action == 'task') {
         final detail = taskDetail(id: 't1', title: '平板任务', latestSeq: 1, updatedAtMs: DateTime.now().millisecondsSinceEpoch);
-        return detailResponse(detail, [
-          taskEvent(sessionId: 't1', seq: 1, type: 'message.user', payload: {'text': '平板任务消息', 'messageId': 'tm1', 'turnId': 'r1'}),
-        ]);
+        return {
+          '__handled__': true,
+          ...detailResponse(detail, [
+            taskEvent(sessionId: 't1', seq: 1, type: 'message.user', payload: {'text': '平板任务消息', 'messageId': 'tm1', 'turnId': 'r1'}),
+          ]),
+        };
       }
       return {'__handled__': false};
     };
@@ -1199,14 +1206,17 @@ void main() {
       if (action == 'task/answer') {
         calls.add((action, body == null ? null : Map<String, dynamic>.from(body)));
         client.state['inbox'] = taskInboxPayload([]);
-        return {'requestId': 'q1', 'status': 'answered'};
+        return {'__handled__': true, 'requestId': 'q1', 'status': 'answered'};
       }
       if (action == 'task') {
         calls.add((action, body == null ? null : Map<String, dynamic>.from(body)));
         final detail = taskDetail(id: 'task-1', title: '汇总任务', state: 'completed', latestSeq: 1, updatedAtMs: 1700000000000);
-        return detailResponse(detail, [
-          taskEvent(sessionId: 'task-1', seq: 1, type: 'message.assistant', payload: {'text': '任务完成', 'messageId': 'tm1', 'turnId': 'r1'}),
-        ]);
+        return {
+          '__handled__': true,
+          ...detailResponse(detail, [
+            taskEvent(sessionId: 'task-1', seq: 1, type: 'message.assistant', payload: {'text': '任务完成', 'messageId': 'tm1', 'turnId': 'r1'}),
+          ]),
+        };
       }
       return {'__handled__': false};
     };
