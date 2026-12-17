@@ -1,13 +1,22 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
-## Bunny 开工入口 · 审计后修订
+## Bunny 当前开工入口 · 第二阶段
 
-先读[首批任务卡](handoff/T-Bunny-Start.md)与[开发计划第 7 节](BUNNY-ROADMAP.md)。Windows 第一单只做 **P2a 失效审批拒绝**，保留普通 Ask 超时补答。Linux 可并行修 P0。接下来 P1 → P2b → P2c，独立任务、通知和代码执行后排。
+当前分支 `feat/t-plugins`：第一阶段（P1/P2/P3/U1/C1）已完成并推送；第二阶段按批准计划连续推进 **D1 → D2 → D3 → A1 → A2 → A3 → U2 → A4 → C2 → C3**，P0 为独立 Linux 轨道。最新实现与验证以本页新增段落、[开发计划书](BUNNY-ROADMAP.md) 和 [差异报告](research/bunny-gap-mobile-vs-official.md) 为准，历史审计段落仅保留记录。
 
-[审计报告](research/bunny-roadmap-audit.md)核对的是 `5358d54`，报告提交 `316b3b0`。本次仅更新文档。过期审批、同名覆盖、请求大小与 ZIP 累计限制仍待修复。下方设备记录只证明当时构建启动到主聊，未覆盖之后的兔子资源、审批执行或 Bunny 真实模型回合。正式入口和 Preview 分开验收。
+先读 [`dsh-go/AGENTS.md`](../dsh-go/AGENTS.md)、[开发计划书](BUNNY-ROADMAP.md)、[差异报告](research/bunny-gap-mobile-vs-official.md) 与 [开发入口](DEVELOPMENT.md)。正式入口与 Preview 分开验收；Windows 无法运行依赖 Linux `.so` 的 `test-bunny-preview.py` / `test-bunny-store.mjs` / `test-bunny-chat.mjs`，不得写成通过。
 
-P1、P2 后按[本地文件任务卡](handoff/T-Bunny-LocalFiles.md)做 P3d → C1 → C2。5 GiB ZIP 走本地工具按需读取，128 MiB 仅适用于旧复制导入。此项尚未实现。
+## 2026-12-16 D1 模型上下文预算（371550b）
+
+源码提交：`371550b`（`feat/t-plugins`，16 个明确路径：新增 `bunny-context-budget.mjs`、`bunny-context-budget.test.mjs`、`test-bunny-context-usage.mjs`，修改 executor/actions/preview 及 10 个工具链测试夹具窗口。未暂存并行未提交改动 `bunny_home.dart`、`bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart` 与未跟踪文件）。
+
+- 新增 `dsh-go/runtime/minimax-bot-host/bunny-context-budget.mjs`：保守 token 估算（ASCII 3 字符/token、非 ASCII 2 UTF-8 字节/token，消息 4 结构与媒体 4800 stand-in）；`resolveWindowTokens` 未知窗口回退 128000 并标记 `windowKnown=false`；`normalizeEffort` 对齐官方 rank，思考预留 0/1024/2048/8192/16384（high 及以上夹到 16384）；`resolveOutputLimit` 按模型/窗口（窗口 50% 上限）计算规划预留与协议输出上限；`computeContextBudget` 计算 `availableInputTokens`、`triggerTokens`（75%）、`retainedTargetTokens`（60%），固定项含 system、工具 JSON、附件/媒体与 64 包装；`resolveRequestOutputLimit` 按剩余窗口动态夹紧并给出 `context_window_too_small`；4 协议 usage 提取（Anthropic message_start/message_delta、OpenAI completions、Responses completed、Google usageMetadata）及畸形/缺失返回 null；按 session+provider+model+apiFormat+effort+窗口+system/tools 哈希的 LRU usage 锚点（上限 256），前缀消息哈希不匹配或窗口/工具/模型变化自动失效；`trimOldestTurn` 只删最旧完整 user 回合，保留 leading system 和当前回合工具调用/返回。
+- `bunny-actions.mjs`：导出 `systemPromptFor`，`payload` 现按协议写入输出限制（Anthropic `max_tokens`、OpenAI completions `max_completion_tokens`+`stream_options:{include_usage:true}`、Responses `max_output_tokens`、Google `generationConfig.maxOutputTokens` 并保留 thinkingConfig）；新增 `planRequest` 每次模型调用重新预算：先按 token 容量（含锚点投影）裁剪完整回合，再校验 1 MiB UTF-8 字节预算，任一不足分别抛 `context_window_too_small` / `request_too_large`，最终请求用动态输出上限；`fitRequest` 委托 `planRequest` 保持 5 参数兼容；`coordinate` 每次 stream 后仅在流正常完成且有正 inputTokens 时记录锚点，缺失/畸形 usage 不中断回复、不记录，流失败不记录不重发；工具调用/结果回填后下一轮自动重新 plan。
+- `bunny-text-executor.mjs`：`stage` 冻结模型快照新增 effort/contextWindow/maxTokens（仍只复制白名单字段）；历史加载改为按 `messages.list(sessionId,{limit:100,before})` 向后分页（最多 100 页/10000 行），按窗口 token 提前停止，移除固定 `limit:40`；`coordinate` 注入 `sessionId`、`usage` 与冻结 `model` 快照；无 coordinate 的原生 messages 验证回退路径按原生 Anthropic `max_tokens=4096` 做保守裁剪并保持现有 wire 契约不变。
+- `bunny-preview.mjs`：创建并注入 `usageAnchors`，`PREVIEW_ERROR_CODES` 新增 `context_window_too_small`，模型切换与关闭时清空锚点。未修改并行未提交的 `bunny_home.dart`，因此 Flutter 端该新错误码暂按通用发送失败展示，留待 D3/U2 补映射。
+- 验证（Windows 本机实际执行）：`node --check` 8 个源码/测试通过；`node --test bunny-context-budget.test.mjs` 13 pass、`bunny-text-executor.test.mjs` 8 pass、`bunny-store-session.test.mjs` 24 pass；定向脚本 `test-bunny-tools/timeline/preview-ask/permission/permission-decisions/overwrite/model-media/model-budget/local-files/authorized-files/attachments/context-usage` 全部 PASS（local-files 24/24）。新增覆盖：4 协议最终请求输出字段与预算值一致、窗口 clamp、思考档位压缩输入预算、>40 条分页与窗口提前停页、token 裁剪保留 system/当前回合与完整工具组、工具回填后重算并阻止超大结果二次调用、usage 四协议提取/缺失/畸形/流失败、锚点跨 session/模型隔离与模型切换重算。
+- 未验证/边界：`test-bunny-preview.py`、`test-bunny-store.mjs`、`test-bunny-chat.mjs` 依赖 Linux `.so`，Windows 未运行，P0 集成待验标记保留；未构建 APK、未运行设备。D2/D3 摘要、压缩并发与持久恢复尚未实现；D1 阶段仍保留旧完整回合裁剪作为兼容过渡，长会话没有摘要丢失旧内容的问题留 D2 解决。
 
 ## Bunny 历史记录与存储规划
 
