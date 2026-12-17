@@ -28,6 +28,7 @@ import 'bunny_task_detail.dart';
 import 'bunny_task_sidebar.dart';
 import 'bunny_tasks.dart';
 import 'bunny_theme.dart';
+import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
 
 typedef BunnyData = Map<String, dynamic>;
@@ -263,6 +264,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   final scroll = ScrollController();
 
   BunnyData? data;
+  final _arrivals = BunnyArrivals();
   List<BunnyData> messages = [];
   String? nextCursor;
   bool busy = false, failed = false, sending = false, waiting = false, activeRead = false;
@@ -539,6 +541,15 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final position = scroll.hasClients ? scroll.position : null;
       final anchorPixels = position?.pixels;
       final anchorMax = position?.maxScrollExtent;
+      if (data != null && !reconnect) {
+        for (final row in incoming) {
+          final rowId = '${row['id']}';
+          if (row['role'] != 'user' && !currentIds.contains(rowId)) _arrivals.mark(rowId);
+          if (row['reportReply'] != null && !messages.any((m) => m['id'] == row['id'] && m['reportReply'] != null)) {
+            _arrivals.mark('reply:$rowId');
+          }
+        }
+      }
       setState(() {
         data = state;
         messages = merged.messages;
@@ -693,6 +704,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         for (final entry in inbox.requests)
           if (!_handledTaskRequests.contains(entry.request.requestId)) entry,
       ];
+      if (baseline != null) {
+        final known = _taskRequests.map((entry) => entry.request.requestId).toSet();
+        for (final entry in requests) {
+          if (!known.contains(entry.request.requestId)) _arrivals.mark('__task_request__${entry.request.requestId}');
+        }
+      }
       setState(() => _taskRequests = requests);
       if (baseline == null) {
         _taskReportBaseline = signature;
@@ -1089,6 +1106,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (replaceId != null) {
         messages.removeWhere((m) => '${m['id']}' == replaceId && m['_pending'] == false && m['_error'] != null);
       }
+      _arrivals.mark(localId);
       messages.add(optimistic);
       selectedId = null;
       sending = true;
@@ -2602,7 +2620,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                     key: _rowKeys.putIfAbsent(id, () => GlobalKey()),
                                                     child: entry,
                                                   );
-                                            return RepaintBoundary(key: ValueKey(id), child: keyed);
+                                            return RepaintBoundary(key: ValueKey(id), child: _arrivals.wrap(
+                                              row['reportReply'] == null ? id : 'reply:$id', keyed, outgoing: row['role'] == 'user',
+                                            ));
                                           },
                                         ),
                                     ),
@@ -2696,41 +2716,14 @@ class _MeasureSizeState extends State<_MeasureSize> {
   }
 }
 
-class BunnyThinkingBubble extends StatefulWidget {
+class BunnyThinkingBubble extends StatelessWidget {
   const BunnyThinkingBubble({super.key});
-  @override
-  State<BunnyThinkingBubble> createState() => BunnyThinkingBubbleState();
-}
-
-class BunnyThinkingBubbleState extends State<BunnyThinkingBubble> {
-  Timer? _timer;
-  int _dots = 1;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _timer?.cancel();
-    _timer = null;
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      _timer = Timer.periodic(const Duration(milliseconds: 380), (_) {
-        if (!mounted) return;
-        setState(() => _dots = _dots % 3 + 1);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final disabled = MediaQuery.disableAnimationsOf(context);
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final text = '${zh ? '正在思考' : 'Thinking'}${disabled ? '...' : '.' * _dots}';
+    final text = zh ? '正在思考' : 'Thinking';
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 4),
       child: Column(
@@ -2758,7 +2751,11 @@ class BunnyThinkingBubbleState extends State<BunnyThinkingBubble> {
                 bottomRight: Radius.circular(18),
               ),
             ),
-            child: Text(text, style: TextStyle(fontSize: 15, color: colors.onSurfaceVariant)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(text, style: TextStyle(fontSize: 15, color: colors.onSurfaceVariant)),
+              const SizedBox(width: 6),
+              const BunnyThinkingDots(),
+            ]),
           ),
         ],
       ),

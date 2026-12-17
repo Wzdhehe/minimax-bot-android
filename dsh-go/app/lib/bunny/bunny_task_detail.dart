@@ -11,6 +11,7 @@ import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
 import 'bunny_tasks.dart';
 import 'bunny_theme.dart';
+import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
 
 /// Chat with a work model using the same composer and bubbles as the main
@@ -49,6 +50,17 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   bool _hasMore = false;
   int _olderThrough = 0;
   final _scroll = ScrollController();
+  final _arrivals = BunnyArrivals();
+  bool _loadedOnce = false;
+
+  void _markNewEvents(List<BunnyData> events) {
+    if (_loadedOnce) {
+      for (final event in events) {
+        if ((event['seq'] as int) > _cursor) _arrivals.mark('task:${event['seq']}');
+      }
+    }
+    _loadedOnce = true;
+  }
 
   void _followLatest([int attempts = 4]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -241,6 +253,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       final task = parsed['task'] as BunnyTaskModel;
       final events = parsed['events'] as List<Map<String, dynamic>>;
       setState(() {
+        _markNewEvents(events);
         _task = task;
         _olderThrough = older;
         final raw = response['task'];
@@ -350,6 +363,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       if (!mounted || generation != _generation) return;
       final events = parsed['events'] as List<Map<String, dynamic>>;
+      _markNewEvents(events);
       final follow = events.isNotEmpty && _scroll.hasClients && _scroll.position.extentAfter < 72;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
@@ -566,7 +580,11 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                   ),
                 ),
               ),
-            _timelineItem(context, item, zh, nowMs, bubble),
+            if (item.kind == BunnyTaskItemKind.request || item.kind == BunnyTaskItemKind.message)
+              _arrivals.wrap('task:${item.seq}', _timelineItem(context, item, zh, nowMs, bubble),
+                  outgoing: item.role == 'user')
+            else
+              _timelineItem(context, item, zh, nowMs, bubble),
           ],
           if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(),
           if (_hasMore || _moreError != null)
