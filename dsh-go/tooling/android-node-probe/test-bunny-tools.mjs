@@ -43,6 +43,10 @@ assert.deepEqual(names(toolsForRequest({ role: 'worker' })), DELIVERABLE_NAMES);
 assert.deepEqual(names(toolsForRequest({ role: 'worker', hasAttachments: true })), [...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
 assert.ok(!names(toolsForRequest({ role: 'worker', hasAttachments: true })).includes('background_task'));
 assert.ok(!names(toolsForRequest({ role: 'worker' })).includes('ask_user'));
+const taskBase = ['ask_user', ...DELIVERABLE_NAMES];
+assert.deepEqual(names(toolsForRequest({ role: 'task' })), taskBase);
+assert.deepEqual(names(toolsForRequest({ role: 'task', hasAttachments: true })), [...taskBase, ...ATTACHMENT_NAMES]);
+assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includes('background_task'));
 
 {
   const empty = toolCatalog({});
@@ -61,12 +65,17 @@ assert.ok(!names(toolsForRequest({ role: 'worker' })).includes('ask_user'));
   assert.equal(partial.deliver_file.availability.worker.reason, 'worker-model-required');
   assert.equal(partial.list_attachments.availability.assistant.exposed, false);
   assert.equal(partial.list_attachments.availability.assistant.reason, 'current-attachment-required');
+  assert.equal(partial.ask_user.availability.task.reason, 'worker-model-required');
+  assert.deepEqual(partial.ask_user.requires.task, ['model']);
+  assert.deepEqual(partial.deliver_file.requires.task, ['model', 'worker-model']);
   assert.equal(partial.search_files.availability.assistant.exposed, true);
   assert.equal(partial.search_files.risk, 'none');
   assert.equal(partial.read_deliverable.risk, 'none');
   assert.equal(partial.edit_deliverable.risk, 'sensitive');
   assert.equal(partial.edit_deliverable.availability.worker.reason, 'worker-model-required');
   const full = toolCatalog({ assistantSelected: true, workerSelected: true, hasAttachments: true });
+  assert.equal(full.items.find(item => item.name === 'ask_user').availability.task.exposed, true);
+  assert.equal(full.items.find(item => item.name === 'background_task').roles.includes('task'), false);
   for (const item of full.items) {
     for (const role of item.roles) assert.equal(item.availability[role].exposed, true, `${item.name}:${role}`);
   }
@@ -126,6 +135,14 @@ for (const apiFormat of formats) {
   const worker = payload(model, msgs, toolsForRequest({ role: 'worker', hasAttachments: true }), null, 'worker');
   assert.deepEqual(requestToolNames(worker, apiFormat), [...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES], apiFormat);
   assertPlainTools(worker, apiFormat);
+
+  const task = payload(model, msgs, toolsForRequest({ role: 'task', hasAttachments: true }), null, 'task', { system: 'TASK_SYSTEM_REMINDER' });
+  assert.deepEqual(requestToolNames(task, apiFormat), [...taskBase, ...ATTACHMENT_NAMES], apiFormat);
+  assertPlainTools(task, apiFormat);
+  if (apiFormat === 'anthropic-messages') assert.equal(task.system, 'TASK_SYSTEM_REMINDER');
+  else if (apiFormat === 'openai-completions') assert.equal(task.messages[0].content, 'TASK_SYSTEM_REMINDER');
+  else if (apiFormat === 'openai-responses') assert.equal(task.instructions, 'TASK_SYSTEM_REMINDER');
+  else assert.equal(task.systemInstruction.parts[0].text, 'TASK_SYSTEM_REMINDER');
 }
 
 {
@@ -230,6 +247,92 @@ for (const apiFormat of formats) {
   assert.equal(readCalls, 0);
   const toolResult = client.requests[1].messages.at(-1);
   assert.match(JSON.stringify(toolResult), /attachment_not_found/);
+}
+
+{
+  const model = modelFor('anthropic-messages');
+  const client = scriptedClient([
+    toolEvents('anthropic-messages', 'background_task', { prompt: 'Write a report' }),
+    textEvents('anthropic-messages', 'Started the task.'),
+  ]);
+  const calls = [];
+  const run = { id: 'r-task-dispatch', model, read: false, worker: { providerId: 'p', modelId: 'w', apiFormat: 'anthropic-messages' } };
+  const segments = await coordinate(run, {
+    client,
+    input: [{ role: 'user', content: 'Please write a report' }],
+    check() {},
+    async createTask(args) {
+      calls.push(args);
+      return { status: 'accepted', sessionId: 'mvs_task1', title: 'Write a report' };
+    },
+  }, () => {});
+  assert.deepEqual(segments, ['Started the task.']);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].prompt, 'Write a report');
+  assert.equal(calls[0].callId, 'tool_1');
+  assert.equal(calls[0].latestUserText, 'Please write a report');
+  assert.equal(calls[0].run, run);
+  assert.equal(calls[0].run.worker.providerId, 'p');
+  assert.equal(client.requests.length, 2);
+  assert.deepEqual(requestToolNames(client.requests[0], 'anthropic-messages'), ['ask_user', 'background_task', ...DELIVERABLE_NAMES]);
+  const dispatched = JSON.parse(client.requests[1].messages.at(-1).content[0].content);
+  assert.deepEqual(dispatched, { ok: true, taskId: 'mvs_task1', title: 'Write a report', status: 'queued' });
+}
+{
+  const model = modelFor('openai-completions');
+  const client = scriptedClient([
+    toolEvents('openai-completions', 'background_task', { prompt: 'Do work' }),
+    textEvents('openai-completions', 'Task could not start.'),
+  ]);
+  const run = { id: 'r-task-fail', model, read: false, worker: { providerId: 'p', modelId: 'w', apiFormat: 'openai-completions' } };
+  const segments = await coordinate(run, {
+    client,
+    input: [{ role: 'user', content: 'Do work' }],
+    check() {},
+    async createTask() { throw Error('bunny_model_unavailable'); },
+  }, () => {});
+  assert.deepEqual(segments, ['Task could not start.']);
+  const failed = JSON.parse(client.requests[1].messages.at(-1).content);
+  assert.deepEqual(failed, { ok: false, error: 'bunny_model_unavailable' });
+}
+{
+  const model = modelFor('anthropic-messages');
+  const client = scriptedClient([textEvents('anthropic-messages', 'task done')]);
+  const run = { id: 'r-task-role', model, read: false, worker: null, role: 'task', system: 'TASK_REMINDER_SYSTEM' };
+  const segments = await coordinate(run, { client, input: [{ role: 'user', content: 'task brief' }], check() {} }, () => {});
+  assert.deepEqual(segments, ['task done']);
+  const request = client.requests[0];
+  assert.equal(request.system, 'TASK_REMINDER_SYSTEM');
+  assert.deepEqual(requestToolNames(request, 'anthropic-messages'), ['ask_user', ...DELIVERABLE_NAMES]);
+}
+{
+  const model = modelFor('anthropic-messages');
+  const worker = { providerId: 'p', modelId: 'w', apiFormat: 'anthropic-messages', efforts: [], contextWindow: 200000, maxTokens: 1000 };
+  const client = scriptedClient([
+    toolEvents('anthropic-messages', 'background_task', { prompt: 'Legacy work' }),
+    textEvents('anthropic-messages', 'Worker result'),
+  ]);
+  const run = { id: 'r-legacy', model, read: false, worker };
+  const segments = await coordinate(run, { client, input: [{ role: 'user', content: 'work' }], check() {} }, () => {});
+  assert.deepEqual(segments, ['Worker result']);
+  assert.deepEqual(requestToolNames(client.requests[1], 'anthropic-messages'), DELIVERABLE_NAMES);
+}
+
+{
+  const model = modelFor('anthropic-messages');
+  const client = scriptedClient([textEvents('anthropic-messages', 'continued')]);
+  const outcomes = [];
+  const run = { id: 'r-perm-failed', model, read: false, worker: null, permissionMode: 'default',
+    permission: { requestId: 'perm_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', action: 'delete_deliverable',
+      params: { id: 'missing' }, digest: 'a'.repeat(64), targetVersion: null, allow: true } };
+  const segments = await coordinate(run, { client, input: [{ role: 'user', content: 'continue' }], check() {},
+    onPermissionOutcome(requestId, outcome, result) { outcomes.push({ requestId, outcome, result }); },
+  }, () => {});
+  assert.deepEqual(segments, ['continued']);
+  assert.equal(outcomes.length, 1);
+  assert.equal(outcomes[0].outcome, 'failed');
+  assert.equal(run.permissionResultOutcome, 'failed');
+  assert.equal(run.permissionOutcome.outcome, 'failed');
 }
 
 console.log('PASS: P1 tool registry, role/condition lists, tool catalog, four protocols and tool result validation');

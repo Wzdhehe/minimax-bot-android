@@ -236,7 +236,7 @@ export function createBunnyTextExecutor({
           role: 'assistant', msg_content: visible[index] } }, { signal });
         ids.push(msgId);
       }
-      onReply?.(ids);
+      onReply?.(ids, { sessionId, turnId });
       status = 'completed';
     } catch { status = signal.aborted ? 'aborted' : 'failed'; }
     const result = await acceptance.settle({ sessionId, turnId, leaseId, outcome: status });

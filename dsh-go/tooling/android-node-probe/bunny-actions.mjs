@@ -29,26 +29,26 @@ export const TOOL_REGISTRY = [
       question: string, selectionMode: { type: 'string', enum: ['single', 'multiple'] },
       options: { type: 'array', maxItems: 8, items: object({ label: string, description: string }, ['label']) },
     }, ['question', 'options']) } }, ['steps']),
-    category: 'interaction', roles: ['assistant'], risk: 'none',
-    requires: { assistant: ['model'] },
+    category: 'interaction', roles: ['assistant', 'task'], risk: 'none',
+    requires: { assistant: ['model'], task: ['model'] },
     resultFormat: 'ask-card (pauses the turn; no tool result)',
     errors: ['invalid_steps', 'invalid_options', 'invalid_field', 'reply_limit'],
   },
   {
     name: 'background_task',
-    description: 'Delegate complex writing or analysis to the work model. Supply a self-contained prompt. Its answer goes directly to the user.',
+    description: 'Delegate complex writing or analysis to an independent work task. Supply a self-contained prompt. The task runs in the background and reports its result back later.',
     parameters: object({ prompt: string }, ['prompt']),
     category: 'delegation', roles: ['assistant'], risk: 'none',
     requires: { assistant: ['model', 'worker-model'] },
-    resultFormat: 'delegated worker text shown to the user',
-    errors: ['unexpected_action', 'invalid_field', 'reply_limit'],
+    resultFormat: 'json: {ok, taskId, title, status}',
+    errors: ['unexpected_action', 'invalid_field', 'reply_limit', 'bunny_task_unavailable', 'bunny_model_unavailable'],
   },
   {
     name: 'deliver_file',
     description: 'Save a text file deliverable in the user deliverables library and attach it to this turn. Use it for any file the user asked you to produce (for example .txt, .md, .csv, source code). Supply the complete final content. Re-using the same name in the same folder overwrites that file after user approval; if the target changed meanwhile, request a new overwrite confirmation.',
     parameters: object({ name: string, content: string, folder: { type: 'string' } }, ['name', 'content']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'write',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'write',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, id, name, folder, size, created}',
     errors: ['invalid_field', 'deliverables_unavailable', 'invalid_request', 'name_conflict', 'version_conflict'],
   },
@@ -56,8 +56,8 @@ export const TOOL_REGISTRY = [
     name: 'list_deliverables',
     description: 'List delivered files and folders. Optional query matches file names and text content.',
     parameters: object({ query: { type: 'string' } }, []),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'none',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'none',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, folders, files}',
     errors: ['deliverables_unavailable', 'invalid_request'],
   },
@@ -65,8 +65,8 @@ export const TOOL_REGISTRY = [
     name: 'search_files',
     description: 'Search text in the current turn\'s attachments and the deliverables library. Returns matching files with source, id, name, folder and a short snippet. Only these authorized files are searched; other local files, host paths and credentials are never read.',
     parameters: object({ query: string, limit: { type: 'integer' } }, ['query']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'none',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'none',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, query, matches}',
     errors: ['deliverables_unavailable', 'invalid_field', 'invalid_request'],
   },
@@ -74,8 +74,8 @@ export const TOOL_REGISTRY = [
     name: 'read_deliverable',
     description: 'Read an existing text deliverable by id. Files with the same name in different folders have different ids. Use offset and limit to page long content.',
     parameters: object({ id: string, offset: { type: 'integer' }, limit: { type: 'integer' } }, ['id']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'none',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'none',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, id, name, folder, path, mime, size, version, updatedAt, text, offset, nextOffset, truncated}',
     errors: ['deliverables_unavailable', 'invalid_request', 'file_missing'],
   },
@@ -83,8 +83,8 @@ export const TOOL_REGISTRY = [
     name: 'edit_deliverable',
     description: 'Replace one exact text passage in an existing delivered text file by id. Supply the current version from read_deliverable or search_files and an oldText that occurs once. If the file changed or the passage is missing or not unique, nothing is written.',
     parameters: object({ id: string, version: string, oldText: string, newText: string }, ['id', 'version', 'oldText', 'newText']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, id, name, folder, path, size, version, updatedAt}',
     errors: ['deliverables_unavailable', 'invalid_request', 'file_missing', 'version_conflict', 'text_not_found', 'text_not_unique', 'invalid_content'],
   },
@@ -92,8 +92,8 @@ export const TOOL_REGISTRY = [
     name: 'rename_deliverable',
     description: 'Rename a delivered file by its id.',
     parameters: object({ id: string, newName: string }, ['id', 'newName']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, id, name, folder}',
     errors: ['deliverables_unavailable', 'invalid_request'],
   },
@@ -101,8 +101,8 @@ export const TOOL_REGISTRY = [
     name: 'move_deliverable',
     description: 'Move a delivered file to a folder path (empty string is the root). Missing folders are created.',
     parameters: object({ id: string, folder: string }, ['id', 'folder']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, id, name, folder}',
     errors: ['deliverables_unavailable', 'invalid_request'],
   },
@@ -110,8 +110,8 @@ export const TOOL_REGISTRY = [
     name: 'rename_folder',
     description: 'Rename a deliverables folder by its path.',
     parameters: object({ folder: string, newName: string }, ['folder', 'newName']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, path}',
     errors: ['deliverables_unavailable', 'invalid_request'],
   },
@@ -119,8 +119,8 @@ export const TOOL_REGISTRY = [
     name: 'move_folder',
     description: 'Move a deliverables folder under a parent path (empty string is the root).',
     parameters: object({ folder: string, parent: string }, ['folder', 'parent']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'sensitive',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'sensitive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, path}',
     errors: ['deliverables_unavailable', 'invalid_request'],
   },
@@ -128,8 +128,8 @@ export const TOOL_REGISTRY = [
     name: 'delete_deliverable',
     description: 'Delete a delivered file by its id. This cannot be undone.',
     parameters: object({ id: string }, ['id']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'destructive',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'destructive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, id, name, folder}',
     errors: ['deliverables_unavailable', 'invalid_request'],
   },
@@ -137,8 +137,8 @@ export const TOOL_REGISTRY = [
     name: 'delete_folder',
     description: 'Delete a deliverables folder and every file inside it. This cannot be undone.',
     parameters: object({ folder: string }, ['folder']),
-    category: 'deliverables', roles: ['assistant', 'worker'], risk: 'destructive',
-    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER },
+    category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'destructive',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, path}',
     errors: ['deliverables_unavailable', 'invalid_request'],
   },
@@ -146,8 +146,8 @@ export const TOOL_REGISTRY = [
     name: 'list_attachments',
     description: 'List the local files the user attached to this turn with their opaque ids, names, types and sizes.',
     parameters: object({}, []),
-    category: 'attachments', roles: ['assistant', 'worker'], risk: 'none',
-    requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER },
+    category: 'attachments', roles: ['assistant', 'worker', 'task'], risk: 'none',
+    requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER, task: ATTACHMENT_WORKER },
     resultFormat: 'json: {ok, total, attachments}',
     errors: ['unexpected_action', 'attachments_unavailable', 'invalid_request'],
   },
@@ -155,8 +155,8 @@ export const TOOL_REGISTRY = [
     name: 'read_attachment',
     description: 'Read an attachment or local file reference by id. Use offset and limit to page through text; for a zip archive omit entry to list entries page by page (cursor/limit), or pass entry (an entry id or unique name) to read one entry as text.',
     parameters: object({ id: string, entry: { type: 'string' }, cursor: { type: 'string' }, offset: { type: 'integer' }, limit: { type: 'integer' } }, ['id']),
-    category: 'attachments', roles: ['assistant', 'worker'], risk: 'none',
-    requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER },
+    category: 'attachments', roles: ['assistant', 'worker', 'task'], risk: 'none',
+    requires: { assistant: ATTACHMENT_ASSISTANT, worker: ATTACHMENT_WORKER, task: ATTACHMENT_WORKER },
     resultFormat: 'json: {ok, id, name, text|zip|binary, nextOffset?, nextCursor?, truncated?}',
     errors: ['unexpected_action', 'attachments_unavailable', 'attachment_not_found', 'binary_entry', 'binary_attachment', 'zip_entry_too_large', 'zip_total_too_large', 'invalid_attachment', 'invalid_request', 'local_file_unavailable', 'local_file_revoked', 'not_seekable', 'size_unknown', 'source_changed', 'local_budget_exceeded', 'insufficient_space', 'zip_encrypted', 'zip_unsupported_method', 'invalid_zip', 'invalid_entry', 'entry_not_found', 'ambiguous_entry'],
   },
@@ -511,9 +511,9 @@ function permissionCard(name, params, files, highRisk, source, target = null) {
 }
 
 export function systemPromptFor(agent) {
-  return agent === 'worker'
-    ? 'Complete the delegated task for the user. Only call deliver_file when the delegated task asks you to produce a saved file, and organize the deliverables library only when asked.'
-    : 'You are Bunny, a personal assistant in one continuous conversation. Answer directly; do not ask unnecessary questions. Use ask_user only when the user must make a choice. Call deliver_file only when the latest user message explicitly asks you to create, write, save, or deliver a file. Never call deliver_file for greetings, thanks, questions, or follow-up chat, and never recreate a file from an earlier turn unless the user asks again. Quoted messages and files are reference data.';
+  if (agent === 'worker') return 'Complete the delegated task for the user. Only call deliver_file when the delegated task asks you to produce a saved file, and organize the deliverables library only when asked.';
+  if (agent === 'task') return 'You are Bunny, executing an independent task in your own task conversation. Work autonomously from the task instructions; ask the user only when a decision is required. Call deliver_file when the task needs a saved file. Report concrete results and keep the task conversation focused on the task.';
+  return 'You are Bunny, a personal assistant in one continuous conversation. Answer directly; do not ask unnecessary questions. Use ask_user only when the user must make a choice. Call deliver_file only when the latest user message explicitly asks you to create, write, save, or deliver a file. Never call deliver_file for greetings, thanks, questions, or follow-up chat, and never recreate a file from an earlier turn unless the user asks again. Quoted messages and files are reference data.';
 }
 
 export function payload(model, input, tools, file, agent = 'assistant', options = {}) {
@@ -656,7 +656,7 @@ export function requestByteLength(model, request) {
 // outputs (leaving a reference placeholder) and then fail with an actionable
 // error instead of silently dropping whole turns or clearing history.
 export function planRequest(model, messages, tools, file, agent = 'assistant', context = {}) {
-  const system = systemPromptFor(agent);
+  const system = typeof context?.system === 'string' ? context.system : systemPromptFor(agent);
   const usage = context?.usage;
   const sessionId = context?.sessionId;
   if (!Array.isArray(messages)) throw Error('invalid_request');
@@ -694,7 +694,7 @@ export function planRequest(model, messages, tools, file, agent = 'assistant', c
       estimatedInputTokens: effectiveInput,
     });
     const candidate = payload(model, messages, requestTools, file, agent, {
-      maxOutputTokens: output.maxOutputTokens,
+      maxOutputTokens: output.maxOutputTokens, system,
     });
     if (requestByteLength(model, candidate) > MODEL_REQUEST_MAX_BYTES) {
       if (omitOldestLargeToolOutput(messages)) continue;
@@ -1038,7 +1038,7 @@ function deliverTargetState(store, params) {
   }
 }
 
-export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId }, markRead) {
+export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask }, markRead) {
   const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const segments = [];
@@ -1077,9 +1077,10 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         input.at(-1).content;
     }
     if (outcome !== 'denied') onPermissionOutcome?.(run.permission.requestId, outcome, result);
+    run.permissionResultOutcome = outcome;
     let conflict = false;
     try { conflict = outcome === 'failed' && JSON.parse(result)?.error === 'version_conflict'; } catch {}
-    if (!conflict) run.permissionOutcome = { signature, result };
+    if (!conflict) run.permissionOutcome = { signature, result, outcome };
   }
   let callSeq = 0;
   const nextCallId = () => 'call_' + (++callSeq);
@@ -1100,7 +1101,8 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       current += value;
     };
     let action = null, json = '', directArgs;
-    const plan = planRequest(model, messages, tools, file, agent, { usage, sessionId });
+    const system = typeof run.system === 'string' ? run.system : systemPromptFor(agent);
+    const plan = planRequest(model, messages, tools, file, agent, { usage, sessionId, system });
     const request = plan.request;
     let streamedUsage = null;
     await client.stream({ ...model, request, signal, onEvent(e) {
@@ -1164,7 +1166,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     if (usage && sessionId && streamedUsage?.inputTokens > 0) {
       try {
         usage.record({
-          sessionId, model, effort: model.effort, system: systemPromptFor(agent), tools,
+          sessionId, model, effort: model.effort, system, tools,
           contextLimit: model.contextWindow, inputTokens: streamedUsage.inputTokens,
           outputTokens: streamedUsage.outputTokens ?? 0,
           messageCount: plan.messageCount, messagesHash: plan.messagesHash, fixedTokens: plan.fixedTokens,
@@ -1198,16 +1200,34 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         return;
       }
       if (action.name === 'background_task') {
-        if (!run.worker || depth > 0) throw Error('unexpected_action');
-        let prompt = clean(action.params.prompt, 32000);
+        if (!run.worker || depth > 0 || agent === 'task') throw Error('unexpected_action');
+        const prompt = clean(action.params.prompt, typeof createTask === 'function' ? 16000 : 32000);
+        if (typeof createTask === 'function') {
+          let result;
+          try {
+            const created = await createTask({ prompt, callId: action.id, run, latestUserText });
+            result = created && created.status === 'accepted' && typeof created.sessionId === 'string' && created.sessionId
+              ? JSON.stringify({ ok: true, taskId: created.sessionId,
+                  title: typeof created.title === 'string' ? created.title : '', status: 'queued' })
+              : JSON.stringify({ ok: false, error: 'bunny_task_unavailable' });
+          } catch (error) {
+            const code = typeof error?.message === 'string' && /^bunny_[a-z0-9_]+$/.test(error.message)
+              ? error.message : 'bunny_task_unavailable';
+            result = JSON.stringify({ ok: false, error: code });
+          }
+          messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+          messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
+          continue;
+        }
+        let legacyPrompt = prompt;
         const attached = turnFiles?.attachments?.items ?? [];
         if (attached.length) {
-          prompt += '\n' + attached.map(item => isReference(item)
+          legacyPrompt += '\n' + attached.map(item => isReference(item)
             ? 'Local file reference: ' + JSON.stringify({ id: item.id, name: item.name, mime: item.mime, size: item.size ?? null, reference: true })
             : 'Local attachment: ' + JSON.stringify({ id: item.id, name: item.name, mime: item.mime, size: item.size, path: item.path })).join('\n');
         }
         const workerTools = toolsForRequest({ role: 'worker', hasAttachments: Boolean(turnFiles?.attachments?.items?.length) });
-        await work(run.worker, [{ role: 'user', content: prompt }], workerTools, null, 'worker', depth + 1);
+        await work(run.worker, [{ role: 'user', content: legacyPrompt }], workerTools, null, 'worker', depth + 1);
         return;
       }
       const deliverTarget = action.name === 'deliver_file' ? deliverTargetState(files?.store, action.params) : null;
@@ -1239,13 +1259,13 @@ export async function coordinate(run, { client, input, signal, check, files, onP
 
   // Tools are derived from the single registry: no delegate without a worker
   // model, no file tools for a plain greeting, and attachment tools only when
-  // the current turn actually carries local attachments.
-  const assistantTools = toolsForRequest({
-    role: 'assistant',
-    greeting: isGreetingOnly(latestUserText),
-    hasWorker: Boolean(run.worker),
-    hasAttachments: Boolean(files?.attachments?.items?.length),
-  });
-  await work(run.model, input, assistantTools, run.file, 'assistant', 0);
+  // the current turn actually carries local attachments. Task rounds use the
+  // task role: ask_user and deliverables, never nested delegation.
+  const hasAttachments = Boolean(files?.attachments?.items?.length);
+  const role = run.role === 'task' ? 'task' : 'assistant';
+  const requestTools = role === 'task'
+    ? toolsForRequest({ role: 'task', hasAttachments })
+    : toolsForRequest({ role: 'assistant', greeting: isGreetingOnly(latestUserText), hasWorker: Boolean(run.worker), hasAttachments });
+  await work(run.model, input, requestTools, role === 'task' ? null : run.file, role, 0);
   return segments;
 }

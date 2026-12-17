@@ -1,0 +1,1283 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Independent task scheduling for the mobile Bunny runtime. The official
+// Assignment repository stays the source of task identity and round facts;
+// this module owns only the mobile execution state, serial task slot and
+// durable wait requests needed before reporting is wired in A4.
+import { createHash, randomUUID } from 'node:crypto';
+
+const failure = code => Object.assign(new Error(code), { code });
+
+const isPlainObject = value => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+
+const nonEmptyText = value => typeof value === 'string' && value.trim().length > 0 && !value.includes('\0');
+const identifier = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+
+function cleanText(value, max) {
+  if (!nonEmptyText(value)) throw failure('bunny_task_invalid');
+  const trimmed = value.trim();
+  if (trimmed.length > max) throw failure('bunny_task_invalid');
+  return trimmed;
+}
+
+function cleanRequestId(value) {
+  if (!nonEmptyText(value) || value.trim().length > 64 || !/^[A-Za-z0-9_-]+$/.test(value.trim())) {
+    throw failure('bunny_task_invalid');
+  }
+  return value.trim();
+}
+
+export const TASK_RUNTIME_TABLE = 'bunny_task_runtime';
+export const TASK_INPUTS_TABLE = 'bunny_task_inputs';
+export const TASK_REQUESTS_TABLE = 'bunny_task_requests';
+
+export const TASK_STATES = Object.freeze({
+  queued: 'queued',
+  running: 'running',
+  waitingApproval: 'waiting_approval',
+  waitingAnswer: 'waiting_answer',
+  completed: 'completed',
+  failed: 'failed',
+  stopped: 'stopped',
+  cancelled: 'cancelled',
+});
+
+export const TASK_INPUT_KINDS = Object.freeze({
+  append: 'append',
+  answer: 'answer',
+  permission: 'permission',
+});
+
+export const TASK_INPUT_STATES = Object.freeze({
+  pending: 'pending',
+  submitting: 'submitting',
+  submitted: 'submitted',
+  done: 'done',
+  failed: 'failed',
+  cancelled: 'cancelled',
+});
+
+export const TASK_REQUEST_KINDS = Object.freeze({ ask: 'ask', permission: 'permission' });
+
+export const TASK_REQUEST_STATUSES = Object.freeze({
+  pending: 'pending',
+  answered: 'answered',
+  skipped: 'skipped',
+  expired: 'expired',
+  cancelled: 'cancelled',
+});
+
+export const TASK_LIMITS = Object.freeze({
+  text: 16000,
+  answer: 16000,
+  requestId: 128,
+  pendingInputs: 32,
+  askTimeoutMs: 60_000,
+});
+
+const WAITING_STATES = new Set([TASK_STATES.waitingApproval, TASK_STATES.waitingAnswer]);
+const TERMINAL_INPUT_STATES = new Set([TASK_INPUT_STATES.done, TASK_INPUT_STATES.failed, TASK_INPUT_STATES.cancelled]);
+const API_FORMATS = new Set(['anthropic-messages', 'openai-completions', 'openai-responses', 'google-generative-ai']);
+
+const RUNTIME_DDL = `CREATE TABLE IF NOT EXISTS ${TASK_RUNTIME_TABLE} (
+  session_id TEXT PRIMARY KEY,
+  state TEXT NOT NULL,
+  error TEXT,
+  turn_id TEXT,
+  request_id TEXT,
+  input_id INTEGER,
+  created_at_ms INTEGER NOT NULL,
+  updated_at_ms INTEGER NOT NULL
+)`;
+
+const INPUTS_DDL = `CREATE TABLE IF NOT EXISTS ${TASK_INPUTS_TABLE} (
+  input_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  content TEXT NOT NULL,
+  request_ref TEXT,
+  permission_json TEXT,
+  state TEXT NOT NULL,
+  queue_request_id TEXT NOT NULL,
+  queue_item_id TEXT,
+  turn_id TEXT,
+  created_at_ms INTEGER NOT NULL,
+  updated_at_ms INTEGER NOT NULL,
+  UNIQUE(session_id, queue_request_id)
+)`;
+
+const REQUESTS_DDL = `CREATE TABLE IF NOT EXISTS ${TASK_REQUESTS_TABLE} (
+  request_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL,
+  turn_id TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL,
+  expires_at_ms INTEGER,
+  resolved_at_ms INTEGER,
+  answer TEXT,
+  decision TEXT,
+  outcome TEXT,
+  version INTEGER NOT NULL DEFAULT 1
+)`;
+
+function queueKey(prefix, ...parts) {
+  const digest = createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 48);
+  return `${prefix}-${digest}`;
+}
+
+function cloneJson(value) {
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+}
+
+function createStore(rawDb, now) {
+  if (!rawDb || typeof rawDb.exec !== 'function' || typeof rawDb.prepare !== 'function') {
+    throw failure('bunny_task_unavailable');
+  }
+  try {
+    rawDb.exec(RUNTIME_DDL);
+    rawDb.exec(INPUTS_DDL);
+    rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_INPUTS_TABLE}_pending ON ${TASK_INPUTS_TABLE} (session_id, state)`);
+    rawDb.exec(REQUESTS_DDL);
+    rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_REQUESTS_TABLE}_pending ON ${TASK_REQUESTS_TABLE} (session_id, status)`);
+  } catch {
+    throw failure('bunny_task_unavailable');
+  }
+
+  const selectRuntime = rawDb.prepare(`SELECT * FROM ${TASK_RUNTIME_TABLE} WHERE session_id = ?`);
+  const insertRuntime = rawDb.prepare(`INSERT INTO ${TASK_RUNTIME_TABLE}
+    (session_id, state, error, turn_id, request_id, input_id, created_at_ms, updated_at_ms)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+  const upsertRuntime = rawDb.prepare(`INSERT INTO ${TASK_RUNTIME_TABLE}
+    (session_id, state, error, turn_id, request_id, input_id, created_at_ms, updated_at_ms)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(session_id) DO UPDATE SET
+      state = excluded.state, error = excluded.error, turn_id = excluded.turn_id,
+      request_id = excluded.request_id, input_id = excluded.input_id,
+      updated_at_ms = excluded.updated_at_ms`);
+  const listRunningRuntime = rawDb.prepare(`SELECT * FROM ${TASK_RUNTIME_TABLE} WHERE state = ?`);
+  const listWaitingRuntime = rawDb.prepare(`SELECT * FROM ${TASK_RUNTIME_TABLE} WHERE state IN (?, ?)`);
+
+  const selectInput = rawDb.prepare(`SELECT * FROM ${TASK_INPUTS_TABLE} WHERE input_id = ?`);
+  const selectInputByQueue = rawDb.prepare(`SELECT * FROM ${TASK_INPUTS_TABLE} WHERE session_id = ? AND queue_request_id = ?`);
+  const insertInput = rawDb.prepare(`INSERT INTO ${TASK_INPUTS_TABLE}
+    (session_id, kind, content, request_ref, permission_json, state, queue_request_id, queue_item_id, turn_id, created_at_ms, updated_at_ms)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const listPendingInputs = rawDb.prepare(`SELECT * FROM ${TASK_INPUTS_TABLE}
+    WHERE session_id = ? AND state IN (?, ?)
+    ORDER BY CASE kind WHEN 'answer' THEN 0 WHEN 'permission' THEN 0 ELSE 1 END, input_id`);
+  const countPendingInputs = rawDb.prepare(`SELECT COUNT(*) AS total FROM ${TASK_INPUTS_TABLE}
+    WHERE session_id = ? AND state IN (?, ?)`);
+  const updateInputState = rawDb.prepare(`UPDATE ${TASK_INPUTS_TABLE}
+    SET state = ?, queue_item_id = COALESCE(?, queue_item_id), turn_id = COALESCE(?, turn_id), updated_at_ms = ?
+    WHERE input_id = ?`);
+  const cancelPendingInputs = rawDb.prepare(`UPDATE ${TASK_INPUTS_TABLE}
+    SET state = ?, updated_at_ms = ? WHERE session_id = ? AND state IN (?, ?)`);
+  const resetSubmittingInputs = rawDb.prepare(`UPDATE ${TASK_INPUTS_TABLE}
+    SET state = ?, updated_at_ms = ? WHERE state = ?`);
+  const failPendingInputs = rawDb.prepare(`UPDATE ${TASK_INPUTS_TABLE}
+    SET state = ?, updated_at_ms = ? WHERE session_id = ? AND state IN (?, ?)`);
+
+  const selectRequest = rawDb.prepare(`SELECT * FROM ${TASK_REQUESTS_TABLE} WHERE request_id = ?`);
+  const selectSessionRequests = rawDb.prepare(`SELECT * FROM ${TASK_REQUESTS_TABLE} WHERE session_id = ? ORDER BY created_at_ms, request_id`);
+  const selectAllRequests = rawDb.prepare(`SELECT * FROM ${TASK_REQUESTS_TABLE} ORDER BY created_at_ms, request_id`);
+  const insertRequest = rawDb.prepare(`INSERT INTO ${TASK_REQUESTS_TABLE}
+    (request_id, session_id, kind, status, turn_id, message_id, payload_json, created_at_ms, expires_at_ms, resolved_at_ms, answer, decision, outcome, version)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`);
+  const resolveRequest = rawDb.prepare(`UPDATE ${TASK_REQUESTS_TABLE}
+    SET status = ?, resolved_at_ms = ?, answer = COALESCE(?, answer), decision = COALESCE(?, decision), version = version + 1
+    WHERE request_id = ? AND status = ?`);
+  const resolveRequestStatuses = rawDb.prepare(`UPDATE ${TASK_REQUESTS_TABLE}
+    SET status = ?, resolved_at_ms = ?, answer = COALESCE(?, answer), decision = COALESCE(?, decision), version = version + 1
+    WHERE request_id = ? AND status IN (?, ?)`);
+  const updateRequestOutcome = rawDb.prepare(`UPDATE ${TASK_REQUESTS_TABLE}
+    SET outcome = ?, version = version + 1 WHERE request_id = ?`);
+  const expireRequest = rawDb.prepare(`UPDATE ${TASK_REQUESTS_TABLE}
+    SET status = ?, resolved_at_ms = ?, version = version + 1 WHERE request_id = ? AND status = ?`);
+  const listExpiredRequests = rawDb.prepare(`SELECT * FROM ${TASK_REQUESTS_TABLE}
+    WHERE status IN (?, ?) AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?`);
+  const cancelSessionRequests = rawDb.prepare(`UPDATE ${TASK_REQUESTS_TABLE}
+    SET status = ?, resolved_at_ms = ?, version = version + 1
+    WHERE session_id = ? AND status IN (?, ?)`);
+
+  const runtimeRow = row => row ? {
+    sessionId: row.session_id,
+    state: row.state,
+    ...(row.error !== null && row.error !== undefined ? { error: row.error } : {}),
+    ...(row.turn_id !== null && row.turn_id !== undefined ? { turnId: row.turn_id } : {}),
+    ...(row.request_id !== null && row.request_id !== undefined ? { requestId: row.request_id } : {}),
+    ...(row.input_id !== null && row.input_id !== undefined ? { inputId: Number(row.input_id) } : {}),
+    createdAtMs: Number(row.created_at_ms),
+    updatedAtMs: Number(row.updated_at_ms),
+  } : undefined;
+
+  const inputRow = row => row ? {
+    inputId: Number(row.input_id),
+    sessionId: row.session_id,
+    kind: row.kind,
+    content: row.content,
+    ...(row.request_ref !== null && row.request_ref !== undefined ? { requestRef: row.request_ref } : {}),
+    ...(row.permission_json !== null && row.permission_json !== undefined ? { permissionJson: row.permission_json } : {}),
+    state: row.state,
+    queueRequestId: row.queue_request_id,
+    ...(row.queue_item_id !== null && row.queue_item_id !== undefined ? { queueItemId: row.queue_item_id } : {}),
+    ...(row.turn_id !== null && row.turn_id !== undefined ? { turnId: row.turn_id } : {}),
+    createdAtMs: Number(row.created_at_ms),
+    updatedAtMs: Number(row.updated_at_ms),
+  } : undefined;
+
+  const requestRow = row => row ? {
+    requestId: row.request_id,
+    sessionId: row.session_id,
+    kind: row.kind,
+    status: row.status,
+    turnId: row.turn_id,
+    messageId: row.message_id,
+    payloadJson: row.payload_json,
+    createdAtMs: Number(row.created_at_ms),
+    ...(row.expires_at_ms !== null && row.expires_at_ms !== undefined ? { expiresAtMs: Number(row.expires_at_ms) } : {}),
+    ...(row.resolved_at_ms !== null && row.resolved_at_ms !== undefined ? { resolvedAtMs: Number(row.resolved_at_ms) } : {}),
+    ...(row.answer !== null && row.answer !== undefined ? { answer: row.answer } : {}),
+    ...(row.decision !== null && row.decision !== undefined ? { decision: row.decision } : {}),
+    ...(row.outcome !== null && row.outcome !== undefined ? { outcome: row.outcome } : {}),
+    version: Number(row.version),
+  } : undefined;
+
+  function atomic(run) {
+    if (typeof rawDb.transaction === 'function') return rawDb.transaction(run)();
+    rawDb.exec('BEGIN IMMEDIATE');
+    try {
+      const value = run();
+      rawDb.exec('COMMIT');
+      return value;
+    } catch (error) {
+      try { rawDb.exec('ROLLBACK'); } catch { /* keep original failure */ }
+      throw error;
+    }
+  }
+
+  return {
+    atomic,
+    runtime(sessionId) { return runtimeRow(selectRuntime.get(sessionId)); },
+    runtimeInsert(row) {
+      insertRuntime.run(row.sessionId, row.state, row.error ?? null, row.turnId ?? null,
+        row.requestId ?? null, row.inputId ?? null, row.createdAtMs, row.updatedAtMs);
+    },
+    runtimeSave(row) {
+      upsertRuntime.run(row.sessionId, row.state, row.error ?? null, row.turnId ?? null,
+        row.requestId ?? null, row.inputId ?? null, row.createdAtMs, row.updatedAtMs);
+    },
+    runningRuntimes() { return listRunningRuntime.all(TASK_STATES.running).map(runtimeRow); },
+    waitingRuntimes() {
+      return listWaitingRuntime.all(TASK_STATES.waitingApproval, TASK_STATES.waitingAnswer).map(runtimeRow);
+    },
+    input(inputId) { return inputRow(selectInput.get(inputId)); },
+    inputByQueue(sessionId, queueRequestId) {
+      return inputRow(selectInputByQueue.get(sessionId, queueRequestId));
+    },
+    inputInsert(row) {
+      const result = insertInput.run(row.sessionId, row.kind, row.content, row.requestRef ?? null,
+        row.permissionJson ?? null, row.state ?? TASK_INPUT_STATES.pending, row.queueRequestId,
+        row.queueItemId ?? null, row.turnId ?? null, row.createdAtMs, row.updatedAtMs);
+      return this.input(Number(result.lastInsertRowid));
+    },
+    pendingInputs(sessionId) {
+      return listPendingInputs.all(sessionId, TASK_INPUT_STATES.pending, TASK_INPUT_STATES.submitting).map(inputRow);
+    },
+    pendingInputCount(sessionId) {
+      const row = countPendingInputs.get(sessionId, TASK_INPUT_STATES.pending, TASK_INPUT_STATES.submitting);
+      return Number(row?.total ?? 0);
+    },
+    inputState(inputId, state, { queueItemId, turnId, nowMs } = {}) {
+      updateInputState.run(state, queueItemId ?? null, turnId ?? null, nowMs ?? now(), inputId);
+      return this.input(inputId);
+    },
+    cancelPendingInputs(sessionId, nowMs) {
+      cancelPendingInputs.run(TASK_INPUT_STATES.cancelled, nowMs, sessionId,
+        TASK_INPUT_STATES.pending, TASK_INPUT_STATES.submitting);
+    },
+    resetSubmittingInputs(nowMs) {
+      resetSubmittingInputs.run(TASK_INPUT_STATES.pending, nowMs, TASK_INPUT_STATES.submitting);
+    },
+    failPendingInputs(sessionId, nowMs) {
+      failPendingInputs.run(TASK_INPUT_STATES.failed, nowMs, sessionId,
+        TASK_INPUT_STATES.pending, TASK_INPUT_STATES.submitting);
+    },
+    request(requestId) { return requestRow(selectRequest.get(requestId)); },
+    sessionRequests(sessionId) { return selectSessionRequests.all(sessionId).map(requestRow); },
+    allRequests() { return selectAllRequests.all().map(requestRow); },
+    requestInsert(row) {
+      insertRequest.run(row.requestId, row.sessionId, row.kind, row.status, row.turnId, row.messageId,
+        row.payloadJson, row.createdAtMs, row.expiresAtMs ?? null, row.resolvedAtMs ?? null,
+        row.answer ?? null, row.decision ?? null, row.outcome ?? null);
+      return this.request(row.requestId);
+    },
+    resolveRequest(requestId, status, resolvedAtMs, { answer, decision } = {}) {
+      const result = resolveRequestStatuses.run(status, resolvedAtMs, answer ?? null, decision ?? null,
+        requestId, TASK_REQUEST_STATUSES.pending, TASK_REQUEST_STATUSES.skipped);
+      return result.changes === 1;
+    },
+    resolvePendingRequest(requestId, status, resolvedAtMs, { answer, decision } = {}) {
+      const result = resolveRequest.run(status, resolvedAtMs, answer ?? null, decision ?? null,
+        requestId, TASK_REQUEST_STATUSES.pending);
+      return result.changes === 1;
+    },
+    requestOutcome(requestId, outcome) {
+      updateRequestOutcome.run(outcome, requestId);
+    },
+    expireRequest(requestId, status, resolvedAtMs) {
+      return expireRequest.run(status, resolvedAtMs, requestId, TASK_REQUEST_STATUSES.pending).changes === 1;
+    },
+    expiredRequests(nowMs) {
+      return listExpiredRequests.all(TASK_REQUEST_STATUSES.pending, TASK_REQUEST_STATUSES.skipped, nowMs).map(requestRow);
+    },
+    cancelSessionRequests(sessionId, nowMs) {
+      cancelSessionRequests.run(TASK_REQUEST_STATUSES.cancelled, nowMs, sessionId,
+        TASK_REQUEST_STATUSES.pending, TASK_REQUEST_STATUSES.skipped);
+    },
+  };
+}
+
+function projectRequest(row) {
+  if (!row) return undefined;
+  let payload;
+  try { payload = JSON.parse(row.payloadJson); } catch { payload = undefined; }
+  return {
+    requestId: row.requestId,
+    sessionId: row.sessionId,
+    kind: row.kind,
+    status: row.status,
+    turnId: row.turnId,
+    messageId: row.messageId,
+    ...(isPlainObject(payload) && payload.ask !== undefined ? { ask: cloneJson(payload.ask) } : {}),
+    createdAtMs: row.createdAtMs,
+    ...(row.expiresAtMs !== undefined ? { expiresAtMs: row.expiresAtMs } : {}),
+    ...(row.resolvedAtMs !== undefined ? { resolvedAtMs: row.resolvedAtMs } : {}),
+    ...(row.answer !== undefined ? { answer: row.answer } : {}),
+    ...(row.decision !== undefined ? { decision: row.decision } : {}),
+    ...(row.outcome !== undefined ? { outcome: row.outcome } : {}),
+    version: row.version,
+  };
+}
+
+export function createBunnyTaskScheduler({
+  mainSessionId,
+  rawDb,
+  tasks,
+  repo,
+  ingress,
+  executor,
+  resolveModel,
+  systemPrompt,
+  permissionMode,
+  createPermission,
+  claimPermission,
+  recordRoundEnded,
+  recoverDispatch,
+  turnStatus,
+  now = Date.now,
+  createId = () => randomUUID().replaceAll('-', ''),
+} = {}) {
+  if (!identifier(mainSessionId) ||
+      typeof tasks?.listTasks !== 'function' || typeof tasks?.getTask !== 'function' ||
+      typeof repo?.clearPendingStart !== 'function' || typeof repo?.close !== 'function' ||
+      typeof ingress?.submit !== 'function' || typeof ingress?.abort !== 'function' ||
+      typeof ingress?.cancelQueued !== 'function' ||
+      typeof executor?.stage !== 'function' || typeof resolveModel !== 'function' ||
+      typeof now !== 'function' || typeof createId !== 'function') {
+    throw failure('bunny_task_unavailable');
+  }
+  const store = createStore(rawDb, now);
+  let closed = false;
+  let closePromise;
+  let activeRound;
+  let controlChain = Promise.resolve();
+
+  function withControl(run) {
+    const next = controlChain.then(run, run);
+    controlChain = next.then(() => {}, () => {});
+    return next;
+  }
+
+  function requireOpen() {
+    if (closed) throw failure('bunny_task_closed');
+  }
+
+  function ensureRuntime(view, timestamp = now()) {
+    const existing = store.runtime(view.sessionId);
+    if (existing) return existing;
+    const completion = view.assignment?.completion;
+    let state = TASK_STATES.stopped;
+    if (completion?.state === 'cancelled' || completion?.state === 'taken_over') state = TASK_STATES.cancelled;
+    else if (completion?.state === 'completed') state = TASK_STATES.completed;
+    else if (view.assignment?.pendingStart) state = TASK_STATES.queued;
+    const row = { sessionId: view.sessionId, state, createdAtMs: timestamp, updatedAtMs: timestamp };
+    store.runtimeInsert(row);
+    return store.runtime(view.sessionId);
+  }
+
+  function saveRuntime(sessionId, patch) {
+    const current = store.runtime(sessionId);
+    if (!current) {
+      const row = { sessionId, state: patch.state, createdAtMs: now(), updatedAtMs: now(), ...patch };
+      store.runtimeInsert(row);
+      return store.runtime(sessionId);
+    }
+    const next = {
+      ...current,
+      ...patch,
+      error: patch.error === undefined ? (patch.state ? null : current.error) : patch.error,
+      updatedAtMs: patch.updatedAtMs ?? now(),
+    };
+    if (patch.state !== undefined && patch.error === undefined && !TERMINAL_INPUT_STATES.has(patch.state) && patch.state !== TASK_STATES.cancelled) {
+      next.error = patch.state === TASK_STATES.failed ? (current.error ?? 'bunny_task_failed') : null;
+    }
+    if (next.error === undefined) delete next.error;
+    store.runtimeSave({ ...next, createdAtMs: next.createdAtMs ?? now() });
+    return store.runtime(sessionId);
+  }
+
+  async function requireTaskView(sessionId) {
+    if (!identifier(sessionId)) throw failure('bunny_task_invalid');
+    let view;
+    try {
+      view = await tasks.getTask({ callerSessionId: mainSessionId, sessionId });
+    } catch {
+      throw failure('bunny_task_unavailable');
+    }
+    if (!view) throw failure('bunny_task_not_found');
+    return view;
+  }
+
+  function expireRequestsLocked() {
+    const timestamp = now();
+    const expired = store.expiredRequests(timestamp);
+    if (!expired.length) return [];
+    const changed = [];
+    store.atomic(() => {
+      for (const request of expired) {
+        if (request.kind === TASK_REQUEST_KINDS.permission) {
+          if (!store.expireRequest(request.requestId, TASK_REQUEST_STATUSES.expired, request.expiresAtMs ?? timestamp)) continue;
+          const runtime = store.runtime(request.sessionId);
+          if (runtime && runtime.state === TASK_STATES.waitingApproval && runtime.requestId === request.requestId) {
+            saveRuntime(request.sessionId, { state: TASK_STATES.failed, error: 'permission_expired', requestId: null, updatedAtMs: timestamp });
+          }
+          changed.push({ ...request, status: TASK_REQUEST_STATUSES.expired });
+        } else {
+          // An expired ask stays answerable: it folds to skipped and never approves anything by itself.
+          if (!store.expireRequest(request.requestId, TASK_REQUEST_STATUSES.skipped, request.expiresAtMs ?? timestamp)) continue;
+          changed.push({ ...request, status: TASK_REQUEST_STATUSES.skipped });
+        }
+      }
+    });
+    return changed;
+  }
+
+  function permissionView(view) {
+    const spaceId = view.worklineId ?? view.space?.id;
+    if (!spaceId) return null;
+    return { id: spaceId, name: view.space?.name ?? spaceId, goal: view.space?.goal ?? '' };
+  }
+
+  function currentPermissionMode() {
+    let value;
+    try { value = typeof permissionMode === 'function' ? permissionMode() : 'default'; }
+    catch { value = 'default'; }
+    return ['default', 'auto', 'bypassPermissions'].includes(value) ? value : 'default';
+  }
+
+  async function modelForSession(session) {
+    let model;
+    try { model = await resolveModel(session); }
+    catch { throw failure('bunny_model_unavailable'); }
+    if (!model || typeof model !== 'object' ||
+        typeof model.providerId !== 'string' || !model.providerId.trim() ||
+        typeof model.modelId !== 'string' || !model.modelId.trim() ||
+        !API_FORMATS.has(model.apiFormat)) throw failure('bunny_model_unavailable');
+    return model;
+  }
+
+  async function failCandidateLocked(view, runtime, errorCode) {
+    const timestamp = now();
+    store.atomic(() => {
+      store.failPendingInputs(view.sessionId, timestamp);
+      saveRuntime(view.sessionId, {
+        state: TASK_STATES.failed, error: errorCode, requestId: null, inputId: null, updatedAtMs: timestamp,
+      });
+    });
+    if (view.assignment?.pendingStart) {
+      try {
+        await repo.clearPendingStart(view.sessionId, {
+          startFailed: true,
+          ...(view.worklineId ? { spaceId: view.worklineId } : {}),
+        });
+      } catch { /* local failed state stays authoritative */ }
+    }
+    return { view, errorCode };
+  }
+
+  async function startNextTaskLocked() {
+    let views;
+    try { views = await tasks.listTasks({ callerSessionId: mainSessionId }); }
+    catch { return false; }
+    if (!Array.isArray(views)) return false;
+    const timestamp = now();
+    const candidates = [];
+    for (const view of views) {
+      if (!view || !identifier(view.sessionId)) continue;
+      let runtime = ensureRuntime(view, timestamp);
+      if (runtime.state === TASK_STATES.cancelled) continue;
+      if (runtime.state === TASK_STATES.running && !activeRound) {
+        // A running row without an in-memory round is an interrupted turn; never replay it.
+        runtime = saveRuntime(view.sessionId, {
+          state: TASK_STATES.failed, error: 'bunny_task_interrupted', requestId: null, inputId: null, updatedAtMs: timestamp,
+        });
+      }
+      if (WAITING_STATES.has(runtime.state)) continue;
+      const completion = view.assignment?.completion;
+      if (completion?.state === 'cancelled' || completion?.state === 'taken_over') {
+        saveRuntime(view.sessionId, { state: TASK_STATES.cancelled, error: null, requestId: null, updatedAtMs: timestamp });
+        continue;
+      }
+      const pendingStart = view.assignment?.pendingStart;
+      const pendingInputs = store.pendingInputs(view.sessionId);
+      if (!pendingStart && !pendingInputs.length) continue;
+      const orderMs = pendingStart?.queuedAt ?? pendingInputs[0]?.createdAtMs ?? timestamp;
+      candidates.push({ view, runtime, pendingStart, pendingInputs, orderMs });
+    }
+    candidates.sort((left, right) => left.orderMs - right.orderMs || left.view.sessionId.localeCompare(right.view.sessionId));
+    for (const candidate of candidates) {
+      const { view } = candidate;
+      const freshRuntime = store.runtime(view.sessionId);
+      if (!freshRuntime || freshRuntime.state === TASK_STATES.cancelled || WAITING_STATES.has(freshRuntime.state)) continue;
+      if (activeRound) return false;
+      const pendingStart = view.assignment?.pendingStart;
+      const pendingInputs = store.pendingInputs(view.sessionId);
+      let model;
+      try { model = await modelForSession(view.session); }
+      catch {
+        await failCandidateLocked(view, freshRuntime, 'bunny_model_unavailable');
+        continue;
+      }
+      let selectedInput;
+      let content;
+      let kind;
+      let permission;
+      let queueRequestId;
+      let requestRef;
+      if (pendingStart) {
+        content = pendingStart.content;
+        kind = 'start';
+        queueRequestId = queueKey('task-start', view.sessionId, String(pendingStart.queuedAt ?? view.assignment?.assignedAt ?? timestamp));
+      } else {
+        selectedInput = pendingInputs[0];
+        if (!selectedInput) continue;
+        content = selectedInput.content;
+        kind = selectedInput.kind;
+        requestRef = selectedInput.requestRef;
+        queueRequestId = selectedInput.queueRequestId;
+        if (selectedInput.permissionJson) {
+          try { permission = JSON.parse(selectedInput.permissionJson); } catch { permission = undefined; }
+          if (!isPlainObject(permission) || typeof permission.allow !== 'boolean' ||
+              typeof permission.requestId !== 'string' || typeof permission.action !== 'string' ||
+              !isPlainObject(permission.params)) {
+            const timestampNow = now();
+            store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: timestampNow });
+            saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: 'bunny_task_request_unavailable', inputId: null, updatedAtMs: timestampNow });
+            continue;
+          }
+        }
+      }
+      if (kind !== 'start') {
+        let assignment;
+        try { assignment = typeof repo.get === 'function' ? await repo.get(view.sessionId) : view.assignment; }
+        catch { assignment = view.assignment; }
+        if (assignment?.completion?.state === 'cancelled' || assignment?.completion?.state === 'taken_over') {
+          const timestampNow = now();
+          if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.cancelled, { nowMs: timestampNow });
+          saveRuntime(view.sessionId, { state: TASK_STATES.cancelled, error: null, inputId: null, requestId: null, updatedAtMs: timestampNow });
+          continue;
+        }
+        if (assignment?.completion?.state === 'completed' && typeof repo.reopen === 'function') {
+          try { await repo.reopen(view.sessionId, now()); } catch { /* starting a new round does not require reopening if already open */ }
+        }
+      }
+      let prompt;
+      if (typeof systemPrompt === 'function') {
+        try { prompt = await systemPrompt({ session: view.session, assignment: view.assignment, space: view.space, worklineId: view.worklineId }); }
+        catch { prompt = undefined; }
+      }
+      const round = {
+        id: createId(),
+        sessionId: view.sessionId,
+        inputId: selectedInput?.inputId ?? null,
+        kind,
+        queueRequestId,
+        requestRef: requestRef ?? null,
+        permission: permission ? cloneJson(permission) : undefined,
+        permissionMode: currentPermissionMode(),
+        systemPrompt: typeof prompt === 'string' && prompt.trim() ? prompt : undefined,
+        startedAtMs: now(),
+        finished: false,
+        cancelRequested: false,
+        replyIds: [],
+      };
+      let release;
+      try {
+        release = executor.stage({
+          sessionId: view.sessionId, requestId: queueRequestId, text: content, model,
+          space: permissionView(view),
+        });
+        if (typeof release !== 'function') throw Error('bunny_submission_unavailable');
+      } catch (error) {
+        const code = error?.message === 'bunny_submission_unavailable' || error?.message === 'bunny_model_unavailable'
+          ? 'bunny_model_unavailable' : 'bunny_task_unavailable';
+        if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: now() });
+        saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: code, inputId: null, requestId: null, updatedAtMs: now() });
+        continue;
+      }
+      round.release = release;
+      activeRound = round;
+      const startedAt = now();
+      if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.submitting, { nowMs: startedAt });
+      saveRuntime(view.sessionId, {
+        state: TASK_STATES.running, error: null, turnId: null, requestId: null,
+        inputId: selectedInput?.inputId ?? null, updatedAtMs: startedAt,
+      });
+      let accepted;
+      try {
+        accepted = await ingress.submit({
+          sessionId: view.sessionId, source: 'api', message: { content },
+          allowQueue: true, clientRequestId: queueRequestId,
+        });
+        if (!accepted || typeof accepted.turnId !== 'string' || !accepted.turnId ||
+            !accepted.completion || typeof accepted.completion.then !== 'function') {
+          throw Error('bunny_task_unavailable');
+        }
+      } catch (error) {
+        activeRound = undefined;
+        try { release(); } catch {}
+        const code = typeof error?.message === 'string' && /^bunny_[a-z_]+$/.test(error.message)
+          ? error.message : 'bunny_task_unavailable';
+        if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: now() });
+        saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: code, requestId: null, inputId: null, updatedAtMs: now() });
+        if (pendingStart) {
+          try {
+            await repo.clearPendingStart(view.sessionId, {
+              startFailed: true, ...(view.worklineId ? { spaceId: view.worklineId } : {}),
+            });
+          } catch { /* local failed state stays authoritative */ }
+        }
+        continue;
+      }
+      round.turnId = accepted.turnId;
+      round.mode = accepted.mode;
+      round.itemId = accepted.queue?.itemId;
+      round.completion = accepted.completion;
+      const acceptedAt = now();
+      if (selectedInput) {
+        store.inputState(selectedInput.inputId, TASK_INPUT_STATES.submitted, {
+          queueItemId: round.itemId, turnId: round.turnId, nowMs: acceptedAt,
+        });
+      }
+      saveRuntime(view.sessionId, {
+        state: TASK_STATES.running, error: null, turnId: round.turnId, requestId: null,
+        inputId: selectedInput?.inputId ?? null, updatedAtMs: acceptedAt,
+      });
+      if (pendingStart) {
+        try {
+          await repo.clearPendingStart(view.sessionId, {
+            ...(view.worklineId ? { spaceId: view.worklineId } : {}),
+          });
+        } catch { /* the round is admitted; recovery clears a stale pendingStart */ }
+      }
+      round.settled = Promise.resolve(accepted.completion).then(
+        result => finishRound(round, result),
+        error => finishRound(round, { status: 'failed', error }),
+      ).catch(() => {});
+      round.settled.catch(() => {});
+      return true;
+    }
+    return false;
+  }
+
+  async function pumpLocked() {
+    if (closed || activeRound) return;
+    expireRequestsLocked();
+    while (!closed && !activeRound) {
+      const started = await startNextTaskLocked();
+      if (!started) break;
+    }
+  }
+
+  function askKindOf(ask) {
+    if (!isPlainObject(ask)) return undefined;
+    if (Object.prototype.hasOwnProperty.call(ask, 'permission') && ask.permission !== undefined) {
+      if (!isPlainObject(ask.permission) || typeof ask.permission.action !== 'string' ||
+          typeof ask.permission.requestId !== 'string') throw failure('bunny_task_unavailable');
+      return TASK_REQUEST_KINDS.permission;
+    }
+    return TASK_REQUEST_KINDS.ask;
+  }
+
+  function emitRoundEnded(round, status) {
+    const state = status === 'completed' ? 'completed' : status === 'aborted' ? 'aborted' : 'failed';
+    if (typeof recordRoundEnded === 'function') {
+      return Promise.resolve().then(() => recordRoundEnded({
+        sessionId: round.sessionId, turnId: round.turnId, state,
+      })).catch(() => {});
+    }
+    if (typeof repo.appendEvent === 'function' && round.turnId) {
+      return Promise.resolve().then(() => repo.appendEvent(round.sessionId, {
+        type: 'task.round_ended',
+        payload: { turnId: round.turnId, state },
+        dedupeKey: 'round:' + round.turnId,
+      })).catch(() => {});
+    }
+    return Promise.resolve();
+  }
+
+  async function finishRound(round, result) {
+    if (round.finished) return;
+    const status = result?.status === 'completed' || result?.status === 'failed' || result?.status === 'aborted'
+      ? result.status : 'failed';
+    await withControl(async () => {
+      if (round.finished) return;
+      round.finished = true;
+      const timestamp = now();
+      try {
+        const runtime = store.runtime(round.sessionId);
+        const cancelled = round.cancelRequested || !runtime || runtime.state === TASK_STATES.cancelled;
+        if (round.inputId) {
+          const inputState = cancelled ? TASK_INPUT_STATES.cancelled
+            : status === 'failed' ? TASK_INPUT_STATES.failed : TASK_INPUT_STATES.done;
+          store.inputState(round.inputId, inputState, { nowMs: timestamp });
+        }
+        if (cancelled) {
+          if (activeRound === round) activeRound = undefined;
+          try { round.release?.(); } catch {}
+          await pumpLocked();
+          return;
+        }
+        await emitRoundEnded(round, status);
+        if (round.requestRef && round.kind === TASK_INPUT_KINDS.permission) {
+          const request = store.request(round.requestRef);
+          if (request) {
+            const outcome = round.permissionOutcome?.outcome
+              ?? (request.decision === 'deny' ? 'denied' : status === 'completed' ? 'executed' : 'failed');
+            store.requestOutcome(request.requestId, outcome);
+          }
+        }
+        const ask = round.ask;
+        const kind = status === 'completed' ? askKindOf(ask) : undefined;
+        if (kind) {
+          const messageId = (Array.isArray(round.replyIds) && round.replyIds.length
+            ? round.replyIds.at(-1) : 'task:' + round.turnId + ':ask');
+          const requestId = kind === TASK_REQUEST_KINDS.permission
+            ? ask.permission.requestId : 'ask_' + randomUUID().replaceAll('-', '');
+          const expiresAtMs = kind === TASK_REQUEST_KINDS.permission && Number.isFinite(ask.permission.expiresAt)
+            ? ask.permission.expiresAt
+            : Number.isFinite(ask.createdAt) ? ask.createdAt + TASK_LIMITS.askTimeoutMs : timestamp + TASK_LIMITS.askTimeoutMs;
+          try {
+            store.atomic(() => {
+              if (kind === TASK_REQUEST_KINDS.permission) {
+                if (typeof createPermission !== 'function') throw failure('bunny_task_request_unavailable');
+                const created = createPermission({ messageId, permission: ask.permission, nowMs: timestamp });
+                if (created && typeof created.then === 'function') throw failure('bunny_task_request_unavailable');
+              }
+              store.requestInsert({
+                requestId, sessionId: round.sessionId, kind, status: TASK_REQUEST_STATUSES.pending,
+                turnId: round.turnId, messageId, payloadJson: JSON.stringify({ ask }),
+                createdAtMs: Number.isFinite(ask.createdAt) ? ask.createdAt : timestamp,
+                expiresAtMs,
+              });
+              saveRuntime(round.sessionId, {
+                state: kind === TASK_REQUEST_KINDS.permission ? TASK_STATES.waitingApproval : TASK_STATES.waitingAnswer,
+                error: null, turnId: round.turnId, requestId, inputId: null, updatedAtMs: timestamp,
+              });
+            });
+          } catch {
+            saveRuntime(round.sessionId, {
+              state: TASK_STATES.failed, error: 'bunny_task_request_unavailable',
+              turnId: round.turnId, requestId: null, inputId: null, updatedAtMs: timestamp,
+            });
+          }
+        } else {
+          const nextState = status === 'completed' ? TASK_STATES.completed
+            : status === 'aborted' ? TASK_STATES.stopped : TASK_STATES.failed;
+          saveRuntime(round.sessionId, {
+            state: nextState,
+            error: nextState === TASK_STATES.failed ? 'bunny_task_failed' : null,
+            turnId: round.turnId, requestId: null, inputId: null, updatedAtMs: timestamp,
+          });
+        }
+        if (activeRound === round) activeRound = undefined;
+        try { round.release?.(); } catch {}
+        await pumpLocked();
+      } catch {
+        if (activeRound === round) activeRound = undefined;
+        try { round.release?.(); } catch {}
+        try {
+          if (store.runtime(round.sessionId)) {
+            saveRuntime(round.sessionId, {
+              state: TASK_STATES.failed, error: 'bunny_task_unavailable',
+              turnId: round.turnId, requestId: null, inputId: null, updatedAtMs: now(),
+            });
+          }
+        } catch {}
+      }
+    });
+  }
+
+  function publicRequest(row) {
+    return projectRequest(row);
+  }
+
+  async function listTasks() {
+    let views;
+    try { views = await tasks.listTasks({ callerSessionId: mainSessionId }); }
+    catch { throw failure('bunny_task_unavailable'); }
+    if (!Array.isArray(views)) throw failure('bunny_task_unavailable');
+    expireRequestsLocked();
+    const timestamp = now();
+    const result = [];
+    for (const view of views) {
+      if (!view || !identifier(view.sessionId)) continue;
+      const runtime = ensureRuntime(view, timestamp);
+      result.push({
+        sessionId: view.sessionId,
+        title: view.title ?? '',
+        state: runtime.state,
+        ...(runtime.error ? { error: runtime.error } : {}),
+        ...(runtime.turnId ? { turnId: runtime.turnId } : {}),
+        ...(runtime.requestId ? { requestId: runtime.requestId } : {}),
+        updatedAtMs: runtime.updatedAtMs,
+        createdAtMs: runtime.createdAtMs,
+        ...(view.space ? { space: { ...view.space } } : {}),
+        ...(view.worklineId ? { worklineId: view.worklineId } : {}),
+        ...(view.model ? { model: view.model } : {}),
+        ...(view.modelError ? { modelError: view.modelError } : {}),
+      });
+    }
+    return result;
+  }
+
+  async function getTask(sessionId) {
+    let view;
+    try { view = await requireTaskView(sessionId); }
+    catch (error) {
+      if (error?.code === 'bunny_task_not_found' || error?.message === 'bunny_task_not_found') return undefined;
+      throw error;
+    }
+    expireRequestsLocked();
+    const runtime = ensureRuntime(view);
+    const request = runtime.requestId ? store.request(runtime.requestId) : undefined;
+    return {
+      sessionId: view.sessionId,
+      title: view.title ?? '',
+      state: runtime.state,
+      ...(runtime.error ? { error: runtime.error } : {}),
+      ...(runtime.turnId ? { turnId: runtime.turnId } : {}),
+      ...(runtime.requestId ? { requestId: runtime.requestId } : {}),
+      ...(request && WAITING_STATES.has(runtime.state) &&
+          (request.status === TASK_REQUEST_STATUSES.pending ||
+            (request.kind === TASK_REQUEST_KINDS.ask && request.status === TASK_REQUEST_STATUSES.skipped))
+        ? { pendingRequest: publicRequest(request) } : {}),
+      updatedAtMs: runtime.updatedAtMs,
+      createdAtMs: runtime.createdAtMs,
+      ...(view.space ? { space: { ...view.space } } : {}),
+      ...(view.worklineId ? { worklineId: view.worklineId } : {}),
+      ...(view.model ? { model: view.model } : {}),
+      ...(view.modelError ? { modelError: view.modelError } : {}),
+      assignment: cloneJson(view.assignment),
+    };
+  }
+
+  function listRequests(sessionId) {
+    if (sessionId !== undefined && !identifier(sessionId)) throw failure('bunny_task_invalid');
+    expireRequestsLocked();
+    const rows = sessionId === undefined ? store.allRequests() : store.sessionRequests(sessionId);
+    return rows.map(publicRequest);
+  }
+
+  async function append({ sessionId, text, requestId } = {}) {
+    if (!identifier(sessionId)) throw failure('bunny_task_invalid');
+    const content = cleanText(text, TASK_LIMITS.text);
+    const id = requestId === undefined || requestId === null || requestId === ''
+      ? randomUUID().replaceAll('-', '') : cleanRequestId(requestId);
+    return withControl(async () => {
+      requireOpen();
+      const view = await requireTaskView(sessionId);
+      expireRequestsLocked();
+      let runtime = ensureRuntime(view);
+      if (runtime.state === TASK_STATES.cancelled) throw failure('bunny_task_cancelled');
+      const completion = view.assignment?.completion;
+      if (completion?.state === 'cancelled' || completion?.state === 'taken_over') {
+        saveRuntime(sessionId, { state: TASK_STATES.cancelled, error: null, requestId: null, updatedAtMs: now() });
+        throw failure('bunny_task_cancelled');
+      }
+      const queueRequestId = queueKey('task-append', sessionId, id);
+      const existing = store.inputByQueue(sessionId, queueRequestId);
+      if (existing) {
+        if (existing.kind === TASK_INPUT_KINDS.append && existing.content === content) {
+          await pumpLocked();
+          return { sessionId, requestId: id, kind: TASK_INPUT_KINDS.append, reused: true };
+        }
+        throw failure('bunny_task_invalid');
+      }
+      if (store.pendingInputCount(sessionId) >= TASK_LIMITS.pendingInputs) throw failure('bunny_task_busy');
+      const timestamp = now();
+      const activeHere = activeRound?.sessionId === sessionId;
+      store.atomic(() => {
+        store.inputInsert({
+          sessionId, kind: TASK_INPUT_KINDS.append, content, queueRequestId,
+          state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
+        });
+        const nextState = WAITING_STATES.has(runtime.state)
+          ? runtime.state
+          : activeHere ? TASK_STATES.running : TASK_STATES.queued;
+        saveRuntime(sessionId, { state: nextState, error: null, updatedAtMs: timestamp });
+      });
+      runtime = store.runtime(sessionId);
+      await pumpLocked();
+      return { sessionId, requestId: id, kind: TASK_INPUT_KINDS.append, reused: false };
+    });
+  }
+
+  async function answerRequest({ requestId, text } = {}) {
+    if (!identifier(requestId)) throw failure('bunny_task_invalid');
+    const answer = cleanText(text, TASK_LIMITS.answer);
+    return withControl(async () => {
+      requireOpen();
+      expireRequestsLocked();
+      const request = store.request(requestId);
+      if (!request) throw failure('bunny_task_request_closed');
+      if (request.kind !== TASK_REQUEST_KINDS.ask) throw failure('bunny_task_request_mismatch');
+      if (request.status !== TASK_REQUEST_STATUSES.pending && request.status !== TASK_REQUEST_STATUSES.skipped) {
+        throw failure('bunny_task_request_closed');
+      }
+      const view = await requireTaskView(request.sessionId);
+      const runtime = ensureRuntime(view);
+      if (runtime.state === TASK_STATES.cancelled) throw failure('bunny_task_cancelled');
+      if (runtime.state !== TASK_STATES.waitingAnswer || runtime.requestId !== requestId) {
+        throw failure('bunny_task_request_mismatch');
+      }
+      const timestamp = now();
+      const queueRequestId = queueKey('task-answer', request.sessionId, requestId);
+      store.atomic(() => {
+        if (!store.resolveRequest(requestId, TASK_REQUEST_STATUSES.answered, timestamp, { answer })) {
+          throw failure('bunny_task_request_closed');
+        }
+        store.inputInsert({
+          sessionId: request.sessionId, kind: TASK_INPUT_KINDS.answer, content: answer, requestRef: requestId,
+          queueRequestId, state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
+        });
+        saveRuntime(request.sessionId, {
+          state: TASK_STATES.queued, error: null, requestId: null, inputId: null, updatedAtMs: timestamp,
+        });
+      });
+      await pumpLocked();
+      return { requestId, sessionId: request.sessionId, status: TASK_REQUEST_STATUSES.answered };
+    });
+  }
+
+  async function resolvePermission({ requestId, decision } = {}) {
+    if (!identifier(requestId)) throw failure('bunny_task_invalid');
+    if (decision !== 'allow' && decision !== 'deny') throw failure('bunny_task_decision_invalid');
+    return withControl(async () => {
+      requireOpen();
+      expireRequestsLocked();
+      const request = store.request(requestId);
+      if (!request) throw failure('bunny_task_request_closed');
+      if (request.kind !== TASK_REQUEST_KINDS.permission) throw failure('bunny_task_request_mismatch');
+      if (request.status === TASK_REQUEST_STATUSES.expired) throw failure('bunny_task_request_expired');
+      if (request.status !== TASK_REQUEST_STATUSES.pending) throw failure('bunny_task_request_closed');
+      if (request.expiresAtMs !== undefined && now() >= request.expiresAtMs) {
+        expireRequestsLocked();
+        throw failure('bunny_task_request_expired');
+      }
+      let payload;
+      try { payload = JSON.parse(request.payloadJson); } catch { payload = undefined; }
+      const ask = payload?.ask;
+      if (!isPlainObject(ask) || !isPlainObject(ask.permission)) throw failure('bunny_task_request_unavailable');
+      if (typeof claimPermission !== 'function') throw failure('bunny_task_request_unavailable');
+      const view = await requireTaskView(request.sessionId);
+      const runtime = ensureRuntime(view);
+      if (runtime.state === TASK_STATES.cancelled) throw failure('bunny_task_cancelled');
+      if (runtime.state !== TASK_STATES.waitingApproval || runtime.requestId !== requestId) {
+        throw failure('bunny_task_request_mismatch');
+      }
+      const timestamp = now();
+      const queueRequestId = queueKey('task-permission', request.sessionId, requestId);
+      const allow = decision === 'allow';
+      store.atomic(() => {
+        if (!store.resolvePendingRequest(requestId, TASK_REQUEST_STATUSES.answered, timestamp, { decision })) {
+          throw failure('bunny_task_request_closed');
+        }
+        const projection = projectRequest(store.request(requestId));
+        let claimed;
+        try { claimed = claimPermission({ request: projection, ask: cloneJson(ask), decision, nowMs: timestamp }); }
+        catch (error) {
+          if (typeof error?.message === 'string' && error.message.startsWith('permission_')) {
+            throw failure(error.message === 'permission_expired' ? 'bunny_task_request_expired' : 'bunny_task_request_closed');
+          }
+          throw failure('bunny_task_request_unavailable');
+        }
+        if (claimed && typeof claimed.then === 'function') throw failure('bunny_task_request_unavailable');
+        if (!claimed || typeof claimed !== 'object' ||
+            typeof claimed.action !== 'string' || !isPlainObject(claimed.params) ||
+            typeof claimed.digest !== 'string' || typeof claimed.allow !== 'boolean' ||
+            claimed.allow !== allow) throw failure('bunny_task_request_unavailable');
+        const permission = {
+          requestId, action: claimed.action, params: cloneJson(claimed.params),
+          digest: claimed.digest, targetVersion: claimed.targetVersion ?? null, allow,
+        };
+        const content = allow ? '允许该操作，请继续。' : '拒绝该操作，请不要再执行它。';
+        store.inputInsert({
+          sessionId: request.sessionId, kind: TASK_INPUT_KINDS.permission, content, requestRef: requestId,
+          permissionJson: JSON.stringify(permission), queueRequestId,
+          state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
+        });
+        store.requestOutcome(requestId, allow ? null : 'denied');
+        saveRuntime(request.sessionId, {
+          state: TASK_STATES.queued, error: null, requestId: null, inputId: null, updatedAtMs: timestamp,
+        });
+      });
+      await pumpLocked();
+      return { requestId, sessionId: request.sessionId, status: TASK_REQUEST_STATUSES.answered, decision };
+    });
+  }
+
+  async function cancelTask(sessionId) {
+    if (!identifier(sessionId)) throw failure('bunny_task_invalid');
+    let stoppedRound;
+    let stopResult = 'none';
+    let result;
+    result = await withControl(async () => {
+      requireOpen();
+      const view = await requireTaskView(sessionId);
+      expireRequestsLocked();
+      let runtime = ensureRuntime(view);
+      if (runtime.state === TASK_STATES.cancelled) {
+        const completion = view.assignment?.completion;
+        if (completion?.state !== 'cancelled' && completion?.state !== 'taken_over') {
+          try {
+            await repo.close(sessionId, { state: 'cancelled', by: 'user', at: now(), reason: 'cancelled' });
+          } catch { /* local cancellation remains authoritative */ }
+        }
+        return { sessionId, state: TASK_STATES.cancelled, reused: true, stop: 'none' };
+      }
+      if (runtime.state === TASK_STATES.completed || runtime.state === TASK_STATES.failed ||
+          runtime.state === TASK_STATES.stopped) {
+        // A late stop must never rewrite a single terminal state or its official closure.
+        return { sessionId, state: runtime.state, reused: true, stop: 'none' };
+      }
+      const timestamp = now();
+      store.atomic(() => {
+        store.cancelPendingInputs(sessionId, timestamp);
+        store.cancelSessionRequests(sessionId, timestamp);
+        if (!runtime) {
+          runtime = ensureRuntime(view, timestamp);
+        }
+        saveRuntime(sessionId, {
+          state: TASK_STATES.cancelled, error: null, requestId: null, inputId: null, updatedAtMs: timestamp,
+        });
+      });
+      const round = activeRound?.sessionId === sessionId ? activeRound : undefined;
+      if (round) {
+        round.cancelRequested = true;
+        stoppedRound = round;
+        if (round.turnId) {
+          try {
+            const aborted = await ingress.abort(sessionId, 'user_stop', round.turnId);
+            if (aborted === true) stopResult = 'aborted';
+          } catch { stopResult = 'unconfirmed'; }
+        }
+        if (stopResult !== 'aborted' && round.itemId) {
+          try {
+            const removed = await ingress.cancelQueued(sessionId, round.itemId);
+            if (removed) stopResult = 'cancelled';
+          } catch { /* fall through to close */ }
+        }
+      }
+      if (round) {
+        // finishRound owns releasing the slot and starting the next task.
+      } else {
+        await pumpLocked();
+      }
+      const completion = view.assignment?.completion;
+      if (completion?.state !== 'cancelled' && completion?.state !== 'taken_over') {
+        try {
+          await repo.close(sessionId, { state: 'cancelled', by: 'user', at: now(), reason: 'cancelled' });
+        } catch { /* local cancellation remains authoritative */ }
+      }
+      return { sessionId, state: TASK_STATES.cancelled, reused: false, stop: stopResult };
+    });
+    if (stoppedRound && (stopResult === 'aborted' || stopResult === 'cancelled') && stoppedRound.settled) {
+      await stoppedRound.settled.catch(() => {});
+    }
+    return result;
+  }
+
+  async function recover() {
+    return withControl(async () => {
+      requireOpen();
+      const summary = { completed: 0, failed: 0, stopped: 0, waiting: 0, cleanedQueue: 0 };
+      if (typeof recoverDispatch === 'function') await recoverDispatch();
+      const timestamp = now();
+      store.resetSubmittingInputs(timestamp);
+      for (const row of store.runningRuntimes()) {
+        let view;
+        try { view = await requireTaskView(row.sessionId); }
+        catch { continue; }
+        let actual;
+        if (row.turnId && typeof turnStatus === 'function') {
+          try { actual = await turnStatus(row.sessionId, row.turnId); } catch { actual = undefined; }
+        }
+        const input = row.inputId ? store.input(row.inputId) : undefined;
+        if (input && input.queueItemId && actual !== 'completed') {
+          try {
+            const removed = await ingress.cancelQueued(row.sessionId, input.queueItemId);
+            if (removed) summary.cleanedQueue += 1;
+          } catch { /* recovery never replays */ }
+        }
+        if (input) {
+          store.inputState(input.inputId, actual === 'completed' ? TASK_INPUT_STATES.done : TASK_INPUT_STATES.failed, { nowMs: timestamp });
+        }
+        const next = actual === 'completed'
+          ? { state: TASK_STATES.completed, error: null }
+          : actual === 'aborted'
+            ? { state: TASK_STATES.stopped, error: null }
+            : { state: TASK_STATES.failed, error: 'bunny_task_interrupted' };
+        if (actual === 'completed') summary.completed += 1;
+        else if (actual === 'aborted') summary.stopped += 1;
+        else summary.failed += 1;
+        saveRuntime(row.sessionId, { ...next, requestId: null, inputId: null, updatedAtMs: timestamp });
+        if (view.assignment?.pendingStart) {
+          try {
+            await repo.clearPendingStart(row.sessionId, {
+              ...(view.worklineId ? { spaceId: view.worklineId } : {}),
+            });
+          } catch { /* pendingStart will be reconciled on the next recovery */ }
+        }
+      }
+      expireRequestsLocked();
+      for (const row of store.waitingRuntimes()) {
+        const request = row.requestId ? store.request(row.requestId) : undefined;
+        if (!request) {
+          const pendingInputs = store.pendingInputs(row.sessionId);
+          saveRuntime(row.sessionId, pendingInputs.length
+            ? { state: TASK_STATES.queued, error: null, requestId: null, updatedAtMs: timestamp }
+            : { state: TASK_STATES.failed, error: 'bunny_task_request_unavailable', requestId: null, updatedAtMs: timestamp });
+          continue;
+        }
+        if (request.kind === TASK_REQUEST_KINDS.ask &&
+            (request.status === TASK_REQUEST_STATUSES.pending || request.status === TASK_REQUEST_STATUSES.skipped)) {
+          summary.waiting += 1;
+          continue;
+        }
+        if (request.kind === TASK_REQUEST_KINDS.permission && request.status === TASK_REQUEST_STATUSES.pending) {
+          summary.waiting += 1;
+          continue;
+        }
+        if (request.status === TASK_REQUEST_STATUSES.answered &&
+            store.pendingInputs(row.sessionId).length > 0) {
+          saveRuntime(row.sessionId, { state: TASK_STATES.queued, error: null, requestId: null, updatedAtMs: timestamp });
+          continue;
+        }
+        if (request.kind === TASK_REQUEST_KINDS.permission && request.status === TASK_REQUEST_STATUSES.expired) {
+          saveRuntime(row.sessionId, { state: TASK_STATES.failed, error: 'permission_expired', requestId: null, updatedAtMs: timestamp });
+        } else {
+          saveRuntime(row.sessionId, { state: TASK_STATES.failed, error: 'bunny_task_request_unavailable', requestId: null, updatedAtMs: timestamp });
+        }
+      }
+      await pumpLocked();
+      return summary;
+    });
+  }
+
+  async function close() {
+    if (closePromise) return closePromise;
+    closed = true;
+    const round = activeRound;
+    closePromise = (async () => {
+      if (round) {
+        try {
+          if (round.turnId) await ingress.abort(round.sessionId, 'user_stop', round.turnId);
+        } catch { /* shutdown continues */ }
+        try {
+          if (round.itemId) await ingress.cancelQueued(round.sessionId, round.itemId);
+        } catch { /* shutdown continues */ }
+        if (round.settled) await round.settled.catch(() => {});
+      }
+      await controlChain.catch(() => {});
+      const current = activeRound;
+      if (current && current !== round) {
+        try {
+          if (current.turnId) await ingress.abort(current.sessionId, 'user_stop', current.turnId);
+        } catch { /* shutdown continues */ }
+        if (current.settled) await current.settled.catch(() => {});
+      }
+    })();
+    return closePromise;
+  }
+
+  function noteRun(sessionId, run) {
+    if (!activeRound || activeRound.sessionId !== sessionId || activeRound.finished) return;
+    activeRound.ask = run?.ask;
+    activeRound.fileIds = Array.isArray(run?.fileIds) ? [...run.fileIds] : [];
+    const outcome = run?.permissionResultOutcome;
+    const recorded = run?.permissionOutcome;
+    activeRound.permissionOutcome = typeof outcome === 'string' && !recorded?.outcome
+      ? { ...(recorded ?? {}), outcome }
+      : recorded;
+  }
+
+  function noteReply(sessionId, turnId, ids) {
+    if (!activeRound || activeRound.sessionId !== sessionId) return;
+    if (activeRound.turnId && turnId && activeRound.turnId !== turnId) return;
+    if (Array.isArray(ids)) activeRound.replyIds = ids.filter(id => typeof id === 'string' && id);
+  }
+
+  function roundFor(sessionId) {
+    const round = activeRound;
+    if (!round || round.sessionId !== sessionId || round.finished) throw failure('bunny_task_unavailable');
+    return {
+      runId: round.id,
+      role: 'task',
+      permissionMode: round.permissionMode,
+      ...(round.systemPrompt ? { systemPrompt: round.systemPrompt } : {}),
+      ...(round.permission ? { permission: cloneJson(round.permission) } : {}),
+    };
+  }
+
+  function dispatchReady(item) {
+    if (!activeRound || activeRound.finished) return false;
+    return item?.sessionId === activeRound.sessionId && item?.clientRequestId === activeRound.queueRequestId;
+  }
+
+  return Object.freeze({
+    append,
+    answerRequest,
+    cancelTask,
+    close,
+    dispatchReady,
+    getTask,
+    kick() {
+      if (closed) return Promise.resolve();
+      return withControl(async () => { if (!closed) await pumpLocked(); }).catch(() => {});
+    },
+    listRequests,
+    listTasks,
+    noteReply,
+    noteRun,
+    recover,
+    resolvePermission,
+    roundFor,
+  });
+}

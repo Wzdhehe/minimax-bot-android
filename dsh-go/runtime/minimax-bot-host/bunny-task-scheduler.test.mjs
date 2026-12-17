@@ -1,0 +1,705 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Windows-runnable coverage for the mobile task scheduler. The official
+// Assignment repository, ingress and executor are represented by small fakes
+// so the serial slot, wait states, atomic decisions and recovery rules can be
+// exercised without the Linux FD store.
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { createBunnyTaskScheduler, TASK_LIMITS } from './bunny-task-scheduler.mjs';
+
+const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+const flush = async () => { await new Promise(resolve => setImmediate(resolve)); await Promise.resolve(); };
+async function waitFor(check, message = 'condition') {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    if (await check()) return;
+    await flush();
+  }
+  throw Error('timed out waiting for ' + message);
+}
+
+function permissionAsk({
+  sessionId = 'task-a',
+  requestId = 'perm_11111111-2222-3333-4444-555555555555',
+  createdAt = 1000,
+  expiresAt = createdAt + TASK_LIMITS.askTimeoutMs,
+  action = 'deliver_file',
+  params = { name: 'report.md', content: 'x' },
+} = {}) {
+  return {
+    steps: [{ question: '允许？', multiple: false, options: [{ label: 'allow', description: '' }, { label: 'deny', description: '' }] }],
+    createdAt, expiresAt, status: 'pending',
+    permission: {
+      schemaVersion: 1, requestId, action, params, risk: 'normal',
+      digest: 'a'.repeat(64), targetVersion: null, createdAt, expiresAt,
+      source: { kind: 'task', sessionId },
+    },
+  };
+}
+
+function askCard(createdAt = 1000) {
+  return { steps: [{ question: '选哪个？', multiple: false, options: [{ label: '甲', description: '' }, { label: '乙', description: '' }] }],
+    createdAt, status: 'pending' };
+}
+
+function createWorld() {
+  const rawDb = new DatabaseSync(':memory:');
+  let clock = 1000;
+  let ids = 0;
+  const assignments = new Map();
+  const views = new Map();
+  const calls = {
+    stages: [], releases: [], submits: [], aborts: [], cancelQueued: [],
+    clearPendingStart: [], closes: [], reopens: [], events: [], recoverDispatch: [],
+    permissionCreates: [], permissionClaims: [],
+  };
+  const modelUnavailable = new Set();
+  const permissionRecords = new Map();
+  let abortEnabled = true;
+  let cancelQueuedEnabled = true;
+  const submissions = [];
+
+  function addTask(sessionId, { title, content = '完成任务 ' + sessionId, queuedAt, completion } = {}) {
+    const assignment = {
+      assignerSessionId: 'root', assignerAgentName: 'bunny', assignerWasRoot: true, reportBack: true,
+      assignedAt: queuedAt ?? clock, via: 'create', depth: 1, requestId: 'req-' + sessionId,
+      requestAssignerSessionId: 'root', goal: content,
+      doneWhen: ['给出结果'], userWords: '用户原话 ' + sessionId,
+      ...(completion ? { completion } : { pendingStart: { content, queuedAt: queuedAt ?? clock } }),
+    };
+    assignments.set(sessionId, assignment);
+    views.set(sessionId, {
+      sessionId, title: title ?? '任务 ' + sessionId,
+      session: { sessionId, agentName: 'bunny', sessionType: 'branch', sessionKind: 'conversation',
+        visibility: 'hidden', purpose: 'bunny-assignment:root',
+        effectiveModel: 'native/work', effectiveModelThinking: { effort: 'high' },
+        effectiveModelContextWindow: 200000, effectiveModelMaxOutputTokens: 4096 },
+      space: { id: 'space-1', name: '内部空间' },
+      worklineId: 'space-1',
+      model: { providerId: 'native', modelId: 'work', available: true },
+    });
+    return assignment;
+  }
+
+  const repo = {
+    async get(sessionId) { return clone(assignments.get(sessionId)); },
+    async list() {
+      return [...assignments].map(([sessionId, assignment]) => ({ sessionId, assignment: clone(assignment) }))
+        .filter(({ sessionId }) => views.has(sessionId));
+    },
+    async clearPendingStart(sessionId, note) {
+      calls.clearPendingStart.push({ sessionId, note: clone(note) });
+      const current = assignments.get(sessionId);
+      if (!current) return undefined;
+      const { pendingStart, ...rest } = current;
+      assignments.set(sessionId, rest);
+      return clone(rest);
+    },
+    async close(sessionId, completion) {
+      calls.closes.push({ sessionId, completion: clone(completion) });
+      const current = assignments.get(sessionId);
+      if (!current) throw Error('missing');
+      const { pendingStart, ...rest } = current;
+      const saved = { ...rest, completion: clone(completion) };
+      assignments.set(sessionId, saved);
+      return clone(saved);
+    },
+    async reopen(sessionId, startedAt) {
+      calls.reopens.push({ sessionId, startedAt });
+      const current = assignments.get(sessionId);
+      if (!current) return false;
+      if (!current.completion || current.completion.state !== 'completed' || current.completion.at > startedAt) return false;
+      const { completion, ...rest } = current;
+      assignments.set(sessionId, rest);
+      return true;
+    },
+    async appendEvent(sessionId, event) {
+      calls.events.push({ sessionId, event: clone(event) });
+      return true;
+    },
+  };
+
+  const tasks = {
+    async listTasks({ callerSessionId }) {
+      assert.equal(callerSessionId, 'root');
+      return [...views.values()].map(view => ({
+        ...clone(view),
+        assignment: clone(assignments.get(view.sessionId)),
+      })).filter(view => view.assignment);
+    },
+    async getTask({ callerSessionId, sessionId }) {
+      assert.equal(callerSessionId, 'root');
+      if (!views.has(sessionId) || !assignments.has(sessionId)) return undefined;
+      return {
+        ...clone(views.get(sessionId)),
+        assignment: clone(assignments.get(sessionId)),
+      };
+    },
+  };
+
+  const ingress = {
+    async submit(input) {
+      assert.equal(input.source, 'api');
+      assert.equal(input.allowQueue, true);
+      const turnId = 'turn-' + (++ids);
+      const itemId = 'item-' + ids;
+      let resolve;
+      let reject;
+      const completion = new Promise((res, rej) => { resolve = res; reject = rej; });
+      const submission = {
+        sessionId: input.sessionId, turnId, itemId, clientRequestId: input.clientRequestId,
+        content: input.message.content, done: false, resolve, reject, completion,
+      };
+      submissions.push(submission);
+      calls.submits.push({ ...input, content: input.message.content, turnId, itemId });
+      submission.resolveOutcome = (status = 'completed', messages = []) => {
+        if (submission.done) return false;
+        submission.done = true;
+        submission.resolve({ turnId, status, messages });
+        return true;
+      };
+      return {
+        turnId, mode: 'queued',
+        queue: { itemId, position: 1, ahead: 0 },
+        completion,
+      };
+    },
+    async abort(sessionId, reason, turnId) {
+      calls.aborts.push({ sessionId, reason, turnId });
+      const submission = submissions.find(item => item.turnId === turnId && !item.done);
+      if (!submission || !abortEnabled) return false;
+      submission.done = true;
+      submission.resolve({ turnId, status: 'aborted', messages: [] });
+      return true;
+    },
+    async cancelQueued(sessionId, itemId) {
+      calls.cancelQueued.push({ sessionId, itemId });
+      const submission = submissions.find(item => item.itemId === itemId && !item.done);
+      if (!submission) return undefined;
+      if (!cancelQueuedEnabled) return undefined;
+      if (submission.sessionId !== sessionId) return undefined;
+      submission.done = true;
+      submission.resolve({ turnId: submission.turnId, status: 'aborted', messages: [] });
+      return { itemId, sessionId, status: 'cancelled' };
+    },
+  };
+
+  const staged = new Map();
+  const executor = {
+    stage(input) {
+      if (staged.has(input.requestId)) throw Error('bunny_submission_unavailable');
+      staged.set(input.requestId, input);
+      calls.stages.push(clone(input));
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        staged.delete(input.requestId);
+        calls.releases.push(input.requestId);
+      };
+    },
+  };
+
+  const ports = {
+    createPermission({ messageId, permission, nowMs }) {
+      calls.permissionCreates.push({ messageId, permission: clone(permission), nowMs });
+      if (!permission?.requestId) throw Error('permission_card_invalid');
+      if (permissionRecords.has(permission.requestId)) throw Error('permission_duplicate_conflict');
+      const record = { ...clone(permission), messageId, status: 'pending', decision: null, outcome: null };
+      permissionRecords.set(permission.requestId, record);
+      return clone(record);
+    },
+    claimPermission({ request, decision, nowMs }) {
+      calls.permissionClaims.push({ requestId: request.requestId, decision, nowMs });
+      const record = permissionRecords.get(request.requestId);
+      if (!record) throw Error('permission_missing');
+      if (record.status !== 'pending') throw Error('permission_closed');
+      if (record.expiresAt <= nowMs) throw Error('permission_expired');
+      record.status = decision === 'allow' ? 'claimed' : 'completed';
+      record.decision = decision;
+      return { action: record.action, params: clone(record.params), digest: record.digest,
+        targetVersion: record.targetVersion ?? null, allow: decision === 'allow' };
+    },
+  };
+
+  function scheduler(options = {}) {
+    return createBunnyTaskScheduler({
+      mainSessionId: 'root', rawDb, tasks, repo, ingress, executor,
+      resolveModel: session => {
+        if (modelUnavailable.has(session.sessionId)) throw Error('bunny_model_unavailable');
+        return { providerId: 'native', modelId: 'work', apiFormat: 'anthropic-messages',
+          effort: 'high', contextWindow: 200000, maxTokens: 4096 };
+      },
+      systemPrompt: ({ session }) => 'TASK SYSTEM ' + session.sessionId,
+      permissionMode: () => 'default',
+      now: () => clock,
+      recoverDispatch: options.recoverDispatch,
+      turnStatus: options.turnStatus,
+      createPermission: ports.createPermission,
+      claimPermission: ports.claimPermission,
+    });
+  }
+
+  function finish(sch, submission, status = 'completed', { ask, replyIds } = {}) {
+    if (ask !== undefined || replyIds !== undefined) {
+      sch.noteRun(submission.sessionId, { ask, fileIds: ask ? ['file-1'] : [] });
+      sch.noteReply(submission.sessionId, submission.turnId, replyIds ?? ['assistant-' + submission.turnId + '-0']);
+    }
+    return submission.resolveOutcome(status);
+  }
+
+  return {
+    rawDb, assignments, views, calls, modelUnavailable, permissionRecords, submissions, ports,
+    get now() { return clock; },
+    advance(ms) { clock += ms; },
+    setAbortEnabled(value) { abortEnabled = value; },
+    setCancelQueuedEnabled(value) { cancelQueuedEnabled = value; },
+    addTask, scheduler, finish, repo, tasks, ingress, executor,
+    setClock(value) { clock = value; },
+  };
+}
+
+test('tasks start serially, consume pendingStart and keep the next task queued', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100, content: '任务 A' });
+  world.addTask('task-b', { queuedAt: 90, content: '任务 B' });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  assert.equal(world.calls.submits.length, 1);
+  assert.equal(world.calls.submits[0].sessionId, 'task-b', 'oldest queued task starts first');
+  assert.equal(world.calls.stages[0].text, '任务 B');
+  assert.deepEqual(world.calls.stages[0].model, {
+    providerId: 'native', modelId: 'work', apiFormat: 'anthropic-messages',
+    effort: 'high', contextWindow: 200000, maxTokens: 4096,
+  });
+  assert.equal(world.assignments.get('task-b').pendingStart, undefined);
+  assert.equal(world.calls.clearPendingStart.length, 1);
+  assert.equal(world.calls.clearPendingStart[0].note.spaceId, 'space-1');
+  let taskB = await scheduler.getTask('task-b');
+  let taskA = await scheduler.getTask('task-a');
+  assert.equal(taskB.state, 'running');
+  assert.equal(taskA.state, 'queued');
+  assert.equal(world.calls.submits.length, 1, 'second task does not start in parallel');
+
+  const first = world.submissions[0];
+  assert.equal(scheduler.dispatchReady({ sessionId: 'task-b', clientRequestId: first.clientRequestId }), true);
+  assert.equal(scheduler.dispatchReady({ sessionId: 'task-a', clientRequestId: first.clientRequestId }), false);
+  const round = scheduler.roundFor('task-b');
+  assert.equal(round.role, 'task');
+  assert.equal(round.permissionMode, 'default');
+  assert.equal(round.systemPrompt, 'TASK SYSTEM task-b');
+  assert.throws(() => scheduler.roundFor('task-a'), { message: 'bunny_task_unavailable' });
+
+  world.finish(scheduler, first);
+  await waitFor(async () => world.calls.submits.length === 2, 'task A to start');
+  taskB = await scheduler.getTask('task-b');
+  assert.equal(taskB.state, 'completed');
+  assert.equal(world.calls.submits[1].sessionId, 'task-a');
+  assert.equal(world.calls.stages[1].text, '任务 A');
+  world.finish(scheduler, world.submissions[1]);
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'completed', 'task A completion');
+  assert.deepEqual(world.calls.events.map(event => [event.sessionId, event.event.type, event.event.payload.state]), [
+    ['task-b', 'task.round_ended', 'completed'],
+    ['task-a', 'task.round_ended', 'completed'],
+  ]);
+  assert.equal(scheduler.dispatchReady({ sessionId: 'task-a', clientRequestId: 'none' }), false);
+  await scheduler.close();
+});
+
+test('an ask waits, releases the slot and resumes only after an atomic answer', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100, content: '任务 A' });
+  world.addTask('task-b', { queuedAt: 200, content: '任务 B' });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  const first = world.submissions[0];
+  assert.equal(first.sessionId, 'task-a');
+  world.finish(scheduler, first, 'completed', { ask: askCard(world.now) });
+  await waitFor(async () => world.calls.submits.length === 2, 'task B to start after ask');
+  let taskA = await scheduler.getTask('task-a');
+  const taskB = await scheduler.getTask('task-b');
+  assert.equal(taskA.state, 'waiting_answer');
+  assert.equal(taskB.state, 'running');
+  assert.equal(taskA.pendingRequest.kind, 'ask');
+  assert.equal(taskA.pendingRequest.expiresAtMs, world.now + TASK_LIMITS.askTimeoutMs);
+  const requestId = taskA.pendingRequest.requestId;
+  assert.match(requestId, /^ask_[a-f0-9]{32}$/);
+  assert.equal(taskA.pendingRequest.messageId, 'assistant-' + first.turnId + '-0');
+
+  // The 60 second fold keeps the question answerable.
+  world.advance(TASK_LIMITS.askTimeoutMs + 1);
+  assert.equal((await scheduler.getTask('task-a')).pendingRequest.status, 'skipped');
+  const answered = await scheduler.answerRequest({ requestId, text: '选甲' });
+  assert.equal(answered.status, 'answered');
+  taskA = await scheduler.getTask('task-a');
+  assert.equal(taskA.state, 'queued');
+  assert.equal(world.calls.submits.length, 2, 'answering never interrupts the running task');
+  await assert.rejects(() => scheduler.answerRequest({ requestId, text: 'again' }), { message: 'bunny_task_request_closed' });
+
+  world.finish(scheduler, world.submissions[1]);
+  await waitFor(async () => world.calls.submits.length === 3, 'answered task A to resume');
+  assert.equal(world.calls.submits[2].sessionId, 'task-a');
+  assert.equal(world.calls.stages[2].text, '选甲');
+  assert.equal((await scheduler.getTask('task-a')).state, 'running');
+  world.finish(scheduler, world.submissions[2]);
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'completed', 'task A completion');
+
+  const all = scheduler.listRequests();
+  assert.equal(all.length, 1);
+  assert.equal(all[0].requestId, requestId);
+  assert.equal(all[0].answer, '选甲');
+  assert.equal(scheduler.listRequests('task-a').length, 1);
+  assert.deepEqual(scheduler.listRequests('task-b'), []);
+  await scheduler.close();
+});
+
+test('permission waits, claims once and resumes with the exact approved action', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  const first = world.submissions[0];
+  const ask = permissionAsk({ createdAt: world.now, sessionId: 'task-a' });
+  world.finish(scheduler, first, 'completed', { ask });
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'waiting_approval', 'permission wait');
+  const requestId = ask.permission.requestId;
+  const waiting = await scheduler.getTask('task-a');
+  assert.equal(waiting.pendingRequest.kind, 'permission');
+  assert.equal(waiting.pendingRequest.status, 'pending');
+  assert.equal(world.calls.permissionCreates.length, 1);
+  await assert.rejects(() => scheduler.answerRequest({ requestId, text: '允许' }), { message: 'bunny_task_request_mismatch' });
+
+  // Append while waiting does not run before the decision.
+  await scheduler.append({ sessionId: 'task-a', text: '补充要求', requestId: 'append-wait' });
+  assert.equal((await scheduler.getTask('task-a')).state, 'waiting_approval');
+  assert.equal(world.calls.submits.length, 1);
+
+  const resolved = await scheduler.resolvePermission({ requestId, decision: 'allow' });
+  assert.equal(resolved.decision, 'allow');
+  await waitFor(() => world.calls.submits.length === 2, 'approved round to start');
+  assert.equal(world.calls.submits[1].content, '允许该操作，请继续。');
+  const round = scheduler.roundFor('task-a');
+  assert.deepEqual(round.permission, {
+    requestId, action: 'deliver_file', params: { name: 'report.md', content: 'x' },
+    digest: 'a'.repeat(64), targetVersion: null, allow: true,
+  });
+  await assert.rejects(() => scheduler.resolvePermission({ requestId, decision: 'allow' }), { message: 'bunny_task_request_closed' });
+  assert.equal(world.calls.permissionClaims.length, 1);
+
+  const second = world.submissions[1];
+  scheduler.noteRun('task-a', { fileIds: [], permissionOutcome: { requestId, outcome: 'executed', result: '{"ok":true}' } });
+  scheduler.noteReply('task-a', second.turnId, ['assistant-' + second.turnId + '-0']);
+  world.finish(scheduler, second);
+  await waitFor(() => world.calls.submits.length === 3, 'pending append to start after answered round');
+  assert.equal(world.calls.submits[2].content, '补充要求');
+  const third = world.submissions[2];
+  world.finish(scheduler, third);
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'completed', 'task completion');
+
+  let requests = scheduler.listRequests('task-a');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].status, 'answered');
+  assert.equal(requests[0].decision, 'allow');
+  assert.equal(requests[0].outcome, 'executed');
+  assert.equal(world.permissionRecords.get(requestId).status, 'claimed');
+  assert.equal(world.permissionRecords.get(requestId).decision, 'allow');
+
+  // A denied decision never executes and marks the source request denied.
+  world.addTask('task-b', { queuedAt: 300 });
+  await scheduler.kick();
+  await waitFor(() => world.calls.submits.length === 4, 'task B start');
+  const denyId = 'perm_22222222-2222-3333-4444-555555555555';
+  world.finish(scheduler, world.submissions[3], 'completed', {
+    ask: permissionAsk({ requestId: denyId, createdAt: world.now, sessionId: 'task-b' }),
+  });
+  await waitFor(async () => (await scheduler.getTask('task-b')).state === 'waiting_approval', 'deny wait');
+  await scheduler.resolvePermission({ requestId: denyId, decision: 'deny' });
+  await waitFor(() => world.calls.submits.length === 5, 'denied round to start');
+  assert.equal(scheduler.roundFor('task-b').permission.allow, false);
+  world.finish(scheduler, world.submissions[4], 'completed');
+  await waitFor(async () => (await scheduler.getTask('task-b')).state === 'completed', 'task B completion');
+  requests = scheduler.listRequests('task-b');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].decision, 'deny');
+  assert.equal(requests[0].outcome, 'denied');
+  assert.equal(world.permissionRecords.get(denyId).status, 'completed');
+
+  // A failed allowed action records failed, not the completed-round fallback.
+  world.addTask('task-c', { queuedAt: 400 });
+  await scheduler.kick();
+  await waitFor(() => world.calls.submits.length === 6, 'task C start');
+  const failId = 'perm_33333333-3333-4444-5555-666666666666';
+  world.finish(scheduler, world.submissions[5], 'completed', {
+    ask: permissionAsk({ requestId: failId, createdAt: world.now, sessionId: 'task-c' }),
+  });
+  await waitFor(async () => (await scheduler.getTask('task-c')).state === 'waiting_approval', 'failed permission wait');
+  await scheduler.resolvePermission({ requestId: failId, decision: 'allow' });
+  await waitFor(() => world.calls.submits.length === 7, 'failed permission round to start');
+  scheduler.noteRun('task-c', { fileIds: [], permissionOutcome: { result: '{"ok":false}' }, permissionResultOutcome: 'failed' });
+  world.finish(scheduler, world.submissions[6], 'completed');
+  await waitFor(async () => (await scheduler.getTask('task-c')).state === 'completed', 'task C completion');
+  requests = scheduler.listRequests('task-c');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].outcome, 'failed');
+  await scheduler.close();
+});
+
+test('append is idempotent, queues behind the active round and reopens a completed assignment', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  const first = world.submissions[0];
+  const one = await scheduler.append({ sessionId: 'task-a', text: '补充一', requestId: 'req-1' });
+  assert.deepEqual(one, { sessionId: 'task-a', requestId: 'req-1', kind: 'append', reused: false });
+  assert.equal((await scheduler.getTask('task-a')).state, 'running');
+  const again = await scheduler.append({ sessionId: 'task-a', text: '补充一', requestId: 'req-1' });
+  assert.equal(again.reused, true);
+  await assert.rejects(
+    () => scheduler.append({ sessionId: 'task-a', text: '不同的文字', requestId: 'req-1' }),
+    { message: 'bunny_task_invalid' },
+  );
+  await scheduler.append({ sessionId: 'task-a', text: '补充二', requestId: 'req-2' });
+  const pending = world.rawDb.prepare("SELECT COUNT(*) AS n FROM bunny_task_inputs WHERE session_id=? AND state='pending'").get('task-a');
+  assert.equal(Number(pending.n), 2);
+  await assert.rejects(() => scheduler.append({ sessionId: 'missing', text: 'x', requestId: 'req-3' }), { message: 'bunny_task_not_found' });
+  await assert.rejects(() => scheduler.append({ sessionId: 'task-a', text: '   ' }), { message: 'bunny_task_invalid' });
+  await assert.rejects(() => scheduler.append({ sessionId: 'task-a', text: 'x'.repeat(TASK_LIMITS.text + 1) }), { message: 'bunny_task_invalid' });
+
+  world.finish(scheduler, first);
+  await waitFor(() => world.calls.submits.length === 2, 'first append to start');
+  assert.equal(world.calls.stages[1].text, '补充一');
+  world.finish(scheduler, world.submissions[1]);
+  await waitFor(() => world.calls.submits.length === 3, 'second append to start');
+  assert.equal(world.calls.stages[2].text, '补充二');
+  world.finish(scheduler, world.submissions[2]);
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'completed', 'task completion');
+
+  world.assignments.get('task-a').completion = {
+    state: 'completed', by: 'assigner', at: world.now, reason: 'review_passed',
+  };
+  await scheduler.append({ sessionId: 'task-a', text: '继续做', requestId: 'req-4' });
+  await waitFor(() => world.calls.submits.length === 4, 'reopened round to start');
+  assert.ok(world.calls.reopens.some(call => call.sessionId === 'task-a'));
+  assert.equal(world.assignments.get('task-a').completion, undefined);
+  assert.equal(world.calls.stages[3].text, '继续做');
+  world.finish(scheduler, world.submissions[3]);
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'completed', 'reopened completion');
+  await scheduler.close();
+});
+
+test('cancel stops only the chosen task, closes its assignment and starts the next task', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  world.addTask('task-b', { queuedAt: 200 });
+  world.addTask('task-c', { queuedAt: 300 });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  assert.equal(world.submissions[0].sessionId, 'task-a');
+
+  const cancelled = await scheduler.cancelTask('task-a');
+  assert.equal(cancelled.state, 'cancelled');
+  assert.equal(cancelled.reused, false);
+  assert.equal(cancelled.stop, 'aborted');
+  assert.deepEqual(world.calls.aborts.map(call => call.sessionId), ['task-a']);
+  assert.equal(world.calls.aborts[0].turnId, world.submissions[0].turnId);
+  assert.equal(world.calls.closes[0].sessionId, 'task-a');
+  assert.deepEqual(world.calls.closes[0].completion, {
+    state: 'cancelled', by: 'user', at: world.now, reason: 'cancelled',
+  });
+  assert.equal(world.assignments.get('task-a').completion.state, 'cancelled');
+  await waitFor(() => world.calls.submits.length === 2, 'task B to start after cancel');
+  assert.equal(world.submissions[1].sessionId, 'task-b');
+  assert.equal((await scheduler.getTask('task-b')).state, 'running');
+  const repeated = await scheduler.cancelTask('task-a');
+  assert.equal(repeated.reused, true);
+  assert.equal(world.calls.aborts.length, 1);
+  assert.equal(world.calls.closes.length, 1);
+
+  // Cancelling a queued task never touches the running task and clears its pendingStart.
+  const queuedCancel = await scheduler.cancelTask('task-c');
+  assert.equal(queuedCancel.state, 'cancelled');
+  assert.equal(world.calls.aborts.length, 1);
+  assert.equal(world.assignments.get('task-c').pendingStart, undefined);
+  assert.equal(world.assignments.get('task-c').completion.state, 'cancelled');
+  world.finish(scheduler, world.submissions[1]);
+  await waitFor(async () => (await scheduler.getTask('task-b')).state === 'completed', 'task B completion');
+  assert.equal(world.calls.submits.length, 2, 'cancelled task C never starts');
+
+  // A queued claim is removed through cancelQueued when abort reports not-running.
+  world.addTask('task-d', { queuedAt: 400 });
+  world.addTask('task-e', { queuedAt: 500 });
+  await scheduler.kick();
+  await waitFor(() => world.calls.submits.length === 3, 'task D start');
+  assert.equal(world.submissions[2].sessionId, 'task-d');
+  world.setAbortEnabled(false);
+  const queuedClaim = await scheduler.cancelTask('task-d');
+  assert.equal(queuedClaim.stop, 'cancelled');
+  assert.equal(world.calls.cancelQueued.length, 1);
+  assert.equal(world.calls.cancelQueued[0].itemId, world.submissions[2].itemId);
+  await waitFor(() => world.calls.submits.length === 4, 'task E to start after queued cancel');
+  assert.equal(world.submissions[3].sessionId, 'task-e');
+  world.finish(scheduler, world.submissions[3]);
+  await waitFor(async () => (await scheduler.getTask('task-e')).state === 'completed', 'task E completion');
+  await scheduler.close();
+});
+
+test('an unavailable task model fails truthfully without falling back or submitting', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  world.addTask('task-b', { queuedAt: 200 });
+  world.modelUnavailable.add('task-a');
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  let taskA = await scheduler.getTask('task-a');
+  assert.equal(taskA.state, 'failed');
+  assert.equal(taskA.error, 'bunny_model_unavailable');
+  assert.equal(world.assignments.get('task-a').pendingStart, undefined);
+  assert.deepEqual(world.calls.clearPendingStart[0], {
+    sessionId: 'task-a', note: { startFailed: true, spaceId: 'space-1' },
+  });
+  assert.equal(world.calls.stages.length, 1);
+  assert.equal(world.calls.stages[0].sessionId, 'task-b');
+  assert.equal(world.calls.submits.length, 1);
+  assert.equal(world.calls.submits[0].sessionId, 'task-b');
+  await scheduler.kick();
+  assert.equal(world.calls.submits.length, 1);
+  world.finish(scheduler, world.submissions[0]);
+  await waitFor(async () => (await scheduler.getTask('task-b')).state === 'completed', 'task B completion');
+  assert.equal(world.calls.submits.filter(call => call.sessionId === 'task-a').length, 0);
+  await scheduler.close();
+});
+
+test('recovery never replays an interrupted round and still starts unattempted tasks', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100, content: '不能重放' });
+  world.addTask('task-b', { queuedAt: 200, content: '可以启动' });
+  const first = world.scheduler();
+  await first.kick();
+  assert.equal(world.submissions.length, 1);
+  assert.equal(world.submissions[0].sessionId, 'task-a');
+  const oldTurnId = world.submissions[0].turnId;
+
+  const recoverDispatchCalls = [];
+  const second = world.scheduler({
+    recoverDispatch: async () => { recoverDispatchCalls.push('run'); },
+    turnStatus: async (sessionId, turnId) => {
+      assert.equal(sessionId, 'task-a');
+      assert.equal(turnId, oldTurnId);
+      return 'failed';
+    },
+  });
+  const summary = await second.recover();
+  assert.deepEqual(recoverDispatchCalls, ['run']);
+  assert.equal(summary.failed, 1);
+  let taskA = await second.getTask('task-a');
+  assert.equal(taskA.state, 'failed');
+  assert.equal(taskA.error, 'bunny_task_interrupted');
+  assert.equal(world.calls.stages.length, 2, 'the interrupted round is never staged again');
+  assert.equal(world.calls.stages[1].sessionId, 'task-b');
+  assert.equal(world.calls.submits.length, 2, 'only the unattempted task starts after recovery');
+  assert.equal(world.calls.submits[1].sessionId, 'task-b');
+  assert.equal(world.submissions[1].content, '可以启动');
+  world.finish(second, world.submissions[1]);
+  await waitFor(async () => (await second.getTask('task-b')).state === 'completed', 'recovered task B completion');
+  await second.close();
+});
+
+test('waiting requests survive restart and expired permissions fail closed', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  const first = world.scheduler();
+  await first.kick();
+  const ask = askCard(world.now);
+  world.finish(first, world.submissions[0], 'completed', { ask });
+  await waitFor(async () => (await first.getTask('task-a')).state === 'waiting_answer', 'ask waiting');
+  const requestId = (await first.getTask('task-a')).requestId;
+
+  const second = world.scheduler();
+  const summary = await second.recover();
+  assert.equal(summary.waiting, 1);
+  const restored = await second.getTask('task-a');
+  assert.equal(restored.state, 'waiting_answer');
+  assert.equal(restored.requestId, requestId);
+  assert.equal(schedulerStatus(second, requestId), 'pending');
+  await second.answerRequest({ requestId, text: '重启后回答' });
+  await waitFor(() => world.calls.submits.length === 2, 'answered round after restart');
+  assert.equal(world.calls.submits[1].content, '重启后回答');
+  world.finish(second, world.submissions[1]);
+  await waitFor(async () => (await second.getTask('task-a')).state === 'completed', 'completion after restart');
+  await second.close();
+
+  function schedulerStatus(sch, id) {
+    return sch.listRequests('task-a').find(item => item.requestId === id)?.status;
+  }
+
+  // A permission that expires before the next process starts becomes failed, never auto-approved.
+  world.addTask('task-p', { queuedAt: 400 });
+  const continuation = world.scheduler();
+  await continuation.kick();
+  await waitFor(() => world.calls.submits.length === 3, 'permission task start');
+  const permission = permissionAsk({ requestId: 'perm_33333333-2222-3333-4444-555555555555', createdAt: world.now, sessionId: 'task-p' });
+  world.finish(continuation, world.submissions[2], 'completed', { ask: permission });
+  await waitFor(async () => (await continuation.getTask('task-p')).state === 'waiting_approval', 'permission wait');
+  world.advance(TASK_LIMITS.askTimeoutMs + 1);
+  const third = world.scheduler();
+  await third.recover();
+  const failed = await third.getTask('task-p');
+  assert.equal(failed.state, 'failed');
+  assert.equal(failed.error, 'permission_expired');
+  const request = third.listRequests('task-p')[0];
+  assert.equal(request.status, 'expired');
+  assert.equal(world.calls.submits.length, 3);
+  await assert.rejects(
+    () => third.resolvePermission({ requestId: permission.permission.requestId, decision: 'allow' }),
+    { message: 'bunny_task_request_expired' },
+  );
+  await third.close();
+});
+
+test('listRequests rejects an invalid filter and close stops an active round without switching to failed', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  const scheduler = world.scheduler();
+  assert.throws(() => scheduler.listRequests('../bad'), { message: 'bunny_task_invalid' });
+  await scheduler.kick();
+  const first = world.submissions[0];
+  const closed = scheduler.close();
+  await closed;
+  assert.equal(world.calls.aborts.length, 1);
+  assert.equal(world.calls.aborts[0].sessionId, 'task-a');
+  const task = await scheduler.getTask('task-a');
+  assert.equal(task.state, 'stopped');
+  await scheduler.kick();
+  assert.equal(world.calls.submits.length, 1);
+  await assert.rejects(() => scheduler.append({ sessionId: 'task-a', text: '关闭后' }), { message: 'bunny_task_closed' });
+});
+
+test('a late cancel keeps terminal states and never rewrites the official completion', async () => {
+  const world = createWorld();
+  const official = { state: 'completed', by: 'assigner', at: 1200, reason: 'review_passed' };
+  world.addTask('task-official', { completion: clone(official) });
+  world.addTask('task-failed', { queuedAt: 900 });
+  world.addTask('task-local', { queuedAt: 1100 });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  await waitFor(() => world.calls.submits.length === 1, 'task-failed start');
+  world.finish(scheduler, world.submissions[0], 'failed');
+  await waitFor(async () => (await scheduler.getTask('task-failed')).state === 'failed', 'failed state');
+  await waitFor(() => world.calls.submits.length === 2, 'task-local start');
+  world.finish(scheduler, world.submissions[1], 'completed');
+  await waitFor(async () => (await scheduler.getTask('task-local')).state === 'completed', 'local completed state');
+  const closesBefore = world.calls.closes.length;
+  const officialResult = await scheduler.cancelTask('task-official');
+  assert.deepEqual(officialResult, { sessionId: 'task-official', state: 'completed', reused: true, stop: 'none' });
+  const failedResult = await scheduler.cancelTask('task-failed');
+  assert.deepEqual(failedResult, { sessionId: 'task-failed', state: 'failed', reused: true, stop: 'none' });
+  const localResult = await scheduler.cancelTask('task-local');
+  assert.deepEqual(localResult, { sessionId: 'task-local', state: 'completed', reused: true, stop: 'none' });
+  assert.equal(world.calls.closes.length, closesBefore);
+  assert.deepEqual(world.assignments.get('task-official').completion, official);
+  assert.equal((await scheduler.getTask('task-official')).state, 'completed');
+  assert.equal((await scheduler.getTask('task-failed')).state, 'failed');
+  assert.equal((await scheduler.getTask('task-local')).state, 'completed');
+  await scheduler.close();
+});

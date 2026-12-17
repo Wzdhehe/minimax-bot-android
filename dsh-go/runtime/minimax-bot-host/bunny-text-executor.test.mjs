@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createBunnyTextExecutor } from './bunny-text-executor.mjs';
 
 function setup({ beforeStart, list = async () => ({ messages: [] }), settle = async () => ({ status: 'settled' }),
-  coordinate, usage, model = {}, upsert, context } = {}) {
+  coordinate, usage, model = {}, upsert, context, onReply } = {}) {
   const requests = [], writes = [], outcomes = [];
   let enabled = true;
   const textExecutor = createBunnyTextExecutor({
@@ -23,6 +23,7 @@ function setup({ beforeStart, list = async () => ({ messages: [] }), settle = as
     },
     enabled: () => enabled,
     coordinate,
+    onReply,
     usage,
     context,
     wake() {},
@@ -412,4 +413,54 @@ test('abort ignores a different session or turn and never cancels another contex
 
 });
 
+
+test('reply callback receives session and turn metadata for task noteReply', async () => {
+  const seen = [];
+  const f = setup({
+    coordinate: async () => 'hello',
+    upsert: async input => { f.writes.push(input.message); },
+    onReply: (ids, meta) => seen.push({ ids, meta }),
+  });
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'completed' });
+  assert.deepEqual(seen, [{ ids: ['assistant-turn-0'], meta: { sessionId: 'root', turnId: 'turn' } }]);
+});
+
+test('a slow task executor does not block main chat and task abort is isolated', async () => {
+  const main = setup({
+    coordinate: async () => 'main answer',
+    upsert: async input => { main.writes.push(input.message); },
+  });
+  let notifyStarted;
+  const started = new Promise(resolve => { notifyStarted = resolve; });
+  const task = setup({
+    coordinate: async ctx => {
+      notifyStarted();
+      await new Promise((resolve, reject) => {
+        if (ctx.signal.aborted) { reject(Error('aborted')); return; }
+        ctx.signal.addEventListener('abort', () => reject(Error('aborted')), { once: true });
+      });
+      return 'never';
+    },
+    upsert: async input => { task.writes.push(input.message); },
+  });
+  task.entry.sessionId = 'task-1';
+  task.delivery.sessionId = 'task-1';
+  main.textExecutor.stage(main.entry);
+  task.textExecutor.stage(task.entry);
+  const taskReceipt = await task.textExecutor.execute(task.delivery);
+  await started;
+  const mainReceipt = await main.textExecutor.execute(main.delivery);
+  assert.deepEqual(await mainReceipt.completion, { status: 'completed' });
+  assert.deepEqual(main.outcomes, ['completed']);
+  assert.deepEqual(task.outcomes, []);
+  assert.deepEqual(await task.textExecutor.abort({ sessionId: 'task-1', turnId: 'turn' }),
+    { status: 'aborted', turnId: 'turn' });
+  assert.deepEqual(await taskReceipt.completion, { status: 'aborted' });
+  assert.deepEqual(task.outcomes, ['aborted']);
+  assert.deepEqual(main.outcomes, ['completed']);
+  await main.textExecutor.close();
+  await task.textExecutor.close();
+});
 

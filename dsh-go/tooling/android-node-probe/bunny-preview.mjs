@@ -11,13 +11,14 @@ import { createBindingLocalFileProvider } from './bunny-local-files.mjs';
 import { createPermissionStore, projectPermissionAsk, validatePermissionCard } from './bunny-permissions.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { probeSchema, probeRoot, probeQueue, probeIngress } from './bunny-probe-parts.mjs';
 import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
 import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
-import { createBunnyAssignments } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
+import { createBunnyAssignments, criterionText } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
+import { createBunnyTaskScheduler } from '../../runtime/minimax-bot-host/bunny-task-scheduler.mjs';
 import {
   computeContextBudget, createUsageAnchorStore, estimateMessageTokens,
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
@@ -433,6 +434,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...ctx,
         files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
           ...(localProvider ? { provider: localProvider } : {}) } },
+        createTask: createTaskForRun,
         onPermissionOutcome(requestId, outcome, result) {
           if (typeof requestId !== 'string' || !requestId) return;
           if (!permissions.finish(requestId, outcome, result, now())) throw Error('permission_outcome_not_recorded');
@@ -457,7 +459,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const processStartedAtMs = Date.now();
   const dispatcher = api.createQueueDispatcher({ queue: capability, executor,
     async recoverState() { await acceptance.recoverProcessRestart({ processStartedAtMs }); },
-    classifyQueuedItem: () => current ? 'ready' : 'defer',
+    classifyQueuedItem: item => item?.sessionId === mainSessionId && current ? 'ready' : 'defer',
     onPreparing: completions.prepareExecution, onExecution: completions.observe });
   const turns = api.createTurnSubmissionService({ queue, completions, dispatcher, activeTurnId: () => undefined });
   const ports = probeIngress(api, sessions, messages, { turns, queue, abort: executor.abort }, main.rawDb);
@@ -488,9 +490,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   }
   const probe = createProviderBroker({ modelBroker: createNativeProbeClient(models) });
   const key = 'preview.coordinator';
+  const assignmentRepo = api.createAssignmentTaskRepository({ db: store.db, sessions: main.db,
+    storeHasData: () => store.hasData(), nowMs: now });
   const assignments = createBunnyAssignments({
-    repo: api.createAssignmentTaskRepository({ db: store.db, sessions: main.db,
-      storeHasData: () => store.hasData(), nowMs: now }),
+    repo: assignmentRepo,
     records: creation, sessions, worklines, rawDb: main.rawDb, now,
     createPurpose: api.createBunnyAssignmentPurpose,
     parsePurpose: api.parseBunnyAssignmentPurpose,
@@ -537,6 +540,129 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const saved = api.readBunnySetting(store.db, 'preview.permission')?.value;
     return PERMISSIONS.includes(saved) ? saved : 'default';
   };
+  let tasks;
+  const taskContext = {
+    prepareTurn: (...args) => context.prepareTurn(...args),
+    cutoffFor: (...args) => context.cutoffFor(...args),
+    abort: (...args) => context.abort(...args),
+    close: async () => {},
+  };
+  const taskExecutor = createBunnyTextExecutor({
+    binding: models, acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
+    async coordinate(ctx) {
+      const round = tasks.roundFor(ctx.sessionId);
+      const run = {
+        id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
+        permissionMode: round.permissionMode,
+        source: { kind: 'task', sessionId: ctx.sessionId, runId: round.runId, userMessageId: ctx.userId },
+        ...(round.systemPrompt ? { system: round.systemPrompt } : {}),
+        ...(round.permission ? { permission: round.permission } : {}),
+      };
+      const result = await coordinate(run, {
+        ...ctx,
+        files: { store: files, attachments: { store: attachments, items: [],
+          ...(localProvider ? { provider: localProvider } : {}) } },
+        onPermissionOutcome(requestId, outcome, outcomeResult) {
+          if (typeof requestId !== 'string' || !requestId) return;
+          if (!permissions.finish(requestId, outcome, outcomeResult, now())) throw Error('permission_outcome_not_recorded');
+        },
+      }, () => { run.read = true; });
+      tasks.noteRun(ctx.sessionId, run);
+      return result;
+    },
+    onReply(ids, meta) {
+      if (!meta || typeof meta.sessionId !== 'string' || !meta.sessionId) return;
+      tasks.noteReply(meta.sessionId, meta.turnId, ids);
+    },
+    wake: id => taskDispatcher.dispatch(id),
+  });
+  const taskDispatcher = api.createQueueDispatcher({ queue: capability, executor: taskExecutor,
+    async recoverState() { await acceptance.recoverProcessRestart({ processStartedAtMs }); },
+    classifyQueuedItem: item => item?.sessionId !== mainSessionId && tasks?.dispatchReady(item) ? 'ready' : 'defer',
+    onPreparing: completions.prepareExecution, onExecution: completions.observe });
+  const taskTurns = api.createTurnSubmissionService({ queue, completions, dispatcher: taskDispatcher, activeTurnId: () => undefined });
+  const taskPorts = probeIngress(api, sessions, messages, { turns: taskTurns, queue, abort: taskExecutor.abort }, main.rawDb);
+  tasks = createBunnyTaskScheduler({
+    mainSessionId, rawDb: main.rawDb, tasks: assignments, repo: assignmentRepo,
+    ingress: taskPorts.ingress, executor: taskExecutor,
+    resolveModel(session) {
+      const effective = typeof session?.effectiveModel === 'string' ? session.effectiveModel : '';
+      const slash = effective.indexOf('/');
+      if (slash <= 0 || slash === effective.length - 1) throw Error('bunny_model_unavailable');
+      const providerId = effective.slice(0, slash);
+      const modelId = effective.slice(slash + 1);
+      const entry = available.find(item => item.providerId === providerId && item.modelId === modelId);
+      if (!entry) throw Error('bunny_model_unavailable');
+      const rawEffort = session?.effectiveModelThinking?.effort;
+      const effort = typeof rawEffort === 'string' && rawEffort.trim() ? rawEffort.trim() : undefined;
+      if (effort !== undefined && !entry.efforts.includes(effort)) throw Error('bunny_model_unavailable');
+      const contextWindow = Number.isSafeInteger(session?.effectiveModelContextWindow) && session.effectiveModelContextWindow > 0
+        ? session.effectiveModelContextWindow : entry.contextWindow;
+      if (contextWindow !== undefined && (!Number.isSafeInteger(contextWindow) || contextWindow <= 0 || contextWindow > MAX_CONTEXT_WINDOW)) {
+        throw Error('bunny_model_unavailable');
+      }
+      const maxTokens = Number.isSafeInteger(session?.effectiveModelMaxOutputTokens) && session.effectiveModelMaxOutputTokens > 0
+        ? session.effectiveModelMaxOutputTokens : entry.maxTokens;
+      if (maxTokens !== undefined && (!Number.isSafeInteger(maxTokens) || maxTokens <= 0)) throw Error('bunny_model_unavailable');
+      return { providerId, modelId, apiFormat: entry.apiFormat,
+        ...(effort !== undefined ? { effort } : {}),
+        ...(contextWindow !== undefined ? { contextWindow } : {}),
+        ...(maxTokens !== undefined ? { maxTokens } : {}) };
+    },
+    systemPrompt({ assignment, space }) {
+      const reminder = api.renderExecutionReminder({
+        ...(space?.name ? { spaceName: space.name } : {}),
+        ...(space?.goal ? { overallGoal: space.goal } : {}),
+        constraints: [],
+        ...(Array.isArray(assignment?.doneWhen) ? { criteria: assignment.doneWhen.map(criterionText) } : {}),
+      });
+      return typeof reminder === 'string' && reminder.trim() ? systemPromptFor('task') + '\n\n' + reminder : systemPromptFor('task');
+    },
+    permissionMode: permission,
+    createPermission({ messageId, permission: card, nowMs }) {
+      return permissions.create({ messageId, permission: card, nowMs });
+    },
+    claimPermission({ request, ask, decision, nowMs }) {
+      const card = validatePermissionCard(ask?.permission);
+      const record = permissions.get(card.requestId);
+      if (!record || record.messageId !== request?.messageId) throw Error('permission_missing');
+      const claimed = permissions.claim({
+        requestId: card.requestId, messageId: request.messageId, schemaVersion: card.schemaVersion,
+        decision, digest: card.digest, targetVersion: card.targetVersion, source: card.source, nowMs,
+      });
+      return { requestId: claimed.requestId, action: claimed.action, params: claimed.params,
+        digest: claimed.digest, targetVersion: claimed.targetVersion,
+        allow: claimed.decision === 'allow' };
+    },
+    recoverDispatch: () => taskDispatcher.recoverPending({ processStartedAtMs }),
+    turnStatus(sessionId, turnId) {
+      try {
+        return main.rawDb.prepare('SELECT status FROM local_runtime_turn_ingress WHERE session_id=? AND turn_id=?')
+          .get(sessionId, turnId)?.status;
+      } catch { return undefined; }
+    },
+    now,
+  });
+  await tasks.recover();
+  async function createTaskForRun({ prompt, callId, run: mainRun, latestUserText }) {
+    const workerRun = mainRun?.worker;
+    if (!workerRun || typeof workerRun.providerId !== 'string' || !workerRun.providerId ||
+        typeof workerRun.modelId !== 'string' || !workerRun.modelId) throw Error('bunny_model_unavailable');
+    const model = { providerId: workerRun.providerId, modelId: workerRun.modelId,
+      ...(typeof workerRun.effort === 'string' && workerRun.effort ? { effort: workerRun.effort } : {}),
+      ...(Number.isSafeInteger(workerRun.contextWindow) ? { contextWindow: workerRun.contextWindow } : {}),
+      ...(Number.isSafeInteger(workerRun.maxTokens) ? { maxTokens: workerRun.maxTokens } : {}) };
+    const title = (prompt.split('\n').map(line => line.trim()).find(Boolean) || '后台任务').slice(0, 80);
+    const created = await assignments.create({
+      callerSessionId: mainSessionId, title, content: prompt,
+      doneWhen: ['完成任务并清晰报告结果'],
+      userWords: (typeof latestUserText === 'string' && latestUserText.trim() ? latestUserText : prompt).slice(0, 16000),
+      requestId: 'mobile-bg-' + createHash('sha256').update(String(mainRun.id) + ':' + String(callId)).digest('hex').slice(0, 32),
+      model,
+    });
+    Promise.resolve(tasks.kick()).catch(() => {});
+    return created;
+  }
   const sendController = createPreviewSendController({
     now, meta, patch, selection,
     permissionMode: permission,
@@ -644,6 +770,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     connections.cancel();
     await pump.close().catch(() => {});
     transport.close();
+    await tasks.close();
+    await taskExecutor.close();
+    await taskDispatcher.close();
     await executor.close();
     usageAnchors.clear();
     await dispatcher.close();
