@@ -612,6 +612,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   };
   // Resolve local files from trusted storage again at dispatch. A queued
   // task never inherits another turn's file grant or a client-provided path.
+  async function taskGrant(operation, extras) {
+    if (!localProvider || typeof nativeFiles?.bunnyTaskGrant !== 'function') throw Error('local_file_unavailable');
+    const response = await nativeFiles.bunnyTaskGrant(operation + '|' + extras.file.fileId + '|' + extras.scope);
+    if (response !== 'ok') throw Error('local_file_revoked');
+  }
   function taskMedia(extras, model) {
     const items = [];
     let input = extras?.file;
@@ -632,6 +637,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     async coordinate(ctx) {
       const round = tasks.roundFor(ctx.sessionId);
       const media = taskMedia(round.extras, ctx.model);
+      if (media.file?.localFileId) {
+        await taskGrant('start', round.extras);
+        const file = media.file;
+        const info = await localProvider.info(file.localFileId);
+        if (file.size !== undefined && info.size !== null && file.size !== info.size) throw Error('source_changed');
+        if (info.size === null) delete file.size;
+        else file.size = info.size;
+        media.items.push({ id: file.localFileId, name: file.name, mime: file.mime,
+          size: info.size, seekable: info.seekable, kind: 'reference' });
+        ctx.check();
+      }
       const run = {
         id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
         permissionMode: round.permissionMode, file: media.file, quote: round.extras?.quote,
@@ -750,6 +766,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       } catch { return undefined; }
     },
     events: taskEvents,
+    releaseInput: extras => taskGrant('finish', extras),
     onTaskEnded: payload => taskReports ? taskReports.deliver(payload) : false,
     now,
   });
@@ -881,7 +898,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (body.quote) extras.quote = quoteOf(body.quote);
       if (body.file) {
         const { name, attachmentId, mime, base64, ref, thumb, local } = body.file;
-        if (local === true) {
+        if (local === true && body.file.fileId !== undefined) {
+          if (!onlyKeys(body.file, ['fileId', 'name', 'mime', 'size', 'local']) ||
+              typeof body.file.fileId !== 'string' || !localProvider ||
+              typeof body.requestId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(body.requestId)) {
+            throw Error('invalid_file');
+          }
+          extras.file = { name, mime, local: true, fileId: body.file.fileId,
+            ...(body.file.size !== undefined ? { size: body.file.size } : {}) };
+          extras.scope = body.sessionId + ':' + body.requestId;
+        } else if (local === true) {
           if (typeof attachmentId !== 'string' || !attachmentId) throw Error('attachment_missing');
           extras.attachmentId = attachmentId;
         } else {
@@ -891,7 +917,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const { file } = taskMedia(extras, task?.model);
         if (name !== file.name) throw Error('attachment_name_mismatch');
         extras.name = file.name;
-        extras.fileKind = file.local ? 'local' : file.kind ?? 'file';
+        extras.fileKind = file.localFileId ? 'reference' : file.local ? 'local' : file.kind ?? 'file';
         if (Number.isSafeInteger(file.size)) extras.fileSize = file.size;
       }
       return tasks.append({

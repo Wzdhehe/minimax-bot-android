@@ -75,7 +75,7 @@ class _BunnyThinkingDotsState extends State<BunnyThinkingDots> with SingleTicker
   void didChangeDependencies() {
     super.didChangeDependencies();
     _cycle?.cancel();
-    if (MediaQuery.disableAnimationsOf(context) || !TickerMode.of(context)) {
+    if (MediaQuery.disableAnimationsOf(context) || !TickerMode.valuesOf(context).enabled) {
       _motion.stop();
     } else {
       _motion.forward(from: 0);

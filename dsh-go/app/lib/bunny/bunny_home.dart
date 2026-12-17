@@ -349,7 +349,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     scroll.removeListener(_onScroll);
     scroll.dispose();
     final current = attachment;
-    if (current?.localFileId != null) {
+    if (current?.localFileId != null && !(widget.taskChat != null && sending)) {
       unawaited(localFiles?.release(current!.localFileId!) ?? Future<void>.value());
     }
     if (_localTurnAuthorized) {
@@ -1052,7 +1052,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (chat != null) {
       setState(() => sending = true);
       try {
-        if (await chat.send(payload) && mounted) {
+        final accepted = await chat.send(payload);
+        if (!mounted) {
+          final fileId = attachment?.localFileId;
+          if (!accepted && fileId != null) await localFiles?.release(fileId);
+          return;
+        }
+        if (accepted) {
           draft.clear();
           setState(() {
             replyQuote = null;
@@ -1361,7 +1367,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!ready || waiting || sending || uploading || transcribing) return;
     setState(() => uploading = true);
     try {
-      if (kind == BunnyAttachmentKind.file && localFiles != null && widget.taskChat == null) {
+      if (kind == BunnyAttachmentKind.file && localFiles != null) {
         final local = await localFiles!.pickFile();
         if (local == null) {
           if (mounted) setState(() => uploading = false);
@@ -2117,7 +2123,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<void> _removeAttachment() async {
     final current = attachment;
-    if (current == null) return;
+    if (current == null || sending) return;
     setState(() => attachment = null);
     final id = current.localFileId;
     if (id != null) await localFiles?.release(id);

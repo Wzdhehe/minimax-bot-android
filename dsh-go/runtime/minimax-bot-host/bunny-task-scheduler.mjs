@@ -391,6 +391,7 @@ export function createBunnyTaskScheduler({
   turnStatus,
   events,
   onTaskEnded,
+  releaseInput,
   now = Date.now,
   createId = () => randomUUID().replaceAll('-', ''),
 } = {}) {
@@ -413,8 +414,24 @@ export function createBunnyTaskScheduler({
   let activeRound;
   let controlChain = Promise.resolve();
 
+  // Track only handles leased in this process. An epoch change invalidates
+  // every native handle, so persisted inputs cannot resurrect a stale lease.
+  const reservations = new Map();
+  const inputStatus = rawDb.prepare(`SELECT state FROM ${TASK_INPUTS_TABLE} WHERE input_id=?`);
+  async function sweepGrants() {
+    for (const [id, extras] of reservations) {
+      const state = inputStatus.get(id)?.state;
+      if (!closed && [TASK_INPUT_STATES.pending, TASK_INPUT_STATES.submitting,
+          TASK_INPUT_STATES.submitted].includes(state)) continue;
+      try {
+        await releaseInput(extras);
+        reservations.delete(id);
+      } catch { /* retry after the next operation, or retire with the runtime */ }
+    }
+  }
+
   function withControl(run) {
-    const next = controlChain.then(run, run);
+    const next = controlChain.then(run, run).finally(sweepGrants);
     controlChain = next.then(() => {}, () => {});
     return next;
   }
@@ -1104,8 +1121,9 @@ export function createBunnyTaskScheduler({
       if (store.pendingInputCount(sessionId) >= TASK_LIMITS.pendingInputs) throw failure('bunny_task_busy');
       const timestamp = now();
       const activeHere = activeRound?.sessionId === sessionId;
+      let inserted;
       store.atomic(() => {
-        store.inputInsert({
+        inserted = store.inputInsert({
           sessionId, kind: TASK_INPUT_KINDS.append, content, queueRequestId, extras,
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
@@ -1114,6 +1132,7 @@ export function createBunnyTaskScheduler({
           : activeHere ? TASK_STATES.running : TASK_STATES.queued;
         saveRuntime(sessionId, { state: nextState, error: null, updatedAtMs: timestamp });
       });
+      if (extras?.scope && typeof releaseInput === 'function') reservations.set(inserted.inputId, inserted.extras);
       runtime = store.runtime(sessionId);
       await pumpLocked();
       return { sessionId, requestId: id, kind: TASK_INPUT_KINDS.append, reused: false };
@@ -1432,6 +1451,7 @@ export function createBunnyTaskScheduler({
         if (round.settled) await round.settled.catch(() => {});
       }
       await controlChain.catch(() => {});
+      await sweepGrants();
       const current = activeRound;
       if (current && current !== round) {
         try {

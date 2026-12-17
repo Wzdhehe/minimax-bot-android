@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'bunny_files.dart';
 import 'bunny_home.dart';
+import 'bunny_local_files.dart';
 import 'bunny_attachments.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
@@ -53,9 +54,15 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   final _arrivals = BunnyArrivals();
   bool _loadedOnce = false;
 
-  void _markNewEvents(List<BunnyData> events) {
+  void _markNewEvents(List<BunnyData> events, BunnyTaskModel task) {
     if (_loadedOnce) {
+      final pending = task.pendingRequest;
+      if (pending != null && pending.requestId != _task?.pendingRequest?.requestId) {
+        _arrivals.mark('pending:${pending.requestId}');
+      }
       for (final event in events) {
+        final previous = _task?.pendingRequest;
+        if (previous != null && _matchesRequest(event, previous)) continue;
         if ((event['seq'] as int) > _cursor) _arrivals.mark('task:${event['seq']}');
       }
     }
@@ -210,8 +217,14 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       _actionError = null;
     });
     try {
+      final file = payload['file'];
+      final fileId = file is Map ? file['fileId'] : null;
+      if (fileId is String) {
+        await const DeviceBunnyLocalFilePicker().reserveTask(fileId, '${widget.sessionId}:$requestId');
+        if (!mounted) return false;
+      }
       await widget.call('task/append', {'sessionId': widget.sessionId, ...payload, 'requestId': requestId});
-      if (!mounted) return false;
+      if (!mounted) return true;
 
       _appendRequestId = null;
       _appendRequestText = '';
@@ -224,7 +237,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     } catch (error) {
       if (!mounted) return false;
       setState(() => _appending = false);
-      _showActionError(bunnyTaskErrorText(error, zh));
+      _showActionError(error is BunnyAttachmentException
+          ? (zh ? '无法访问附件，请重新选择文件' : 'Attachment unavailable. Select the file again.')
+          : bunnyTaskErrorText(error, zh));
       return false;
     }
   }
@@ -253,7 +268,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       final task = parsed['task'] as BunnyTaskModel;
       final events = parsed['events'] as List<Map<String, dynamic>>;
       setState(() {
-        _markNewEvents(events);
+        _markNewEvents(events, task);
         _task = task;
         _olderThrough = older;
         final raw = response['task'];
@@ -363,7 +378,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       if (!mounted || generation != _generation) return;
       final events = parsed['events'] as List<Map<String, dynamic>>;
-      _markNewEvents(events);
+      _markNewEvents(events, parsed['task'] as BunnyTaskModel);
       final follow = events.isNotEmpty && _scroll.hasClients && _scroll.position.extentAfter < 72;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
@@ -398,19 +413,16 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     return request.kind == 'ask' && request.status == 'skipped';
   }
 
-  bool _pendingInTimeline(BunnyTaskRequest request) {
-    final id = request.requestId;
-    if (id.isEmpty) return false;
-    for (final event in _events) {
-      if (event['type'] != 'request.created') continue;
-      final payload = event['payload'];
-      if (payload is! Map) continue;
-      if (payload['requestId'] == id) return true;
-      final permission = payload['permission'];
-      if (permission is Map && permission['requestId'] == id) return true;
-    }
-    return false;
+  bool _matchesRequest(BunnyData event, BunnyTaskRequest request) {
+    if (event['type'] != 'request.created' || request.requestId.isEmpty) return false;
+    final payload = event['payload'];
+    if (payload is! Map) return false;
+    final permission = payload['permission'];
+    return payload['requestId'] == request.requestId ||
+        (permission is Map && permission['requestId'] == request.requestId);
   }
+
+  bool _pendingInTimeline(BunnyTaskRequest request) => _events.any((event) => _matchesRequest(event, request));
 
   @override
   Widget build(BuildContext context) {
@@ -436,7 +448,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                     context: context, showDragHandle: true, useSafeArea: true,
                     builder: (context) => SingleChildScrollView(child: _header(context, theme, zh, _task!)),
                   ),
-                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(title, key: const Key('bunny.task.title'), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
                 actions: [
                   if (_task != null) _StateChip(state: _task!.state, zh: zh),
@@ -546,7 +558,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
             ),
           if (showPending) ...[
             const SizedBox(height: 10),
-            _requestCard(pending, pending: true),
+            _arrivals.wrap('pending:${pending.requestId}', _requestCard(pending, pending: true)),
           ],
           if (_error != null)
             Padding(
@@ -669,7 +681,6 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
               Expanded(
                 child: Text(
                   task.displayTitle(zh),
-                  key: const Key('bunny.task.title'),
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.3),
                 ),
               ),

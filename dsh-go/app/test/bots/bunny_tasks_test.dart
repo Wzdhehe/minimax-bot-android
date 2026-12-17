@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
@@ -10,6 +9,7 @@ import 'package:dsh_app/bunny/bunny_task_detail.dart';
 import 'package:dsh_app/bunny/bunny_task_sidebar.dart';
 import 'package:dsh_app/bunny/bunny_tasks.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'bunny_test_support.dart';
@@ -646,6 +646,36 @@ void main() {
     expect(find.byKey(const Key('bunny.task.thinking.preview.2')), findsOneWidget);
   });
 
+  testWidgets('a new pending task question animates before the event page catches up', (tester) async {
+    final settings = await memorySettings();
+    var waiting = false;
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      call: (action, [body]) async {
+        if (action != 'task') return {};
+        final task = taskDetail(id: 'task-1', title: '汇总任务', state: waiting ? 'waiting_answer' : 'running', latestSeq: 0);
+        if (waiting) {
+          task['pendingRequest'] = {
+            'requestId': 'q1', 'kind': 'ask', 'status': 'pending', 'question': '选择月份范围?',
+            'steps': [{'question': '选择月份范围?', 'multiple': false, 'options': [{'label': '全年'}]}],
+            'createdAtMs': 1700000000000,
+          };
+        }
+        return detailResponse(task, []);
+      },
+      sessionId: 'task-1',
+      settings: settings,
+    )));
+    await tester.pump();
+    waiting = true;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.descendant(
+      of: find.byKey(const ValueKey('bunny.arrival.pending:q1')),
+      matching: find.byType(TweenAnimationBuilder<double>),
+    ), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('task detail submits an interactive ask answer and reloads the task', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(430, 1600);
@@ -1129,6 +1159,47 @@ void main() {
     expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已完成')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  testWidgets('task reserves a multi-GiB SAF reference without uploading or revoking on exit', (tester) async {
+    const channel = MethodChannel('minimax/bunny-local-files');
+    final calls = <MethodCall>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'pick') {
+        return {'fileId': 'lf_1234567890', 'name': 'bundle.zip', 'mime': 'application/zip',
+          'size': 5368709120, 'seekable': true};
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    BunnyData? submitted;
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      sessionId: 'task-1',
+      call: (action, [body]) async {
+        if (action == 'task/append') {
+          submitted = body;
+          return {'reused': false};
+        }
+        expect(action, 'task');
+        return detailResponse(taskDetail(), []);
+      },
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.attach.file')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.task.append.field')), 'read archive');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.task.append.send')));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    expect(calls.map((call) => call.method), ['pick', 'reserveTask']);
+    expect(calls.last.arguments['scope'], 'task-1:${submitted!['requestId']}');
+    expect(submitted!['file'], {'fileId': 'lf_1234567890', 'name': 'bundle.zip',
+      'mime': 'application/zip', 'size': 5368709120, 'local': true});
   });
 
   testWidgets('task detail appends follow-up text with retry id and confirms stop', (tester) async {

@@ -14,7 +14,7 @@ import tempfile
 import time
 
 bundle, addon, wrapper = map(Path, sys.argv[1:])
-model_ids = ['assistant'] * 16 + ['worker'] * 2
+model_ids = ['assistant'] * 16 + ['worker'] * 4
 program = r"""
 const io = require('node:fs');
 const [root, lib, wrapper, db, desc, http, model, control] = process.argv.slice(1);
@@ -33,6 +33,8 @@ function nextGrant() {
     });
   });
 }
+const fileId = 'lf_test_1234567890';
+let lease, readOnce = false;
 const bindings = {
   mbot_product_bridge: {
     read(key) {
@@ -44,6 +46,25 @@ const bindings = {
     failed(phase){ process.stderr.write(phase); },
   },
   mbot_files_bridge: {
+    bunnyTaskGrant(command) {
+      const [op, id, scope] = command.split('|');
+      if (id !== fileId || !scope.endsWith(':follow-2')) throw Error('invalid_scope');
+      if (op === 'start' && !lease) lease = scope;
+      else if (op === 'finish' && lease === scope && readOnce) {
+        lease = null;
+        write('grant-ended', 'ok');
+      } else throw Error('invalid_transition');
+      return 'ok';
+    },
+    bunnyInfo(id) {
+      if (!lease || id !== fileId) throw Error('local_file_revoked');
+      return { size: 5368709120, seekable: true };
+    },
+    bunnyRead(id, offset, length) {
+      if (!lease || id !== fileId || offset !== 5368709112 || length !== 8 || readOnce) throw Error('invalid_read');
+      readOnce = true;
+      return Buffer.from('taildata');
+    },
     readSync(name){try{return read('/proc/self/cwd/'+name);}catch(e){if(e.code!=='ENOENT')throw e;}},
     replaceSync(name,bytes){write('/proc/self/cwd/'+name,bytes);return 'published';},
   },
@@ -52,7 +73,11 @@ const bindings = {
     const {modelId, providerId} = JSON.parse(payload);
     const slot = modelIds.indexOf(modelId);
     if(providerId!=='native' || slot < 0) throw Error();
-    if (modelId === 'worker' && modelIds.lastIndexOf('worker') === slot) {
+    const workers = modelIds.filter(id => id === 'worker').length;
+    if (modelId === 'worker' && workers === 2 && (!lease || !payload.includes(fileId) ||
+        !payload.includes('5368709120') || payload.includes('taildata'))) throw Error('invalid_reference');
+    if (modelId === 'worker' && workers === 1 && (!readOnce || !payload.includes('taildata'))) throw Error('no_read');
+    if (modelId === 'worker' && workers === 3) {
       if (!payload.includes('Task result') || !payload.includes('Check the file') ||
           !payload.includes('a.txt') || !payload.includes('hello')) throw Error('missing_task_input');
     }
@@ -139,7 +164,7 @@ with tempfile.TemporaryDirectory() as work:
                 def response(text, finish=True):
                     raw(providers.pop(0), [dict(type='content_block_delta', delta=dict(type='text_delta', text=text))], finish)
 
-                def action(name, args, text=None):
+                def action(name, args, text=None, target=None):
                     events = []
                     if text is not None:
                         events += [
@@ -152,7 +177,7 @@ with tempfile.TemporaryDirectory() as work:
                         dict(type='content_block_delta', delta=dict(type='input_json_delta', partial_json=json.dumps(args))),
                         dict(type='content_block_stop'),
                     ]
-                    raw(providers.pop(0), events)
+                    raw(target if target is not None else providers.pop(0), events)
 
                 def wait_for(status):
                     for _ in range(20):
@@ -164,7 +189,7 @@ with tempfile.TemporaryDirectory() as work:
                     return current
 
             if step == 3:
-                workers = providers[-2:]
+                workers = providers[-4:]
                 action('background_task', dict(prompt='Do this'))
                 response('Assigned')
                 raw(workers[0], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
@@ -192,6 +217,18 @@ with tempfile.TemporaryDirectory() as work:
                 else: raise AssertionError([e['type'] for e in events])
                 user = [e['payload'] for e in events if e['type'] == 'message.user'][-1]
                 assert user['quote'] == follow['quote'] and user['file'] == 'a.txt'
+                ref = 'lf_test_1234567890'
+                action('read_attachment', dict(id=ref, offset=5368709112, limit=8), target=workers[2])
+                raw(workers[3], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Read tail'))])
+                large = dict(sessionId=session, text='Read the last bytes', requestId='follow-2',
+                             file=dict(name='log.txt', mime='text/plain', local=True, size=5368709120, fileId=ref))
+                assert not request('bunny/task/append', large)['reused']
+                for _ in range(30):
+                    time.sleep(.1)
+                    if Path(work, 'grant-ended').exists(): break
+                events = request('bunny/task', dict(sessionId=session))['events']
+                assert any(e['payload'].get('text') == 'Read tail' for e in events), [e['type'] for e in events]
+                assert Path(work, 'grant-ended').read_text() == 'ok'
             if step == 1:
                 response('OK')
                 assert request('bunny/test', dict(providerId='native', modelId='assistant'))['ok']

@@ -238,6 +238,7 @@ function createWorld() {
       turnStatus: options.turnStatus,
       events: options.events,
       onTaskEnded: options.onTaskEnded,
+      releaseInput: options.releaseInput,
       createPermission: ports.createPermission,
       claimPermission: ports.claimPermission,
     });
@@ -917,4 +918,26 @@ test('task follow-up keeps its own quote and attachment through the queue and re
   await waitFor(() => world.calls.submits.length === 2, 'follow-up');
   assert.deepEqual(scheduler.roundFor('task-a').extras, extras);
   world.finish(scheduler, world.submissions[1]);
+});
+
+test('task file grants survive the queue and retire once after execution or cancellation', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  const released = [];
+  const scheduler = world.scheduler({ releaseInput: async extras => released.push(extras.scope) });
+  await scheduler.kick();
+  for (const id of ['first', 'second']) {
+    await scheduler.append({ sessionId: 'task-a', requestId: id, text: id, extras: { scope: 'task-a:' + id } });
+  }
+  assert.deepEqual(released, []);
+  world.finish(scheduler, world.submissions[0]);
+  await waitFor(() => world.calls.submits.length === 2, 'first');
+  assert.deepEqual(released, []);
+  world.finish(scheduler, world.submissions[1]);
+  await waitFor(() => released.length === 1, 'release first');
+  assert.deepEqual(released, ['task-a:first']);
+  await scheduler.append({ sessionId: 'task-a', requestId: 'third', text: 'third', extras: { scope: 'task-a:third' } });
+  await scheduler.cancelTask('task-a');
+  await scheduler.close();
+  assert.deepEqual(released.sort(), ['task-a:first', 'task-a:second', 'task-a:third']);
 });

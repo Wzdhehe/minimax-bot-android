@@ -73,6 +73,9 @@ class DeviceBunnyLocalFilePicker implements BunnyLocalFilePicker {
     }
   }
 
+  Future<void> reserveTask(String id, String scope) =>
+      _call('reserveTask', {'fileId': id, 'scope': scope});
+
   @override
   Future<void> authorize(List<String> fileIds) => _call('authorize', {'fileIds': fileIds});
 

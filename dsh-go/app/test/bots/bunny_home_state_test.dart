@@ -44,6 +44,37 @@ Map<String, dynamic> _permissionMessage(int now, {String status = 'pending', int
 }
 
 void main() {
+  for (final kind in ['answer', 'ask', 'permission']) {
+    testWidgets('new user and $kind rows animate, initial history stays still', (tester) async {
+      final client = FakeBunnyClient();
+      final history = {'id': 'old', 'role': 'assistant', 'text': 'Earlier message'};
+      client.state['messages'] = [history];
+      final settings = await memorySettings();
+      Finder animation(String id) => find.descendant(
+        of: find.byKey(ValueKey('bunny.arrival.$id')),
+        matching: find.byType(TweenAnimationBuilder<double>),
+      );
+      await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+      await tester.pumpAndSettle();
+      expect(animation('old'), findsNothing);
+      await tester.enterText(find.byKey(const Key('bunny.draft')), 'please help');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('bunny.send')));
+      await tester.pump();
+      expect(animation('local-1'), findsWidgets);
+      final reply = _permissionMessage(DateTime.now().millisecondsSinceEpoch);
+      if (kind == 'answer') reply.remove('ask');
+      if (kind == 'ask') (reply['ask'] as Map).remove('permission');
+      client.state['messages'] = [history, {'id': 'u1', 'role': 'user', 'text': 'please help'}, reply];
+      client.state['terminal'] = 'completed';
+      await tester.pump(const Duration(milliseconds: 360));
+      await tester.pump();
+      expect(animation('p1'), findsWidgets);
+      expect(animation('u1'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('history pagination loads older messages above the current page', (tester) async {
     final client = FakeBunnyClient();
     client.state['messages'] = [
