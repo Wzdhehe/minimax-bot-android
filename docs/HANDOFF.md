@@ -1,7 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
-## Bunny 当前开工入口 · 第二阶段
+## Bunny 当前开工入口 · 第二阶段之后
+
+从 [桌面体验对齐总计划](BUNNY-DESKTOP-PARITY.md) 开工。Windows 接 V1，Linux 独立接 P0。基线 `ef8a104`。C2 已有 JS 子集解释器，独立 Android UID 服务尚未实现。C3 暂存输出与立即生效的子调用要分开验收。此次只更新规划，未新增运行证据。
+
+## 第二阶段交付记录
 
 当前分支 `feat/t-plugins`：第一阶段（P1/P2/P3/U1/C1）与第二阶段（D1 → D2 → D3 → A1 → A2 → A3 → U2 → A4 → C2 → C3）均已实现并提交；P0 仍为独立 Linux 轨道。最新实现与验证以本页新增段落、[开发计划书](BUNNY-ROADMAP.md) 和 [差异报告](research/bunny-gap-mobile-vs-official.md) 为准，历史审计段落仅保留记录。
 
