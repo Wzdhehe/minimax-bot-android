@@ -33,6 +33,7 @@ export function probeRoot(api, main, dataDir, store, sessions, created, pointer)
   };
   const creation = new api.SessionRecordService({
     agents, sessions, sessionDefaultWorkspaceDir: id => join(dataDir, 'workspace', id),
+    resolveRequestedModel: model => model,
     metadata: { create: input => sessions.create({ ...input, runtime: 'pi-agent' }) },
     agentSurfaces: { hidesRootSessions: () => true },
     facts: { handle: fact => created.push(fact) },

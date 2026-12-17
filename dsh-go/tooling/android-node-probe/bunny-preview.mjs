@@ -17,6 +17,7 @@ import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-st
 import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
+import { createBunnyAssignments } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
 import {
   computeContextBudget, createUsageAnchorStore, estimateMessageTokens,
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
@@ -354,7 +355,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     { rootAgents: ['bunny'], itemReview: { name: review, goal: review } });
   const worklines = new api.BunnyWorklineService(catalog, () => {});
   const sessions = api.createSessionRepository({ db: main.db });
-  const { coordinator, messages } = probeRoot(api, main, dataDir, store, sessions, [], {});
+  const { coordinator, messages, creation } = probeRoot(api, main, dataDir, store, sessions, [], {});
   const { queue, completions, acceptance, capability } = probeQueue(api, main, sessions);
   let current, closed = false, saving = false, mainSessionId;
   const usageAnchors = createUsageAnchorStore();
@@ -487,6 +488,25 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   }
   const probe = createProviderBroker({ modelBroker: createNativeProbeClient(models) });
   const key = 'preview.coordinator';
+  const assignments = createBunnyAssignments({
+    repo: api.createAssignmentTaskRepository({ db: store.db, sessions: main.db,
+      storeHasData: () => store.hasData(), nowMs: now }),
+    records: creation, sessions, worklines, rawDb: main.rawDb, now,
+    createPurpose: api.createBunnyAssignmentPurpose,
+    parsePurpose: api.parseBunnyAssignmentPurpose,
+    renderTaskFirstMessage: api.renderTaskFirstMessage,
+    storeAvailable: () => store.unavailable === undefined,
+    async checkModel(model) {
+      const selected = available.find(item => item.providerId === model.providerId && item.modelId === model.modelId);
+      if (!selected) throw Error('bunny_model_unavailable');
+      if (model.effort !== undefined && !selected.efforts.includes(model.effort)) throw Error('bunny_model_unavailable');
+      if (model.contextWindow !== undefined &&
+          (!Number.isSafeInteger(model.contextWindow) || model.contextWindow <= 0 || model.contextWindow > MAX_CONTEXT_WINDOW)) {
+        throw Error('bunny_model_unavailable');
+      }
+    },
+  });
+  await assignments.recoverPending();
   async function selection(role) {
     const saved = role === 'task' ? await coordinator.taskModel() : api.readBunnySetting(store.db, key);
     try {

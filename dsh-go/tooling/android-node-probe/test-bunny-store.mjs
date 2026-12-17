@@ -504,6 +504,9 @@ if (library === '--input-digests') {
     .map(([name, hash]) => [inputPath(name), hash]))));
 } else if (library === '--list-inputs') {
   for (const name of Object.keys({ ...inputs, ...libraryInputs })) console.log(inputPath(name));
+} else if (library === '--build-store') {
+  fs.mkdirSync(wrapper, { recursive: true });
+  await build(wrapper);
 } else if (library === '--preview') {
   const dir = fs.mkdtempSync(join(tmpdir(), 'bunny-preview-'));
   try {
