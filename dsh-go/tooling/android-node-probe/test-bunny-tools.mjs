@@ -2,7 +2,7 @@
 // P1 registry checks: one tool definition source drives role/condition lists,
 // settings catalog and all four provider request serializations.
 import assert from 'node:assert/strict';
-import { TOOL_REGISTRY, toolCatalog, toolsForRequest, payload, coordinate } from './bunny-actions.mjs';
+import { TOOL_REGISTRY, systemPromptFor, toolCatalog, toolsForRequest, payload, coordinate } from './bunny-actions.mjs';
 
 const ALL_NAMES = [
   'ask_user', 'background_task', 'run_code', 'deliver_file', 'list_deliverables',
@@ -47,6 +47,19 @@ const taskBase = ['ask_user', 'run_code', ...DELIVERABLE_NAMES];
 assert.deepEqual(names(toolsForRequest({ role: 'task' })), taskBase);
 assert.deepEqual(names(toolsForRequest({ role: 'task', hasAttachments: true })), [...taskBase, ...ATTACHMENT_NAMES]);
 assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includes('background_task'));
+
+// A dispatch must come from a real background_task result, never from prose.
+{
+  const backgroundTask = TOOL_REGISTRY.find(tool => tool.name === 'background_task');
+  assert.match(backgroundTask.description, /must call this tool to dispatch/);
+  assert.match(backgroundTask.description, /never claim a task was dispatched or write a taskId unless this tool returned ok:true and taskId/);
+  const assistantPrompt = systemPromptFor('assistant');
+  assert.match(assistantPrompt, /call the background_task tool/);
+  assert.match(assistantPrompt, /only mention a taskId returned by that tool/);
+  assert.match(assistantPrompt, /never claim a task was dispatched or invent a taskId/);
+  assert.ok(!systemPromptFor('task').includes('background_task'));
+  assert.ok(!systemPromptFor('worker').includes('background_task'));
+}
 
 {
   const empty = toolCatalog({});

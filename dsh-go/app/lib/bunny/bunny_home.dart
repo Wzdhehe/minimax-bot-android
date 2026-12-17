@@ -2198,49 +2198,66 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final narrow = MediaQuery.sizeOf(context).width < bunnyTaskSidebarBreakpoint;
     final maxHeight = compact ? 200.0 : MediaQuery.sizeOf(context).height * .34;
+    const radius = BorderRadius.all(Radius.circular(20));
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.notifications_active_outlined, size: 15, color: colors.tertiary),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  waiting > 1
-                      ? (zh ? '任务需要你处理 · 还有 ${waiting - 1} 个' : 'A task needs you · ${waiting - 1} more waiting')
-                      : (zh ? '任务需要你处理' : 'A task needs you'),
-                  key: const Key('bunny.task.inbox.header'),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
-                ),
-              ),
-              if (waiting > 1 && narrow)
-                TextButton(
-                  key: const Key('bunny.task.inbox.all'),
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-                  onPressed: _openSidebar,
-                  child: Text(zh ? '全部任务' : 'All tasks'),
-                ),
-            ],
+      child: BunnyGlassBackdrop(
+        key: const Key('bunny.task.inbox.glass'),
+        borderRadius: radius,
+        sigma: 16,
+        child: DecoratedBox(
+          key: const Key('bunny.task.inbox.panel'),
+          decoration: BoxDecoration(
+            color: bunnyGlassFill(context, light: .92, dark: .9),
+            borderRadius: radius,
+            border: Border.all(color: bunnyGlassHairline(context)),
           ),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            child: BunnyTaskRequestCard(
-              key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${entry.request.requestId}.${entry.request.status}'),
-              request: entry.request,
-              interactive: true,
-              compact: true,
-              pending: true,
-              taskTitle: entry.task.displayTitle(zh),
-              onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),
-              onPermission: (decision) => _resolveTaskPermissionRequest(entry.request.requestId, decision),
-              onOpenTask: () => unawaited(_openTaskFromLink(entry.task.sessionId, summary: entry.task)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.notifications_active_outlined, size: 15, color: colors.tertiary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        waiting > 1
+                            ? (zh ? '任务需要你处理 · 还有 ${waiting - 1} 个' : 'A task needs you · ${waiting - 1} more waiting')
+                            : (zh ? '任务需要你处理' : 'A task needs you'),
+                        key: const Key('bunny.task.inbox.header'),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
+                      ),
+                    ),
+                    if (waiting > 1 && narrow)
+                      TextButton(
+                        key: const Key('bunny.task.inbox.all'),
+                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                        onPressed: _openSidebar,
+                        child: Text(zh ? '全部任务' : 'All tasks'),
+                      ),
+                  ],
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: BunnyTaskRequestCard(
+                    key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${entry.request.requestId}.${entry.request.status}'),
+                    request: entry.request,
+                    interactive: true,
+                    compact: true,
+                    pending: true,
+                    taskTitle: entry.task.displayTitle(zh),
+                    onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),
+                    onPermission: (decision) => _resolveTaskPermissionRequest(entry.request.requestId, decision),
+                    onOpenTask: () => unawaited(_openTaskFromLink(entry.task.sessionId, summary: entry.task)),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

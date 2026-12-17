@@ -1224,6 +1224,12 @@ void main() {
     await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.inbox.header')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.inbox.glass')), findsOneWidget);
+    final inboxPanel = find.byKey(const Key('bunny.task.inbox.panel'));
+    expect(inboxPanel, findsOneWidget);
+    expect(find.ancestor(of: inboxPanel, matching: find.byKey(const Key('bunny.task.inbox.glass'))), findsOneWidget);
+    final inboxFill = (tester.widget<DecoratedBox>(inboxPanel).decoration as BoxDecoration).color!;
+    expect(inboxFill.a, greaterThanOrEqualTo(.9));
     expect(find.text('任务需要你处理'), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.request.q1')), findsOneWidget);
     expect(find.text('汇总任务'), findsOneWidget);
@@ -1237,6 +1243,7 @@ void main() {
     expect(calls.single.$2, {'requestId': 'q1', 'text': '方案 A'});
     expect(find.byKey(const Key('bunny.task.request.q1')), findsNothing);
     expect(find.byKey(const Key('bunny.task.inbox.header')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.inbox.panel')), findsNothing);
 
     client.state['messages'] = [
       {'id': 'a1', 'role': 'assistant', 'text': '主聊回复', 'read': true},
