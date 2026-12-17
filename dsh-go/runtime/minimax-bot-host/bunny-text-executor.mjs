@@ -82,7 +82,7 @@ export function delta(format, event) {
 }
 
 export function createBunnyTextExecutor({
-  binding, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, wake, usage, context,
+  binding, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, onFailure, wake, usage, context,
 }) {
   const client = createNativeProbeClient(binding, 600_000);
   const pending = new Map();
@@ -109,6 +109,7 @@ export function createBunnyTextExecutor({
     const { sessionId, model, space } = entry;
     const { signal } = controller;
     let status = 'failed';
+    let failure;
     try {
       const check = () => {
         if (!allowed() || signal.aborted) throw Error('bunny_turn_closed');
@@ -242,7 +243,16 @@ export function createBunnyTextExecutor({
       }
       onReply?.(ids, { sessionId, turnId, texts: visible });
       status = 'completed';
-    } catch { status = signal.aborted ? 'aborted' : 'failed'; }
+    } catch (error) {
+      status = signal.aborted ? 'aborted' : 'failed';
+      if (status === 'failed') {
+        const code = typeof error?.message === 'string' ? error.message : '';
+        failure = /^[a-z0-9_]{1,64}$/.test(code) ? code : 'bunny_internal_error';
+      }
+    }
+    if (failure) {
+      try { onFailure?.({ sessionId, turnId, error: failure, userMessageId: delivery.userMessageId }); } catch {}
+    }
     const result = await acceptance.settle({ sessionId, turnId, leaseId, outcome: status });
     if (result.status !== 'settled') throw Error('bunny_settlement_unknown');
     return { status };

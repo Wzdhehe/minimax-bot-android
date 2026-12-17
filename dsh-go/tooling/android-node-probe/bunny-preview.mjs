@@ -442,6 +442,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   });
   const executor = createBunnyTextExecutor({ binding: models, acceptance, messages, enabled,
     usage: usageAnchors, context,
+    onFailure: ({ userMessageId, error }) => {
+      if (typeof userMessageId === 'string' && userMessageId) patch(userMessageId, { failure: error });
+    },
     async coordinate(ctx) {
       const run = current;
       run.userId = ctx.userId;
@@ -636,6 +639,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       taskRecorder.userMessage(sessionId, {
         roundId: round?.runId, kind: round?.kind, turnId, messageId, text,
       });
+    },
+    onFailure: ({ userMessageId, error }) => {
+      if (typeof userMessageId === 'string' && userMessageId) patch(userMessageId, { failure: error });
     },
     onReply(ids, meta) {
       if (!meta || typeof meta.sessionId !== 'string' || !meta.sessionId) return;

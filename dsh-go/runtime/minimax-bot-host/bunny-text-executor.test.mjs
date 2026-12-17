@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { createBunnyTextExecutor } from './bunny-text-executor.mjs';
 
 function setup({ beforeStart, list = async () => ({ messages: [] }), settle = async () => ({ status: 'settled' }),
-  coordinate, usage, model = {}, upsert, context, onReply, onUserMessage } = {}) {
-  const requests = [], writes = [], outcomes = [];
+  coordinate, usage, model = {}, upsert, context, onReply, onUserMessage, onFailure } = {}) {
+  const requests = [], writes = [], outcomes = [], failures = [];
   let enabled = true;
   const textExecutor = createBunnyTextExecutor({
     binding: {
@@ -25,6 +25,7 @@ function setup({ beforeStart, list = async () => ({ messages: [] }), settle = as
     coordinate,
     onReply,
     onUserMessage,
+    onFailure: input => { failures.push(input); onFailure?.(input); },
     usage,
     context,
     wake() {},
@@ -35,7 +36,7 @@ function setup({ beforeStart, list = async () => ({ messages: [] }), settle = as
   const delivery = { sessionId: 'root', requestedTurnId: 'turn', userMessageId: 'id',
     input: { text: 'question' }, ingress: { clientRequestId: 'request', provenance: { source: 'api' } },
     async beforeSubmit() {}, onAccepted() {}, beforeStart: beforeStart ?? (async () => {}) };
-  return { textExecutor, entry, delivery, requests, writes, outcomes, revoke() { enabled = false; } };
+  return { textExecutor, entry, delivery, requests, writes, outcomes, failures, revoke() { enabled = false; } };
 }
 
 test('queued Space and model are frozen; only complete pairs in that Space may leave', async () => {
@@ -475,5 +476,21 @@ test('a slow task executor does not block main chat and task abort is isolated',
   assert.deepEqual(main.outcomes, ['completed']);
   await main.textExecutor.close();
   await task.textExecutor.close();
+});
+
+test('failed turns report a safe error code to onFailure', async () => {
+  const f = setup({ coordinate: async () => { throw Error('multiple_actions'); } });
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'failed' });
+  assert.deepEqual(f.failures, [{ sessionId: 'root', turnId: 'turn', error: 'multiple_actions', userMessageId: 'id' }]);
+});
+
+test('non-code failure details stay private and map to a stable code', async () => {
+  const f = setup({ coordinate: async () => { throw Error('provider secret detail'); } });
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'failed' });
+  assert.deepEqual(f.failures, [{ sessionId: 'root', turnId: 'turn', error: 'bunny_internal_error', userMessageId: 'id' }]);
 });
 
