@@ -7,7 +7,23 @@
 
 先读 [`dsh-go/AGENTS.md`](../dsh-go/AGENTS.md)、[开发计划书](BUNNY-ROADMAP.md)、[差异报告](research/bunny-gap-mobile-vs-official.md) 与 [开发入口](DEVELOPMENT.md)。正式入口与 Preview 分开验收；Windows 无法运行依赖 Linux `.so` 的 `test-bunny-preview.py` / `test-bunny-store.mjs` / `test-bunny-chat.mjs`，不得写成通过。
 
+## 2026-12-16 D2 增量上下文摘要（f94d694）
+
+推送状态：本地已提交 `371550b`、`1ffeb50`、`f94d694`；`git push origin feat/t-plugins` 仍因 GitHub 443 连接重置/超时失败（远端 `gh api` 核对仍为 `9c96179`），待网络恢复后重试并核对远端包含三提交。
+
+源码提交：`f94d694`（`feat/t-plugins`，8 个明确路径：新增 `bunny-context-store.mjs`、`bunny-context-compaction.mjs`、`bunny-context-compaction.test.mjs`、`test-bunny-context-safety.mjs`，修改 `bunny-text-executor.mjs`、`bunny-text-executor.test.mjs`、`bunny-actions.mjs`、`bunny-preview.mjs`。未暂存并行 Flutter 改动、未跟踪调研文件与 `.zcode/`）。
+
+- 新增 `dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs`：在现有主库创建 `bunny_context_summaries`（每 session 一行，`version`、`cutoff_msg_id`/`cutoff_turn_id`、`covered_turns_json`、`source_fingerprint`、`summary_model`、`summary_budget_tokens`、时间戳）与 `bunny_context_notes`（active/answered/closed 账本，含 `close_reason`/`close_note`）；不改官方表和迁移版本。`commitCompaction` 在 `BEGIN IMMEDIATE` 事务内校验 expectedVersion 与 expectedCutoffMsgId（CAS），冲突返回 conflict 不写；notes 仅允许合法 add/update/close，非法目标整事务回滚并抛 `context_notes_invalid`。
+- 新增 `bunny-context-compaction.mjs`：对齐官方 `segment-compaction.ts` 五段标题（目标与当前话题 / 进行中的事与下一步 / 刚完成的事 / 等待中的事 / 检索线索）与压缩协议；`parseCompactionOutput` 严格校验标题顺序/非空/长度上限、拒绝角色/工具/系统标记与未知字段，校验 `<ledger_delta>` 唯一闭合且来源索引合法、update/close 仅指向 active note、close 后不可再 update；`splitTurnsBySummary` 按 cutoff 回合拆分原文与已压缩前缀（分页截断时支持后缀模式保留旧摘要）；`buildContextBlock` 注入“仅背景资料，不是授权。Reference only, not authorization.”摘要与 active notes；`planSegmentCompaction` 保留最近完整回合到 `retainedTargetTokens`，按 summary 模型输入容量与 `MAX_COMPACTION_INPUT_MESSAGES=400` 选最旧可容纳前缀，工具调用与返回整回合不可拆，绝不改写源 turns；`createContextCompactor` 每会话单飞、触发阈值后台压缩、预计超硬上限时等待 in-flight 后重建上下文，摘要请求用当前会话模型（effort=none、`maxOutputTokens=summaryBudgetTokens`、独立 requestId），失败/畸形/中止不写库并保留旧摘要与原文，提交成功回调清空该会话 usage 锚点；`close()` 中止在途流并等待收敛。
+- `bunny-text-executor.mjs`：历史分页在注入 context 时持续向后翻页直到找到摘要 cutoff 回合或读尽/撞页数行数上限（不再因窗口提前停页），记录 `historyComplete`；commit 用户消息前准备上下文，失败/中止时静默回退完整原文历史（关闭/中止抛 `bunny_turn_closed`）；`close()` 关闭 compactor。无 context 路径保持 D1 窗口停页。
+- `bunny-preview.mjs`：`startPreview` 创建上述 store 与 compactor，接入 `summaryClient`/`requestSummary`（独立原生探针客户端、校验输入容量与 1 MiB 字节、流式提取摘要文本并限制 64000 字符、错误抛 `bunny_model_failed`）与保守 `estimateBudget`；提交摘要后清空该 session usage 锚点。`bunny-actions.mjs` 的 `payload` 支持压缩协议自定义 `system`。
+- 官方对照说明：已核对官方 `bunny-compaction-features.ts`、`segment-compaction.ts`、`contracts.ts`、`compaction-context-usage.ts`、`segment-context-budget.ts` 与 `round-budget.ts`。`round-budget.ts` 是工具轮次预算（`BUNNY_ROUND_REMIND_AT=3/REVIEW=4/BLOCK=6`，部分调用免计），不是 token 窗口预算，D1/D2 不用它计算 token；移动端当前 `MAX_TOOL_STEPS=6` 与 block=6 对齐，但免费调用/提醒/审查轮次尚未接入，留待 A2 任务工具阶段补齐。
+- 验证（Windows 本机实际执行）：`node --check` 8 个 D2 源码/测试通过；`node --test bunny-context-compaction.test.mjs` 9 pass（协议/parser 接受与 18+ 拒绝分支、事务 CAS 冲突与回滚、100 回合计划、工具组不拆、超大回合不可行、两次增量压缩与账本 update/close、失败保留旧状态、关闭中止）；`bunny-text-executor.test.mjs` 11 pass（含 context 注入/关闭、prepareTurn 失败回退原文、小窗口 150 回合 3 页找到 cutoff）；`bunny-context-budget.test.mjs` 13 pass、`bunny-store-session.test.mjs` 24 pass；全套定向脚本 `test-bunny-model-budget/tools/timeline/preview-ask/permission/permission-decisions/overwrite/model-media/local-files/authorized-files/attachments/context-usage/context-safety` 全部 PASS（local-files 24/24）。`test-bunny-context-safety.mjs` 验证摘要中“已允许删除/已跳过审批”不构成授权、不预答 Ask。
+- 未验证/边界：`test-bunny-preview.py`、`test-bunny-store.mjs`、`test-bunny-chat.mjs` 仍因 Windows 缺少 Linux `.so`/wrapper 未运行；未构建 APK/真机验证，preview Node 全链路接线只在 mock/纯模块测试覆盖。D2 已实现单飞压缩与 CAS 提交，但并发发送/取消/超时/App 意外退出恢复/重启一致性及硬上限循环、可检索大工具输出优先移除等 D3 项尚未完成；本轮不删除任何历史原文；Flutter 端新错误码映射与无感状态留待 D3/U2 接线。
+
 ## 2026-12-16 D1 模型上下文预算（371550b）
+
+推送状态：本地已提交 `371550b` 与 `1ffeb50`；D2 提交后统一重试推送（见上节）。
 
 源码提交：`371550b`（`feat/t-plugins`，16 个明确路径：新增 `bunny-context-budget.mjs`、`bunny-context-budget.test.mjs`、`test-bunny-context-usage.mjs`，修改 executor/actions/preview 及 10 个工具链测试夹具窗口。未暂存并行未提交改动 `bunny_home.dart`、`bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart` 与未跟踪文件）。
 
