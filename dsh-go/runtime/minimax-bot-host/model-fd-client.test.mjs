@@ -5,7 +5,8 @@ import { createServer, connect } from 'node:net';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { streamNativeModelFd } from './model-fd-client.mjs';
+import { streamFailureCode, streamNativeModelFd } from './model-fd-client.mjs';
+import { BrokerError } from './model-broker.mjs';
 import { buildRuntimeEnv } from './runtime-descriptor.mjs';
 import { mkdtempSync, openSync, fstatSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -124,6 +125,20 @@ test('FD errors never surface HTTP bodies, arbitrary error codes or callback dia
   const callback = await run(ok + frames, 'callback-failure');
   assert.equal(callback.code, 'broker_stream_failed');
   assert.equal(JSON.stringify(callback).includes('must-not-appear'), false);
+});
+
+test('only stable snake_case callback codes are kept as broker errors', () => {
+  assert.equal(streamFailureCode(new BrokerError('broker_rejected')), 'broker_rejected');
+  assert.equal(streamFailureCode(Error('multiple_actions')), 'multiple_actions');
+  assert.equal(streamFailureCode(Error('must-not-appear-in-result')), 'broker_stream_failed');
+  assert.equal(streamFailureCode(Error('contains space')), 'broker_stream_failed');
+  assert.equal(streamFailureCode(null), 'broker_stream_failed');
+});
+
+test('safe callback error codes survive the FD boundary while diagnostics stay hidden', { timeout: 8000 }, async () => {
+  const result = await run(ok + frames, 'callback-code');
+  assert.equal(result.code, 'multiple_actions');
+  assert.deepEqual(result.events, [{ delta: 'first' }, { delta: 'second' }]);
 });
 
 test('FD adapter rejects stdin/stdout/stderr and invalid deadlines before taking ownership', async () => {

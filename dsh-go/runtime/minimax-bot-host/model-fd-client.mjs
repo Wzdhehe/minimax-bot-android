@@ -7,6 +7,15 @@ import { BrokerError, consumeModelBrokerResponse } from './model-broker.mjs';
 const MAX_HEADER_BYTES = 16 * 1024;
 const QUEUE_BYTES = 64 * 1024;
 
+/** A trusted event callback may fail with one of the runtime's own stable
+ * snake_case codes (for example multiple_actions). Keep that code, but never
+ * surface arbitrary diagnostics or platform text as a broker error code. */
+export function streamFailureCode(error) {
+  if (error instanceof BrokerError) return error.code;
+  const code = typeof error?.message === 'string' ? error.message : '';
+  return /^[a-z][a-z0-9_]{0,63}$/.test(code) ? code : 'broker_stream_failed';
+}
+
 /** Consume one already-connected, already-authenticated native model request.
  * Takes ownership of fd and closes it on completion, failure, deadline or abort.
  * Does not create a connection, write HTTP requests, or accept an endpoint,
@@ -43,7 +52,7 @@ export async function streamNativeModelFd({ fd, signal, onEvent, timeoutMs = 10 
   } catch (error) {
     if (signal?.aborted) throw new BrokerError('broker_cancelled');
     if (expired) throw new BrokerError('broker_stream_failed');
-    throw error instanceof BrokerError ? error : new BrokerError('broker_stream_failed');
+    throw new BrokerError(streamFailureCode(error));
   } finally {
     clearTimeout(deadline);
     signal?.removeEventListener('abort', abort);
