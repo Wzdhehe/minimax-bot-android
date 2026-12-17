@@ -339,6 +339,50 @@ test('task query lists sanitized summaries and pages events strictly within the 
   assert.throws(() => createBunnyTaskQuery({}), { message: 'bunny_task_unavailable' });
 });
 
+test('event recorder stores bounded redacted thinking summaries once per round step', () => {
+  const db = new DatabaseSync(':memory:');
+  let clock = 4000;
+  const events = createBunnyTaskEventStore({ rawDb: db, now: () => clock });
+  const recorder = createBunnyTaskEventRecorder({ events, now: () => clock });
+  const first = recorder.thinkingSummary('task-think', {
+    roundId: 'round-1', index: 1, text: '先检查 Bearer top-secret-token 与 sk-1234567890abcdef 再回复',
+  });
+  assert.equal(first.type, 'thinking.summary');
+  assert.equal(first.seq, 1);
+  assert.equal(first.roundId, 'round-1');
+  assert.equal(first.payload.step, 1);
+  assert.equal(first.payload.truncated, false);
+  assert.equal(Boolean(first.truncated), false);
+  assert.ok(!first.payload.text.includes('top-secret-token'));
+  assert.ok(!first.payload.text.includes('sk-1234567890abcdef'));
+  assert.ok(first.payload.text.includes('[redacted]'));
+  const duplicate = recorder.thinkingSummary('task-think', {
+    roundId: 'round-1', index: 1, text: '重复思考',
+  });
+  assert.equal(duplicate.seq, 1);
+  assert.equal(duplicate.payload.text, first.payload.text);
+  clock = 4100;
+  const second = recorder.thinkingSummary('task-think', {
+    roundId: 'round-1', index: 2, text: '第二步', truncated: true,
+  });
+  assert.equal(second.seq, 2);
+  assert.equal(second.payload.step, 2);
+  assert.equal(second.payload.truncated, true);
+  const oversized = recorder.thinkingSummary('task-think', {
+    roundId: 'round-1', index: 3, text: '长'.repeat(4010),
+  });
+  assert.equal(oversized.seq, 3);
+  assert.equal(oversized.truncated, true);
+  assert.ok(oversized.payload.text.length <= 4000);
+  assert.equal(recorder.thinkingSummary('task-think', { roundId: 'round-1', index: 4, text: '   ' }), undefined);
+  assert.equal(recorder.thinkingSummary('task-think', { roundId: '../bad', text: 'x' }), undefined);
+  const page = events.list('task-think', { limit: 50 });
+  assert.deepEqual(page.events.map(event => event.type), [
+    'thinking.summary', 'thinking.summary', 'thinking.summary',
+  ]);
+  assert.equal(JSON.stringify(page).includes('SECRET'), false);
+});
+
 test('event recorder turns task messages, same-name tool calls and deliverables into distinct events', async () => {
   const db = new DatabaseSync(':memory:');
   let clock = 3000;

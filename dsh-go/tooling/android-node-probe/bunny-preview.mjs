@@ -579,6 +579,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           if (!permissions.finish(requestId, outcome, outcomeResult, now())) throw Error('permission_outcome_not_recorded');
         },
         onToolCall: event => taskRecorder.toolCall(ctx.sessionId, round.runId, event),
+        onThinking: event => taskRecorder.thinkingSummary(ctx.sessionId, {
+          roundId: round.runId, index: event.index, text: event.text, truncated: event.truncated,
+        }),
       }, () => { run.read = true; });
       tasks.noteRun(ctx.sessionId, run);
       return result;

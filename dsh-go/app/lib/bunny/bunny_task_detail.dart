@@ -351,6 +351,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   Widget _timelineItem(BuildContext context, BunnyTaskTimelineItem item, bool zh, int nowMs) {
     return switch (item.kind) {
       BunnyTaskItemKind.message => _MessageBubble(item: item, zh: zh, showTime: _showFullTime),
+      BunnyTaskItemKind.thinking => _ThinkingCard(
+        key: ValueKey('thinking-${item.seq}'),
+        thinking: item.thinking!,
+        seq: item.seq,
+        zh: zh,
+      ),
       BunnyTaskItemKind.tool => _ToolCard(
         key: ValueKey('tool-${item.tool?.toolCallId ?? item.id}'),
         tool: item.tool!,
@@ -1063,6 +1069,94 @@ class _StageRow extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ThinkingCard extends StatefulWidget {
+  const _ThinkingCard({super.key, required this.thinking, required this.seq, required this.zh});
+  final BunnyTaskThinking thinking;
+  final int seq;
+  final bool zh;
+
+  @override
+  State<_ThinkingCard> createState() => _ThinkingCardState();
+}
+
+class _ThinkingCardState extends State<_ThinkingCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final zh = widget.zh;
+    final text = widget.thinking.text;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Container(
+        key: Key('bunny.task.thinking.${widget.seq}'),
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: colors.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              key: Key('bunny.task.thinking.toggle.${widget.seq}'),
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Row(
+                children: [
+                  Icon(Icons.psychology_outlined, size: 16, color: colors.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      zh ? '思考摘要' : 'Thinking summary',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                  if (widget.thinking.truncated)
+                    Container(
+                      key: Key('bunny.task.thinking.truncated.${widget.seq}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: colors.tertiary.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        zh ? '已截断' : 'Truncated',
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: colors.tertiary),
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    size: 18,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            if (_expanded)
+              SelectableText(
+                text,
+                key: Key('bunny.task.thinking.full.${widget.seq}'),
+                style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurface),
+              )
+            else
+              Text(
+                text,
+                key: Key('bunny.task.thinking.preview.${widget.seq}'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurfaceVariant),
+              ),
+          ],
+        ),
       ),
     );
   }

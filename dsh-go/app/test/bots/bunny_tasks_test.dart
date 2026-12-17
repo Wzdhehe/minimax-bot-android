@@ -283,6 +283,32 @@ void main() {
     expect(items.map((item) => item.seq).toList(), [1, 2, 3, 6, 8, 9, 10, 13, 14]);
   });
 
+  test('timeline keeps public thinking summaries separate and honors truncation', () {
+    final items = bunnyBuildTaskTimeline([
+      taskEvent(seq: 1, type: 'thinking.summary', roundId: 'r1', at: 1000, payload: {
+        'step': 1,
+        'text': '先拆解目标，再核对数据。',
+        'truncated': false,
+      }),
+      taskEvent(seq: 2, type: 'thinking.summary', roundId: 'r1', at: 1001, payload: {
+        'step': 2,
+        'text': '第二步思考',
+        'truncated': true,
+      }),
+      taskEvent(seq: 3, type: 'thinking.summary', roundId: 'r1', at: 1002, truncated: true, payload: {
+        'step': 3,
+        'text': '服务端截断的思考',
+      }),
+      taskEvent(seq: 4, type: 'thinking.summary', roundId: 'r1', at: 1003, payload: {'step': 4, 'text': '   '}),
+    ]);
+    expect(items.length, 3);
+    expect(items.every((item) => item.kind == BunnyTaskItemKind.thinking), isTrue);
+    expect(items[0].thinking!.text, '先拆解目标，再核对数据。');
+    expect(items[0].thinking!.truncated, isFalse);
+    expect(items[1].thinking!.truncated, isTrue);
+    expect(items[2].thinking!.truncated, isTrue);
+  });
+
   test('tool sections expose code, stdout, stderr, exit code, results and errors', () {
     const tool = BunnyTaskToolCall(
       toolCallId: 'r1:1',
@@ -557,6 +583,49 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('task detail shows public thinking summary preview and expands truncated text', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 1400);
+    addTearDown(tester.view.reset);
+    final settings = await memorySettings();
+    final longText = '先核对表格列名，再按月汇总。\n${List.filled(40, '详细步骤').join()}';
+    final events = [
+      taskEvent(seq: 1, type: 'thinking.summary', roundId: 'r1', at: 1000, payload: {
+        'step': 1,
+        'text': '先核对表格列名，再按月汇总。',
+        'truncated': false,
+      }),
+      taskEvent(seq: 2, type: 'thinking.summary', roundId: 'r1', at: 1100, truncated: true, payload: {
+        'step': 2,
+        'text': longText,
+        'truncated': true,
+      }),
+      taskEvent(seq: 3, type: 'message.assistant', at: 1200, payload: {'text': '完成', 'messageId': 'm1', 'turnId': 't1'}),
+    ];
+    final task = taskDetail(latestSeq: 3);
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      call: (action, [body]) async => action == 'task' ? detailResponse(task, events) : {},
+      sessionId: 'task-1',
+      settings: settings,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.thinking.1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.thinking.2')), findsOneWidget);
+    expect(find.text('思考摘要'), findsNWidgets(2));
+    expect(find.text('先核对表格列名，再按月汇总。'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.thinking.truncated.1')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.thinking.truncated.2')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.thinking.preview.2')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.thinking.full.2')), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.task.thinking.toggle.2')));
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.task.thinking.full.2')), findsOneWidget);
+    expect(find.textContaining('详细步骤'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.thinking.toggle.2')));
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.task.thinking.preview.2')), findsOneWidget);
   });
 
   testWidgets('task detail shows pending ask options read-only without action buttons', (tester) async {

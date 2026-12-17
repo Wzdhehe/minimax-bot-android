@@ -171,6 +171,31 @@ function textEvents(apiFormat, text) {
   return [{ candidates: [{ content: { parts: [{ text }] } }] }];
 }
 
+function thinkingAndTextEvents(apiFormat, thinking, text) {
+  if (apiFormat === 'anthropic-messages') {
+    return [
+      { type: 'content_block_start', content_block: { type: 'thinking', thinking: '' } },
+      { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking } },
+      { type: 'content_block_delta', delta: { type: 'signature_delta', signature: 'SECRET_SIGNATURE' } },
+      ...textEvents(apiFormat, text),
+    ];
+  }
+  if (apiFormat === 'openai-completions') {
+    return [
+      { choices: [{ delta: { reasoning_content: thinking } }] },
+      ...textEvents(apiFormat, text),
+    ];
+  }
+  if (apiFormat === 'openai-responses') {
+    return [
+      { type: 'response.reasoning_summary_text.delta', delta: thinking },
+      { type: 'response.reasoning_text.delta', delta: 'RAW_HIDDEN_REASONING' },
+      ...textEvents(apiFormat, text),
+    ];
+  }
+  return [{ candidates: [{ content: { parts: [{ thought: true, text: thinking }, { text }] } }] }];
+}
+
 function toolEvents(apiFormat, name, args, id = 'tool_1') {
   if (apiFormat === 'anthropic-messages') {
     return [
@@ -215,6 +240,67 @@ for (const apiFormat of formats) {
   const greetingRun = { id: 'rg-' + apiFormat, model, read: false, worker: null };
   await coordinate(greetingRun, { client: greetingClient, input: [{ role: 'user', content: 'hello' }], check() {} }, () => {});
   assert.deepEqual(requestToolNames(greetingClient.requests[0], apiFormat), ['ask_user'], apiFormat);
+}
+
+for (const apiFormat of formats) {
+  const model = modelFor(apiFormat);
+  const client = scriptedClient([thinkingAndTextEvents(apiFormat, '先分析附件，再给出结果。', '结果如下')]);
+  const seen = [];
+  const run = { id: 'r-think-' + apiFormat, model, read: false, worker: null };
+  const segments = await coordinate(run, {
+    client, input: [{ role: 'user', content: '分析一下' }], check() {},
+    onThinking(event) { seen.push(event); },
+  }, () => {});
+  assert.deepEqual(segments, ['结果如下'], apiFormat);
+  assert.equal(seen.length, 1, apiFormat);
+  assert.equal(seen[0].index, 1, apiFormat);
+  assert.equal(seen[0].text, '先分析附件，再给出结果。', apiFormat);
+  assert.equal(seen[0].truncated, false, apiFormat);
+  const serialized = JSON.stringify(segments);
+  assert.ok(!serialized.includes('RAW_HIDDEN_REASONING'));
+  assert.ok(!serialized.includes('SECRET_SIGNATURE'));
+  assert.ok(!serialized.includes('先分析附件'));
+}
+
+{
+  const model = modelFor('openai-completions');
+  const long = '思'.repeat(4100);
+  const client = scriptedClient([thinkingAndTextEvents('openai-completions', long, '好')]);
+  const seen = [];
+  const run = { id: 'r-think-long', model, read: false, worker: null };
+  await coordinate(run, {
+    client, input: [{ role: 'user', content: '长思考' }], check() {},
+    onThinking(event) { seen.push(event); },
+  }, () => {});
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].text.length, 4000);
+  assert.equal(seen[0].truncated, true);
+}
+
+{
+  const model = modelFor('anthropic-messages');
+  const client = scriptedClient([
+    [
+      { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: '第一步思考' } },
+      ...toolEvents('anthropic-messages', 'read_attachment', { id: 'missing' }),
+    ],
+    [
+      { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: '第二步思考' } },
+      ...textEvents('anthropic-messages', '完成'),
+    ],
+  ]);
+  const seen = [];
+  const run = { id: 'r-think-steps', model, read: false, worker: null };
+  const files = { attachments: { items: [{ id: 'missing', name: 'a.txt', mime: 'text/plain', size: 1, path: '/attachments/missing/a.txt' }], store: { read() { throw Error('no'); } } } };
+  const segments = await coordinate(run, {
+    client, input: [{ role: 'user', content: '分两步' }], check() {}, files,
+    onThinking(event) { seen.push(event); },
+  }, () => {});
+  assert.deepEqual(segments, ['完成']);
+  assert.deepEqual(seen, [
+    { index: 1, text: '第一步思考', truncated: false },
+    { index: 2, text: '第二步思考', truncated: false },
+  ]);
 }
 
 {

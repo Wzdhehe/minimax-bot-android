@@ -344,7 +344,13 @@ class BunnyTaskTerminal {
   final bool recovered;
 }
 
-enum BunnyTaskItemKind { message, tool, request, artifact, stage, terminal }
+class BunnyTaskThinking {
+  const BunnyTaskThinking({required this.text, this.truncated = false});
+  final String text;
+  final bool truncated;
+}
+
+enum BunnyTaskItemKind { message, thinking, tool, request, artifact, stage, terminal }
 
 class BunnyTaskTimelineItem {
   const BunnyTaskTimelineItem({
@@ -354,6 +360,7 @@ class BunnyTaskTimelineItem {
     required this.createdAtMs,
     this.role,
     this.text,
+    this.thinking,
     this.tool,
     this.request,
     this.artifact,
@@ -367,6 +374,7 @@ class BunnyTaskTimelineItem {
   final int createdAtMs;
   final String? role;
   final String? text;
+  final BunnyTaskThinking? thinking;
   final BunnyTaskToolCall? tool;
   final BunnyTaskRequest? request;
   final BunnyTaskArtifact? artifact;
@@ -640,6 +648,7 @@ class _Draft {
     this.artifact,
     this.stageDraft,
     this.terminal,
+    this.thinkingTruncated = false,
   });
 
   final BunnyTaskItemKind kind;
@@ -654,6 +663,7 @@ class _Draft {
   final BunnyTaskArtifact? artifact;
   final _StageDraft? stageDraft;
   final BunnyTaskTerminal? terminal;
+  bool thinkingTruncated;
 }
 
 class _ToolDraft {
@@ -757,6 +767,20 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
         createdAtMs: at,
         role: type == 'message.user' ? 'user' : 'assistant',
         text: _string(payload['text']),
+      ));
+      continue;
+    }
+
+    if (type == 'thinking.summary') {
+      final text = _string(payload['text'])?.trim() ?? '';
+      if (text.isEmpty) continue;
+      draftList.add(_Draft(
+        kind: BunnyTaskItemKind.thinking,
+        id: eventId,
+        seq: seq,
+        createdAtMs: at,
+        text: text,
+        thinkingTruncated: truncated || payload['truncated'] == true,
       ));
       continue;
     }
@@ -944,6 +968,13 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
           createdAtMs: draft.createdAtMs,
           role: draft.role,
           text: draft.text ?? '',
+        ),
+        BunnyTaskItemKind.thinking => BunnyTaskTimelineItem(
+          kind: draft.kind,
+          id: draft.id,
+          seq: draft.seq,
+          createdAtMs: draft.createdAtMs,
+          thinking: BunnyTaskThinking(text: draft.text ?? '', truncated: draft.thinkingTruncated),
         ),
         BunnyTaskItemKind.tool => BunnyTaskTimelineItem(
           kind: draft.kind,

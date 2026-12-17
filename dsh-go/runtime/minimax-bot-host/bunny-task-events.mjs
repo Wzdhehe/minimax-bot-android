@@ -26,6 +26,7 @@ export const TASK_EVENT_TYPES = Object.freeze({
   taskEnded: 'task.ended',
   messageUser: 'message.user',
   messageAssistant: 'message.assistant',
+  thinkingSummary: 'thinking.summary',
   toolStarted: 'tool.started',
   toolFinished: 'tool.finished',
   artifactDelivered: 'artifact.delivered',
@@ -42,6 +43,7 @@ export const TASK_EVENT_LIMITS = Object.freeze({
   maxTaskLimit: 200,
   maxString: 8000,
   maxMessageString: 16000,
+  maxThinkingString: 4000,
   maxPayloadBytes: 60000,
   maxArray: 50,
   maxKeys: 64,
@@ -470,6 +472,22 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
         ...(identifier(roundId) ? { roundId } : {}),
         dedupeKey: 'message:' + messageId,
         maxString: TASK_EVENT_LIMITS.maxMessageString,
+      });
+    },
+    thinkingSummary(sessionId, { roundId, turnId, index, text, truncated } = {}) {
+      if (!identifier(sessionId) || !identifier(roundId)) return undefined;
+      if (typeof text !== 'string' || !text.trim()) return undefined;
+      const step = Number.isSafeInteger(index) && index > 0 ? index : 1;
+      return append(sessionId, {
+        type: TASK_EVENT_TYPES.thinkingSummary,
+        payload: {
+          step, text,
+          ...(typeof turnId === 'string' && turnId ? { turnId } : {}),
+          truncated: truncated === true,
+        },
+        roundId,
+        dedupeKey: 'thinking:' + roundId + ':' + step,
+        maxString: TASK_EVENT_LIMITS.maxThinkingString,
       });
     },
     toolCall(sessionId, roundId, event = {}) {

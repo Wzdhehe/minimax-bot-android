@@ -219,6 +219,7 @@ export function toolCatalog({ assistantSelected = false, workerSelected = false,
 // final JSON wrapper including providerId, modelId and request).
 export const MODEL_REQUEST_MAX_BYTES = 1024 * 1024;
 const MAX_SEGMENT_TEXT = 262144;
+const MAX_THINKING_CHARS = 4000;
 const MAX_ACTION_ARGS = 64000;
 const MAX_TOOL_STEPS = 6;
 export const MODEL_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
@@ -1008,7 +1009,9 @@ async function executeDeliverable(name, params, files, createdIds, options = {})
 
 // Consume only structured calls. Never interpret prose as an action or grant a
 // shell. Visible text blocks are returned in order as separate bubbles;
-// thinking/reasoning and tool-call frames are never included.
+// thinking/reasoning and tool-call frames are never included in visible text.
+// Provider-exposed thinking summaries are bounded and reported only through
+// the optional onThinking callback (used by task event projection).
 const GREETING_ONLY = /^(?:hi|hello|hey|yo|hiya|hello there|good (?:morning|afternoon|evening)|thanks|thank you|thx|ok|okay|你好|您好|嗨|哈喽|早上好|下午好|晚上好|谢谢|好的|嗯|在吗)[\s!！。,，?？~～]*$/i;
 
 export function isGreetingOnly(text) {
@@ -1038,7 +1041,7 @@ function deliverTargetState(store, params) {
   }
 }
 
-export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, onToolCall }, markRead) {
+export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, onToolCall, onThinking }, markRead) {
   const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const segments = [];
@@ -1050,6 +1053,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     : files;
   run.fileIds = createdFiles;
   let toolSequence = 0;
+  let thinkingStep = 0;
   function emitToolCall(event) {
     if (typeof onToolCall !== 'function') return;
     try {
@@ -1127,6 +1131,23 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       if (current === null) current = '';
       current += value;
     };
+    // Public thinking summaries returned by the provider are kept separately from
+    // visible text. They are bounded, and the task event store redacts secrets and
+    // local paths before persisting them; hidden reasoning fields are never read.
+    let thinking = '', thinkingTruncated = false;
+    const appendThinking = value => {
+      if (typeof value !== 'string' || !value) return;
+      if (thinking.length >= MAX_THINKING_CHARS) { thinkingTruncated = true; return; }
+      const remaining = MAX_THINKING_CHARS - thinking.length;
+      if (value.length > remaining) {
+        let part = value.slice(0, remaining);
+        if (/[\uD800-\uDBFF]$/.test(part)) part = part.slice(0, -1);
+        thinking += part;
+        thinkingTruncated = true;
+        return;
+      }
+      thinking += value;
+    };
     let action = null, json = '', directArgs;
     const system = typeof run.system === 'string' ? run.system : systemPromptFor(agent);
     const plan = planRequest(model, messages, tools, file, agent, { usage, sessionId, system });
@@ -1144,18 +1165,25 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         if (e.type === 'content_block_start') {
           const block = e.content_block;
           if (block?.type === 'text') { flush(); current = typeof block.text === 'string' ? block.text : ''; }
-          else if (block?.type === 'tool_use') {
+          else if (block?.type === 'thinking') {
+            if (typeof block.thinking === 'string') appendThinking(block.thinking);
+          } else if (block?.type === 'tool_use') {
             flush();
             if (action) throw Error('multiple_actions');
             action = { id: typeof block.id === 'string' && block.id ? block.id : nextCallId(), name: block.name, input: block.input };
           }
         } else if (e.type === 'content_block_delta') {
           if (e.delta?.type === 'text_delta') append(e.delta.text);
-          else if (e.delta?.type === 'input_json_delta') json += typeof e.delta.partial_json === 'string' ? e.delta.partial_json : '';
+          else if (e.delta?.type === 'thinking_delta') {
+            appendThinking(typeof e.delta.thinking === 'string' ? e.delta.thinking
+              : (typeof e.delta.text === 'string' ? e.delta.text : ''));
+          } else if (e.delta?.type === 'input_json_delta') json += typeof e.delta.partial_json === 'string' ? e.delta.partial_json : '';
         } else if (e.type === 'content_block_stop') flush();
       } else if (model.apiFormat === 'openai-completions') {
         const deltaValue = e.choices?.[0]?.delta;
         if (typeof deltaValue?.content === 'string') append(deltaValue.content);
+        if (typeof deltaValue?.reasoning_content === 'string') appendThinking(deltaValue.reasoning_content);
+        else if (typeof deltaValue?.reasoning === 'string') appendThinking(deltaValue.reasoning);
         const calls = deltaValue?.tool_calls;
         if (Array.isArray(calls) && calls.length) {
           if (calls.length > 1 || calls[0]?.index > 0) throw Error('multiple_actions');
@@ -1169,7 +1197,14 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         }
       } else if (model.apiFormat === 'openai-responses') {
         if (e.type === 'response.output_text.delta') append(e.delta);
-        else if (e.type === 'response.output_item.done' && e.item?.type === 'function_call') {
+        else if (e.type === 'response.reasoning_summary_text.delta') appendThinking(e.delta);
+        else if (e.type === 'response.output_item.done' && e.item?.type === 'reasoning') {
+          if (!thinking && Array.isArray(e.item.summary)) {
+            for (const part of e.item.summary) {
+              if (typeof part?.text === 'string') appendThinking(part.text);
+            }
+          }
+        } else if (e.type === 'response.output_item.done' && e.item?.type === 'function_call') {
           flush();
           if (action) throw Error('multiple_actions');
           action = { id: e.item.call_id || e.item.id || nextCallId(), name: e.item.name };
@@ -1178,7 +1213,10 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       } else if (model.apiFormat === 'google-generative-ai') {
         const parts = e.candidates?.[0]?.content?.parts;
         if (Array.isArray(parts)) for (const part of parts) {
-          if (part?.thought) continue;
+          if (part?.thought) {
+            if (typeof part.text === 'string') appendThinking(part.text);
+            continue;
+          }
           if (typeof part?.text === 'string') append(part.text);
           if (part?.functionCall) {
             if (action) throw Error('multiple_actions');
@@ -1190,6 +1228,14 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       }
       if (json.length > MAX_ACTION_ARGS) throw Error('reply_limit');
     } });
+    const thinkingText = thinking.trim();
+    if (thinkingText && typeof onThinking === 'function') {
+      thinkingStep += 1;
+      try {
+        const value = onThinking({ index: thinkingStep, text: thinkingText, truncated: thinkingTruncated });
+        if (value && typeof value.catch === 'function') value.catch(() => {});
+      } catch {}
+    }
     if (usage && sessionId && streamedUsage?.inputTokens > 0) {
       try {
         usage.record({
