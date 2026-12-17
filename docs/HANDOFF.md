@@ -9,7 +9,7 @@
 
 ## 2026-12-17 C2 受限 JavaScript 执行器（1a6e193 + 加固 5ad9715）
 
-推送状态：源码提交 `1a6e193` 与加固提交 `5ad9715`（`feat/t-plugins`）已在本地创建；多次 `git push origin feat/t-plugins` 因 GitHub 网络 `Connection was reset` 失败，截至 2026-12-17 尚未到达远端（远端仍为 `cc998a4`），待网络恢复后与 A4 的 `4f7a770`、`6aa3b8c` 一并补推。仅 Windows 本机主机单测，Android 设备与独立 UID 隔离服务未验证。
+推送状态：源码 `1a6e193`、文档 `f606940`、加固 `5ad9715`/`b8d6edd` 已推送至 `origin/feat/t-plugins`（2026-12-17，`cc998a4..b8d6edd`，远端核对 `b8d6edd5169f93a4853570b1054c0fc6af05d98c`；同批包含 A4 的 `4f7a770`/`6aa3b8c`）。仅 Windows 本机主机单测，Android 设备与独立 UID 隔离服务未验证。
 
 源码提交：`1a6e193`（6 个新增文件，均 `SPDX-License-Identifier: AGPL-3.0-only`、LF：`dsh-go/runtime/minimax-bot-host/bunny-code-paths.mjs`、`bunny-js-parser.mjs`、`bunny-js-runtime.mjs`、`bunny-code-executor.mjs`、`bunny-code-executor.test.mjs`、`bunny-js-runtime.test.mjs`；未改动 preview、Flutter 或并行工作树）；加固提交 `5ad9715`（`fix(bunny): harden restricted code executor limits and parsing`）修改同一 6 个文件，修复独立审查发现的 Critical/High/Medium/Low 问题并修复赋值表达式未返回赋值结果的缺陷。
 
@@ -22,7 +22,7 @@
 
 ## 2026-12-17 A4 共享审批/Ask、追加、停止与完成报告（4f7a770）
 
-推送状态：源码提交 `4f7a770` 与文档提交 `6aa3b8c` 已在本地创建；多次 `git push origin feat/t-plugins` 因 GitHub 网络 `Connection was reset` 失败，截至 2026-12-17 尚未到达远端（远端仍为 `cc998a4`），待网络恢复后与 C2 一并补推。Flutter 测试未在本机运行（无 Flutter/Dart SDK），Linux 集成与 P0 仍 `待验`。
+推送状态：源码提交 `4f7a770` 与文档提交 `6aa3b8c` 已随 `cc998a4..b8d6edd` 推送至 `origin/feat/t-plugins`（2026-12-17，远端核对 `b8d6edd5169f93a4853570b1054c0fc6af05d98c`；此前网络阻塞已解除，同批包含 C2 的 `1a6e193`/`f606940` 与加固 `5ad9715`/`b8d6edd`）。Flutter 测试未在本机运行（无 Flutter/Dart SDK），Linux 集成与 P0 仍 `待验`。
 
 源码提交：`4f7a770`（14 个明确路径：新增 `dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs`、`bunny-task-reports.test.mjs`、`dsh-go/app/lib/bunny/bunny_task_controls.dart`；修改 `bunny-task-events.mjs`、`bunny-task-events.test.mjs`、`bunny-task-scheduler.mjs`、`bunny-task-scheduler.test.mjs`、`dsh-go/tooling/android-node-probe/bunny-preview.mjs`、`bunny_tasks.dart`、`bunny_markdown.dart`、`bunny_task_detail.dart`、`dsh-go/app/test/bots/bunny_test_support.dart`、`bunny_tasks_test.dart`、`bunny_home.dart`。`bunny_home.dart` 以独立索引 blob 暂存（工作树 `sigma: 28` 换回 `sigma: 16` 且规范化为 LF 后写入 index），并行未提交的 `sigma: 28`、`bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart`、`shaders/`、`.zcode/` 与 `docs/research/flash-*.md` 均未暂存）。
 
