@@ -9,7 +9,7 @@
 
 ## 2026-12-17 C3 工作模型代码执行、错误反馈、修复重跑与产物交付（39fed13）
 
-推送状态：源码提交 `39fed13` 已提交至 `feat/t-plugins`，包含两轮独立审查发现的修复；文档随后推送同一分支。Windows 本机主机与探针单测通过；Flutter/Dart 测试未运行，Linux 集成与 P0 仍 `待验`。
+推送状态：源码 `39fed13` 与文档 `9a6943b` 已推送至 `origin/feat/t-plugins`（2026-12-17，`c5ba763..9a6943b`，远端核对 `9a6943b37a279e8c77c2007627b231710150e0fc`；包含两轮独立审查发现的修复）。Windows 本机主机与探针单测通过；Flutter/Dart 测试未运行，Linux 集成与 P0 仍 `待验`。
 
 源码提交：`39fed13`（17 个明确路径：新增 `dsh-go/runtime/minimax-bot-host/bunny-code-runner.mjs`、`dsh-go/tooling/android-node-probe/test-bunny-run-code.mjs`、`dsh-go/app/test/bots/bunny_artifact_navigation_test.dart`；修改 `bunny-js-runtime.mjs`、`bunny-js-runtime.test.mjs`、`bunny-code-executor.mjs`、`bunny-code-executor.test.mjs`、`bunny-task-events.mjs`、`bunny-task-events.test.mjs`、`bunny-actions.mjs`、`bunny-files.mjs`、`bunny-preview.mjs`、`test-bunny-tools.mjs`、`bunny_files.dart`、`bunny_task_detail.dart`、`bunny_settings.dart`、`bunny_home.dart`。`bunny_home.dart` 以独立索引 blob 暂存（工作树 `sigma: 28` 换回 `sigma: 16` 并规范化为 LF），并行未提交的 `bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart`、`shaders/`、`.zcode/` 与 `docs/research/flash-*.md` 均未暂存）。两轮独立审查发现均已修复：Google `functionDeclarations` 的 `additionalProperties`、流式工具参数超限、`folder` 预校验、发布失败状态、`callTool` 序列化前预算、编排副作用与 `fileIds` 语义、注册表错误码、32 项截断与 folder 归一化一致性。
 
