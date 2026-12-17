@@ -7,9 +7,22 @@
 
 先读 [`dsh-go/AGENTS.md`](../dsh-go/AGENTS.md)、[开发计划书](BUNNY-ROADMAP.md)、[差异报告](research/bunny-gap-mobile-vs-official.md) 与 [开发入口](DEVELOPMENT.md)。正式入口与 Preview 分开验收；Windows 无法运行依赖 Linux `.so` 的 `test-bunny-preview.py` / `test-bunny-store.mjs` / `test-bunny-chat.mjs`，不得写成通过。
 
+## 2026-12-17 U2 任务侧栏、资料入口与只读详情回放（521fc64）
+
+推送状态：源码提交 `521fc64` 已提交本地（`feat/t-plugins`）；加上 A3 的 `779c3ad`、`6819579`，三者均因 `git push origin feat/t-plugins` 连接 `github.com:443` 失败而尚未推送，远端 HEAD 仍为 `da8b39c`，待网络恢复后补推并核对远端 hash。Flutter 测试已编写但本机无 Flutter/Dart SDK 未能运行，A3 的 Linux 集成与 P0 仍保留 `待验`。
+
+源码提交：`521fc64`（`feat/t-plugins`，9 个明确路径：新增 `dsh-go/app/lib/bunny/bunny_tasks.dart`、`bunny_task_sidebar.dart`、`bunny_task_detail.dart`、`dsh-go/app/test/bots/bunny_tasks_test.dart`；修改 `bunny_home.dart`、`bunny_settings.dart`、`bunny_test_support.dart`、`bunny_delivery_test.dart`、`bunny_local_files_test.dart`。`bunny_home.dart` 以独立索引 blob 暂存，只提交 U2 差异，并行未提交的 `sigma: 28`、`bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart` 与 `shaders/` 均保留未暂存）。
+
+- 新增 `bunny_tasks.dart`：任务摘要/详情/事件模型解析；状态分组（等你处理/活跃任务/最近结束/已归档，等待组优先、组内按 `updatedAtMs` 降序、同时间按 sessionId）、状态文案/图标/颜色、相对时间/耗时/大小、工具详情分段（参数/代码/stdout/stderr/退出码/结果/错误）、时间线合并（同名工具按 `toolCallId` 合并、请求按 `requestId` 合并、`artifact.delivered` 挂到对应工具、重复/非递增 `seq` 丢弃、按 seq 排序）；`bunnyParseTaskPage` 严格校验任务身份、事件归属同一 session、seq 严格递增与精确 `nextCursor`。
+- 新增 `bunny_task_sidebar.dart`：抽屉与平板固定侧栏共用 `BunnyTaskSidebar`；顶部「Bunny 主聊」「资料空间」入口；任务对话搜索、状态筛选（全部/等你处理/进行中/已结束）、分组、空/错/加载态、刷新；每任务以持久化 `bunny_task_seen` 的最后已见 seq 对比 `latestSeq` 显示未读点，打开侧栏不写已读；运行项呼吸点仅动画且遵循 `MediaQuery.disableAnimationsOf`（减少动态效果显示静态图标）；点击任务打开详情，返回后重读任务与已读序号。
+- 新增 `bunny_task_detail.dart`：只读详情页（标题与状态、资料空间、工作模型、当前错误、派单时间、原始要求、派单目标、完成标准、结束说明）；等待请求卡（Ask 步骤/选项/多选、授权操作/风险/状态，只读不提供操作按钮）；时间线（用户/工作模型消息、阶段与耗时、工具卡默认折叠、展开显示脱敏参数/结果/代码/stdout/stderr/退出码/错误/产物/截断与重放标记、请求合并卡、产物卡、终态卡）；点击消息气泡显示完整本地时间；`bunnyParseTaskPage` 校验后按游标加载更多并支持下拉/按钮刷新；活动任务 3 秒单次轮询尾部事件；仅在成功载入事件后写入已读 seq。
+- `bunny_home.dart` 与 `bunny_settings.dart`：顶栏左侧双横线按钮改为打开左侧抽屉（宽度 `<840dp`），`>=840dp` 平板固定显示 300dp 宽任务侧栏并隐藏该按钮；抽屉内资料空间入口复用原 `BunnyDeliverablesPage`，任务详情以路由 push 打开以保留主聊草稿、引用与滚动位置；`BunnyClient` 将 409 的 `bunny_task_*` 映射为 `BunnyTaskException`，将 `context_window_too_small` 纳入发送错误白名单并显示可操作文案；`BunnySettings` 新增 `bunny_task_seen` JSON Map 读写（`readTaskSeenSeqs`/`writeTaskSeenSeq`，仅单调前进）。
+- 测试与验证：新建 `bunny_tasks_test.dart`（纯逻辑：分组/状态文案图标、相对时间/耗时/大小、页面解析拒绝跨任务/乱序/错误游标、时间线合并同名工具 callId/请求/产物与截断、工具分段、错误文案；widget：侧栏分组/筛选/搜索/未读独立、错误重试与空态、窄屏深浅色长标题无溢出、详情头部/工具展开/截断/产物/完整时间提示、只读等待请求无操作按钮、游标分页与已读持久化、not-found 重试、手机抽屉→任务详情/资料空间返回保留草稿与滚动、平板固定侧栏无菜单按钮、`context_window_too_small` 文案）；更新 `bunny_test_support.dart`（默认 `tasks` 响应）、`bunny_delivery_test.dart` 与 `bunny_local_files_test.dart` 适配抽屉→资料空间路径。**未运行**：本机 `flutter`/`dart` 不在 PATH，常见 SDK 路径也不存在；全部 Dart 改动仅做括号配对静态检查，未执行 `flutter test`/`flutter analyze`，不能写成 Flutter 测试通过或 Android 设备验证。
+- 未做/边界（U2 只读范围）：详情追加、停止、Ask 补答、权限批准/拒绝与完成报告回主聊留待 A4；通知留待 N1；归档/置顶/改显示名缺少 A3 后端字段，侧栏仅预留已归档折叠分组、不提供伪本地操作；A3 列表摘要无最新事件文本，列表副标题展示状态/错误/空间/模型；A3 事件无公开思考摘要字段，详情只显示阶段与耗时，不合成内部推理；侧栏尚未做完成换组的过渡动画（仅状态与未读即时更新）；A3 Linux 真双库/真实 HTTP、Flutter 测试与设备验收均未验证。
+
 ## 2026-12-17 A3 任务事件投影与游标分页查询（779c3ad）
 
-推送状态：源码提交 `779c3ad` 与本文档提交已创建本地提交（`feat/t-plugins`）；截至本文档提交时多次重试 `git push origin feat/t-plugins` 均因 `Failed to connect to github.com port 443` / `Connection was reset` 失败，远端 HEAD 仍为 A2 文档提交 `da8b39c`，待网络恢复后补推并核对远端 hash。Linux 真双库与真实 preview HTTP 集成尚未在本机执行，A3 的 Linux 验收与 P0 均保留 `待验`。
+推送状态：源码提交 `779c3ad` 与文档提交 `6819579` 已创建本地提交（`feat/t-plugins`）；重试 `git push origin feat/t-plugins` 均因 `Failed to connect to github.com port 443` / `Connection was reset` 失败，远端 HEAD 仍为 A2 文档提交 `da8b39c`，待网络恢复后补推并核对远端 hash。Linux 真双库与真实 preview HTTP 集成尚未在本机执行，A3 的 Linux 验收与 P0 均保留 `待验`。
 
 源码提交：`779c3ad`（`feat/t-plugins`，10 个明确路径：新增 `dsh-go/runtime/minimax-bot-host/bunny-task-events.mjs`、`bunny-task-events.test.mjs`；修改 `bunny-task-scheduler.mjs`、`bunny-task-scheduler.test.mjs`、`bunny-text-executor.mjs`、`bunny-text-executor.test.mjs`、`bunny-actions.mjs`、`bunny-preview.mjs`、`test-bunny-model-budget.mjs`、`test-bunny-tools.mjs`。未暂存并行 Flutter 改动、未跟踪调研文件与 `.zcode/`）。
 
