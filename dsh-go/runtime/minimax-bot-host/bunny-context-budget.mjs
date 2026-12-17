@@ -21,6 +21,13 @@ export const REQUEST_WRAPPER_TOKENS = 64;
 export const MESSAGE_OVERHEAD_TOKENS = 4;
 export const MEDIA_TOKEN_STAND_IN = 4800;
 export const USAGE_ANCHOR_MAX_ENTRIES = 256;
+export const TOOL_OUTPUT_OMIT_MIN_TOKENS = 200;
+
+// Only read-only tools whose data lives in the attachment/deliverable store can
+// be replaced by a re-fetchable placeholder. Side-effecting results are kept.
+export const REFETCHABLE_TOOL_NAMES = Object.freeze([
+  'list_deliverables', 'search_files', 'read_deliverable', 'list_attachments', 'read_attachment',
+]);
 
 // Mirrors official packages/shared/src/thinking-effort.ts ranks.
 export const EFFORT_RANKS = Object.freeze(new Map(Object.entries({
@@ -91,6 +98,33 @@ export function estimateMessageTokens(messages) {
     if (message.toolCall !== undefined) total += estimateTokens(message.toolCall);
   }
   return total;
+}
+
+// Replaces the oldest large tool output that can be fetched again with a
+// compact reference placeholder. Mutates the in-memory request view only;
+// persisted messages and external files are never touched. Returns true when
+// one message was omitted so callers can re-check the budget.
+export function omitOldestLargeToolOutput(messages, { minTokens = TOOL_OUTPUT_OMIT_MIN_TOKENS } = {}) {
+  if (!Array.isArray(messages)) return false;
+  const threshold = Number.isFinite(minTokens) && minTokens > 0 ? minTokens : TOOL_OUTPUT_OMIT_MIN_TOKENS;
+  for (const message of messages) {
+    if (!message || typeof message !== 'object' || message.role !== 'tool') continue;
+    if (message.omitted === true || typeof message.content !== 'string') continue;
+    if (!REFETCHABLE_TOOL_NAMES.includes(message.name)) continue;
+    if (estimateTokens(message.content) < threshold) continue;
+    const originalChars = message.content.length;
+    message.omitted = true;
+    message.content = JSON.stringify({
+      ok: true,
+      omitted: true,
+      tool: message.name,
+      tool_call_id: typeof message.toolCallId === 'string' ? message.toolCallId : null,
+      original_chars: originalChars,
+      note: 'Old tool output omitted to fit the model context. Original data remains retrievable; call the same tool again with narrower parameters if needed.',
+    });
+    return true;
+  }
+  return false;
 }
 
 export function estimateAttachmentTokens(file) {

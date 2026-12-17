@@ -21,6 +21,7 @@ import {
   estimateTokens,
   resolveOutputLimit,
   resolveRequestOutputLimit,
+  trimOldestTurn,
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 
 const model = {
@@ -74,8 +75,8 @@ assert.throws(
   /request_too_large/,
 );
 
-// Oldest complete turn is dropped while leading system context and the latest
-// user turn stay intact; the result is within budget.
+// D3: an oversized plain user turn is no longer silently dropped; the caller
+// gets an actionable error and the in-memory request remains untouched.
 {
   const messages = [
     { role: 'system', content: 'space context' },
@@ -83,14 +84,52 @@ assert.throws(
     { role: 'assistant', content: '旧回答' },
     { role: 'user', content: '最新问题' },
   ];
-  const request = fitRequest(model, messages, tools, null, 'assistant');
-  assert.ok(requestByteLength(model, request) <= MODEL_REQUEST_MAX_BYTES);
-  assert.equal(messages[0].role, 'system');
+  assert.throws(() => fitRequest(model, messages, tools, null, 'assistant'), /request_too_large/);
+  assert.equal(messages.length, 4);
   assert.equal(messages[0].content, 'space context');
-  const serialized = JSON.stringify(request);
+  assert.ok(messages[1].content.includes('旧'));
+}
+
+// D3: before failing, an old re-fetchable large tool output is omitted with a
+// retrievable reference placeholder; its turn and the latest user stay intact.
+{
+  const hugeTool = '旧'.repeat(380_000);
+  const messages = [
+    { role: 'system', content: 'space context' },
+    { role: 'user', content: '请读取文件' },
+    { role: 'assistant', content: '', toolCall: { id: 'call_search', name: 'read_attachment', args: { id: 'att_1' } } },
+    { role: 'tool', toolCallId: 'call_search', name: 'read_attachment', content: hugeTool },
+    { role: 'assistant', content: '旧回答' },
+    { role: 'user', content: '最新问题' },
+  ];
+  const plan = planRequest(model, messages, tools, null, 'assistant');
+  assert.ok(requestByteLength(model, plan.request) <= MODEL_REQUEST_MAX_BYTES);
+  const serialized = JSON.stringify(plan.request);
   assert.ok(serialized.includes('最新问题'));
   assert.ok(serialized.includes('space context'));
+  assert.ok(serialized.includes('omitted'));
+  assert.ok(serialized.includes('call_search'));
+  assert.ok(serialized.includes('旧回答'));
   assert.ok(!serialized.includes('旧'.repeat(100)));
+  assert.equal(messages.length, 6);
+  const placeholder = JSON.parse(messages[3].content);
+  assert.equal(placeholder.omitted, true);
+  assert.equal(placeholder.original_chars, hugeTool.length);
+  assert.equal(placeholder.tool_call_id, 'call_search');
+}
+
+// D3: a non re-fetchable large tool output is never replaced, so the request
+// fails with the byte-budget error instead of silently dropping history.
+{
+  const messages = [
+    { role: 'user', content: '保存文件' },
+    { role: 'assistant', content: '', toolCall: { id: 'call_deliver', name: 'deliver_file', args: { name: 'a.txt', content: 'x' } } },
+    { role: 'tool', toolCallId: 'call_deliver', name: 'deliver_file', content: '旧'.repeat(380_000) },
+    { role: 'user', content: '最新问题' },
+  ];
+  assert.throws(() => planRequest(model, messages, tools, null, 'assistant'), /request_too_large/);
+  assert.equal(messages.length, 4);
+  assert.ok(messages[2].content.includes('旧'));
 }
 
 // A request containing no older turn to trim still fails cleanly.
@@ -191,23 +230,32 @@ assert.throws(
   assert.deepEqual(noneRequest.thinking, { type: 'disabled' });
 }
 
-// D1: token budget trims the oldest complete turn while byte budget stays
-// independent; latest user turn and Space system context remain.
+// D1/D3: token budget no longer silently drops the oldest turn; an oversized
+// plain history fails cleanly, while a fitting request keeps Space context and
+// the latest user turn with the protocol output field.
 {
   const model = {
     providerId: 'p', modelId: 'm', apiFormat: 'anthropic-messages',
     efforts: [], contextWindow: 8000, maxTokens: 1000,
   };
-  const messages = [
+  const oversized = [
     { role: 'system', content: 'space context' },
     { role: 'user', content: '旧'.repeat(30000) },
+    { role: 'assistant', content: '旧回答' },
+    { role: 'user', content: '最新问题' },
+  ];
+  assert.throws(() => planRequest(model, oversized, [], null, 'assistant'), /context_window_too_small/);
+  assert.equal(oversized.length, 4, 'request planning must not delete historical messages');
+  const messages = [
+    { role: 'system', content: 'space context' },
+    { role: 'user', content: '旧问题' },
     { role: 'assistant', content: '旧回答' },
     { role: 'user', content: '最新问题' },
   ];
   const plan = planRequest(model, messages, [], null, 'assistant');
   const serialized = JSON.stringify(plan.request);
   assert.ok(plan.estimatedInputTokens <= plan.budget.inputCapacityTokens);
-  assert.ok(!serialized.includes('旧'.repeat(100)));
+  assert.ok(serialized.includes('旧问题'));
   assert.ok(serialized.includes('最新问题'));
   assert.ok(serialized.includes('space context'));
   assert.ok(JSON.stringify(plan.request.messages[0]).includes('space context'));
@@ -218,7 +266,8 @@ assert.throws(
   assert.equal(previewErrorCode(Error('context_window_too_small')), 'context_window_too_small');
 }
 
-// D1: whole tool-call/result groups stay together when a turn is trimmed.
+// D3: a large re-fetchable tool output is omitted by reference while its
+// turn, tool call id and later tool exchanges stay together.
 {
   const model = {
     providerId: 'p', modelId: 'm', apiFormat: 'openai-completions',
@@ -239,13 +288,21 @@ assert.throws(
   const plan = planRequest(model, messages, [], null, 'assistant');
   const serialized = JSON.stringify(plan.request);
   assert.ok(!serialized.includes(big));
-  assert.ok(!serialized.includes('call_1'));
+  assert.ok(serialized.includes('omitted'));
+  assert.ok(serialized.includes('call_1'));
+  assert.ok(serialized.includes('search_files'));
+  assert.ok(serialized.includes('old answer'));
   assert.ok(serialized.includes('call_2'));
   assert.ok(serialized.includes('latest'));
+  assert.equal(messages.length, 9);
+  assert.equal(JSON.parse(messages[3].content).omitted, true);
+  assert.equal(messages[7].content, '{"ok":true}', 'small results stay untouched');
 }
 
-// D1: large window retains history that the old fixed 40/byte paths would
-// have dropped, while a smaller window for the same history trims it.
+// D1/D3: a large window retains history that the old fixed 40/byte paths
+// would have dropped; with the same history on a smaller window the request
+// layer refuses silently dropping turns, and the legacy helper keeps complete
+// turns only when the non-context fallback asks for it.
 {
   const history = [];
   for (let i = 0; i < 60; i++) {
@@ -260,11 +317,18 @@ assert.throws(
   const kept = planRequest(bigModel, history.map(m => ({ ...m })), [], null, 'assistant');
   assert.equal(kept.messageCount, history.length);
   const smallModel = { ...bigModel, contextWindow: 4000 };
-  const trimmed = planRequest(smallModel, history.map(m => ({ ...m })), [], null, 'assistant');
-  assert.ok(trimmed.messageCount < history.length);
-  const serialized = JSON.stringify(trimmed.request);
+  const smallHistory = history.map(m => ({ ...m }));
+  assert.throws(() => planRequest(smallModel, smallHistory, [], null, 'assistant'),
+    /context_window_too_small/);
+  assert.equal(smallHistory.length, history.length);
+  const fallback = history.map(m => ({ ...m }));
+  fallback.unshift({ role: 'system', content: 'sys' });
+  assert.equal(trimOldestTurn(fallback), true);
+  assert.equal(fallback[0].content, 'sys');
+  assert.ok(!JSON.stringify(fallback).includes('question 0'));
+  assert.ok(JSON.stringify(fallback).includes('current'));
+  const serialized = JSON.stringify(kept.request);
   assert.ok(serialized.includes('current'));
-  assert.ok(!serialized.includes('question 0'));
   const largeBudget = computeContextBudget({ model: bigModel, system: systemPromptFor('assistant'),
     tools: [], attachments: null, latestUser: 'current' });
   const smallBudget = computeContextBudget({ model: smallModel, system: systemPromptFor('assistant'),
@@ -326,9 +390,16 @@ assert.throws(
   assert.equal(JSON.parse(toolMessage.content[0].content).text, 'ok');
 
   const huge = await runWithToolResult('a'.repeat(33000));
-  assert.ok(huge.error);
-  assert.equal(huge.error.message, 'context_window_too_small');
-  assert.equal(huge.requests.length, 1, 'oversized tool result must not trigger a second provider call');
+  assert.equal(huge.error, null);
+  assert.equal(huge.requests.length, 2, 'omitted tool output lets the tool turn continue');
+  const secondTool = huge.requests[1].messages.at(-1);
+  assert.equal(secondTool.role, 'user');
+  assert.equal(secondTool.content[0].type, 'tool_result');
+  const omitted = JSON.parse(secondTool.content[0].content);
+  assert.equal(omitted.omitted, true);
+  assert.equal(omitted.tool, 'read_attachment');
+  assert.ok(!JSON.stringify(huge.requests[1]).includes('a'.repeat(1000)),
+    'the oversized tool output must not be sent to the provider');
 }
 
 console.log('PASS: P3b/D1 final UTF-8 request budget, token budget, protocol output fields, boundaries, error codes and mm_file capability');

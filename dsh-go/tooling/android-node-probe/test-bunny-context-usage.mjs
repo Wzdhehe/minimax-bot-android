@@ -112,8 +112,9 @@ for (const events of [
   assert.equal(usage.size, 0, 'unknown billed result is never recorded as an anchor');
 }
 
-// Provider-reported input above the estimate forces trimming on the next call
-// even when the local estimate on its own would have kept the old turn.
+// Provider-reported input above the estimate refuses the next call with an
+// actionable error before sending, even when the local estimate would fit; it
+// never silently drops the old turn. A different model ignores the anchor.
 {
   const contextWindow = 12000;
   const maxTokens = 1000;
@@ -144,13 +145,11 @@ for (const events of [
     { type: 'content_block_delta', delta: { type: 'text_delta', text: 'done' } },
   ]]);
   const run2 = { id: 'r-anchor-2', model, read: false, worker: null };
-  assert.deepEqual(await coordinate(run2, {
+  await assert.rejects(() => coordinate(run2, {
     client: second, input: nextInput(), check() {}, usage, sessionId: 'sess',
-  }, () => {}), ['done']);
-  const sent = JSON.stringify(second.requests[0]);
-  assert.ok(!sent.includes('old question'), 'anchor projected overflow removes oldest turn');
-  assert.ok(sent.includes('latest question'));
-  assert.ok(sent.includes('again'));
+  }, () => {}), /context_window_too_small/);
+  assert.equal(second.requests.length, 0, 'anchor overflow never sends an over-budget request');
+  assert.equal(usage.size, 1, 'failed pre-send check leaves the last known anchor intact');
 
   // Switching provider/model invalidates the anchor and restores local estimation.
   const otherModel = { ...model, providerId: 'p2' };

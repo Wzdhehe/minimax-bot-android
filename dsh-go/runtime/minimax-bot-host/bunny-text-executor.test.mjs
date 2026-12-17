@@ -278,3 +278,138 @@ test('context pagination continues past the window until the summary cutoff is l
   assert.equal(prepared.turns[0].turnId, 't0');
   assert.equal(prepared.historyComplete, true);
 });
+
+
+test('abort cancels the session context stream and settles as aborted without sending', async () => {
+
+  let abortCalls = [];
+
+  let seenSignal;
+
+  let startedResolve;
+
+  const started = new Promise(resolve => { startedResolve = resolve; });
+
+  const f = setup({
+
+    coordinate: async () => 'should-not-run',
+
+    context: {
+
+      cutoffFor: () => null,
+
+      prepareTurn: input => {
+
+        seenSignal = input.signal;
+
+        startedResolve();
+
+        return new Promise((resolve, reject) => {
+
+          input.signal.addEventListener('abort', () => reject(Error('bunny_turn_closed')), { once: true });
+
+        });
+
+      },
+
+      abort: sessionId => { abortCalls.push(sessionId); return true; },
+
+      close: async () => {},
+
+    },
+
+  });
+
+  f.textExecutor.stage(f.entry);
+
+  const receipt = await f.textExecutor.execute(f.delivery);
+
+  await started;
+
+  const result = await f.textExecutor.abort({ sessionId: 'root', turnId: 'turn' });
+
+  assert.deepEqual(result, { status: 'aborted', turnId: 'turn' });
+
+  assert.deepEqual(await receipt.completion, { status: 'aborted' });
+
+  assert.deepEqual(abortCalls, ['root']);
+
+  assert.equal(seenSignal.aborted, true);
+
+  assert.equal(f.requests.length, 0, 'aborted turn must not call the provider');
+
+  assert.deepEqual(f.outcomes, ['aborted']);
+
+  assert.equal((await f.textExecutor.abort({ sessionId: 'root', turnId: 'turn' })).status, 'not-running');
+
+  await f.textExecutor.close();
+
+});
+
+
+
+test('abort ignores a different session or turn and never cancels another context', async () => {
+
+  const abortCalls = [];
+
+  let startedResolve;
+
+  const started = new Promise(resolve => { startedResolve = resolve; });
+
+  let releaseResolve;
+
+  const release = new Promise(resolve => { releaseResolve = resolve; });
+
+  const f = setup({
+
+    coordinate: async () => 'ok',
+
+    upsert: async input => { f.writes.push(input.message); },
+
+    context: {
+
+      cutoffFor: () => null,
+
+      prepareTurn: async () => {
+
+        startedResolve();
+
+        await release;
+
+        return { history: [] };
+
+      },
+
+      abort: sessionId => { abortCalls.push(sessionId); return true; },
+
+      close: async () => {},
+
+    },
+
+  });
+
+  f.textExecutor.stage(f.entry);
+
+  const receipt = await f.textExecutor.execute(f.delivery);
+
+  await started;
+
+  assert.deepEqual(await f.textExecutor.abort({ sessionId: 'other', turnId: 'turn' }),
+
+    { status: 'turn-mismatch' });
+
+  assert.deepEqual(await f.textExecutor.abort({ sessionId: 'root', turnId: 'other' }),
+
+    { status: 'turn-mismatch' });
+
+  assert.deepEqual(abortCalls, []);
+
+  releaseResolve();
+
+  assert.deepEqual(await receipt.completion, { status: 'completed' });
+
+  await f.textExecutor.close();
+
+});
+
+

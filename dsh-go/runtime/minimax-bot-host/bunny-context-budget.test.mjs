@@ -32,6 +32,9 @@ import {
   createUsageAnchorStore,
   projectAnchorInputTokens,
   trimOldestTurn,
+  omitOldestLargeToolOutput,
+  TOOL_OUTPUT_OMIT_MIN_TOKENS,
+  REFETCHABLE_TOOL_NAMES,
 } from './bunny-context-budget.mjs';
 
 const model = (overrides = {}) => ({
@@ -381,4 +384,39 @@ test('trimOldestTurn drops one complete turn and preserves system/current turn',
   assert.deepEqual(messages.map(m => m.content), ['s', 'u2', 'a2']);
   assert.equal(trimOldestTurn(messages), false);
   assert.deepEqual(messages.map(m => m.content), ['s', 'u2', 'a2']);
+});
+
+test('omitOldestLargeToolOutput replaces only large re-fetchable results with a reference placeholder', () => {
+  assert.equal(TOOL_OUTPUT_OMIT_MIN_TOKENS, 200);
+  assert.deepEqual([...REFETCHABLE_TOOL_NAMES].sort(), [
+    'list_attachments', 'list_deliverables', 'read_attachment', 'read_deliverable', 'search_files',
+  ]);
+  assert.equal(omitOldestLargeToolOutput(null), false);
+  assert.equal(omitOldestLargeToolOutput([]), false);
+  const small = { role: 'tool', toolCallId: 'c_small', name: 'read_attachment', content: 'x'.repeat(300) };
+  const nonRefetch = { role: 'tool', toolCallId: 'c_deliver', name: 'deliver_file', content: 'x'.repeat(24000) };
+  const big = { role: 'tool', toolCallId: 'c_read', name: 'read_attachment', content: 'x'.repeat(24000) };
+  const later = { role: 'tool', toolCallId: 'c_search', name: 'search_files', content: 'y'.repeat(24000) };
+  const messages = [{ role: 'user', content: 'q' }, small, nonRefetch, big, later, { role: 'assistant', content: 'a' }];
+  assert.equal(omitOldestLargeToolOutput(messages), true);
+  assert.equal(big.omitted, true);
+  assert.equal(later.omitted, undefined, 'only the oldest eligible result is omitted per call');
+  const placeholder = JSON.parse(big.content);
+  assert.equal(placeholder.ok, true);
+  assert.equal(placeholder.omitted, true);
+  assert.equal(placeholder.tool, 'read_attachment');
+  assert.equal(placeholder.tool_call_id, 'c_read');
+  assert.equal(placeholder.original_chars, 24000);
+  assert.ok(placeholder.note.includes('call the same tool again'));
+  assert.equal(small.omitted, undefined);
+  assert.equal(small.content, 'x'.repeat(300));
+  assert.equal(nonRefetch.omitted, undefined, 'side-effecting tool output is never replaced');
+  assert.equal(omitOldestLargeToolOutput(messages), true);
+  assert.equal(later.omitted, true);
+  assert.equal(omitOldestLargeToolOutput(messages), false, 'already omitted results are not rewritten again');
+  // Threshold can be raised by the caller, and malformed entries are skipped.
+  const custom = { role: 'tool', toolCallId: 'c', name: 'list_deliverables', content: 'z'.repeat(900) };
+  assert.equal(omitOldestLargeToolOutput([custom], { minTokens: 1000 }), false);
+  assert.equal(custom.omitted, undefined);
+  assert.equal(omitOldestLargeToolOutput([null, { role: 'tool', name: 'read_attachment', content: 5 }]), false);
 });

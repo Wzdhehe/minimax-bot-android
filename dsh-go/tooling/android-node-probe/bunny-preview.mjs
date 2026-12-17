@@ -358,7 +358,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const { queue, completions, acceptance, capability } = probeQueue(api, main, sessions);
   let current, closed = false, saving = false, mainSessionId;
   const usageAnchors = createUsageAnchorStore();
-  const contextStore = createContextStore({ db: main.rawDb, now });
+  const sessionRow = main.rawDb.prepare('SELECT 1 AS present FROM local_runtime_sessions WHERE session_id=?');
+  const contextStore = createContextStore({ db: main.rawDb, now,
+    sessionExists: sessionId => Boolean(sessionRow.get(sessionId)) });
   const summaryClient = createNativeProbeClient(models, 300_000);
   async function requestSummary({ model, system, messages, maxOutputTokens, signal }) {
     const summaryModel = { ...model, effort: 'none' };

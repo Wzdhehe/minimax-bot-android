@@ -291,6 +291,7 @@ export function createBunnyTextExecutor({
       if (!current) return { status: 'not-running' };
       if (current.sessionId !== sessionId || current.turnId !== turnId) return { status: 'turn-mismatch' };
       current.controller.abort();
+      try { context?.abort?.(current.sessionId); } catch {}
       const result = await current.completion;
       return result.status === 'aborted' ? { status: 'aborted', turnId } : { status: 'not-running' };
     },

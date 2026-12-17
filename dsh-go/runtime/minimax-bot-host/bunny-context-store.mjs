@@ -52,8 +52,11 @@ function transaction(db, fn) {
   }
 }
 
-export function createContextStore({ db, now = Date.now, createId = () => 'note_' + randomUUID() } = {}) {
+export function createContextStore({
+  db, now = Date.now, createId = () => 'note_' + randomUUID(), sessionExists,
+} = {}) {
   if (!db || typeof db.exec !== 'function' || typeof db.prepare !== 'function') fail('context_store_invalid');
+  if (sessionExists !== undefined && typeof sessionExists !== 'function') fail('context_store_invalid');
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_context_summaries (
     session_id TEXT PRIMARY KEY,
     version INTEGER NOT NULL,
@@ -222,6 +225,9 @@ export function createContextStore({ db, now = Date.now, createId = () => 'note_
       } else fail('context_notes_invalid');
     }
     return transaction(db, () => {
+      // A deleted session must never receive a new or updated summary. The
+      // predicate runs on the same connection inside BEGIN IMMEDIATE.
+      if (sessionExists && !sessionExists(sessionId)) return { status: 'conflict' };
       const existingRow = selectSummary.get(sessionId);
       const existing = rowToSummary(existingRow);
       if (expectedVersion === 0) {

@@ -8,7 +8,7 @@ import { createZipBudget, listZipEntries, readZipEntry } from './bunny-attachmen
 import { createLocalFileReader } from './bunny-local-files.mjs';
 import {
   computeContextBudget, estimateMessageTokens, extractUsage, hashMessages, mergeUsage,
-  projectAnchorInputTokens, resolveOutputLimit, resolveRequestOutputLimit, trimOldestTurn,
+  omitOldestLargeToolOutput, projectAnchorInputTokens, resolveOutputLimit, resolveRequestOutputLimit,
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 
 const string = { type: 'string' };
@@ -651,8 +651,10 @@ export function requestByteLength(model, request) {
 }
 
 // Token budget and transport byte budget are independent and both enforced.
-// D1 keeps whole-turn trimming as a temporary compatibility fallback until
-// D2's incremental summary layer decides the context view above this seam.
+// With D2/D3 in place the context layer already summarized older complete
+// turns. If a request is still too large we first omit re-fetchable large tool
+// outputs (leaving a reference placeholder) and then fail with an actionable
+// error instead of silently dropping whole turns or clearing history.
 export function planRequest(model, messages, tools, file, agent = 'assistant', context = {}) {
   const system = systemPromptFor(agent);
   const usage = context?.usage;
@@ -684,8 +686,8 @@ export function planRequest(model, messages, tools, file, agent = 'assistant', c
     }) : null;
     const effectiveInput = Math.max(estimatedInput, projected ?? 0);
     if (effectiveInput > totalInputCapacity) {
-      if (!trimOldestTurn(messages)) throw Error('context_window_too_small');
-      continue;
+      if (omitOldestLargeToolOutput(messages)) continue;
+      throw Error('context_window_too_small');
     }
     output = resolveRequestOutputLimit({
       model, effort: model.effort, contextLimit: model.contextWindow,
@@ -695,8 +697,8 @@ export function planRequest(model, messages, tools, file, agent = 'assistant', c
       maxOutputTokens: output.maxOutputTokens,
     });
     if (requestByteLength(model, candidate) > MODEL_REQUEST_MAX_BYTES) {
-      if (!trimOldestTurn(messages)) throw Error('request_too_large');
-      continue;
+      if (omitOldestLargeToolOutput(messages)) continue;
+      throw Error('request_too_large');
     }
     request = candidate;
     plannedInputTokens = effectiveInput;

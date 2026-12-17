@@ -28,6 +28,8 @@ export const MAX_COMPACTION_OPERATIONS = 50;
 export const MAX_COMPACTION_INPUT_MESSAGES = 400;
 export const MAX_TRANSCRIPT_PREVIEW_CHARS = 240;
 export const MAX_CONTROL_LEDGER_CHARS = 400;
+export const SUMMARY_REQUEST_TIMEOUT_MS = 120000;
+export const MAX_HARD_CAP_COMPACTIONS = 8;
 
 const FORBIDDEN_SUMMARY_MARKERS = [
   /<\/?(?:tool_use|tool_result|function_call|function_calls|tool_calls)\b/iu,
@@ -502,77 +504,164 @@ function toStoreOperations(ledger, sourceMsgIds) {
 
 export function createContextCompactor({
   store, requestSummary, estimateBudget, now = Date.now, onCommitted,
+  summaryTimeoutMs = SUMMARY_REQUEST_TIMEOUT_MS,
 } = {}) {
   if (!store || typeof store.getSummary !== 'function' || typeof store.listNotes !== 'function' ||
       typeof store.commitCompaction !== 'function' || typeof requestSummary !== 'function' ||
       typeof estimateBudget !== 'function') throw Error('context_compactor_invalid');
+  if (!Number.isFinite(summaryTimeoutMs) || summaryTimeoutMs < 1) throw Error('context_compactor_invalid');
   const inflight = new Map();
+  const locks = new Map();
+  const tasks = new Set();
   let closed = false;
 
-  async function runCompaction({ sessionId, model, plan, controller }) {
-    let text;
-    try {
-      text = await requestSummary({
-        model,
-        system: plan.protocol,
-        messages: [...plan.transcriptMessages, { role: 'user', content: plan.controlText }],
-        maxOutputTokens: plan.summaryBudgetTokens,
-        signal: controller.signal,
-        requestId: 'summary_' + sessionId + '_' + plan.expectedVersion + '_' + plan.cutoffMsgId,
-        sessionId,
-      });
-    } catch {
-      return { status: 'failed', reason: controller.signal.aborted ? 'aborted' : 'summary_request_failed' };
+  // Per-session FIFO promise queue. Cancellation through the turn signal
+  // rejects the caller immediately and skips the queued task once its turn
+  // arrives, while still preserving ordering for later waiters.
+  function serialize(sessionId, signal, task) {
+    const previous = locks.get(sessionId) ?? Promise.resolve();
+    let release;
+    const current = new Promise(resolve => { release = resolve; });
+    const tail = previous.catch(() => {}).then(() => current);
+    locks.set(sessionId, tail);
+    let cancelled = Boolean(signal?.aborted);
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      release();
+      if (locks.get(sessionId) === tail) locks.delete(sessionId);
+    };
+    const run = previous.catch(() => {}).then(async () => {
+      try {
+        if (cancelled || signal?.aborted) throw Error('bunny_turn_closed');
+        if (closed) throw Error('context_closed');
+        return await task();
+      } finally {
+        finish();
+      }
+    });
+    tasks.add(run);
+    run.then(() => tasks.delete(run), () => tasks.delete(run));
+    if (!signal) return run;
+    if (signal.aborted) {
+      cancelled = true;
+      return Promise.reject(Error('bunny_turn_closed'));
     }
-    if (controller.signal.aborted) return { status: 'failed', reason: 'aborted' };
-    let parsed;
-    try {
-      parsed = parseCompactionOutput(text, {
-        maxChars: plan.maxSummaryChars,
-        sourceCount: plan.transcriptMessageCount,
-        activeNotes: store.listNotes(sessionId),
-      });
-    } catch (error) {
-      return { status: 'failed', reason: 'invalid_format', code: error?.message };
+    return new Promise((resolve, reject) => {
+      const onAbort = () => {
+        cancelled = true;
+        reject(Error('bunny_turn_closed'));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      run.then(
+        value => { signal.removeEventListener('abort', onAbort); resolve(value); },
+        error => { signal.removeEventListener('abort', onAbort); reject(error); },
+      );
+    });
+  }
+
+  function waitWithSignal(promise, signal) {
+    if (signal?.aborted) return Promise.reject(Error('bunny_turn_closed'));
+    if (!signal) return promise;
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(Error('bunny_turn_closed'));
+      signal.addEventListener('abort', onAbort, { once: true });
+      promise.then(
+        value => { signal.removeEventListener('abort', onAbort); resolve(value); },
+        error => { signal.removeEventListener('abort', onAbort); reject(error); },
+      );
+    });
+  }
+
+  async function runCompaction({ sessionId, model, plan, state }) {
+    const signal = state.controller.signal;
+    let timer;
+    if (Number.isFinite(summaryTimeoutMs) && summaryTimeoutMs > 0) {
+      timer = setTimeout(() => {
+        state.timedOut = true;
+        state.controller.abort();
+      }, summaryTimeoutMs);
+      timer.unref?.();
     }
-    const sourceFingerprint = createHash('sha256').update(JSON.stringify({
-      previous: plan.previousFingerprint,
-      cutoffMsgId: plan.cutoffMsgId,
-      coveredTurns: plan.coveredTurns,
-      transcript: plan.transcriptMessages,
-    })).digest('hex');
     try {
-      const committed = store.commitCompaction({
-        sessionId,
-        expectedVersion: plan.expectedVersion,
-        expectedCutoffMsgId: plan.expectedCutoffMsgId,
+      let text;
+      try {
+        const pending = Promise.resolve().then(() => requestSummary({
+          model,
+          system: plan.protocol,
+          messages: [...plan.transcriptMessages, { role: 'user', content: plan.controlText }],
+          maxOutputTokens: plan.summaryBudgetTokens,
+          signal,
+          requestId: 'summary_' + sessionId + '_' + plan.expectedVersion + '_' + plan.cutoffMsgId,
+          sessionId,
+        }));
+        text = await waitWithSignal(pending, signal);
+      } catch {
+        return {
+          status: 'failed',
+          reason: state.timedOut ? 'timeout' : (signal.aborted ? 'aborted' : 'summary_request_failed'),
+        };
+      }
+      if (state.timedOut) return { status: 'failed', reason: 'timeout' };
+      if (signal.aborted) return { status: 'failed', reason: 'aborted' };
+      let parsed;
+      try {
+        parsed = parseCompactionOutput(text, {
+          maxChars: plan.maxSummaryChars,
+          sourceCount: plan.transcriptMessageCount,
+          activeNotes: store.listNotes(sessionId),
+        });
+      } catch (error) {
+        return { status: 'failed', reason: 'invalid_format', code: error?.message };
+      }
+      if (state.timedOut || signal.aborted) {
+        return { status: 'failed', reason: state.timedOut ? 'timeout' : 'aborted' };
+      }
+      const sourceFingerprint = createHash('sha256').update(JSON.stringify({
+        previous: plan.previousFingerprint,
         cutoffMsgId: plan.cutoffMsgId,
-        cutoffTurnId: plan.cutoffTurnId,
         coveredTurns: plan.coveredTurns,
-        summaryText: parsed.summaryText,
-        sourceFingerprint,
-        summaryModel: plan.summaryModel,
-        summaryBudgetTokens: plan.summaryBudgetTokens,
-        notes: toStoreOperations(parsed.ledger, plan.sourceMsgIds),
-        nowMs: now(),
-      });
-      if (committed.status !== 'committed') return { status: 'conflict' };
-      try { onCommitted?.(sessionId, committed.summary); } catch {}
-      return { status: 'committed', summary: committed.summary };
-    } catch (error) {
-      return { status: 'failed', reason: 'commit_invalid', code: error?.message };
+        transcript: plan.transcriptMessages,
+      })).digest('hex');
+      try {
+        const committed = store.commitCompaction({
+          sessionId,
+          expectedVersion: plan.expectedVersion,
+          expectedCutoffMsgId: plan.expectedCutoffMsgId,
+          cutoffMsgId: plan.cutoffMsgId,
+          cutoffTurnId: plan.cutoffTurnId,
+          coveredTurns: plan.coveredTurns,
+          summaryText: parsed.summaryText,
+          sourceFingerprint,
+          summaryModel: plan.summaryModel,
+          summaryBudgetTokens: plan.summaryBudgetTokens,
+          notes: toStoreOperations(parsed.ledger, plan.sourceMsgIds),
+          nowMs: now(),
+        });
+        if (committed.status !== 'committed') return { status: 'conflict' };
+        try { onCommitted?.(sessionId, committed.summary); } catch {}
+        return { status: 'committed', summary: committed.summary };
+      } catch (error) {
+        return { status: 'failed', reason: 'commit_invalid', code: error?.message };
+      }
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
   }
 
   function startCompaction({ sessionId, model, plan }) {
     const existing = inflight.get(sessionId);
     if (existing) return existing.promise;
+    if (closed) return Promise.resolve({ status: 'failed', reason: 'aborted' });
     const controller = new AbortController();
-    const promise = runCompaction({ sessionId, model, plan, controller }).catch(() =>
-      ({ status: 'failed', reason: 'internal' })).finally(() => {
-      if (inflight.get(sessionId)?.controller === controller) inflight.delete(sessionId);
-    });
-    inflight.set(sessionId, { promise, controller });
+    const state = { controller, timedOut: false };
+    const promise = runCompaction({ sessionId, model, plan, state })
+      .catch(() => ({ status: 'failed', reason: 'internal' }))
+      .finally(() => {
+        if (inflight.get(sessionId)?.controller === controller) inflight.delete(sessionId);
+      });
+    inflight.set(sessionId, { promise, controller, state });
     return promise;
   }
 
@@ -581,68 +670,109 @@ export function createContextCompactor({
   } = {}) {
     if (closed) throw Error('context_closed');
     if (!Array.isArray(turns)) throw Error('context_turns_invalid');
-    const storedSummary = store.getSummary(sessionId);
-    const activeNotes = store.listNotes(sessionId);
-    const splitOptions = { assumeSuffix: historyComplete === false };
-    const split = splitTurnsBySummary(turns, storedSummary, splitOptions);
-    const { usableSummary, rawTurns } = split;
-    const historyFor = (summaryRow, notesList) => {
-      const next = splitTurnsBySummary(turns, summaryRow, splitOptions);
-      return [...buildContextBlock({
-        summary: next.usableSummary, notes: next.usableSummary ? notesList : [],
-      }), ...rawTurnMessages(next.rawTurns)];
-    };
-    let history = historyFor(storedSummary, activeNotes);
-    const budget = await estimateBudget({ sessionId, spaceId, model, latestUser });
-    const latestTokens = estimateMessageTokens([{ role: 'user', content: latestUser ?? '' }]);
-    let estimatedTokens = estimateMessageTokens(history) + latestTokens;
-    if (estimatedTokens <= budget.triggerTokens) {
-      return { history, usableSummary, rawTurns, notes: activeNotes, storedSummary, budget,
-        estimatedTokens, compaction: { status: 'not_needed' } };
-    }
-    const plan = planSegmentCompaction({
-      turns, storedSummary, activeNotes, budget, latestUserTokens: latestTokens, model,
-      historyComplete,
-    });
-    if (!plan.needed || !plan.feasible) {
-      return { history, usableSummary, rawTurns, notes: activeNotes, storedSummary, budget,
-        estimatedTokens, plan, compaction: { status: 'not_feasible' } };
-    }
-    if (closed) throw Error('context_closed');
-    let compaction = { status: 'scheduled' };
-    if (estimatedTokens > budget.availableInputTokens) {
-      const promise = startCompaction({ sessionId, model, plan });
-      let result;
+    if (signal?.aborted) throw Error('bunny_turn_closed');
+    return serialize(sessionId, signal, async () => {
+      if (closed) throw Error('context_closed');
       if (signal?.aborted) throw Error('bunny_turn_closed');
-      if (signal) {
-        const aborted = new Promise(resolve => {
-          const onAbort = () => resolve({ status: 'failed', reason: 'aborted' });
-          signal.addEventListener('abort', onAbort, { once: true });
-          promise.finally(() => signal.removeEventListener('abort', onAbort));
+      const splitOptions = { assumeSuffix: historyComplete === false };
+      const readState = () => ({
+        storedSummary: store.getSummary(sessionId),
+        activeNotes: store.listNotes(sessionId),
+      });
+      const splitFor = (summaryRow, notesList) => {
+        const next = splitTurnsBySummary(turns, summaryRow, splitOptions);
+        return {
+          usableSummary: next.usableSummary,
+          rawTurns: next.rawTurns,
+          history: [...buildContextBlock({
+            summary: next.usableSummary, notes: next.usableSummary ? notesList : [],
+          }), ...rawTurnMessages(next.rawTurns)],
+        };
+      };
+      let { storedSummary, activeNotes } = readState();
+      let split = splitFor(storedSummary, activeNotes);
+      const budget = await estimateBudget({ sessionId, spaceId, model, latestUser });
+      if (signal?.aborted) throw Error('bunny_turn_closed');
+      const latestTokens = estimateMessageTokens([{ role: 'user', content: latestUser ?? '' }]);
+      let estimatedTokens = estimateMessageTokens(split.history) + latestTokens;
+      const resultFor = (compaction, plan) => ({
+        history: split.history,
+        usableSummary: split.usableSummary,
+        rawTurns: split.rawTurns,
+        notes: split.usableSummary ? activeNotes : [],
+        storedSummary,
+        budget,
+        estimatedTokens,
+        ...(plan ? { plan } : {}),
+        compaction,
+      });
+      if (estimatedTokens <= budget.triggerTokens) {
+        return resultFor({ status: 'not_needed' });
+      }
+      if (estimatedTokens <= budget.availableInputTokens) {
+        const plan = planSegmentCompaction({
+          turns, storedSummary, activeNotes, budget, latestUserTokens: latestTokens, model,
+          historyComplete,
         });
-        result = await Promise.race([promise, aborted]);
-      } else {
-        result = await promise;
+        if (!plan.needed || !plan.feasible) {
+          return resultFor({
+            status: 'not_feasible',
+            ...(plan.reason ? { reason: plan.reason } : {}),
+          }, plan);
+        }
+        if (closed) throw Error('context_closed');
+        startCompaction({ sessionId, model, plan });
+        return resultFor({ status: 'scheduled' }, plan);
       }
-      compaction = result;
-      if (signal?.aborted) throw Error('bunny_turn_closed');
-      if (result.status === 'committed') {
-        const fresh = store.getSummary(sessionId);
-        const freshNotes = store.listNotes(sessionId);
-        history = historyFor(fresh, freshNotes);
-        const { usableSummary: freshUsable, rawTurns: freshRaw } =
-          splitTurnsBySummary(turns, fresh, splitOptions);
-        estimatedTokens = estimateMessageTokens(history) + latestTokens;
-        return { history, usableSummary: freshUsable, rawTurns: freshRaw,
-          notes: freshUsable ? freshNotes : [], storedSummary: fresh,
-          budget, estimatedTokens, plan, compaction };
+      // Hard cap: wait for the session's single compaction writer, then repeat
+      // with fresh state while the estimated request still exceeds capacity.
+      let compaction = { status: 'not_feasible', reason: 'summary_input_too_large' };
+      let lastPlan;
+      let attempts = 0;
+      while (estimatedTokens > budget.availableInputTokens && attempts < MAX_HARD_CAP_COMPACTIONS) {
+        if (closed) throw Error('context_closed');
+        if (signal?.aborted) throw Error('bunny_turn_closed');
+        const plan = planSegmentCompaction({
+          turns, storedSummary, activeNotes, budget, latestUserTokens: latestTokens, model,
+          historyComplete,
+        });
+        lastPlan = plan;
+        if (!plan.needed) break;
+        if (!plan.feasible) {
+          compaction = { status: 'not_feasible', reason: plan.reason };
+          break;
+        }
+        const beforeVersion = storedSummary?.version ?? 0;
+        const promise = startCompaction({ sessionId, model, plan });
+        const result = await waitWithSignal(promise, signal);
+        attempts++;
+        if (signal?.aborted || closed) {
+          throw Error(closed ? 'context_closed' : 'bunny_turn_closed');
+        }
+        compaction = result;
+        if (result.status === 'conflict') {
+          // Another writer committed a newer summary. Use it for this turn,
+          // never overwrite it with the stale attempt.
+          ({ storedSummary, activeNotes } = readState());
+          split = splitFor(storedSummary, activeNotes);
+          estimatedTokens = estimateMessageTokens(split.history) + latestTokens;
+          break;
+        }
+        if (result.status !== 'committed') break;
+        ({ storedSummary, activeNotes } = readState());
+        split = splitFor(storedSummary, activeNotes);
+        estimatedTokens = estimateMessageTokens(split.history) + latestTokens;
+        if ((storedSummary?.version ?? 0) <= beforeVersion) break;
       }
-    } else {
-      // Background: schedule without blocking the current request.
-      startCompaction({ sessionId, model, plan });
-    }
-    return { history, usableSummary, rawTurns, notes: activeNotes, storedSummary, budget,
-      estimatedTokens, plan, compaction };
+      return resultFor(compaction, lastPlan);
+    });
+  }
+
+  function abort(sessionId) {
+    const entry = inflight.get(sessionId);
+    if (!entry) return false;
+    entry.controller.abort();
+    return true;
   }
 
   async function close() {
@@ -650,6 +780,9 @@ export function createContextCompactor({
     const pending = [...inflight.values()];
     for (const entry of pending) entry.controller.abort();
     await Promise.allSettled(pending.map(entry => entry.promise));
+    for (let round = 0; round < 64 && tasks.size; round++) {
+      await Promise.allSettled([...tasks]);
+    }
     inflight.clear();
   }
 
@@ -660,6 +793,7 @@ export function createContextCompactor({
 
   return Object.freeze({
     prepareTurn,
+    abort,
     close,
     cutoffFor,
     hasInflight(sessionId) { return inflight.has(sessionId); },
