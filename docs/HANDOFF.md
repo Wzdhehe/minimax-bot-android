@@ -9,7 +9,7 @@
 
 ## 2026-12-16 D3 并发、取消、恢复与摘要一致性（55b39e0）
 
-推送状态：本地新增 `f94d694`、`fb278dd`、`55b39e0`（连同 D1 的 `371550b`/`1ffeb50`）尚未推送；`git push origin feat/t-plugins` 仍因 GitHub 443 连接失败（`gh api` 核对远端仍 `9c96179`），待网络恢复统一推送并核对远端包含全部提交。
+推送状态：已推送 `origin/feat/t-plugins`（2026-12-16，GitHub 网络恢复后 `9c96179..bfaa587`，远端核对含 D1 `371550b`/`1ffeb50`、D2 `f94d694`/`fb278dd`、D3 `55b39e0`/`bfaa587`）。
 
 源码提交：`55b39e0`（`feat/t-plugins`，12 个明确路径：修改 `bunny-context-budget.mjs`/测试、`bunny-context-compaction.mjs`、`bunny-context-store.mjs`、`bunny-text-executor.mjs`/测试、`bunny-actions.mjs`、`bunny-preview.mjs`、`test-bunny-model-budget.mjs`、`test-bunny-context-usage.mjs`；新增 `bunny-context-concurrency.test.mjs`、`test-bunny-context.mjs`。未暂存并行 Flutter 改动、未跟踪调研文件与 `.zcode/`）。
 
@@ -27,7 +27,7 @@
 
 ## 2026-12-16 D2 增量上下文摘要（f94d694）
 
-推送状态：本地已提交 `371550b`、`1ffeb50`、`f94d694`；`git push origin feat/t-plugins` 仍因 GitHub 443 连接重置/超时失败（远端 `gh api` 核对仍为 `9c96179`），待网络恢复后重试并核对远端包含三提交。
+推送状态：已随 `9c96179..bfaa587` 推送至 `origin/feat/t-plugins`（见 D3 节核对）。
 
 源码提交：`f94d694`（`feat/t-plugins`，8 个明确路径：新增 `bunny-context-store.mjs`、`bunny-context-compaction.mjs`、`bunny-context-compaction.test.mjs`、`test-bunny-context-safety.mjs`，修改 `bunny-text-executor.mjs`、`bunny-text-executor.test.mjs`、`bunny-actions.mjs`、`bunny-preview.mjs`。未暂存并行 Flutter 改动、未跟踪调研文件与 `.zcode/`）。
 
@@ -41,7 +41,7 @@
 
 ## 2026-12-16 D1 模型上下文预算（371550b）
 
-推送状态：本地已提交 `371550b` 与 `1ffeb50`；D2 提交后统一重试推送（见上节）。
+推送状态：已随 `9c96179..bfaa587` 推送至 `origin/feat/t-plugins`（见 D3 节核对）。
 
 源码提交：`371550b`（`feat/t-plugins`，16 个明确路径：新增 `bunny-context-budget.mjs`、`bunny-context-budget.test.mjs`、`test-bunny-context-usage.mjs`，修改 executor/actions/preview 及 10 个工具链测试夹具窗口。未暂存并行未提交改动 `bunny_home.dart`、`bunny_theme.dart`、`pubspec.yaml`、`bunny_redesign_test.dart` 与未跟踪文件）。
 
