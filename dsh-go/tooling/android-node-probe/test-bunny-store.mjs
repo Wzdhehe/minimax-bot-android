@@ -29,6 +29,12 @@ const inputs = {
 
 const libraryInputs = {
   'rollout-bucket.ts': '35935cdb22c9fec567e7e7e100039137d6a7775beee35d6d1ab6f602d96b3357',
+  'bunny-assignment-purpose.ts': '4e36c9e3149d838fed32c56d09ebdeafd898473455eab22e4fdfb4b4e2566b13',
+  'bunny-task-report.ts': '156dfe69927e51f1863b16a69753933c2932f1e5e4db05afcdbb20308241f422',
+  'bunny-links.ts': 'a80dd2986c7e5900acd3dcf0d77f71498035082929fcf74b52c0a8f36f015826',
+  'asset-markup/markdown-protected.ts': 'b8aafe6ab2be8316ff878cfb7bd8e8fa3e19e008568a707882af0ce4b9561457',
+  'agent-coordination.ts': 'b626573accba6be12cc31f1ee20b860c8acaf0a5ebacf32893bbcd0b997bc5e0',
+  'infra/db/schema/usage.ts': '0a2bf7016ec9f969078e2972c629aed03b84abb13e697000190005e8acf0b067',
   'infra/db/schema/session-resources.ts': '227eec76951ef27ebbc4352a3e1de5faf7d6ede2ceb4d15bf628cb1812dcf9e5',
   'infra/db/write-transaction.ts': '30b4223305a7dff8971e54b2ff062d774d778dd8a2b210f19eec2193288698a2',
   'service/session-system/messages/conversation-message-mapper.ts': '13f6a4f687289bf731f187a7cd5aa9b2319b840347e025ac470a85f3bbdbe303',
@@ -113,7 +119,22 @@ const libraryInputs = {
   'infra/db/schema/sessions.ts': '158780a5a08a7b745097129b4f7166ea4417848c53a2307a4582267d4105dcf1',
   'infra/file/jsonl.ts': 'b306ee98d7f2a8a698eeb5bea1ac3831d8136b9012222e0594d853177c258c99',
   'infra/util/keyed-operation-queue.ts': '9696101a78a9e6e21196648610b0e89bafa4782a3591408fe8ef8ffdacf9b164',
+  'service/session-system/assignment-tasks/index.ts': 'c570d61d99b028596da18ed94f82f6f468b12d6a1d1e76a9a9adf53670b301f8',
   'service/session-system/assignment-tasks/repo/assigned-by-bunny.ts': 'b04b132856de659465f8a2b7ca4d2f241126f0d9f42947ffb99b2d766b1654f2',
+  'service/session-system/assignment-tasks/repo/contract.ts': '3c00a85f0d70ec39cfd33d2c3d797a81f4d985da46243a99dc7dba67761dd38e',
+  'service/session-system/assignment-tasks/repo/codec.ts': '5b60af1588b6a3653729296450cb09b8d6e7b5b5b286b54545644ee03b1e5476',
+  'service/session-system/assignment-tasks/repo/drizzle.ts': 'c708eed6b0e0a104374865d5ee2ec3bf3ce42059ffed4869f60c5f7e8bec5b09',
+  'service/session-system/assignment-tasks/repo/events.ts': 'ae89f4600398bfe78787cd0c7ad7c420d3f214bfec51f81c1b5a3cec77e5b74d',
+  'service/session-system/assignment-tasks/repo/transitions.ts': '32ecc6e01995c95f798c55694dc5c6cee88b667513a964d095fb8e922c7d5096',
+  'service/session-system/assignment-tasks/repo/ownership.ts': '3b7b25b9564f159c017b4d32271ee9b7995e3c3568c464fc5d62f5ad343309eb',
+  'service/session-system/assignment-tasks/repo/assigner-tasks.ts': '17e0482cb6e3b0678cdf9cf191f8c6cca7c81bedbf0e4bf7b23f51fb30e887a4',
+  'service/session-system/assignment-tasks/repo/verdict.ts': '9a46ef0e033e278b2ff796c899b5f113453505bca6dd9ad5608d0cd12ee0ec34',
+  'service/session-system/assignment-tasks/repo/verdict-storage.ts': '168c1766e30e9cc9ef7956498e52879dfa5fba926bf0d36cab05de991981327a',
+  'service/coordinator-text/contracts.ts': '17d2e9277accfb3120e910984fc3243ebb93825f692e700bf7860c2ce2310c4e',
+  'service/coordinator-text/initialize.ts': '2ceb9937964ccb041cc9cd3d357261fac68662644694052ab63c136e4dab6329',
+  'service/coordinator-text/state-block.ts': '1f910991764b35e5de3c22a6c171c07656cac3090059b3a229066b0ae83d6c08',
+  'service/coordinator-text/events.ts': '58e6113bcea6033f1b4bca1eda02d1641c1a10924069e8e7147c436aff031586',
+  'service/coordinator-text/task-session.ts': '409a214f7e35067e911f006b251e19fb659ff39592602e8e8643af49225197c1',
   'service/session-system/files/index-policy.ts': 'cbb42dda94537a813e5ebbf2d65cb83b1549e11b024b28e1e7c944ce3d58e417',
   'service/session-system/files/library/errors.ts': '856431aa6a5680918675ec713927cd7bacdfd2c96e308aeab12cfbd6b79cbc05',
   'service/session-system/files/library/imports.ts': '63701eba6fe6cc0d7aeec86a7c32dde2798a6a53116a7996ff1cbf5e8804bfa0',
@@ -127,7 +148,8 @@ const libraryInputs = {
 };
 
 function inputPath(name) {
-  if (name === 'rollout-bucket.ts') return 'packages/shared/src/rollout-bucket.ts';
+  if (['rollout-bucket.ts', 'bunny-assignment-purpose.ts', 'bunny-task-report.ts', 'bunny-links.ts', 'agent-coordination.ts'].includes(name)) return 'packages/shared/src/' + name;
+  if (name.startsWith('asset-markup/')) return 'packages/shared/src/' + name;
   if (name.startsWith('conversation-contract/')) return 'packages/agent-modules/conversation-contract/src/' + name.slice('conversation-contract/'.length);
   if (name === 'bunny-config.ts') return 'packages/config/src/' + name;
   const base = 'packages/local-runtime-v2/src/';
@@ -163,7 +185,8 @@ async function build(dir) {
     ['../../../../infra/logging/logger.js', 'export const logger={warn(){},error(){},info(){}}'],
     ['../../../write-review/index.js', 'export class WriteReviewBlockedError extends Error {}'],
     ['../../sessions/lifecycle/orphan-sweep.js', 'export const createMainSessionIndex=' + refused + ',sweepSessionOrphans=' + refused],
-    ['../../../coordinator-text/index.js', "export const SPACE_CONTEXT_SUMMARY_TAG='invalid'," +
+    ['../../../coordinator-text/index.js', "export { REVIEW_STOPPED, VERDICT_REVIEW_GAVE_UP } from './service/coordinator-text/events.ts';" +
+      "export const SPACE_CONTEXT_SUMMARY_TAG='invalid'," +
       ['spaceContextConflict','spaceContextLockedSectionChanged','spaceContextRevisionEcho','spaceContextTidyDidNotShrink','spaceContextTooLong']
         .map(name => name + '=' + refused).join(',')],
     ['../reset/bunny-backups.js', "export const BUNNY_DATABASE_BACKUP_NAME='unused',BUNNY_HOME_BACKUP_NAME='unused'," +
@@ -220,6 +243,12 @@ async function build(dir) {
       'export {getTableConfig} from "drizzle-orm/sqlite-core"',
       'export {BunnyWorklineService,readBunnyWorklines} from "./workline.service.ts"',
       'export * from "./bunny-config.ts"', 'export {bunnySpaces} from "./schema/bunny-store.ts"',
+      'export {bunnyAssignmentTasks,bunnyAssignmentTaskEvents,bunnySpaceSessions} from "./schema/bunny-store.ts"',
+      'export {createAssignmentTaskRepository} from "./service/session-system/assignment-tasks/repo/drizzle.ts"',
+      'export {createBunnyAssignmentPurpose,parseBunnyAssignmentPurpose,BUNNY_ASSIGNMENT_PURPOSE_PREFIX} from "./bunny-assignment-purpose.ts"',
+      'export {renderTaskFirstMessage,missingTaskAttachments,renderExecutionReminder} from "./service/coordinator-text/task-session.ts"',
+      'export {renderTaskReport,REVIEW_STOPPED,VERDICT_REVIEW_GAVE_UP} from "./service/coordinator-text/events.ts"',
+      'export {tokenUsage} from "./infra/db/schema/usage.ts"',
       'export {bindRuntimeSqlite} from ' + JSON.stringify(join(host, 'runtime-sqlite-binding.mjs')),
     ].join(';') },
     plugins: [{ name: 'reviewed-store', setup(b) {
@@ -230,6 +259,9 @@ async function build(dir) {
         if (path.endsWith('/infra/db/bunny-store.js')) return { path: join(dir, 'bunny-store.ts') };
         if (path.endsWith('/infra/db/schema/bunny-store.js')) return { path: join(dir, 'schema/bunny-store.ts') };
         if (path === '@mavis/shared/rollout-bucket') return { path: join(dir, 'rollout-bucket.ts') };
+        if (path === '@mavis/shared/bunny-links') return { path: join(dir, 'bunny-links.ts') };
+        if (path === '@mavis/shared/bunny-task-report') return { path: join(dir, 'bunny-task-report.ts') };
+        if (path === '@mavis/shared/agent-coordination') return { path: join(dir, 'agent-coordination.ts') };
         if (path === '@mavis/conversation-contract') return { path: join(dir, 'conversation-contract/index.ts') };
         if (importer === join(dir, 'application/session/root-application.ts')) {
           if (path === '../errors.js') return { path: 'application/errors', namespace: 'fixture' };

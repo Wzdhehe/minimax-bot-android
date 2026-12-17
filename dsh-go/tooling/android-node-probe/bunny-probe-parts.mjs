@@ -6,7 +6,7 @@ import { createBunnyRootAccess } from '../../runtime/minimax-bot-host/bunny-stor
 
 export function probeSchema(api, main) {
   for (const table of [api.sessionLocks, api.turnIngress, api.turnIngressSequences, api.turnIngressClientRequests,
-    api.queueItems, api.queuePauses, api.queueRowMigrations, api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.legacyMessages, api.messageRowMigrations, api.messageRows, api.sessionAssets, api.sessionAssetIndexState]) {
+    api.queueItems, api.queuePauses, api.queueRowMigrations, api.projects, api.sessions, api.sessionAgentState, api.sessionFtsKeys, api.sessionSideChats, api.legacyMessages, api.messageRowMigrations, api.messageRows, api.sessionAssets, api.sessionAssetIndexState, api.tokenUsage]) {
     const { name, columns } = api.getTableConfig(table);
     main.rawDb.exec('CREATE TABLE "' + name + '" (' + columns.map(c => '"' + c.name + '" ' + c.getSQLType() + (c.primary ? ' PRIMARY KEY' : '')).join(',') + ')');
   }
@@ -42,7 +42,7 @@ export function probeRoot(api, main, dataDir, store, sessions, created, pointer)
   const roots = createBunnyRootAccess({ sessions, application });
   const coordinator = api.initializeBunny({ dataDir, bunnyDb: store.db, agents, roots });
   const messages = api.createMessageRepository({ db: main.db, sourceProjectionEnabled: false });
-  return { roots, coordinator, messages };
+  return { roots, coordinator, messages, creation, created };
 }
 
 export function probeQueue(api, main, sessions) {
@@ -59,9 +59,10 @@ export function probeQueue(api, main, sessions) {
     isLeaseOwnerAlive: () => false,
     sessionAdmission: { rejectionInTransaction(tx, { sessionId }) {
       const row = tx.select().from(api.sessions).all().find(s => s.sessionId === sessionId);
-      if (row?.agentName !== 'bunny' || row.sessionType !== 'root' || row.sessionKind !== 'conversation') {
-        return 'invalid-session';
-      }
+      if (row?.agentName !== 'bunny' || row.sessionKind !== 'conversation') return 'invalid-session';
+      if (row.sessionType === 'root') return;
+      if (row.sessionType === 'branch' && row.visibility === 'hidden' && api.parseBunnyAssignmentPurpose(row.purpose)) return;
+      return 'invalid-session';
     } },
   });
   const capability = api.createQueueDispatchCapability({ repository, acceptance, facts });
