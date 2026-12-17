@@ -22,12 +22,12 @@
 | 双库独立存储（`state.db`+`bunny.db`）、队列、回合准入/结算、重开恢复 | 有 | 有（`bunny-probe-parts.mjs` 复用官方服务） | 已复用 |
 | 交付物面板 | `/library`：全量产物 + 分类 + 跳产出会话 | `/bunny/files`：自建 `preview_files` 文本库 | 有壳缩水 |
 | Space（事项工作线） | 主提示词/工具/目录镜像/TUI `/space` 全链 | 仅宿主层 `BunnyStoreSession` 夹具；HTTP/UI 无 | 产品缺失 |
-| 后台任务（Assignments） | 独立任务会话、后台运行、报告回传、审批/等待、`/tasks` | 官方供应链（33c0e8f）+ A1 创建/幂等恢复（6204d5d）+ A2 独立任务调度/主聊隔离（00180fd，Linux 集成待验）；`background_task` 在 preview 注入 `createTask` 时异步派工（无注入仍同步递归对照），任务单槽串行/等待释放槽/权限 claim/取消/恢复已实现；A3（`779c3ad`）任务事件投影与游标分页查询已实现（`/bunny/tasks`、`/bunny/task`；Linux 集成待验）；U2（`521fc64`）新增 Flutter 任务侧栏/抽屉、资料空间入口与只读任务详情回放，4a8dfd4 补公开思考摘要投影与详情「思考摘要」卡；A4（`4f7a770`）共享审批/Ask 卡片、追加/停止、完成报告回传（幂等/失败重试/主模型一次性注入）与主聊收件箱卡片/报告卡/任务深链已实现（Flutter 测试未运行；Linux 待验）；C2（`1a6e193` + 加固 `5ad9715`）新增独立受限 JavaScript 执行器模块（语言级隔离、只读 inputs、暂存输出、步数/时间/内存/输出限制、扩展 runtime 输出二次校验）；Windows 主机 40 项单测通过，未接工作模型；仍缺 N1 后台通知、C3 工作模型修复重跑/产物发布，Android 独立 UID 隔离与设备待验 | 部分对齐，任务交互与报告已接入（待验证） |
+| 后台任务（Assignments） | 独立任务会话、后台运行、报告回传、审批/等待、`/tasks` | 官方供应链（33c0e8f）+ A1 创建/幂等恢复（6204d5d）+ A2 独立任务调度/主聊隔离（00180fd，Linux 集成待验）；`background_task` 在 preview 注入 `createTask` 时异步派工（无注入仍同步递归对照），任务单槽串行/等待释放槽/权限 claim/取消/恢复已实现；A3（`779c3ad`）任务事件投影与游标分页查询已实现（`/bunny/tasks`、`/bunny/task`；Linux 集成待验）；U2（`521fc64`）新增 Flutter 任务侧栏/抽屉、资料空间入口与只读任务详情回放，4a8dfd4 补公开思考摘要投影与详情「思考摘要」卡；A4（`4f7a770`）共享审批/Ask 卡片、追加/停止、完成报告回传（幂等/失败重试/主模型一次性注入）与主聊收件箱卡片/报告卡/任务深链已实现（Flutter 测试未运行；Linux 待验）；C2（`1a6e193` + 加固 `5ad9715`）新增独立受限 JavaScript 执行器模块（语言级隔离、只读 inputs、暂存输出、步数/时间/内存/输出限制、扩展 runtime 输出二次校验）；C3（`39fed13`）已接入工作模型/任务循环与主助手工具编排：`run_code` 提供结构化错误反馈、失败修复重跑、成功后 `writeOutput` 暂存输出原子发布（不覆盖）与任务事件 `artifact.delivered`，主助手串行 `callTool` 按白名单/权限校验，失败或取消不发布暂存输出、不向本轮附加子调用新建文件（副作用不回滚）；Flutter 产物可从任务详情/资料页打开并跳回来源任务；Windows 主机 42 项、联合 96 项、14 个探针脚本通过（Flutter 测试未运行，Linux 与设备未验证）；仍缺 N1 后台通知、Android 独立 UID 隔离与设备待验 | 部分对齐，任务交互与报告已接入（待验证） |
 | 记忆 / 工作状态账本 / 会话检索 / 分段压缩 / 新建对话 | 全套模块与数据表 | 无 | 完全缺失 |
 | 重置备份恢复 / 表情 / 已读同步 / 定时唤醒 / onboarding / 遥测 | 全套 | 无（仅回合级「已读」文案） | 完全缺失 |
 | 模型预设（Apollo presets、默认模型） | 有 | 无；只有助手/任务模型手选 | 缺失 |
 | 附件 | 每条消息最多 4 个；Main 文件 FD 导入；附件注册/降级 | 单条 1 个；loopback 分块入预览库 | 缩水 |
-| 子代理 `task(explore/verifier)`、`skill`、`run_code`(PTC) | 主对话工具面 | 无 | 缺失 |
+| 子代理 `task(explore/verifier)`、`skill`、`run_code`(PTC) | 主对话工具面 | 主助手已提供受限 `run_code` 串行工具编排（C3，`39fed13`，每次脚本一个动作、无并行 Promise）与工作模型/任务脚本执行；仍无 `task`/`skill` | 部分缺失 |
 
 ## 三、完全缺失的核心能力（官方有、移动端没有）
 
@@ -82,7 +82,7 @@
 
 ### 12. 只读辅助子代理与主对话工具面
 - **官方**：主对话可用 `task(explore/verifier)`（`bunny.helperAgents` 默认开）、`skill`、`run_code`（PTC）、`send_to_user`（数组分段/end_turn）、`working_state`、`ask_user`、`session_list/get/messages`（只读查看用户自建会话，不能发消息/停止/归档）、`project_list` 及 `run_code` 调普通工具。
-- **移动端**：无 `task`/`skill`/`run_code`/`send_to_user`/`working_state`/`session_*`；工具按角色与请求条件提供，候选包括 `ask_user`、`background_task`、`deliver_file/list_deliverables/rename_deliverable/move_deliverable/rename_folder/move_folder/delete_deliverable/delete_folder`，有附件时加 `list_attachments/read_attachment`；无 deliverables vs evidence 角色划分。
+- **移动端**：无 `task`/`skill`/`send_to_user`/`working_state`/`session_*`；`run_code` 已实现受限 JS 执行与主助手串行 `callTool` 工具编排（C3，`39fed13`，无并行 Promise 编排）；工具按角色与请求条件提供，候选包括 `ask_user`、`background_task`、`run_code`、`deliver_file/list_deliverables/search_files/read_deliverable/edit_deliverable/rename_deliverable/move_deliverable/rename_folder/move_folder/delete_deliverable/delete_folder`，有附件时加 `list_attachments/read_attachment`；无 deliverables vs evidence 角色划分。
 
 ### 13. 引导、首次使用、遥测、反馈
 - **官方**：`orchestration/onboarding.ts`（sections `first_message/first_dispatch/first_item/first_report/card_*/closing_offer`，首次使用记 `bunny.introduced`）；`onboarding.md`、`first-use.ts`、`first-lookup-dispatch-check.ts`、`greeting-origin.ts`（`bunny-bootstrap:<session>:<attempt>`）、`feedback-report.ts`（`kind:'bunny-feedback'`，主对话最近回复前 7 天、采集预算 110s）、`telemetry/*`（`bunny_task_created_total` 等指标、`local_runtime_bunny_task_telemetry` 表）、`space-tidy.service.ts`。
@@ -90,14 +90,14 @@
 
 ## 四、有实现但明显缩水 / 语义不同
 
-1. **交付物库**：官方 `/library` 是全量产物索引（`ArtifactLibraryService` + `local_runtime_artifact_library` 导入产物 `imported` 标签、分类 `Doc/Web/Image/Sheet/Link/File`、单页 200 条、行内 `sessionId` 可按 `o` 跳回产出会话、`/library [space name|id]`，`tui/features/bunny/library.ts`）。移动端是自建 `bunny-files.mjs` 的 `preview_folders/preview_files`（主库），只存 agent 文本（≤262144 字节/文件、目录 8 层），有搜索/类型筛选/排序/文件夹增删改移/本地镜像导出/地址复制；**没有**任务会话跳转、没有分类语义、没有导入资产库，且 `ArtifactLibraryService` 虽在 `bunny-preview.mjs` 实例化，未接入 `deliver_file`/`/bunny/files`；后续已有文件与文件夹删除操作，审批缺口见[审计](bunny-roadmap-audit.md)；图片/视频/音频/PDF 明确不支持应用内预览（`bunny_files.dart:229-234,745-751`）。
+1. **交付物库**：官方 `/library` 是全量产物索引（`ArtifactLibraryService` + `local_runtime_artifact_library` 导入产物 `imported` 标签、分类 `Doc/Web/Image/Sheet/Link/File`、单页 200 条、行内 `sessionId` 可按 `o` 跳回产出会话、`/library [space name|id]`，`tui/features/bunny/library.ts`）。移动端是自建 `bunny-files.mjs` 的 `preview_folders/preview_files`（主库），只存 agent 文本（≤262144 字节/文件、目录 8 层），有搜索/类型筛选/排序/文件夹增删改移/本地镜像导出/地址复制；C3（`39fed13`）起查看器按 `task:<id>` 来源显示「来自任务」并在资料页/主聊可跳转任务（无回调时仅展示），但仍**没有**完整任务会话索引导航、没有分类语义、没有导入资产库，且 `ArtifactLibraryService` 虽在 `bunny-preview.mjs` 实例化，未接入 `deliver_file`/`/bunny/files`；后续已有文件与文件夹删除操作，审批缺口见[审计](bunny-roadmap-audit.md)；图片/视频/音频/PDF 明确不支持应用内预览（`bunny_files.dart:229-234,745-751`）。
 2. **附件**：官方每条消息最多 4 个、Main 文件 FD 导入、附件注册与多模态预算；移动端单条消息仅 1 个附件（`bunny_home.dart` 单个 `attachment` 槽），本地文件走鉴权 loopback 分块上传（384KiB/块）进 guest 预览 SQLite（`bunny-attachments.mjs`，单文件上限 128MiB；zip 200 条目/8MiB 条目/32MiB 总量仅声明未执行），发送只带 `attachmentId`；对模型降级成 `<attachment ... reason="unsupported_mime">` 文本并暴露 `list_attachments/read_attachment`（文本 ≤32000 字符，二进制仅元数据）。图片 JPG/PNG/GIF/WEBP ≤10MB、视频 MP4/MOV/AVI/MKV ≤512MB（原生 `minimax/bunny-files uploadVideo` 换 `mm_file://`，失败仅 ≤512KB 回退 inline）。无真实 provider 对本地附件引用的端到端验证。
 3. **权限**：官方四档 `follow/default/auto/bypassPermissions`（`contracts.ts`）；移动端三档（`bunny-preview.mjs` 的 `PERMISSIONS`）。权限询问路由（主对话持久化 Turn source/continuedFromTurnId，任务询问回 `originChannel`，地址不完整留桌面不自动批准）移动端无。
 4. **模型上下文窗口**：`/bunny/model` 后端接受 `contextWindow` 覆盖（`bunny-preview.mjs:227-239`），但 UI `bunny_model_sheet.dart:164-172` 的 `_confirm()` 不发送该字段，只展示当前值。
 5. **引用格式**：官方 `<user-provided-context>` 引用块；移动端 `bunny-actions.mjs` 直接拼 `'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + …`。
 6. **输出结构**：官方 `send_to_user` 支持数组多条气泡、`end_turn`、任务链接；移动端只按 `MAX_SEGMENT_TEXT` 把可见文本块存成多条 assistant 消息，无任务链接、无 end_turn。
 7. **回复形态**：移动端等待期只显示「正在思考」气泡，结束再拉最终正文（HANDOFF 12-15）；`delta()` 只被非 coordinate 路径/测试使用。
-8. **流式附件/工具**：移动端工具固定 9 个左右（含 `background_task`），无官方的主对话协调工具与通用工具集；无 shell；代码执行仅 C2 独立执行器模块（1a6e193 + 加固 5ad9715），尚未接入模型工具面；无网页/图像等能力。
+8. **流式附件/工具**：移动端工具按注册表共 16 个（含 `run_code` 与 `search_files/read_deliverable/edit_deliverable` 等），无官方的主对话协调工具与完整通用工具集；无 shell；代码执行已由 C3（`39fed13`）接入工作模型/任务循环（受限 JS `script_execution`，失败反馈、修复重跑、成功发布暂存输出）与主助手串行 `callTool` 工具编排（`tool_orchestration`，需审批返回 `approval_required`，最多 32 次，参数 64 KiB 预算）；无网页/图像等能力。
 
 ## 五、只在宿主/夹具层验证、不在产品路径
 
