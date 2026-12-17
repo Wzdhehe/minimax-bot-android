@@ -5,7 +5,19 @@
 
 从 [桌面体验对齐总计划](BUNNY-DESKTOP-PARITY.md) 开工。Windows 接 V1，Linux 独立接 P0。基线 `ef8a104`。C2 已有 JS 子集解释器，独立 Android UID 服务尚未实现。C3 暂存输出与立即生效的子调用要分开验收。此次只更新规划，未新增运行证据。
 
-V1 的 Flutter 基线修复与 Preview 重建结果见下一节（`da14858`）；V1 设备功能验收按用户要求由本人执行，尚未验证。
+V1 的 Flutter 基线修复与 Preview 重建结果见下一节（`da14858`）；V1 设备功能验收按用户后续要求改由 agent 在 emulator-5554 执行，实测进展、根因与修复见“2026-12-17 V1 设备实测：并行工具调用与失败码修复”一节，仍有未验项。
+
+## 2026-12-17 V1 设备实测：并行工具调用与失败码修复（08c649a / f13d844 / 45b8247）
+
+推送状态：源码提交 `08c649a`、`f13d844`、`45b8247` 与本节文档提交推送至 `origin/feat/t-plugins`（2026-12-17）。本轮只做 Windows 本机单测、Preview 重建安装与 emulator-5554 实测；Linux 集成与 P0 仍 `待验`。用户先要求设备验收由本人执行，后在观察模拟器时改由 agent 代打并现场修复（“你测试吧，我看着”）；上一节“V1-3/V1-4 按用户要求改由用户本人执行”自此改由 agent 执行，未验项以本节为准。
+
+- 设备诊断（`08c649a`/`f13d844` 构建）：此前主聊/任务失败被错记为 `broker_stream_failed`，实际是 FD 客户端把所有回调抛错包装为 `broker_stream_failed`。补安全失败码后实测任务 `mvs_fe74e007943f49eba64fb5d7d5c222b0` 失败 meta `failure:"multiple_actions"`（模型同一轮返回多个 `tool_use`），主聊 `turn_1cb8851b-9746-45e7-92d8-69d877d78a3e` 失败 `failure:"tool_loop_limit"`（16.2s）。用户观察到的“任务完成后主会话循环死掉”并非主会话卡死：失败后主聊仍可正常回复（`hi` 约 2.0s）。
+- `08c649a fix(bunny): report safe turn failure codes`：`bunny-text-executor.mjs` 增加 `onFailure`，仅把匹配 `^[a-z0-9_]{1,64}$` 的 `error.message` 作为失败码上报，其余映射 `bunny_internal_error`；`bunny-preview.mjs` 主 executor 与 taskExecutor 把失败码写入对应用户消息 `preview_messages.meta.failure`（不跨 broker 边界传诊断文本）。`bunny-text-executor.test.mjs` 18 pass / 0 fail。
+- `f13d844 fix(bunny): preserve safe callback failure codes on model FD streams`：`model-fd-client.mjs` 导出 `streamFailureCode(error)`，`BrokerError` 保留 code，仅保留 `^[a-z][a-z0-9_]{0,63}$` 的回调错误消息（如 `multiple_actions`），其余 `broker_stream_failed`；读端 helper 增 `callback-code` 模式并补单测。Windows 可移植单测通过；FD spawn 集成用例在 Windows `spawn ENOTSUP` 未运行。
+- `45b8247 fix(bunny): support parallel tool calls in one model step`：`bunny-actions.mjs` 的 `streamOnce` 收集同一模型步骤的多个动作（Anthropic 按 `tool_use`/`e.index`；OpenAI completions 按 `tool_calls` 的 `call.index`；OpenAI responses 按 `function_call`；Gemini 按 `part.functionCall`），`work()` 按顺序逐个执行，文本只附在首个 assistant toolCall 消息；遇到 `ask_user` 或需审批动作在原位暂停并返回（已执行动作保留、后续动作不执行）；`MAX_TOOL_STEPS=6` 未改。`test-bunny-tools.mjs` 新增 3 个并行回归用例；`node --test test-bunny-tools.mjs test-bunny-run-code.mjs test-bunny-permission.mjs test-bunny-authorized-files.mjs test-bunny-attachments.mjs` 5/5 PASS；`test-bunny-preview-ask.mjs`、`test-bunny-permission-decisions.mjs`、`test-bunny-overwrite.mjs` 3/3 PASS。
+- 设备复测（APK `D:\mbotapp\dsh-go\app\build\app\outputs\flutter-apk\app-x64-debug.apk`，SHA256 `f54f10e2da980e604b3753f0907c77b31589e4070f8edaf5473a544c86c03bfb`，构建日志 `preview-build4/5/6.log` 均 `SCRIPT_EXIT=0` + `bot_ready`）：发送原失败提示词 `Dispatch a background task. Use sales.csv from folder v1 as input, sum amounts by month with run_code, and generate report.md in folder v1 reporting January total, February total and grand total.`；主聊 `turn_09a31f03-c795-403f-8313-62d49458f922` completed（约 6.7s）；任务 `mvs_85213fbb44934de9851a9495a561d47a` completed（约 15.7s）。`preview_files` 新增 `v1/report.md`（369 B，`file_a14f1722-cf9a-452e-be23-2c485c514b69`，source `task:mvs_85213fbb...`），内容核对 `January (2026-01) total: 25`、`February (2026-02) total: 7`、`Grand total (all amounts): 32`。任务事件 `seq3 message.user` → `seq4/5 run_code` 失败 `syntax_error`（3ms）→ `seq6 thinking.summary` → `seq7/8 run_code` completed（结果 `jan:25,feb:7,grand:32,rowCount:3`）→ `seq9 artifact.delivered` → `seq10 thinking.summary` → `seq11/12 read_deliverable` → `seq13/14 message.assistant` → `seq15 round.ended completed` → `seq16 task.ended completed`。主聊界面单张报告卡（截图 `D:\android-setup\tmp\v1\s30.png`/`s31.png`），任务详情工具/思考/回复/完成卡正常（`s32.png`–`s34.png`），抽屉任务分组与未读正常（`s35.png`），资料空间列出 `Trash`/`v1`/`ke.txt`（`s36.png`）。
+- 仍未由 agent 验证（不得记为通过）：产物在资料页/任务详情/主聊文件卡点击打开；任务运行期间主聊并发提问成功返回；授权交付物输入与 SAF 引用分别验证；故障场景（A 覆盖审批时 B 可推进、主聊拒绝 A 后旧详情不能批准、允许一次、普通 Ask 超时 60s 补答、停止只影响目标、回主聊保留草稿与位置、重启不重复交付、无公开摘要不编造思考）；`tool_loop_limit` 在 `MAX_TOOL_STEPS=6` 下仍是潜在风险，若再现需给主聊记录工具调用 meta 再评估。
+- 环境限制记录：`test-bunny-store.mjs` 直接 `node --test` 失败是缺 Linux 运行阶段参数/环境，非回归；`model-fd-client.test.mjs` 的 FD spawn 用例在 Windows 无法运行（可移植失败码单测已通过）；`init.d` 空目录残留无法删除（无影响）。
 
 ## 2026-12-17 V1 Windows 产品闭环：Flutter 基线修复与 Preview 重建（da14858）
 
