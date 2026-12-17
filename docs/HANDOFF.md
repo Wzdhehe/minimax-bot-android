@@ -7,6 +7,24 @@
 
 先读 [`dsh-go/AGENTS.md`](../dsh-go/AGENTS.md)、[开发计划书](BUNNY-ROADMAP.md)、[差异报告](research/bunny-gap-mobile-vs-official.md) 与 [开发入口](DEVELOPMENT.md)。正式入口与 Preview 分开验收；Windows 无法运行依赖 Linux `.so` 的 `test-bunny-preview.py` / `test-bunny-store.mjs` / `test-bunny-chat.mjs`，不得写成通过。
 
+## 2026-12-16 D3 并发、取消、恢复与摘要一致性（55b39e0）
+
+推送状态：本地新增 `f94d694`、`fb278dd`、`55b39e0`（连同 D1 的 `371550b`/`1ffeb50`）尚未推送；`git push origin feat/t-plugins` 仍因 GitHub 443 连接失败（`gh api` 核对远端仍 `9c96179`），待网络恢复统一推送并核对远端包含全部提交。
+
+源码提交：`55b39e0`（`feat/t-plugins`，12 个明确路径：修改 `bunny-context-budget.mjs`/测试、`bunny-context-compaction.mjs`、`bunny-context-store.mjs`、`bunny-text-executor.mjs`/测试、`bunny-actions.mjs`、`bunny-preview.mjs`、`test-bunny-model-budget.mjs`、`test-bunny-context-usage.mjs`；新增 `bunny-context-concurrency.test.mjs`、`test-bunny-context.mjs`。未暂存并行 Flutter 改动、未跟踪调研文件与 `.zcode/`）。
+
+- `bunny-context-budget.mjs`：新增大工具输出省略 `omitOldestLargeToolOutput`（阈值 200 token；仅只读可重取工具 `list_deliverables/search_files/read_deliverable/list_attachments/read_attachment`，生成含 `omitted/tool/tool_call_id/original_chars` 的引用占位，副作用工具与小结果不改）。
+- `bunny-actions.mjs`：`planRequest` 移除静默整回合丢弃；超 token/1 MiB 字节预算时先省略最旧可重取大工具输出，仍不足直接抛 `context_window_too_small`/`request_too_large`，不清空历史/消息数组。
+- `bunny-context-store.mjs`：`commitCompaction` 在 `BEGIN IMMEDIATE` 事务内先调用注入的 `sessionExists`（预览接入 `local_runtime_sessions` 查询），会话已删除返回 conflict 不写，再校验 version/cutoff CAS；notes 非法操作仍整事务回滚。
+- `bunny-context-compaction.mjs`：每会话 Promise 队列串行 `prepareTurn`（信号中止立即拒绝并跳过排队任务）；单飞压缩；`abort(sessionId)` 中止该会话进行中摘要流；摘要请求超时 `SUMMARY_REQUEST_TIMEOUT_MS=120000`（可配置、`finally` 清除计时器、晚到/部分输出一律不解析提交，原因区分 timeout/aborted）；硬上限循环最多 `MAX_HARD_CAP_COMPACTIONS=8` 次，每次重读摘要/账本按新计划继续，冲突时改用其他写入者已提交摘要且不覆盖；`close()` 标记关闭、中止全部在途压缩并等待任务收敛。失败/超时/冲突不自动重试、不重复发摘要请求。
+- `bunny-text-executor.mjs`：`abort(sessionId,turnId)` 校验目标会话/回合匹配后取消该回合并调用 `context.abort(sessionId)`，不影响其他会话；`close()` 经 `context.close()` 等待压缩收敛。
+- `bunny-preview.mjs`：`createContextStore` 注入基于 `local_runtime_sessions.session_id` 的同步 `sessionExists` 查询；摘要请求已透传 AbortSignal，超时/停止由 compactor 统一 abort；启动只读取已提交摘要/账本（事务外无未提交行），提交成功回调清空该会话 usage 锚点。
+- 新增 `bunny-context-concurrency.test.mjs`（9 node:test 用例）：会话存在校验、per-session 串行与跨会话并行、后台压缩不阻塞发送/压缩期切模型复用单飞请求/锚点失效、停止中止摘要流且不提交部分输出（无信号中止也不自动重试）、超时与晚到输出不落库、close 中止并拒绝新任务、硬上限多次压缩收敛、压缩期间新消息保留为 cutoff 后原文、真实 SQLite 文件跨进程崩溃/重启恢复（kill 子进程后无半个摘要/回合，重启只读已提交摘要且不重复摘要请求、原始消息行哈希不变）。
+- 新增 `test-bunny-context.mjs`：真实 SQLite 双文件（主库消息/摘要表 + 独立 bunny 库）多进程集成，覆盖压缩期间新消息落库与切模型、取消不提交、过期版本/已删会话冲突、重启复用摘要不重复请求、原消息行与 bunny 库哈希不变。使用 `node:sqlite`（`--sqlite-only` 模式，Windows 本机实际执行 PASS）；传入 Linux `<library> <wrapper> <source>` 参数会明确输出 BLOCKED 并以退出码 2 结束，未走 SQLite FD addon/官方 lazy store/官方消息仓库，不得计为 Linux 集成通过。
+- 更新测试：`test-bunny-model-budget.mjs` 将静默整回合裁剪/旧大工具回合断言改为 D3 省略占位与显式错误（保留字节精确边界、长中文、4 协议、工具组完整覆盖）；`test-bunny-context-usage.mjs` 锚点投影超限改为发送前 `context_window_too_small` 且不丢回合/不发第二请求；`bunny-text-executor.test.mjs` 增补 abort 取消上下文与跨会话忽略测试。
+- 验证（Windows 本机实际执行，2026-12-16）：`node --check` 上述 12 路径；`node --test bunny-context-budget.test.mjs` 14 pass、`bunny-context-compaction.test.mjs` 9 pass、`bunny-context-concurrency.test.mjs` 9 pass、`bunny-text-executor.test.mjs` 13 pass、`bunny-store-session.test.mjs` 24 pass；定向脚本 `test-bunny-model-budget/tools/timeline/preview-ask/permission/permission-decisions/overwrite/model-media/local-files/authorized-files/attachments/context-usage/context-safety` 与 `test-bunny-context.mjs --sqlite-only` 全部 PASS（local-files 24/24）。
+- 未验证/边界：`test-bunny-preview.py`、`test-bunny-store.mjs`、`test-bunny-chat.mjs` 及依赖 Linux `.so`/官方 lazy store/SQLite FD 绑定的真机双库未在 Windows 运行，P0 待验标记保留；`test-bunny-context.mjs` 虽通过但为 `node:sqlite` 文件级双库多进程，不等同于 Linux FD 绑定验收。未构建 APK/真机/模拟器；`bunny_home.dart` 有并行未提交改动且本机无 Flutter/Dart，`context_window_too_small` 的 Flutter 可操作文案映射留待 U2（当前 UI 显示通用发送失败）；摘要压缩的用户无感状态和 `/new-bunny` 重置仍未做。`round-budget` 免费调用/提醒轮次仍未接入（见 D2 说明）。
+
 ## 2026-12-16 D2 增量上下文摘要（f94d694）
 
 推送状态：本地已提交 `371550b`、`1ffeb50`、`f94d694`；`git push origin feat/t-plugins` 仍因 GitHub 443 连接重置/超时失败（远端 `gh api` 核对仍为 `9c96179`），待网络恢复后重试并核对远端包含三提交。
