@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
+import 'package:dsh_app/bunny/bunny_markdown.dart';
 import 'package:dsh_app/bunny/bunny_task_controls.dart';
 import 'package:dsh_app/bunny/bunny_task_detail.dart';
 import 'package:dsh_app/bunny/bunny_task_sidebar.dart';
@@ -1279,5 +1280,196 @@ void main() {
     expect(find.text('主聊回复'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  test('delivered-file markup and markdown previews stay readable and code fences intact', () {
+    const raw = '已完成。\n<deliver-assets>\n<media type="file" role="deliverable" src="v1/report.md" name="report.md" />\n</deliver-assets>';
+    final normalized = bunnyNormalizeDeliverAssets(raw);
+    expect(normalized.contains('<media'), isFalse);
+    expect(normalized.contains('deliver-assets'), isFalse);
+    expect(normalized.contains('report.md'), isTrue);
+    expect(normalized.contains('已完成。'), isTrue);
+    const fenced = '```html\n<media src="x.png" />\n```';
+    expect(bunnyNormalizeDeliverAssets(fenced), fenced);
+    const fallback = '<media src="v1/sales.csv" />';
+    expect(bunnyNormalizeDeliverAssets(fallback).trim(), 'sales.csv');
+    const md = '**结论**：已生成 `report.md`，详见 [报告](https://example.com)。\n- 第一项\n> 注意';
+    final preview = bunnyMarkdownPreview(md, zh: true);
+    expect(preview.contains('**'), isFalse);
+    expect(preview.contains('`'), isFalse);
+    expect(preview.contains('https://'), isFalse);
+    expect(preview.contains('结论'), isTrue);
+    expect(preview.contains('report.md'), isTrue);
+    expect(preview.contains('第一项'), isTrue);
+    expect(preview.contains('注意'), isTrue);
+    expect(bunnyMarkdownPreview('```dart\nvoid main() {}\n```', zh: false), '[code]');
+  });
+
+  testWidgets('task report card renders markdown and delivered-file markup as plain preview', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 900);
+    addTearDown(tester.view.reset);
+    const report = BunnyTaskReportMeta(
+      reportKey: 'tr_preview',
+      taskId: 'task-1',
+      title: '报告任务',
+      state: 'completed',
+      finalReply: '**结论**：已生成 `report.md`\n<deliver-assets>\n<media type="file" role="deliverable" src="v1/report.md" name="report.md" />\n</deliver-assets>',
+      artifactCount: 1,
+      artifacts: [BunnyTaskReportArtifact(name: 'report.md', folder: 'v1', size: 369)],
+      createdAtMs: 1700000200000,
+    );
+    await tester.pumpWidget(bunnyApp(const Scaffold(
+      body: Padding(
+        padding: EdgeInsets.all(16),
+        child: BunnyTaskReportCard(report: report),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    final reply = tester.widget<Text>(find.byKey(const Key('bunny.task.report.reply.tr_preview')));
+    final text = reply.data ?? '';
+    expect(text.contains('**'), isFalse);
+    expect(text.contains('`'), isFalse);
+    expect(text.contains('<media'), isFalse);
+    expect(text.contains('deliver-assets'), isFalse);
+    expect(text.contains('结论'), isTrue);
+    expect(text.contains('report.md'), isTrue);
+  });
+
+  testWidgets('markdown renderer hides delivered-file tags outside code fences', (tester) async {
+    await tester.pumpWidget(bunnyApp(const Scaffold(
+      body: BunnyMarkdown(
+        text: '已完成。\n<deliver-assets>\n<media type="file" role="deliverable" src="v1/report.md" name="report.md" />\n</deliver-assets>',
+      ),
+    )));
+    await tester.pumpAndSettle();
+    final rendered = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((widget) => widget.text.toPlainText())
+        .join('\n');
+    expect(rendered.contains('<media'), isFalse);
+    expect(rendered.contains('deliver-assets'), isFalse);
+    expect(rendered.contains('report.md'), isTrue);
+    expect(rendered.contains('已完成'), isTrue);
+  });
+
+  testWidgets('permission card hides raw option rows and pins actions inside compact inbox', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 800);
+    addTearDown(tester.view.reset);
+    final request = BunnyTaskRequest.fromMap({
+      'requestId': 'p-compact',
+      'kind': 'permission',
+      'status': 'pending',
+      'steps': [
+        {
+          'question': 'Bunny 请求覆盖文件「v1/report.md」，是否允许？',
+          'options': [
+            {'label': 'allow', 'description': '仅本次允许'},
+            {'label': 'deny', 'description': '不执行此操作'},
+          ],
+        },
+      ],
+      'permission': {'action': 'overwrite_deliverable', 'risk': 'high', 'expiresAt': 1700000600000},
+      'createdAtMs': 1700000000000,
+    }, sessionId: 'task-1');
+    String? decision;
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: Center(
+        child: SizedBox(
+          width: 400,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 150),
+            child: BunnyTaskRequestCard(
+              request: request,
+              interactive: true,
+              compact: true,
+              pending: true,
+              taskTitle: '覆盖报告任务',
+              onAnswer: (_) async {},
+              onPermission: (value) async => decision = value,
+            ),
+          ),
+        ),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('allow'), findsNothing);
+    expect(find.text('deny'), findsNothing);
+    expect(find.textContaining('是否允许'), findsOneWidget);
+    final allow = find.byKey(const Key('bunny.task.request.allow.p-compact'));
+    final deny = find.byKey(const Key('bunny.task.request.deny.p-compact'));
+    expect(allow, findsOneWidget);
+    expect(deny, findsOneWidget);
+    final cardRect = tester.getRect(find.byKey(const Key('bunny.task.request.p-compact')));
+    expect(cardRect.height, lessThanOrEqualTo(150));
+    expect(cardRect.contains(tester.getRect(allow).center), isTrue);
+    expect(cardRect.contains(tester.getRect(deny).center), isTrue);
+    await tester.tap(allow);
+    await tester.pumpAndSettle();
+    expect(decision, 'allow');
+  });
+
+  testWidgets('compact ask card keeps submit pinned while options scroll', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 800);
+    addTearDown(tester.view.reset);
+    final request = BunnyTaskRequest.fromMap({
+      'requestId': 'q-compact',
+      'kind': 'ask',
+      'status': 'pending',
+      'steps': [
+        {
+          'question': '范围？',
+          'multiple': false,
+          'options': [
+            {'label': '一月'},
+            {'label': '二月'},
+            {'label': '三月'},
+          ],
+        },
+        {
+          'question': '备注？',
+          'multiple': false,
+          'options': [
+            {'label': '加急'},
+          ],
+        },
+      ],
+      'createdAtMs': 1700000000000,
+    }, sessionId: 'task-1');
+    String? answer;
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: Center(
+        child: SizedBox(
+          width: 400,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 190),
+            child: BunnyTaskRequestCard(
+              request: request,
+              interactive: true,
+              compact: true,
+              pending: true,
+              taskTitle: '汇总任务',
+              onAnswer: (value) async => answer = value,
+              onPermission: (_) async {},
+            ),
+          ),
+        ),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    final submit = find.byKey(const Key('bunny.task.request.submit.q-compact'));
+    final cardRect = tester.getRect(find.byKey(const Key('bunny.task.request.q-compact')));
+    expect(cardRect.contains(tester.getRect(submit).center), isTrue);
+    final option = find.byKey(const Key('bunny.task.request.option.q-compact.0.一月'));
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
+    await tester.tap(option);
+    await tester.pump();
+    expect(cardRect.contains(tester.getRect(submit).center), isTrue);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(answer, '范围？: 一月');
   });
 }

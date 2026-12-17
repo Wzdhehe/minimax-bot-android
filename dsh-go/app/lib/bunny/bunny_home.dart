@@ -2197,7 +2197,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final waiting = _taskRequests.length;
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final narrow = MediaQuery.sizeOf(context).width < bunnyTaskSidebarBreakpoint;
-    final maxHeight = compact ? 150.0 : MediaQuery.sizeOf(context).height * .34;
+    final maxHeight = compact ? 200.0 : MediaQuery.sizeOf(context).height * .34;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       child: Column(
@@ -2228,18 +2228,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           ),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxHeight),
-            child: SingleChildScrollView(
-              child: BunnyTaskRequestCard(
-                key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${entry.request.requestId}.${entry.request.status}'),
-                request: entry.request,
-                interactive: true,
-                compact: true,
-                pending: true,
-                taskTitle: entry.task.displayTitle(zh),
-                onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),
-                onPermission: (decision) => _resolveTaskPermissionRequest(entry.request.requestId, decision),
-                onOpenTask: () => unawaited(_openTaskFromLink(entry.task.sessionId, summary: entry.task)),
-              ),
+            child: BunnyTaskRequestCard(
+              key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${entry.request.requestId}.${entry.request.status}'),
+              request: entry.request,
+              interactive: true,
+              compact: true,
+              pending: true,
+              taskTitle: entry.task.displayTitle(zh),
+              onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),
+              onPermission: (decision) => _resolveTaskPermissionRequest(entry.request.requestId, decision),
+              onOpenTask: () => unawaited(_openTaskFromLink(entry.task.sessionId, summary: entry.task)),
             ),
           ),
         ],

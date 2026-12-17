@@ -11,6 +11,80 @@ import '../ui/chat/render/table_syntax.dart';
 import 'bunny_files.dart';
 import 'bunny_tasks.dart';
 
+final RegExp _deliverWrapperTag = RegExp(r'</?deliver-assets\b[^>]*>', caseSensitive: false);
+final RegExp _mediaTag = RegExp(r'<media\b([^>]*?)/?>(?:\s*</media>)?', caseSensitive: false);
+final RegExp _mediaAttr = RegExp(r'''([a-zA-Z_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')''');
+final RegExp _fencedCodeBlock = RegExp(r'^```[^\n]*\n[\s\S]*?^```[ \t]*$', multiLine: true);
+
+String _decodeMediaAttr(String value) => value
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+
+String _mediaDisplayName(String attrsRaw) {
+  final attrs = <String, String>{};
+  for (final match in _mediaAttr.allMatches(attrsRaw)) {
+    final value = match.group(2) ?? match.group(3) ?? '';
+    attrs[match.group(1)!.toLowerCase()] = _decodeMediaAttr(value).trim();
+  }
+  for (final key in const ['caption', 'name', 'alt']) {
+    final value = attrs[key] ?? '';
+    if (value.isNotEmpty) return value;
+  }
+  final src = attrs['src'] ?? '';
+  if (src.isEmpty) return '';
+  final parts = src.split(RegExp(r'[\\/]')).where((part) => part.isNotEmpty).toList();
+  return parts.isEmpty ? src : parts.last;
+}
+
+String _stripDeliverMarkupProse(String prose) {
+  final withoutWrappers = prose.replaceAll(_deliverWrapperTag, ' ');
+  return withoutWrappers.replaceAllMapped(_mediaTag, (match) {
+    final name = _mediaDisplayName(match.group(1) ?? '');
+    return name.isEmpty ? '' : ' $name ';
+  });
+}
+
+/// Replaces delivered-file markup (`<deliver-assets>` wrappers and `<media>`
+/// tags) with readable file names before rendering. Fenced code keeps its
+/// literal contents.
+String bunnyNormalizeDeliverAssets(String text) {
+  final lower = text.toLowerCase();
+  if (!lower.contains('<deliver-assets') && !lower.contains('<media')) return text;
+  final buffer = StringBuffer();
+  var cursor = 0;
+  for (final match in _fencedCodeBlock.allMatches(text)) {
+    buffer.write(_stripDeliverMarkupProse(text.substring(cursor, match.start)));
+    buffer.write(match.group(0));
+    cursor = match.end;
+  }
+  buffer.write(_stripDeliverMarkupProse(text.substring(cursor)));
+  return buffer.toString();
+}
+
+/// One-line plain-text preview of Markdown for compact task cards.
+String bunnyMarkdownPreview(String text, {bool zh = true}) {
+  var value = bunnyNormalizeDeliverAssets(text);
+  value = value.replaceAll(_fencedCodeBlock, zh ? ' [代码] ' : ' [code] ');
+  value = value.replaceAll(RegExp(r'```[^\n]*\n?'), ' ');
+  value = value.replaceAllMapped(RegExp(r'!\[([^\]\n]*)\]\([^)\n]*\)'), (m) => m.group(1) ?? '');
+  value = value.replaceAllMapped(RegExp(r'\[([^\]\n]*)\]\([^)\n]*\)'), (m) => m.group(1) ?? '');
+  value = value.replaceAllMapped(RegExp(r'(^|\n)[ \t]{0,3}#{1,6}[ \t]+', multiLine: true), (m) => m.group(1) ?? '');
+  value = value.replaceAllMapped(RegExp(r'(^|\n)[ \t]{0,3}>[ \t]?', multiLine: true), (m) => m.group(1) ?? '');
+  value = value.replaceAllMapped(RegExp(r'(^|\n)[ \t]{0,3}(?:[-*+]|\d+[.)])[ \t]+', multiLine: true), (m) => m.group(1) ?? '');
+  value = value.replaceAll(RegExp(r'^[ \t]*\|?[ \t:|-]+\|[\s:|-]*$', multiLine: true), ' ');
+  value = value
+      .replaceAll('|', ' ')
+      .replaceAll('**', '')
+      .replaceAll('__', '')
+      .replaceAll('~~', '')
+      .replaceAll('`', '')
+      .replaceAll('*', '');
+  return value.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
 /// Renders assistant replies as Markdown, LaTeX and horizontally scrollable
 /// tables using the same gpt_markdown + val_latex stack as the main chat,
 /// without depending on the DSH workspace or ProviderScope.
@@ -130,7 +204,7 @@ class BunnyMarkdown extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final body = style ?? TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface);
-    final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(_withFileLinks(text))));
+    final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(_withFileLinks(bunnyNormalizeDeliverAssets(text)))));
     TextStyle heading(double size) => TextStyle(
       fontSize: size,
       fontWeight: FontWeight.w700,
