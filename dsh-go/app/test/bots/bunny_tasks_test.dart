@@ -1293,6 +1293,12 @@ void main() {
     expect(bunnyNormalizeDeliverAssets(fenced), fenced);
     const fallback = '<media src="v1/sales.csv" />';
     expect(bunnyNormalizeDeliverAssets(fallback).trim(), 'sales.csv');
+    const fileTag = '覆盖完成。\n<deliver-assets>\n<file id="file_a14f" role="deliverable" name="report.md" />\n</deliver-assets>';
+    final normalizedFile = bunnyNormalizeDeliverAssets(fileTag);
+    expect(normalizedFile.contains('<file'), isFalse);
+    expect(normalizedFile.contains('deliver-assets'), isFalse);
+    expect(normalizedFile.contains('report.md'), isTrue);
+    expect(bunnyNormalizeDeliverAssets('see <file> tag'), 'see <file> tag');
     const md = '**结论**：已生成 `report.md`，详见 [报告](https://example.com)。\n- 第一项\n> 注意';
     final preview = bunnyMarkdownPreview(md, zh: true);
     expect(preview.contains('**'), isFalse);
@@ -1471,5 +1477,79 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(answer, '范围？: 一月');
+  });
+
+  testWidgets('tool and thinking expansion survives scrolling offscreen and back', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 800);
+    addTearDown(tester.view.reset);
+    final settings = await memorySettings();
+    final events = <Map<String, dynamic>>[
+      taskEvent(seq: 1, type: 'tool.started', roundId: 'r1', at: 1000, payload: {
+        'toolCallId': 'r1:1',
+        'name': 'run_code',
+        'sequence': 1,
+        'args': {'script': 'return 1'},
+      }),
+      taskEvent(seq: 2, type: 'tool.finished', roundId: 'r1', at: 1000, payload: {
+        'toolCallId': 'r1:1',
+        'name': 'run_code',
+        'sequence': 1,
+        'status': 'completed',
+        'durationMs': 12,
+        'result': jsonEncode({'ok': true, 'kind': 'script_execution', 'result': 1, 'stdout': '1', 'exitCode': 0}),
+      }),
+      taskEvent(seq: 3, type: 'thinking.summary', roundId: 'r1', at: 1100, truncated: true, payload: {
+        'step': 1,
+        'text': List.filled(30, '详细思考内容').join(),
+        'truncated': true,
+      }),
+      for (var i = 4; i <= 24; i++)
+        taskEvent(seq: i, type: 'message.assistant', at: 1200 + i, payload: {
+          'text': '填充消息 $i：${List.filled(18, '这是用于撑开列表高度的内容。').join()}',
+          'messageId': 'm$i',
+          'turnId': 't1',
+        }),
+      taskEvent(seq: 25, type: 'task.ended', at: 5000, payload: {'state': 'completed'}),
+    ];
+    final task = taskDetail(latestSeq: 25);
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      call: (action, [body]) async => detailResponse(task, events),
+      sessionId: 'task-1',
+      settings: settings,
+    )));
+    await tester.pumpAndSettle();
+    final toolToggle = find.byKey(const Key('bunny.task.tool.toggle.r1:1'));
+    final thinkingToggle = find.byKey(const Key('bunny.task.thinking.toggle.3'));
+    await tester.ensureVisible(toolToggle);
+    await tester.tap(toolToggle);
+    await tester.pump();
+    expect(find.text('参数'), findsOneWidget);
+    await tester.ensureVisible(thinkingToggle);
+    await tester.tap(thinkingToggle);
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.task.thinking.full.3')), findsOneWidget);
+    final list = find.byType(ListView);
+    for (var i = 0; i < 4; i++) {
+      await tester.drag(list, const Offset(0, -900));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.tool.toggle.r1:1')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.thinking.toggle.3')), findsNothing);
+    for (var i = 0; i < 5; i++) {
+      await tester.drag(list, const Offset(0, 900));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.tool.toggle.r1:1')), findsOneWidget);
+    expect(find.text('参数'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('bunny.task.thinking.toggle.3')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.thinking.full.3')), findsOneWidget);
   });
 }

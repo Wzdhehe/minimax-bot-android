@@ -50,8 +50,22 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   String? _appendRequestId;
   String _appendRequestText = '';
   String? _actionError;
+  final Set<String> _expandedTools = {};
+  final Set<int> _expandedThinking = {};
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
+
+  void _toggleTool(String id) {
+    setState(() {
+      if (!_expandedTools.add(id)) _expandedTools.remove(id);
+    });
+  }
+
+  void _toggleThinking(int seq) {
+    setState(() {
+      if (!_expandedThinking.add(seq)) _expandedThinking.remove(seq);
+    });
+  }
 
   @override
   void initState() {
@@ -573,6 +587,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         thinking: item.thinking!,
         seq: item.seq,
         zh: zh,
+        expanded: _expandedThinking.contains(item.seq),
+        onToggle: () => _toggleThinking(item.seq),
       ),
       BunnyTaskItemKind.tool => _ToolCard(
         key: ValueKey('tool-${item.tool?.toolCallId ?? item.id}'),
@@ -580,6 +596,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         truncated: item.tool!.truncated,
         zh: zh,
         showTime: _showFullTime,
+        expanded: _expandedTools.contains(item.tool!.toolCallId),
+        onToggle: () => _toggleTool(item.tool!.toolCallId),
         onOpenArtifact: (artifact) => unawaited(_openArtifact(artifact)),
       ),
       BunnyTaskItemKind.request => _requestCard(item.request!),
@@ -807,31 +825,28 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
-class _ToolCard extends StatefulWidget {
+class _ToolCard extends StatelessWidget {
   const _ToolCard({
     super.key,
     required this.tool,
     required this.truncated,
     required this.zh,
     required this.showTime,
+    required this.expanded,
+    required this.onToggle,
     required this.onOpenArtifact,
   });
   final BunnyTaskToolCall tool;
   final bool truncated;
   final bool zh;
   final ValueChanged<int> showTime;
+  final bool expanded;
+  final VoidCallback onToggle;
   final ValueChanged<BunnyTaskArtifact> onOpenArtifact;
-
-  @override
-  State<_ToolCard> createState() => _ToolCardState();
-}
-
-class _ToolCardState extends State<_ToolCard> {
-  bool _expanded = false;
 
   Color _statusColor(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return switch (widget.tool.status) {
+    return switch (tool.status) {
       'completed' => Theme.of(context).brightness == Brightness.dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
       'failed' || 'denied' => colors.error,
       'awaiting_user' || 'awaiting_approval' => colors.tertiary,
@@ -844,13 +859,11 @@ class _ToolCardState extends State<_ToolCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final tool = widget.tool;
-    final zh = widget.zh;
     final statusColor = _statusColor(context);
     final statusLabel = bunnyTaskToolStatusLabel(tool.status, zh);
     final summary = bunnyToolResultSummary(tool, zh);
     final duration = bunnyTaskDurationLabel(tool.durationMs, zh);
-    final sections = _expanded ? bunnyToolDetailSections(tool, zh) : const <({String label, String value})>[];
+    final sections = expanded ? bunnyToolDetailSections(tool, zh) : const <({String label, String value})>[];
     final title = tool.name.isEmpty ? (zh ? '工具调用' : 'Tool call') : tool.name;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -867,7 +880,7 @@ class _ToolCardState extends State<_ToolCard> {
           children: [
             InkWell(
               key: Key('bunny.task.tool.toggle.${tool.toolCallId}'),
-              onTap: () => setState(() => _expanded = !_expanded),
+              onTap: onToggle,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                 child: Column(
@@ -898,7 +911,7 @@ class _ToolCardState extends State<_ToolCard> {
                           ),
                         ),
                         Icon(
-                          _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                          expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                           size: 20,
                           color: colors.onSurfaceVariant,
                         ),
@@ -917,7 +930,7 @@ class _ToolCardState extends State<_ToolCard> {
                               message: tool.createdAtMs > 0 ? bunnyFormatFullTime(context, tool.createdAtMs) : duration,
                               child: Text(duration, style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
                             ),
-                          if (widget.truncated)
+                          if (truncated)
                             Text(
                               zh ? '已截断' : 'Truncated',
                               key: Key('bunny.task.tool.truncated.${tool.toolCallId}'),
@@ -942,7 +955,7 @@ class _ToolCardState extends State<_ToolCard> {
                 ),
               ),
             ),
-            if (_expanded) ...[
+            if (expanded) ...[
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
@@ -982,12 +995,12 @@ class _ToolCardState extends State<_ToolCard> {
                             key: Key('bunny.task.toolArtifact.${tool.toolCallId}.${artifact.artifactId}'),
                             artifact: artifact,
                             zh: zh,
-                            onTap: () => widget.onOpenArtifact(artifact),
+                            onTap: () => onOpenArtifact(artifact),
                           ),
                         ),
                       const SizedBox(height: 5),
                     ],
-                    if (widget.truncated)
+                    if (truncated)
                       Row(
                         children: [
                           Icon(Icons.info_outline_rounded, size: 14, color: colors.onSurfaceVariant),
@@ -1000,7 +1013,7 @@ class _ToolCardState extends State<_ToolCard> {
                           ),
                         ],
                       ),
-                    if (sections.isEmpty && tool.artifacts.isEmpty && !widget.truncated)
+                    if (sections.isEmpty && tool.artifacts.isEmpty && !truncated)
                       Text(
                         zh ? '没有可显示的工具详情' : 'No tool details to show',
                         style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
@@ -1159,28 +1172,29 @@ class _StageRow extends StatelessWidget {
   }
 }
 
-class _ThinkingCard extends StatefulWidget {
-  const _ThinkingCard({super.key, required this.thinking, required this.seq, required this.zh});
+class _ThinkingCard extends StatelessWidget {
+  const _ThinkingCard({
+    super.key,
+    required this.thinking,
+    required this.seq,
+    required this.zh,
+    required this.expanded,
+    required this.onToggle,
+  });
   final BunnyTaskThinking thinking;
   final int seq;
   final bool zh;
-
-  @override
-  State<_ThinkingCard> createState() => _ThinkingCardState();
-}
-
-class _ThinkingCardState extends State<_ThinkingCard> {
-  bool _expanded = false;
+  final bool expanded;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final zh = widget.zh;
-    final text = widget.thinking.text;
+    final text = thinking.text;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Container(
-        key: Key('bunny.task.thinking.${widget.seq}'),
+        key: Key('bunny.task.thinking.$seq'),
         padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
         decoration: BoxDecoration(
           color: colors.surfaceContainerLow,
@@ -1191,8 +1205,8 @@ class _ThinkingCardState extends State<_ThinkingCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             InkWell(
-              key: Key('bunny.task.thinking.toggle.${widget.seq}'),
-              onTap: () => setState(() => _expanded = !_expanded),
+              key: Key('bunny.task.thinking.toggle.$seq'),
+              onTap: onToggle,
               child: Row(
                 children: [
                   Icon(Icons.psychology_outlined, size: 16, color: colors.onSurfaceVariant),
@@ -1203,9 +1217,9 @@ class _ThinkingCardState extends State<_ThinkingCard> {
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
                     ),
                   ),
-                  if (widget.thinking.truncated)
+                  if (thinking.truncated)
                     Container(
-                      key: Key('bunny.task.thinking.truncated.${widget.seq}'),
+                      key: Key('bunny.task.thinking.truncated.$seq'),
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
                         color: colors.tertiary.withValues(alpha: .12),
@@ -1218,7 +1232,7 @@ class _ThinkingCardState extends State<_ThinkingCard> {
                     ),
                   const SizedBox(width: 4),
                   Icon(
-                    _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                     size: 18,
                     color: colors.onSurfaceVariant,
                   ),
@@ -1226,16 +1240,16 @@ class _ThinkingCardState extends State<_ThinkingCard> {
               ),
             ),
             const SizedBox(height: 6),
-            if (_expanded)
+            if (expanded)
               SelectableText(
                 text,
-                key: Key('bunny.task.thinking.full.${widget.seq}'),
+                key: Key('bunny.task.thinking.full.$seq'),
                 style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurface),
               )
             else
               Text(
                 text,
-                key: Key('bunny.task.thinking.preview.${widget.seq}'),
+                key: Key('bunny.task.thinking.preview.$seq'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurfaceVariant),

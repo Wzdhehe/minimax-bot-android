@@ -13,6 +13,7 @@ import 'bunny_tasks.dart';
 
 final RegExp _deliverWrapperTag = RegExp(r'</?deliver-assets\b[^>]*>', caseSensitive: false);
 final RegExp _mediaTag = RegExp(r'<media\b([^>]*?)/?>(?:\s*</media>)?', caseSensitive: false);
+final RegExp _fileTag = RegExp(r'<file\b([^>]*?)/?>(?:\s*</file>)?', caseSensitive: false);
 final RegExp _mediaAttr = RegExp(r'''([a-zA-Z_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')''');
 final RegExp _fencedCodeBlock = RegExp(r'^```[^\n]*\n[\s\S]*?^```[ \t]*$', multiLine: true);
 
@@ -41,8 +42,14 @@ String _mediaDisplayName(String attrsRaw) {
 
 String _stripDeliverMarkupProse(String prose) {
   final withoutWrappers = prose.replaceAll(_deliverWrapperTag, ' ');
-  return withoutWrappers.replaceAllMapped(_mediaTag, (match) {
+  final withoutMedia = withoutWrappers.replaceAllMapped(_mediaTag, (match) {
     final name = _mediaDisplayName(match.group(1) ?? '');
+    return name.isEmpty ? '' : ' $name ';
+  });
+  return withoutMedia.replaceAllMapped(_fileTag, (match) {
+    final attrs = match.group(1) ?? '';
+    if (!attrs.contains('=')) return match.group(0) ?? '';
+    final name = _mediaDisplayName(attrs);
     return name.isEmpty ? '' : ' $name ';
   });
 }
@@ -52,7 +59,7 @@ String _stripDeliverMarkupProse(String prose) {
 /// literal contents.
 String bunnyNormalizeDeliverAssets(String text) {
   final lower = text.toLowerCase();
-  if (!lower.contains('<deliver-assets') && !lower.contains('<media')) return text;
+  if (!lower.contains('<deliver-assets') && !lower.contains('<media') && !lower.contains('<file')) return text;
   final buffer = StringBuffer();
   var cursor = 0;
   for (final match in _fencedCodeBlock.allMatches(text)) {
