@@ -5,7 +5,7 @@
 // cooperative step, time, memory, log and output limits. No eval, Function,
 // require, process, timers, filesystem or network capability is exposed.
 import { parseJavaScript, JsSyntaxError } from './bunny-js-parser.mjs';
-import { cleanCodePath, codeByteLength } from './bunny-code-paths.mjs';
+import { cleanCodePath, clipCodeText, codeByteLength } from './bunny-code-paths.mjs';
 
 export const JS_RUNTIME_ID = 'javascript';
 
@@ -71,8 +71,9 @@ class JsFunction {
 }
 
 class Env {
-  constructor(parent = null) {
+  constructor(parent = null, functionScope = false) {
     this.parent = parent;
+    this.functionScope = functionScope;
     this.vars = new Map();
   }
 
@@ -118,13 +119,14 @@ class Env {
     const env = this.lookup(name);
     if (!env) {
       this.root().vars.set(name, { value, kind: 'var' });
-      return;
+      return value;
     }
     const binding = env.vars.get(name);
     if (binding.kind === 'const') {
       throw new ScriptRuntimeError('TypeError', 'Assignment to constant variable ' + name, loc);
     }
     binding.value = value;
+    return value;
   }
 }
 
@@ -159,6 +161,7 @@ class Runtime {
     this.memoryBytes = 0;
     this.logs = [];
     this.logBytes = 0;
+    this.logLines = 0;
     this.outputs = new Map();
     this.outputBytes = 0;
     this.callDepth = 0;
@@ -166,7 +169,7 @@ class Runtime {
     this.sliceStart = this.startedAt;
     this.maxStringChars = Math.max(16, Math.min(this.limits.maxStringLength, Math.floor(this.limits.maxMemoryBytes / 2)));
     this.frozen = new WeakSet();
-    this.globalEnv = new Env(null);
+    this.globalEnv = new Env(null, true);
     this.currentLoc = { line: 1, column: 1 };
     this.installGlobals(inputs);
   }
@@ -211,14 +214,30 @@ class Runtime {
     return value;
   }
 
-  toStringValue(value, loc) {
-    return this.formatConversion(value, 0, new Set(), loc);
+  createFormatBudget(maxNodes = 5000, maxChars = this.maxStringChars) {
+    return { nodes: 0, chars: 0, maxNodes, maxChars };
   }
 
-  formatConversion(value, depth, seen, loc) {
+  spendFormat(budget, chars = 0) {
+    budget.nodes += 1;
+    budget.chars += chars;
+    if (budget.nodes > budget.maxNodes || budget.chars > budget.maxChars) throw new LimitError('memory_limit');
+  }
+
+  toStringValue(value, loc, budget) {
+    const active = budget || this.createFormatBudget();
+    return this.formatConversion(value, 0, new Set(), loc, active);
+  }
+
+  formatConversion(value, depth, seen, loc, budget) {
+    this.spendFormat(budget, 0);
     if (value === undefined) return 'undefined';
     if (value === null) return 'null';
-    if (typeof value === 'string') return value;
+    if (typeof value === 'string') {
+      budget.chars += value.length;
+      if (budget.chars > budget.maxChars) throw new LimitError('memory_limit');
+      return value;
+    }
     if (typeof value === 'number') return String(value);
     if (typeof value === 'boolean') return value ? 'true' : 'false';
     if (value === OPTIONAL) return 'undefined';
@@ -227,22 +246,32 @@ class Runtime {
     if (Array.isArray(value)) {
       if (seen.has(value)) return '';
       seen.add(value);
-      const parts = [];
+      let out = '';
       for (let i = 0; i < value.length; i++) {
+        if (i > 0) {
+          budget.chars += 1;
+          if (budget.chars > budget.maxChars) throw new LimitError('memory_limit');
+        }
         const item = value[i];
-        parts.push(item === null || item === undefined ? '' : this.formatConversion(item, depth + 1, seen, loc));
+        if (item !== null && item !== undefined) out += this.formatConversion(item, depth + 1, seen, loc, budget);
       }
       seen.delete(value);
-      return parts.join(',');
+      return out;
     }
     if (typeof value === 'object') return '[object Object]';
     return String(value);
   }
 
-  formatPrintValue(value, depth, seen) {
+  formatPrintValue(value, depth, seen, budget) {
+    this.spendFormat(budget, 0);
     if (value === undefined) return 'undefined';
     if (value === null) return 'null';
-    if (typeof value === 'string') return depth === 0 ? value : JSON.stringify(value);
+    if (typeof value === 'string') {
+      const out = depth === 0 ? value : JSON.stringify(value);
+      budget.chars += out.length;
+      if (budget.chars > budget.maxChars) throw new LimitError('memory_limit');
+      return out;
+    }
     if (typeof value === 'number' || typeof value === 'boolean') return String(value);
     if (value === OPTIONAL) return 'undefined';
     if (value instanceof JsFunction) return '[Function ' + value.name + ']';
@@ -252,10 +281,13 @@ class Runtime {
       seen.add(value);
       const parts = [];
       const max = Math.min(value.length, 100);
-      for (let i = 0; i < max; i++) parts.push(this.formatPrintValue(value[i], depth + 1, seen));
+      for (let i = 0; i < max; i++) parts.push(this.formatPrintValue(value[i], depth + 1, seen, budget));
       if (value.length > max) parts.push('...');
       seen.delete(value);
-      return '[' + parts.join(', ') + ']';
+      const out = '[' + parts.join(', ') + ']';
+      budget.chars += 2 + Math.max(0, parts.length - 1) * 2;
+      if (budget.chars > budget.maxChars) throw new LimitError('memory_limit');
+      return out;
     }
     if (typeof value === 'object') {
       if (seen.has(value)) return '[Circular]';
@@ -265,9 +297,11 @@ class Runtime {
       const parts = [];
       for (let i = 0; i < max; i++) {
         const key = keys[i];
+        budget.chars += key.length + 2;
+        if (budget.chars > budget.maxChars) throw new LimitError('memory_limit');
         let item;
         try { item = value[key]; } catch { item = undefined; }
-        parts.push(key + ': ' + this.formatPrintValue(item, depth + 1, seen));
+        parts.push(key + ': ' + this.formatPrintValue(item, depth + 1, seen, budget));
       }
       if (keys.length > max) parts.push('...');
       seen.delete(value);
@@ -389,17 +423,25 @@ class Runtime {
     define('Infinity', Infinity);
 
     define('print', native('print', async (args, loc) => {
+      const budget = this.createFormatBudget(5000, 4096);
       const parts = [];
-      for (const arg of args) parts.push(this.formatPrintValue(arg, 0, new Set()));
+      for (const arg of args) {
+        parts.push(this.formatPrintValue(arg, 0, new Set(), budget));
+        const wait = this.tick();
+        if (wait) await wait;
+      }
       const line = parts.join(' ');
       if (line.length > 4000) this.fail('RangeError', 'Log line is too long', loc);
       const bytes = codeByteLength(line);
-      if (this.logs.length >= this.limits.maxLogLines || this.logBytes + bytes > this.limits.maxLogBytes) {
+      const lines = line.length === 0 ? 0 : line.split('\n').length;
+      if (this.logs.length >= this.limits.maxLogLines || this.logLines + lines > this.limits.maxLogLines ||
+          this.logBytes + bytes > this.limits.maxLogBytes) {
         throw new LimitError('output_limit');
       }
       this.charge(bytes);
       this.logs.push(line);
       this.logBytes += bytes;
+      this.logLines += lines;
       return undefined;
     }));
 
@@ -490,22 +532,23 @@ class Runtime {
     arrayFn.properties.set('isArray', native('isArray', async (args) => Array.isArray(args[0])));
     arrayFn.properties.set('from', native('from', async (args, loc) => {
       const source = args[0];
-      let values;
-      if (Array.isArray(source)) values = source.slice();
-      else if (typeof source === 'string') values = Array.from(source);
-      else this.fail('TypeError', 'Array.from only supports arrays and strings', loc);
-      if (values.length > this.limits.maxArrayLength) throw new LimitError('memory_limit');
-      const out = [];
-      this.charge(24 + values.length * 8);
       const mapper = args[1];
-      if (mapper !== undefined && mapper !== null) {
-        if (!(mapper instanceof JsFunction)) this.fail('TypeError', 'Array.from mapper must be a function', loc);
-        for (let i = 0; i < values.length; i++) {
-          out.push(await this.callValue(mapper, [values[i], i], loc));
-          const wait = this.tick(); if (wait) await wait;
-        }
-      } else {
-        for (const value of values) out.push(value);
+      if (mapper !== undefined && mapper !== null && !(mapper instanceof JsFunction)) {
+        this.fail('TypeError', 'Array.from mapper must be a function', loc);
+      }
+      if (!Array.isArray(source) && typeof source !== 'string') {
+        this.fail('TypeError', 'Array.from only supports arrays and strings', loc);
+      }
+      const length = source.length;
+      if (length > this.limits.maxArrayLength) throw new LimitError('memory_limit');
+      const out = [];
+      this.charge(24 + length * 8);
+      for (let i = 0; i < length; i++) {
+        const wait = this.tick(); if (wait) await wait;
+        const item = source[i];
+        const value = mapper ? await this.callValue(mapper, [item, i], loc) : item;
+        if (out.length >= this.limits.maxArrayLength) throw new LimitError('memory_limit');
+        out.push(value);
       }
       return out;
     }));
@@ -660,6 +703,7 @@ class Runtime {
       return keys;
     }
     if (typeof value === 'string') {
+      if (value.length > this.limits.maxArrayLength) throw new LimitError('memory_limit');
       const keys = [];
       for (let i = 0; i < value.length; i++) keys.push(String(i));
       return keys;
@@ -731,47 +775,49 @@ class Runtime {
   }
 
   sanitizeResult(value) {
-    const budget = { chars: this.limits.maxResultBytes, truncated: false };
+    const budget = { bytes: this.limits.maxResultBytes, truncated: false };
     return this.sanitizeValue(value, 0, new Set(), budget);
   }
 
   sanitizeValue(value, depth, seen, budget) {
-    if (budget.chars <= 0) { budget.truncated = true; return null; }
+    if (budget.bytes <= 0) { budget.truncated = true; return null; }
     if (value === undefined || value === null || value === OPTIONAL) return null;
-    if (typeof value === 'boolean') { budget.chars -= 4; return value; }
-    if (typeof value === 'number') { budget.chars -= 8; return Number.isFinite(value) ? value : null; }
+    if (typeof value === 'boolean') { budget.bytes -= 4; return value; }
+    if (typeof value === 'number') { budget.bytes -= 8; return Number.isFinite(value) ? value : null; }
     if (typeof value === 'string') {
-      if (value.length > budget.chars) {
+      const bytes = codeByteLength(value);
+      if (bytes > budget.bytes) {
         budget.truncated = true;
-        let cut = value.slice(0, Math.max(0, budget.chars));
-        if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
-        budget.chars = 0;
-        return cut + '...';
+        const room = Math.max(0, budget.bytes);
+        budget.bytes = 0;
+        if (room <= 0) return '';
+        const suffix = room >= 3 ? '...' : '';
+        return clipCodeText(value, room - codeByteLength(suffix)) + suffix;
       }
-      budget.chars -= value.length;
+      budget.bytes -= bytes;
       return value;
     }
-    if (value instanceof JsFunction) { budget.chars -= 12; return '[Function]'; }
+    if (value instanceof JsFunction) { budget.bytes -= 12; return '[Function]'; }
     if (depth >= 20) { budget.truncated = true; return null; }
     if (Array.isArray(value)) {
-      if (seen.has(value)) { budget.chars -= 10; return '[Circular]'; }
+      if (seen.has(value)) { budget.bytes -= 10; return '[Circular]'; }
       seen.add(value);
       const out = [];
       const max = Math.min(value.length, 1000);
-      for (let i = 0; i < max && budget.chars > 0; i++) out.push(this.sanitizeValue(value[i], depth + 1, seen, budget));
+      for (let i = 0; i < max && budget.bytes > 0; i++) out.push(this.sanitizeValue(value[i], depth + 1, seen, budget));
       if (value.length > max) budget.truncated = true;
       seen.delete(value);
       return out;
     }
     if (typeof value === 'object') {
-      if (seen.has(value)) { budget.chars -= 10; return '[Circular]'; }
+      if (seen.has(value)) { budget.bytes -= 10; return '[Circular]'; }
       seen.add(value);
       const out = Object.create(null);
       const keys = Object.keys(value);
       const max = Math.min(keys.length, 1000);
-      for (let i = 0; i < max && budget.chars > 0; i++) {
+      for (let i = 0; i < max && budget.bytes > 0; i++) {
         const key = keys[i];
-        budget.chars -= key.length + 2;
+        budget.bytes -= codeByteLength(key) + 2;
         out[key] = this.sanitizeValue(value[key], depth + 1, seen, budget);
       }
       if (keys.length > max) budget.truncated = true;
@@ -886,7 +932,7 @@ class Runtime {
     const wait = this.tick();
     if (wait) await wait;
     this.callDepth += 1;
-    const callEnv = new Env(fn.env);
+    const callEnv = new Env(fn.env, true);
     try {
       if (fn.selfName) callEnv.declare(fn.selfName, fn, 'const', loc);
       const params = fn.params || [];
@@ -976,8 +1022,19 @@ class Runtime {
 
   toIterableArray(value, loc) {
     if (Array.isArray(value)) return value;
-    if (typeof value === 'string') return Array.from(value);
+    if (typeof value === 'string') {
+      if (value.length > this.limits.maxArrayLength) throw new LimitError('memory_limit');
+      const items = Array.from(value);
+      this.charge(24 + items.length * 8);
+      return items;
+    }
     this.fail('TypeError', 'Value is not iterable', loc);
+  }
+
+  varScope(env) {
+    let current = env;
+    while (current.parent && !current.functionScope) current = current.parent;
+    return current;
   }
 
   hoistScope(statements, env) {
@@ -993,9 +1050,67 @@ class Runtime {
         env.declare(stmt.name, fn, 'var', stmt);
       }
     }
+    this.hoistVarDeclarations(statements, this.varScope(env));
+  }
+
+  hoistVarDeclarations(statements, target) {
+    const stack = [];
+    for (let i = statements.length - 1; i >= 0; i--) stack.push(statements[i]);
+    while (stack.length) {
+      const stmt = stack.pop();
+      if (!stmt || typeof stmt !== 'object') continue;
+      switch (stmt.type) {
+        case 'VariableDeclaration':
+          if (stmt.kind === 'var') {
+            for (const decl of stmt.declarations) this.declarePatternNames(decl.pattern, target, 'var', stmt);
+          }
+          break;
+        case 'BlockStatement':
+          for (let i = stmt.body.length - 1; i >= 0; i--) stack.push(stmt.body[i]);
+          break;
+        case 'IfStatement':
+          if (stmt.alternate) stack.push(stmt.alternate);
+          stack.push(stmt.consequent);
+          break;
+        case 'ForStatement':
+          if (stmt.init && stmt.init.type === 'VariableDeclaration' && stmt.init.kind === 'var') stack.push(stmt.init);
+          if (stmt.body) stack.push(stmt.body);
+          break;
+        case 'ForOfStatement':
+        case 'ForInStatement':
+          if (stmt.left && stmt.left.type === 'VariableDeclaration' && stmt.left.kind === 'var') stack.push(stmt.left);
+          if (stmt.body) stack.push(stmt.body);
+          break;
+        case 'WhileStatement':
+        case 'DoWhileStatement':
+          if (stmt.body) stack.push(stmt.body);
+          break;
+        case 'TryStatement':
+          if (stmt.finalizer) stack.push(stmt.finalizer);
+          if (stmt.handler && stmt.handler.body) stack.push(stmt.handler.body);
+          if (stmt.block) stack.push(stmt.block);
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  exportBlockFunctions(statements, blockEnv, outerEnv) {
+    const target = this.varScope(outerEnv);
+    if (target === blockEnv) return;
     for (const stmt of statements) {
-      if (stmt.type === 'VariableDeclaration' && stmt.kind === 'var') {
-        for (const decl of stmt.declarations) this.declarePatternNames(decl.pattern, env, 'var', stmt);
+      if (stmt.type !== 'FunctionDeclaration') continue;
+      const binding = blockEnv.vars.get(stmt.name);
+      if (!binding) continue;
+      const existing = target.vars.get(stmt.name);
+      if (existing) {
+        if (existing.kind === 'const' || existing.kind === 'let') {
+          this.fail('SyntaxError', stmt.name + ' has already been declared', stmt);
+        }
+        existing.value = binding.value;
+      } else {
+        target.vars.set(stmt.name, { value: binding.value, kind: 'var' });
       }
     }
   }
@@ -1035,6 +1150,7 @@ class Runtime {
       case 'BlockStatement': {
         const blockEnv = new Env(env);
         this.hoistScope(node.body, blockEnv);
+        this.exportBlockFunctions(node.body, blockEnv, env);
         let last;
         for (const stmt of node.body) last = await this.evalStmt(stmt, blockEnv);
         return undefined;
@@ -1043,7 +1159,7 @@ class Runtime {
         for (const decl of node.declarations) {
           const value = decl.init ? await this.evalExpr(decl.init, env) : undefined;
           if (node.kind === 'var') {
-            if (decl.pattern.type === 'Identifier') env.set(decl.pattern.name, value, node);
+            if (decl.pattern.type === 'Identifier') this.varScope(env).set(decl.pattern.name, value, node);
             else await this.bindPattern(decl.pattern, value, env, 'assign', node);
           } else {
             await this.bindPattern(decl.pattern, value, env, node.kind, node);
@@ -1135,21 +1251,31 @@ class Runtime {
       iterable = this.toIterableArray(right, node);
     } else {
       if (right === null || right === undefined) iterable = [];
-      else if (typeof right === 'string') iterable = Array.from(right, (_, index) => String(index));
-      else if (Array.isArray(right)) iterable = right.map((_, index) => String(index));
-      else if (typeof right === 'object') iterable = Object.keys(right);
-      else iterable = [];
+      else if (typeof right === 'string') {
+        if (right.length > this.limits.maxArrayLength) throw new LimitError('memory_limit');
+        const keys = [];
+        for (let i = 0; i < right.length; i++) keys.push(String(i));
+        iterable = this.createArray(keys);
+      } else if (Array.isArray(right)) {
+        const keys = [];
+        for (let i = 0; i < right.length; i++) keys.push(String(i));
+        iterable = this.createArray(keys);
+      } else if (typeof right === 'object') {
+        iterable = this.createArray(this.ownKeys(right, node));
+      } else iterable = [];
     }
-    const values = iterable.slice();
     const isDeclaration = node.left.type === 'VariableDeclaration';
-    for (const item of values) {
+    const varTarget = this.varScope(env);
+    for (let index = 0; index < iterable.length; index++) {
       const wait = this.tick();
       if (wait) await wait;
+      const item = iterable[index];
       const iterEnv = new Env(env);
       if (isDeclaration) {
         const kind = node.left.kind;
         const pattern = node.left.declarations[0].pattern;
-        await this.bindPattern(pattern, item, iterEnv, kind, node);
+        if (kind === 'var') await this.bindPattern(pattern, item, varTarget, 'var', node);
+        else await this.bindPattern(pattern, item, iterEnv, kind, node);
       } else {
         await this.assignTarget(node.left, item, env);
       }
@@ -1290,8 +1416,8 @@ class Runtime {
       case 'MemberExpression': {
         const object = await this.evalExprRaw(node.object, env);
         if (object === OPTIONAL) return OPTIONAL;
-        const key = node.computed ? await this.evalExpr(node.property, env) : node.property;
         if (node.optional && (object === null || object === undefined)) return OPTIONAL;
+        const key = node.computed ? await this.evalExpr(node.property, env) : node.property;
         return this.getMember(object, key, loc);
       }
       case 'CallExpression': {
@@ -1513,18 +1639,27 @@ class Runtime {
   }
 
   async arrayMethod(array, name, args, loc) {
+    if (MUTATING_ARRAY_METHODS.has(name) && this.frozen.has(array)) {
+      this.fail('TypeError', 'Cannot modify a read-only array', loc);
+    }
     switch (name) {
       case 'join':
       case 'toString': {
         if (name === 'toString') return await this.arrayMethod(array, 'join', [], loc);
         const separator = args[0] === undefined ? ',' : (args[0] === null ? ',' : this.toStringValue(args[0], loc));
-        let out = '';
+        const budget = this.createFormatBudget();
+        const parts = [];
+        let total = 0;
         for (let i = 0; i < array.length; i++) {
-          if (i > 0) out += separator;
+          const wait = this.tick(); if (wait) await wait;
           const item = array[i];
-          if (item !== null && item !== undefined) out += this.toStringValue(item, loc);
-          this.guardString(out.length);
+          const piece = item !== null && item !== undefined ? this.toStringValue(item, loc, budget) : '';
+          total += piece.length + (i > 0 ? separator.length : 0);
+          if (total > this.maxStringChars) throw new LimitError('memory_limit');
+          parts.push(piece);
         }
+        const out = parts.join(separator);
+        this.guardString(out.length);
         return this.chargeString(out);
       }
       case 'push': {
@@ -1559,7 +1694,8 @@ class Runtime {
       }
       case 'concat': {
         const out = array.slice();
-        this.charge(24);
+        if (out.length > this.limits.maxArrayLength) throw new LimitError('memory_limit');
+        this.charge(24 + out.length * 8);
         for (const item of args) {
           if (Array.isArray(item)) {
             for (const nested of item) {
@@ -1651,30 +1787,36 @@ class Runtime {
       case 'sort': {
         const compare = args[0] === undefined ? null : this.requireCallback(args[0], 'sort', loc);
         const items = array.slice();
+        this.charge(24 + items.length * 8);
         const runCompare = async (a, b) => {
           if (compare) {
             const result = this.toNumber(await this.callValue(compare, [a, b], loc), loc);
             return Number.isNaN(result) ? 0 : result;
           }
-          const sa = this.toStringValue(a, loc);
-          const sb = this.toStringValue(b, loc);
+          const budget = this.createFormatBudget();
+          const sa = this.toStringValue(a, loc, budget);
+          const sb = this.toStringValue(b, loc, budget);
           return sa < sb ? -1 : sa > sb ? 1 : 0;
         };
         const mergesort = async (list) => {
           if (list.length < 2) return list;
           const mid = Math.floor(list.length / 2);
-          const left = await mergesort(list.slice(0, mid));
-          const right = await mergesort(list.slice(mid));
+          const leftSlice = list.slice(0, mid);
+          const rightSlice = list.slice(mid);
+          this.charge(24 + leftSlice.length * 8 + 24 + rightSlice.length * 8);
+          const left = await mergesort(leftSlice);
+          const right = await mergesort(rightSlice);
           const out = [];
+          this.charge(24);
           let i = 0;
           let j = 0;
           while (i < left.length && j < right.length) {
             const wait = this.tick(); if (wait) await wait;
-            if ((await runCompare(left[i], right[j])) <= 0) out.push(left[i++]);
-            else out.push(right[j++]);
+            if ((await runCompare(left[i], right[j])) <= 0) { out.push(left[i++]); this.charge(8); }
+            else { out.push(right[j++]); this.charge(8); }
           }
-          while (i < left.length) out.push(left[i++]);
-          while (j < right.length) out.push(right[j++]);
+          while (i < left.length) { out.push(left[i++]); this.charge(8); }
+          while (j < right.length) { out.push(right[j++]); this.charge(8); }
           return out;
         };
         const sorted = await mergesort(items);
@@ -1788,6 +1930,8 @@ class Runtime {
         const replacement = this.toStringValue(args[1], loc);
         const index = value.indexOf(search);
         if (index < 0) return value;
+        const newLength = value.length - search.length + replacement.length;
+        if (newLength > this.maxStringChars) throw new LimitError('memory_limit');
         const out = value.slice(0, index) + replacement + value.slice(index + search.length);
         this.guardString(out.length);
         return this.chargeString(out);
@@ -1796,7 +1940,29 @@ class Runtime {
         const search = this.toStringValue(args[0], loc);
         const replacement = this.toStringValue(args[1], loc);
         if (!search) this.fail('TypeError', 'replaceAll search must not be empty', loc);
-        const out = value.split(search).join(replacement);
+        const parts = [];
+        let index = 0;
+        let total = 0;
+        for (;;) {
+          const found = value.indexOf(search, index);
+          if (found < 0) {
+            const tail = value.slice(index);
+            total += tail.length;
+            if (total > this.maxStringChars) throw new LimitError('memory_limit');
+            parts.push(tail);
+            break;
+          }
+          const chunk = value.slice(index, found);
+          total += chunk.length + replacement.length;
+          if (total > this.maxStringChars) throw new LimitError('memory_limit');
+          if (parts.length >= this.limits.maxArrayLength) throw new LimitError('memory_limit');
+          parts.push(chunk);
+          if (replacement) parts.push(replacement);
+          index = found + search.length;
+          const wait = this.tick();
+          if (wait) await wait;
+        }
+        const out = parts.join('');
         this.guardString(out.length);
         return this.chargeString(out);
       }
@@ -1816,8 +1982,18 @@ class Runtime {
         return this.chargeString(out);
       }
       case 'concat': {
-        let out = value;
-        for (const arg of args) out += this.toStringValue(arg, loc);
+        const budget = this.createFormatBudget();
+        const parts = [value];
+        let total = value.length;
+        for (const arg of args) {
+          const piece = this.toStringValue(arg, loc, budget);
+          total += piece.length;
+          if (total > this.maxStringChars) throw new LimitError('memory_limit');
+          parts.push(piece);
+          const wait = this.tick();
+          if (wait) await wait;
+        }
+        const out = parts.join('');
         this.guardString(out.length);
         return this.chargeString(out);
       }
@@ -1945,11 +2121,16 @@ class Runtime {
   }
 
   safeThrownMessage(value) {
-    if (value && typeof value === 'object' && typeof value.message === 'string') {
-      return value.message.slice(0, 500);
+    try {
+      if (value && typeof value === 'object' && typeof value.message === 'string') {
+        return value.message.slice(0, 500);
+      }
+      const budget = this.createFormatBudget(2000, 500);
+      const text = this.toStringValue(value, null, budget);
+      return (typeof text === 'string' && text ? text : 'Script threw an error').slice(0, 500);
+    } catch {
+      return 'Script threw an error';
     }
-    const text = this.toStringValue(value, null);
-    return (typeof text === 'string' && text ? text : 'Script threw an error').slice(0, 500);
   }
 }
 
@@ -1964,6 +2145,7 @@ const ARRAY_METHODS = new Set([
   'indexOf', 'lastIndexOf', 'includes', 'map', 'filter', 'forEach', 'some', 'every', 'find',
   'findIndex', 'reduce', 'reduceRight', 'sort', 'flat',
 ]);
+const MUTATING_ARRAY_METHODS = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'reverse', 'sort']);
 const NUMBER_METHODS = new Set(['toString', 'toFixed', 'toExponential', 'toPrecision', 'valueOf']);
 const BOOLEAN_METHODS = new Set(['toString', 'valueOf']);
 const OBJECT_METHODS = new Set(['hasOwnProperty', 'toString', 'valueOf']);
@@ -2016,7 +2198,6 @@ export function createJavaScriptRuntime(options = {}) {
   const schedule = options.schedule ?? defaultSchedule;
   return Object.freeze({
     id: JS_RUNTIME_ID,
-    resultSanitized: true,
     execute: (context) => executeJavaScript({
       code: context.script,
       inputs: context.inputs,

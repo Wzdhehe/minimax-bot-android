@@ -469,6 +469,16 @@ test('step, memory, output, log and result limits report clear errors', async ()
   assert.equal(typeof truncated.result, 'string');
   assert.ok(truncated.result.length <= 103);
   assert.match(truncated.result, /\.\.\.$/);
+
+  const multibyte = await executor.execute({
+    script: "return '\u4f60'.repeat(100);",
+    limits: { maxResultBytes: 50 },
+    runId: 'run_multibyte_result',
+  });
+  assert.equal(multibyte.ok, true, JSON.stringify(multibyte.error));
+  assert.equal(typeof multibyte.result, 'string');
+  assert.ok(Buffer.byteLength(multibyte.result, 'utf8') <= 50);
+  assert.match(multibyte.result, /\.\.\.$/);
 });
 
 test('request limits can only tighten executor caps', async () => {
@@ -590,7 +600,7 @@ test('concurrency cap rejects overlapping runs and frees the slot after cancel',
   assert.equal(next.result, 2);
 });
 
-test('retention cap evicts oldest completed runs but keeps active ones', async () => {
+test('retention cap evicts oldest completed runs while discard clears staged outputs', async () => {
   const executor = createBunnyCodeExecutor({ limits: { maxRetainedRuns: 2 } });
   for (const id of ['r1', 'r2', 'r3']) {
     const record = await executor.execute({
@@ -608,6 +618,32 @@ test('retention cap evicts oldest completed runs but keeps active ones', async (
   assert.equal(executor.getRecord('r2').discarded, true);
   assert.equal(executor.getRecord('r2').outputs.length, 1);
   assert.equal(executor.readOutput('r3', 'a.txt').content, 'r3');
+});
+
+test('retention cap skips active runs and keeps them cancellable', async () => {
+  const executor = createBunnyCodeExecutor({
+    limits: { maxRetainedRuns: 2 },
+    runtimes: [{
+      id: 'waiter',
+      execute: (context) => (context.script === 'wait'
+        ? new Promise(() => {})
+        : { ok: true, result: 1, stdout: '', outputs: [] }),
+    }],
+  });
+  const first = await executor.execute({ script: 'return 1;', runId: 'kept_done1' });
+  assert.equal(first.ok, true);
+  const pending = executor.execute({ runtime: 'waiter', script: 'wait', runId: 'kept_active' });
+  await delay(5);
+  const second = await executor.execute({ script: 'return 2;', runId: 'kept_done2' });
+  assert.equal(second.ok, true);
+  assert.equal(executor.getRecord('kept_done1'), null);
+  assert.equal(executor.getRecord('kept_active'), null);
+  assert.equal(executor.cancel('kept_active'), true);
+  const cancelled = await pending;
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(cancelled.error.code, 'aborted');
+  assert.equal(executor.getRecord('kept_done2').ok, true);
+  assert.equal(executor.getRecord('kept_active').status, 'cancelled');
 });
 
 test('extension runtime registry validates ids and runs host-provided runtimes', async () => {
@@ -660,7 +696,7 @@ test('extension runtime registry validates ids and runs host-provided runtimes',
   assert.equal(seen.runtime, 'upper');
 
   const custom = createBunnyCodeExecutor({
-    limits: { maxLogBytes: 10, maxResultBytes: 100, maxOutputBytes: 5, maxOutputFiles: 2 },
+    limits: { maxLogBytes: 10, maxLogLines: 2, maxResultBytes: 100, maxOutputBytes: 5, maxOutputFiles: 2 },
     runtimes: [{
       id: 'weird',
       execute: (context) => {
@@ -677,7 +713,29 @@ test('extension runtime registry validates ids and runs host-provided runtimes',
         if (context.script === 'failed') return { ok: false, error: { code: 'weird', name: 'Bad Name!', message: 'bad  thing\u0000', line: -3, column: 'x' }, stdout: 'log', outputs: [{ name: 'x.txt', content: 'x' }], usage: { steps: 2 } };
         if (context.script === 'aborted') return { ok: false, error: { code: 'aborted', message: 'custom stop' }, stdout: 'partial', outputs: [] };
         if (context.script === 'huge') {
-          return { ok: true, result: { big: 'x'.repeat(200) }, stdout: 'abcdefghijklmnop', outputs: [] };
+          return { ok: true, result: { big: 'x'.repeat(200) }, stdout: 'abcdefghij', outputs: [] };
+        }
+        if (context.script === 'longbytes') return { ok: true, result: 1, stdout: 'abcdefghijklmnop', outputs: [] };
+        if (context.script === 'longlines') return { ok: true, result: 1, stdout: 'a\nb\nc', outputs: [] };
+        if (context.script === 'sneaky') {
+          const loop = { a: 1 };
+          loop.self = loop;
+          return { ok: true, resultSanitized: true, result: { big: 10n, fn: () => 1, loop, toJSON: () => { throw new Error('nope'); } }, stdout: '', outputs: [{ name: 'a.txt', content: 'ok' }] };
+        }
+        if (context.script === 'badusage') {
+          const bad = { ok: true, result: 1, stdout: '', outputs: [{ name: 'a.txt', content: 'ok' }] };
+          Object.defineProperty(bad, 'usage', { get() { throw new Error('secret usage'); } });
+          return bad;
+        }
+        if (context.script === 'badresult') {
+          const bad = { ok: true, stdout: '', outputs: [{ name: 'a.txt', content: 'ok' }] };
+          Object.defineProperty(bad, 'result', { get() { throw new Error('secret result'); } });
+          return bad;
+        }
+        if (context.script === 'badoutput') {
+          const item = { content: 'x' };
+          Object.defineProperty(item, 'name', { get() { throw new Error('secret output'); } });
+          return { ok: true, result: 1, stdout: '', outputs: [item] };
         }
         if (context.script === 'weirdresult') {
           const loop = { a: 1 };
@@ -737,9 +795,40 @@ test('extension runtime registry validates ids and runs host-provided runtimes',
   assert.equal(huge.ok, true);
   assert.equal(huge.stdout, 'abcdefghij');
   assert.equal(typeof huge.result.big, 'string');
-  assert.ok(huge.result.big.length <= 103);
+  assert.ok(Buffer.byteLength(huge.result.big, 'utf8') <= 100);
   assert.match(huge.result.big, /\.\.\.$/);
   assert.doesNotThrow(() => JSON.stringify(huge.result));
+
+  const longBytes = await custom.execute({ runtime: 'weird', script: 'longbytes', runId: 'w_longbytes' });
+  assert.equal(longBytes.status, 'failed');
+  assert.equal(longBytes.error.code, 'output_limit');
+  assert.equal(longBytes.stdout, 'abcdefghij');
+  assert.deepEqual(longBytes.outputs, []);
+  const longLines = await custom.execute({ runtime: 'weird', script: 'longlines', runId: 'w_longlines' });
+  assert.equal(longLines.status, 'failed');
+  assert.equal(longLines.error.code, 'output_limit');
+  assert.equal(longLines.stdout, 'a\nb');
+  assert.deepEqual(longLines.outputs, []);
+
+  const sneaky = await custom.execute({ runtime: 'weird', script: 'sneaky', runId: 'w_sneaky' });
+  assert.equal(sneaky.ok, true, JSON.stringify(sneaky.error));
+  assert.equal(sneaky.result.big, null);
+  assert.equal(sneaky.result.fn, null);
+  assert.equal(sneaky.result.loop.a, 1);
+  assert.equal(sneaky.result.loop.self, '[Circular]');
+  assert.equal(sneaky.result.toJSON, null);
+  assert.doesNotThrow(() => JSON.stringify(sneaky.result));
+  assert.equal(custom.readOutput('w_sneaky', 'a.txt').content, 'ok');
+
+  for (const script of ['badusage', 'badresult', 'badoutput']) {
+    const broken = await custom.execute({ runtime: 'weird', script, runId: 'w_' + script });
+    assert.equal(broken.status, 'failed', script);
+    assert.equal(broken.error.code, 'runtime_invalid', script);
+    assert.equal(JSON.stringify(broken).includes('secret'), false, script);
+    assert.deepEqual(broken.outputs, [], script);
+    assert.equal(custom.readOutput('w_' + script, 'a.txt'), null, script);
+    assert.equal(custom.getRecord('w_' + script).status, 'failed', script);
+  }
 
   const weirdResult = await custom.execute({ runtime: 'weird', script: 'weirdresult', runId: 'w_weirdresult' });
   assert.equal(weirdResult.ok, true, JSON.stringify(weirdResult.error));

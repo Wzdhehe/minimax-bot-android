@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Shared path and MIME policy for staged code outputs and authorized code
-// inputs. These are logical names inside the executor only; no host path is
-// ever built from them here.
+// Shared path, MIME and UTF-8 byte policy for staged code outputs and
+// authorized code inputs. These are logical names inside the executor only;
+// no host path is ever built from them here.
+import { Buffer } from 'node:buffer';
 
 const BLOCKED_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -49,4 +50,13 @@ export function codeByteLength(value) {
     return Buffer.byteLength(value, 'utf8');
   }
   return new TextEncoder().encode(value).length;
+}
+
+export function clipCodeText(value, maxBytes) {
+  if (typeof value !== 'string' || !Number.isFinite(maxBytes) || maxBytes <= 0) return '';
+  if (codeByteLength(value) <= maxBytes) return value;
+  const buffer = Buffer.from(value, 'utf8');
+  let end = Math.min(buffer.length, Math.floor(maxBytes));
+  while (end > 0 && end < buffer.length && (buffer[end] & 0xc0) === 0x80) end -= 1;
+  return buffer.subarray(0, end).toString('utf8');
 }

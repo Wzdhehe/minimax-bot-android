@@ -263,6 +263,7 @@ class Tokenizer {
       if (ch === '$' && this.peek(1) === '{') {
         out += this.advance() + this.advance();
         out += this.readTemplateExpressionBody();
+        out += '}';
         continue;
       }
       out += this.advance();
@@ -337,6 +338,8 @@ class Tokenizer {
     if (this.peek() === '.' && isDigit(this.peek(1))) {
       this.advance();
       while (isDigit(this.peek())) this.advance();
+    } else if (this.peek() === '.' && this.peek(1) === '.') {
+      this.advance();
     }
     if (this.peek() === 'e' || this.peek() === 'E') {
       this.advance();
@@ -345,7 +348,7 @@ class Tokenizer {
       while (isDigit(this.peek())) digits += this.advance();
       if (!digits) this.error('Invalid exponent');
     }
-    if (isIdentifierStart(this.peek()) || this.peek() === '.') this.error('Invalid number literal');
+    if (isIdentifierStart(this.peek())) this.error('Invalid number literal');
     const raw = this.src.slice(start, this.i);
     return Number(raw);
   }
@@ -584,7 +587,15 @@ class Parser {
   }
 
   consumeSemicolon() {
-    if (this.check('punct', ';')) this.next();
+    if (this.check('punct', ';')) {
+      this.next();
+      return;
+    }
+    if (this.check('eof') || this.check('punct', '}')) return;
+    const prev = this.tokens[this.i - 1];
+    const next = this.peek();
+    if (prev && next.line > prev.line) return;
+    this.error('Expected semicolon', next);
   }
 
   parseBlock() {
@@ -1040,7 +1051,15 @@ class Parser {
   }
 
   parseBinary(minPrecedence) {
-    const start = this.peek();
+    this.enter();
+    try {
+      return this.parseBinaryBody(minPrecedence);
+    } finally {
+      this.leave();
+    }
+  }
+
+  parseBinaryBody(minPrecedence) {
     let left = this.parseUnary();
     for (;;) {
       const op = this.peekBinaryOp();
@@ -1060,6 +1079,15 @@ class Parser {
   }
 
   parseUnary() {
+    this.enter();
+    try {
+      return this.parseUnaryBody();
+    } finally {
+      this.leave();
+    }
+  }
+
+  parseUnaryBody() {
     const token = this.peek();
     if (token.type === 'punct' && (token.value === '-' || token.value === '+' || token.value === '!' || token.value === '~')) {
       this.next();
@@ -1124,6 +1152,8 @@ class Parser {
         continue;
       }
       if (token.type === 'punct' && (token.value === '++' || token.value === '--')) {
+        const prev = this.tokens[this.i - 1];
+        if (prev && token.line > prev.line) break;
         if (!this.isAssignable(expr)) break;
         this.next();
         expr = this.make('UpdateExpression', { operator: token.value, argument: expr, prefix: false }, token);
@@ -1267,6 +1297,30 @@ class Parser {
   }
 }
 
+function assertAstDepth(program, maxDepth) {
+  const stack = [{ value: program, depth: 0 }];
+  while (stack.length) {
+    const item = stack.pop();
+    const value = item.value;
+    if (!value || typeof value !== 'object') continue;
+    if (Array.isArray(value)) {
+      for (let index = 0; index < value.length; index += 1) {
+        stack.push({ value: value[index], depth: item.depth });
+      }
+      continue;
+    }
+    if (typeof value.type !== 'string') continue;
+    const next = item.depth + 1;
+    if (next > maxDepth) {
+      throw new JsSyntaxError('Script is too complex', value.line ?? 1, value.column ?? 1, 'script_limit');
+    }
+    for (const key of Object.keys(value)) {
+      if (key === 'type' || key === 'line' || key === 'column') continue;
+      stack.push({ value: value[key], depth: next });
+    }
+  }
+}
+
 export function parseJavaScript(source, options = {}) {
   if (typeof source !== 'string') {
     throw new JsSyntaxError('Script must be a string', 1, 1, 'syntax_error');
@@ -1274,9 +1328,20 @@ export function parseJavaScript(source, options = {}) {
   if (Buffer.byteLength(source, 'utf8') > (options.maxBytes ?? 65536)) {
     throw new JsSyntaxError('Script is too large', 1, 1, 'script_limit');
   }
-  const tokens = new Tokenizer(source).tokenize();
-  const parser = new Parser(tokens, options);
-  const program = parser.parseProgram();
-  if (!parser.check('eof')) parser.error('Unexpected token', parser.peek());
+  let parser;
+  let program;
+  try {
+    const tokens = new Tokenizer(source).tokenize();
+    parser = new Parser(tokens, options);
+    program = parser.parseProgram();
+    if (!parser.check('eof')) parser.error('Unexpected token', parser.peek());
+  } catch (error) {
+    if (error instanceof JsSyntaxError) throw error;
+    if (error instanceof RangeError) {
+      throw new JsSyntaxError('Script is too complex', 1, 1, 'script_limit');
+    }
+    throw error;
+  }
+  assertAstDepth(program, parser.maxDepth);
   return program;
 }

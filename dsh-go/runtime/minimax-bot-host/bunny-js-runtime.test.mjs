@@ -317,7 +317,6 @@ test('abort signal, fake clock timeout and array length limits are enforced', as
   controller.abort();
   const runtime = createJavaScriptRuntime();
   assert.equal(runtime.id, JS_RUNTIME_ID);
-  assert.equal(runtime.resultSanitized, true);
   assert.equal(JS_RUNTIME_LIMITS.timeoutMs > 0, true);
   const aborted = await runtime.execute({ script: 'return 1;', signal: controller.signal });
   assert.equal(aborted.ok, false);
@@ -341,4 +340,160 @@ test('abort signal, fake clock timeout and array length limits are enforced', as
   const tooLong = await run('const a = []; for (let i = 0; i < 20; i += 1) a.push(i); return a.length;', { limits: { maxArrayLength: 10 } });
   assert.equal(tooLong.ok, false);
   assert.equal(tooLong.error.code, 'memory_limit');
+});
+
+test('DAG-shaped values fail fast across formatting, throwing and concat', async () => {
+  const build = 'let a = [1]; for (let i = 0; i < 18; i += 1) a = [a, a]; ';
+  const timed = async (script) => {
+    const started = Date.now();
+    const result = await run(script);
+    return { result, elapsed: Date.now() - started };
+  };
+  const str = await timed(build + "return '' + a;");
+  assert.equal(str.result.ok, false);
+  assert.equal(str.result.error.code, 'memory_limit');
+  assert.ok(str.elapsed < 1000, 'string conversion took ' + str.elapsed);
+
+  const thrown = await timed(build + 'throw a;');
+  assert.equal(thrown.result.ok, false);
+  assert.equal(thrown.result.error.code, 'runtime_error');
+  assert.equal(thrown.result.error.message, 'Script threw an error');
+  assert.ok(thrown.elapsed < 1000, 'throw took ' + thrown.elapsed);
+
+  const concat = await timed(build + "const args = []; for (let i = 0; i < 200; i += 1) args.push(a); return ''.concat(...args);");
+  assert.equal(concat.result.ok, false);
+  assert.equal(concat.result.error.code, 'memory_limit');
+  assert.ok(concat.elapsed < 1000, 'concat took ' + concat.elapsed);
+
+  const printed = await timed(build + 'print(a); return 1;');
+  assert.equal(printed.result.ok, true, JSON.stringify(printed.result.error));
+  assert.ok(printed.result.stdout.length < 4096);
+  assert.ok(printed.elapsed < 1000, 'print took ' + printed.elapsed);
+});
+
+test('array copies and long string iteration are charged and bounded', async () => {
+  const concat = await run("const big = Array(100000); const store = []; for (let i = 0; i < 100; i += 1) store.push(big.concat()); return store.length;", { limits: { maxMemoryBytes: 2 * 1024 * 1024 } });
+  assert.equal(concat.ok, false);
+  assert.equal(concat.error.code, 'memory_limit');
+
+  const forOf = await run("const s = 'x'.repeat(200); let n = 0; for (const c of s) n += 1; return n;", { limits: { maxArrayLength: 100 } });
+  assert.equal(forOf.ok, false);
+  assert.equal(forOf.error.code, 'memory_limit');
+  const smallForOf = await run("let out = ''; for (const c of 'abc') out += c; return out;");
+  assert.equal(smallForOf.ok, true, JSON.stringify(smallForOf.error));
+  assert.equal(smallForOf.result, 'abc');
+
+  const from = await run("return Array.from('x'.repeat(200)).length;", { limits: { maxArrayLength: 100 } });
+  assert.equal(from.ok, false);
+  assert.equal(from.error.code, 'memory_limit');
+
+  const keys = await run("return Object.keys('x'.repeat(200)).length;", { limits: { maxArrayLength: 100 } });
+  assert.equal(keys.ok, false);
+  assert.equal(keys.error.code, 'memory_limit');
+});
+
+test('optional chains skip computed properties and calls without side effects', async () => {
+  const member = await run('let n = 0; const v = null?.[(n = 1)]; return { v, n };');
+  assert.equal(member.ok, true, JSON.stringify(member.error));
+  assert.deepEqual(plain(member.result), { v: null, n: 0 });
+  const call = await run('let m = 0; const f = null; const x = f?.((m = 1)); return { x, m };');
+  assert.equal(call.ok, true, JSON.stringify(call.error));
+  assert.deepEqual(plain(call.result), { x: null, m: 0 });
+  const normal = await run('let n = 0; const o = { 1: 5 }; const v = o?.[(n = 1)]; return { v, n };');
+  assert.equal(normal.ok, true, JSON.stringify(normal.error));
+  assert.deepEqual(plain(normal.result), { v: 5, n: 1 });
+});
+
+test('nested template literals keep every closing brace', async () => {
+  const tick = String.fromCharCode(96);
+  const open = '$' + '{';
+  const close = '}';
+  const script = 'return ' + tick + 'a' + open + tick + 'b' + open + '1 + 2' + close + tick + close + tick + ';';
+  const result = await run(script);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.result, 'ab3');
+  const triple = 'return ' + tick + '1' + open + tick + '2' + open + tick + '3' + open + '4' + close + tick + close + tick + close + tick + ';';
+  const three = await run(triple);
+  assert.equal(three.ok, true, JSON.stringify(three.error));
+  assert.equal(three.result, '1234');
+});
+
+test('block var declarations and block functions bind to the right scope', async () => {
+  const hoisted = await run('{ var x = 1; } return x;');
+  assert.equal(hoisted.ok, true, JSON.stringify(hoisted.error));
+  assert.equal(hoisted.result, 1);
+  const blockFn = await run('if (true) { function f() { return 3; } } return f();');
+  assert.equal(blockFn.ok, true, JSON.stringify(blockFn.error));
+  assert.equal(blockFn.result, 3);
+  const loopVar = await run('for (var i = 0; i < 2; i += 1) {} return i;');
+  assert.equal(loopVar.ok, true, JSON.stringify(loopVar.error));
+  assert.equal(loopVar.result, 2);
+  const forOfVar = await run('for (var item of [1, 2, 3]) {} return item;');
+  assert.equal(forOfVar.ok, true, JSON.stringify(forOfVar.error));
+  assert.equal(forOfVar.result, 3);
+  const forOfLet = await run('for (let item of [1, 2]) {} return typeof item;');
+  assert.equal(forOfLet.ok, true, JSON.stringify(forOfLet.error));
+  assert.equal(forOfLet.result, 'undefined');
+});
+
+test('ASI requires line breaks, postfix updates stay on their line and numeric member access works', async () => {
+  assert.throws(() => parseJavaScript('let a = 1 let b = 2;'), (error) => {
+    assert.ok(error instanceof JsSyntaxError);
+    assert.equal(error.code, 'syntax_error');
+    return true;
+  });
+  const newline = await run('let a = 1;\nlet b = 1;\na\n++b;\nreturn [a, b];');
+  assert.equal(newline.ok, true, JSON.stringify(newline.error));
+  assert.deepEqual(plain(newline.result), [1, 2]);
+  const asi = await run('const x = 1\nconst y = 2\nreturn x + y');
+  assert.equal(asi.ok, true, JSON.stringify(asi.error));
+  assert.equal(asi.result, 3);
+  const fraction = await run('return 1.5.toString();');
+  assert.equal(fraction.ok, true, JSON.stringify(fraction.error));
+  assert.equal(fraction.result, '1.5');
+  const dotted = await run('return 1..toString();');
+  assert.equal(dotted.ok, true, JSON.stringify(dotted.error));
+  assert.equal(dotted.result, '1');
+});
+
+test('frozen arrays reject mutating methods', async () => {
+  for (const method of ['push(2)', 'pop()', 'shift()', 'unshift(0)', 'splice(0, 1)', 'reverse()', 'sort()']) {
+    const script = 'const a = [1]; Object.freeze(a); a.' + method + '; return a.length;';
+    const result = await run(script);
+    assert.equal(result.ok, false, method);
+    assert.equal(result.error.code, 'runtime_error', method);
+    assert.equal(result.error.name, 'TypeError', method);
+    assert.match(result.error.message, /read-only/, method);
+  }
+});
+
+test('deep unary, power, binary and member chains fail with script_limit instead of RangeError', async () => {
+  const scripts = [
+    'return ' + '!'.repeat(500) + 'true;',
+    'return ' + '2**'.repeat(300) + '2;',
+    'return ' + Array.from({ length: 300 }, () => '1').join('+') + ';',
+    'const a = { b: 1 }; return a' + '.b'.repeat(300) + ';',
+  ];
+  for (const script of scripts) {
+    assert.throws(() => parseJavaScript(script), (error) => {
+      assert.ok(error instanceof JsSyntaxError, script.slice(0, 40));
+      assert.equal(error.code, 'script_limit', script.slice(0, 40));
+      assert.ok(error.line >= 1 && error.column >= 1);
+      return true;
+    });
+  }
+  const hugeUnary = await run('return ' + '!'.repeat(5000) + 'true;');
+  assert.equal(hugeUnary.ok, false);
+  assert.equal(hugeUnary.error.code, 'script_limit');
+});
+
+test('result byte budget counts UTF-8 bytes for multibyte text', async () => {
+  const result = await run("return '\u4f60'.repeat(100);", { limits: { maxResultBytes: 50 } });
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(typeof result.result, 'string');
+  assert.ok(Buffer.byteLength(result.result, 'utf8') <= 50);
+  assert.match(result.result, /\.\.\.$/);
+  const lines = await run("print('a\\nb\\nc'); return 1;", { limits: { maxLogLines: 2 } });
+  assert.equal(lines.ok, false);
+  assert.equal(lines.error.code, 'output_limit');
 });

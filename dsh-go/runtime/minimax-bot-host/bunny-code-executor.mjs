@@ -5,8 +5,7 @@
 // only the script, authorized text inputs, numeric limits and an abort signal;
 // the host validates and publishes staged outputs after a successful run.
 import { createHash, randomBytes } from 'node:crypto';
-import { Buffer } from 'node:buffer';
-import { cleanCodePath, codeArtifactMime, codeByteLength } from './bunny-code-paths.mjs';
+import { cleanCodePath, clipCodeText, codeArtifactMime, codeByteLength } from './bunny-code-paths.mjs';
 import { JS_RUNTIME_ID, createJavaScriptRuntime } from './bunny-js-runtime.mjs';
 
 const failure = (code) => Object.assign(new Error(code), { code });
@@ -107,49 +106,43 @@ function normalizeUsage(raw) {
   return usage;
 }
 
-function clipUtf8(value, maxBytes) {
-  if (codeByteLength(value) <= maxBytes) return value;
-  const buffer = Buffer.from(value, 'utf8');
-  let end = Math.max(0, Math.min(buffer.length, maxBytes));
-  while (end > 0 && (buffer[end] & 0xc0) === 0x80) end -= 1;
-  return buffer.subarray(0, end).toString('utf8');
-}
-
-function sanitizeExternalResult(value, maxChars) {
-  const budget = { chars: maxChars };
+function sanitizeExternalResult(value, maxBytes) {
+  const budget = { bytes: maxBytes };
   const seen = new Set();
   function walk(item, depth) {
-    if (budget.chars <= 0) return null;
-    if (item === null || item === undefined) return null;
-    if (typeof item === 'boolean') { budget.chars -= 4; return item; }
-    if (typeof item === 'number') { budget.chars -= 8; return Number.isFinite(item) ? item : null; }
+    if (budget.bytes <= 0) return null;
+    if (item === undefined || item === null) return null;
+    if (typeof item === 'boolean') { budget.bytes -= 4; return item; }
+    if (typeof item === 'number') { budget.bytes -= 8; return Number.isFinite(item) ? item : null; }
     if (typeof item === 'string') {
-      if (item.length > budget.chars) {
-        let cut = item.slice(0, Math.max(0, budget.chars));
-        if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
-        budget.chars = 0;
-        return cut + '...';
+      const bytes = codeByteLength(item);
+      if (bytes > budget.bytes) {
+        const room = Math.max(0, budget.bytes);
+        budget.bytes = 0;
+        if (room <= 0) return '';
+        const suffix = room >= 3 ? '...' : '';
+        return clipCodeText(item, room - codeByteLength(suffix)) + suffix;
       }
-      budget.chars -= item.length;
+      budget.bytes -= bytes;
       return item;
     }
-    if (typeof item !== 'object') { budget.chars -= 12; return null; }
+    if (typeof item !== 'object') { budget.bytes -= 12; return null; }
     if (depth >= 20) return null;
-    if (seen.has(item)) { budget.chars -= 10; return '[Circular]'; }
+    if (seen.has(item)) { budget.bytes -= 10; return '[Circular]'; }
     seen.add(item);
     let out;
     if (Array.isArray(item)) {
       out = [];
       const max = Math.min(item.length, 1000);
-      for (let i = 0; i < max && budget.chars > 0; i++) out.push(walk(item[i], depth + 1));
+      for (let i = 0; i < max && budget.bytes > 0; i++) out.push(walk(item[i], depth + 1));
     } else {
       out = {};
       const keys = Object.keys(item);
       const max = Math.min(keys.length, 1000);
-      for (let i = 0; i < max && budget.chars > 0; i++) {
+      for (let i = 0; i < max && budget.bytes > 0; i++) {
         const key = keys[i];
         if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
-        budget.chars -= key.length + 2;
+        budget.bytes -= codeByteLength(key) + 2;
         out[key] = walk(item[key], depth + 1);
       }
     }
@@ -246,37 +239,50 @@ function validateRequest(request, caps, runs) {
   return { runtime, script: request.script, scriptBytes, inputs, inputMeta: meta, limits, signal, runId };
 }
 
+function stdoutLineCount(value) {
+  return value.length === 0 ? 0 : value.split('\n').length;
+}
+
+function clipStdout(value, caps) {
+  let out = clipCodeText(value, caps.maxLogBytes);
+  const lines = out.split('\n');
+  if (lines.length > caps.maxLogLines) out = lines.slice(0, Math.max(0, caps.maxLogLines)).join('\n');
+  return out;
+}
+
 function validateOutputs(raw, caps) {
   if (!Array.isArray(raw)) return { ok: false, code: 'runtime_invalid', message: 'Runtime returned invalid outputs' };
   if (raw.length > caps.maxOutputFiles) return { ok: false, code: 'output_limit', message: ERROR_DEFAULTS.output_limit };
   const seen = new Set();
   const outputs = [];
   let total = 0;
-  for (const item of raw) {
-    if (!isPlainObject(item) || typeof item.name !== 'string' || typeof item.content !== 'string') {
+  for (let index = 0; index < raw.length; index++) {
+    const item = raw[index];
+    if (!isPlainObject(item)) return { ok: false, code: 'runtime_invalid', message: 'Runtime returned invalid outputs' };
+    const rawName = item.name;
+    const rawContent = item.content;
+    if (typeof rawName !== 'string' || typeof rawContent !== 'string') {
       return { ok: false, code: 'runtime_invalid', message: 'Runtime returned invalid outputs' };
     }
-    const name = cleanCodePath(item.name);
-    if (!name || name !== item.name || seen.has(name)) {
+    const name = cleanCodePath(rawName);
+    if (!name || name !== rawName || seen.has(name)) {
       return { ok: false, code: 'runtime_invalid', message: 'Runtime returned invalid outputs' };
     }
     seen.add(name);
-    const bytes = codeByteLength(item.content);
+    const bytes = codeByteLength(rawContent);
     total += bytes;
     if (bytes > caps.maxOutputBytes || total > caps.maxOutputBytes) {
       return { ok: false, code: 'output_limit', message: ERROR_DEFAULTS.output_limit };
     }
-    outputs.push({ name, content: item.content, bytes, sha256: sha256(item.content), mime: codeArtifactMime(name) });
+    outputs.push({ name, content: rawContent, bytes, sha256: sha256(rawContent), mime: codeArtifactMime(name) });
   }
   return { ok: true, outputs };
 }
 
-function normalizeRaw(raw, runtime, caps, cancelled, timedOut) {
+function normalizeRaw(raw, caps, cancelled, timedOut) {
   if (cancelled) {
     let stdout = '';
-    if (isPlainObject(raw) && typeof raw.stdout === 'string') {
-      stdout = codeByteLength(raw.stdout) > caps.maxLogBytes ? clipUtf8(raw.stdout, caps.maxLogBytes) : raw.stdout;
-    }
+    if (isPlainObject(raw) && typeof raw.stdout === 'string') stdout = clipStdout(raw.stdout, caps);
     return {
       status: 'cancelled', ok: false,
       error: { code: 'aborted', name: 'Error', message: ERROR_DEFAULTS.aborted },
@@ -299,8 +305,8 @@ function normalizeRaw(raw, runtime, caps, cancelled, timedOut) {
   }
   if (raw.ok === false) {
     const error = normalizeError(raw.error);
-    let stdout = typeof raw.stdout === 'string' ? raw.stdout : '';
-    if (codeByteLength(stdout) > caps.maxLogBytes) stdout = clipUtf8(stdout, caps.maxLogBytes);
+    const rawStdout = raw.stdout;
+    const stdout = typeof rawStdout === 'string' ? clipStdout(rawStdout, caps) : '';
     return {
       status: error.code === 'aborted' ? 'cancelled' : 'failed',
       ok: false, error, stdout, result: null, outputs: [],
@@ -313,26 +319,32 @@ function normalizeRaw(raw, runtime, caps, cancelled, timedOut) {
       stdout: '', result: null, outputs: [],
     };
   }
-  if (typeof raw.stdout !== 'string') {
+  const rawStdout = raw.stdout;
+  if (typeof rawStdout !== 'string') {
     return {
       status: 'failed', ok: false,
       error: { code: 'runtime_invalid', name: 'Error', message: 'Runtime returned invalid stdout' },
       stdout: '', result: null, outputs: [],
     };
   }
-  const stdout = codeByteLength(raw.stdout) > caps.maxLogBytes ? clipUtf8(raw.stdout, caps.maxLogBytes) : raw.stdout;
+  if (codeByteLength(rawStdout) > caps.maxLogBytes || stdoutLineCount(rawStdout) > caps.maxLogLines) {
+    return {
+      status: 'failed', ok: false,
+      error: { code: 'output_limit', name: 'Error', message: ERROR_DEFAULTS.output_limit },
+      stdout: clipStdout(rawStdout, caps), result: null, outputs: [],
+    };
+  }
   const checked = validateOutputs(raw.outputs, caps);
   if (!checked.ok) {
     return {
       status: 'failed', ok: false,
       error: { code: checked.code, name: 'Error', message: checked.message },
-      stdout, result: null, outputs: [],
+      stdout: rawStdout, result: null, outputs: [],
     };
   }
-  const result = runtime.resultSanitized === true
-    ? (raw.result === undefined ? null : raw.result)
-    : sanitizeExternalResult(raw.result, caps.maxResultBytes);
-  return { status: 'succeeded', ok: true, error: null, stdout, result, outputs: checked.outputs };
+  const rawResult = raw.result;
+  const result = sanitizeExternalResult(rawResult === undefined ? null : rawResult, caps.maxResultBytes);
+  return { status: 'succeeded', ok: true, error: null, stdout: rawStdout, result, outputs: checked.outputs };
 }
 
 const cloneRecord = (record) => JSON.parse(JSON.stringify(record));
@@ -478,6 +490,7 @@ export function createBunnyCodeExecutor(options = {}) {
       const cancelled = cancelRequested || outcome.kind === 'abort';
       const didTimeout = !cancelled && (outcome.kind === 'timeout' || timedOut);
       let normalized;
+      let usage = normalizeUsage(null);
       if (outcome.kind === 'threw') {
         normalized = {
           status: 'failed', ok: false,
@@ -486,33 +499,52 @@ export function createBunnyCodeExecutor(options = {}) {
         };
       } else {
         try {
-          normalized = normalizeRaw(raw, runtime, caps, cancelled, didTimeout);
+          normalized = normalizeRaw(raw, caps, cancelled, didTimeout);
+          if (raw !== null && raw !== undefined && normalized.status !== 'cancelled') {
+            usage = normalizeUsage(raw.usage);
+          }
         } catch {
           normalized = {
             status: 'failed', ok: false,
             error: { code: 'runtime_invalid', name: 'Error', message: ERROR_DEFAULTS.runtime_invalid },
             stdout: '', result: null, outputs: [],
           };
+          usage = normalizeUsage(null);
         }
       }
-      if (normalized.status === 'succeeded') {
-        for (const output of normalized.outputs) entry.outputs.set(output.name, output);
+      try {
+        const candidate = {
+          ...baseRecord(validated, startedAt),
+          status: normalized.status,
+          ok: normalized.status === 'succeeded',
+          result: normalized.status === 'succeeded' ? normalized.result : null,
+          stdout: normalized.stdout,
+          outputs: normalized.status === 'succeeded'
+            ? normalized.outputs.map((item) => ({ name: item.name, mime: item.mime, bytes: item.bytes, sha256: item.sha256 }))
+            : [],
+          usage,
+          error: normalized.error,
+        };
+        const snapshot = cloneRecord(candidate);
+        if (normalized.status === 'succeeded') {
+          for (const output of normalized.outputs) entry.outputs.set(output.name, output);
+        }
+        entry.record = candidate;
+        if (!closed) pruneRuns();
+        return snapshot;
+      } catch {
+        entry.outputs.clear();
+        const failed = {
+          ...baseRecord(validated, startedAt),
+          status: 'failed', ok: false, result: null, stdout: '', outputs: [],
+          usage: normalizeUsage(null),
+          error: { code: 'runtime_invalid', name: 'Error', message: ERROR_DEFAULTS.runtime_invalid },
+        };
+        const snapshot = cloneRecord(failed);
+        entry.record = failed;
+        if (!closed) pruneRuns();
+        return snapshot;
       }
-      const record = {
-        ...baseRecord(validated, startedAt),
-        status: normalized.status,
-        ok: normalized.status === 'succeeded',
-        result: normalized.status === 'succeeded' ? normalized.result : null,
-        stdout: normalized.stdout,
-        outputs: normalized.status === 'succeeded'
-          ? normalized.outputs.map((item) => ({ name: item.name, mime: item.mime, bytes: item.bytes, sha256: item.sha256 }))
-          : [],
-        usage: normalizeUsage(raw && raw.usage),
-        error: normalized.error,
-      };
-      entry.record = record;
-      if (!closed) pruneRuns();
-      return cloneRecord(record);
     } finally {
       entry.active = false;
       active.delete(validated.runId);
