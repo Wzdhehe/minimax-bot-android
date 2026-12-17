@@ -518,7 +518,7 @@ export function systemPromptFor(agent) {
 
 export function payload(model, input, tools, file, agent = 'assistant', options = {}) {
   const { modelId, apiFormat, effort } = model;
-  const system = systemPromptFor(agent);
+  const system = typeof options?.system === 'string' ? options.system : systemPromptFor(agent);
   const outputLimit = resolveOutputLimit({ model, effort, contextLimit: model.contextWindow });
   const requestedMax = Number.isSafeInteger(options?.maxOutputTokens) && options.maxOutputTokens > 0
     ? options.maxOutputTokens : outputLimit.maxOutputTokens;

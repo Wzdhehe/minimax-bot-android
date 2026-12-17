@@ -16,10 +16,11 @@ const FALLBACK_NATIVE_MAX_OUTPUT_TOKENS = 4096;
 // Only completed exchanges owned by this adapter and this Space may become
 // context. A turn may save several assistant bubbles; collect every one that
 // belongs to the same user turn before moving on. Never replay rejected,
-// interrupted, tool or system records.
-function extractHistory(rows, spaceId) {
-  const history = [];
-  if (!Array.isArray(rows)) return history;
+// interrupted, tool or system records. Each group keeps its display message
+// IDs so compaction cutoffs can only fall after a complete turn.
+function extractTurns(rows, spaceId) {
+  const turns = [];
+  if (!Array.isArray(rows)) return turns;
   for (let i = 0; i < rows.length;) {
     const user = rows[i];
     const owned = user?.role === 'user' && !user.kind &&
@@ -27,21 +28,37 @@ function extractHistory(rows, spaceId) {
       typeof user.msg_content === 'string';
     if (!owned) { i++; continue; }
     const answers = [];
+    const answerIds = [];
     let j = i + 1;
     while (j < rows.length) {
       const answer = rows[j];
       if (answer.role !== 'assistant' || answer.kind || answer.bunnyTurn !== user.bunnyTurn ||
           answer.bunnySpace !== user.bunnySpace || typeof answer.msg_content !== 'string') break;
       answers.push(answer.msg_content);
+      answerIds.push(typeof answer.msg_id === 'string' && answer.msg_id
+        ? answer.msg_id : 'turn:' + user.bunnyTurn + ':assistant:' + (answerIds.length + 1));
       j++;
     }
     if (answers.length) {
-      history.push({ role: 'user', content: user.msg_content },
-        { role: 'assistant', content: answers.join('\n') });
+      const userMsgId = typeof user.msg_id === 'string' && user.msg_id
+        ? user.msg_id : 'turn:' + user.bunnyTurn + ':user';
+      turns.push({
+        turnId: user.bunnyTurn,
+        spaceId,
+        userMsgId,
+        userContent: user.msg_content,
+        assistantMsgIds: answerIds,
+        assistantContent: answers.join('\n'),
+        lastMsgId: answerIds.at(-1) ?? userMsgId,
+        messages: [
+          { role: 'user', content: user.msg_content },
+          { role: 'assistant', content: answers.join('\n') },
+        ],
+      });
       i = j;
     } else i++;
   }
-  return history;
+  return turns;
 }
 
 function historyTokenEstimate(history, space) {
@@ -64,7 +81,9 @@ export function delta(format, event) {
   }
 }
 
-export function createBunnyTextExecutor({ binding, acceptance, messages, enabled, onDelta, coordinate, onReply, wake, usage }) {
+export function createBunnyTextExecutor({
+  binding, acceptance, messages, enabled, onDelta, coordinate, onReply, wake, usage, context,
+}) {
   const client = createNativeProbeClient(binding, 600_000);
   const pending = new Map();
   let active, closed = false;
@@ -96,15 +115,29 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
       };
       check();
       // Load history page by page instead of a fixed 40-message slice. Pages
-      // are chronological newest-first from the query API and are prepended;
-      // stop once the model window is already exceeded (older turns could not
-      // fit) or the store reports no older page. Hard caps bound memory.
+      // are chronological newest-first from the query API and are prepended.
+      // Without context management we may stop once the model window is
+      // exceeded; with a summary layer we keep paging until the committed
+      // cutoff turn is located (or every page up to the hard caps is read) so
+      // an old summary and its early constraints are never dropped just
+      // because the raw suffix alone exceeds the window.
       const windowTokens = resolveOutputLimit({ model, effort: model.effort }).windowTokens;
       const spaceId = space?.id ?? null;
       const pages = [];
       let rowsLoaded = 0;
       let before;
-      for (let pageIndex = 0; pageIndex < HISTORY_MAX_PAGES && rowsLoaded < HISTORY_MAX_MESSAGES; pageIndex++) {
+      let cutoff = null;
+      if (context) {
+        try { cutoff = typeof context.cutoffFor === 'function' ? context.cutoffFor(sessionId) : null; }
+        catch { cutoff = null; }
+      }
+      const matchesCutoff = turn => cutoff && (
+        turn.lastMsgId === cutoff.cutoffMsgId || turn.userMsgId === cutoff.cutoffMsgId ||
+        (cutoff.cutoffTurnId && turn.turnId === cutoff.cutoffTurnId));
+      let historyComplete = false;
+      let pageIndex = 0;
+      while (pageIndex < HISTORY_MAX_PAGES && rowsLoaded < HISTORY_MAX_MESSAGES) {
+        pageIndex++;
         const page = await messages.list(sessionId, { limit: HISTORY_PAGE_LIMIT,
           ...(before !== undefined ? { before } : {}) });
         check();
@@ -113,19 +146,41 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
           pages.unshift(batch);
           rowsLoaded += batch.length;
         }
-        const loadedHistory = extractHistory(pages.flat(), spaceId);
-        if (historyTokenEstimate(loadedHistory, space) >= windowTokens) break;
+        const loadedTurns = extractTurns(pages.flat(), spaceId);
+        if (context) {
+          if (cutoff && loadedTurns.some(matchesCutoff)) { historyComplete = true; break; }
+        } else {
+          const loadedHistory = loadedTurns.flatMap(turn => turn.messages);
+          if (historyTokenEstimate(loadedHistory, space) >= windowTokens) break;
+        }
         const cursor = page?.nextCursor;
         if (page?.hasMore !== true || typeof cursor !== 'string' || !cursor ||
-            cursor === before || !batch.length) break;
+            cursor === before || !batch.length) { historyComplete = true; break; }
         before = cursor;
+        if (pageIndex >= HISTORY_MAX_PAGES || rowsLoaded >= HISTORY_MAX_MESSAGES) break;
       }
-      const history = extractHistory(pages.flat(), spaceId);
+      const turns = extractTurns(pages.flat(), spaceId);
+      let history = turns.flatMap(turn => turn.messages);
       const identity = { bunnyTurn: turnId, bunnySpace: space?.id ?? null };
       const committed = await messages.commitUserMessage({ sessionId, turnId, source: 'api',
         message: { ...identity, msg_id: delivery.userMessageId, role: 'user', msg_content: entry.text } });
       if (!committed.created) throw Error('bunny_duplicate_message');
       check();
+      if (context) {
+        try {
+          const prepared = await context.prepareTurn({
+            sessionId, spaceId, model, turns, latestUser: entry.text, signal, historyComplete,
+          });
+          check();
+          if (prepared && Array.isArray(prepared.history)) history = prepared.history;
+        } catch (error) {
+          if (signal.aborted || error?.message === 'context_closed' || error?.message === 'bunny_turn_closed') {
+            throw Error('bunny_turn_closed');
+          }
+          // Compaction or summary failure must not break the chat; fall back
+          // to the raw complete-turn history and let D1 budget/trim run.
+        }
+      }
       const input = [...history, { role: 'user', content: entry.text }];
       if (space) input.unshift({ role: 'system', content: 'Bunny Space context: ' +
         JSON.stringify({ name: space.name, goal: space.goal }) });
@@ -244,6 +299,7 @@ export function createBunnyTextExecutor({ binding, acceptance, messages, enabled
       pending.clear();
       active?.controller.abort();
       await active?.completion;
+      try { await context?.close?.(); } catch {}
     },
   });
 }

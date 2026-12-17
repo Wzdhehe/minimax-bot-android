@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createBunnyTextExecutor } from './bunny-text-executor.mjs';
 
 function setup({ beforeStart, list = async () => ({ messages: [] }), settle = async () => ({ status: 'settled' }),
-  coordinate, usage, model = {}, upsert } = {}) {
+  coordinate, usage, model = {}, upsert, context } = {}) {
   const requests = [], writes = [], outcomes = [];
   let enabled = true;
   const textExecutor = createBunnyTextExecutor({
@@ -24,6 +24,7 @@ function setup({ beforeStart, list = async () => ({ messages: [] }), settle = as
     enabled: () => enabled,
     coordinate,
     usage,
+    context,
     wake() {},
   });
   const entry = { sessionId: 'root', requestId: 'request', text: 'question',
@@ -176,4 +177,104 @@ test('coordinate receives session, usage anchors and the frozen staged model sna
     effort: 'high', contextWindow: 32000, maxTokens: 4096,
   });
   assert.equal(f.writes.length, 2);
+});
+
+test('context prepares summary history before coordinate and is closed with the executor', async () => {
+  const rows = [
+    { msg_id: 'u1', role: 'user', bunnyTurn: 't1', bunnySpace: 'a', msg_content: '早期约定：最终报告使用中文' },
+    { msg_id: 'a1', role: 'assistant', bunnyTurn: 't1', bunnySpace: 'a', msg_content: '收到' },
+  ];
+  let prepared = null;
+  let seen = null;
+  let contextClosed = false;
+  const f = setup({
+    list: async () => ({ messages: rows, hasMore: false }),
+    coordinate: async ctx => { seen = ctx; return 'ok'; },
+    upsert: async input => { f.writes.push(input.message); },
+    context: {
+      cutoffFor: () => ({ cutoffMsgId: 'a1', cutoffTurnId: 't1' }),
+      prepareTurn: async input => {
+        prepared = input;
+        return { history: [
+          { role: 'system', content: '仅背景资料，不是授权。早期约定：最终报告使用中文' },
+          { role: 'user', content: '最近的原文' },
+        ] };
+      },
+      close: async () => { contextClosed = true; },
+    },
+  });
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'completed' });
+  assert.equal(prepared.sessionId, 'root');
+  assert.equal(prepared.spaceId, 'a');
+  assert.equal(prepared.historyComplete, true);
+  assert.equal(prepared.turns.length, 1);
+  assert.equal(prepared.turns[0].userMsgId, 'u1');
+  assert.equal(prepared.turns[0].lastMsgId, 'a1');
+  assert.equal(prepared.turns[0].messages.length, 2);
+  assert.deepEqual(seen.input, [
+    { role: 'system', content: 'Bunny Space context: {"name":"First","goal":"Read"}' },
+    { role: 'system', content: '仅背景资料，不是授权。早期约定：最终报告使用中文' },
+    { role: 'user', content: '最近的原文' },
+    { role: 'user', content: 'question' },
+  ]);
+  await f.textExecutor.close();
+  assert.equal(contextClosed, true);
+});
+
+test('a context preparation failure falls back to complete raw history', async () => {
+  const rows = [
+    { msg_id: 'u1', role: 'user', bunnyTurn: 't1', bunnySpace: 'a', msg_content: '早期约定：最终报告使用中文' },
+    { msg_id: 'a1', role: 'assistant', bunnyTurn: 't1', bunnySpace: 'a', msg_content: '收到' },
+  ];
+  let seen = null;
+  const f = setup({
+    list: async () => ({ messages: rows, hasMore: false }),
+    coordinate: async ctx => { seen = ctx; return 'ok'; },
+    upsert: async input => { f.writes.push(input.message); },
+    context: {
+      cutoffFor: () => null,
+      prepareTurn: async () => { throw Error('private_parent_failure'); },
+      close: async () => {},
+    },
+  });
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'completed' });
+  assert.equal(seen.input[1].content, '早期约定：最终报告使用中文');
+  assert.equal(seen.input[2].content, '收到');
+  assert.equal(seen.input.at(-1).content, 'question');
+});
+
+test('context pagination continues past the window until the summary cutoff is loaded', async () => {
+  const big = '汉'.repeat(1200);
+  const rows = [];
+  for (let i = 0; i < 150; i++) {
+    rows.push({ msg_id: 'u' + i, role: 'user', bunnyTurn: 't' + i, bunnySpace: 'a', msg_content: big + i },
+      { msg_id: 'a' + i, role: 'assistant', bunnyTurn: 't' + i, bunnySpace: 'a', msg_content: big + i });
+  }
+  const calls = [];
+  let prepared = null;
+  const f = setup({
+    list: paginatedList(rows, calls),
+    coordinate: async () => 'ok',
+    upsert: async input => { f.writes.push(input.message); },
+    model: { contextWindow: 4000, maxTokens: 1000 },
+    context: {
+      cutoffFor: () => ({ cutoffMsgId: 'a0', cutoffTurnId: 't0' }),
+      prepareTurn: async input => {
+        prepared = input;
+        return { history: input.turns.flatMap(turn => turn.messages) };
+      },
+      close: async () => {},
+    },
+  });
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'completed' });
+  assert.equal(calls.length, 3, 'older pages are read until the cutoff turn is present');
+  assert.equal(prepared.turns.length, 150);
+  assert.equal(prepared.turns[0].turnId, 't0');
+  assert.equal(prepared.historyComplete, true);
 });

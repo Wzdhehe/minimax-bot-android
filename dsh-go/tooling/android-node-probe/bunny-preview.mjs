@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
-import { coordinate, quoteOf, fileOf, toolCatalog, PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES } from './bunny-actions.mjs';
+import {
+  coordinate, quoteOf, fileOf, toolCatalog, payload, requestByteLength, systemPromptFor, toolsForRequest,
+  PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES, MODEL_REQUEST_MAX_BYTES,
+} from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
 import { createBindingLocalFileProvider } from './bunny-local-files.mjs';
@@ -13,8 +16,12 @@ import { probeSchema, probeRoot, probeQueue, probeIngress } from './bunny-probe-
 import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
 import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
-import { createBunnyTextExecutor } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
-import { createUsageAnchorStore } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
+import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
+import {
+  computeContextBudget, createUsageAnchorStore, estimateMessageTokens,
+} from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
+import { createContextStore } from '../../runtime/minimax-bot-host/bunny-context-store.mjs';
+import { createContextCompactor } from '../../runtime/minimax-bot-host/bunny-context-compaction.mjs';
 import { resolveBunnyModel } from '../../runtime/minimax-bot-host/bunny-access.mjs';
 import { projectNativeCatalog } from '../../runtime/minimax-bot-host/model-catalog-projection.mjs';
 import { readRuntimeDescriptorFd } from '../../runtime/minimax-bot-host/runtime-descriptor.mjs';
@@ -351,6 +358,44 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const { queue, completions, acceptance, capability } = probeQueue(api, main, sessions);
   let current, closed = false, saving = false, mainSessionId;
   const usageAnchors = createUsageAnchorStore();
+  const contextStore = createContextStore({ db: main.rawDb, now });
+  const summaryClient = createNativeProbeClient(models, 300_000);
+  async function requestSummary({ model, system, messages, maxOutputTokens, signal }) {
+    const summaryModel = { ...model, effort: 'none' };
+    const budget = computeContextBudget({
+      model: summaryModel, effort: 'none', system, tools: [], attachments: null,
+      latestUser: messages.at(-1)?.content ?? '', contextLimit: summaryModel.contextWindow,
+    });
+    if (estimateMessageTokens(messages) > budget.availableInputTokens) throw Error('context_window_too_small');
+    const request = payload(summaryModel, messages, [], null, 'assistant', { system, maxOutputTokens });
+    if (requestByteLength(summaryModel, request) > MODEL_REQUEST_MAX_BYTES) throw Error('request_too_large');
+    let text = '';
+    await summaryClient.stream({
+      providerId: model.providerId, modelId: model.modelId, request, signal,
+      async onEvent(event) {
+        if (!event || event.error || event.type === 'error' ||
+            event.type === 'response.failed' || event.type === 'response.incomplete') {
+          throw Error('bunny_model_failed');
+        }
+        const part = delta(model.apiFormat, event);
+        if (typeof part !== 'string' || !part) return;
+        if (text.length + part.length > 64000) throw Error('reply_limit');
+        text += part;
+      },
+    });
+    return text;
+  }
+  const context = createContextCompactor({
+    store: contextStore,
+    requestSummary,
+    estimateBudget: ({ model, latestUser }) => computeContextBudget({
+      model, effort: model.effort, system: systemPromptFor('assistant'),
+      tools: toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true }),
+      attachments: null, latestUser, contextLimit: model.contextWindow,
+    }),
+    onCommitted: sessionId => usageAnchors.invalidate(sessionId),
+    now,
+  });
   const source = () => mainSessionId ? { kind: 'main', sessionId: mainSessionId } : null;
   const enabled = () => !closed && !signal.aborted;
   main.rawDb.exec('CREATE TABLE IF NOT EXISTS preview_messages (id TEXT PRIMARY KEY, meta TEXT NOT NULL)');
@@ -363,7 +408,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     write: (id, json) => write.run(id, json),
     now,
   });
-  const executor = createBunnyTextExecutor({ binding: models, acceptance, messages, enabled, usage: usageAnchors,
+  const executor = createBunnyTextExecutor({ binding: models, acceptance, messages, enabled,
+    usage: usageAnchors, context,
     async coordinate(ctx) {
       const run = current;
       run.userId = ctx.userId;
