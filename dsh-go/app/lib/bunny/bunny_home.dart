@@ -49,6 +49,7 @@ const _sendErrorCodes = <String>{
 };
 const _historyBridgeMaxPages = 20;
 const _historyBridgeMaxRows = 600;
+const _jumpToBottomThreshold = 280.0;
 
 class BunnyClient {
   static const _native = MethodChannel('minimax/bot-runtime');
@@ -275,6 +276,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   final Set<String> _skipping = {};
   final Map<String, GlobalKey> _rowKeys = {};
   double _composerHeight = 112;
+  bool _showJumpToBottom = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GlobalKey<BunnyTaskSidebarState> _sidebarKey = GlobalKey<BunnyTaskSidebarState>();
 
@@ -345,6 +347,36 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!scroll.hasClients) return;
     final position = scroll.position;
     if (position.maxScrollExtent - position.pixels < 200) _loadOlder();
+    final away = position.pixels > _jumpToBottomThreshold;
+    if (away != _showJumpToBottom && mounted) setState(() => _showJumpToBottom = away);
+  }
+
+  Future<void> _jumpToBottom() async {
+    if (!scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(0);
+      return;
+    }
+    await scroll.animateTo(0, duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic);
+  }
+
+  Widget _jumpToBottomButton(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return BunnyGlassBackdrop(
+      borderRadius: BorderRadius.circular(24),
+      sigma: 16,
+      child: IconButton(
+        key: const Key('bunny.jumpBottom'),
+        tooltip: label('回到底部', 'Back to bottom'),
+        onPressed: () => unawaited(_jumpToBottom()),
+        icon: const Icon(Icons.arrow_downward_rounded, size: 20),
+        style: IconButton.styleFrom(
+          backgroundColor: bunnyGlassFill(context, light: .78, dark: .72),
+          foregroundColor: colors.onSurface,
+          side: BorderSide(color: bunnyGlassHairline(context)),
+        ),
+      ),
+    );
   }
 
   ({String id, double y})? _captureScrollAnchor() {
@@ -2296,7 +2328,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ],
       ),
     );
-    return BunnyGradientGlassBackdrop(key: const Key('bunny.top.glass'), sigma: 16, child: header);
+    return BunnyFadingGlassBackdrop(key: const Key('bunny.top.glass'), sigma: 16, child: header);
   }
 
   @override
@@ -2499,6 +2531,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                     ),
                             ),
                     ),
+                    if (_showJumpToBottom && !failed && data != null)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: _composerHeight + 12,
+                        child: Center(child: _jumpToBottomButton(context)),
+                      ),
                     Positioned(top: 0, left: 0, right: 0, child: _topBar(context)),
                     Positioned(
                       left: 0,

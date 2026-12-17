@@ -159,82 +159,73 @@ class BunnyGlassBackdrop extends StatelessWidget {
   }
 }
 
-/// Frosted glass that fades vertically: transparent at the bottom and blurred
-/// toward the top. It uses a few non-overlapping horizontal blur bands that
-/// share one [BackdropGroup], so the backdrop is captured once while the blur
-/// strength ramps smoothly and the lower edge has no hard boundary.
-class BunnyGradientGlassBackdrop extends StatelessWidget {
-  const BunnyGradientGlassBackdrop({
+/// Frosted chrome along the top edge with a feathered bottom. It uses the
+/// same bounded blur and translucent [bunnyGlassFill] as the composer's
+/// [BunnyGlassBackdrop]; an eased alpha mask then fades the glass out toward
+/// the bottom so scrolled chat content eases into the sharp page instead of
+/// hitting a hard blur boundary. High-contrast mode skips the blur and keeps
+/// only the fading tint.
+class BunnyFadingGlassBackdrop extends StatelessWidget {
+  const BunnyFadingGlassBackdrop({
     super.key,
     required this.child,
     this.sigma = 16,
-    this.bands = defaultBands,
+    this.feather = 28,
   });
-
-  static const int defaultBands = 7;
 
   final Widget child;
   final double sigma;
-  final int bands;
+  final double feather;
 
   @override
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
-    final theme = Theme.of(context);
-    final surface = theme.colorScheme.surfaceContainerLow;
-    final dark = theme.brightness == Brightness.dark;
-    final topAlpha = highContrast ? .96 : (dark ? .68 : .72);
-    final midAlpha = highContrast ? .88 : (dark ? .32 : .36);
-    final fill = LinearGradient(
-      begin: Alignment.bottomCenter,
-      end: Alignment.topCenter,
-      colors: [
-        surface.withValues(alpha: 0),
-        surface.withValues(alpha: midAlpha),
-        surface.withValues(alpha: topAlpha),
-      ],
-      stops: const [0, .42, 1],
+    Widget glass = DecoratedBox(
+      key: const Key('bunny.fading.glass.fill'),
+      decoration: BoxDecoration(color: bunnyGlassFill(context, light: .78, dark: .72)),
     );
-    final count = bands < 2 ? 2 : bands;
+    if (!highContrast) {
+      glass = BackdropFilter(
+        filterConfig: ImageFilterConfig.blur(sigmaX: sigma, sigmaY: sigma, bounded: true),
+        child: glass,
+      );
+    }
     return Stack(
       children: [
         Positioned.fill(
           child: IgnorePointer(
             child: ClipRect(
-              child: highContrast
-                  ? DecoratedBox(decoration: BoxDecoration(gradient: fill))
-                  : BackdropGroup(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final height = constraints.maxHeight;
-                          final bandHeight = height / count;
-                          return Stack(
-                            children: [
-                              for (var i = 0; i < count - 1; i++)
-                                Positioned(
-                                  left: 0,
-                                  right: 0,
-                                  top: i * bandHeight,
-                                  height: bandHeight,
-                                  child: ClipRect(
-                                    child: BackdropFilter.grouped(
-                                      filterConfig: ImageFilterConfig.blur(
-                                        sigmaX: sigma * (1 - i / (count - 1)),
-                                        sigmaY: sigma * (1 - i / (count - 1)),
-                                        bounded: true,
-                                      ),
-                                      child: const SizedBox.expand(),
-                                    ),
-                                  ),
-                                ),
-                              Positioned.fill(
-                                child: DecoratedBox(decoration: BoxDecoration(gradient: fill)),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
+              child: ShaderMask(
+                key: const Key('bunny.fading.glass.fade'),
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) {
+                  final height = bounds.height;
+                  final solid = height <= 0 || feather <= 0 ? 1.0 : ((height - feather) / height).clamp(0.0, 1.0);
+                  if (solid >= 1) {
+                    return const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF000000), Color(0x00000000)],
+                    ).createShader(bounds);
+                  }
+                  const samples = 10;
+                  final colors = <Color>[const Color(0xFF000000), const Color(0xFF000000)];
+                  final stops = <double>[0, solid];
+                  for (var i = 1; i <= samples; i++) {
+                    final t = i / samples;
+                    final keep = 1 - Curves.easeInOutCubic.transform(t);
+                    colors.add(Color.fromRGBO(0, 0, 0, keep));
+                    stops.add(solid + (1 - solid) * t);
+                  }
+                  return LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: colors,
+                    stops: stops,
+                  ).createShader(bounds);
+                },
+                child: glass,
+              ),
             ),
           ),
         ),

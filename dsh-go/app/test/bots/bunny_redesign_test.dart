@@ -40,20 +40,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.top.glass')), findsOneWidget);
     expect(find.byKey(const Key('bunny.composer.glass')), findsOneWidget);
-    // The top bar fades blur from transparent at the bottom to strongest at
-    // the top using non-overlapping bands plus a gradient tint; the composer
-    // keeps its single rounded blur. No hard bottom border remains.
+    // The top bar uses the composer's single bounded blur and glass fill,
+    // masked by an eased alpha fade at its bottom edge; the composer keeps
+    // its own single rounded blur. No hard bottom border remains.
     final topFilters = find.descendant(
       of: find.byKey(const Key('bunny.top.glass')),
       matching: find.byType(BackdropFilter),
     );
-    expect(topFilters, findsNWidgets(BunnyGradientGlassBackdrop.defaultBands - 1));
+    expect(topFilters, findsOneWidget);
+    final fade = find.byKey(const Key('bunny.fading.glass.fade'));
+    expect(fade, findsOneWidget);
+    expect(tester.widget<ShaderMask>(fade).blendMode, BlendMode.dstIn);
+    final topFill = tester.widget<DecoratedBox>(find.byKey(const Key('bunny.fading.glass.fill')));
+    expect(
+      (topFill.decoration as BoxDecoration).color,
+      bunnyGlassFill(tester.element(find.byKey(const Key('bunny.top.glass'))), light: .78, dark: .72),
+    );
     expect(tester.widget<Container>(find.byKey(const Key('bunny.topBar'))).decoration, isNull);
     expect(
       find.descendant(of: find.byKey(const Key('bunny.composer.glass')), matching: find.byType(BackdropFilter)),
       findsOneWidget,
     );
-    expect(find.byType(BackdropFilter), findsNWidgets(BunnyGradientGlassBackdrop.defaultBands));
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
 
     await tester.tap(find.byKey(const Key('bunny.models')));
     await tester.pump();

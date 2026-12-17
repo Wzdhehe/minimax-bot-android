@@ -353,4 +353,38 @@ void main() {
     });
     expect(find.byKey(const Key('bunny.quote')), findsNothing);
   });
+
+  testWidgets('jump-to-bottom button appears away from bottom and animates back', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      for (var i = 0; i < 30; i++)
+        {'id': 'm$i', 'role': i.isEven ? 'user' : 'assistant', 'text': '消息 $i 内容足够长以形成气泡\n第二行', 'read': true},
+    ];
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.jumpBottom')), findsNothing);
+    final dynamic live = tester.state(find.byType(BunnyHome));
+    final maxExtent = live.scroll.position.maxScrollExtent as double;
+    expect(maxExtent, greaterThan(700));
+    live.scroll.jumpTo(160.0);
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.jumpBottom')), findsNothing);
+    live.scroll.jumpTo(700.0);
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.jumpBottom')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.jumpBottom')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final midway = live.scroll.offset as double;
+    expect(midway, greaterThan(0));
+    expect(midway, lessThan(700));
+    await tester.pumpAndSettle();
+    expect(live.scroll.offset, 0);
+    expect(find.byKey(const Key('bunny.jumpBottom')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
