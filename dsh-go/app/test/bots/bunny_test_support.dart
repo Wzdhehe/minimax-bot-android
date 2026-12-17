@@ -43,6 +43,7 @@ class FakeBunnyClient extends BunnyClient {
       'task': null,
       'permission': 'default',
       'messages': [],
+      'tasks': [],
       'nextCursor': null,
       'active': null,
       'terminal': null,
@@ -138,6 +139,9 @@ class FakeBunnyClient extends BunnyClient {
         };
       case 'files':
         return _files(body!);
+      case 'tasks':
+        final tasks = jsonDecode(jsonEncode(state['tasks'] ?? const [])) as List;
+        return {'tasks': tasks, 'hasMore': false, 'total': tasks.length};
       default:
         return {};
     }

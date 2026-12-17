@@ -23,6 +23,9 @@ import 'bunny_files.dart';
 import 'bunny_markdown.dart';
 import 'bunny_model_sheet.dart';
 import 'bunny_settings.dart';
+import 'bunny_task_detail.dart';
+import 'bunny_task_sidebar.dart';
+import 'bunny_tasks.dart';
 import 'bunny_theme.dart';
 import 'bunny_timeline.dart';
 
@@ -41,6 +44,7 @@ const _sendErrorCodes = <String>{
   'size_unknown',
   'permission_expired',
   'ask_state_changed',
+  'context_window_too_small',
 };
 const _historyBridgeMaxPages = 20;
 const _historyBridgeMaxRows = 600;
@@ -98,6 +102,9 @@ class BunnyClient {
         if (code == 'version_conflict') throw const BunnyConflictException();
         if (code is String && _sendErrorCodes.contains(code)) {
           throw BunnyAttachmentException(code);
+        }
+        if (code is String && code.startsWith('bunny_task_')) {
+          throw BunnyTaskException(code);
         }
       }
       throw const FormatException();
@@ -262,6 +269,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   final Set<String> _skipping = {};
   final Map<String, GlobalKey> _rowKeys = {};
   double _composerHeight = 112;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<BunnyTaskSidebarState> _sidebarKey = GlobalKey<BunnyTaskSidebarState>();
 
   void _onComposerSize(Size size) {
     if (!mounted || (size.height - _composerHeight).abs() < 0.5) return;
@@ -1070,6 +1079,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   String _attachmentError(String code) {
+    if (code == 'context_window_too_small') {
+      return label(
+        '当前内容超出模型上下文窗口，请精简内容、减少附件或切换更大窗口的模型',
+        'Request exceeds the model context window; shorten the chat, attach less, or choose a larger model',
+      );
+    }
     if (code == 'permission_expired') return label('审批已过期，请重新申请', 'Approval expired; request again');
     if (code == 'ask_state_changed') return label('请求状态已变化，请按最新卡片操作', 'Request changed; use the latest card');
     if (code == 'file_too_large') return label('文件过大', 'File is too large');
@@ -1328,6 +1343,38 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<Map<String, dynamic>> _filesCall(String action, [Map<String, dynamic>? body]) =>
       client.call(action, body);
+
+  Future<Map<String, dynamic>> _taskCall(String action, [Map<String, dynamic>? body]) =>
+      client.call(action, body);
+
+  void _closeSidebar() {
+    final scaffold = _scaffoldKey.currentState;
+    if (scaffold != null && scaffold.isDrawerOpen) scaffold.closeDrawer();
+  }
+
+  void _openSidebar() {
+    if (data == null || failed) return;
+    _scaffoldKey.currentState?.openDrawer();
+  }
+
+  Future<void> _openTaskFromSidebar(BunnyTaskModel task) async {
+    _closeSidebar();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BunnyTaskDetailPage(
+          call: _taskCall,
+          sessionId: task.sessionId,
+          initialSummary: task,
+          settings: settings,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openLibraryFromSidebar() async {
+    _closeSidebar();
+    await _openLibrary();
+  }
 
   Future<void> _openLibrary() async {
     await Navigator.of(context).push(
@@ -2040,12 +2087,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Align(
+          if (MediaQuery.sizeOf(context).width < bunnyTaskSidebarBreakpoint)
+            Align(
             alignment: Alignment.centerLeft,
             child: IconButton(
               key: const Key('bunny.files'),
               style: actionStyle,
-              tooltip: label('交付物空间', 'Deliverables'),
+              tooltip: label('菜单', 'Menu'),
               icon: Builder(
                 builder: (context) => SizedBox.square(
                   dimension: 18,
@@ -2067,7 +2115,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              onPressed: data != null && !failed ? _openLibrary : null,
+              onPressed: data != null && !failed ? _openSidebar : null,
             ),
           ),
           Container(
@@ -2105,6 +2153,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final model = data?['assistant'];
     final hasModel = model is Map && '${model['modelId'] ?? ''}'.isNotEmpty;
     final compact = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 420;
+    final wide = MediaQuery.sizeOf(context).width >= bunnyTaskSidebarBreakpoint;
     final rows = <BunnyData>[
       ...messages,
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
@@ -2121,14 +2170,53 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: dshSystemOverlay(theme.brightness),
         child: Scaffold(
+          key: _scaffoldKey,
           resizeToAvoidBottomInset: true,
+          drawer: wide
+              ? null
+              : Drawer(
+                  width: 320,
+                  backgroundColor: colors.surface,
+                  child: SafeArea(
+                    child: BunnyTaskSidebar(
+                      key: _sidebarKey,
+                      call: _taskCall,
+                      settings: settings,
+                      onOpenTask: _openTaskFromSidebar,
+                      onOpenLibrary: _openLibraryFromSidebar,
+                      onHome: _closeSidebar,
+                    ),
+                  ),
+                ),
           body: SafeArea(
             top: false,
             bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 740),
-                child: Stack(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (wide)
+                  SizedBox(
+                    width: bunnyTaskSidebarWidth,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(right: BorderSide(color: colors.outlineVariant)),
+                      ),
+                      child: SafeArea(
+                        child: BunnyTaskSidebar(
+                          key: _sidebarKey,
+                          call: _taskCall,
+                          settings: settings,
+                          onOpenTask: _openTaskFromSidebar,
+                          onOpenLibrary: _openLibraryFromSidebar,
+                        ),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 740),
+                      child: Stack(
                   fit: StackFit.expand,
                   children: [
                     if (busy && data != null)
@@ -2295,6 +2383,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                 ),
               ),
             ),
+          ),
+        ],
+      ),
           ),
         ),
       ),

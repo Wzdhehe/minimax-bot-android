@@ -122,6 +122,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('bunny.files')));
     await tester.pumpAndSettle();
+    expect(find.text('Bunny 主聊'), findsOneWidget);
+    expect(find.text('资料空间'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.drawer.library')));
+    await tester.pumpAndSettle();
     expect(find.text('交付物空间'), findsOneWidget);
     expect(find.text('TXT · 120 B'), findsNothing);
     await tester.tap(find.byType(BackButton));

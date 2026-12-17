@@ -637,6 +637,9 @@ void main() {
       await tester.tap(find.byKey(const Key('bunny.files')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const Key('bunny.drawer.library')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.byType(BackButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

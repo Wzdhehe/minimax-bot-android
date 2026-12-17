@@ -82,6 +82,38 @@ class BunnySettings {
     final prefs = await _prefs();
     await prefs.setBool(micPrefsKey, value);
   }
+
+  static const taskSeenPrefsKey = 'bunny_task_seen';
+
+  /// Last event sequence the user actually saw per task session. Opening the
+  /// sidebar never writes here; only loading task detail pages does.
+  Future<Map<String, int>> readTaskSeenSeqs() async {
+    try {
+      final prefs = await _prefs();
+      final raw = prefs.getString(taskSeenPrefsKey);
+      if (raw == null || raw.isEmpty) return {};
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      final result = <String, int>{};
+      decoded.forEach((key, value) {
+        if (key is String && key.isNotEmpty && value is int && value > 0) result[key] = value;
+      });
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> writeTaskSeenSeq(String sessionId, int seq) async {
+    if (sessionId.isEmpty || seq <= 0) return;
+    try {
+      final prefs = await _prefs();
+      final current = await readTaskSeenSeqs();
+      if (seq <= (current[sessionId] ?? 0)) return;
+      current[sessionId] = seq;
+      await prefs.setString(taskSeenPrefsKey, jsonEncode(current));
+    } catch (_) {}
+  }
 }
 
 class BunnyAsrException implements Exception {
