@@ -565,4 +565,110 @@ for (const apiFormat of formats) {
   assert.match(failEvents[1].result, /deliverables_unavailable/);
 }
 
+{
+  // Parallel tool_use blocks in one Anthropic step (indexed argument deltas)
+  // run in order; every call gets its own assistant tool_use and tool_result.
+  const model = modelFor('anthropic-messages');
+  const client = scriptedClient([
+    [
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: 'Checking both.' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: ' One moment.' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'a1', name: 'list_deliverables', input: {} } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"query":"sal' } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: 'es"}' } },
+      { type: 'content_block_stop', index: 1 },
+      { type: 'content_block_start', index: 2, content_block: { type: 'tool_use', id: 'a2', name: 'list_deliverables', input: {} } },
+      { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"query":"report"}' } },
+      { type: 'content_block_stop', index: 2 },
+    ],
+    textEvents('anthropic-messages', 'all done'),
+  ]);
+  const queries = [];
+  const store = { list({ query }) { queries.push(query); return { folders: [], files: [] }; } };
+  const run = { id: 'r-parallel-anthropic', model, read: false, worker: null };
+  const segments = await coordinate(run, {
+    client, input: [{ role: 'user', content: 'check both' }], check() {}, files: { store },
+  }, () => {});
+  assert.deepEqual(segments, ['Checking both. One moment.', 'all done']);
+  assert.deepEqual(queries, ['sales', 'report']);
+  const req = client.requests[1].messages;
+  assert.deepEqual(req.map(message => [message.role, Array.isArray(message.content)
+    ? message.content.map(block => block.type) : 'text']), [
+    ['user', 'text'],
+    ['assistant', ['text', 'tool_use']],
+    ['user', ['tool_result']],
+    ['assistant', ['tool_use']],
+    ['user', ['tool_result']],
+  ]);
+  assert.deepEqual(req[1].content[0], { type: 'text', text: 'Checking both. One moment.' });
+  assert.deepEqual(req[1].content[1], { type: 'tool_use', id: 'a1', name: 'list_deliverables', input: { query: 'sales' } });
+  assert.equal(req[2].content[0].tool_use_id, 'a1');
+  assert.deepEqual(req[3].content[0], { type: 'tool_use', id: 'a2', name: 'list_deliverables', input: { query: 'report' } });
+  assert.equal(req[4].content[0].tool_use_id, 'a2');
+}
+
+{
+  // OpenAI-compatible streams interleave partial arguments by tool_calls index.
+  const model = modelFor('openai-completions');
+  const client = scriptedClient([
+    [
+      { choices: [{ delta: { tool_calls: [
+        { index: 0, id: 'c1', function: { name: 'list_deliverables', arguments: '{"query":' } },
+        { index: 1, id: 'c2', function: { name: 'list_deliverables', arguments: '{"query":' } },
+      ] } }] },
+      { choices: [{ delta: { tool_calls: [
+        { index: 0, function: { arguments: '"sales"}' } },
+        { index: 1, function: { arguments: '"report"}' } },
+      ] } }] },
+    ],
+    textEvents('openai-completions', 'ok'),
+  ]);
+  const queries = [];
+  const store = { list({ query }) { queries.push(query); return { folders: [], files: [] }; } };
+  const run = { id: 'r-parallel-openai', model, read: false, worker: null };
+  const segments = await coordinate(run, {
+    client, input: [{ role: 'user', content: 'check both' }], check() {}, files: { store },
+  }, () => {});
+  assert.deepEqual(segments, ['ok']);
+  assert.deepEqual(queries, ['sales', 'report']);
+  const messages = client.requests[1].messages;
+  const firstCall = messages.find(message => message.tool_calls);
+  assert.deepEqual(firstCall.tool_calls.map(call => [call.id, call.function.name, JSON.parse(call.function.arguments).query]),
+    [['c1', 'list_deliverables', 'sales']]);
+  const toolMessages = messages.filter(message => message.role === 'tool');
+  assert.deepEqual(toolMessages.map(message => [message.tool_call_id, JSON.parse(message.content).ok]),
+    [['c1', true], ['c2', true]]);
+}
+
+{
+  // A parallel ask_user pauses at that call: earlier calls ran, later calls never run.
+  const model = modelFor('anthropic-messages');
+  const client = scriptedClient([
+    [
+      { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'q1', name: 'list_deliverables', input: {} } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"query":"before"}' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'q2', name: 'ask_user', input: {} } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: JSON.stringify({
+        steps: [{ question: 'Choose', selectionMode: 'single', options: [{ label: 'A' }] }],
+      }) } },
+      { type: 'content_block_stop', index: 1 },
+      { type: 'content_block_start', index: 2, content_block: { type: 'tool_use', id: 'q3', name: 'list_deliverables', input: {} } },
+      { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"query":"after"}' } },
+      { type: 'content_block_stop', index: 2 },
+    ],
+  ]);
+  const queries = [];
+  const store = { list({ query }) { queries.push(query); return { folders: [], files: [] }; } };
+  const run = { id: 'r-parallel-ask', model, read: false, worker: null };
+  const segments = await coordinate(run, {
+    client, input: [{ role: 'user', content: 'choose and check' }], check() {}, files: { store },
+  }, () => {});
+  assert.deepEqual(queries, ['before']);
+  assert.equal(run.ask.steps[0].question, 'Choose');
+  assert.deepEqual(segments, ['Choose']);
+  assert.equal(client.requests.length, 1);
+}
+
 console.log('PASS: P1 tool registry, role/condition lists, tool catalog, four protocols and tool result validation');

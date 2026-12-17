@@ -1164,12 +1164,22 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       }
       thinking += value;
     };
-    let action = null, json = '', directArgs, argsOverflow = false;
+    // One model step may return several parallel tool calls. Every call keeps
+    // its own argument buffer; work() runs them in order and answers all of
+    // them before the next model step.
+    const actions = [];
+    const byIndex = new Map();
     const maxArgsFor = name => name === 'run_code' ? MAX_RUN_CODE_ACTION_ARGS : MAX_ACTION_ARGS;
-    const appendJson = part => {
-      if (argsOverflow || typeof part !== 'string' || !part) return;
-      if (json.length + part.length > maxArgsFor(action?.name)) { argsOverflow = true; json = ''; return; }
-      json += part;
+    const newAction = (index, fields) => {
+      const entry = { argsJson: '', overflow: false, ...fields };
+      actions.push(entry);
+      if (Number.isInteger(index)) byIndex.set(index, entry);
+      return entry;
+    };
+    const appendJson = (entry, part) => {
+      if (!entry || entry.overflow || typeof part !== 'string' || !part) return;
+      if (entry.argsJson.length + part.length > maxArgsFor(entry.name)) { entry.overflow = true; entry.argsJson = ''; return; }
+      entry.argsJson += part;
     };
     const system = typeof run.system === 'string' ? run.system : systemPromptFor(agent);
     const plan = planRequest(model, messages, tools, file, agent, { usage, sessionId, system });
@@ -1191,15 +1201,16 @@ export async function coordinate(run, { client, input, signal, check, files, onP
             if (typeof block.thinking === 'string') appendThinking(block.thinking);
           } else if (block?.type === 'tool_use') {
             flush();
-            if (action) throw Error('multiple_actions');
-            action = { id: typeof block.id === 'string' && block.id ? block.id : nextCallId(), name: block.name, input: block.input };
+            newAction(e.index, { id: typeof block.id === 'string' && block.id ? block.id : nextCallId(), name: block.name, input: block.input });
           }
         } else if (e.type === 'content_block_delta') {
           if (e.delta?.type === 'text_delta') append(e.delta.text);
           else if (e.delta?.type === 'thinking_delta') {
             appendThinking(typeof e.delta.thinking === 'string' ? e.delta.thinking
               : (typeof e.delta.text === 'string' ? e.delta.text : ''));
-          } else if (e.delta?.type === 'input_json_delta') appendJson(e.delta.partial_json);
+          } else if (e.delta?.type === 'input_json_delta') {
+            appendJson((Number.isInteger(e.index) ? byIndex.get(e.index) : undefined) ?? actions.at(-1), e.delta.partial_json);
+          }
         } else if (e.type === 'content_block_stop') flush();
       } else if (model.apiFormat === 'openai-completions') {
         const deltaValue = e.choices?.[0]?.delta;
@@ -1208,14 +1219,20 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         else if (typeof deltaValue?.reasoning === 'string') appendThinking(deltaValue.reasoning);
         const calls = deltaValue?.tool_calls;
         if (Array.isArray(calls) && calls.length) {
-          if (calls.length > 1 || calls[0]?.index > 0) throw Error('multiple_actions');
-          const call = calls[0];
           flush();
-          if (call.function?.name) {
-            if (action) throw Error('multiple_actions');
-            action = { id: typeof call.id === 'string' && call.id ? call.id : nextCallId(), name: call.function.name };
+          for (let pos = 0; pos < calls.length; pos++) {
+            const call = calls[pos];
+            if (!call || typeof call !== 'object') continue;
+            const index = Number.isInteger(call.index) ? call.index : (calls.length === 1 ? 0 : pos);
+            let entry = byIndex.get(index);
+            if (!entry) {
+              if (!call.function?.name) continue;
+              entry = { argsJson: '', overflow: false, id: typeof call.id === 'string' && call.id ? call.id : nextCallId(), name: call.function.name };
+              actions.push(entry);
+              byIndex.set(index, entry);
+            }
+            appendJson(entry, call.function?.arguments);
           }
-          appendJson(call.function?.arguments);
         }
       } else if (model.apiFormat === 'openai-responses') {
         if (e.type === 'response.output_text.delta') append(e.delta);
@@ -1228,11 +1245,8 @@ export async function coordinate(run, { client, input, signal, check, files, onP
           }
         } else if (e.type === 'response.output_item.done' && e.item?.type === 'function_call') {
           flush();
-          if (action) throw Error('multiple_actions');
-          action = { id: e.item.call_id || e.item.id || nextCallId(), name: e.item.name };
-          json = '';
-          argsOverflow = false;
-          appendJson(e.item.arguments);
+          const entry = newAction(undefined, { id: e.item.call_id || e.item.id || nextCallId(), name: e.item.name });
+          appendJson(entry, e.item.arguments);
         }
       } else if (model.apiFormat === 'google-generative-ai') {
         const parts = e.candidates?.[0]?.content?.parts;
@@ -1243,10 +1257,8 @@ export async function coordinate(run, { client, input, signal, check, files, onP
           }
           if (typeof part?.text === 'string') append(part.text);
           if (part?.functionCall) {
-            if (action) throw Error('multiple_actions');
             flush();
-            action = { id: nextCallId(), name: part.functionCall.name };
-            directArgs = part.functionCall.args ?? {};
+            newAction(undefined, { id: nextCallId(), name: part.functionCall.name, directArgs: part.functionCall.args ?? {} });
           }
         }
       }
@@ -1270,37 +1282,43 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       } catch {}
     }
     flush();
-    if (argsOverflow && !action) throw Error('reply_limit');
-    if (directArgs !== undefined && action && !argsOverflow) {
-      try {
-        if (JSON.stringify(directArgs).length > maxArgsFor(action.name)) argsOverflow = true;
-      } catch { argsOverflow = true; }
-    }
     if (blocks.reduce((sum, text) => sum + text.length, 0) > MAX_SEGMENT_TEXT) throw Error('reply_limit');
-    if (!blocks.length && !action) throw Error('bunny_empty_reply');
-    if (action) {
-      if (argsOverflow) {
-        action.params = {};
-        action.overflow = true;
-      } else {
-        let params;
-        if (directArgs !== undefined) params = directArgs;
-        else if (json.trim()) { try { params = JSON.parse(json); } catch { throw Error('invalid_action'); } }
-        else params = action.input ?? {};
-        if (!params || typeof params !== 'object' || Array.isArray(params)) throw Error('invalid_action');
-        action.params = params;
-      }
+    if (!blocks.length && !actions.length) throw Error('bunny_empty_reply');
+    for (const entry of actions) {
+      if (entry.overflow) { entry.params = {}; continue; }
+      let params;
+      if (entry.directArgs !== undefined) {
+        try {
+          if (JSON.stringify(entry.directArgs).length > maxArgsFor(entry.name)) entry.overflow = true;
+        } catch { entry.overflow = true; }
+        if (entry.overflow) { entry.params = {}; continue; }
+        params = entry.directArgs;
+      } else if (entry.argsJson.trim()) {
+        try { params = JSON.parse(entry.argsJson); } catch { throw Error('invalid_action'); }
+      } else params = entry.input ?? {};
+      if (!params || typeof params !== 'object' || Array.isArray(params)) throw Error('invalid_action');
+      entry.params = params;
     }
-    return { segments: blocks, action };
+    return { segments: blocks, actions };
   }
 
   async function work(model, messages, tools, file, agent, depth) {
     for (let step = 0; step < MAX_TOOL_STEPS; step++) {
       check();
-      const { segments: stepSegments, action } = await streamOnce(model, messages, tools, file, agent);
+      const { segments: stepSegments, actions } = await streamOnce(model, messages, tools, file, agent);
       segments.push(...stepSegments);
-      if (!action) return;
-      if (!tools.some(t => t.name === action.name)) throw Error('unexpected_action');
+      if (!actions.length) return;
+      for (const action of actions) {
+        if (!tools.some(t => t.name === action.name)) throw Error('unexpected_action');
+      }
+      // Text that accompanied parallel calls belongs to the first assistant
+      // tool_use message only; later calls in the same step stay text-free.
+      const stepText = stepSegments.join('\n');
+      let textUsed = false;
+      const assistantText = () => { if (textUsed) return ''; textUsed = true; return stepText; };
+      // Parallel calls from one model step run in order; an interactive call
+      // (ask_user or approval) pauses the turn right where it appears.
+      for (const action of actions) {
       if (action.overflow) {
         const sequence = ++toolSequence;
         const orchestration = agent === 'assistant';
@@ -1318,7 +1336,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
           : JSON.stringify({ ok: false, error: 'reply_limit' });
         emitToolCall({ phase: 'started', sequence, name: action.name, args: {} });
         emitToolCall({ phase: 'finished', sequence, name: action.name, status: 'failed', error: 'reply_limit', result });
-        messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+        messages.push({ role: 'assistant', content: assistantText(), toolCall: { id: action.id, name: action.name, args: action.params } });
         messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
         continue;
       }
@@ -1352,7 +1370,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
               ? error.message : 'bunny_task_unavailable';
             result = JSON.stringify({ ok: false, error: code });
           }
-          messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+          messages.push({ role: 'assistant', content: assistantText(), toolCall: { id: action.id, name: action.name, args: action.params } });
           messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
           continue;
         }
@@ -1420,7 +1438,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         const failed = !parsed || parsed.ok !== true;
         emitToolCall({ phase: 'finished', sequence, name: action.name, status: failed ? 'failed' : 'completed',
           ...(failed && typeof parsed?.error?.code === 'string' ? { error: parsed.error.code } : {}), result });
-        messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+        messages.push({ role: 'assistant', content: assistantText(), toolCall: { id: action.id, name: action.name, args: action.params } });
         messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
         continue;
       }
@@ -1435,7 +1453,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
           emitToolCall({ phase: 'started', sequence, name: action.name, args: action.params });
           emitToolCall({ phase: 'finished', sequence, name: action.name,
             status: resultFailed(result) ? 'failed' : 'completed', result, replayed: true });
-          messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+          messages.push({ role: 'assistant', content: assistantText(), toolCall: { id: action.id, name: action.name, args: action.params } });
           messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
           continue;
         }
@@ -1472,8 +1490,9 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       }
       emitToolCall({ phase: 'finished', sequence, name: action.name,
         status: resultFailed(result) ? 'failed' : 'completed', result });
-      messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+      messages.push({ role: 'assistant', content: assistantText(), toolCall: { id: action.id, name: action.name, args: action.params } });
       messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
+      }
     }
     throw Error('tool_loop_limit');
   }
