@@ -333,9 +333,10 @@ class BunnyTaskInboxEntry {
 }
 
 class BunnyTaskReportStats {
-  const BunnyTaskReportStats({this.total = 0, this.latestAtMs = 0});
+  const BunnyTaskReportStats({this.total = 0, this.latestAtMs = 0, this.replies = 0});
 
   final int total;
+  final int replies;
   final int latestAtMs;
 }
 
@@ -374,6 +375,7 @@ BunnyTaskInbox bunnyParseTaskInbox(Map<String, dynamic> response) {
     requests: List.unmodifiable(entries),
     reports: BunnyTaskReportStats(
       total: _nonNegativeInt(reports?['total']),
+      replies: _nonNegativeInt(reports?['replies']),
       latestAtMs: _positiveInt(reports?['latestAtMs']),
     ),
   );

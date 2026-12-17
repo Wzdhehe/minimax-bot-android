@@ -1,5 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
+## Bunny 任务回传（4f994f0 之后）
+
+参照官方 787f87af 的报告唤醒机制，移动端在主聊空闲时主动请求助手生成简短文字，按报告去重，保留原卡片。独立摘要请求不开放工具，尚未接桌面插件入口。报告单测 6 项和 Flutter 任务测试 31 项通过，设备回合待验。
+
 ## Bunny 顶栏渐变（3366170 之后）
 
 按用户提供的 Dots 截图调整 Flutter 主聊顶栏。只在顶部区域应用一次轻度模糊和随系统安全区变化的渐变，按钮与正文独立。高对比度使用实色。云端 Flutter 离线解析临时使用 SDK 匹配的 test_api 版本，未提交锁文件或生成物。bunny_redesign_test 与 bunny_home_state_test 共 15 项通过，分析有 3 条原有 Material 导入弃用提示。Android 实际观感待验。

@@ -668,7 +668,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final response = await client.call('task/inbox');
       if (!mounted || data == null || failed) return;
       final inbox = bunnyParseTaskInbox(response);
-      final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}';
+      final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}:${inbox.reports.replies}';
       final baseline = _taskReportBaseline;
       final changed = baseline != null && baseline != signature;
       final requests = [
@@ -1699,18 +1699,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Widget _assistantBubble(BunnyData row) {
     final id = '${row['id']}';
-    final text = '${row['text'] ?? ''}';
+    final report = bunnyTaskReportFromMap(row['taskReport']);
+    final text = report == null ? '${row['text'] ?? ''}' : '${row['reportReply'] ?? ''}';
     final files = _fileEntries(row);
     final colors = Theme.of(context).colorScheme;
     final maxWidth = (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .88;
     final selected = selectedId == id;
-    final report = bunnyTaskReportFromMap(row['taskReport']);
     final ask = row['ask'];
     String? askQuestion;
     if (ask is Map && ask['steps'] is List && (ask['steps'] as List).isNotEmpty && (ask['steps'] as List).first is Map) {
       askQuestion = '${((ask['steps'] as List).first as Map)['question']}';
     }
-    final hideText = report != null || (ask is Map && text == askQuestion && files.isEmpty);
+    final hideText = (ask is Map && text == askQuestion && files.isEmpty);
     final showBubble = text.isNotEmpty && !hideText;
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 2),
@@ -1768,7 +1768,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  if (!showBubble)
+                    Row(
                     mainAxisSize: MainAxisSize.min,
                     children: const [
                       BunnyArt(avatar: true),

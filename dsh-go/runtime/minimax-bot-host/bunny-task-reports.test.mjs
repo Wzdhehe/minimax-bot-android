@@ -265,3 +265,28 @@ test('task report context is bounded, labelled as data and limited to recent und
   })));
   assert.ok(total.length <= TASK_REPORT_LIMITS.contextTotal + 400);
 });
+
+test('assistant wakes once after delivery, waits for an idle main chat and never replays after restart', async () => {
+  const { createReportWake } = await import('./bunny-task-reports.mjs');
+  const db = new DatabaseSync(':memory:');
+  let busy = true, calls = 0;
+  const options = { db, mainSessionId: 'main', busy: () => busy,
+    summarize: async row => { calls++; return row.state === 'completed' ? '合计 32' : ''; } };
+  const wake = createReportWake(options);
+  const reports = createBunnyTaskReports({ rawDb: db, mainSessionId: 'main',
+    postMessage: async () => {}, readTask: async () => ({}), onDelivered: wake.enqueue });
+  const result = await reports.deliver({ sessionId: 'task', state: 'completed' });
+  await wake.drain();
+  assert.equal(calls, 0);
+  busy = false;
+  await wake.drain();
+  assert.equal(wake.reply(result.reportKey), '合计 32');
+  await wake.close();
+  const reopened = createReportWake(options);
+  reopened.enqueue(result.report);
+  await reopened.drain();
+  assert.equal(calls, 1);
+  assert.equal(reopened.revision(), 1);
+  await reopened.close();
+  db.close();
+});

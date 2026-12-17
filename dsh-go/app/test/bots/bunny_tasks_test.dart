@@ -1251,6 +1251,7 @@ void main() {
       {
         'id': 'r1',
         'role': 'assistant',
+        'reportReply': '统计好了，共计 32。',
         'text': '## 任务报告：汇总任务\n\n[查看任务详情](#bunny/task/task-1)',
         'taskReport': {
           'reportKey': 'tr_demo',
@@ -1272,11 +1273,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('主聊回复'), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.report.tr_demo')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.bubble.r1')), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.report.title.tr_demo')), findsOneWidget);
     expect(find.text('已生成月度报告'), findsOneWidget);
     expect(find.textContaining('report.md'), findsOneWidget);
     expect(find.textContaining('2.0 KiB'), findsOneWidget);
-    expect(find.byKey(const Key('bunny.bubble.r1')), findsNothing);
+    expect(find.text('统计好了，共计 32。'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.task.report.open.tr_demo')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.header')), findsOneWidget);

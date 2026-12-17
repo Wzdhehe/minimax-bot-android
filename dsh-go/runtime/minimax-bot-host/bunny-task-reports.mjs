@@ -249,6 +249,7 @@ export function createBunnyTaskReports({
   readTask,
   postMessage,
   annotateMessage,
+  onDelivered,
   recordOfficialReport,
   now = Date.now,
 } = {}) {
@@ -383,6 +384,7 @@ export function createBunnyTaskReports({
       catch { throw failure('bunny_task_unavailable'); }
       const delivered = findRecord(row.reportKey);
       if (!delivered || delivered.deliveredAtMs <= 0) throw failure('bunny_task_unavailable');
+      onDelivered?.(delivered);
       if (typeof recordOfficialReport === 'function') {
         try {
           await recordOfficialReport({
@@ -483,4 +485,67 @@ export function createBunnyTaskReports({
     stats,
     undelivered,
   });
+}
+
+// Mobile counterpart of assignment/orchestration/report.service.ts at 787f87a.
+// A completed report wakes the assistant without fabricating a user message.
+// Claim before inference: a process death must never replay a paid request.
+export function createReportWake({ db, mainSessionId, summarize, busy, now = Date.now }) {
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_report_replies (
+    main_id TEXT NOT NULL, report_key TEXT NOT NULL, reply TEXT,
+    PRIMARY KEY(main_id, report_key))`);
+  const claim = db.prepare('INSERT OR IGNORE INTO bunny_report_replies VALUES (?, ?, NULL)');
+  const save = db.prepare('UPDATE bunny_report_replies SET reply=? WHERE main_id=? AND report_key=?');
+  const read = db.prepare('SELECT reply FROM bunny_report_replies WHERE main_id=? AND report_key=?');
+  const revision = db.prepare('SELECT COUNT(reply) AS n FROM bunny_report_replies WHERE main_id=?');
+  const pending = new Map();
+  const starts = [];
+  const abort = new AbortController();
+  let timer, running;
+  function schedule() {
+    if (!timer && !running && !abort.signal.aborted && pending.size) {
+      timer = setTimeout(() => { timer = null; drain().catch(() => {}); }, 2000);
+      timer.unref?.();
+    }
+  }
+  async function processOne() {
+    if (!pending.size || busy() || abort.signal.aborted) return;
+    while (starts.length && starts[0] <= now() - 60000) starts.shift();
+    if (starts.length >= 3) return;
+    const [key, row] = pending.entries().next().value;
+    pending.delete(key);
+    if (!Number(claim.run(mainSessionId, key).changes)) return;
+    starts.push(now());
+    let reply;
+    try {
+      reply = await summarize(row, AbortSignal.any([abort.signal, AbortSignal.timeout(45000)]));
+    } catch { /* retain the original card and verified outcome */ }
+    if (abort.signal.aborted) return;
+    const text = typeof reply === 'string' ? reply.trim() : '';
+    const fallback = row.state === 'completed'
+      ? '任务已完成。' + (row.meta.finalReply || '可以打开任务查看结果。')
+      : '任务未能完成，请打开任务查看原因。';
+    save.run(text && text.length <= 1600 ? text : fallback, mainSessionId, key);
+  }
+  function drain() {
+    if (!running) running = processOne().finally(() => { running = null; schedule(); });
+    return running;
+  }
+  return {
+    enqueue(row) {
+      if (!row || row.mainSessionId !== mainSessionId || !row.deliveredAtMs ||
+          !['completed', 'failed'].includes(row.state) || abort.signal.aborted) return;
+      pending.set(row.reportKey, row);
+      schedule();
+    },
+    drain,
+    reply: key => read.get(mainSessionId, key)?.reply,
+    revision: () => Number(revision.get(mainSessionId).n),
+    async close() {
+      clearTimeout(timer);
+      abort.abort();
+      pending.clear();
+      await running;
+    },
+  };
 }
