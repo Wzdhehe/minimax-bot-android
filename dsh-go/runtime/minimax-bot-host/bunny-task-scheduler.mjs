@@ -4,6 +4,7 @@
 // this module owns only the mobile execution state, serial task slot and
 // durable wait requests needed before reporting is wired in A4.
 import { createHash, randomUUID } from 'node:crypto';
+import { projectAskCard, TASK_EVENT_TYPES } from './bunny-task-events.mjs';
 
 const failure = code => Object.assign(new Error(code), { code });
 
@@ -380,6 +381,7 @@ export function createBunnyTaskScheduler({
   recordRoundEnded,
   recoverDispatch,
   turnStatus,
+  events,
   now = Date.now,
   createId = () => randomUUID().replaceAll('-', ''),
 } = {}) {
@@ -392,6 +394,10 @@ export function createBunnyTaskScheduler({
       typeof now !== 'function' || typeof createId !== 'function') {
     throw failure('bunny_task_unavailable');
   }
+  if (events !== undefined && events !== null && typeof events?.append !== 'function') {
+    throw failure('bunny_task_unavailable');
+  }
+  const eventSink = events && typeof events.append === 'function' ? events : null;
   const store = createStore(rawDb, now);
   let closed = false;
   let closePromise;
@@ -406,6 +412,32 @@ export function createBunnyTaskScheduler({
 
   function requireOpen() {
     if (closed) throw failure('bunny_task_closed');
+  }
+
+  function recordTaskEvent(sessionId, type, payload = {}, options = {}) {
+    if (!eventSink) return undefined;
+    try {
+      const value = eventSink.append(sessionId, {
+        type,
+        payload,
+        ...(options.roundId ? { roundId: options.roundId } : {}),
+        ...(options.dedupeKey ? { dedupeKey: options.dedupeKey } : {}),
+        ...(options.maxString !== undefined ? { maxString: options.maxString } : {}),
+        ...(options.createdAtMs !== undefined ? { createdAtMs: options.createdAtMs } : {}),
+      });
+      if (value && typeof value.catch === 'function') value.catch(() => {});
+      return value;
+    } catch {
+      return undefined;
+    }
+  }
+
+  function recordTaskEnded(sessionId, state, { error, roundId, dedupeKey, extra } = {}) {
+    recordTaskEvent(sessionId, TASK_EVENT_TYPES.taskEnded, {
+      state,
+      ...(error ? { error } : {}),
+      ...(extra ?? {}),
+    }, { roundId, dedupeKey });
   }
 
   function ensureRuntime(view, timestamp = now()) {
@@ -459,22 +491,40 @@ export function createBunnyTaskScheduler({
     const expired = store.expiredRequests(timestamp);
     if (!expired.length) return [];
     const changed = [];
+    const resolutions = [];
     store.atomic(() => {
       for (const request of expired) {
         if (request.kind === TASK_REQUEST_KINDS.permission) {
           if (!store.expireRequest(request.requestId, TASK_REQUEST_STATUSES.expired, request.expiresAtMs ?? timestamp)) continue;
           const runtime = store.runtime(request.sessionId);
+          let failed = false;
           if (runtime && runtime.state === TASK_STATES.waitingApproval && runtime.requestId === request.requestId) {
             saveRuntime(request.sessionId, { state: TASK_STATES.failed, error: 'permission_expired', requestId: null, updatedAtMs: timestamp });
+            failed = true;
           }
           changed.push({ ...request, status: TASK_REQUEST_STATUSES.expired });
+          resolutions.push({ request, status: TASK_REQUEST_STATUSES.expired, failed });
         } else {
           // An expired ask stays answerable: it folds to skipped and never approves anything by itself.
           if (!store.expireRequest(request.requestId, TASK_REQUEST_STATUSES.skipped, request.expiresAtMs ?? timestamp)) continue;
           changed.push({ ...request, status: TASK_REQUEST_STATUSES.skipped });
+          resolutions.push({ request, status: TASK_REQUEST_STATUSES.skipped, failed: false });
         }
       }
     });
+    for (const item of resolutions) {
+      recordTaskEvent(item.request.sessionId, TASK_EVENT_TYPES.requestResolved, {
+        requestId: item.request.requestId,
+        kind: item.request.kind,
+        status: item.status,
+      }, { dedupeKey: 'request:' + item.request.requestId + ':status:' + item.status });
+      if (item.failed) {
+        recordTaskEnded(item.request.sessionId, TASK_STATES.failed, {
+          error: 'permission_expired',
+          dedupeKey: 'task:ended:request:' + item.request.requestId,
+        });
+      }
+    }
     return changed;
   }
 
@@ -504,11 +554,17 @@ export function createBunnyTaskScheduler({
 
   async function failCandidateLocked(view, runtime, errorCode) {
     const timestamp = now();
+    const marker = store.pendingInputs(view.sessionId)[0]?.queueRequestId
+      ?? view.assignment?.pendingStart?.queuedAt ?? timestamp;
     store.atomic(() => {
       store.failPendingInputs(view.sessionId, timestamp);
       saveRuntime(view.sessionId, {
         state: TASK_STATES.failed, error: errorCode, requestId: null, inputId: null, updatedAtMs: timestamp,
       });
+    });
+    recordTaskEnded(view.sessionId, TASK_STATES.failed, {
+      error: errorCode,
+      dedupeKey: 'task:ended:start:' + marker,
     });
     if (view.assignment?.pendingStart) {
       try {
@@ -534,14 +590,23 @@ export function createBunnyTaskScheduler({
       if (runtime.state === TASK_STATES.cancelled) continue;
       if (runtime.state === TASK_STATES.running && !activeRound) {
         // A running row without an in-memory round is an interrupted turn; never replay it.
+        const interruptedKey = runtime.turnId ?? runtime.updatedAtMs;
         runtime = saveRuntime(view.sessionId, {
           state: TASK_STATES.failed, error: 'bunny_task_interrupted', requestId: null, inputId: null, updatedAtMs: timestamp,
+        });
+        recordTaskEnded(view.sessionId, TASK_STATES.failed, {
+          error: 'bunny_task_interrupted',
+          dedupeKey: 'task:ended:interrupted:' + interruptedKey,
         });
       }
       if (WAITING_STATES.has(runtime.state)) continue;
       const completion = view.assignment?.completion;
       if (completion?.state === 'cancelled' || completion?.state === 'taken_over') {
         saveRuntime(view.sessionId, { state: TASK_STATES.cancelled, error: null, requestId: null, updatedAtMs: timestamp });
+        recordTaskEnded(view.sessionId, TASK_STATES.cancelled, {
+          dedupeKey: 'task:ended:official-cancelled',
+          extra: { reason: 'official' },
+        });
         continue;
       }
       const pendingStart = view.assignment?.pendingStart;
@@ -589,6 +654,10 @@ export function createBunnyTaskScheduler({
             const timestampNow = now();
             store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: timestampNow });
             saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: 'bunny_task_request_unavailable', inputId: null, updatedAtMs: timestampNow });
+            recordTaskEnded(view.sessionId, TASK_STATES.failed, {
+              error: 'bunny_task_request_unavailable',
+              dedupeKey: 'task:ended:input:' + selectedInput.inputId,
+            });
             continue;
           }
         }
@@ -601,6 +670,10 @@ export function createBunnyTaskScheduler({
           const timestampNow = now();
           if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.cancelled, { nowMs: timestampNow });
           saveRuntime(view.sessionId, { state: TASK_STATES.cancelled, error: null, inputId: null, requestId: null, updatedAtMs: timestampNow });
+          recordTaskEnded(view.sessionId, TASK_STATES.cancelled, {
+            dedupeKey: 'task:ended:official-cancelled',
+            extra: { reason: 'official' },
+          });
           continue;
         }
         if (assignment?.completion?.state === 'completed' && typeof repo.reopen === 'function') {
@@ -639,6 +712,9 @@ export function createBunnyTaskScheduler({
           ? 'bunny_model_unavailable' : 'bunny_task_unavailable';
         if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: now() });
         saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: code, inputId: null, requestId: null, updatedAtMs: now() });
+        recordTaskEnded(view.sessionId, TASK_STATES.failed, {
+          error: code, roundId: round.id, dedupeKey: 'task:ended:round:' + round.id,
+        });
         continue;
       }
       round.release = release;
@@ -649,6 +725,12 @@ export function createBunnyTaskScheduler({
         state: TASK_STATES.running, error: null, turnId: null, requestId: null,
         inputId: selectedInput?.inputId ?? null, updatedAtMs: startedAt,
       });
+      recordTaskEvent(view.sessionId, TASK_EVENT_TYPES.roundStarted, {
+        kind: round.kind,
+        inputId: round.inputId,
+        dispatch: round.kind === 'start',
+        ...(round.permission?.requestId ? { permissionRequestId: round.permission.requestId } : {}),
+      }, { roundId: round.id, dedupeKey: 'round:' + round.id + ':started' });
       let accepted;
       try {
         accepted = await ingress.submit({
@@ -666,6 +748,12 @@ export function createBunnyTaskScheduler({
           ? error.message : 'bunny_task_unavailable';
         if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: now() });
         saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: code, requestId: null, inputId: null, updatedAtMs: now() });
+        recordTaskEvent(view.sessionId, TASK_EVENT_TYPES.roundEnded, {
+          status: 'failed', state: TASK_STATES.failed, error: code,
+        }, { roundId: round.id, dedupeKey: 'round:' + round.id + ':ended' });
+        recordTaskEnded(view.sessionId, TASK_STATES.failed, {
+          error: code, roundId: round.id, dedupeKey: 'task:ended:round:' + round.id,
+        });
         if (pendingStart) {
           try {
             await repo.clearPendingStart(view.sessionId, {
@@ -750,6 +838,7 @@ export function createBunnyTaskScheduler({
       if (round.finished) return;
       round.finished = true;
       const timestamp = now();
+      let finalized = false;
       try {
         const runtime = store.runtime(round.sessionId);
         const cancelled = round.cancelRequested || !runtime || runtime.state === TASK_STATES.cancelled;
@@ -759,22 +848,35 @@ export function createBunnyTaskScheduler({
           store.inputState(round.inputId, inputState, { nowMs: timestamp });
         }
         if (cancelled) {
+          recordTaskEvent(round.sessionId, TASK_EVENT_TYPES.roundEnded, {
+            status: 'cancelled', state: TASK_STATES.cancelled,
+            ...(round.turnId ? { turnId: round.turnId } : {}),
+          }, { roundId: round.id, dedupeKey: 'round:' + round.id + ':ended' });
+          recordTaskEnded(round.sessionId, TASK_STATES.cancelled, {
+            dedupeKey: 'task:ended:cancelled', extra: { reason: 'cancelled' },
+          });
+          finalized = true;
           if (activeRound === round) activeRound = undefined;
           try { round.release?.(); } catch {}
           await pumpLocked();
           return;
         }
         await emitRoundEnded(round, status);
+        let roundOutcome;
         if (round.requestRef && round.kind === TASK_INPUT_KINDS.permission) {
           const request = store.request(round.requestRef);
           if (request) {
             const outcome = round.permissionOutcome?.outcome
               ?? (request.decision === 'deny' ? 'denied' : status === 'completed' ? 'executed' : 'failed');
             store.requestOutcome(request.requestId, outcome);
+            roundOutcome = outcome;
           }
         }
         const ask = round.ask;
         const kind = status === 'completed' ? askKindOf(ask) : undefined;
+        let stateAfter;
+        let terminalError;
+        let requestCreated;
         if (kind) {
           const messageId = (Array.isArray(round.replyIds) && round.replyIds.length
             ? round.replyIds.at(-1) : 'task:' + round.turnId + ':ask');
@@ -801,11 +903,21 @@ export function createBunnyTaskScheduler({
                 error: null, turnId: round.turnId, requestId, inputId: null, updatedAtMs: timestamp,
               });
             });
+            stateAfter = kind === TASK_REQUEST_KINDS.permission
+              ? TASK_STATES.waitingApproval : TASK_STATES.waitingAnswer;
+            requestCreated = {
+              requestId, kind, status: TASK_REQUEST_STATUSES.pending,
+              turnId: round.turnId, messageId,
+              ...(Number.isFinite(expiresAtMs) ? { expiresAtMs } : {}),
+              ...projectAskCard(ask),
+            };
           } catch {
             saveRuntime(round.sessionId, {
               state: TASK_STATES.failed, error: 'bunny_task_request_unavailable',
               turnId: round.turnId, requestId: null, inputId: null, updatedAtMs: timestamp,
             });
+            stateAfter = TASK_STATES.failed;
+            terminalError = 'bunny_task_request_unavailable';
           }
         } else {
           const nextState = status === 'completed' ? TASK_STATES.completed
@@ -815,15 +927,48 @@ export function createBunnyTaskScheduler({
             error: nextState === TASK_STATES.failed ? 'bunny_task_failed' : null,
             turnId: round.turnId, requestId: null, inputId: null, updatedAtMs: timestamp,
           });
+          stateAfter = nextState;
+          terminalError = nextState === TASK_STATES.failed ? 'bunny_task_failed' : undefined;
         }
+        recordTaskEvent(round.sessionId, TASK_EVENT_TYPES.roundEnded, {
+          ...(round.turnId ? { turnId: round.turnId } : {}),
+          status,
+          state: stateAfter,
+          ...(requestCreated ? { requestId: requestCreated.requestId } : {}),
+          ...(terminalError ? { error: terminalError } : {}),
+          ...(roundOutcome ? { outcome: roundOutcome } : {}),
+        }, { roundId: round.id, dedupeKey: 'round:' + round.id + ':ended' });
+        if (requestCreated) {
+          recordTaskEvent(round.sessionId, TASK_EVENT_TYPES.requestCreated, requestCreated, {
+            roundId: round.id,
+            dedupeKey: 'request:' + requestCreated.requestId + ':created',
+          });
+        } else if (stateAfter !== TASK_STATES.waitingAnswer && stateAfter !== TASK_STATES.waitingApproval) {
+          recordTaskEnded(round.sessionId, stateAfter, {
+            ...(terminalError ? { error: terminalError } : {}),
+            roundId: round.id,
+            dedupeKey: 'task:ended:round:' + round.id,
+          });
+        }
+        finalized = true;
         if (activeRound === round) activeRound = undefined;
         try { round.release?.(); } catch {}
         await pumpLocked();
       } catch {
+        if (!finalized) {
+          recordTaskEvent(round.sessionId, TASK_EVENT_TYPES.roundEnded, {
+            ...(round.turnId ? { turnId: round.turnId } : {}),
+            status: 'failed', state: TASK_STATES.failed, error: 'bunny_task_unavailable',
+          }, { roundId: round.id, dedupeKey: 'round:' + round.id + ':ended' });
+          recordTaskEnded(round.sessionId, TASK_STATES.failed, {
+            error: 'bunny_task_unavailable', roundId: round.id,
+            dedupeKey: 'task:ended:round:' + round.id,
+          });
+        }
         if (activeRound === round) activeRound = undefined;
         try { round.release?.(); } catch {}
         try {
-          if (store.runtime(round.sessionId)) {
+          if (!finalized && store.runtime(round.sessionId)) {
             saveRuntime(round.sessionId, {
               state: TASK_STATES.failed, error: 'bunny_task_unavailable',
               turnId: round.turnId, requestId: null, inputId: null, updatedAtMs: now(),
@@ -981,6 +1126,12 @@ export function createBunnyTaskScheduler({
           state: TASK_STATES.queued, error: null, requestId: null, inputId: null, updatedAtMs: timestamp,
         });
       });
+      recordTaskEvent(request.sessionId, TASK_EVENT_TYPES.requestResolved, {
+        requestId, kind: request.kind, status: TASK_REQUEST_STATUSES.answered, answer,
+      }, {
+        dedupeKey: 'request:' + requestId + ':status:' + TASK_REQUEST_STATUSES.answered,
+        maxString: TASK_LIMITS.answer,
+      });
       await pumpLocked();
       return { requestId, sessionId: request.sessionId, status: TASK_REQUEST_STATUSES.answered };
     });
@@ -1048,6 +1199,10 @@ export function createBunnyTaskScheduler({
           state: TASK_STATES.queued, error: null, requestId: null, inputId: null, updatedAtMs: timestamp,
         });
       });
+      recordTaskEvent(request.sessionId, TASK_EVENT_TYPES.requestResolved, {
+        requestId, kind: request.kind, status: TASK_REQUEST_STATUSES.answered, decision,
+        ...(allow ? {} : { outcome: 'denied' }),
+      }, { dedupeKey: 'request:' + requestId + ':status:' + TASK_REQUEST_STATUSES.answered });
       await pumpLocked();
       return { requestId, sessionId: request.sessionId, status: TASK_REQUEST_STATUSES.answered, decision };
     });
@@ -1078,6 +1233,8 @@ export function createBunnyTaskScheduler({
         return { sessionId, state: runtime.state, reused: true, stop: 'none' };
       }
       const timestamp = now();
+      const requestsToCancel = store.sessionRequests(sessionId).filter(item =>
+        item.status === TASK_REQUEST_STATUSES.pending || item.status === TASK_REQUEST_STATUSES.skipped);
       store.atomic(() => {
         store.cancelPendingInputs(sessionId, timestamp);
         store.cancelSessionRequests(sessionId, timestamp);
@@ -1088,6 +1245,14 @@ export function createBunnyTaskScheduler({
           state: TASK_STATES.cancelled, error: null, requestId: null, inputId: null, updatedAtMs: timestamp,
         });
       });
+      recordTaskEnded(sessionId, TASK_STATES.cancelled, {
+        dedupeKey: 'task:ended:cancelled', extra: { reason: 'user' },
+      });
+      for (const request of requestsToCancel) {
+        recordTaskEvent(sessionId, TASK_EVENT_TYPES.requestResolved, {
+          requestId: request.requestId, kind: request.kind, status: TASK_REQUEST_STATUSES.cancelled,
+        }, { dedupeKey: 'request:' + request.requestId + ':status:' + TASK_REQUEST_STATUSES.cancelled });
+      }
       const round = activeRound?.sessionId === sessionId ? activeRound : undefined;
       if (round) {
         round.cancelRequested = true;
@@ -1158,6 +1323,14 @@ export function createBunnyTaskScheduler({
         else if (actual === 'aborted') summary.stopped += 1;
         else summary.failed += 1;
         saveRuntime(row.sessionId, { ...next, requestId: null, inputId: null, updatedAtMs: timestamp });
+        recordTaskEnded(row.sessionId, next.state, {
+          ...(next.error ? { error: next.error } : {}),
+          dedupeKey: 'task:ended:recovered:' + (row.turnId ?? row.sessionId),
+          extra: {
+            recovered: true,
+            ...(row.turnId ? { turnId: row.turnId } : {}),
+          },
+        });
         if (view.assignment?.pendingStart) {
           try {
             await repo.clearPendingStart(row.sessionId, {
@@ -1174,6 +1347,13 @@ export function createBunnyTaskScheduler({
           saveRuntime(row.sessionId, pendingInputs.length
             ? { state: TASK_STATES.queued, error: null, requestId: null, updatedAtMs: timestamp }
             : { state: TASK_STATES.failed, error: 'bunny_task_request_unavailable', requestId: null, updatedAtMs: timestamp });
+          if (!pendingInputs.length) {
+            recordTaskEnded(row.sessionId, TASK_STATES.failed, {
+              error: 'bunny_task_request_unavailable',
+              dedupeKey: 'task:ended:recovery-missing:' + (row.requestId ?? row.sessionId),
+              extra: { recovered: true },
+            });
+          }
           continue;
         }
         if (request.kind === TASK_REQUEST_KINDS.ask &&
@@ -1192,8 +1372,18 @@ export function createBunnyTaskScheduler({
         }
         if (request.kind === TASK_REQUEST_KINDS.permission && request.status === TASK_REQUEST_STATUSES.expired) {
           saveRuntime(row.sessionId, { state: TASK_STATES.failed, error: 'permission_expired', requestId: null, updatedAtMs: timestamp });
+          recordTaskEnded(row.sessionId, TASK_STATES.failed, {
+            error: 'permission_expired',
+            dedupeKey: 'task:ended:request:' + request.requestId,
+            extra: { recovered: true },
+          });
         } else {
           saveRuntime(row.sessionId, { state: TASK_STATES.failed, error: 'bunny_task_request_unavailable', requestId: null, updatedAtMs: timestamp });
+          recordTaskEnded(row.sessionId, TASK_STATES.failed, {
+            error: 'bunny_task_request_unavailable',
+            dedupeKey: 'task:ended:recovery-unavailable:' + (row.requestId ?? row.sessionId),
+            extra: { recovered: true },
+          });
         }
       }
       await pumpLocked();
@@ -1249,6 +1439,7 @@ export function createBunnyTaskScheduler({
     if (!round || round.sessionId !== sessionId || round.finished) throw failure('bunny_task_unavailable');
     return {
       runId: round.id,
+      kind: round.kind,
       role: 'task',
       permissionMode: round.permissionMode,
       ...(round.systemPrompt ? { systemPrompt: round.systemPrompt } : {}),

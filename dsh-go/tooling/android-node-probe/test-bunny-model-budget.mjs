@@ -156,6 +156,10 @@ assert.equal(previewErrorCode(Error('permission_version_mismatch')), 'ask_state_
 assert.equal(previewErrorCode(Error('ask_busy')), 'ask_state_changed');
 assert.equal(previewErrorCode(Error('permission_expired')), 'permission_expired');
 assert.equal(previewErrorCode(Error('permission_card_invalid')), 'preview_unavailable');
+assert.equal(previewErrorCode(Error('bunny_task_not_found')), 'bunny_task_not_found');
+assert.equal(previewErrorCode(Error('bunny_task_request_expired')), 'bunny_task_request_expired');
+assert.equal(previewErrorCode(Error('bunny_task_event_invalid')), 'bunny_task_event_invalid');
+assert.equal(previewErrorCode(Error('bunny_task_private_detail')), 'preview_unavailable');
 assert.equal(previewErrorCode(null), 'preview_unavailable');
 
 // mm_file:// references are accepted only by anthropic-messages models that

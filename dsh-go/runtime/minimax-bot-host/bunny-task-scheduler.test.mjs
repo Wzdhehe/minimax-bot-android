@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createBunnyTaskScheduler, TASK_LIMITS } from './bunny-task-scheduler.mjs';
+import { createBunnyTaskEventStore, createBunnyTaskQuery } from './bunny-task-events.mjs';
 
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const flush = async () => { await new Promise(resolve => setImmediate(resolve)); await Promise.resolve(); };
@@ -235,6 +236,7 @@ function createWorld() {
       now: () => clock,
       recoverDispatch: options.recoverDispatch,
       turnStatus: options.turnStatus,
+      events: options.events,
       createPermission: ports.createPermission,
       claimPermission: ports.claimPermission,
     });
@@ -702,4 +704,158 @@ test('a late cancel keeps terminal states and never rewrites the official comple
   assert.equal((await scheduler.getTask('task-failed')).state, 'failed');
   assert.equal((await scheduler.getTask('task-local')).state, 'completed');
   await scheduler.close();
+});
+
+test('scheduler records round, request, answer and result events through the projection store', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100, content: '任务 A' });
+  const events = createBunnyTaskEventStore({ rawDb: world.rawDb, now: () => world.now });
+  const scheduler = world.scheduler({ events });
+  await scheduler.kick();
+  const first = world.submissions[0];
+  assert.equal(first.sessionId, 'task-a');
+  const started = events.list('task-a').events;
+  assert.equal(started.length, 1);
+  assert.equal(started[0].type, 'round.started');
+  assert.equal(started[0].seq, 1);
+  assert.equal(started[0].eventId, 'task-a:1');
+  assert.equal(started[0].roundId.length > 0, true);
+  assert.deepEqual(started[0].payload, { kind: 'start', inputId: null, dispatch: true });
+  const firstRoundId = started[0].roundId;
+
+  world.finish(scheduler, first, 'completed', { ask: askCard(1000), replyIds: ['assistant-turn-1-0'] });
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'waiting_answer', 'ask waiting');
+  const waiting = await scheduler.getTask('task-a');
+  const requestId = waiting.pendingRequest.requestId;
+  const afterAsk = events.list('task-a').events;
+  assert.deepEqual(afterAsk.map(event => event.type), ['round.started', 'round.ended', 'request.created']);
+  assert.equal(afterAsk[1].roundId, firstRoundId);
+  assert.equal(afterAsk[1].payload.turnId, first.turnId);
+  assert.equal(afterAsk[1].payload.status, 'completed');
+  assert.equal(afterAsk[1].payload.state, 'waiting_answer');
+  assert.equal(afterAsk[1].payload.requestId, requestId);
+  assert.equal(afterAsk[2].payload.requestId, requestId);
+  assert.equal(afterAsk[2].payload.kind, 'ask');
+  assert.equal(afterAsk[2].payload.status, 'pending');
+  assert.equal(afterAsk[2].payload.turnId, first.turnId);
+  assert.equal(afterAsk[2].payload.messageId, 'assistant-turn-1-0');
+  assert.equal(afterAsk[2].payload.expiresAtMs, 61000);
+  assert.equal(afterAsk[2].payload.steps[0].question, '选哪个？');
+  assert.equal(afterAsk[2].payload.permission, undefined);
+
+  const answered = await scheduler.answerRequest({ requestId, text: '选甲' });
+  assert.equal(answered.status, 'answered');
+  await waitFor(() => world.calls.submits.length === 2, 'answered round');
+  const second = world.submissions[1];
+  const afterAnswer = events.list('task-a', { afterSeq: 3 }).events;
+  assert.deepEqual(afterAnswer.map(event => event.type), ['request.resolved', 'round.started']);
+  assert.deepEqual(afterAnswer[0].payload, {
+    requestId, kind: 'ask', status: 'answered', answer: '选甲',
+  });
+  assert.equal(afterAnswer[1].payload.kind, 'answer');
+  assert.equal(afterAnswer[1].payload.dispatch, false);
+  assert.notEqual(afterAnswer[1].roundId, firstRoundId);
+
+  world.finish(scheduler, second, 'completed');
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'completed', 'completion');
+  const tail = events.list('task-a', { afterSeq: 5 }).events;
+  assert.deepEqual(tail.map(event => event.type), ['round.ended', 'task.ended']);
+  assert.equal(tail[0].payload.status, 'completed');
+  assert.equal(tail[0].payload.state, 'completed');
+  assert.equal(tail[0].payload.turnId, second.turnId);
+  assert.deepEqual(tail[1].payload, { state: 'completed' });
+
+  const query = createBunnyTaskQuery({ tasks: scheduler, events, mainSessionId: 'root' });
+  const page = await query.getTask({ sessionId: 'task-a', afterSeq: 2, limit: 2 });
+  assert.equal(page.mainSessionId, 'root');
+  assert.equal(page.task.sessionId, 'task-a');
+  assert.equal(page.task.latestSeq, 7);
+  assert.deepEqual(page.events.map(event => event.seq), [3, 4]);
+  assert.equal(page.nextCursor, 4);
+  assert.equal(page.hasMore, true);
+  const next = await query.getTask({ sessionId: 'task-a', afterSeq: page.nextCursor, limit: 10 });
+  assert.deepEqual(next.events.map(event => event.seq), [5, 6, 7]);
+  assert.equal(next.nextCursor, 7);
+  assert.equal(next.hasMore, false);
+  await scheduler.close();
+});
+
+test('permission projections, denial and cancelled waiting requests are recorded without secrets', async () => {
+  const world = createWorld();
+  world.addTask('task-p', { queuedAt: 100 });
+  const events = createBunnyTaskEventStore({ rawDb: world.rawDb, now: () => world.now });
+  const scheduler = world.scheduler({ events });
+  await scheduler.kick();
+  const permission = permissionAsk({
+    requestId: 'perm_aaaaaaaa-2222-3333-4444-555555555555', createdAt: world.now, sessionId: 'task-p',
+    params: { name: 'report.md', content: 'TOP_SECRET_CONTENT' },
+  });
+  world.finish(scheduler, world.submissions[0], 'completed', { ask: permission });
+  await waitFor(async () => (await scheduler.getTask('task-p')).state === 'waiting_approval', 'permission waiting');
+  const created = events.list('task-p').events.find(event => event.type === 'request.created');
+  assert.ok(created);
+  assert.equal(created.payload.kind, 'permission');
+  assert.equal(created.payload.permission.requestId, permission.permission.requestId);
+  assert.equal(created.payload.permission.action, 'deliver_file');
+  assert.equal(created.payload.permission.risk, 'normal');
+  assert.equal(created.payload.permission.expiresAt, permission.permission.expiresAt);
+  assert.equal(created.payload.permission.params, undefined);
+  assert.equal(created.payload.permission.digest, undefined);
+  assert.equal(created.payload.permission.source, undefined);
+  assert.equal(JSON.stringify(created.payload).includes('TOP_SECRET_CONTENT'), false);
+
+  const resolved = await scheduler.resolvePermission({ requestId: permission.permission.requestId, decision: 'deny' });
+  assert.equal(resolved.decision, 'deny');
+  await waitFor(() => world.calls.submits.length === 2, 'permission follow-up');
+  const afterDecision = events.list('task-p').events;
+  const decisionEvent = afterDecision.find(event => event.type === 'request.resolved');
+  assert.deepEqual(decisionEvent.payload, {
+    requestId: permission.permission.requestId, kind: 'permission', status: 'answered',
+    decision: 'deny', outcome: 'denied',
+  });
+  const followUp = afterDecision.filter(event => event.type === 'round.started').at(-1);
+  assert.equal(followUp.payload.kind, 'permission');
+  assert.equal(followUp.payload.permissionRequestId, permission.permission.requestId);
+  assert.equal(world.calls.submits[1].content, '拒绝该操作，请不要再执行它。');
+  world.finish(scheduler, world.submissions[1], 'completed');
+  await waitFor(async () => (await scheduler.getTask('task-p')).state === 'completed', 'permission task completion');
+  const endedRound = events.list('task-p').events.filter(event => event.type === 'round.ended').at(-1);
+  assert.equal(endedRound.payload.outcome, 'denied');
+  await scheduler.close();
+
+  const cancelWorld = createWorld();
+  cancelWorld.addTask('task-w', { queuedAt: 100 });
+  const cancelEvents = createBunnyTaskEventStore({ rawDb: cancelWorld.rawDb, now: () => cancelWorld.now });
+  const cancelScheduler = cancelWorld.scheduler({ events: cancelEvents });
+  await cancelScheduler.kick();
+  cancelWorld.finish(cancelScheduler, cancelWorld.submissions[0], 'completed', { ask: askCard(1000) });
+  await waitFor(async () => (await cancelScheduler.getTask('task-w')).state === 'waiting_answer', 'cancel waiting ask');
+  const waitingRequest = (await cancelScheduler.getTask('task-w')).pendingRequest.requestId;
+  await cancelScheduler.cancelTask('task-w');
+  const cancelled = cancelEvents.list('task-w').events;
+  const terminal = cancelled.find(event => event.type === 'task.ended');
+  const resolvedRequest = cancelled.find(event => event.type === 'request.resolved');
+  assert.deepEqual(terminal.payload, { state: 'cancelled', reason: 'user' });
+  assert.deepEqual(resolvedRequest.payload, { requestId: waitingRequest, kind: 'ask', status: 'cancelled' });
+  await cancelScheduler.close();
+
+  const expireWorld = createWorld();
+  expireWorld.addTask('task-e', { queuedAt: 100 });
+  const expireEvents = createBunnyTaskEventStore({ rawDb: expireWorld.rawDb, now: () => expireWorld.now });
+  const expireScheduler = expireWorld.scheduler({ events: expireEvents });
+  await expireScheduler.kick();
+  const expiring = permissionAsk({ requestId: 'perm_bbbbbbbb-2222-3333-4444-555555555555', createdAt: expireWorld.now, sessionId: 'task-e' });
+  expireWorld.finish(expireScheduler, expireWorld.submissions[0], 'completed', { ask: expiring });
+  await waitFor(async () => (await expireScheduler.getTask('task-e')).state === 'waiting_approval', 'expiring permission');
+  expireWorld.advance(TASK_LIMITS.askTimeoutMs + 1);
+  const expiredTask = await expireScheduler.getTask('task-e');
+  assert.equal(expiredTask.state, 'failed');
+  assert.equal(expiredTask.error, 'permission_expired');
+  const expiryEvents = expireEvents.list('task-e').events;
+  const expiryResolved = expiryEvents.find(event => event.type === 'request.resolved');
+  const expiryEnded = expiryEvents.filter(event => event.type === 'task.ended').at(-1);
+  assert.equal(expiryResolved.payload.status, 'expired');
+  assert.equal(expiryResolved.payload.kind, 'permission');
+  assert.deepEqual(expiryEnded.payload, { state: 'failed', error: 'permission_expired' });
+  await expireScheduler.close();
 });

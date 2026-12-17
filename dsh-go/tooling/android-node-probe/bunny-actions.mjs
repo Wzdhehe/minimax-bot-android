@@ -1038,7 +1038,7 @@ function deliverTargetState(store, params) {
   }
 }
 
-export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask }, markRead) {
+export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, onToolCall }, markRead) {
   const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const segments = [];
@@ -1049,20 +1049,45 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     ? { ...files, attachments: { ...files.attachments, ...(localReader ? { reader: localReader } : {}) } }
     : files;
   run.fileIds = createdFiles;
+  let toolSequence = 0;
+  function emitToolCall(event) {
+    if (typeof onToolCall !== 'function') return;
+    try {
+      const value = onToolCall(event);
+      if (value && typeof value.catch === 'function') value.catch(() => {});
+    } catch {}
+  }
+  function toolErrorCode(error, fallback = 'invalid_request') {
+    const message = typeof error?.message === 'string' ? error.message : '';
+    return /^[a-z0-9_]{1,64}$/.test(message) ? message : fallback;
+  }
+  function resultFailed(result) {
+    try { return JSON.parse(result)?.ok === false; } catch { return true; }
+  }
   if (run.permission?.action) {
     const signature = permissionSignature(run.permission.action, run.permission.params);
+    const permissionRequestId = typeof run.permission.requestId === 'string' && run.permission.requestId
+      ? run.permission.requestId : undefined;
+    const sequence = ++toolSequence;
+    emitToolCall({ phase: 'started', sequence, name: run.permission.action, args: run.permission.params,
+      ...(permissionRequestId ? { permissionRequestId } : {}) });
     let result;
     let outcome;
     if (run.permission.allow) {
       try {
         result = await executeDeliverable(run.permission.action, run.permission.params, turnFiles, createdFiles,
           { targetVersion: run.permission.targetVersion, zipBudget: attachmentBudget });
-        let failed = true;
-        try { failed = JSON.parse(result)?.ok === false; } catch { failed = true; }
+        const failed = resultFailed(result);
         outcome = failed ? 'failed' : 'executed';
+        emitToolCall({ phase: 'finished', sequence, name: run.permission.action,
+          status: failed ? 'failed' : 'completed', result,
+          ...(permissionRequestId ? { permissionRequestId } : {}) });
       } catch (error) {
         outcome = 'failed';
         result = JSON.stringify({ ok: false, error: String(error?.message || 'permission_failed') });
+        emitToolCall({ phase: 'finished', sequence, name: run.permission.action, status: 'failed',
+          error: toolErrorCode(error, 'permission_failed'), result,
+          ...(permissionRequestId ? { permissionRequestId } : {}) });
         onPermissionOutcome?.(run.permission.requestId, outcome, result);
         throw error;
       }
@@ -1073,6 +1098,8 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     } else {
       result = JSON.stringify({ ok: false, error: 'permission_denied' });
       outcome = 'denied';
+      emitToolCall({ phase: 'finished', sequence, name: run.permission.action, status: 'denied', result,
+        ...(permissionRequestId ? { permissionRequestId } : {}) });
       input.at(-1).content = 'The user denied permission for this action; it was not executed. Do not retry unless asked.\nUser reply: ' +
         input.at(-1).content;
     }
@@ -1195,7 +1222,16 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       if (!action) return;
       if (!tools.some(t => t.name === action.name)) throw Error('unexpected_action');
       if (action.name === 'ask_user') {
-        run.ask = card(action.params);
+        const sequence = ++toolSequence;
+        emitToolCall({ phase: 'started', sequence, name: action.name, args: action.params });
+        try {
+          run.ask = card(action.params);
+        } catch (error) {
+          emitToolCall({ phase: 'finished', sequence, name: action.name, status: 'failed',
+            error: toolErrorCode(error, 'invalid_steps') });
+          throw error;
+        }
+        emitToolCall({ phase: 'finished', sequence, name: action.name, status: 'awaiting_user' });
         if (!stepSegments.length) segments.push(run.ask.steps[0].question);
         return;
       }
@@ -1236,21 +1272,48 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       if (gate) {
         const signature = permissionSignature(action.name, action.params);
         if (run.permissionOutcome?.signature === signature) {
+          const sequence = ++toolSequence;
           const result = run.permissionOutcome.result;
+          emitToolCall({ phase: 'started', sequence, name: action.name, args: action.params });
+          emitToolCall({ phase: 'finished', sequence, name: action.name,
+            status: resultFailed(result) ? 'failed' : 'completed', result, replayed: true });
           messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
           messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
           continue;
         }
-        run.permissionOutcome = undefined;
-        run.ask = permissionCard(action.name, action.params, files, gate.highRisk, run.source, deliverTarget);
+        const sequence = ++toolSequence;
+        emitToolCall({ phase: 'started', sequence, name: action.name, args: action.params });
+        let ask;
+        try {
+          run.permissionOutcome = undefined;
+          ask = permissionCard(action.name, action.params, files, gate.highRisk, run.source, deliverTarget);
+          run.ask = ask;
+        } catch (error) {
+          emitToolCall({ phase: 'finished', sequence, name: action.name, status: 'failed',
+            error: toolErrorCode(error, 'invalid_request') });
+          throw error;
+        }
+        emitToolCall({ phase: 'finished', sequence, name: action.name, status: 'awaiting_approval',
+          ...(ask.permission?.requestId ? { permissionRequestId: ask.permission.requestId } : {}) });
         if (!stepSegments.length) segments.push(run.ask.steps[0].question);
         return;
       }
       const executionVersion = action.name === 'deliver_file'
         ? deliverTarget?.version
         : currentTargetVersion(files?.store, action.name, action.params);
-      const result = await executeDeliverable(action.name, action.params, turnFiles, createdFiles,
-        { targetVersion: executionVersion, zipBudget: attachmentBudget });
+      const sequence = ++toolSequence;
+      emitToolCall({ phase: 'started', sequence, name: action.name, args: action.params });
+      let result;
+      try {
+        result = await executeDeliverable(action.name, action.params, turnFiles, createdFiles,
+          { targetVersion: executionVersion, zipBudget: attachmentBudget });
+      } catch (error) {
+        emitToolCall({ phase: 'finished', sequence, name: action.name, status: 'failed',
+          error: toolErrorCode(error) });
+        throw error;
+      }
+      emitToolCall({ phase: 'finished', sequence, name: action.name,
+        status: resultFailed(result) ? 'failed' : 'completed', result });
       messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
       messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
     }

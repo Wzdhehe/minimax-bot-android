@@ -20,6 +20,9 @@ import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/b
 import { createBunnyAssignments, criterionText } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
 import { createBunnyTaskScheduler } from '../../runtime/minimax-bot-host/bunny-task-scheduler.mjs';
 import {
+  createBunnyTaskEventStore, createBunnyTaskQuery, createBunnyTaskEventRecorder,
+} from '../../runtime/minimax-bot-host/bunny-task-events.mjs';
+import {
   computeContextBudget, createUsageAnchorStore, estimateMessageTokens,
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 import { createContextStore } from '../../runtime/minimax-bot-host/bunny-context-store.mjs';
@@ -67,6 +70,10 @@ const PREVIEW_ERROR_CODES = new Set([
   'version_conflict', 'unsupported_file', 'request_too_large', 'file_too_large',
   'context_window_too_small', 'invalid_file', 'local_file_unavailable', 'local_file_revoked',
   'not_seekable', 'size_unknown', 'permission_expired', 'ask_state_changed',
+  'bunny_task_invalid', 'bunny_task_not_found', 'bunny_task_unavailable', 'bunny_task_closed',
+  'bunny_task_cancelled', 'bunny_task_busy', 'bunny_task_decision_invalid', 'bunny_task_event_invalid',
+  'bunny_task_request_closed', 'bunny_task_request_expired', 'bunny_task_request_mismatch',
+  'bunny_task_request_unavailable',
 ]);
 const ASK_STATE_ERRORS = new Set([
   'permission_closed', 'permission_changed', 'permission_missing', 'permission_source_mismatch',
@@ -541,6 +548,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return PERMISSIONS.includes(saved) ? saved : 'default';
   };
   let tasks;
+  const taskEvents = createBunnyTaskEventStore({ rawDb: main.rawDb, now });
+  const taskRecorder = createBunnyTaskEventRecorder({ events: taskEvents, now });
+  function taskRound(sessionId) {
+    try { return tasks?.roundFor(sessionId); } catch { return undefined; }
+  }
   const taskContext = {
     prepareTurn: (...args) => context.prepareTurn(...args),
     cutoffFor: (...args) => context.cutoffFor(...args),
@@ -566,12 +578,30 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           if (typeof requestId !== 'string' || !requestId) return;
           if (!permissions.finish(requestId, outcome, outcomeResult, now())) throw Error('permission_outcome_not_recorded');
         },
+        onToolCall: event => taskRecorder.toolCall(ctx.sessionId, round.runId, event),
       }, () => { run.read = true; });
       tasks.noteRun(ctx.sessionId, run);
       return result;
     },
+    onUserMessage({ sessionId, turnId, messageId, text }) {
+      const round = taskRound(sessionId);
+      taskRecorder.userMessage(sessionId, {
+        roundId: round?.runId, kind: round?.kind, turnId, messageId, text,
+      });
+    },
     onReply(ids, meta) {
       if (!meta || typeof meta.sessionId !== 'string' || !meta.sessionId) return;
+      const round = taskRound(meta.sessionId);
+      const texts = Array.isArray(meta.texts) ? meta.texts : [];
+      if (Array.isArray(ids)) {
+        ids.forEach((id, index) => {
+          const text = texts[index];
+          if (typeof id !== 'string' || !id || typeof text !== 'string') return;
+          taskRecorder.assistantMessage(meta.sessionId, {
+            roundId: round?.runId, turnId: meta.turnId, messageId: id, text,
+          });
+        });
+      }
       tasks.noteReply(meta.sessionId, meta.turnId, ids);
     },
     wake: id => taskDispatcher.dispatch(id),
@@ -641,9 +671,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           .get(sessionId, turnId)?.status;
       } catch { return undefined; }
     },
+    events: taskEvents,
     now,
   });
   await tasks.recover();
+  const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId });
   async function createTaskForRun({ prompt, callId, run: mainRun, latestUserText }) {
     const workerRun = mainRun?.worker;
     if (!workerRun || typeof workerRun.providerId !== 'string' || !workerRun.providerId ||
@@ -659,6 +691,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       userWords: (typeof latestUserText === 'string' && latestUserText.trim() ? latestUserText : prompt).slice(0, 16000),
       requestId: 'mobile-bg-' + createHash('sha256').update(String(mainRun.id) + ':' + String(callId)).digest('hex').slice(0, 32),
       model,
+    });
+    taskRecorder.taskCreated(created?.sessionId, {
+      title: typeof created?.title === 'string' ? created.title : title,
+      mainSessionId,
+      spaceName: created?.space?.name,
+      spaceId: created?.space?.id,
+      providerId: model.providerId,
+      modelId: model.modelId,
+      queued: created?.queued === true,
+      reused: created?.reused === true,
     });
     Promise.resolve(tasks.kick()).catch(() => {});
     return created;
@@ -686,6 +728,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   async function mutate(path, body) {
     if (path === '/history') return history(body.before);
     if (path === '/files') return files.handle(body);
+    if (path === '/tasks') return taskQuery.listTasks(body ?? {});
+    if (path === '/task') return taskQuery.getTask(body ?? {});
     if (path === '/permission') {
       if (!PERMISSIONS.includes(body?.mode)) throw Error();
       api.writeBunnySetting(store.db, 'preview.permission', { value: body.mode });
@@ -749,7 +793,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (req.method === 'GET' && req.url === '/bunny/progress') {
         return reply(200, { active: active() });
       }
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment)$/.test(req.url) ||
+      if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
+      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment|tasks|task)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;
@@ -774,6 +819,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     await taskExecutor.close();
     await taskDispatcher.close();
     await executor.close();
+    taskRecorder.close();
     usageAnchors.clear();
     await dispatcher.close();
     completions.close();

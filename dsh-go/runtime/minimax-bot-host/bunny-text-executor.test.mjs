@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createBunnyTextExecutor } from './bunny-text-executor.mjs';
 
 function setup({ beforeStart, list = async () => ({ messages: [] }), settle = async () => ({ status: 'settled' }),
-  coordinate, usage, model = {}, upsert, context, onReply } = {}) {
+  coordinate, usage, model = {}, upsert, context, onReply, onUserMessage } = {}) {
   const requests = [], writes = [], outcomes = [];
   let enabled = true;
   const textExecutor = createBunnyTextExecutor({
@@ -24,6 +24,7 @@ function setup({ beforeStart, list = async () => ({ messages: [] }), settle = as
     enabled: () => enabled,
     coordinate,
     onReply,
+    onUserMessage,
     usage,
     context,
     wake() {},
@@ -424,9 +425,21 @@ test('reply callback receives session and turn metadata for task noteReply', asy
   f.textExecutor.stage(f.entry);
   const receipt = await f.textExecutor.execute(f.delivery);
   assert.deepEqual(await receipt.completion, { status: 'completed' });
-  assert.deepEqual(seen, [{ ids: ['assistant-turn-0'], meta: { sessionId: 'root', turnId: 'turn' } }]);
+  assert.deepEqual(seen, [{ ids: ['assistant-turn-0'], meta: { sessionId: 'root', turnId: 'turn', texts: ['hello'] } }]);
 });
 
+test('committed user messages are reported once and observer failures never fail the turn', async () => {
+  const seen = [];
+  const f = setup({
+    coordinate: async () => 'answer',
+    upsert: async input => { f.writes.push(input.message); },
+    onUserMessage: message => { seen.push(message); throw Error('observer_failed'); },
+  });
+  f.textExecutor.stage(f.entry);
+  const receipt = await f.textExecutor.execute(f.delivery);
+  assert.deepEqual(await receipt.completion, { status: 'completed' });
+  assert.deepEqual(seen, [{ sessionId: 'root', turnId: 'turn', messageId: 'id', text: 'question' }]);
+});
 test('a slow task executor does not block main chat and task abort is isolated', async () => {
   const main = setup({
     coordinate: async () => 'main answer',

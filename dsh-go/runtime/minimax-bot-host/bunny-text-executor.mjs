@@ -82,7 +82,7 @@ export function delta(format, event) {
 }
 
 export function createBunnyTextExecutor({
-  binding, acceptance, messages, enabled, onDelta, coordinate, onReply, wake, usage, context,
+  binding, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, wake, usage, context,
 }) {
   const client = createNativeProbeClient(binding, 600_000);
   const pending = new Map();
@@ -166,6 +166,10 @@ export function createBunnyTextExecutor({
         message: { ...identity, msg_id: delivery.userMessageId, role: 'user', msg_content: entry.text } });
       if (!committed.created) throw Error('bunny_duplicate_message');
       check();
+      try {
+        const observed = onUserMessage?.({ sessionId, turnId, messageId: delivery.userMessageId, text: entry.text });
+        if (observed && typeof observed.catch === 'function') observed.catch(() => {});
+      } catch {}
       if (context) {
         try {
           const prepared = await context.prepareTurn({
@@ -236,7 +240,7 @@ export function createBunnyTextExecutor({
           role: 'assistant', msg_content: visible[index] } }, { signal });
         ids.push(msgId);
       }
-      onReply?.(ids, { sessionId, turnId });
+      onReply?.(ids, { sessionId, turnId, texts: visible });
       status = 'completed';
     } catch { status = signal.aborted ? 'aborted' : 'failed'; }
     const result = await acceptance.settle({ sessionId, turnId, leaseId, outcome: status });

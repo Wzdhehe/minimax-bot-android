@@ -335,4 +335,128 @@ for (const apiFormat of formats) {
   assert.equal(run.permissionOutcome.outcome, 'failed');
 }
 
+{
+  const model = modelFor('anthropic-messages');
+  let fileSeq = 0;
+  const store = {
+    deliver({ name, content, folder }) {
+      fileSeq += 1;
+      return { id: 'file-' + fileSeq, name, folder: folder ?? '', size: Buffer.byteLength(content), created: true };
+    },
+  };
+  const client = scriptedClient([
+    toolEvents('anthropic-messages', 'deliver_file', { name: 'a.txt', content: 'one' }, 'same-provider-id'),
+    toolEvents('anthropic-messages', 'deliver_file', { name: 'b.txt', content: 'two' }, 'same-provider-id'),
+    textEvents('anthropic-messages', 'done'),
+  ]);
+  const observed = [];
+  const run = { id: 'r-task-tools', model, read: false, worker: null, role: 'task', system: 'TASK' };
+  const segments = await coordinate(run, {
+    client,
+    input: [{ role: 'user', content: 'write two files' }],
+    check() {},
+    files: { store },
+    onToolCall: event => observed.push(event),
+  }, () => {});
+  assert.deepEqual(segments, ['done']);
+  assert.deepEqual(observed.map(event => [event.phase, event.sequence, event.name, event.status]), [
+    ['started', 1, 'deliver_file', undefined],
+    ['finished', 1, 'deliver_file', 'completed'],
+    ['started', 2, 'deliver_file', undefined],
+    ['finished', 2, 'deliver_file', 'completed'],
+  ]);
+  assert.equal(observed[0].args.name, 'a.txt');
+  assert.equal(observed[2].args.name, 'b.txt');
+  assert.equal(JSON.parse(observed[1].result).id, 'file-1');
+  assert.equal(JSON.parse(observed[3].result).id, 'file-2');
+  assert.notEqual(observed[0].sequence, observed[2].sequence);
+}
+{
+  const model = modelFor('anthropic-messages');
+  const askClient = scriptedClient([toolEvents('anthropic-messages', 'ask_user', {
+    steps: [{ question: '选哪个？', selectionMode: 'single', options: [{ label: '甲' }] }],
+  })]);
+  const askEvents = [];
+  const askRun = { id: 'r-task-ask', model, read: false, worker: null, role: 'task' };
+  await coordinate(askRun, {
+    client: askClient,
+    input: [{ role: 'user', content: 'choose' }],
+    check() {},
+    files: { store: {} },
+    onToolCall: event => askEvents.push(event),
+  }, () => {});
+  assert.ok(askRun.ask?.steps?.length);
+  assert.deepEqual(askEvents.map(event => [event.phase, event.status]), [
+    ['started', undefined],
+    ['finished', 'awaiting_user'],
+  ]);
+
+  const gateClient = scriptedClient([toolEvents('anthropic-messages', 'deliver_file', { name: 'report.md', content: 'new' })]);
+  const gateEvents = [];
+  const gateRun = {
+    id: 'r-task-gate', model, read: false, worker: null, role: 'task', permissionMode: 'default',
+    source: { kind: 'task', sessionId: 'task-a' },
+  };
+  const gateFiles = {
+    store: {
+      targetState: ({ name, folder }) => ({
+        name, folder: folder ?? '', exists: true, id: 'file-old', version: 'b'.repeat(64), target: name,
+      }),
+      deliver() { throw Error('should_not_execute'); },
+    },
+  };
+  await coordinate(gateRun, {
+    client: gateClient,
+    input: [{ role: 'user', content: 'overwrite' }],
+    check() {},
+    files: gateFiles,
+    onToolCall: event => gateEvents.push(event),
+  }, () => {});
+  assert.ok(gateRun.ask?.permission?.requestId);
+  assert.deepEqual(gateEvents.map(event => [event.phase, event.status]), [
+    ['started', undefined],
+    ['finished', 'awaiting_approval'],
+  ]);
+  assert.equal(gateEvents[1].permissionRequestId, gateRun.ask.permission.requestId);
+
+  const denyClient = scriptedClient([textEvents('anthropic-messages', 'denied')]);
+  const denyEvents = [];
+  const denyRun = {
+    id: 'r-task-deny', model, read: false, worker: null, role: 'task', permissionMode: 'default',
+    permission: {
+      requestId: 'perm_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      action: 'delete_deliverable', params: { id: 'file-1' },
+      digest: 'a'.repeat(64), targetVersion: null, allow: false,
+    },
+    source: { kind: 'task', sessionId: 'task-a' },
+  };
+  const deniedSegments = await coordinate(denyRun, {
+    client: denyClient,
+    input: [{ role: 'user', content: '拒绝该操作，请不要再执行它。' }],
+    check() {},
+    files: { store: {} },
+    onToolCall: event => denyEvents.push(event),
+  }, () => {});
+  assert.deepEqual(deniedSegments, ['denied']);
+  assert.deepEqual(denyEvents.map(event => [event.phase, event.status, event.permissionRequestId]), [
+    ['started', undefined, 'perm_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'],
+    ['finished', 'denied', 'perm_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'],
+  ]);
+
+  const failClient = scriptedClient([
+    toolEvents('anthropic-messages', 'deliver_file', { name: 'x.txt', content: 'x' }),
+    textEvents('anthropic-messages', 'failed'),
+  ]);
+  const failEvents = [];
+  await coordinate({ id: 'r-task-fail', model, read: false, worker: null, role: 'task' }, {
+    client: failClient,
+    input: [{ role: 'user', content: 'x' }],
+    check() {},
+    files: {},
+    onToolCall: event => failEvents.push(event),
+  }, () => {});
+  assert.equal(failEvents[1].status, 'failed');
+  assert.match(failEvents[1].result, /deliverables_unavailable/);
+}
+
 console.log('PASS: P1 tool registry, role/condition lists, tool catalog, four protocols and tool result validation');
