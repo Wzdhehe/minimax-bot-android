@@ -5,6 +5,23 @@
 
 从 [桌面体验对齐总计划](BUNNY-DESKTOP-PARITY.md) 开工。Windows 接 V1，Linux 独立接 P0。基线 `ef8a104`。C2 已有 JS 子集解释器，独立 Android UID 服务尚未实现。C3 暂存输出与立即生效的子调用要分开验收。此次只更新规划，未新增运行证据。
 
+V1 的 Flutter 基线修复与 Preview 重建结果见下一节（`da14858`）；V1 设备功能验收按用户要求由本人执行，尚未验证。
+
+## 2026-12-17 V1 Windows 产品闭环：Flutter 基线修复与 Preview 重建（da14858）
+
+推送状态：源码提交 `da14858`（`fix(bunny): unblock Flutter V1 baseline tests and analysis`）已推送至 `origin/feat/t-plugins`（`0b5b29c..da14858`）。V1-1 已在真实 Flutter SDK 上通过；V1-2 已在 emulator-5554 重建安装并到达 `bot_ready`；V1-3/V1-4 设备功能验收按用户要求改由用户本人在模拟器上执行，**尚未验收**，不得记为通过。
+
+- 环境：`D:\toolchains\flutter\bin\flutter.bat`（Flutter 3.47.9 stable / Dart 3.13.7），字体 `D:\toolchains\test-fonts`（`DSH_TEST_FONT_DIR`），Android SDK `D:\android-sdk`，AVD `mbot-api35`（`ANDROID_AVD_HOME=D:\android-setup\avd`），emulator-5554 已开机（API 35、x86_64）；`PUB_CACHE=D:\android-setup\pub-cache`、`GRADLE_USER_HOME=D:\android-setup\gradle-home`、`TEMP=D:\android-setup\tmp`。
+- V1-1 实测（2026-12-17，`dsh-go/app`）：`flutter analyze --no-pub lib/bunny test/bots/bunny_tasks_test.dart test/bots/bunny_artifact_navigation_test.dart` → **No issues found**（基线 13 条 warning/info 清零）；`flutter test --no-pub test/bots/bunny_tasks_test.dart test/bots/bunny_artifact_navigation_test.dart test/bots/bunny_ask_card_test.dart test/bots/bunny_home_state_test.dart` → **47 pass / 0 fail**（基线 +40 -7）。
+- 修复内容（`da14858` 仅 5 个路径，无新增功能）：
+  - `bunny_tasks.dart`：`_StageDraft` 未用可选参数与未初始化 `dispatch`、请求/阶段草稿 `??=` 条件赋值、非空接收者的多余 `?.`/`!`、doc 注释尖括号转义（静态检查清零）。
+  - `bunny_task_detail.dart`：去掉无用局部变量与非空断言；操作失败提示由底部 `SnackBar` 改为追加栏内联 `bunny.task.actionError`（430×1600 测试视口中 `SnackBar` 与「追加要求」按钮重叠导致重试点不到，hit test 落到 `SnackBar`；失败后保留输入与复用 requestId 的行为不变）。
+  - `bunny_home.dart`：移除 `report!` 多余非空断言。
+  - `bunny_tasks_test.dart`：`FakeBunnyClient.handler` 须返回 `__handled__: true` 才拦截（原任务详情/收件箱桩返回裸 map 被回退默认 `{}` 覆盖）；`round.ended` 用例时间改为 7988 使 7000ms 时长断言成立（重复 `task.ended` 去重后 seq 期望同步为 9 项）；侧栏筛选 chip 与任务状态文案重名改用 filter key 限定 + 任务状态断言；`roundId` 改用 null-aware map entry。
+  - `bunny_artifact_navigation_test.dart`：交付物列表页用 `ListTile`（`bunny.file.f1`）而非主聊 `BunnyFileCard`；查看器返回任务详情后列表保留滚动位置，补 `scrollUntilVisible` 回到标题与 `f2` 后再断言/点击。
+- V1-2 构建与安装（2026-12-17，Windows 本机）：仓库根执行 `python dsh-go/tooling/android-node-probe/run-bunny-device.py --preview`，日志 `Verified 125 official Bunny inputs` → `Bunny preview JS bytes: 1507882` → `Running Gradle task 'assembleX64Debug'` → `√ Built build\app\outputs\flutter-apk\app-x64-debug.apk` → `bot_grants_sent` / `bot_ready`，`SCRIPT_EXIT=0`。APK：`D:\mbotapp\dsh-go\app\build\app\outputs\flutter-apk\app-x64-debug.apk`，265,001,968 字节，SHA256 `c30be53fce78aa3a623f5ced0477116afbe25fc240086ea07df0745b6c2befb5`；包名 `io.github.ccch1mneyyy.dsh_app.bunny.preview`，`install -r` 保留数据，设备 `lastUpdateTime=2026-12-17 09:43:35`、`versionCode=12171741`、`versionName=1.0.9`，进程存活且前台为 `MainActivity`，logcat `bot_ready`（epoch 1797500632.171）。首次尝试在本机 AGP 9.1.0 的 `configureCMakeDebug[x86_64]` 误挂 `:app:preX64ProfileBuild` 处失败（历史已知本机坑，非本轮源码回归）；按历史做法在仓库外临时放置 `D:\android-setup\gradle-home\init.d\bunny-preview-x64.gradle`（仅当 `dart-defines` 含 base64 `BUNNY_PREVIEW=true` 时排除该任务），构建成功后已删除该文件（空 `init.d` 目录因工作区外删除策略残留，无影响），仓库与 Gradle 配置未留改动。
+- V1 设备验收移交与未验项：用户明确要求模拟器上的功能验收由本人执行。当前仅声明构建、安装与 `bot_ready`；主场景（三行合成 CSV 派工汇总、主聊并行、侧栏详情、`run_code` 结果 25/7、产物打开、报告仅一次、授权交付物输入与 SAF 引用）与故障场景（覆盖审批并发、主聊拒绝 A 后旧详情不能批准、允许一次、Ask 超时补答、停止只影响目标、回主聊保留草稿与位置、脚本先错后修两次可定位、重启不重复交付、无公开摘要不编造思考）全部**未由 agent 验证**。测试步骤见 `docs/BUNNY-DESKTOP-PARITY.md` 第 4–5 步。本轮无真实付费模型调用；模型与供应商配置由用户在设备上确认（Preview 沿用既有数据目录）。
+
 ## 第二阶段交付记录
 
 当前分支 `feat/t-plugins`：第一阶段（P1/P2/P3/U1/C1）与第二阶段（D1 → D2 → D3 → A1 → A2 → A3 → U2 → A4 → C2 → C3）均已实现并提交；P0 仍为独立 Linux 轨道。最新实现与验证以本页新增段落、[开发计划书](BUNNY-ROADMAP.md) 和 [差异报告](research/bunny-gap-mobile-vs-official.md) 为准，历史审计段落仅保留记录。
