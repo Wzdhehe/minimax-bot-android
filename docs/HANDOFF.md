@@ -1,5 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
+## Bunny 跨会话验收（580d7dd 之后）
+
+Linux Node 24.22.3 重新按测试脚本校验官方 787f87af 输入并生成 preview 和 chat 两个包。test-bunny-assignment.mjs、test-bunny-chat.mjs、test-bunny-preview.py 均通过。旧 chat.cjs 不适用，必须用 test-bunny-store.mjs --bundle-chat 重建。Preview 夹具使用独立控制连接，每次请求只授权一个入口 FD，保持 64 上限，重启后连续请求 65 次。单独一轮派发任务，校验主聊收到助手汇报，原任务收到引用和文件内容，重复请求只执行一次。模型用脚本 SSE，未运行 Android，未使用用户 Key。
+
 ## Bunny 工作会话（ef6b2e5 之后）
 
 任务聊天与主聊共享输入、选择附件、语音、引用、气泡和等待动画，点标题查看原任务说明。沿用官方 787f87af 的会话和任务身份，任务附加信息单独存储，按队列输入 ID 分发。长任务从最近 50 条事件开始。任务本地文件暂走分块资产库，限 128 MiB，未共用主聊临时 SAF 授权。Flutter 定向 60 项通过，分析仅原 Material 弃用提示。Node 33 项通过，官方 Assignment 双 FD 集成通过。仍需重建移动 JS 和产品包验证设备任务往返、附件、主聊汇报。

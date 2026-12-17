@@ -14,13 +14,25 @@ import tempfile
 import time
 
 bundle, addon, wrapper = map(Path, sys.argv[1:])
-model_ids = ['assistant', 'assistant', 'worker'] + ['assistant'] * 10
+model_ids = ['assistant'] * 16 + ['worker'] * 2
 program = r"""
 const io = require('node:fs');
-const [root, lib, wrapper, db, desc, http, model] = process.argv.slice(1);
+const [root, lib, wrapper, db, desc, http, model, control] = process.argv.slice(1);
 const read = io.readFileSync.bind(io), write = io.writeFileSync.bind(io);
 const sockets = JSON.parse(http), providers = JSON.parse(model);
 const modelIds = __MODEL_IDS__;
+// The Android owner grants one connection per request. Pre-opened
+// descriptors are inert until the Python client signals a request.
+const readGrant = io.read.bind(io);
+function nextGrant() {
+  return new Promise((resolve, reject) => {
+    readGrant(Number(control), Buffer.alloc(1), 0, 1, null, (error, count) => {
+      if (!error && count === 0) return;
+      if (error || count !== 1 || !sockets.length) reject(error ?? Error('grant_missing'));
+      else resolve(sockets.shift());
+    });
+  });
+}
 const bindings = {
   mbot_product_bridge: {
     read(key) {
@@ -35,11 +47,19 @@ const bindings = {
     readSync(name){try{return read('/proc/self/cwd/'+name);}catch(e){if(e.code!=='ENOENT')throw e;}},
     replaceSync(name,bytes){write('/proc/self/cwd/'+name,bytes);return 'published';},
   },
-  mbot_bot_ingress:{next:()=>sockets.shift()??new Promise(()=>{}),cancel(){}},
+  mbot_bot_ingress:{next:nextGrant,cancel(){}},
   mbot_model_bridge:{open(id,payload){
     const {modelId, providerId} = JSON.parse(payload);
-    if(providerId!=='native' || modelId!==modelIds[modelIds.length-providers.length])throw Error();
-    return providers.shift();
+    const slot = modelIds.indexOf(modelId);
+    if(providerId!=='native' || slot < 0) throw Error();
+    if (modelId === 'worker' && modelIds.lastIndexOf('worker') === slot) {
+      if (!payload.includes('Task result') || !payload.includes('Check the file') ||
+          !payload.includes('a.txt') || !payload.includes('hello')) throw Error('missing_task_input');
+    }
+    if (modelId === 'assistant' && payload.includes('Report the outcome') &&
+        !payload.includes('Task result')) throw Error('missing_result');
+    modelIds.splice(slot, 1);
+    return providers.splice(slot, 1)[0];
   },cancel(){}},
   mbot_snapshots_bridge:{},
 };
@@ -52,7 +72,7 @@ with tempfile.TemporaryDirectory() as work:
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
     inline_b64 = base64.b64encode(b'hello').decode()
-    for step in range(3):
+    for step in range(4):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
             providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
@@ -63,10 +83,12 @@ with tempfile.TemporaryDirectory() as work:
         total_models = len(model_ids)
         pairs = [socket.socketpair() for _ in range(100)]
         fds = [b.fileno() for a, b in pairs]
+        grant, receiver = socket.socketpair()
         child = subprocess.Popen(['node','-e',program, *map(Path.resolve, (bundle,Path(work),wrapper)),
-            json.dumps(db), str(desc), json.dumps(fds[:-total_models]), json.dumps(fds[-total_models:])],
+            json.dumps(db), str(desc), json.dumps(fds[:-total_models]), json.dumps(fds[-total_models:]), str(receiver.fileno())],
             cwd=work, env={'PATH':os.environ['PATH']}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            pass_fds=(*db,desc,*fds))
+            pass_fds=(*db,desc,*fds,receiver.fileno()))
+        receiver.close()
         for fd in [*db,desc]:
             os.close(fd)
         for a,b in pairs:
@@ -76,6 +98,7 @@ with tempfile.TemporaryDirectory() as work:
         providers = peers[-total_models:]
 
         def request(path, body=None, anonymous=False, expect=200):
+            grant.sendall(b'g')
             with peers.pop(0) as conn:
                 method = 'GET' if body is None else 'POST'
                 auth = '' if anonymous else 'Authorization: Bearer ' + token + '\r\n'
@@ -99,8 +122,9 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
-            if step == 1:
-                assert not state['messages'] and not state['assistant']
+            if step in (1, 3):
+                if step == 1:
+                    assert not state['messages'] and not state['assistant']
                 assert state['permission'] == 'auto'
                 for role, model in [('assistant','assistant'),('task','worker')]:
                     request('bunny/model', dict(role=role, providerId='native', modelId=model))
@@ -139,9 +163,38 @@ with tempfile.TemporaryDirectory() as work:
                     assert current.get('terminal') == status, current.get('terminal')
                     return current
 
+            if step == 3:
+                workers = providers[-2:]
+                action('background_task', dict(prompt='Do this'))
+                response('Assigned')
+                raw(workers[0], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
+                response('The task is done.')
+                request('bunny/send', dict(text='Please delegate this task'))
+                wait_for('completed')
+                tasks = request('bunny/tasks')['tasks']
+                assert len(tasks) == 1, tasks
+                session = tasks[0]['sessionId']
+                for _ in range(25):
+                    time.sleep(.15)
+                    reports = [m for m in request('bunny/state')['messages'] if m.get('taskReport')]
+                    if reports and reports[-1].get('reportReply'): break
+                assert len(reports) == 1 and reports[0]['text'] == 'The task is done.', reports
+                raw(workers[1], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Updated result'))])
+                follow = dict(sessionId=session, text='Check the file', requestId='follow-1',
+                              quote=dict(role='assistant', text='Task result'),
+                              file=dict(name='a.txt', base64=inline_b64))
+                assert not request('bunny/task/append', follow)['reused']
+                assert request('bunny/task/append', follow)['reused']
+                for _ in range(20):
+                    time.sleep(.1)
+                    events = request('bunny/task', dict(sessionId=session))['events']
+                    if any(e['payload'].get('text') == 'Updated result' for e in events): break
+                else: raise AssertionError([e['type'] for e in events])
+                user = [e['payload'] for e in events if e['type'] == 'message.user'][-1]
+                assert user['quote'] == follow['quote'] and user['file'] == 'a.txt'
+            if step == 1:
                 response('OK')
                 assert request('bunny/test', dict(providerId='native', modelId='assistant'))['ok']
-                action('background_task', dict(prompt='Do this'))
                 response('Hello')
                 request('bunny/send', dict(text='Hi'))
                 wait_for('completed')
@@ -228,7 +281,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert final['folder'] == '其它/笑话' and final['name'] == 'joke3.txt' and final['text'] == '冷笑话内容'
                 assert request('bunny/files', dict(op='mkdir', parent='其它/笑话', name='joke3.txt'), expect=409) == dict(error='preview_unavailable')
                 state = request('bunny/state')
-            if step:
+            if step in (1, 2):
                 assert state['permission'] == 'auto'
                 assert state['messages'][0]['read'] and state['messages'][3]['quote']['text'] == 'Hello'
                 assert state['assistant']['modelId'] == 'assistant' and state['task']['modelId'] == 'worker'
@@ -246,13 +299,18 @@ with tempfile.TemporaryDirectory() as work:
                 assert by_user['Cancel']['turn'] == 'aborted'
                 assert by_user['Hi']['turn'] == 'completed'
                 assert by_user['See file']['file'] == 'a.txt'
+            if step == 2:
+                for _ in range(65):
+                    assert request('bunny/state')['permission'] == 'auto'
             child.stdin.write(b'q')
+            grant.close()
             child.stdin.flush()
             assert child.wait(timeout=5) == 0
         finally:
+            grant.close()
             if child.poll() is None:
                 child.kill()
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Android bootstrap on Linux, empty catalog, probe, delegation, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
+print('PASS: Android bootstrap on Linux, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
