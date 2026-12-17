@@ -2281,8 +2281,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final colors = theme.colorScheme;
     final topInset = MediaQuery.paddingOf(context).top;
     final actionStyle = IconButton.styleFrom(
-      backgroundColor: colors.surfaceContainerLow.withValues(alpha: theme.brightness == Brightness.dark ? .58 : .62),
-      side: BorderSide(color: bunnyGlassHairline(context)),
+      backgroundColor: colors.surfaceContainerLow.withValues(alpha: theme.brightness == Brightness.dark ? .92 : .96),
+      shape: const CircleBorder(),
       foregroundColor: colors.onSurface,
     );
     final header = Container(
@@ -2348,7 +2348,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ],
       ),
     );
-    return BunnyFadingGlassBackdrop(key: const Key('bunny.top.glass'), sigma: 16, child: header);
+    return BunnyFadingGlassBackdrop(key: const Key('bunny.top.glass'), child: header);
   }
 
   @override
