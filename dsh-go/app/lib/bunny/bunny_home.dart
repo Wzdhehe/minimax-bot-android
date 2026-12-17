@@ -2191,73 +2191,35 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _taskInboxPanel(BuildContext context, bool compact) {
-    final colors = Theme.of(context).colorScheme;
-    final entry = _taskRequests.first;
-    final waiting = _taskRequests.length;
+  Widget _taskRequestBubble(BunnyTaskInboxEntry entry) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final narrow = MediaQuery.sizeOf(context).width < bunnyTaskSidebarBreakpoint;
-    final maxHeight = compact ? 200.0 : MediaQuery.sizeOf(context).height * .34;
-    const radius = BorderRadius.all(Radius.circular(20));
+    final request = entry.request;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: BunnyGlassBackdrop(
-        key: const Key('bunny.task.inbox.glass'),
-        borderRadius: radius,
-        sigma: 16,
-        child: DecoratedBox(
-          key: const Key('bunny.task.inbox.panel'),
-          decoration: BoxDecoration(
-            color: bunnyGlassFill(context, light: .92, dark: .9),
-            borderRadius: radius,
-            border: Border.all(color: bunnyGlassHairline(context)),
+      key: Key('bunny.task.inbox.bubble.${request.requestId}'),
+      padding: const EdgeInsets.only(top: 10, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              BunnyArt(avatar: true),
+              SizedBox(width: 8),
+              Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.notifications_active_outlined, size: 15, color: colors.tertiary),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        waiting > 1
-                            ? (zh ? '任务需要你处理 · 还有 ${waiting - 1} 个' : 'A task needs you · ${waiting - 1} more waiting')
-                            : (zh ? '任务需要你处理' : 'A task needs you'),
-                        key: const Key('bunny.task.inbox.header'),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
-                      ),
-                    ),
-                    if (waiting > 1 && narrow)
-                      TextButton(
-                        key: const Key('bunny.task.inbox.all'),
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-                        onPressed: _openSidebar,
-                        child: Text(zh ? '全部任务' : 'All tasks'),
-                      ),
-                  ],
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: maxHeight),
-                  child: BunnyTaskRequestCard(
-                    key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${entry.request.requestId}.${entry.request.status}'),
-                    request: entry.request,
-                    interactive: true,
-                    compact: true,
-                    pending: true,
-                    taskTitle: entry.task.displayTitle(zh),
-                    onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),
-                    onPermission: (decision) => _resolveTaskPermissionRequest(entry.request.requestId, decision),
-                    onOpenTask: () => unawaited(_openTaskFromLink(entry.task.sessionId, summary: entry.task)),
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 6),
+          BunnyTaskRequestCard(
+            key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${request.requestId}.${request.status}'),
+            request: request,
+            interactive: true,
+            pending: true,
+            taskTitle: entry.task.displayTitle(zh),
+            onAnswer: (text) => _answerTaskRequest(request.requestId, text),
+            onPermission: (decision) => _resolveTaskPermissionRequest(request.requestId, decision),
+            onOpenTask: () => unawaited(_openTaskFromLink(entry.task.sessionId, summary: entry.task)),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -2347,10 +2309,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final wide = MediaQuery.sizeOf(context).width >= bunnyTaskSidebarBreakpoint;
     final rows = <BunnyData>[
       ...messages,
+      if (!failed)
+        for (final entry in _taskRequests)
+          {'id': '__task_request__${entry.request.requestId}', '_taskRequest': entry, 'role': 'assistant'},
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
     ];
     final timeMarks = bunnyTimelineMarks(messages);
-    final empty = messages.isEmpty && !waiting;
+    final empty = messages.isEmpty && !waiting && _taskRequests.isEmpty;
     final media = MediaQuery.of(context);
     final topInset = media.padding.top + kToolbarHeight;
     final topPad = topInset + 12;
@@ -2502,8 +2467,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                         }
                                         final row = rows[rows.length - 1 - i];
                                         final id = '${row['id']}';
+                                        final requestEntry = row['_taskRequest'];
                                         final Widget child;
-                                        if (row['_thinking'] == true) {
+                                        if (requestEntry is BunnyTaskInboxEntry) {
+                                          child = _taskRequestBubble(requestEntry);
+                                        } else if (row['_thinking'] == true) {
                                           child = const _BunnyThinkingBubble();
                                         } else if (row['role'] == 'user') {
                                           child = _userBubble(row);
@@ -2520,7 +2488,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                   child,
                                                 ],
                                               );
-                                        final keyed = row['_thinking'] == true
+                                        final keyed = row['_thinking'] == true || requestEntry is BunnyTaskInboxEntry
                                             ? entry
                                             : KeyedSubtree(
                                                 key: _rowKeys.putIfAbsent(id, () => GlobalKey()),
@@ -2545,8 +2513,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (!failed && _taskRequests.isNotEmpty)
-                                _taskInboxPanel(context, compact),
                               if (failed && data != null)
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),

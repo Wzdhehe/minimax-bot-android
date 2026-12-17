@@ -1223,15 +1223,15 @@ void main() {
     };
     await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bunny.task.inbox.header')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.inbox.glass')), findsOneWidget);
-    final inboxPanel = find.byKey(const Key('bunny.task.inbox.panel'));
-    expect(inboxPanel, findsOneWidget);
-    expect(find.ancestor(of: inboxPanel, matching: find.byKey(const Key('bunny.task.inbox.glass'))), findsOneWidget);
-    final inboxFill = (tester.widget<DecoratedBox>(inboxPanel).decoration as BoxDecoration).color!;
-    expect(inboxFill.a, greaterThanOrEqualTo(.9));
-    expect(find.text('任务需要你处理'), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.request.q1')), findsOneWidget);
+    // Task requests render as normal bubbles inside the message list, not a fixed overlay panel.
+    expect(find.byKey(const Key('bunny.task.inbox.panel')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.inbox.header')), findsNothing);
+    expect(find.text('任务需要你处理'), findsNothing);
+    final requestCard = find.byKey(const Key('bunny.task.request.q1'));
+    expect(requestCard, findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.inbox.bubble.q1')), findsOneWidget);
+    expect(find.ancestor(of: requestCard, matching: find.byType(ListView)), findsOneWidget);
+    expect(find.text('主聊回复'), findsOneWidget);
     expect(find.text('汇总任务'), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.request.option.q1.0.方案 A')), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.task.request.option.q1.0.方案 A')));
@@ -1242,8 +1242,9 @@ void main() {
     expect(calls.single.$1, 'task/answer');
     expect(calls.single.$2, {'requestId': 'q1', 'text': '方案 A'});
     expect(find.byKey(const Key('bunny.task.request.q1')), findsNothing);
-    expect(find.byKey(const Key('bunny.task.inbox.header')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.inbox.bubble.q1')), findsNothing);
     expect(find.byKey(const Key('bunny.task.inbox.panel')), findsNothing);
+    expect(find.text('主聊回复'), findsOneWidget);
 
     client.state['messages'] = [
       {'id': 'a1', 'role': 'assistant', 'text': '主聊回复', 'read': true},
@@ -1285,6 +1286,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.report.tr_demo')), findsOneWidget);
     expect(find.text('主聊回复'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('pending task requests render as in-flow chat bubbles in chronological order', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 1400);
+    addTearDown(tester.view.reset);
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      {'id': 'a1', 'role': 'assistant', 'text': '主聊回复', 'read': true},
+    ];
+    client.state['inbox'] = taskInboxPayload([
+      {
+        'task': taskSummary(id: 'task-1', title: '汇总任务', state: 'waiting_answer', latestSeq: 1, updatedAtMs: 1700000000000),
+        'request': {
+          'requestId': 'q1',
+          'kind': 'ask',
+          'status': 'pending',
+          'question': '选哪个?',
+          'steps': [
+            {
+              'question': '选哪个?',
+              'multiple': false,
+              'options': [
+                {'label': '方案 A'},
+              ],
+            },
+          ],
+          'createdAtMs': 1700000000000,
+        },
+      },
+      {
+        'task': taskSummary(id: 'task-2', title: '覆盖报告', state: 'waiting_approval', latestSeq: 1, updatedAtMs: 1700001000000),
+        'request': {
+          'requestId': 'p1',
+          'kind': 'permission',
+          'status': 'pending',
+          'steps': [
+            {
+              'question': 'Bunny 请求覆盖文件「v1/report.md」，是否允许？',
+              'options': [
+                {'label': 'allow', 'description': '仅本次允许'},
+                {'label': 'deny', 'description': '不执行此操作'},
+              ],
+            },
+          ],
+          'permission': {'action': 'overwrite_deliverable', 'risk': 'high', 'expiresAt': 1700001060000},
+          'createdAtMs': 1700001000000,
+        },
+      },
+    ]);
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    final list = find.byType(ListView);
+    expect(list, findsOneWidget);
+    final askBubble = find.byKey(const Key('bunny.task.inbox.bubble.q1'));
+    final permissionBubble = find.byKey(const Key('bunny.task.inbox.bubble.p1'));
+    expect(askBubble, findsOneWidget);
+    expect(permissionBubble, findsOneWidget);
+    expect(find.ancestor(of: askBubble, matching: list), findsOneWidget);
+    expect(find.ancestor(of: permissionBubble, matching: list), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.inbox.panel')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.inbox.header')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.request.allow.p1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.request.deny.p1')), findsOneWidget);
+    // Messages stay above older requests and newer requests sit below them in the same flow.
+    expect(tester.getTopLeft(find.text('主聊回复')).dy, lessThan(tester.getTopLeft(askBubble).dy));
+    expect(tester.getTopLeft(askBubble).dy, lessThan(tester.getTopLeft(permissionBubble).dy));
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
