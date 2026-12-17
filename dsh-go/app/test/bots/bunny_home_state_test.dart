@@ -354,7 +354,7 @@ void main() {
     expect(find.byKey(const Key('bunny.quote')), findsNothing);
   });
 
-  testWidgets('jump-to-bottom button appears away from bottom and animates back', (tester) async {
+  testWidgets('jump-to-bottom button follows swipe direction and jumps instantly', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -366,25 +366,45 @@ void main() {
     final settings = await memorySettings();
     await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bunny.jumpBottom')), findsNothing);
+    final button = find.byKey(const Key('bunny.jumpBottom'));
+    expect(button, findsNothing);
     final dynamic live = tester.state(find.byType(BunnyHome));
     final maxExtent = live.scroll.position.maxScrollExtent as double;
-    expect(maxExtent, greaterThan(700));
-    live.scroll.jumpTo(160.0);
-    await tester.pump();
-    expect(find.byKey(const Key('bunny.jumpBottom')), findsNothing);
+    expect(maxExtent, greaterThan(900));
+    // Programmatic scrolling away from the bottom does not show the button.
     live.scroll.jumpTo(700.0);
     await tester.pump();
-    expect(find.byKey(const Key('bunny.jumpBottom')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('bunny.jumpBottom')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    final midway = live.scroll.offset as double;
-    expect(midway, greaterThan(0));
-    expect(midway, lessThan(700));
+    expect(button, findsNothing);
+    // Finger down (toward older history) keeps it hidden.
+    await tester.drag(find.byType(ListView), const Offset(0, 80));
     await tester.pumpAndSettle();
+    expect(button, findsNothing);
+    // Finger up (toward newer/lower content) shows it and keeps it after release.
+    await tester.drag(find.byType(ListView), const Offset(0, -80));
+    await tester.pump();
+    expect(button, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+    expect(live.scroll.offset as double, greaterThan(280));
+    // Finger down again hides it while browsing older history.
+    await tester.drag(find.byType(ListView), const Offset(0, 80));
+    await tester.pump();
+    expect(button, findsNothing);
+    await tester.pumpAndSettle();
+    // Tap jumps straight to the newest message and hides the button.
+    await tester.drag(find.byType(ListView), const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+    await tester.tap(button);
+    await tester.pump();
     expect(live.scroll.offset, 0);
-    expect(find.byKey(const Key('bunny.jumpBottom')), findsNothing);
+    expect(button, findsNothing);
+    // Near the bottom an upward drag still leaves the button hidden.
+    live.scroll.jumpTo(220.0);
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(button, findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

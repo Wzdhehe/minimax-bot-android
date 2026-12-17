@@ -347,33 +347,53 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!scroll.hasClients) return;
     final position = scroll.position;
     if (position.maxScrollExtent - position.pixels < 200) _loadOlder();
-    final away = position.pixels > _jumpToBottomThreshold;
-    if (away != _showJumpToBottom && mounted) setState(() => _showJumpToBottom = away);
+    if (_showJumpToBottom && position.pixels <= _jumpToBottomThreshold && mounted) {
+      setState(() => _showJumpToBottom = false);
+    }
   }
 
-  Future<void> _jumpToBottom() async {
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) return false;
+    if (notification is! ScrollUpdateNotification) return false;
+    final drag = notification.dragDetails;
+    if (drag == null || drag.delta.dy == 0) return false;
+    // Finger up browses toward the newest (lower) content: offer the jump
+    // button once away from the bottom. Finger down browses older history:
+    // hide it while the user moves back up.
+    final show = drag.delta.dy < 0 && notification.metrics.pixels > _jumpToBottomThreshold;
+    if (show != _showJumpToBottom && mounted) setState(() => _showJumpToBottom = show);
+    return false;
+  }
+
+  void _jumpToBottom() {
     if (!scroll.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      scroll.jumpTo(0);
-      return;
-    }
-    await scroll.animateTo(0, duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic);
+    scroll.jumpTo(0);
+    if (_showJumpToBottom && mounted) setState(() => _showJumpToBottom = false);
   }
 
   Widget _jumpToBottomButton(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return BunnyGlassBackdrop(
-      borderRadius: BorderRadius.circular(24),
-      sigma: 16,
-      child: IconButton(
-        key: const Key('bunny.jumpBottom'),
-        tooltip: label('回到底部', 'Back to bottom'),
-        onPressed: () => unawaited(_jumpToBottom()),
-        icon: const Icon(Icons.arrow_downward_rounded, size: 20),
-        style: IconButton.styleFrom(
-          backgroundColor: bunnyGlassFill(context, light: .78, dark: .72),
-          foregroundColor: colors.onSurface,
-          side: BorderSide(color: bunnyGlassHairline(context)),
+      borderRadius: BorderRadius.circular(19),
+      sigma: 14,
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: IconButton(
+          key: const Key('bunny.jumpBottom'),
+          tooltip: label('回到底部', 'Back to bottom'),
+          padding: EdgeInsets.zero,
+          onPressed: _jumpToBottom,
+          icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+          style: IconButton.styleFrom(
+            backgroundColor: bunnyGlassFill(context, light: .78, dark: .72),
+            foregroundColor: colors.onSurface,
+            side: BorderSide(color: bunnyGlassHairline(context)),
+            minimumSize: const Size(38, 38),
+            maximumSize: const Size(38, 38),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
         ),
       ),
     );
@@ -2471,63 +2491,66 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                         ),
                                       ),
                                     )
-                                  : ListView.builder(
-                                      controller: scroll,
-                                      reverse: true,
-                                      physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
-                                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                                      padding: listPadding,
-                                      itemCount: rows.length + (nextCursor != null ? 1 : 0),
-                                      itemBuilder: (context, i) {
-                                        if (i >= rows.length) {
-                                          return Center(
-                                            child: loadingOlder
-                                                ? const Padding(
-                                                    padding: EdgeInsets.all(8),
-                                                    child: SizedBox(
-                                                      width: 18,
-                                                      height: 18,
-                                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                                    ),
-                                                  )
-                                                : TextButton(
-                                                    key: const Key('bunny.loadOlder'),
-                                                    onPressed: _loadOlder,
-                                                    child: Text(label('加载更早消息', 'Load older')),
-                                                  ),
-                                          );
-                                        }
-                                        final row = rows[rows.length - 1 - i];
-                                        final id = '${row['id']}';
-                                        final requestEntry = row['_taskRequest'];
-                                        final Widget child;
-                                        if (requestEntry is BunnyTaskInboxEntry) {
-                                          child = _taskRequestBubble(requestEntry);
-                                        } else if (row['_thinking'] == true) {
-                                          child = const _BunnyThinkingBubble();
-                                        } else if (row['role'] == 'user') {
-                                          child = _userBubble(row);
-                                        } else {
-                                          child = _assistantBubble(row);
-                                        }
-                                        final mark = timeMarks[id];
-                                        final entry = mark == null
-                                            ? child
-                                            : Column(
-                                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                                children: [
-                                                  _timeSeparator(context, mark),
-                                                  child,
-                                                ],
+                                  : NotificationListener<ScrollNotification>(
+                                      onNotification: _onScrollNotification,
+                                      child: ListView.builder(
+                                          controller: scroll,
+                                          reverse: true,
+                                          physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                                          padding: listPadding,
+                                          itemCount: rows.length + (nextCursor != null ? 1 : 0),
+                                          itemBuilder: (context, i) {
+                                            if (i >= rows.length) {
+                                              return Center(
+                                                child: loadingOlder
+                                                    ? const Padding(
+                                                        padding: EdgeInsets.all(8),
+                                                        child: SizedBox(
+                                                          width: 18,
+                                                          height: 18,
+                                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                                        ),
+                                                      )
+                                                    : TextButton(
+                                                        key: const Key('bunny.loadOlder'),
+                                                        onPressed: _loadOlder,
+                                                        child: Text(label('加载更早消息', 'Load older')),
+                                                      ),
                                               );
-                                        final keyed = row['_thinking'] == true || requestEntry is BunnyTaskInboxEntry
-                                            ? entry
-                                            : KeyedSubtree(
-                                                key: _rowKeys.putIfAbsent(id, () => GlobalKey()),
-                                                child: entry,
-                                              );
-                                        return RepaintBoundary(key: ValueKey(id), child: keyed);
-                                      },
+                                            }
+                                            final row = rows[rows.length - 1 - i];
+                                            final id = '${row['id']}';
+                                            final requestEntry = row['_taskRequest'];
+                                            final Widget child;
+                                            if (requestEntry is BunnyTaskInboxEntry) {
+                                              child = _taskRequestBubble(requestEntry);
+                                            } else if (row['_thinking'] == true) {
+                                              child = const _BunnyThinkingBubble();
+                                            } else if (row['role'] == 'user') {
+                                              child = _userBubble(row);
+                                            } else {
+                                              child = _assistantBubble(row);
+                                            }
+                                            final mark = timeMarks[id];
+                                            final entry = mark == null
+                                                ? child
+                                                : Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                    children: [
+                                                      _timeSeparator(context, mark),
+                                                      child,
+                                                    ],
+                                                  );
+                                            final keyed = row['_thinking'] == true || requestEntry is BunnyTaskInboxEntry
+                                                ? entry
+                                                : KeyedSubtree(
+                                                    key: _rowKeys.putIfAbsent(id, () => GlobalKey()),
+                                                    child: entry,
+                                                  );
+                                            return RepaintBoundary(key: ValueKey(id), child: keyed);
+                                          },
+                                        ),
                                     ),
                             ),
                     ),
