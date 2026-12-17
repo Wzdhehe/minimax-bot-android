@@ -543,6 +543,7 @@ test('invalid options, requests, inputs and duplicate run ids are rejected', asy
     {},
     { script: 1 },
     { script: 'return 1;', extra: true },
+    { script: 'return 1;', callTool: 'nope' },
     { script: 'return 1;', runtime: 'Bad Id' },
     { script: 'return 1;', runtime: 'missing' },
     { script: 'x'.repeat(65) },
@@ -856,4 +857,23 @@ test('extension runtime registry validates ids and runs host-provided runtimes',
   assert.equal(pre.status, 'cancelled');
   assert.equal(pre.error.code, 'aborted');
   assert.deepEqual(pre.usage, { steps: 0, memoryBytes: 0, logBytes: 0, outputBytes: 0 });
+});
+
+
+test('executor passes optional host callTool to the runtime without storing it', async () => {
+  const executor = createBunnyCodeExecutor();
+  const seen = [];
+  const record = await executor.execute({
+    script: "return JSON.parse(callTool('lookup', { q: 'x' })).value;",
+    callTool: async (name, params) => { seen.push({ name, params }); return JSON.stringify({ ok: true, value: 'found' }); },
+    runId: 'run_calltool',
+  });
+  assert.equal(record.ok, true, JSON.stringify(record.error));
+  assert.equal(record.result, 'found');
+  assert.deepEqual(seen, [{ name: 'lookup', params: { q: 'x' } }]);
+  assert.equal(Object.prototype.hasOwnProperty.call(executor.getRecord('run_calltool'), 'callTool'), false);
+  const noBridge = await executor.execute({ script: "return callTool('lookup', {});", runId: 'run_no_bridge' });
+  assert.equal(noBridge.ok, false);
+  assert.equal(noBridge.error.code, 'runtime_error');
+  await executor.close();
 });

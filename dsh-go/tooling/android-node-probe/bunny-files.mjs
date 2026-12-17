@@ -221,6 +221,61 @@ export function createDeliverableStore({ db }) {
     })();
   }
 
+  function publishNew({ baseFolder = '', outputs = [], source = 'code' } = {}) {
+    if (typeof baseFolder !== 'string') throw Error('invalid_folder');
+    const base = cleanFolder(baseFolder);
+    if (!Array.isArray(outputs) || !outputs.length || outputs.length > 64) throw Error('invalid_request');
+    const cleanSource = typeof source === 'string' && source ? source.replace(/[^\w:.-]/g, '').slice(0, 120) || 'code' : 'code';
+    const entries = outputs.map(item => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw Error('invalid_request');
+      if (typeof item.path !== 'string' || !item.path) throw Error('invalid_output_path');
+      const parts = item.path.split('/');
+      const rawName = parts.pop();
+      const dir = parts.join('/');
+      let folder; let name;
+      try {
+        folder = cleanFolder([base, dir].filter(Boolean).join('/'));
+        name = cleanName(rawName);
+      } catch { throw Error('invalid_output_path'); }
+      if (name !== rawName) throw Error('invalid_output_path');
+      const content = item.content;
+      if (typeof content !== 'string' || !content.length || content.length > MAX_CONTENT) throw Error('invalid_content');
+      return { name, folder, content, source: cleanSource, mime: fileMime(name), size: Buffer.byteLength(content, 'utf8') };
+    });
+    const targets = new Set();
+    for (const entry of entries) {
+      const key = joinFolder(entry.folder, entry.name);
+      if (targets.has(key)) throw Error('duplicate_output');
+      targets.add(key);
+    }
+    return db.transaction(() => {
+      const existingFiles = selectAllFiles.all();
+      const existingFolders = selectFolders.all();
+      const existingPaths = new Set(existingFiles.map(row => joinFolder(row.folder, row.name)));
+      const folderPaths = new Set(existingFolders.map(row => row.path));
+      for (const key of targets) {
+        if (existingPaths.has(key)) throw Error('target_exists');
+        if (folderPaths.has(key)) throw Error('name_conflict');
+      }
+      const newFolders = new Set();
+      for (const entry of entries) {
+        if (!entry.folder) continue;
+        const parts = entry.folder.split('/');
+        for (let index = 1; index <= parts.length; index += 1) newFolders.add(parts.slice(0, index).join('/'));
+      }
+      for (const prefix of newFolders) {
+        if (existingPaths.has(prefix) || targets.has(prefix)) throw Error('name_conflict');
+      }
+      const now = Date.now();
+      return entries.map(entry => {
+        ensureFolder(entry.folder);
+        const id = 'file_' + randomUUID();
+        insertFile.run(id, entry.name, entry.folder, entry.mime, entry.size, now, now, entry.source, entry.content);
+        return { ...rowMeta(selectFile.get(id)), created: true };
+      });
+    })();
+  }
+
   function read(id) {
     const row = selectFile.get(id);
     if (!row) throw Error('file_missing');
@@ -429,5 +484,5 @@ export function createDeliverableStore({ db }) {
     }
   }
 
-  return { get, filesMeta, list, exportAll, deliver, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
+  return { get, filesMeta, list, exportAll, deliver, publishNew, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
 }

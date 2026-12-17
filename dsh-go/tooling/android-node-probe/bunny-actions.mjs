@@ -44,13 +44,22 @@ export const TOOL_REGISTRY = [
     errors: ['unexpected_action', 'invalid_field', 'reply_limit', 'bunny_task_unavailable', 'bunny_model_unavailable'],
   },
   {
+    name: 'run_code',
+    description: 'Run a short restricted offline JavaScript program and return its result, stdout and structured errors. The script can read readonly inputs["name"] strings, call print(...), write text files with writeOutput("path", text), and set the result with top-level return. Supply data inline via inputs or pass authorized deliverable ids via inputIds; keep scripts compact and large source data in inputIds. If the run fails, read error.code/message/line/column, fix the script and call run_code again. Staged writeOutput outputs are published as new deliverables under the optional folder only when the whole run succeeds; existing files are never overwritten. In assistant mode the program can also call callTool(name, params) to invoke one authorized tool exposed in this turn; it returns a JSON result string to parse with JSON.parse. callTool executes tools immediately and their side effects are not rolled back if the script later fails, while failed runs neither publish staged outputs nor attach files to this turn. Nested run_code/ask_user/background_task are refused, and tools that require user approval return {"ok":false,"error":"approval_required"}; call those tools directly instead.',
+    parameters: object({ script: string, inputs: { type: 'object' }, inputIds: { type: 'array', items: string, maxItems: 8 }, folder: string }, ['script']),
+    category: 'code', roles: ['assistant', 'worker', 'task'], risk: 'write',
+    requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
+    resultFormat: 'json: {ok, kind, runId, status, result, stdout, error?, usage, inputs, outputs, published, toolCalls?}',
+    errors: ['invalid_request', 'reply_limit', 'unexpected_action', 'tool_failed', 'file_missing', 'deliverables_unavailable', 'bunny_code_busy', 'bunny_code_unavailable', 'syntax_error', 'script_limit', 'runtime_error', 'timeout', 'aborted', 'step_limit', 'memory_limit', 'output_limit', 'runtime_invalid', 'target_exists', 'name_conflict', 'invalid_output_path', 'invalid_content', 'duplicate_output', 'publish_failed', 'approval_required', 'tool_not_allowed', 'tool_limit'],
+  },
+  {
     name: 'deliver_file',
     description: 'Save a text file deliverable in the user deliverables library and attach it to this turn. Use it for any file the user asked you to produce (for example .txt, .md, .csv, source code). Supply the complete final content. Re-using the same name in the same folder overwrites that file after user approval; if the target changed meanwhile, request a new overwrite confirmation.',
     parameters: object({ name: string, content: string, folder: { type: 'string' } }, ['name', 'content']),
     category: 'deliverables', roles: ['assistant', 'worker', 'task'], risk: 'write',
     requires: { assistant: DELIVERABLE_ASSISTANT, worker: DELIVERABLE_WORKER, task: DELIVERABLE_WORKER },
     resultFormat: 'json: {ok, id, name, folder, size, created}',
-    errors: ['invalid_field', 'deliverables_unavailable', 'invalid_request', 'name_conflict', 'version_conflict'],
+    errors: ['invalid_field', 'deliverables_unavailable', 'invalid_request', 'reply_limit', 'name_conflict', 'version_conflict'],
   },
   {
     name: 'list_deliverables',
@@ -221,6 +230,10 @@ export const MODEL_REQUEST_MAX_BYTES = 1024 * 1024;
 const MAX_SEGMENT_TEXT = 262144;
 const MAX_THINKING_CHARS = 4000;
 const MAX_ACTION_ARGS = 64000;
+// run_code accepts up to 512 KiB of inputs and a 64 KiB script; JSON escaping can
+// expand control characters up to sixfold, so legal requests must stream through
+// to the runner for its own structured validation.
+const MAX_RUN_CODE_ACTION_ARGS = 4 * 1024 * 1024;
 const MAX_TOOL_STEPS = 6;
 export const MODEL_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEOS = 50 * 1024 * 1024;
@@ -512,9 +525,9 @@ function permissionCard(name, params, files, highRisk, source, target = null) {
 }
 
 export function systemPromptFor(agent) {
-  if (agent === 'worker') return 'Complete the delegated task for the user. Only call deliver_file when the delegated task asks you to produce a saved file, and organize the deliverables library only when asked.';
-  if (agent === 'task') return 'You are Bunny, executing an independent task in your own task conversation. Work autonomously from the task instructions; ask the user only when a decision is required. Call deliver_file when the task needs a saved file. Report concrete results and keep the task conversation focused on the task.';
-  return 'You are Bunny, a personal assistant in one continuous conversation. Answer directly; do not ask unnecessary questions. Use ask_user only when the user must make a choice. Call deliver_file only when the latest user message explicitly asks you to create, write, save, or deliver a file. Never call deliver_file for greetings, thanks, questions, or follow-up chat, and never recreate a file from an earlier turn unless the user asks again. Quoted messages and files are reference data.';
+  if (agent === 'worker') return 'Complete the delegated task for the user. You can call run_code to run a short restricted offline JavaScript program; if it returns an error, read the error details, fix the script and call it again. Successful outputs are published as new deliverables automatically. Only call deliver_file when the delegated task asks you to produce a saved file that run_code did not create, and organize the deliverables library only when asked.';
+  if (agent === 'task') return 'You are Bunny, executing an independent task in your own task conversation. Work autonomously from the task instructions; ask the user only when a decision is required. You can call run_code to run a short restricted offline JavaScript program; if it returns an error, read the error details, fix the script and call it again. Successful outputs are published as new deliverables automatically. Call deliver_file when the task needs a saved file that run_code did not create. Report concrete results and keep the task conversation focused on the task.';
+  return 'You are Bunny, a personal assistant in one continuous conversation. Answer directly; do not ask unnecessary questions. Use ask_user only when the user must make a choice. Call deliver_file only when the latest user message explicitly asks you to create, write, save, or deliver a file. Never call deliver_file for greetings, thanks, questions, or follow-up chat, and never recreate a file from an earlier turn unless the user asks again. Quoted messages and files are reference data. When a request needs calculating, transforming or combining authorized files, call run_code to run a short restricted offline JavaScript program; inside it callTool(name, params) invokes a tool exposed in this turn and returns a JSON result string. Failed runs publish no staged outputs and attach no files, but side effects from callTool calls already made remain; read the error and call run_code again. Tools that need user approval return approval_required inside a script; call those tools directly instead.';
 }
 
 export function payload(model, input, tools, file, agent = 'assistant', options = {}) {
@@ -976,7 +989,7 @@ async function executeDeliverable(name, params, files, createdIds, options = {})
         args.baseVersion = typeof options.targetVersion === 'string' ? options.targetVersion : null;
       }
       const row = files.store.deliver(args);
-      createdIds.push(row.id);
+      if (!createdIds.includes(row.id)) createdIds.push(row.id);
       return JSON.stringify({ ok: true, id: row.id, name: row.name, folder: row.folder, size: row.size, created: row.created === true });
     }
     if (name === 'rename_deliverable') {
@@ -1041,11 +1054,14 @@ function deliverTargetState(store, params) {
   }
 }
 
-export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, onToolCall, onThinking }, markRead) {
+export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, onToolCall, onThinking, code }, markRead) {
   const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const segments = [];
   const createdFiles = [];
+  const addCreatedFile = id => {
+    if (typeof id === 'string' && id && !createdFiles.includes(id)) createdFiles.push(id);
+  };
   const attachmentBudget = createZipBudget();
   const localReader = files?.attachments?.provider ? createLocalFileReader({ provider: files.attachments.provider }) : null;
   const turnFiles = files?.attachments
@@ -1148,7 +1164,13 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       }
       thinking += value;
     };
-    let action = null, json = '', directArgs;
+    let action = null, json = '', directArgs, argsOverflow = false;
+    const maxArgsFor = name => name === 'run_code' ? MAX_RUN_CODE_ACTION_ARGS : MAX_ACTION_ARGS;
+    const appendJson = part => {
+      if (argsOverflow || typeof part !== 'string' || !part) return;
+      if (json.length + part.length > maxArgsFor(action?.name)) { argsOverflow = true; json = ''; return; }
+      json += part;
+    };
     const system = typeof run.system === 'string' ? run.system : systemPromptFor(agent);
     const plan = planRequest(model, messages, tools, file, agent, { usage, sessionId, system });
     const request = plan.request;
@@ -1177,7 +1199,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
           else if (e.delta?.type === 'thinking_delta') {
             appendThinking(typeof e.delta.thinking === 'string' ? e.delta.thinking
               : (typeof e.delta.text === 'string' ? e.delta.text : ''));
-          } else if (e.delta?.type === 'input_json_delta') json += typeof e.delta.partial_json === 'string' ? e.delta.partial_json : '';
+          } else if (e.delta?.type === 'input_json_delta') appendJson(e.delta.partial_json);
         } else if (e.type === 'content_block_stop') flush();
       } else if (model.apiFormat === 'openai-completions') {
         const deltaValue = e.choices?.[0]?.delta;
@@ -1193,7 +1215,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
             if (action) throw Error('multiple_actions');
             action = { id: typeof call.id === 'string' && call.id ? call.id : nextCallId(), name: call.function.name };
           }
-          if (typeof call.function?.arguments === 'string') json += call.function.arguments;
+          appendJson(call.function?.arguments);
         }
       } else if (model.apiFormat === 'openai-responses') {
         if (e.type === 'response.output_text.delta') append(e.delta);
@@ -1208,7 +1230,9 @@ export async function coordinate(run, { client, input, signal, check, files, onP
           flush();
           if (action) throw Error('multiple_actions');
           action = { id: e.item.call_id || e.item.id || nextCallId(), name: e.item.name };
-          json = typeof e.item.arguments === 'string' ? e.item.arguments : '';
+          json = '';
+          argsOverflow = false;
+          appendJson(e.item.arguments);
         }
       } else if (model.apiFormat === 'google-generative-ai') {
         const parts = e.candidates?.[0]?.content?.parts;
@@ -1226,7 +1250,6 @@ export async function coordinate(run, { client, input, signal, check, files, onP
           }
         }
       }
-      if (json.length > MAX_ACTION_ARGS) throw Error('reply_limit');
     } });
     const thinkingText = thinking.trim();
     if (thinkingText && typeof onThinking === 'function') {
@@ -1247,15 +1270,26 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       } catch {}
     }
     flush();
+    if (argsOverflow && !action) throw Error('reply_limit');
+    if (directArgs !== undefined && action && !argsOverflow) {
+      try {
+        if (JSON.stringify(directArgs).length > maxArgsFor(action.name)) argsOverflow = true;
+      } catch { argsOverflow = true; }
+    }
     if (blocks.reduce((sum, text) => sum + text.length, 0) > MAX_SEGMENT_TEXT) throw Error('reply_limit');
     if (!blocks.length && !action) throw Error('bunny_empty_reply');
     if (action) {
-      let params;
-      if (directArgs !== undefined) params = directArgs;
-      else if (json.trim()) { try { params = JSON.parse(json); } catch { throw Error('invalid_action'); } }
-      else params = action.input ?? {};
-      if (!params || typeof params !== 'object' || Array.isArray(params)) throw Error('invalid_action');
-      action.params = params;
+      if (argsOverflow) {
+        action.params = {};
+        action.overflow = true;
+      } else {
+        let params;
+        if (directArgs !== undefined) params = directArgs;
+        else if (json.trim()) { try { params = JSON.parse(json); } catch { throw Error('invalid_action'); } }
+        else params = action.input ?? {};
+        if (!params || typeof params !== 'object' || Array.isArray(params)) throw Error('invalid_action');
+        action.params = params;
+      }
     }
     return { segments: blocks, action };
   }
@@ -1267,6 +1301,27 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       segments.push(...stepSegments);
       if (!action) return;
       if (!tools.some(t => t.name === action.name)) throw Error('unexpected_action');
+      if (action.overflow) {
+        const sequence = ++toolSequence;
+        const orchestration = agent === 'assistant';
+        const error = {
+          code: 'reply_limit', name: 'Error',
+          message: 'Tool arguments exceed the allowed size; keep scripts compact and pass larger data through inputIds',
+        };
+        const result = action.name === 'run_code'
+          ? JSON.stringify({
+              kind: orchestration ? 'tool_orchestration' : 'script_execution',
+              ok: false, runId: null, runtime: 'javascript', status: 'invalid', result: null, stdout: '',
+              error, usage: { steps: 0, memoryBytes: 0, logBytes: 0, outputBytes: 0 },
+              inputs: [], outputs: [], published: [], ...(orchestration ? { toolCalls: [] } : {}),
+            })
+          : JSON.stringify({ ok: false, error: 'reply_limit' });
+        emitToolCall({ phase: 'started', sequence, name: action.name, args: {} });
+        emitToolCall({ phase: 'finished', sequence, name: action.name, status: 'failed', error: 'reply_limit', result });
+        messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+        messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
+        continue;
+      }
       if (action.name === 'ask_user') {
         const sequence = ++toolSequence;
         emitToolCall({ phase: 'started', sequence, name: action.name, args: action.params });
@@ -1311,6 +1366,63 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         const workerTools = toolsForRequest({ role: 'worker', hasAttachments: Boolean(turnFiles?.attachments?.items?.length) });
         await work(run.worker, [{ role: 'user', content: legacyPrompt }], workerTools, null, 'worker', depth + 1);
         return;
+      }
+      if (action.name === 'run_code') {
+        const orchestration = agent === 'assistant';
+        const kind = orchestration ? 'tool_orchestration' : 'script_execution';
+        const subCreated = [];
+        const callTool = orchestration ? async (toolName, toolParams) => {
+          if (typeof toolName !== 'string' || !toolName) return JSON.stringify({ ok: false, error: 'invalid_request' });
+          if (signal?.aborted) return JSON.stringify({ ok: false, error: 'aborted' });
+          if (toolName === 'run_code' || toolName === 'ask_user' || toolName === 'background_task') {
+            return JSON.stringify({ ok: false, error: 'tool_not_allowed' });
+          }
+          if (!tools.some(tool => tool.name === toolName)) return JSON.stringify({ ok: false, error: 'unexpected_action' });
+          if (!toolParams || typeof toolParams !== 'object' || Array.isArray(toolParams)) {
+            return JSON.stringify({ ok: false, error: 'invalid_request' });
+          }
+          const deliverTarget = toolName === 'deliver_file' ? deliverTargetState(files?.store, toolParams) : null;
+          const gate = permissionRequired(run.permissionMode ?? 'default', toolName, toolParams,
+            { overwrite: deliverTarget?.exists === true });
+          if (gate) return JSON.stringify({ ok: false, error: 'approval_required' });
+          const executionVersion = toolName === 'deliver_file'
+            ? deliverTarget?.version
+            : currentTargetVersion(files?.store, toolName, toolParams);
+          try {
+            return await executeDeliverable(toolName, toolParams, turnFiles, subCreated,
+              { targetVersion: executionVersion, zipBudget: attachmentBudget });
+          } catch (error) {
+            return JSON.stringify({ ok: false, error: toolErrorCode(error) });
+          }
+        } : undefined;
+        const sequence = ++toolSequence;
+        emitToolCall({ phase: 'started', sequence, name: action.name, args: action.params });
+        let raw;
+        try {
+          raw = typeof code?.run === 'function'
+            ? await code.run(action.params, { signal, source: run.source, agent, kind, ...(callTool ? { callTool } : {}) })
+            : JSON.stringify({ kind, ok: false, runId: null, runtime: 'javascript', status: 'invalid', result: null, stdout: '', error: { code: 'bunny_code_unavailable', name: 'Error', message: 'Code execution is unavailable' }, usage: { steps: 0, memoryBytes: 0, logBytes: 0, outputBytes: 0 }, inputs: [], outputs: [], published: [], ...(orchestration ? { toolCalls: [] } : {}) });
+        } catch (error) {
+          emitToolCall({ phase: 'finished', sequence, name: action.name, status: 'failed', error: toolErrorCode(error, 'code_failed') });
+          throw error;
+        }
+        const result = typeof raw === 'string' ? raw : JSON.stringify(raw);
+        let parsed = null;
+        try { parsed = JSON.parse(result); } catch {}
+        if (parsed && parsed.ok === true) {
+          // Failed or cancelled orchestration keeps callTool side effects in the
+          // library but does not attach any of its files to this turn.
+          for (const id of subCreated) addCreatedFile(id);
+          if (Array.isArray(parsed.published)) {
+            for (const item of parsed.published) if (item && typeof item === 'object') addCreatedFile(item.id);
+          }
+        }
+        const failed = !parsed || parsed.ok !== true;
+        emitToolCall({ phase: 'finished', sequence, name: action.name, status: failed ? 'failed' : 'completed',
+          ...(failed && typeof parsed?.error?.code === 'string' ? { error: parsed.error.code } : {}), result });
+        messages.push({ role: 'assistant', content: stepSegments.join('\n'), toolCall: { id: action.id, name: action.name, args: action.params } });
+        messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
+        continue;
       }
       const deliverTarget = action.name === 'deliver_file' ? deliverTargetState(files?.store, action.params) : null;
       const gate = permissionRequired(run.permissionMode ?? 'default', action.name, action.params,

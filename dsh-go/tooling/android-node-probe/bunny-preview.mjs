@@ -25,6 +25,8 @@ import {
 import {
   createBunnyTaskReports, buildBunnyTaskReportContext,
 } from '../../runtime/minimax-bot-host/bunny-task-reports.mjs';
+import { createBunnyCodeExecutor } from '../../runtime/minimax-bot-host/bunny-code-executor.mjs';
+import { executeBunnyCodeTool } from '../../runtime/minimax-bot-host/bunny-code-runner.mjs';
 import {
   computeContextBudget, createUsageAnchorStore, estimateMessageTokens,
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
@@ -360,6 +362,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   })();
   else if (version !== 1) throw Error('preview_schema_unknown');
   const files = createDeliverableStore({ db: main.rawDb });
+  const codeExecutor = createBunnyCodeExecutor();
+  const codeSource = source => source?.kind === 'task' && typeof source.sessionId === 'string' && source.sessionId
+    ? 'task:' + source.sessionId
+    : (source?.kind === 'main' && typeof source.sessionId === 'string' && source.sessionId ? 'main:' + source.sessionId : 'code');
+  const codeRunner = {
+    run: (params, options) => executeBunnyCodeTool({
+      executor: codeExecutor, store: files, params,
+      signal: options?.signal, source: codeSource(options?.source),
+      kind: options?.kind, callTool: options?.callTool,
+    }),
+  };
   const attachments = createAttachmentStore({ db: main.rawDb });
   const localProvider = createBindingLocalFileProvider(nativeFiles);
   const permissions = createPermissionStore({ db: main.rawDb, now });
@@ -463,6 +476,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
           createTask: createTaskForRun,
+          code: codeRunner,
           onPermissionOutcome(requestId, outcome, result) {
             if (typeof requestId !== 'string' || !requestId) return;
             if (!permissions.finish(requestId, outcome, result, now())) throw Error('permission_outcome_not_recorded');
@@ -608,6 +622,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           if (typeof requestId !== 'string' || !requestId) return;
           if (!permissions.finish(requestId, outcome, outcomeResult, now())) throw Error('permission_outcome_not_recorded');
         },
+        code: codeRunner,
         onToolCall: event => taskRecorder.toolCall(ctx.sessionId, round.runId, event),
         onThinking: event => taskRecorder.thinkingSummary(ctx.sessionId, {
           roundId: round.runId, index: event.index, text: event.text, truncated: event.truncated,
@@ -918,6 +933,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     transport.close();
     await tasks.close();
     await taskExecutor.close();
+    await codeExecutor.close();
     await taskDispatcher.close();
     await executor.close();
     taskRecorder.close();

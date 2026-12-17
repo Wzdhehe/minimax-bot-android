@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'bunny_files.dart';
 import 'bunny_markdown.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
@@ -88,6 +89,16 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+  }
+
+  Future<void> _openArtifact(BunnyTaskArtifact artifact) async {
+    final id = artifact.artifactId.trim();
+    if (id.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BunnyFileViewerPage(call: widget.call, fileId: id),
+      ),
+    );
   }
 
   Future<void> _stopTask() async {
@@ -554,9 +565,14 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         truncated: item.tool!.truncated,
         zh: zh,
         showTime: _showFullTime,
+        onOpenArtifact: (artifact) => unawaited(_openArtifact(artifact)),
       ),
       BunnyTaskItemKind.request => _requestCard(item.request!),
-      BunnyTaskItemKind.artifact => _ArtifactRow(artifact: item.artifact!, zh: zh),
+      BunnyTaskItemKind.artifact => _ArtifactRow(
+        artifact: item.artifact!,
+        zh: zh,
+        onOpen: () => unawaited(_openArtifact(item.artifact!)),
+      ),
       BunnyTaskItemKind.stage => _StageRow(stage: item.stage!, zh: zh),
       BunnyTaskItemKind.terminal => _TerminalCard(terminal: item.terminal!, seq: item.seq, zh: zh),
     };
@@ -777,11 +793,19 @@ class _MessageBubble extends StatelessWidget {
 }
 
 class _ToolCard extends StatefulWidget {
-  const _ToolCard({super.key, required this.tool, required this.truncated, required this.zh, required this.showTime});
+  const _ToolCard({
+    super.key,
+    required this.tool,
+    required this.truncated,
+    required this.zh,
+    required this.showTime,
+    required this.onOpenArtifact,
+  });
   final BunnyTaskToolCall tool;
   final bool truncated;
   final bool zh;
   final ValueChanged<int> showTime;
+  final ValueChanged<BunnyTaskArtifact> onOpenArtifact;
 
   @override
   State<_ToolCard> createState() => _ToolCardState();
@@ -939,7 +963,12 @@ class _ToolCardState extends State<_ToolCard> {
                       for (final artifact in tool.artifacts)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 5),
-                          child: _ArtifactLine(artifact: artifact, zh: zh),
+                          child: _ArtifactLine(
+                            key: Key('bunny.task.toolArtifact.${tool.toolCallId}.${artifact.artifactId}'),
+                            artifact: artifact,
+                            zh: zh,
+                            onTap: () => widget.onOpenArtifact(artifact),
+                          ),
                         ),
                       const SizedBox(height: 5),
                     ],
@@ -973,9 +1002,10 @@ class _ToolCardState extends State<_ToolCard> {
 }
 
 class _ArtifactLine extends StatelessWidget {
-  const _ArtifactLine({required this.artifact, required this.zh});
+  const _ArtifactLine({super.key, required this.artifact, required this.zh, this.onTap});
   final BunnyTaskArtifact artifact;
   final bool zh;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -986,7 +1016,7 @@ class _ArtifactLine extends StatelessWidget {
       if (artifact.size != null) bunnyTaskSizeLabel(artifact.size!),
       if (artifact.created) zh ? '新文件' : 'New file',
     ];
-    return Row(
+    final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -1004,15 +1034,30 @@ class _ArtifactLine extends StatelessWidget {
             ],
           ),
         ),
+        if (onTap != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, top: 1),
+            child: Icon(Icons.chevron_right_rounded, size: 16, color: colors.onSurfaceVariant),
+          ),
       ],
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: content,
+      ),
     );
   }
 }
 
 class _ArtifactRow extends StatelessWidget {
-  const _ArtifactRow({required this.artifact, required this.zh});
+  const _ArtifactRow({required this.artifact, required this.zh, required this.onOpen});
   final BunnyTaskArtifact artifact;
   final bool zh;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -1022,18 +1067,25 @@ class _ArtifactRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Container(
         key: Key('bunny.task.artifact.${artifact.artifactId}'),
-        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: colors.primaryContainer.withValues(alpha: .35),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: colors.outlineVariant),
         ),
-        child: Row(
-          children: [
-            Icon(Icons.upload_file_rounded, size: 18, color: colors.primary),
-            const SizedBox(width: 8),
-            Expanded(child: _ArtifactLine(artifact: artifact, zh: zh)),
-          ],
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Icon(Icons.upload_file_rounded, size: 18, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(child: _ArtifactLine(artifact: artifact, zh: zh)),
+                Icon(Icons.chevron_right_rounded, size: 18, color: colors.onSurfaceVariant),
+              ],
+            ),
+          ),
         ),
       ),
     );

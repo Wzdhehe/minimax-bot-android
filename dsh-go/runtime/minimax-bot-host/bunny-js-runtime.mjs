@@ -27,6 +27,8 @@ export const JS_RUNTIME_LIMITS = Object.freeze({
 
 const BLOCKED_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
 const OPTIONAL = Symbol('optional-chain');
+const TOOL_PARAM_MAX_BYTES = 65536;
+const TOOL_PARAM_MAX_NODES = 8192;
 
 class LimitError extends Error {
   constructor(code, message) {
@@ -152,11 +154,12 @@ function propertyKey(value, runtime, loc) {
 }
 
 class Runtime {
-  constructor({ inputs, limits, signal, clock, schedule }) {
+  constructor({ inputs, limits, signal, clock, schedule, callTool }) {
     this.limits = { ...JS_RUNTIME_LIMITS, ...(limits || {}) };
     this.signal = signal || null;
     this.clock = clock || (() => Date.now());
     this.schedule = schedule || defaultSchedule;
+    this.callTool = typeof callTool === 'function' ? callTool : null;
     this.steps = 0;
     this.memoryBytes = 0;
     this.logs = [];
@@ -466,6 +469,49 @@ class Runtime {
       return undefined;
     }));
 
+    if (this.callTool) {
+      define('callTool', native('callTool', async (args, loc) => {
+        const name = args[0];
+        if (typeof name !== 'string' || !name || name.length > 64) {
+          this.fail('TypeError', 'Tool name must be a non-empty string', loc);
+        }
+        let rawParams = args[1];
+        if (rawParams === undefined || rawParams === null) rawParams = Object.create(null);
+        if (rawParams === OPTIONAL || typeof rawParams !== 'object' || Array.isArray(rawParams) || rawParams instanceof JsFunction) {
+          this.fail('TypeError', 'Tool parameters must be an object', loc);
+        }
+        let params;
+        try {
+          const normalized = this.runtimeToToolValue(rawParams, new Set(), loc, 0, { bytes: 0, nodes: 0 });
+          if (normalized === null || typeof normalized !== 'object' || Array.isArray(normalized)) {
+            this.fail('TypeError', 'Tool parameters must be an object', loc);
+          }
+          const encoded = JSON.stringify(normalized);
+          if (typeof encoded !== 'string') this.fail('TypeError', 'Tool parameters must be JSON values', loc);
+          if (codeByteLength(encoded) > TOOL_PARAM_MAX_BYTES) this.fail('RangeError', 'Tool parameters are too large', loc);
+          this.charge(encoded.length * 2);
+          params = JSON.parse(encoded);
+        } catch (error) {
+          if (error instanceof LimitError || error instanceof ScriptRuntimeError) throw error;
+          throw new ScriptRuntimeError('TypeError', 'Tool parameters must be JSON values', loc);
+        }
+        const wait = this.tick();
+        if (wait) await wait;
+        if (this.signal && this.signal.aborted) throw new LimitError('aborted');
+        let resultText;
+        try {
+          resultText = await this.callTool(name, params);
+        } catch (error) {
+          if (error instanceof LimitError) throw error;
+          resultText = JSON.stringify({ ok: false, error: 'tool_failed' });
+        }
+        if (this.signal && this.signal.aborted) throw new LimitError('aborted');
+        if (typeof resultText !== 'string') this.fail('TypeError', 'Tool returned an invalid result', loc);
+        if (codeByteLength(resultText) > 262144) this.fail('RangeError', 'Tool result is too large', loc);
+        return this.chargeString(resultText);
+      }));
+    }
+
     const parseIntFn = native('parseInt', async (args, loc) => {
       const text = args[0] === undefined ? 'undefined' : this.toStringValue(args[0], loc);
       if (args[1] === undefined || args[1] === null) return Number.parseInt(text, 10);
@@ -772,6 +818,54 @@ class Runtime {
       return result;
     }
     return null;
+  }
+
+  spendToolParam(budget, bytes, loc) {
+    budget.bytes += bytes;
+    if (budget.bytes > TOOL_PARAM_MAX_BYTES) {
+      this.fail('RangeError', 'Tool parameters are too large', loc);
+    }
+  }
+
+  // Normalizes runtime values into JSON-safe host values while enforcing the
+  // same 64 KiB cap during traversal, before JSON.stringify can allocate a huge
+  // host string from repeated references or many array elements.
+  runtimeToToolValue(value, seen, loc, depth = 0, budget = { bytes: 0, nodes: 0 }) {
+    budget.nodes += 1;
+    if (budget.nodes > TOOL_PARAM_MAX_NODES) {
+      this.fail('RangeError', 'Tool parameters are too large', loc);
+    }
+    if (value === undefined || value === OPTIONAL) return undefined;
+    if (value === null) { this.spendToolParam(budget, 4, loc); return null; }
+    if (typeof value === 'string') { this.spendToolParam(budget, codeByteLength(value) + 2, loc); return value; }
+    if (typeof value === 'boolean') { this.spendToolParam(budget, 5, loc); return value; }
+    if (typeof value === 'number') { this.spendToolParam(budget, 8, loc); return Number.isFinite(value) ? value : null; }
+    if (value instanceof JsFunction) return undefined;
+    if (depth > 32) this.fail('RangeError', 'Tool parameters are nested too deeply', loc);
+    if (typeof value === 'object') {
+      this.spendToolParam(budget, 2, loc);
+      if (seen.has(value)) this.fail('TypeError', 'Tool parameters must not contain cycles', loc);
+      seen.add(value);
+      let out;
+      if (Array.isArray(value)) {
+        out = [];
+        for (let i = 0; i < value.length; i++) {
+          const item = this.runtimeToToolValue(value[i], seen, loc, depth + 1, budget);
+          out.push(item === undefined ? null : item);
+        }
+      } else {
+        out = Object.create(null);
+        for (const key of Object.keys(value)) {
+          if (BLOCKED_NAMES.has(key)) continue;
+          this.spendToolParam(budget, codeByteLength(key) + 4, loc);
+          const item = this.runtimeToToolValue(value[key], seen, loc, depth + 1, budget);
+          if (item !== undefined) out[key] = item;
+        }
+      }
+      seen.delete(value);
+      return out;
+    }
+    return undefined;
   }
 
   sanitizeResult(value) {
@@ -2189,6 +2283,7 @@ export async function executeJavaScript(context) {
   const runtime = new Runtime({
     inputs: context.inputs || {}, limits: context.limits || {},
     signal: context.signal || null, clock: context.clock, schedule: context.schedule,
+    callTool: context.callTool,
   });
   return await runtime.run(parsed);
 }
@@ -2206,6 +2301,7 @@ export function createJavaScriptRuntime(options = {}) {
       maxScriptBytes: context.maxScriptBytes,
       clock,
       schedule,
+      callTool: typeof context.callTool === 'function' ? context.callTool : options.callTool,
     }),
   });
 }

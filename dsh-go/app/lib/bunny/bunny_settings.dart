@@ -263,6 +263,7 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
   String _toolTitle(String name) => switch (name) {
     'ask_user' => _label('向用户提问', 'Ask user'),
     'background_task' => _label('派给工作模型', 'Delegate task'),
+    'run_code' => _label('运行代码', 'Run code'),
     'deliver_file' => _label('保存交付文件', 'Save deliverable'),
     'list_deliverables' => _label('查看交付文件', 'List deliverables'),
     'search_files' => _label('搜索附件与交付文件', 'Search files'),

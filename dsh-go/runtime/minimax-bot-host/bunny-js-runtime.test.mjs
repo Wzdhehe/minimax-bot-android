@@ -497,3 +497,73 @@ test('result byte budget counts UTF-8 bytes for multibyte text', async () => {
   assert.equal(lines.ok, false);
   assert.equal(lines.error.code, 'output_limit');
 });
+
+
+test('optional host callTool bridge is opt-in, validated and bounded', async () => {
+  const isolated = await run("return callTool('list_deliverables', {});");
+  assert.equal(isolated.ok, false);
+  assert.equal(isolated.error.code, 'runtime_error');
+  assert.equal(isolated.error.name, 'ReferenceError');
+  assert.match(isolated.error.message, /callTool is not defined/);
+
+  const calls = [];
+  const callTool = async (name, params) => {
+    calls.push({ name, params });
+    if (name === 'echo') return JSON.stringify({ ok: true, params });
+    if (name === 'throw') throw new Error('boom');
+    if (name === 'number') return 42;
+    if (name === 'huge') return 'x'.repeat(300000);
+    if (name === 'fail') return JSON.stringify({ ok: false, error: 'approval_required' });
+    return JSON.stringify({ ok: false, error: 'unknown' });
+  };
+  const exec = (code, extraOptions = {}) => executeJavaScript({ code, inputs: {}, limits: {}, callTool, ...extraOptions });
+  const echo = await exec("const r = JSON.parse(callTool('echo', { a: 1, nested: [true, 'x'], skip: undefined })); return r.params;");
+  assert.equal(echo.ok, true, JSON.stringify(echo.error));
+  assert.deepEqual(plain(echo.result), { a: 1, nested: [true, 'x'] });
+  assert.deepEqual(calls[0], { name: 'echo', params: { a: 1, nested: [true, 'x'] } });
+
+  const failedJson = await exec("return JSON.parse(callTool('fail', { id: 'f1' })).error;");
+  assert.equal(failedJson.ok, true, JSON.stringify(failedJson.error));
+  assert.equal(failedJson.result, 'approval_required');
+  assert.deepEqual(calls[1], { name: 'fail', params: { id: 'f1' } });
+
+  const thrown = await exec("return JSON.parse(callTool('throw', {})).error;");
+  assert.equal(thrown.ok, true, JSON.stringify(thrown.error));
+  assert.equal(thrown.result, 'tool_failed');
+
+  for (const [code, pattern] of [
+    ["return callTool('echo', 5);", /parameters must be an object/],
+    ["return callTool('echo', { x: 'a'.repeat(70000) });", /too large/],
+    ["return callTool('number', {});", /invalid result/],
+    ["return callTool('huge', {});", /result is too large/],
+    ["return callTool('', {});", /name must be a non-empty string/],
+  ]) {
+    const rejected = await exec(code);
+    assert.equal(rejected.ok, false, code);
+    assert.equal(rejected.error.code, 'runtime_error', code);
+    assert.match(rejected.error.message, pattern, code);
+  }
+
+  // Shared large strings and oversized arrays are rejected during traversal,
+  // before JSON.stringify can allocate a huge host string or reach the host.
+  const callsBeforeBudget = calls.length;
+  const sharedLarge = await exec("const s = 'x'.repeat(60000); const a = []; for (let i = 0; i < 4000; i++) a.push(s); return callTool('echo', { a });");
+  assert.equal(sharedLarge.ok, false);
+  assert.equal(sharedLarge.error.code, 'runtime_error');
+  assert.equal(sharedLarge.error.name, 'RangeError');
+  assert.match(sharedLarge.error.message, /too large/);
+  assert.equal(calls.length, callsBeforeBudget, 'oversized shared strings never reach the host');
+  const tooManyNodes = await exec("const a = []; for (let i = 0; i < 9000; i++) a.push(null); return callTool('echo', { a });");
+  assert.equal(tooManyNodes.ok, false);
+  assert.equal(tooManyNodes.error.name, 'RangeError');
+  assert.match(tooManyNodes.error.message, /too large/);
+  assert.equal(calls.length, callsBeforeBudget, 'oversized node lists never reach the host');
+
+  const controller = new AbortController();
+  const aborted = await executeJavaScript({
+    code: "return callTool('echo', {});", inputs: {}, limits: {}, signal: controller.signal,
+    callTool: async () => { controller.abort(); return JSON.stringify({ ok: true }); },
+  });
+  assert.equal(aborted.ok, false);
+  assert.equal(aborted.error.code, 'aborted');
+});

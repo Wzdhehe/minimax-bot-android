@@ -1469,7 +1469,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<void> _openLibrary() async {
     await Navigator.of(context).push(
-      BunnySlideRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall, mirror: mirror)),
+      BunnySlideRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall, mirror: mirror, onOpenTask: (taskId) => _openTaskFromLink(taskId))),
     );
     if (mounted) await _reloadMessages();
   }
@@ -1482,7 +1482,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _openCardFile(BunnyFileEntry file) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BunnyFileViewerPage(call: _filesCall, fileId: file.id, mirror: mirror, onChanged: _reloadMessages),
+        builder: (_) => BunnyFileViewerPage(call: _filesCall, fileId: file.id, mirror: mirror, onChanged: _reloadMessages, onOpenTask: (taskId) => _openTaskFromLink(taskId)),
       ),
     );
     if (mounted) await _reloadMessages();

@@ -543,6 +543,53 @@ test('event recorder turns task messages, same-name tool calls and deliverables 
   recorder.close();
 });
 
+
+test('run_code failures stay artifact-free and successful outputs emit per-file artifacts', () => {
+  const db = new DatabaseSync(':memory:');
+  let clock = 5000;
+  const events = createBunnyTaskEventStore({ rawDb: db, now: () => clock });
+  const recorder = createBunnyTaskEventRecorder({ events, now: () => clock });
+  recorder.toolCall('task-code', 'round-code', {
+    phase: 'started', sequence: 1, name: 'run_code', args: { script: 'let x = ;' },
+  });
+  clock = 5010;
+  recorder.toolCall('task-code', 'round-code', {
+    phase: 'finished', sequence: 1, name: 'run_code', status: 'failed', error: 'syntax_error',
+    result: JSON.stringify({ ok: false, kind: 'script_execution', runId: 'run_bad', error: { code: 'syntax_error', name: 'SyntaxError', message: 'Unexpected token', line: 1, column: 8 }, published: [] }),
+  });
+  recorder.toolCall('task-code', 'round-code', {
+    phase: 'started', sequence: 2, name: 'run_code', args: { script: 'writeOutput("report/monthly.csv", "a\\n1"); return 1;' },
+  });
+  clock = 5035;
+  recorder.toolCall('task-code', 'round-code', {
+    phase: 'finished', sequence: 2, name: 'run_code', status: 'completed',
+    result: JSON.stringify({
+      ok: true, kind: 'script_execution', runId: 'run_good',
+      published: [
+        { id: 'file-a', name: 'monthly.csv', folder: 'reports', size: 3, created: true },
+        { id: 'file-b', name: 'summary.json', folder: 'reports', size: 12, created: true },
+      ],
+    }),
+  });
+  const all = events.list('task-code', { limit: 20 });
+  assert.deepEqual(all.events.map(event => event.type), [
+    'tool.started', 'tool.finished', 'tool.started', 'tool.finished', 'artifact.delivered', 'artifact.delivered',
+  ]);
+  const failed = all.events[1];
+  assert.equal(failed.payload.status, 'failed');
+  assert.equal(failed.payload.error, 'syntax_error');
+  assert.equal(JSON.parse(failed.payload.result).published.length, 0);
+  const finished = all.events[3];
+  assert.equal(finished.payload.status, 'completed');
+  assert.equal(finished.payload.durationMs, 25);
+  assert.deepEqual(all.events[4].payload, {
+    toolCallId: 'round-code:2', artifactId: 'file-a', name: 'monthly.csv', folder: 'reports', size: 3, created: true,
+  });
+  assert.deepEqual(all.events[5].payload, {
+    toolCallId: 'round-code:2', artifactId: 'file-b', name: 'summary.json', folder: 'reports', size: 12, created: true,
+  });
+  recorder.close();
+});
 test('pending request inbox lists only waiting tasks with projected ask and permission cards', async () => {
   const db = new DatabaseSync(':memory:');
   const events = createBunnyTaskEventStore({ rawDb: db, now: () => 1000 });

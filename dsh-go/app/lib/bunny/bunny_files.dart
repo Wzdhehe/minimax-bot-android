@@ -53,6 +53,14 @@ class BunnyFileEntry {
   String get path => folder.isEmpty ? name : '$folder/$name';
 }
 
+String? bunnyFileSourceTaskId(String source) {
+  if (!source.startsWith('task:')) return null;
+  final id = source.substring(5).trim();
+  if (id.isEmpty || id.length > 160) return null;
+  if (RegExp(r'[\s/\\]').hasMatch(id)) return null;
+  return id;
+}
+
 class BunnyFolderEntry {
   BunnyFolderEntry({
     required this.path,
@@ -728,11 +736,12 @@ class _BunnyPromptDialogState extends State<_BunnyPromptDialog> {
 }
 
 class BunnyFileViewerPage extends StatefulWidget {
-  const BunnyFileViewerPage({super.key, required this.call, required this.fileId, this.mirror, this.onChanged});
+  const BunnyFileViewerPage({super.key, required this.call, required this.fileId, this.mirror, this.onChanged, this.onOpenTask});
   final BunnyFilesCall call;
   final String fileId;
   final BunnyDeliverablesMirror? mirror;
   final Future<void> Function()? onChanged;
+  final Future<void> Function(String taskId)? onOpenTask;
 
   @override
   State<BunnyFileViewerPage> createState() => _BunnyFileViewerPageState();
@@ -880,6 +889,7 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
     final zh = _zh(context);
     final colors = Theme.of(context).colorScheme;
     final file = _file;
+    final taskSourceId = file == null ? null : bunnyFileSourceTaskId(file.source);
     return ScrollConfiguration(
       behavior: bunnyNoStretchScrollBehavior,
       child: Scaffold(
@@ -946,6 +956,19 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                             Chip(label: Text(bunnyFileSize(file.size))),
                             if (file.folder.isNotEmpty) Chip(label: Text(file.folder)),
                             Chip(label: Text(bunnyFileDate(file.updatedAt))),
+                            if (taskSourceId != null && widget.onOpenTask != null)
+                              ActionChip(
+                                key: const Key('bunny.viewer.openTask'),
+                                avatar: const Icon(Icons.task_alt_rounded, size: 16),
+                                label: Text(zh ? '来自任务 · 查看任务' : 'From task · View task'),
+                                onPressed: () => unawaited(widget.onOpenTask!(taskSourceId)),
+                              )
+                            else if (taskSourceId != null)
+                              Chip(
+                                key: const Key('bunny.viewer.taskSource'),
+                                avatar: const Icon(Icons.task_alt_rounded, size: 16),
+                                label: Text(zh ? '来自任务' : 'From task'),
+                              ),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -1124,9 +1147,10 @@ class _BunnyTableView extends StatelessWidget {
 }
 
 class BunnyDeliverablesPage extends StatefulWidget {
-  const BunnyDeliverablesPage({super.key, required this.call, this.mirror});
+  const BunnyDeliverablesPage({super.key, required this.call, this.mirror, this.onOpenTask});
   final BunnyFilesCall call;
   final BunnyDeliverablesMirror? mirror;
+  final Future<void> Function(String taskId)? onOpenTask;
 
   @override
   State<BunnyDeliverablesPage> createState() => _BunnyDeliverablesPageState();
@@ -1358,6 +1382,7 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
           fileId: file.id,
           mirror: widget.mirror,
           onChanged: _load,
+          onOpenTask: widget.onOpenTask,
         ),
       ),
     );

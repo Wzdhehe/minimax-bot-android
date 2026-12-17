@@ -46,7 +46,7 @@ const REQUEST_LIMIT_KEYS = Object.freeze([
   'maxStringLength', 'maxResultBytes', 'sliceMs',
 ]);
 const REQUEST_LIMIT_SET = new Set(REQUEST_LIMIT_KEYS);
-const REQUEST_KEYS = new Set(['runtime', 'script', 'inputs', 'limits', 'timeoutMs', 'signal', 'runId']);
+const REQUEST_KEYS = new Set(['runtime', 'script', 'inputs', 'limits', 'timeoutMs', 'signal', 'runId', 'callTool']);
 const RUNTIME_ID = /^[a-z][a-z0-9-]{0,31}$/;
 const RUN_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -236,7 +236,8 @@ function validateRequest(request, caps, runs) {
   if (runId === undefined) runId = 'run_' + randomBytes(12).toString('hex');
   else if (typeof runId !== 'string' || !RUN_ID.test(runId)) throw failure('bunny_code_invalid');
   if (runs.has(runId)) throw failure('bunny_code_invalid');
-  return { runtime, script: request.script, scriptBytes, inputs, inputMeta: meta, limits, signal, runId };
+  if (request.callTool !== undefined && typeof request.callTool !== 'function') throw failure('bunny_code_invalid');
+  return { runtime, script: request.script, scriptBytes, inputs, inputMeta: meta, limits, signal, runId, callTool: request.callTool };
 }
 
 function stdoutLineCount(value) {
@@ -469,6 +470,7 @@ export function createBunnyCodeExecutor(options = {}) {
           signal: controller.signal,
           maxScriptBytes: caps.maxScriptBytes,
           runtime: validated.runtime,
+          ...(typeof validated.callTool === 'function' ? { callTool: validated.callTool } : {}),
         };
         const runtimePromise = Promise.resolve().then(() => runtime.execute(context));
         const settled = runtimePromise.then(

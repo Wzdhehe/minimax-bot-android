@@ -531,25 +531,33 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
         dedupeKey: 'tool:' + toolCallId + ':finished',
         maxString: TASK_EVENT_LIMITS.maxMessageString,
       });
-      if (name === 'deliver_file' && status === 'completed') {
+      if (status === 'completed') {
         let delivered;
         try { delivered = typeof event.result === 'string' ? JSON.parse(event.result) : event.result; } catch {}
-        if (delivered && typeof delivered === 'object' && delivered.ok === true &&
+        let artifacts = [];
+        if (name === 'deliver_file' && delivered && typeof delivered === 'object' && delivered.ok === true &&
             typeof delivered.id === 'string' && delivered.id) {
+          artifacts = [delivered];
+        } else if (name === 'run_code' && delivered && typeof delivered === 'object' && delivered.ok === true &&
+            Array.isArray(delivered.published)) {
+          artifacts = delivered.published.slice(0, 16);
+        }
+        artifacts.forEach((artifact, index) => {
+          if (!artifact || typeof artifact !== 'object' || typeof artifact.id !== 'string' || !artifact.id) return;
           append(sessionId, {
             type: TASK_EVENT_TYPES.artifactDelivered,
             payload: {
               toolCallId,
-              artifactId: delivered.id,
-              name: typeof delivered.name === 'string' ? delivered.name : '',
-              folder: typeof delivered.folder === 'string' ? delivered.folder : '',
-              ...(Number.isFinite(delivered.size) && delivered.size >= 0 ? { size: delivered.size } : {}),
-              created: delivered.created === true,
+              artifactId: artifact.id,
+              name: typeof artifact.name === 'string' ? artifact.name : '',
+              folder: typeof artifact.folder === 'string' ? artifact.folder : '',
+              ...(Number.isFinite(artifact.size) && artifact.size >= 0 ? { size: artifact.size } : {}),
+              created: artifact.created === true,
             },
             roundId,
-            dedupeKey: 'artifact:' + toolCallId,
+            dedupeKey: 'artifact:' + toolCallId + (name === 'run_code' ? ':' + index : ''),
           });
-        }
+        });
       }
       return toolCallId;
     },
