@@ -111,6 +111,15 @@ class BunnyLocalFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.Method
         when (call.method) {
             "pick" -> pick(call, result)
             "registerMedia" -> registerMedia(call, result)
+            "reserveTask" -> {
+                try {
+                    BunnyLocalFileRegistry.reserveTask(call.argument<String>("fileId") ?: "",
+                        call.argument<String>("scope") ?: "")
+                    result.success(null)
+                } catch (error: BunnyLocalFileException) {
+                    result.error(error.code, "Local file is unavailable", null)
+                }
+            }
             "authorize" -> {
                 val raw = call.argument<List<*>>("fileIds")
                 if (raw == null || raw.any { it !is String }) {

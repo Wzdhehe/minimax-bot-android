@@ -1,5 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
+## 排队任务文件授权基础（9186d4b 之后）
+
+主进程按任务和输入标识预留只读文件，Binder 复核运行代次和授权范围。排队期间不可读，主聊结束不影响任务。修正 BunnyModelMedia 现有表达式函数内的非法 return。云端 Kotlin 定向编译使用 Android 与 Flutter 类库和 MainActivity 前台标记替身，JVM 2 项通过。C++ 使用 Android JNI 与 Node 24.22.2 头做宿主语法检查。尚未在设备执行，需重编产品 JNI。
+
 ## Bunny 跨会话验收（580d7dd 之后）
 
 Linux Node 24.22.3 重新按测试脚本校验官方 787f87af 输入并生成 preview 和 chat 两个包。test-bunny-assignment.mjs、test-bunny-chat.mjs、test-bunny-preview.py 均通过。旧 chat.cjs 不适用，必须用 test-bunny-store.mjs --bundle-chat 重建。Preview 夹具使用独立控制连接，每次请求只授权一个入口 FD，保持 64 上限，重启后连续请求 65 次。单独一轮派发任务，校验主聊收到助手汇报，原任务收到引用和文件内容，重复请求只执行一次。模型用脚本 SSE，未运行 Android，未使用用户 Key。

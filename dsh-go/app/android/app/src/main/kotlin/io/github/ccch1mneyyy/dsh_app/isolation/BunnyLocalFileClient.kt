@@ -8,6 +8,8 @@ internal object BunnyLocalFileWire {
     const val DESCRIPTOR = "io.github.ccch1mneyyy.dsh_app.BunnyLocalFile.v1"
     const val INFO = IBinder.FIRST_CALL_TRANSACTION
     const val READ = IBinder.FIRST_CALL_TRANSACTION + 1
+    const val TASK = IBinder.FIRST_CALL_TRANSACTION + 2
+    fun validScope(value: String): Boolean = value.matches(Regex("[A-Za-z0-9_-]{1,128}:[A-Za-z0-9_-]{1,64}"))
     const val MAX_RANGE = 64 * 1024
     const val MAX_REQUEST = 8 * 1024
     const val MAX_REPLY = 140 * 1024
@@ -46,6 +48,17 @@ internal class BunnyLocalFileClient(private val host: IBinder, private val sessi
         } finally {
             data.recycle()
         }
+    }
+
+    fun taskGrant(fileId: String, scope: String, finish: Boolean) {
+        if (!BunnyLocalFileWire.validScope(scope)) throw BunnyLocalFileException("invalid_request")
+        val reply = transact(BunnyLocalFileWire.TASK, fileId) {
+            writeString(scope)
+            writeInt(if (finish) 1 else 0)
+        }
+        try {
+            if (reply.dataAvail() != 0) throw BunnyLocalFileException("invalid_request")
+        } finally { reply.recycle() }
     }
 
     fun info(fileId: String): String {

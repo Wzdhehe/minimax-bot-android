@@ -135,6 +135,9 @@ internal object BunnyLocalFileRegistry {
     private val lock = Any()
     private val entries = LinkedHashMap<String, Entry>()
     private val activeTurn = LinkedHashSet<String>()
+    // A queued file is reserved but unreadable until its exact input starts.
+    private data class Reservation(val scope: String, var active: Boolean = false)
+    private val tasks = mutableMapOf<String, Reservation>()
     private val random = SecureRandom()
     private var epoch = 0L
 
@@ -153,6 +156,7 @@ internal object BunnyLocalFileRegistry {
         synchronized(lock) {
             retired = entries.values.toList()
             entries.clear()
+            tasks.clear()
             activeTurn.clear()
             epoch += 1
             next = epoch
@@ -168,6 +172,7 @@ internal object BunnyLocalFileRegistry {
             if (this.epoch != epoch) return
             retired = entries.values.toList()
             entries.clear()
+            tasks.clear()
             activeTurn.clear()
             this.epoch += 1
         }
@@ -182,7 +187,8 @@ internal object BunnyLocalFileRegistry {
         synchronized(lock) {
             if (epoch == 0L) throw BunnyLocalFileException("local_file_unavailable")
             while (entries.size >= MAX_ENTRIES) {
-                val oldest = entries.keys.firstOrNull() ?: break
+                val oldest = entries.keys.firstOrNull { it !in activeTurn && it !in tasks }
+                    ?: throw BunnyLocalFileException("local_budget_exceeded")
                 activeTurn.remove(oldest)
                 entries.remove(oldest)?.let { retired.add(it) }
             }
@@ -202,11 +208,38 @@ internal object BunnyLocalFileRegistry {
             if (epoch == 0L) throw BunnyLocalFileException("local_file_unavailable")
             for (id in unique) {
                 val entry = entries[id] ?: throw BunnyLocalFileException("local_file_unavailable")
-                if (entry.epoch != epoch) throw BunnyLocalFileException("local_file_unavailable")
+                if (entry.epoch != epoch || id in tasks) throw BunnyLocalFileException("local_file_unavailable")
             }
             activeTurn.clear()
             activeTurn.addAll(unique)
         }
+    }
+
+    fun reserveTask(id: String, scope: String) = synchronized(lock) {
+        val entry = entries[id]
+        if (entry == null || entry.epoch != epoch || id in activeTurn ||
+            !BunnyLocalFileWire.validScope(scope) || entry.mediaKind != "file") {
+            throw BunnyLocalFileException("local_file_unavailable")
+        }
+        val existing = tasks[id]
+        if (existing != null && existing.scope != scope) throw BunnyLocalFileException("local_file_revoked")
+        if (existing == null) tasks[id] = Reservation(scope)
+    }
+
+    fun taskGrant(id: String, scope: String, hostEpoch: Long, finish: Boolean) {
+        val retired = synchronized(lock) {
+            val reservation = tasks[id]
+            if (epoch != hostEpoch || reservation == null || reservation.scope != scope)
+                throw BunnyLocalFileException("local_file_revoked")
+            if (finish) {
+                tasks.remove(id)
+                entries.remove(id)
+            } else {
+                reservation.active = true
+                null
+            }
+        }
+        retired?.close()
     }
 
     fun revokeTurn() {
@@ -227,6 +260,7 @@ internal object BunnyLocalFileRegistry {
         if (id == null) return
         val retired: Entry?
         synchronized(lock) {
+            tasks.remove(id)
             activeTurn.remove(id)
             retired = entries.remove(id)
         }
@@ -239,6 +273,7 @@ internal object BunnyLocalFileRegistry {
             activeTurn.clear()
             retired = entries.values.toList()
             entries.clear()
+            tasks.clear()
         }
         retired.forEach { it.close() }
     }
@@ -249,7 +284,7 @@ internal object BunnyLocalFileRegistry {
             if (hostEpoch != epoch) return "local_file_unavailable" to null
             val entry = entries[id] ?: return "local_file_unavailable" to null
             if (entry.epoch != epoch) return "local_file_unavailable" to null
-            if (!activeTurn.contains(id)) return "local_file_revoked" to entry
+            if (!activeTurn.contains(id) && tasks[id]?.active != true) return "local_file_revoked" to entry
             return "ok" to entry
         }
     }

@@ -33,7 +33,7 @@ internal class BunnyLocalFileHost(
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-        if (code != BunnyLocalFileWire.INFO && code != BunnyLocalFileWire.READ) return super.onTransact(code, data, reply, flags)
+        if (code != BunnyLocalFileWire.INFO && code != BunnyLocalFileWire.READ && code != BunnyLocalFileWire.TASK) return super.onTransact(code, data, reply, flags)
         val uid = getCallingUid()
         if (reply == null) return true
         var acquired = false
@@ -53,13 +53,17 @@ internal class BunnyLocalFileHost(
                 return true
             }
             val fileId = data.readString()
+            val task = code == BunnyLocalFileWire.TASK
+            val scope = if (task) data.readString().orEmpty() else ""
+            val finish = if (task) data.readInt() else 0
             var offset = 0L
             var length = 0
             if (code == BunnyLocalFileWire.READ) {
                 offset = data.readLong()
                 length = data.readInt()
             }
-            if (!BunnyLocalFileWire.validId(fileId) || data.dataAvail() != 0 ||
+            if ((task && (!BunnyLocalFileWire.validScope(scope) || finish !in 0..1)) ||
+                !BunnyLocalFileWire.validId(fileId) || data.dataAvail() != 0 ||
                 (code == BunnyLocalFileWire.READ && (offset < 0 || length !in 1..BunnyLocalFileWire.MAX_RANGE))) {
                 respondError(reply, "invalid_request")
                 return true
@@ -70,7 +74,10 @@ internal class BunnyLocalFileHost(
             }
             acquired = true
             callingIdentity = clearCallingIdentity()
-            if (code == BunnyLocalFileWire.INFO) {
+            if (task) {
+                BunnyLocalFileRegistry.taskGrant(fileId!!, scope, epoch, finish == 1)
+                reply.writeString("ok")
+            } else if (code == BunnyLocalFileWire.INFO) {
                 val info = BunnyLocalFileRegistry.info(fileId!!, epoch)
                 if (closed.get()) respondError(reply, "local_file_unavailable")
                 else respondInfo(reply, info.first, info.second)

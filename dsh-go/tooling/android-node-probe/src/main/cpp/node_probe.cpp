@@ -24,6 +24,7 @@ jmethodID file_remove_method = nullptr;
 jmethodID file_append_method = nullptr;
 #ifdef MBOT_PRODUCT_NODE
 jmethodID bunny_info_method = nullptr;
+jmethodID bunny_task_method = nullptr;
 jmethodID bunny_read_method = nullptr;
 #endif
 std::atomic<int> opens{0};
@@ -383,8 +384,9 @@ void RunBunny(uv_work_t* request) {
     if (!id || env->ExceptionCheck()) {
       if (env->ExceptionCheck()) env->ExceptionClear();
       task->error = "local_file_unavailable";
-    } else if (task->operation == 0) {
-      auto response = static_cast<jstring>(env->CallObjectMethod(dispatcher, bunny_info_method, id));
+    } else if (task->operation == 0 || task->operation == 2) {
+      auto method = task->operation == 2 ? bunny_task_method : bunny_info_method;
+      auto response = static_cast<jstring>(env->CallObjectMethod(dispatcher, method, id));
       if (env->ExceptionCheck() || !response) {
         if (env->ExceptionCheck()) env->ExceptionClear();
         task->error = "local_file_unavailable";
@@ -450,7 +452,7 @@ void FinishBunny(uv_work_t* request, int status) {
   auto context = task->context.Get(task->isolate);
   v8::Context::Scope entered(context);
   auto resolver = task->resolver.Get(task->isolate);
-  if (status == 0 && task->operation == 0 && task->info_ok) {
+  if (status == 0 && (task->operation == 0 || task->operation == 2) && task->info_ok) {
     auto result = v8::String::NewFromUtf8(task->isolate, task->info.c_str(), v8::NewStringType::kNormal,
         static_cast<int>(task->info.size())).ToLocalChecked();
     resolver->Resolve(context, result).FromMaybe(false);
@@ -466,13 +468,13 @@ void FinishBunny(uv_work_t* request, int status) {
   delete task;
 }
 
-void BunnyInfo(const v8::FunctionCallbackInfo<v8::Value>& args) {
+void QueueBunnyCommand(const v8::FunctionCallbackInfo<v8::Value>& args, int operation) {
   auto* isolate = args.GetIsolate();
   auto context = isolate->GetCurrentContext();
   auto resolver = v8::Promise::Resolver::New(context).ToLocalChecked();
   args.GetReturnValue().Set(resolver->GetPromise());
   if (args.Length() != 1 || !args[0]->IsString() || args[0].As<v8::String>()->Length() == 0 ||
-      args[0].As<v8::String>()->Length() > 132) {
+      args[0].As<v8::String>()->Length() > (operation == 2 ? 340 : 132)) {
     RejectFile(context, resolver, "local_file_unavailable");
     return;
   }
@@ -486,7 +488,7 @@ void BunnyInfo(const v8::FunctionCallbackInfo<v8::Value>& args) {
   task->isolate = isolate;
   task->resolver.Reset(isolate, resolver);
   task->context.Reset(isolate, context);
-  task->operation = 0;
+  task->operation = operation;
   v8::String::Value id(isolate, args[0]);
   task->fileId.assign(reinterpret_cast<const char16_t*>(*id), id.length());
   task->work.data = task;
@@ -494,6 +496,9 @@ void BunnyInfo(const v8::FunctionCallbackInfo<v8::Value>& args) {
     FinishBunny(&task->work, UV_ECANCELED);
   }
 }
+
+void BunnyInfo(const v8::FunctionCallbackInfo<v8::Value>& args) { QueueBunnyCommand(args, 0); }
+void BunnyTaskGrant(const v8::FunctionCallbackInfo<v8::Value>& args) { QueueBunnyCommand(args, 2); }
 
 void BunnyRead(const v8::FunctionCallbackInfo<v8::Value>& args) {
   auto* isolate = args.GetIsolate();
@@ -561,6 +566,7 @@ void InitializeFiles(v8::Local<v8::Object> exports, v8::Local<v8::Value>, v8::Lo
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "replaceSync"), v8::Function::New(context, ReplaceFileSync).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "removeSync"), v8::Function::New(context, RemoveFileSync).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyInfo"), v8::Function::New(context, BunnyInfo).ToLocalChecked()).Check();
+  exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyTaskGrant"), v8::Function::New(context, BunnyTaskGrant).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyRead"), v8::Function::New(context, BunnyRead).ToLocalChecked()).Check();
 #endif
 }
@@ -651,10 +657,11 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
   failure_method = env->GetMethodID(type, "reportFailure", "(Ljava/lang/String;)V");
   progress_method = env->GetMethodID(type, "reportStartupPhase", "(Ljava/lang/String;)Z");
   wait_stop_method = env->GetMethodID(type, "waitForStop", "()I");
+  bunny_task_method = env->GetMethodID(type, "bunnyTaskGrant", "(Ljava/lang/String;)Ljava/lang/String;");
   bunny_info_method = env->GetMethodID(type, "bunnyLocalInfo", "(Ljava/lang/String;)Ljava/lang/String;");
   bunny_read_method = env->GetMethodID(type, "bunnyLocalRead", "(Ljava/lang/String;JI)Ljava/lang/Object;");
   if (!asset_read_method || !ready_method || !failure_method || !wait_stop_method || !progress_method ||
-      !bunny_info_method || !bunny_read_method) return JNI_ERR;
+      !bunny_task_method || !bunny_info_method || !bunny_read_method) return JNI_ERR;
   JNINativeMethod method{const_cast<char*>("start"),
       const_cast<char*>("(Ljava/lang/String;IILjava/lang/String;[I)I"), reinterpret_cast<void*>(StartProduct)};
 #else

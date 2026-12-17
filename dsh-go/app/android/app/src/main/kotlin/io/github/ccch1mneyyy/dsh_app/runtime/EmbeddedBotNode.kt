@@ -141,6 +141,16 @@ internal object EmbeddedBotNode {
     }
     fun openModelFd(id: String, body: String): Int = try { modelClient?.open(id, body)?.detachFd() ?: -1 } catch (_: Exception) { -1 }
     fun cancelModelFd(id: String) { try { modelClient?.cancel(id) } catch (_: Exception) { } }
+    fun bunnyTaskGrant(request: String): String = try {
+        val parts = request.split('|')
+        val client = localFileClient
+        if (parts.size != 3 || parts[0] !in setOf("start", "finish") || client == null) "!invalid_request"
+        else {
+            client.taskGrant(parts[1], parts[2], parts[0] == "finish")
+            "ok"
+        }
+    } catch (error: BunnyLocalFileException) { "!" + error.code }
+    catch (_: Exception) { "!local_file_unavailable" }
     fun bunnyLocalInfo(fileId: String): String = try {
         localFileClient?.info(fileId) ?: "!local_file_unavailable"
     } catch (error: BunnyLocalFileException) { "!" + error.code }

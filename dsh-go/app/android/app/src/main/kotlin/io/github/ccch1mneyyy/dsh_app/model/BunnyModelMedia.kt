@@ -23,7 +23,7 @@ private fun validMediaName(value: String): Boolean = value.length in 1..255 && v
 internal fun materializeBunnyMediaRefs(root: Any, apiFormat: String) {
     var remaining = MAX_TOTAL_MEDIA_BYTES
     fun reject(): Nothing = throw ModelBrokerFailure(ModelBrokerCode.INVALID_REQUEST)
-    fun replace(value: Any?): Any? = when (value) {
+    fun replace(value: Any?): Any? { return when (value) {
         is JSONArray -> {
             for (index in 0 until value.length()) {
                 val child = value.opt(index)
@@ -72,6 +72,7 @@ internal fun materializeBunnyMediaRefs(root: Any, apiFormat: String) {
             value
         }
         else -> value
+    }
     }
     replace(root)
 }
