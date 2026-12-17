@@ -237,6 +237,7 @@ function createWorld() {
       recoverDispatch: options.recoverDispatch,
       turnStatus: options.turnStatus,
       events: options.events,
+      onTaskEnded: options.onTaskEnded,
       createPermission: ports.createPermission,
       claimPermission: ports.claimPermission,
     });
@@ -858,4 +859,45 @@ test('permission projections, denial and cancelled waiting requests are recorded
   assert.equal(expiryResolved.payload.kind, 'permission');
   assert.deepEqual(expiryEnded.payload, { state: 'failed', error: 'permission_expired' });
   await expireScheduler.close();
+});
+
+test('terminal transitions notify onTaskEnded and isolate a failing callback', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  world.addTask('task-b', { queuedAt: 200 });
+  const seen = [];
+  const scheduler = world.scheduler({
+    onTaskEnded: payload => {
+      seen.push(payload);
+      throw Error('report sink down');
+    },
+  });
+  await scheduler.kick();
+  world.finish(scheduler, world.submissions[0], 'completed');
+  await waitFor(async () => (await scheduler.getTask('task-a')).state === 'completed', 'task a completed');
+  await waitFor(() => seen.some(item => item.sessionId === 'task-a'), 'task a callback');
+  const completed = seen.find(item => item.sessionId === 'task-a');
+  assert.equal(completed.state, 'completed');
+  assert.equal(typeof completed.roundId, 'string');
+  assert.match(completed.dedupeKey, /^task:ended:round:/);
+  assert.equal(completed.error, undefined);
+
+  await waitFor(() => world.calls.submits.length === 2, 'task b start');
+  const cancelled = await scheduler.cancelTask('task-b');
+  assert.equal(cancelled.state, 'cancelled');
+  assert.equal((await scheduler.getTask('task-b')).state, 'cancelled');
+  await waitFor(() => seen.some(item => item.sessionId === 'task-b'), 'task b callback');
+  const cancelledCallbacks = seen.filter(item => item.sessionId === 'task-b');
+  assert.ok(cancelledCallbacks.length >= 1 && cancelledCallbacks.length <= 2);
+  for (const entry of cancelledCallbacks) {
+    assert.equal(entry.state, 'cancelled');
+    assert.equal(entry.dedupeKey, 'task:ended:cancelled');
+    assert.ok(entry.reason === 'user' || entry.reason === 'cancelled');
+  }
+  const before = seen.length;
+  const late = await scheduler.cancelTask('task-b');
+  assert.equal(late.reused, true);
+  await flush();
+  assert.equal(seen.length, before, 'late stop on an already cancelled task emits no terminal callback');
+  await scheduler.close();
 });

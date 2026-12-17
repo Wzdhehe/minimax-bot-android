@@ -44,6 +44,11 @@ class FakeBunnyClient extends BunnyClient {
       'permission': 'default',
       'messages': [],
       'tasks': [],
+      'inbox': {
+        'mainSessionId': 'main',
+        'requests': [],
+        'reports': {'total': 0, 'latestAtMs': 0},
+      },
       'nextCursor': null,
       'active': null,
       'terminal': null,
@@ -142,6 +147,17 @@ class FakeBunnyClient extends BunnyClient {
       case 'tasks':
         final tasks = jsonDecode(jsonEncode(state['tasks'] ?? const [])) as List;
         return {'tasks': tasks, 'hasMore': false, 'total': tasks.length};
+      case 'task/inbox':
+        final inbox = state['inbox'];
+        if (inbox is Map) {
+          return jsonDecode(jsonEncode(inbox)) as Map<String, dynamic>;
+        }
+        return {'requests': [], 'reports': {'total': 0, 'latestAtMs': 0}};
+      case 'task/append':
+      case 'task/stop':
+      case 'task/answer':
+      case 'task/permission':
+        return {'ok': true};
       default:
         return {};
     }

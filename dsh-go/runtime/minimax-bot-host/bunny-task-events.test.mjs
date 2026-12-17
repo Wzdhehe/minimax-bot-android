@@ -542,3 +542,127 @@ test('event recorder turns task messages, same-name tool calls and deliverables 
   assert.equal(page.hasMore, true);
   recorder.close();
 });
+
+test('pending request inbox lists only waiting tasks with projected ask and permission cards', async () => {
+  const db = new DatabaseSync(':memory:');
+  const events = createBunnyTaskEventStore({ rawDb: db, now: () => 1000 });
+  events.append('task-ask', {
+    type: 'message.user', payload: { messageId: 'm1', text: '开始' }, dedupeKey: 'message:m1',
+  });
+  const views = {
+    'task-ask': {
+      sessionId: 'task-ask', title: '提问任务', state: 'waiting_answer', updatedAtMs: 1200,
+      createdAtMs: 1000, space: { id: 'space-1', name: '默认空间' },
+      pendingRequest: {
+        requestId: 'ask_1', sessionId: 'task-ask', kind: 'ask', status: 'pending',
+        turnId: 'turn-1', messageId: 'm1', createdAtMs: 1100, expiresAtMs: 5000, version: 1,
+        ask: { steps: [{ question: '选哪个？', multiple: false, options: [
+          { label: '甲', description: '第一个' }, { label: '乙' },
+        ] }] },
+      },
+    },
+    'task-skipped': {
+      sessionId: 'task-skipped', title: '跳过但可答', state: 'waiting_answer', updatedAtMs: 1100,
+      createdAtMs: 1000,
+      pendingRequest: {
+        requestId: 'ask_2', sessionId: 'task-skipped', kind: 'ask', status: 'skipped',
+        createdAtMs: 1050, expiresAtMs: 5000, version: 1,
+        ask: { steps: [{ question: '补充吗？', multiple: true, options: [{ label: '要' }] }] },
+      },
+    },
+    'task-perm': {
+      sessionId: 'task-perm', title: '授权任务', state: 'waiting_approval', updatedAtMs: 1300,
+      createdAtMs: 1000,
+      pendingRequest: {
+        requestId: 'perm_1', sessionId: 'task-perm', kind: 'permission', status: 'pending',
+        createdAtMs: 1150, expiresAtMs: 5000, version: 1,
+        ask: {
+          steps: [{ question: '允许写入？', multiple: false, options: [{ label: 'allow' }, { label: 'deny' }] }],
+          permission: {
+            requestId: 'perm_1', action: 'deliver_file', risk: 'high', expiresAt: 5000,
+            params: { name: 'report.md', content: 'TOP_SECRET_CONTENT' }, digest: 'b'.repeat(64),
+            source: { kind: 'task', sessionId: 'task-perm' }, targetVersion: 'v1',
+          },
+        },
+      },
+    },
+    'task-answered': {
+      sessionId: 'task-answered', title: '已回答', state: 'waiting_approval', updatedAtMs: 1400,
+      pendingRequest: {
+        requestId: 'perm_2', sessionId: 'task-answered', kind: 'permission', status: 'answered',
+        createdAtMs: 1200, version: 1, ask: { steps: [] },
+      },
+    },
+    'task-noreq': { sessionId: 'task-noreq', title: '没有请求', state: 'waiting_answer', updatedAtMs: 1500 },
+    'task-run': { sessionId: 'task-run', title: '运行中', state: 'running', updatedAtMs: 1600,
+      pendingRequest: { requestId: 'x', status: 'pending', ask: {} } },
+    'task-error': { sessionId: 'task-error', title: '读取失败', state: 'waiting_answer', updatedAtMs: 1700 },
+    'task-cross': {
+      sessionId: 'task-cross', title: '跨任务', state: 'waiting_answer', updatedAtMs: 1800,
+      pendingRequest: { requestId: 'cross_1', sessionId: 'other-task', kind: 'ask', status: 'pending', ask: {} },
+    },
+  };
+  const query = createBunnyTaskQuery({
+    tasks: {
+      async listTasks() {
+        return [
+          { sessionId: 'task-ask', title: '提问任务', state: 'waiting_answer', updatedAtMs: 1200, space: { id: 'space-1', name: '默认空间' } },
+          { sessionId: 'task-skipped', title: '跳过但可答', state: 'waiting_answer', updatedAtMs: 1100 },
+          { sessionId: 'task-perm', title: '授权任务', state: 'waiting_approval', updatedAtMs: 1300 },
+          { sessionId: 'task-answered', title: '已回答', state: 'waiting_approval', updatedAtMs: 1400 },
+          { sessionId: 'task-noreq', title: '没有请求', state: 'waiting_answer', updatedAtMs: 1500 },
+          { sessionId: 'task-run', title: '运行中', state: 'running', updatedAtMs: 1600 },
+          { sessionId: 'task-error', title: '读取失败', state: 'waiting_answer', updatedAtMs: 1700 },
+          { sessionId: 'task-cross', title: '跨任务', state: 'waiting_answer', updatedAtMs: 1800 },
+          { sessionId: '../bad', state: 'waiting_answer' },
+        ];
+      },
+      async getTask(sessionId) {
+        if (sessionId === 'task-error') throw Error('bunny_task_unavailable');
+        return views[sessionId];
+      },
+    },
+    events,
+    mainSessionId: 'root',
+  });
+  const pending = await query.listPendingRequests();
+  assert.deepEqual(pending.map(entry => entry.task.sessionId), ['task-skipped', 'task-ask', 'task-perm']);
+  const [skipped, ask, permission] = pending;
+  assert.equal(skipped.task.title, '跳过但可答');
+  assert.equal(skipped.request.kind, 'ask');
+  assert.equal(skipped.request.status, 'skipped');
+  assert.equal(skipped.request.question, '补充吗？');
+  assert.equal(skipped.request.steps[0].multiple, true);
+  assert.equal(skipped.request.permission, undefined);
+
+  assert.equal(ask.task.space.name, '默认空间');
+  assert.equal(ask.task.latestSeq, 1);
+  assert.equal(ask.request.requestId, 'ask_1');
+  assert.equal(ask.request.status, 'pending');
+  assert.equal(ask.request.question, '选哪个？');
+  assert.deepEqual(ask.request.steps, [{
+    question: '选哪个？', multiple: false,
+    options: [{ label: '甲', description: '第一个' }, { label: '乙' }],
+  }]);
+
+  assert.equal(permission.request.kind, 'permission');
+  assert.equal(permission.request.permission.requestId, 'perm_1');
+  assert.equal(permission.request.permission.action, 'deliver_file');
+  assert.equal(permission.request.permission.risk, 'high');
+  assert.equal(permission.request.permission.expiresAt, 5000);
+  assert.deepEqual(permission.request.permission.steps ?? null, null);
+  assert.equal(permission.request.steps.length, 1);
+  const serialized = JSON.stringify(pending);
+  for (const forbidden of ['TOP_SECRET_CONTENT', 'b'.repeat(64), 'targetVersion', 'source', 'params']) {
+    assert.equal(serialized.includes(forbidden), false, 'projection strips ' + forbidden);
+  }
+
+  const failing = createBunnyTaskQuery({
+    tasks: {
+      async listTasks() { throw Error('bunny_task_unavailable'); },
+      async getTask() { return undefined; },
+    },
+    events,
+  });
+  await assert.rejects(() => failing.listPendingRequests(), { message: 'bunny_task_unavailable' });
+});

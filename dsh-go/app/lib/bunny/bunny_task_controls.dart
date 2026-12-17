@@ -1,0 +1,582 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'package:flutter/material.dart';
+
+import 'bunny_tasks.dart';
+import 'bunny_timeline.dart';
+
+/// Shared task request card used by the task detail timeline and the main-chat
+/// task inbox. Pending Ask and permission requests are actionable; resolved
+/// history stays read-only.
+class BunnyTaskRequestCard extends StatefulWidget {
+  const BunnyTaskRequestCard({
+    super.key,
+    required this.request,
+    required this.onAnswer,
+    required this.onPermission,
+    this.interactive = false,
+    this.pending = false,
+    this.compact = false,
+    this.taskTitle,
+    this.showTime,
+    this.onOpenTask,
+  });
+
+  final BunnyTaskRequest request;
+  final Future<void> Function(String answer) onAnswer;
+  final Future<void> Function(String decision) onPermission;
+  final bool interactive;
+  final bool pending;
+  final bool compact;
+  final String? taskTitle;
+  final ValueChanged<int>? showTime;
+  final VoidCallback? onOpenTask;
+
+  @override
+  State<BunnyTaskRequestCard> createState() => _BunnyTaskRequestCardState();
+}
+
+class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
+  final Map<int, Set<String>> _selected = {};
+  final Map<int, TextEditingController> _custom = {};
+  bool _busy = false;
+  String? _error;
+
+  bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
+  String _label(String zh, String en) => _zh ? zh : en;
+
+  List<BunnyTaskAskStep> get _steps {
+    final steps = widget.request.steps;
+    if (steps.isNotEmpty) return steps;
+    final question = widget.request.question?.trim() ?? '';
+    if (question.isEmpty) return const [];
+    return [BunnyTaskAskStep(question: question, multiple: false, options: const [])];
+  }
+
+  bool get _canAct {
+    if (!widget.interactive) return false;
+    final status = widget.request.status;
+    if (status == 'pending') return true;
+    return widget.request.kind == 'ask' && status == 'skipped';
+  }
+
+  @override
+  void didUpdateWidget(covariant BunnyTaskRequestCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.request.requestId != widget.request.requestId) {
+      for (final controller in _custom.values) {
+        controller.clear();
+      }
+      _selected.clear();
+      _error = null;
+      _busy = false;
+    } else if (oldWidget.request.status != widget.request.status) {
+      _error = null;
+      _busy = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _custom.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _controller(int index) =>
+      _custom.putIfAbsent(index, () => TextEditingController());
+
+  void _toggle(int stepIndex, String label, bool multiple) {
+    setState(() {
+      final set = _selected.putIfAbsent(stepIndex, () => <String>{});
+      if (multiple) {
+        if (!set.add(label)) set.remove(label);
+      } else if (set.contains(label)) {
+        set.clear();
+      } else {
+        set
+          ..clear()
+          ..add(label);
+      }
+    });
+  }
+
+  String _buildAnswer() {
+    final parts = <String>[];
+    final steps = _steps;
+    for (var i = 0; i < steps.length; i++) {
+      final step = steps[i];
+      final chosen = _selected[i] ?? const <String>{};
+      final labels = <String>[
+        for (final option in step.options)
+          if (chosen.contains(option.label)) option.label,
+      ];
+      final custom = (_custom[i]?.text ?? '').trim();
+      if (custom.isNotEmpty) labels.add(custom);
+      if (labels.isEmpty) continue;
+      final text = labels.join('、');
+      parts.add(steps.length > 1 ? '${step.question}: $text' : text);
+    }
+    return parts.join('\n');
+  }
+
+  Future<void> _submitAsk() async {
+    if (!_canAct || _busy) return;
+    final answer = _buildAnswer().trim();
+    if (answer.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onAnswer(answer);
+      if (mounted) setState(() => _busy = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = bunnyTaskErrorText(error, _zh);
+        });
+      }
+    }
+  }
+
+  Future<void> _submitPermission(String decision) async {
+    if (!_canAct || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onPermission(decision);
+      if (mounted) setState(() => _busy = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = bunnyTaskErrorText(error, _zh);
+        });
+      }
+    }
+  }
+
+  Widget _optionRow(BuildContext context, BunnyTaskAskStep step, BunnyTaskAskOption option) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              step.multiple ? Icons.check_box_outline_blank_rounded : Icons.radio_button_unchecked_rounded,
+              size: 15,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(option.label, style: const TextStyle(fontSize: 13)),
+                if (option.description != null)
+                  Text(option.description!, style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant, height: 1.35)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepBlock(BuildContext context, int index, BunnyTaskAskStep step, bool selectable) {
+    final colors = Theme.of(context).colorScheme;
+    final selected = _selected[index] ?? const <String>{};
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(step.question, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4)),
+          if (step.multiple)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(_label('可选择多项', 'Multiple choices'),
+                style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+            ),
+          const SizedBox(height: 4),
+          if (selectable && step.options.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in step.options)
+                  FilterChip(
+                    key: Key('bunny.task.request.option.${widget.request.requestId}.$index.${option.label}'),
+                    label: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(option.label),
+                        if (option.description != null)
+                          Text(option.description!, style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+                      ],
+                    ),
+                    selected: selected.contains(option.label),
+                    onSelected: _busy ? null : (_) => _toggle(index, option.label, step.multiple),
+                  ),
+              ],
+            )
+          else
+            for (final option in step.options) _optionRow(context, step, option),
+          if (selectable) ...[
+            const SizedBox(height: 6),
+            TextField(
+              key: Key('bunny.task.request.custom.${widget.request.requestId}.$index'),
+              controller: _controller(index),
+              enabled: !_busy,
+              maxLength: 2000,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                counterText: '',
+                hintText: _label('其他回答', 'Other answer'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _infoLine(BuildContext context, String label, String value) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$label：', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 12, height: 1.35))),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final zh = _zh;
+    final request = widget.request;
+    final isPermission = request.kind == 'permission';
+    final status = request.status;
+    final statusColor = status == 'pending'
+        ? colors.tertiary
+        : status == 'answered'
+            ? colors.primary
+            : colors.onSurfaceVariant;
+    final statusLabel = bunnyTaskRequestStatusLabel(request, zh);
+    final time = request.createdAtMs;
+    final steps = _steps;
+    final question = request.question;
+    final showActions = _canAct;
+    final selectable = showActions && !isPermission;
+    final title = widget.taskTitle?.trim() ?? '';
+    return Padding(
+      padding: EdgeInsets.only(top: widget.compact ? 0 : 5, bottom: 5),
+      child: Container(
+        key: Key('bunny.task.request.${request.requestId}'),
+        padding: EdgeInsets.all(widget.compact ? 10 : 12),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: widget.pending ? colors.tertiary.withValues(alpha: .45) : colors.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isPermission ? Icons.shield_outlined : Icons.help_outline_rounded,
+                  size: 18,
+                  color: statusColor,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    isPermission ? (zh ? '授权请求' : 'Approval request') : (zh ? '需要你回答' : 'Question for you'),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
+                  ),
+                ),
+              ],
+            ),
+            if (title.isNotEmpty || widget.onOpenTask != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    if (title.isNotEmpty)
+                      Expanded(
+                        child: Text(
+                          title,
+                          key: Key('bunny.task.request.task.${request.requestId}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    if (widget.onOpenTask != null)
+                      TextButton(
+                        key: Key('bunny.task.request.open.${request.requestId}'),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: widget.onOpenTask,
+                        child: Text(zh ? '打开任务' : 'Open task'),
+                      ),
+                  ],
+                ),
+              ),
+            if (time > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: InkWell(
+                  key: Key('bunny.task.request.time.${request.requestId}'),
+                  onTap: widget.showTime == null ? null : () => widget.showTime!(time),
+                  child: Text(
+                    bunnyFormatFullTime(context, time),
+                    style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+                  ),
+                ),
+              ),
+            if (steps.isNotEmpty) ...[
+              if (!isPermission || !widget.compact) const SizedBox(height: 2),
+              for (var i = 0; i < steps.length; i++) _stepBlock(context, i, steps[i], selectable),
+            ] else if (question != null && question.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(question, style: const TextStyle(fontSize: 13, height: 1.4)),
+            ],
+            if (isPermission) ...[
+              const SizedBox(height: 8),
+              _infoLine(context, zh ? '操作' : 'Action', request.permissionAction ?? '—'),
+              if (request.permissionRisk != null)
+                _infoLine(
+                  context,
+                  zh ? '风险' : 'Risk',
+                  request.permissionRisk == 'high' ? (zh ? '高风险' : 'High risk') : (zh ? '普通风险' : 'Normal risk'),
+                ),
+            ],
+            if (request.answer != null && request.answer!.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(zh ? '回答' : 'Answer', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant)),
+              const SizedBox(height: 3),
+              SelectableText(request.answer!, style: const TextStyle(fontSize: 13, height: 1.4)),
+            ],
+            if (request.decision != null || request.outcome != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                request.outcome == 'denied'
+                    ? (zh ? '结果：已拒绝，未执行' : 'Outcome: denied, not executed')
+                    : request.decision == 'deny'
+                        ? (zh ? '结果：已拒绝' : 'Outcome: denied')
+                        : (zh ? '结果：已允许' : 'Outcome: allowed'),
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              ),
+            ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  key: Key('bunny.task.request.error.${request.requestId}'),
+                  style: TextStyle(fontSize: 12, color: colors.error),
+                ),
+              ),
+            if (showActions && isPermission) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    key: Key('bunny.task.request.deny.${request.requestId}'),
+                    onPressed: _busy ? null : () => _submitPermission('deny'),
+                    child: Text(zh ? '拒绝' : 'Deny'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    key: Key('bunny.task.request.allow.${request.requestId}'),
+                    onPressed: _busy ? null : () => _submitPermission('allow'),
+                    child: Text(zh ? '允许' : 'Allow'),
+                  ),
+                ],
+              ),
+            ],
+            if (showActions && !isPermission) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FilledButton(
+                    key: Key('bunny.task.request.submit.${request.requestId}'),
+                    onPressed: _busy || _buildAnswer().trim().isEmpty ? null : _submitAsk,
+                    child: Text(zh ? '提交' : 'Submit'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact completion report shown in the main chat for an assistant message
+/// carrying task report metadata.
+class BunnyTaskReportCard extends StatelessWidget {
+  const BunnyTaskReportCard({super.key, required this.report, this.onOpenTask});
+
+  final BunnyTaskReportMeta report;
+  final VoidCallback? onOpenTask;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final color = bunnyTaskStateColor(context, report.state);
+    final artifacts = report.artifacts.take(3).toList();
+    final artifactLabels = <String>[
+      for (final artifact in artifacts)
+        '${artifact.name}${artifact.folder.isEmpty ? '' : ' · ${artifact.folder}'}'
+            '${artifact.size == null ? '' : ' · ${bunnyTaskSizeLabel(artifact.size!)}'}',
+      if (report.artifactCount > artifacts.length) '+${report.artifactCount - artifacts.length}',
+    ];
+    return Container(
+      key: Key('bunny.task.report.${report.reportKey}'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(bunnyTaskStateIcon(report.state), size: 18, color: color),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  zh ? '任务报告' : 'Task report',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.onSurface),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  bunnyTaskStateLabel(report.state, zh),
+                  key: Key('bunny.task.report.state.${report.reportKey}'),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            report.displayTitle(zh),
+            key: Key('bunny.task.report.title.${report.reportKey}'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          if (report.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                bunnyTaskRunErrorText(report.error!, zh),
+                style: TextStyle(fontSize: 12, color: colors.error, height: 1.35),
+              ),
+            ),
+          if (report.finalReply.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                report.finalReply,
+                key: Key('bunny.task.report.reply.${report.reportKey}'),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurface),
+              ),
+            ),
+          if (artifactLabels.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(Icons.upload_file_rounded, size: 14, color: colors.primary),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      '${zh ? '交付物' : 'Deliverables'}：${artifactLabels.join('、')}',
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (report.createdAtMs > 0)
+                Expanded(
+                  child: Text(
+                    bunnyFormatFullTime(context, report.createdAtMs),
+                    style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+                  ),
+                )
+              else
+                const Spacer(),
+              if (onOpenTask != null)
+                FilledButton.tonal(
+                  key: Key('bunny.task.report.open.${report.reportKey}'),
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: onOpenTask,
+                  child: Text(zh ? '查看任务详情' : 'View task'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

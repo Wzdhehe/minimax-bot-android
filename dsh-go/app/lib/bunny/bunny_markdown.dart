@@ -9,6 +9,7 @@ import '../ui/chat/render/markdown_math.dart';
 import '../ui/chat/render/math_syntax.dart';
 import '../ui/chat/render/table_syntax.dart';
 import 'bunny_files.dart';
+import 'bunny_tasks.dart';
 
 /// Renders assistant replies as Markdown, LaTeX and horizontally scrollable
 /// tables using the same gpt_markdown + val_latex stack as the main chat,
@@ -19,15 +20,22 @@ class BunnyMarkdown extends StatelessWidget {
     required this.text,
     this.files = const [],
     this.onOpenFile,
+    this.onOpenTask,
     this.style,
   });
 
   final String text;
   final List<BunnyFileEntry> files;
   final ValueChanged<BunnyFileEntry>? onOpenFile;
+  final ValueChanged<String>? onOpenTask;
   final TextStyle? style;
 
   Future<void> _openLink(BuildContext context, String url) async {
+    final taskId = bunnyTaskLinkTarget(url);
+    if (taskId != null) {
+      onOpenTask?.call(taskId);
+      return;
+    }
     if (url.startsWith('bunny-file:///')) {
       final id = Uri.decodeComponent(Uri.parse(url).pathSegments.isEmpty ? '' : Uri.parse(url).pathSegments.first);
       for (final file in files) {

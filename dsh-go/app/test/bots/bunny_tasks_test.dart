@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
+import 'package:dsh_app/bunny/bunny_task_controls.dart';
 import 'package:dsh_app/bunny/bunny_task_detail.dart';
 import 'package:dsh_app/bunny/bunny_task_sidebar.dart';
 import 'package:dsh_app/bunny/bunny_tasks.dart';
@@ -84,6 +85,16 @@ Map<String, dynamic> detailResponse(
   'events': events,
   'nextCursor': nextCursor ?? (events.isEmpty ? 0 : events.last['seq'] as int),
   'hasMore': hasMore,
+};
+
+Map<String, dynamic> taskInboxPayload(
+  List<Map<String, dynamic>> requests, {
+  int reportTotal = 0,
+  int reportLatestAtMs = 0,
+}) => {
+  'mainSessionId': 'main',
+  'requests': requests,
+  'reports': {'total': reportTotal, 'latestAtMs': reportLatestAtMs},
 };
 
 Widget sidebarHarness(Widget child, {bool dark = false, double width = 320, double height = 800}) => bunnyApp(
@@ -628,12 +639,12 @@ void main() {
     expect(find.byKey(const Key('bunny.task.thinking.preview.2')), findsOneWidget);
   });
 
-  testWidgets('task detail shows pending ask options read-only without action buttons', (tester) async {
+  testWidgets('task detail submits an interactive ask answer and reloads the task', (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(430, 1500);
+    tester.view.physicalSize = const Size(430, 1600);
     addTearDown(tester.view.reset);
     final settings = await memorySettings();
-    final task = taskDetail(id: 'task-1', state: 'waiting_answer', latestSeq: 0);
+    final task = taskDetail(id: 'task-1', title: '汇总任务', state: 'waiting_answer', latestSeq: 0);
     task['pendingRequest'] = {
       'requestId': 'q1',
       'kind': 'ask',
@@ -651,8 +662,22 @@ void main() {
       ],
       'createdAtMs': 1700000000000,
     };
+    var answered = false;
+    final answers = <Map<String, dynamic>>[];
     await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
-      call: (action, [body]) async => detailResponse(task, []),
+      call: (action, [body]) async {
+        if (action == 'task/answer') {
+          answers.add(Map<String, dynamic>.from(body!));
+          answered = true;
+          return {'requestId': 'q1', 'sessionId': 'task-1', 'status': 'answered'};
+        }
+        if (action == 'task') {
+          final current = taskDetail(id: 'task-1', title: '汇总任务', state: answered ? 'completed' : 'waiting_answer', latestSeq: 0);
+          if (!answered) current['pendingRequest'] = task['pendingRequest'];
+          return detailResponse(current, []);
+        }
+        return {};
+      },
       sessionId: 'task-1',
       settings: settings,
     )));
@@ -663,9 +688,19 @@ void main() {
     expect(find.text('1-3月'), findsOneWidget);
     expect(find.text('第一季度'), findsOneWidget);
     expect(find.text('全年'), findsOneWidget);
-    expect(find.text('等你回答'), findsWidgets);
-    expect(find.byType(FilledButton), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.byKey(const Key('bunny.task.stop')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.append.field')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.request.option.q1.0.全年')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('bunny.task.request.custom.q1.0')), '含税');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.task.request.submit.q1')));
+    await tester.pumpAndSettle();
+    expect(answers, [
+      {'requestId': 'q1', 'text': '全年、含税'},
+    ]);
+    expect(find.byKey(const Key('bunny.task.request.q1')), findsNothing);
+    expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已完成')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
@@ -854,5 +889,385 @@ void main() {
     expect(tester.widget<TextField>(find.byKey(const Key('bunny.draft'))).controller!.text, '太长');
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+  });
+
+  test('task inbox and report metadata parse defensively and task links stay in-device', () {
+    final inbox = bunnyParseTaskInbox({
+      'requests': [
+        {
+          'task': taskSummary(id: 'task-1', title: '汇总', state: 'waiting_answer'),
+          'request': {
+            'requestId': 'q1',
+            'kind': 'ask',
+            'status': 'pending',
+            'question': '选哪个?',
+            'steps': [
+              {
+                'question': '选哪个?',
+                'multiple': false,
+                'options': [
+                  {'label': 'A'},
+                ],
+              },
+            ],
+          },
+        },
+        {'task': taskSummary(id: 'bad id'), 'request': {'requestId': 'q2'}},
+        {'task': taskSummary(id: 'task-2'), 'request': {'requestId': ''}},
+      ],
+      'reports': {'total': 2, 'latestAtMs': 1700000000000},
+    });
+    expect(inbox.requests.length, 1);
+    expect(inbox.requests.single.task.title, '汇总');
+    expect(inbox.requests.single.request.requestId, 'q1');
+    expect(inbox.reports.total, 2);
+    expect(inbox.reports.latestAtMs, 1700000000000);
+    expect(() => bunnyParseTaskInbox({}), throwsFormatException);
+    expect(bunnyParseTaskInbox({'requests': []}).requests, isEmpty);
+
+    final report = bunnyTaskReportFromMap({
+      'taskId': 'task-1',
+      'title': '汇总',
+      'state': 'completed',
+      'reportKey': 'tr_demo',
+      'finalReply': '已生成',
+      'artifacts': [
+        for (var i = 0; i < 12; i++) {'name': 'f$i.txt', 'folder': '报告', 'size': i},
+      ],
+    });
+    expect(report, isNotNull);
+    expect(report!.reportKey, 'tr_demo');
+    expect(report.artifacts.length, 10);
+    expect(report.artifactCount, 10);
+    expect(bunnyTaskReportFromMap({'taskId': '../bad', 'state': 'completed'}), isNull);
+    expect(bunnyTaskReportFromMap({'taskId': 'task-1'}), isNull);
+    expect(bunnyTaskReportFromMap(null), isNull);
+    expect(bunnyTaskReportFromMap({'taskId': 'task-1', 'state': 'completed'})!.reportKey, 'report:task-1');
+
+    expect(bunnyTaskLinkTarget('#bunny/task/task-1'), 'task-1');
+    expect(bunnyTaskLinkTarget('bunny://task/task-1'), 'task-1');
+    expect(bunnyTaskLinkTarget('https://example.com/chat#bunny/task/task-1'), 'task-1');
+    expect(bunnyTaskLinkTarget('https://example.com/chat'), isNull);
+    expect(bunnyTaskLinkTarget('http://evil.test/#bunny/task/'), isNull);
+    expect(bunnyTaskLinkTarget('#bunny/task/../secret'), isNull);
+    expect(bunnyTaskLinkTarget('ftp://example.com/#bunny/task/task-1'), isNull);
+  });
+
+  testWidgets('shared task request card formats multi-step answers and shows inline errors', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 1200);
+    addTearDown(tester.view.reset);
+    final request = BunnyTaskRequest.fromMap({
+      'requestId': 'q2',
+      'kind': 'ask',
+      'status': 'pending',
+      'steps': [
+        {
+          'question': '范围?',
+          'multiple': true,
+          'options': [
+            {'label': '一月'},
+            {'label': '二月'},
+          ],
+        },
+        {'question': '备注?', 'multiple': false, 'options': []},
+      ],
+    }, sessionId: 'task-1');
+    var fail = true;
+    final answers = <String>[];
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: BunnyTaskRequestCard(
+          request: request,
+          interactive: true,
+          onAnswer: (answer) async {
+            if (fail) {
+              fail = false;
+              throw const BunnyTaskException('bunny_task_request_expired');
+            }
+            answers.add(answer);
+          },
+          onPermission: (_) async {},
+        ),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.request.option.q2.0.一月')));
+    await tester.tap(find.byKey(const Key('bunny.task.request.option.q2.0.二月')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('bunny.task.request.custom.q2.1')), '加急');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.task.request.submit.q2')));
+    await tester.pumpAndSettle();
+    expect(answers, isEmpty);
+    expect(find.byKey(const Key('bunny.task.request.error.q2')), findsOneWidget);
+    expect(find.text('请求已过期，请刷新任务后重试'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.request.submit.q2')));
+    await tester.pumpAndSettle();
+    expect(answers, ['范围?: 一月、二月\n备注?: 加急']);
+    expect(find.byKey(const Key('bunny.task.request.error.q2')), findsNothing);
+
+    final resolved = BunnyTaskRequest.fromMap({
+      'requestId': 'q2',
+      'kind': 'ask',
+      'status': 'answered',
+      'answer': '一月',
+      'steps': [
+        {'question': '范围?', 'options': [{'label': '一月'}]},
+      ],
+    }, sessionId: 'task-1');
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyTaskRequestCard(
+        key: const ValueKey('resolved'),
+        request: resolved,
+        interactive: true,
+        onAnswer: (_) async {},
+        onPermission: (_) async {},
+      ),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.request.submit.q2')), findsNothing);
+    expect(find.text('已回答'), findsOneWidget);
+    expect(find.byType(FilterChip), findsNothing);
+    expect(find.text('一月'), findsWidgets);
+  });
+
+  testWidgets('task detail sends permission decisions and shows inline errors without faking success', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 1600);
+    addTearDown(tester.view.reset);
+    final settings = await memorySettings();
+    final task = taskDetail(id: 'task-1', title: '审批任务', state: 'waiting_approval', latestSeq: 0);
+    task['pendingRequest'] = {
+      'requestId': 'p1',
+      'kind': 'permission',
+      'status': 'pending',
+      'permission': {'requestId': 'p1', 'action': 'write_file', 'risk': 'high', 'expiresAt': 1700000600000},
+      'createdAtMs': 1700000000000,
+    };
+    var resolved = false;
+    var attempts = 0;
+    final decisions = <Map<String, dynamic>>[];
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      call: (action, [body]) async {
+        if (action == 'task/permission') {
+          attempts++;
+          decisions.add(Map<String, dynamic>.from(body!));
+          if (attempts == 1) throw const BunnyTaskException('bunny_task_request_expired');
+          resolved = true;
+          return {'requestId': 'p1', 'status': 'answered', 'decision': body['decision']};
+        }
+        if (action == 'task') {
+          final current = taskDetail(id: 'task-1', title: '审批任务', state: resolved ? 'completed' : 'waiting_approval', latestSeq: 0);
+          if (!resolved) current['pendingRequest'] = task['pendingRequest'];
+          return detailResponse(current, []);
+        }
+        return {};
+      },
+      sessionId: 'task-1',
+      settings: settings,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.request.p1')), findsOneWidget);
+    expect(find.text('write_file'), findsOneWidget);
+    expect(find.text('高风险'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.request.allow.p1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.request.deny.p1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.request.allow.p1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.request.error.p1')), findsOneWidget);
+    expect(find.text('请求已过期，请刷新任务后重试'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.request.p1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.request.deny.p1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.request.deny.p1')));
+    await tester.pumpAndSettle();
+    expect(decisions, [
+      {'requestId': 'p1', 'decision': 'allow'},
+      {'requestId': 'p1', 'decision': 'deny'},
+    ]);
+    expect(find.byKey(const Key('bunny.task.request.p1')), findsNothing);
+    expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已完成')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('task detail appends follow-up text with retry id and confirms stop', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 1600);
+    addTearDown(tester.view.reset);
+    final settings = await memorySettings();
+    var appendAttempts = 0;
+    var stopped = false;
+    final appends = <Map<String, dynamic>>[];
+    final stops = <Map<String, dynamic>>[];
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      call: (action, [body]) async {
+        if (action == 'task/append') {
+          appendAttempts++;
+          appends.add(Map<String, dynamic>.from(body!));
+          if (appendAttempts == 1) throw const BunnyTaskException('bunny_task_unavailable');
+          return {'sessionId': 'task-1', 'kind': 'append', 'reused': false};
+        }
+        if (action == 'task/stop') {
+          stops.add(Map<String, dynamic>.from(body!));
+          stopped = true;
+          return {'sessionId': 'task-1', 'state': 'cancelled', 'reused': false, 'stop': 'cancelled'};
+        }
+        if (action == 'task') {
+          return detailResponse(
+            taskDetail(id: 'task-1', title: '追加任务', state: stopped ? 'cancelled' : 'running', latestSeq: 0),
+            [
+              taskEvent(seq: 1, type: 'message.user', payload: {'text': '开始处理', 'messageId': 'm1', 'turnId': 'r1'}),
+            ],
+          );
+        }
+        return {};
+      },
+      sessionId: 'task-1',
+      settings: settings,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.stop')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('bunny.task.append.field')), '补充日期范围');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.task.append.send')));
+    await tester.pumpAndSettle();
+    expect(appends.length, 1);
+    expect(appends.single['sessionId'], 'task-1');
+    expect(appends.single['text'], '补充日期范围');
+    expect(appends.single['requestId'], isA<String>());
+    expect(find.text('暂时无法读取任务，请稍后重试'), findsWidgets);
+    expect(tester.widget<TextField>(find.byKey(const Key('bunny.task.append.field'))).controller!.text, '补充日期范围');
+    await tester.tap(find.byKey(const Key('bunny.task.append.send')));
+    await tester.pumpAndSettle();
+    expect(appends.length, 2);
+    expect(appends[1]['requestId'], appends[0]['requestId']);
+    expect(appends[1]['text'], '补充日期范围');
+    expect(tester.widget<TextField>(find.byKey(const Key('bunny.task.append.field'))).controller!.text, isEmpty);
+    await tester.tap(find.byKey(const Key('bunny.task.stop')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.stop.dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.stop.cancel')));
+    await tester.pumpAndSettle();
+    expect(stops, isEmpty);
+    await tester.tap(find.byKey(const Key('bunny.task.stop')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.stop.confirm')));
+    await tester.pumpAndSettle();
+    expect(stops, [
+      {'sessionId': 'task-1'},
+    ]);
+    expect(find.byKey(const Key('bunny.task.append.field')), findsNothing);
+    expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已取消')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('main chat shows actionable task inbox cards, reloads on new reports and opens task detail', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 1200);
+    addTearDown(tester.view.reset);
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      {'id': 'a1', 'role': 'assistant', 'text': '主聊回复', 'read': true},
+    ];
+    client.state['inbox'] = taskInboxPayload([
+      {
+        'task': taskSummary(id: 'task-1', title: '汇总任务', state: 'waiting_answer', latestSeq: 1, updatedAtMs: 1700000000000),
+        'request': {
+          'requestId': 'q1',
+          'kind': 'ask',
+          'status': 'pending',
+          'question': '选哪个?',
+          'steps': [
+            {
+              'question': '选哪个?',
+              'multiple': false,
+              'options': [
+                {'label': '方案 A'},
+              ],
+            },
+          ],
+          'createdAtMs': 1700000000000,
+        },
+      },
+    ]);
+    final settings = await memorySettings();
+    final calls = <(String, Map<String, dynamic>?)>[];
+    client.handler = (action, body) async {
+      if (action == 'task/answer') {
+        calls.add((action, body == null ? null : Map<String, dynamic>.from(body)));
+        client.state['inbox'] = taskInboxPayload([]);
+        return {'requestId': 'q1', 'status': 'answered'};
+      }
+      if (action == 'task') {
+        calls.add((action, body == null ? null : Map<String, dynamic>.from(body)));
+        final detail = taskDetail(id: 'task-1', title: '汇总任务', state: 'completed', latestSeq: 1, updatedAtMs: 1700000000000);
+        return detailResponse(detail, [
+          taskEvent(sessionId: 'task-1', seq: 1, type: 'message.assistant', payload: {'text': '任务完成', 'messageId': 'tm1', 'turnId': 'r1'}),
+        ]);
+      }
+      return {'__handled__': false};
+    };
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.inbox.header')), findsOneWidget);
+    expect(find.text('任务需要你处理'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.request.q1')), findsOneWidget);
+    expect(find.text('汇总任务'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.request.option.q1.0.方案 A')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.request.option.q1.0.方案 A')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.task.request.submit.q1')));
+    await tester.pumpAndSettle();
+    expect(calls.length, 1);
+    expect(calls.single.$1, 'task/answer');
+    expect(calls.single.$2, {'requestId': 'q1', 'text': '方案 A'});
+    expect(find.byKey(const Key('bunny.task.request.q1')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.inbox.header')), findsNothing);
+
+    client.state['messages'] = [
+      {'id': 'a1', 'role': 'assistant', 'text': '主聊回复', 'read': true},
+      {
+        'id': 'r1',
+        'role': 'assistant',
+        'text': '## 任务报告：汇总任务\n\n[查看任务详情](#bunny/task/task-1)',
+        'taskReport': {
+          'reportKey': 'tr_demo',
+          'taskId': 'task-1',
+          'title': '汇总任务',
+          'state': 'completed',
+          'artifactCount': 1,
+          'artifacts': [
+            {'name': 'report.md', 'folder': '报告', 'size': 2048},
+          ],
+          'finalReply': '已生成月度报告',
+          'createdAtMs': 1700000200000,
+        },
+      },
+    ];
+    client.state['inbox'] = taskInboxPayload([], reportTotal: 1, reportLatestAtMs: 1700000200000);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('主聊回复'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.report.tr_demo')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.report.title.tr_demo')), findsOneWidget);
+    expect(find.text('已生成月度报告'), findsOneWidget);
+    expect(find.textContaining('report.md'), findsOneWidget);
+    expect(find.textContaining('2.0 KiB'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.bubble.r1')), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.task.report.open.tr_demo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.header')), findsOneWidget);
+    expect(calls.where((call) => call.$1 == 'task').single.$2, {'sessionId': 'task-1'});
+    expect(find.text('任务完成'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.report.tr_demo')), findsOneWidget);
+    expect(find.text('主聊回复'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
   });
 }

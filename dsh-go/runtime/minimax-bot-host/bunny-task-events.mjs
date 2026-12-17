@@ -636,5 +636,42 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId } = {}) {
     const nextCursor = page.events.length ? lastSeq : afterSeq;
     return { ...(sessionScope ? { mainSessionId: sessionScope } : {}), task, events: page.events, nextCursor, hasMore: page.hasMore };
   }
-  return Object.freeze({ listTasks, getTask });
+  async function listPendingRequests() {
+    let summaries;
+    try { summaries = await tasks.listTasks(); } catch (error) { throw queryFailure(error); }
+    if (!Array.isArray(summaries)) throw failure('bunny_task_unavailable');
+    const pending = [];
+    for (const summary of summaries) {
+      if (!isPlainObject(summary) || !identifier(summary.sessionId)) continue;
+      if (summary.state !== 'waiting_approval' && summary.state !== 'waiting_answer') continue;
+      let view;
+      try { view = await tasks.getTask(summary.sessionId); } catch { continue; }
+      if (!isPlainObject(view) || view.sessionId !== summary.sessionId) continue;
+      if (view.state !== 'waiting_approval' && view.state !== 'waiting_answer') continue;
+      const request = projectRequest(view.pendingRequest, summary.sessionId);
+      if (!request || !request.requestId) continue;
+      if (request.status !== 'pending' && !(request.kind === 'ask' && request.status === 'skipped')) continue;
+      let latest;
+      try { latest = events.latestSeq(summary.sessionId); } catch (error) { throw queryFailure(error); }
+      const task = projectSummary(view, latest);
+      pending.push({
+        task: {
+          sessionId: task.sessionId,
+          title: task.title,
+          state: task.state,
+          ...(task.error ? { error: task.error } : {}),
+          ...(task.space ? { space: task.space } : {}),
+          updatedAtMs: task.updatedAtMs,
+          latestSeq: task.latestSeq,
+        },
+        request,
+      });
+    }
+    pending.sort((left, right) =>
+      (left.request.createdAtMs ?? 0) - (right.request.createdAtMs ?? 0) ||
+      left.task.sessionId.localeCompare(right.task.sessionId) ||
+      left.request.requestId.localeCompare(right.request.requestId));
+    return pending;
+  }
+  return Object.freeze({ listTasks, getTask, listPendingRequests });
 }

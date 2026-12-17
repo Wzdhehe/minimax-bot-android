@@ -23,6 +23,9 @@ import {
   createBunnyTaskEventStore, createBunnyTaskQuery, createBunnyTaskEventRecorder,
 } from '../../runtime/minimax-bot-host/bunny-task-events.mjs';
 import {
+  createBunnyTaskReports, buildBunnyTaskReportContext,
+} from '../../runtime/minimax-bot-host/bunny-task-reports.mjs';
+import {
   computeContextBudget, createUsageAnchorStore, estimateMessageTokens,
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 import { createContextStore } from '../../runtime/minimax-bot-host/bunny-context-store.mjs';
@@ -86,6 +89,11 @@ export function previewErrorCode(error) {
   const raw = error && typeof error === 'object' ? error.message : '';
   const code = ASK_STATE_ERRORS.has(raw) ? 'ask_state_changed' : raw;
   return PREVIEW_ERROR_CODES.has(code) ? code : 'preview_unavailable';
+}
+
+function onlyKeys(value, allowed) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.keys(value).every(key => allowed.includes(key));
 }
 
 function validAskTime(value) {
@@ -437,16 +445,37 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         filePath: run.file?.path,
       });
       record();
-      return coordinate(run, {
-        ...ctx,
-        files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
-          ...(localProvider ? { provider: localProvider } : {}) } },
-        createTask: createTaskForRun,
-        onPermissionOutcome(requestId, outcome, result) {
-          if (typeof requestId !== 'string' || !requestId) return;
-          if (!permissions.finish(requestId, outcome, result, now())) throw Error('permission_outcome_not_recorded');
-        },
-      }, () => { run.read = true; record(); });
+      const previousSystem = run.system;
+      let deliveredKeys = [];
+      try {
+        const pendingReports = taskReports?.undelivered?.() ?? [];
+        const context = buildBunnyTaskReportContext(pendingReports);
+        if (context) {
+          const base = typeof previousSystem === 'string' ? previousSystem : systemPromptFor('assistant');
+          run.system = base + '\n\n' + context;
+          deliveredKeys = pendingReports.map(item => item.reportKey);
+        }
+      } catch { deliveredKeys = []; }
+      let succeeded = false;
+      try {
+        const result = await coordinate(run, {
+          ...ctx,
+          files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
+            ...(localProvider ? { provider: localProvider } : {}) } },
+          createTask: createTaskForRun,
+          onPermissionOutcome(requestId, outcome, result) {
+            if (typeof requestId !== 'string' || !requestId) return;
+            if (!permissions.finish(requestId, outcome, result, now())) throw Error('permission_outcome_not_recorded');
+          },
+        }, () => { run.read = true; record(); });
+        succeeded = true;
+        return result;
+      } finally {
+        if (previousSystem === undefined) delete run.system; else run.system = previousSystem;
+        if (succeeded && deliveredKeys.length) {
+          try { taskReports.markModelDelivered(deliveredKeys); } catch {}
+        }
+      }
     },
     onReply(ids) {
       const id = Array.isArray(ids) ? ids.at(-1) : ids;
@@ -548,6 +577,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return PERMISSIONS.includes(saved) ? saved : 'default';
   };
   let tasks;
+  let taskReports;
   const taskEvents = createBunnyTaskEventStore({ rawDb: main.rawDb, now });
   const taskRecorder = createBunnyTaskEventRecorder({ events: taskEvents, now });
   function taskRound(sessionId) {
@@ -675,10 +705,52 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       } catch { return undefined; }
     },
     events: taskEvents,
+    onTaskEnded: payload => taskReports ? taskReports.deliver(payload) : false,
     now,
   });
-  await tasks.recover();
   const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId });
+  async function readTaskForReport(sessionId) {
+    let afterSeq = 0;
+    let task;
+    const events = [];
+    for (let page = 0; page < 12; page++) {
+      const result = await taskQuery.getTask({ sessionId, afterSeq, limit: 100 });
+      task = result.task;
+      events.push(...result.events);
+      afterSeq = result.nextCursor;
+      if (!result.hasMore) break;
+    }
+    return { task, events };
+  }
+  taskReports = createBunnyTaskReports({
+    rawDb: main.rawDb,
+    mainSessionId,
+    readTask: readTaskForReport,
+    now,
+    postMessage: ({ turnId, messageId, text }) => messages.upsert({
+      sessionId: mainSessionId, turnId,
+      message: { bunnyTurn: turnId, bunnySpace: null, msg_id: messageId, role: 'assistant', msg_content: text },
+    }),
+    annotateMessage: (messageId, meta) => { patch(messageId, { taskReport: meta }); },
+    async recordOfficialReport({ sessionId, reportKey, state }) {
+      try {
+        const view = await tasks.getTask(sessionId);
+        const assignment = view?.assignment;
+        if (!assignment || typeof assignment.assignerSessionId !== 'string' || !assignment.assignerSessionId ||
+            !Number.isSafeInteger(assignment.assignedAt) || assignment.assignedAt <= 0) return false;
+        const roundState = state === 'completed' ? 'completed' : state === 'failed' ? 'failed' : 'aborted';
+        return await assignmentRepo.recordReport(sessionId, {
+          assignedAt: assignment.assignedAt, assignerSessionId: assignment.assignerSessionId,
+        }, {
+          reportKey,
+          ...(typeof view.turnId === 'string' && view.turnId
+            ? { round: { turnId: view.turnId, state: roundState } } : {}),
+        });
+      } catch { return false; }
+    },
+  });
+  await taskReports.flushPending().catch(() => {});
+  await tasks.recover();
   async function createTaskForRun({ prompt, callId, run: mainRun, latestUserText }) {
     const workerRun = mainRun?.worker;
     if (!workerRun || typeof workerRun.providerId !== 'string' || !workerRun.providerId ||
@@ -728,11 +800,36 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         hasAttachments: Boolean(current?.attachments?.length) }),
       ...await history(), active:active(), terminal };
   }
+  async function taskInbox() {
+    try { await taskReports.flushPending(); } catch { /* pending reports retry on the next poll */ }
+    const requests = await taskQuery.listPendingRequests();
+    return { mainSessionId, requests, reports: taskReports.stats() };
+  }
   async function mutate(path, body) {
     if (path === '/history') return history(body.before);
     if (path === '/files') return files.handle(body);
     if (path === '/tasks') return taskQuery.listTasks(body ?? {});
     if (path === '/task') return taskQuery.getTask(body ?? {});
+    if (path === '/task/inbox') return taskInbox();
+    if (path === '/task/append') {
+      if (!onlyKeys(body, ['sessionId', 'text', 'requestId'])) throw Error('bunny_task_invalid');
+      return tasks.append({
+        sessionId: body.sessionId, text: body.text,
+        ...(body.requestId !== undefined ? { requestId: body.requestId } : {}),
+      });
+    }
+    if (path === '/task/stop') {
+      if (!onlyKeys(body, ['sessionId'])) throw Error('bunny_task_invalid');
+      return tasks.cancelTask(body.sessionId);
+    }
+    if (path === '/task/answer') {
+      if (!onlyKeys(body, ['requestId', 'text'])) throw Error('bunny_task_invalid');
+      return tasks.answerRequest({ requestId: body.requestId, text: body.text });
+    }
+    if (path === '/task/permission') {
+      if (!onlyKeys(body, ['requestId', 'decision'])) throw Error('bunny_task_invalid');
+      return tasks.resolvePermission({ requestId: body.requestId, decision: body.decision });
+    }
     if (path === '/permission') {
       if (!PERMISSIONS.includes(body?.mode)) throw Error();
       api.writeBunnySetting(store.db, 'preview.permission', { value: body.mode });
@@ -797,7 +894,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         return reply(200, { active: active() });
       }
       if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment|tasks|task)$/.test(req.url) ||
+      if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
+      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment|tasks|task|task\/append|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;

@@ -247,6 +247,162 @@ class BunnyTaskModel {
   }
 }
 
+class BunnyTaskReportArtifact {
+  const BunnyTaskReportArtifact({required this.name, required this.folder, this.size});
+
+  final String name;
+  final String folder;
+  final int? size;
+}
+
+class BunnyTaskReportMeta {
+  const BunnyTaskReportMeta({
+    required this.reportKey,
+    required this.taskId,
+    required this.title,
+    required this.state,
+    this.error,
+    this.artifactCount = 0,
+    this.artifacts = const [],
+    this.finalReply = '',
+    this.createdAtMs = 0,
+  });
+
+  final String reportKey;
+  final String taskId;
+  final String title;
+  final String state;
+  final String? error;
+  final int artifactCount;
+  final List<BunnyTaskReportArtifact> artifacts;
+  final String finalReply;
+  final int createdAtMs;
+
+  String displayTitle(bool zh) {
+    final trimmed = title.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    return zh ? '未命名任务' : 'Untitled task';
+  }
+}
+
+BunnyTaskReportMeta? bunnyTaskReportFromMap(Object? raw) {
+  final map = _asMap(raw);
+  if (map == null) return null;
+  final taskId = map['taskId'];
+  if (!_validTaskId(taskId)) return null;
+  final state = _nonEmpty(map['state']);
+  if (state == null) return null;
+  final reportKey = _nonEmpty(map['reportKey']) ?? 'report:$taskId';
+  final rawArtifacts = map['artifacts'];
+  final artifacts = <BunnyTaskReportArtifact>[];
+  if (rawArtifacts is List) {
+    for (final item in rawArtifacts) {
+      if (artifacts.length >= 10) break;
+      final entry = _asMap(item);
+      if (entry == null) continue;
+      final name = _string(entry['name']).trim();
+      if (name.isEmpty) continue;
+      final folder = _string(entry['folder']).trim();
+      final size = entry['size'];
+      artifacts.add(BunnyTaskReportArtifact(
+        name: name,
+        folder: folder,
+        size: size is int && size >= 0 ? size : null,
+      ));
+    }
+  }
+  final count = map['artifactCount'];
+  return BunnyTaskReportMeta(
+    reportKey: reportKey,
+    taskId: taskId as String,
+    title: _string(map['title']).trim(),
+    state: state,
+    error: _nonEmpty(map['error']),
+    artifactCount: count is int && count >= 0 ? count : artifacts.length,
+    artifacts: List.unmodifiable(artifacts),
+    finalReply: _string(map['finalReply']).trim(),
+    createdAtMs: _positiveInt(map['createdAtMs']),
+  );
+}
+
+class BunnyTaskInboxEntry {
+  const BunnyTaskInboxEntry({required this.task, required this.request});
+
+  final BunnyTaskModel task;
+  final BunnyTaskRequest request;
+}
+
+class BunnyTaskReportStats {
+  const BunnyTaskReportStats({this.total = 0, this.latestAtMs = 0});
+
+  final int total;
+  final int latestAtMs;
+}
+
+class BunnyTaskInbox {
+  const BunnyTaskInbox({this.requests = const [], this.reports = const BunnyTaskReportStats()});
+
+  final List<BunnyTaskInboxEntry> requests;
+  final BunnyTaskReportStats reports;
+}
+
+BunnyTaskInbox bunnyParseTaskInbox(Map<String, dynamic> response) {
+  final rawRequests = response['requests'];
+  if (rawRequests is! List) throw const FormatException('requests');
+  final entries = <BunnyTaskInboxEntry>[];
+  for (final raw in rawRequests) {
+    final entry = _asMap(raw);
+    if (entry == null) continue;
+    final taskMap = _asMap(entry['task']);
+    final requestMap = _asMap(entry['request']);
+    if (taskMap == null || requestMap == null) continue;
+    final sessionId = taskMap['sessionId'];
+    if (!_validTaskId(sessionId)) continue;
+    final requestId = _nonEmpty(requestMap['requestId']);
+    if (requestId == null) continue;
+    try {
+      final task = BunnyTaskModel.fromMap(taskMap);
+      final request = BunnyTaskRequest.fromMap(requestMap, sessionId: task.sessionId, fallbackRequestId: requestId);
+      if (request.requestId.isEmpty) continue;
+      entries.add(BunnyTaskInboxEntry(task: task, request: request));
+    } catch (_) {
+      continue;
+    }
+  }
+  final reports = _asMap(response['reports']);
+  return BunnyTaskInbox(
+    requests: List.unmodifiable(entries),
+    reports: BunnyTaskReportStats(
+      total: _nonNegativeInt(reports?['total']),
+      latestAtMs: _positiveInt(reports?['latestAtMs']),
+    ),
+  );
+}
+
+const String _taskLinkPrefix = '#bunny/task/';
+
+/// Parses the official in-device task link target (#bunny/task/<id>) and
+/// http(s) URLs carrying the same fragment. Anything else is never a task link.
+String? bunnyTaskLinkTarget(String url) {
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return null;
+  var candidate = trimmed;
+  if (!candidate.startsWith(_taskLinkPrefix)) {
+    const alternate = 'bunny://task/';
+    if (candidate.startsWith(alternate)) {
+      candidate = _taskLinkPrefix + candidate.substring(alternate.length);
+    } else {
+      final index = candidate.indexOf(_taskLinkPrefix);
+      if (index <= 0) return null;
+      final scheme = candidate.substring(0, index).toLowerCase();
+      if (!scheme.startsWith('http://') && !scheme.startsWith('https://')) return null;
+      candidate = candidate.substring(index);
+    }
+  }
+  final id = candidate.substring(_taskLinkPrefix.length);
+  return _taskIdPattern.hasMatch(id) ? id : null;
+}
+
 class BunnyTaskArtifact {
   const BunnyTaskArtifact({
     required this.artifactId,
@@ -455,6 +611,17 @@ String bunnyTaskErrorText(Object error, bool zh) {
     'bunny_task_not_found' => zh ? '任务不存在或已被移除' : 'Task not found or removed',
     'bunny_task_invalid' => zh ? '任务请求无效' : 'Invalid task request',
     'bunny_task_unavailable' => zh ? '暂时无法读取任务，请稍后重试' : 'Tasks are unavailable; try again',
+    'bunny_task_request_expired' || 'permission_expired' => zh
+        ? '请求已过期，请刷新任务后重试'
+        : 'The request expired; refresh the task and try again',
+    'bunny_task_request_closed' || 'bunny_task_request_mismatch' => zh
+        ? '任务状态已变化，请刷新后重试'
+        : 'The task state changed; refresh and try again',
+    'bunny_task_request_unavailable' => zh ? '等待中的请求不可用' : 'The pending request is unavailable',
+    'bunny_task_cancelled' => zh ? '任务已取消' : 'The task was cancelled',
+    'bunny_task_busy' => zh ? '任务正忙，请稍后重试' : 'The task is busy; try again shortly',
+    'bunny_task_decision_invalid' => zh ? '审批选项无效' : 'Invalid approval choice',
+    'bunny_task_closed' => zh ? '任务服务已关闭' : 'The task service is closed',
     'context_window_too_small' => zh
         ? '模型上下文窗口不足，请精简内容或切换更大窗口的模型'
         : 'The model window is too small; shorten the chat or choose a larger model',

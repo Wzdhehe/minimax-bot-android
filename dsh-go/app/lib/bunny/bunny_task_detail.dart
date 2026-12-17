@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 
 import 'bunny_markdown.dart';
 import 'bunny_settings.dart';
+import 'bunny_task_controls.dart';
 import 'bunny_tasks.dart';
 import 'bunny_theme.dart';
 import 'bunny_timeline.dart';
 
-/// Read-only replay of one background task. It shares the same taskId as the
-/// sidebar, main chat cards and notifications; actions that mutate or approve
-/// a task are intentionally left for A4.
+/// Replay of one background task with shared Ask/permission actions, follow-up
+/// input and a confirmed stop action. It shares the same taskId as the sidebar,
+/// main chat cards, reports and notifications.
 class BunnyTaskDetailPage extends StatefulWidget {
   const BunnyTaskDetailPage({
     super.key,
@@ -42,6 +43,11 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   Object? _moreError;
   int _generation = 0;
   Timer? _pollTimer;
+  final TextEditingController _append = TextEditingController();
+  bool _appending = false;
+  bool _stopping = false;
+  String? _appendRequestId;
+  String _appendRequestText = '';
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
 
@@ -56,10 +62,105 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   void dispose() {
     _generation++;
     _pollTimer?.cancel();
+    _append.dispose();
     super.dispose();
   }
 
   bool _isActive(String state) => const {'queued', 'running', 'waiting_approval', 'waiting_answer'}.contains(state);
+  bool _isCancelled(String state) => state == 'cancelled' || state == 'canceled';
+
+  Future<void> _answerTaskRequest(String requestId, String text) async {
+    await widget.call('task/answer', {'requestId': requestId, 'text': text});
+    if (!mounted) return;
+    await _load();
+  }
+
+  Future<void> _resolveTaskPermission(String requestId, String decision) async {
+    await widget.call('task/permission', {'requestId': requestId, 'decision': decision});
+    if (!mounted) return;
+    await _load();
+  }
+
+  void _showActionError(String text) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+  }
+
+  Future<void> _stopTask() async {
+    final task = _task;
+    if (task == null || _stopping) return;
+    final zh = _zh;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('bunny.task.stop.dialog'),
+        title: Text(zh ? '停止任务？' : 'Stop task?'),
+        content: Text(zh ? '正在执行的工作会被中止，已生成的记录会保留。' : 'Active work will be aborted; existing records stay.'),
+        actions: [
+          TextButton(
+            key: const Key('bunny.task.stop.cancel'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(zh ? '继续运行' : 'Keep running'),
+          ),
+          FilledButton(
+            key: const Key('bunny.task.stop.confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(zh ? '停止' : 'Stop'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _stopping = true);
+    try {
+      await widget.call('task/stop', {'sessionId': widget.sessionId});
+      if (!mounted) return;
+      setState(() => _stopping = false);
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _stopping = false);
+      _showActionError(bunnyTaskErrorText(error, zh));
+    }
+  }
+
+  Future<void> _sendAppend() async {
+    final task = _task;
+    if (task == null || _appending) return;
+    final zh = _zh;
+    final text = _append.text.trim();
+    if (text.isEmpty) return;
+    if (text.length > 16000) {
+      _showActionError(zh ? '追加内容不能超过 16000 字' : 'Follow-up text must stay under 16000 characters');
+      return;
+    }
+    String requestId;
+    if (_appendRequestId != null && _appendRequestText == text) {
+      requestId = _appendRequestId!;
+    } else {
+      requestId = 'ui-${DateTime.now().microsecondsSinceEpoch}';
+      _appendRequestId = requestId;
+      _appendRequestText = text;
+    }
+    setState(() => _appending = true);
+    try {
+      await widget.call('task/append', {'sessionId': widget.sessionId, 'text': text, 'requestId': requestId});
+      if (!mounted) return;
+      _append.clear();
+      _appendRequestId = null;
+      _appendRequestText = '';
+      setState(() => _appending = false);
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _appending = false);
+      _showActionError(bunnyTaskErrorText(error, zh));
+    }
+  }
 
   Future<void> _load() async {
     final generation = ++_generation;
@@ -182,6 +283,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       ..showSnackBar(SnackBar(content: Text(full), duration: const Duration(seconds: 2)));
   }
 
+  bool _isActionableRequest(BunnyTaskRequest request) {
+    final pending = _task?.pendingRequest;
+    if (pending == null || pending.requestId != request.requestId) return false;
+    if (request.status == 'pending') return true;
+    return request.kind == 'ask' && request.status == 'skipped';
+  }
+
   bool _pendingInTimeline(BunnyTaskRequest request) {
     final id = request.requestId;
     if (id.isEmpty) return false;
@@ -223,12 +331,95 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                 children: [
                   if (_loading && _task != null) const LinearProgressIndicator(minHeight: 2),
                   Expanded(child: _body(context, theme, zh)),
+                  if (_task != null && !_isCancelled(_task!.state)) _appendBar(context, theme, zh),
                 ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _appendBar(BuildContext context, ThemeData theme, bool zh) {
+    final colors = theme.colorScheme;
+    final task = _task;
+    final active = task != null && _isActive(task.state);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (active)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    zh ? '任务在后台运行，可以随时补充要求。' : 'The task runs in the background; you can add requirements at any time.',
+                    style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  key: const Key('bunny.task.stop'),
+                  onPressed: _stopping ? null : _stopTask,
+                  icon: _stopping
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.stop_circle_outlined, size: 18),
+                  label: Text(zh ? '停止任务' : 'Stop task'),
+                ),
+              ],
+            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('bunny.task.append.field'),
+                  controller: _append,
+                  enabled: !_appending,
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: 16000,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _sendAppend(),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    counterText: '',
+                    hintText: zh ? '给任务追加要求…' : 'Add a follow-up for this task…',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                key: const Key('bunny.task.append.send'),
+                tooltip: zh ? '追加要求' : 'Send follow-up',
+                onPressed: _appending ? null : _sendAppend,
+                icon: _appending
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.send_rounded, size: 18),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _requestCard(BunnyTaskRequest request, {bool pending = false}) {
+    return BunnyTaskRequestCard(
+      request: request,
+      interactive: _isActionableRequest(request),
+      pending: pending,
+      showTime: _showFullTime,
+      onAnswer: (text) => _answerTaskRequest(request.requestId, text),
+      onPermission: (decision) => _resolveTaskPermission(request.requestId, decision),
     );
   }
 
@@ -284,7 +475,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
           _header(context, theme, zh, task),
           if (showPending) ...[
             const SizedBox(height: 10),
-            _RequestCard(request: pending!, zh: zh, showTime: _showFullTime, pending: true),
+            _requestCard(pending!, pending: true),
           ],
           if (_error != null)
             Padding(
@@ -364,7 +555,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         zh: zh,
         showTime: _showFullTime,
       ),
-      BunnyTaskItemKind.request => _RequestCard(request: item.request!, zh: zh, showTime: _showFullTime),
+      BunnyTaskItemKind.request => _requestCard(item.request!),
       BunnyTaskItemKind.artifact => _ArtifactRow(artifact: item.artifact!, zh: zh),
       BunnyTaskItemKind.stage => _StageRow(stage: item.stage!, zh: zh),
       BunnyTaskItemKind.terminal => _TerminalCard(terminal: item.terminal!, seq: item.seq, zh: zh),
@@ -814,178 +1005,6 @@ class _ArtifactLine extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _RequestCard extends StatelessWidget {
-  const _RequestCard({
-    required this.request,
-    required this.zh,
-    required this.showTime,
-    this.pending = false,
-  });
-
-  final BunnyTaskRequest request;
-  final bool zh;
-  final ValueChanged<int> showTime;
-  final bool pending;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isPermission = request.kind == 'permission';
-    final status = request.status;
-    final statusColor = status == 'pending'
-        ? colors.tertiary
-        : status == 'answered'
-            ? colors.primary
-            : colors.onSurfaceVariant;
-    final statusLabel = bunnyTaskRequestStatusLabel(request, zh);
-    final time = request.createdAtMs;
-    final steps = request.steps;
-    final question = request.question;
-    return Padding(
-      padding: EdgeInsets.only(top: pending ? 0 : 5, bottom: 5),
-      child: Container(
-        key: Key('bunny.task.request.${request.requestId}'),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: pending ? colors.tertiary.withValues(alpha: .45) : colors.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  isPermission ? Icons.shield_outlined : Icons.help_outline_rounded,
-                  size: 18,
-                  color: statusColor,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    isPermission ? (zh ? '授权请求' : 'Approval request') : (zh ? '需要你回答' : 'Question for you'),
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    statusLabel,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
-                  ),
-                ),
-              ],
-            ),
-            if (time > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: InkWell(
-                  key: Key('bunny.task.request.time.${request.requestId}'),
-                  onTap: () => showTime(time),
-                  child: Text(
-                    bunnyFormatFullTime(context, time),
-                    style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
-                  ),
-                ),
-              ),
-            if (steps.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              for (final step in steps) ...[
-                Text(step.question, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4)),
-                if (step.multiple)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(zh ? '可选择多项' : 'Multiple choices', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
-                  ),
-                const SizedBox(height: 4),
-                for (final option in step.options)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Icon(
-                            step.multiple ? Icons.check_box_outline_blank_rounded : Icons.radio_button_unchecked_rounded,
-                            size: 15,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(option.label, style: const TextStyle(fontSize: 13)),
-                              if (option.description != null)
-                                Text(option.description!, style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant, height: 1.35)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 4),
-              ],
-            ] else if (question != null && question.trim().isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(question, style: const TextStyle(fontSize: 13, height: 1.4)),
-            ],
-            if (isPermission) ...[
-              const SizedBox(height: 8),
-              _infoLine(context, zh ? '操作' : 'Action', request.permissionAction ?? '—'),
-              if (request.permissionRisk != null)
-                _infoLine(
-                  context,
-                  zh ? '风险' : 'Risk',
-                  request.permissionRisk == 'high' ? (zh ? '高风险' : 'High risk') : (zh ? '普通风险' : 'Normal risk'),
-                ),
-            ],
-            if (request.answer != null && request.answer!.trim().isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(zh ? '回答' : 'Answer', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant)),
-              const SizedBox(height: 3),
-              SelectableText(request.answer!, style: const TextStyle(fontSize: 13, height: 1.4)),
-            ],
-            if (request.decision != null || request.outcome != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                request.outcome == 'denied'
-                    ? (zh ? '结果：已拒绝，未执行' : 'Outcome: denied, not executed')
-                    : request.decision == 'deny'
-                        ? (zh ? '结果：已拒绝' : 'Outcome: denied')
-                        : (zh ? '结果：已允许' : 'Outcome: allowed'),
-                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _infoLine(BuildContext context, String label, String value) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('$label：', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
-          Expanded(child: Text(value, style: const TextStyle(fontSize: 12, height: 1.35))),
-        ],
-      ),
     );
   }
 }

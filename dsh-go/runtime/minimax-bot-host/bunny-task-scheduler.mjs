@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Independent task scheduling for the mobile Bunny runtime. The official
 // Assignment repository stays the source of task identity and round facts;
-// this module owns only the mobile execution state, serial task slot and
-// durable wait requests needed before reporting is wired in A4.
+// this module owns the mobile execution state, serial task slot and durable
+// wait requests; completion reports are delivered through an injected callback
+// so task state transitions never depend on main-chat message writes.
 import { createHash, randomUUID } from 'node:crypto';
 import { projectAskCard, TASK_EVENT_TYPES } from './bunny-task-events.mjs';
 
@@ -382,6 +383,7 @@ export function createBunnyTaskScheduler({
   recoverDispatch,
   turnStatus,
   events,
+  onTaskEnded,
   now = Date.now,
   createId = () => randomUUID().replaceAll('-', ''),
 } = {}) {
@@ -438,6 +440,21 @@ export function createBunnyTaskScheduler({
       ...(error ? { error } : {}),
       ...(extra ?? {}),
     }, { roundId, dedupeKey });
+    if (typeof onTaskEnded === 'function') {
+      const effectiveKey = dedupeKey ?? ('task.ended:' + state + ':' + (roundId ?? sessionId));
+      try {
+        const value = onTaskEnded({
+          sessionId,
+          state,
+          ...(error ? { error } : {}),
+          ...(roundId ? { roundId } : {}),
+          dedupeKey: effectiveKey,
+          ...(extra && typeof extra.reason === 'string' ? { reason: extra.reason } : {}),
+          ...(extra && extra.recovered === true ? { recovered: true } : {}),
+        });
+        if (value && typeof value.catch === 'function') value.catch(() => {});
+      } catch { /* report delivery is isolated from task state transitions */ }
+    }
   }
 
   function ensureRuntime(view, timestamp = now()) {

@@ -23,6 +23,7 @@ import 'bunny_files.dart';
 import 'bunny_markdown.dart';
 import 'bunny_model_sheet.dart';
 import 'bunny_settings.dart';
+import 'bunny_task_controls.dart';
 import 'bunny_task_detail.dart';
 import 'bunny_task_sidebar.dart';
 import 'bunny_tasks.dart';
@@ -264,6 +265,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   int generation = 0;
   int _localSeq = 0;
   Timer? pollTimer;
+  Timer? _taskInboxTimer;
+  bool _taskInboxFetching = false;
+  List<BunnyTaskInboxEntry> _taskRequests = const [];
+  final Set<String> _handledTaskRequests = {};
+  String? _taskReportBaseline;
   Map<String, dynamic>? _lastPayload;
   final Map<String, Map<String, dynamic>> _payloads = {};
   final Set<String> _skipping = {};
@@ -297,6 +303,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _backgrounded = true;
+      _taskInboxTimer?.cancel();
+      _taskInboxTimer = null;
       return;
     }
     if (state != AppLifecycleState.resumed || !_backgrounded) return;
@@ -304,12 +312,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     // Coming back may have missed terminal state while the process was paused.
     // Refresh through the merge path so loaded older pages and the anchor stay.
     if (mounted && data != null && !busy && !sending) unawaited(_load(reconnect: false));
+    if (mounted && data != null && !failed) {
+      _scheduleTaskInbox();
+      unawaited(_refreshTaskInbox());
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     pollTimer?.cancel();
+    _taskInboxTimer?.cancel();
     generation++;
     scroll.removeListener(_onScroll);
     scroll.dispose();
@@ -509,6 +522,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         });
       }
       if (activeId != null) _poll(id, activeId);
+      _scheduleTaskInbox();
+      unawaited(_refreshTaskInbox());
     } catch (_) {
       if (mounted && id == generation) {
         setState(() {
@@ -579,6 +594,69 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         }
       }
     });
+  }
+
+
+  void _scheduleTaskInbox() {
+    _taskInboxTimer?.cancel();
+    _taskInboxTimer = null;
+    if (!mounted || _backgrounded || data == null || failed) return;
+    _taskInboxTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      unawaited(_refreshTaskInbox().whenComplete(() {
+        if (mounted && !_backgrounded && data != null && !failed) _scheduleTaskInbox();
+      }));
+    });
+  }
+
+  Future<void> _refreshTaskInbox() async {
+    if (_taskInboxFetching || _backgrounded || data == null || failed) return;
+    _taskInboxFetching = true;
+    try {
+      final response = await client.call('task/inbox');
+      if (!mounted || data == null || failed) return;
+      final inbox = bunnyParseTaskInbox(response);
+      final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}';
+      final baseline = _taskReportBaseline;
+      final changed = baseline != null && baseline != signature;
+      final requests = [
+        for (final entry in inbox.requests)
+          if (!_handledTaskRequests.contains(entry.request.requestId)) entry,
+      ];
+      setState(() => _taskRequests = requests);
+      if (baseline == null) {
+        _taskReportBaseline = signature;
+      } else if (changed && !sending && !busy) {
+        await _load(reconnect: false);
+        if (mounted && !failed) _taskReportBaseline = signature;
+      }
+    } catch (_) {
+      // Keep the last pending cards; the next poll or action retries.
+    } finally {
+      _taskInboxFetching = false;
+    }
+  }
+
+  void _removeTaskRequest(String requestId) {
+    _handledTaskRequests.add(requestId);
+    if (!_taskRequests.any((entry) => entry.request.requestId == requestId)) return;
+    setState(() {
+      _taskRequests = _taskRequests.where((entry) => entry.request.requestId != requestId).toList(growable: false);
+    });
+  }
+
+  Future<void> _answerTaskRequest(String requestId, String text) async {
+    await client.call('task/answer', {'requestId': requestId, 'text': text});
+    if (!mounted) return;
+    _removeTaskRequest(requestId);
+    await _refreshTaskInbox();
+  }
+
+  Future<void> _resolveTaskPermissionRequest(String requestId, String decision) async {
+    await client.call('task/permission', {'requestId': requestId, 'decision': decision});
+    if (!mounted) return;
+    _removeTaskRequest(requestId);
+    await _refreshTaskInbox();
   }
 
   void _showError(String text) {
@@ -1359,16 +1437,29 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<void> _openTaskFromSidebar(BunnyTaskModel task) async {
     _closeSidebar();
+    await _openTaskDetail(task.sessionId, summary: task);
+  }
+
+  Future<void> _openTaskFromLink(String taskId, {BunnyTaskModel? summary}) async {
+    if (data == null || failed) return;
+    if (bunnyTaskLinkTarget('#bunny/task/$taskId') == null) return;
+    await _openTaskDetail(taskId, summary: summary);
+  }
+
+  Future<void> _openTaskDetail(String sessionId, {BunnyTaskModel? summary}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BunnyTaskDetailPage(
           call: _taskCall,
-          sessionId: task.sessionId,
-          initialSummary: task,
+          sessionId: sessionId,
+          initialSummary: summary,
           settings: settings,
         ),
       ),
     );
+    if (!mounted) return;
+    await _reloadMessages();
+    if (mounted) unawaited(_refreshTaskInbox());
   }
 
   Future<void> _openLibraryFromSidebar() async {
@@ -1561,12 +1652,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final colors = Theme.of(context).colorScheme;
     final maxWidth = (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .88;
     final selected = selectedId == id;
+    final report = bunnyTaskReportFromMap(row['taskReport']);
     final ask = row['ask'];
     String? askQuestion;
     if (ask is Map && ask['steps'] is List && (ask['steps'] as List).isNotEmpty && (ask['steps'] as List).first is Map) {
       askQuestion = '${((ask['steps'] as List).first as Map)['question']}';
     }
-    final hideText = ask is Map && text == askQuestion && files.isEmpty;
+    final hideText = report != null || (ask is Map && text == askQuestion && files.isEmpty);
     final showBubble = text.isNotEmpty && !hideText;
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 2),
@@ -1608,8 +1700,36 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         text: text,
                         files: files,
                         onOpenFile: _openCardFile,
+                        onOpenTask: (taskId) => unawaited(_openTaskFromLink(taskId)),
                         style: TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface),
                       ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (report != null)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _select(row),
+              onLongPress: () => _bubbleMenu(row),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      BunnyArt(avatar: true),
+                      SizedBox(width: 8),
+                      Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: BunnyTaskReportCard(
+                      report: report!,
+                      onOpenTask: () => unawaited(_openTaskFromLink(report!.taskId)),
                     ),
                   ),
                 ],
@@ -2071,6 +2191,62 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
   }
 
+  Widget _taskInboxPanel(BuildContext context, bool compact) {
+    final colors = Theme.of(context).colorScheme;
+    final entry = _taskRequests.first;
+    final waiting = _taskRequests.length;
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final narrow = MediaQuery.sizeOf(context).width < bunnyTaskSidebarBreakpoint;
+    final maxHeight = compact ? 150.0 : MediaQuery.sizeOf(context).height * .34;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.notifications_active_outlined, size: 15, color: colors.tertiary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  waiting > 1
+                      ? (zh ? '任务需要你处理 · 还有 ${waiting - 1} 个' : 'A task needs you · ${waiting - 1} more waiting')
+                      : (zh ? '任务需要你处理' : 'A task needs you'),
+                  key: const Key('bunny.task.inbox.header'),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
+                ),
+              ),
+              if (waiting > 1 && narrow)
+                TextButton(
+                  key: const Key('bunny.task.inbox.all'),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  onPressed: _openSidebar,
+                  child: Text(zh ? '全部任务' : 'All tasks'),
+                ),
+            ],
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: SingleChildScrollView(
+              child: BunnyTaskRequestCard(
+                key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${entry.request.requestId}.${entry.request.status}'),
+                request: entry.request,
+                interactive: true,
+                compact: true,
+                pending: true,
+                taskTitle: entry.task.displayTitle(zh),
+                onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),
+                onPermission: (decision) => _resolveTaskPermissionRequest(entry.request.requestId, decision),
+                onOpenTask: () => unawaited(_openTaskFromLink(entry.task.sessionId, summary: entry.task)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _topBar(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -2354,6 +2530,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (!failed && _taskRequests.isNotEmpty)
+                                _taskInboxPanel(context, compact),
                               if (failed && data != null)
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
