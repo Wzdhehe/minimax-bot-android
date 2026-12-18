@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/l10n.dart';
 import '../remote/secret_store.dart';
 import 'bunny_theme.dart';
 
@@ -261,6 +262,8 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
   }
 
   String _toolTitle(String name) => switch (name) {
+    'remember' => lookupL10n(Localizations.localeOf(context)).bunnyNotesMemory,
+    'work_ledger' => lookupL10n(Localizations.localeOf(context)).bunnyNotesLedger,
     'cron_read' => _label('查看定时计划', 'View schedules'),
     'cron_create' => _label('新建定时计划', 'Create schedule'),
     'cron_update' => _label('调整定时计划', 'Update schedule'),
@@ -347,7 +350,9 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
             final roles = (item['roles'] as List? ?? const []).whereType<String>().toList();
             final inputs = (item['inputs'] as List? ?? const []).whereType<String>().toList();
             final status = roles.map((role) => '${_toolRole(role)}：${_toolStatus(item, role)}').join(' · ');
-            final risk = name.startsWith('cron_') && name != 'cron_read'
+            final risk = name == 'remember' || name == 'work_ledger'
+                ? lookupL10n(Localizations.localeOf(context)).bunnyNotesApproval
+                : name.startsWith('cron_') && name != 'cron_read'
                 ? _label('修改计划前始终确认', 'Always confirm schedule changes')
                 : _toolRisk('${item['risk'] ?? ''}');
             final detail = '$risk · ${_label('输入', 'Inputs')}：${inputs.isEmpty ? _label('无', 'none') : inputs.join('、')}';

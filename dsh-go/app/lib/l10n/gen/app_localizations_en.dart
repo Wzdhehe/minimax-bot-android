@@ -3038,6 +3038,66 @@ class L10nEn extends L10n {
   String get brandZhihu => 'Zhihu';
 
   @override
+  String get bunnyNotesTitle => 'Memory & work ledger';
+
+  @override
+  String get bunnyNotesMemory => 'Long-term memory';
+
+  @override
+  String get bunnyNotesLedger => 'Work ledger';
+
+  @override
+  String get bunnyNotesHint =>
+      'When on, saved preferences are sent to your main chat model. Turning this off keeps them locally and stops including them.';
+
+  @override
+  String get bunnyNotesLedgerHint =>
+      'Constraints, corrections and open questions go to the main chat model even when memory is off. Each topic keeps its latest entry.';
+
+  @override
+  String get bunnyNotesPrivacy => 'Never save secrets. Deleting an entry keeps the chat and existing summaries.';
+
+  @override
+  String get bunnyNotesTopic => 'Topic';
+
+  @override
+  String get bunnyNotesText => 'Details';
+
+  @override
+  String get bunnyNotesQuestion => 'Open question';
+
+  @override
+  String get bunnyNotesConstraint => 'Constraint';
+
+  @override
+  String get bunnyNotesCorrection => 'Correction';
+
+  @override
+  String get bunnyNotesForget => 'Remove this entry?';
+
+  @override
+  String get bunnyNotesManual => 'Manual entry';
+
+  @override
+  String get bunnyNotesSource => 'View chat source';
+
+  @override
+  String get bunnyNotesMissing => 'Source message unavailable';
+
+  @override
+  String get bunnyNotesFailed =>
+      'Refresh to check the latest state. Each section holds 12 entries. Avoid secrets and line breaks.';
+
+  @override
+  String get bunnyNotesDuplicate => 'This topic already exists. Edit its entry instead.';
+
+  @override
+  String get bunnyNotesEmpty => 'No entries yet';
+
+  @override
+  String get bunnyNotesApproval => 'Always ask before changes';
+
+  @override
   String get catalogCurrentChat => 'Current chat';
 
   @override

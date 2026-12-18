@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory() as work:
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
     inline_b64 = base64.b64encode(b'hello').decode()
-    for step in range(6):
+    for step in range(8):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
             providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
@@ -163,7 +163,7 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
-            if step in (1, 3, 4, 5):
+            if step in (1, 3, 4, 5, 6):
                 if step == 1:
                     assert not state['messages'] and not state['assistant']
                     saved, = request('bunny/schedules', dict(op='list'))['items']
@@ -233,6 +233,41 @@ with tempfile.TemporaryDirectory() as work:
                     time.sleep(.3)
                 else: raise AssertionError(notices)
                 assert len([n for n in notices if n['kind']=='reminder']) == 1
+            if step == 6:
+                state = request('bunny/notes', dict(op='list'))
+                assert not state['enabled']
+                request('bunny/notes', dict(op='toggle', version=state['version'], enabled=True))
+                action('remember', dict(op='save', key='format', text='Prefer Markdown'))
+                request('bunny/send', dict(text='Remember I prefer Markdown'))
+                card_row = wait_for('completed')['messages'][-1]
+                card = card_row['ask']['permission']
+                assert card['action'] == 'remember'
+                assert not request('bunny/notes', dict(op='list'))['items']
+                decision = dict(text='Allow', askId=card_row['id'], permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                response('Saved')
+                request('bunny/send', decision)
+                wait_for('completed')
+                request('bunny/send', decision, expect=409)
+                state = request('bunny/notes', dict(op='list'))
+                item, = state['items']
+                assert item['text'] == 'Prefer Markdown'
+                assert request('bunny/notes', dict(op='source', sourceId=item['sourceId'], version=state['version']))['text'] == 'Remember I prefer Markdown'
+                action('work_ledger', dict(op='save', kind='constraint', key='format', text='CSV only'))
+                request('bunny/send', dict(text='Use CSV only for this project'))
+                row = wait_for('completed')['messages'][-1]
+                card = row['ask']['permission']
+                assert card['action'] == 'work_ledger'
+                response('Saved')
+                request('bunny/send', dict(text='Allow', askId=row['id'], permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                wait_for('completed')
+            if step == 7:
+                state = request('bunny/notes', dict(op='list'))
+                assert state['enabled']
+                assert [item['text'] for item in state['items']] == ['CSV only','Prefer Markdown']
+                request('bunny/notes', dict(op='delete', kind='memory', key='format', version=state['version']))
+                request('bunny/notes', dict(op='save', kind='memory', key='format', text='stale', version=state['version']), expect=409)
             if step == 5:
                 recovered = request('bunny/notifications', {})['pending']
                 assert any(n['kind']=='mainAsk' and n['id']==saved_ask for n in recovered), recovered
@@ -490,4 +525,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Android bootstrap on Linux, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
+print('PASS: Android bootstrap on Linux, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

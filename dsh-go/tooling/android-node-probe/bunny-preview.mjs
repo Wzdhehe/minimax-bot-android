@@ -18,6 +18,7 @@ import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-p
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
 import { createBunnyAssignments, criterionText } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
+import { createBunnyNotes } from '../../runtime/minimax-bot-host/bunny-notes.mjs';
 import { backgroundRequestId, createSchedules } from '../../runtime/minimax-bot-host/bunny-schedules.mjs';
 import { createBunnyTaskScheduler } from '../../runtime/minimax-bot-host/bunny-task-scheduler.mjs';
 import {
@@ -73,7 +74,7 @@ export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 // Only stable, user-actionable codes cross the local preview HTTP boundary.
 // Any other failure remains the generic preview_unavailable response.
 const PREVIEW_ERROR_CODES = new Set([
-  'version_conflict', 'invalid_schedule', 'schedule_uncertain', 'unsupported_file', 'request_too_large', 'file_too_large',
+  'invalid_note', 'notes_full', 'version_conflict', 'invalid_schedule', 'schedule_uncertain', 'unsupported_file', 'request_too_large', 'file_too_large',
   'context_window_too_small', 'invalid_file', 'local_file_unavailable', 'local_file_revoked',
   'not_seekable', 'size_unknown', 'permission_expired', 'ask_state_changed',
   'bunny_task_invalid', 'bunny_task_not_found', 'bunny_task_unavailable', 'bunny_task_closed',
@@ -363,6 +364,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     main.rawDb.pragma('user_version = 1');
   })();
   else if (version !== 1) throw Error('preview_schema_unknown');
+  const notes = createBunnyNotes({ db: main.rawDb, now });
   const files = createDeliverableStore({ db: main.rawDb });
   const codeExecutor = createBunnyCodeExecutor();
   const codeSource = source => source?.kind === 'task' && typeof source.sessionId === 'string' && source.sessionId
@@ -423,8 +425,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     store: contextStore,
     requestSummary,
     estimateBudget: ({ model, latestUser }) => computeContextBudget({
-      model, effort: model.effort, system: systemPromptFor('assistant'),
-      tools: toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true }),
+      model, effort: model.effort, system: systemPromptFor('assistant') + notes.context().system,
+      tools: toolsForRequest({ role: 'assistant', notes: notes.context(), hasWorker: true, hasAttachments: true }),
       attachments: null, latestUser, contextLimit: model.contextWindow,
     }),
     onCommitted: sessionId => usageAnchors.invalidate(sessionId),
@@ -480,7 +482,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           ...ctx,
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
-          createTask: createTaskForRun, schedules,
+          createTask: createTaskForRun, schedules, notes,
           code: codeRunner,
           onPermissionOutcome(requestId, outcome, result) {
             if (typeof requestId !== 'string' || !requestId) return;
@@ -913,7 +915,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const task = await selection('task');
     return { preview:true, models:available, assistant, task,
       permission: permission(),
-      tools: toolCatalog({ assistantSelected: Boolean(assistant), workerSelected: Boolean(task),
+      tools: toolCatalog({ notes: notes.context(), assistantSelected: Boolean(assistant), workerSelected: Boolean(task),
         hasAttachments: Boolean(current?.attachments?.length) }),
       ...await history(), active:active(), terminal };
   }
@@ -925,6 +927,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   async function mutate(path, body) {
     if (path === '/history') return history(body.before);
     if (path === '/files') return files.handle(body);
+    if (path === '/notes') {
+      if (body?.op !== 'source') return notes.handle(body);
+      const saved = notes.handle({op:'list'});
+      if (saved.version !== body.version) throw Error('version_conflict');
+      if (!body.sourceId || !saved.items.some(item => item.sourceId === body.sourceId)) throw Error('invalid_note');
+      const row = main.rawDb.prepare("SELECT data_json FROM local_runtime_message_rows WHERE session_id=? AND msg_id=? AND role='user'")
+        .get(mainSessionId,body.sourceId);
+      const text = row && JSON.parse(row.data_json).msg_content;
+      return {text:typeof text === 'string' ? text : null};
+    }
     if (path === '/schedules') return schedules.handle(body);
     if (path === '/notifications') {
       const requests = await taskQuery.listPendingRequests();
@@ -1052,7 +1064,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment|notifications|schedules|tasks|task|task\/append|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment|notifications|notes|schedules|tasks|task|task\/append|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;

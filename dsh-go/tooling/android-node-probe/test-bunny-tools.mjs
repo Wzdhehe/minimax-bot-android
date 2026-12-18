@@ -2,6 +2,7 @@
 // P1 registry checks: one tool definition source drives role/condition lists,
 // settings catalog and all four provider request serializations.
 import assert from 'node:assert/strict';
+import { createBunnyNotes } from '../../runtime/minimax-bot-host/bunny-notes.mjs';
 import { DatabaseSync } from "node:sqlite";
 import { webInput, webResult } from './bunny-web-tools.mjs';
 import { createSchedules } from "../../runtime/minimax-bot-host/bunny-schedules.mjs";
@@ -11,7 +12,7 @@ import { TOOL_REGISTRY, systemPromptFor, toolCatalog, toolsForRequest, payload, 
 const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
 const FILE_NAMES = ['read','write','edit','grep','glob','web_search','web_fetch','mmx'];
 const ALL_NAMES = [
-  ...CRON_NAMES,
+  ...CRON_NAMES, 'remember', 'work_ledger',
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
@@ -819,3 +820,46 @@ for (const role of ['assistant','task']) {
     if (result.text) assert.equal(result.untrusted,true);
   }
 }
+
+for (const apiFormat of formats) {
+  const db = new DatabaseSync(':memory:');
+  const notes = createBunnyNotes({db});
+  const model = modelFor(apiFormat);
+  const source = {kind:'main',sessionId:'root',userMessageId:'original'};
+  const run = {source,model,permissionMode:'bypassPermissions'};
+  async function turn(current, events) {
+    const client = scriptedClient([events]);
+    await coordinate(current,{notes,client,input:[{role:'user',content:'Remember the preference'}],check(){}},()=>{});
+    return client.requests[0];
+  }
+  const text = textEvents(apiFormat,'ok');
+  const initial = requestToolNames(await turn(run,text),apiFormat);
+  assert.ok(initial.includes('work_ledger') && !initial.includes('remember'));
+  notes.handle({op:'toggle',version:0,enabled:true});
+  const args = {op:'save',key:'format',text:'uniquePreference123'};
+  await turn(run,toolEvents(apiFormat,'remember',args));
+  assert.equal(run.ask.permission.risk,'high');
+  assert.match(run.ask.steps[0].question,/uniquePreference123/);
+  assert.equal(notes.handle({op:'list'}).items.length,0);
+  const request = await turn({...run,permission:{...run.ask.permission,allow:true}},textEvents(apiFormat,'ok'));
+  assert.match(JSON.stringify(request),/uniquePreference123/);
+  // Enabling B4 must not hide MMX, bypass its approval or leak notes into its arguments.
+  const media = {source,model,permissionMode:'bypassPermissions'};
+  const mediaArgs = {command:'vision describe',prompt:'Identify this flower'};
+  const combined = requestToolNames(await turn(media,toolEvents(apiFormat,'mmx',mediaArgs)),apiFormat);
+  for (const name of ['mmx','remember','work_ledger']) assert.ok(combined.includes(name));
+  assert.equal(media.ask.permission.risk,'high');
+  assert.equal(media.ask.steps[0].question,mmxQuestion(mediaArgs));
+  assert.deepEqual(media.ask.permission.params,mediaArgs);
+  const task = await turn({model,role:'task'},textEvents(apiFormat,'ok'));
+  assert.doesNotMatch(JSON.stringify(task),/uniquePreference123|work_ledger|remember"/);
+  notes.handle({op:'toggle',version:2,enabled:false});
+  const off = await turn({source,model},textEvents(apiFormat,'ok'));
+  assert.doesNotMatch(JSON.stringify(off),/uniquePreference123/);
+  const ledger = {source,model,permissionMode:'auto'};
+  await turn(ledger,toolEvents(apiFormat,'work_ledger',{...args,kind:'question'}));
+  await turn({...ledger,permission:{...ledger.ask.permission,allow:false}},textEvents(apiFormat,'ok'));
+  assert.equal(notes.context().system,'');
+  db.close();
+}
+console.log('PASS: opt-in preference, approved main-only context and declined ledger across four protocols');

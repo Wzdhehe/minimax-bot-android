@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import 'bunny_art.dart';
 import 'bunny_settings.dart';
 import 'bunny_tasks.dart';
@@ -21,6 +22,7 @@ class BunnyTaskSidebar extends StatefulWidget {
     required this.onOpenLibrary,
     this.onHome,
     this.onSchedules,
+    this.onNotes,
   });
 
   final BunnyTaskCall call;
@@ -29,6 +31,7 @@ class BunnyTaskSidebar extends StatefulWidget {
   final Future<void> Function() onOpenLibrary;
   final VoidCallback? onHome;
   final VoidCallback? onSchedules;
+  final VoidCallback? onNotes;
 
   @override
   State<BunnyTaskSidebar> createState() => BunnyTaskSidebarState();
@@ -252,6 +255,17 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
                   trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
                   onTap: widget.onSchedules,
                 ),
+                if (widget.onNotes != null)
+                  ListTile(
+                    key: const Key('bunny.drawer.notes'),
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    leading: const Icon(Icons.bookmarks_outlined, size: 20),
+                    title: Text(lookupL10n(Localizations.localeOf(context)).bunnyNotesTitle),
+                    trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
+                    onTap: widget.onNotes,
+                  ),
               ],
             ),
           ),

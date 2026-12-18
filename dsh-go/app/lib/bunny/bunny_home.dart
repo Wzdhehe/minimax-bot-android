@@ -25,6 +25,7 @@ import 'bunny_files.dart';
 import 'bunny_markdown.dart';
 import 'bunny_model_sheet.dart';
 import 'bunny_schedules.dart';
+import 'bunny_notes.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
 import 'bunny_task_detail.dart';
@@ -1681,6 +1682,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (mounted) unawaited(_refreshTaskInbox());
   }
 
+  Future<void> _openNotes() async {
+    _closeSidebar();
+    await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnyNotesPage(call: _taskCall)));
+    if (mounted) await _reloadMessages();
+  }
+
   Future<void> _openSchedules([String? focusId]) async {
     _closeSidebar();
     await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnySchedulesPage(
@@ -2578,6 +2585,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       onOpenTask: _openTaskFromSidebar,
                       onOpenLibrary: _openLibraryFromSidebar,
                       onSchedules: _openSchedules,
+                      onNotes: _openNotes,
                       onHome: _closeSidebar,
                     ),
                   ),
@@ -2603,6 +2611,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                           onOpenTask: _openTaskFromSidebar,
                           onOpenLibrary: _openLibraryFromSidebar,
                           onSchedules: _openSchedules,
+                          onNotes: _openNotes,
                         ),
                       ),
                     ),

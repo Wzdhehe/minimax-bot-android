@@ -2885,6 +2885,63 @@ class L10nZh extends L10n {
   String get brandZhihu => '知乎';
 
   @override
+  String get bunnyNotesTitle => '记忆与工作账本';
+
+  @override
+  String get bunnyNotesMemory => '长期记忆';
+
+  @override
+  String get bunnyNotesLedger => '工作账本';
+
+  @override
+  String get bunnyNotesHint => '开启后，保存的偏好会随主聊请求发给当前模型。关闭后保留记录并停止引用。';
+
+  @override
+  String get bunnyNotesLedgerHint => '工作约束、纠正与未决问题会随主聊发送，独立于长期记忆。相同主题只保留最新内容。';
+
+  @override
+  String get bunnyNotesPrivacy => '请勿保存密钥。删除记录不会删除聊天原文或已有摘要。';
+
+  @override
+  String get bunnyNotesTopic => '主题';
+
+  @override
+  String get bunnyNotesText => '内容';
+
+  @override
+  String get bunnyNotesQuestion => '未决问题';
+
+  @override
+  String get bunnyNotesConstraint => '工作约束';
+
+  @override
+  String get bunnyNotesCorrection => '纠正';
+
+  @override
+  String get bunnyNotesForget => '删除这条记录？';
+
+  @override
+  String get bunnyNotesManual => '手动记录';
+
+  @override
+  String get bunnyNotesSource => '查看主聊来源';
+
+  @override
+  String get bunnyNotesMissing => '来源消息不可用';
+
+  @override
+  String get bunnyNotesFailed => '记录可能已变化，请刷新核对。每类最多 12 条，不支持密钥或多行内容。';
+
+  @override
+  String get bunnyNotesDuplicate => '此主题已有记录，请直接编辑。';
+
+  @override
+  String get bunnyNotesEmpty => '暂无记录';
+
+  @override
+  String get bunnyNotesApproval => '变更前始终确认';
+
+  @override
   String get catalogCurrentChat => '当前对话';
 
   @override

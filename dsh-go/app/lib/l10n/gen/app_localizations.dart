@@ -5294,6 +5294,120 @@ abstract class L10n {
   /// **'知乎'**
   String get brandZhihu;
 
+  /// No description provided for @bunnyNotesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'记忆与工作账本'**
+  String get bunnyNotesTitle;
+
+  /// No description provided for @bunnyNotesMemory.
+  ///
+  /// In zh, this message translates to:
+  /// **'长期记忆'**
+  String get bunnyNotesMemory;
+
+  /// No description provided for @bunnyNotesLedger.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作账本'**
+  String get bunnyNotesLedger;
+
+  /// No description provided for @bunnyNotesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后，保存的偏好会随主聊请求发给当前模型。关闭后保留记录并停止引用。'**
+  String get bunnyNotesHint;
+
+  /// No description provided for @bunnyNotesLedgerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作约束、纠正与未决问题会随主聊发送，独立于长期记忆。相同主题只保留最新内容。'**
+  String get bunnyNotesLedgerHint;
+
+  /// No description provided for @bunnyNotesPrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请勿保存密钥。删除记录不会删除聊天原文或已有摘要。'**
+  String get bunnyNotesPrivacy;
+
+  /// No description provided for @bunnyNotesTopic.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get bunnyNotesTopic;
+
+  /// No description provided for @bunnyNotesText.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容'**
+  String get bunnyNotesText;
+
+  /// No description provided for @bunnyNotesQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'未决问题'**
+  String get bunnyNotesQuestion;
+
+  /// No description provided for @bunnyNotesConstraint.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作约束'**
+  String get bunnyNotesConstraint;
+
+  /// No description provided for @bunnyNotesCorrection.
+  ///
+  /// In zh, this message translates to:
+  /// **'纠正'**
+  String get bunnyNotesCorrection;
+
+  /// No description provided for @bunnyNotesForget.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这条记录？'**
+  String get bunnyNotesForget;
+
+  /// No description provided for @bunnyNotesManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动记录'**
+  String get bunnyNotesManual;
+
+  /// No description provided for @bunnyNotesSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看主聊来源'**
+  String get bunnyNotesSource;
+
+  /// No description provided for @bunnyNotesMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源消息不可用'**
+  String get bunnyNotesMissing;
+
+  /// No description provided for @bunnyNotesFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'记录可能已变化，请刷新核对。每类最多 12 条，不支持密钥或多行内容。'**
+  String get bunnyNotesFailed;
+
+  /// No description provided for @bunnyNotesDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'此主题已有记录，请直接编辑。'**
+  String get bunnyNotesDuplicate;
+
+  /// No description provided for @bunnyNotesEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无记录'**
+  String get bunnyNotesEmpty;
+
+  /// No description provided for @bunnyNotesApproval.
+  ///
+  /// In zh, this message translates to:
+  /// **'变更前始终确认'**
+  String get bunnyNotesApproval;
+
   /// No description provided for @catalogCurrentChat.
   ///
   /// In zh, this message translates to:

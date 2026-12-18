@@ -1,6 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview 长期记忆与工作账本（B4，已合入 MMX 基线 be67544）
+
+从 Bunny 侧栏打开「记忆与工作账本」。长期记忆默认关闭，关闭后保留本地条目并停止将其附加到主聊。账本独立记录工作约束、纠正和未决问题。同一分区按完全一致的主题覆盖，改为纠正时沿用原主题，解决问题后删除。两个分区各限 12 条，主题 32、正文 160 个 UTF-16 单元。主库新增 bunny_mobile_notes，单一版本号保护读改写，不变更 user_version。POST /bunny/notes 沿用 Preview 的会话认证。
+
+助手通过 remember 和 work_ledger 提议变更。只有主聊有入口，所有权限模式都要确认，按请求、来源、摘要和版本核验。审批后可回看对应用户消息，手动编辑将来源更新为手动记录。模型收到启用的记录内容，不能将其作为授权依据。不会自动扫描附件提取偏好。删除停止从记录库注入，不清除原聊天、审批记录、已有摘要或已发出的请求。不要记入敏感信息。
+
+合并记录：以 03bd4ba 应用增量包 Git 补丁并逐项核对 SHA256 与 overlay，再三方合入 be67544。保留 MMX 媒体命令、强制审批、禁止 run_code 嵌套调用、原生凭据路径及测试。新增四协议联合断言，保存偏好后同一主聊请求可用 remember、work_ledger、mmx，完全访问下识图仍要求确认，识图参数与提议一致。
+
+合并后 Linux x86_64、Node 24.22.3、Flutter 3.50.3 实测。Node Bunny 177/177，扩展回归 193/193（含前述项目）。并行运行时一次 30 ms 死循环用例出现 ticks=0，原断言未改，单项连续三次和独立全套复跑均通过。四协议脚本、上下文 SQLite 双库、test-bunny-preview.py（官方 787f87af 输入重建、宿主 FD SQLite、脚本模型、MMX 及记忆与账本审批、查来源、重复与旧版本拒绝、重启恢复）均通过。Flutter Bunny 166/166，保留 effort 点击命中警告。l10n_merge.py --check 通过。静态分析无错误或警告，仍有 Material 导入弃用、主聊跨异步使用 context 的信息提示。需重建 Preview bundle 和 APK，尚未用真实模型、模拟器或真机核验本次合并。
+
 ## Bunny Preview · MMX 媒体工具（03bd4ba 之后）
 
 对照 MiniMax-AI/cli@95de8fee 的命令、鉴权与 endpoints。设置 → MMX CLI 选择已启用且已保存 Key 的官方 MiniMax 供应商，保存后可验证余额或额度接口。此验证不代表拥有全部媒体权限。搜索跟随选中的凭据，麦克风优先独立 ASR Key。只实现官方 API 子集，无 CLI 二进制、任意 Shell、OAuth 或插件加载。

@@ -1,0 +1,21 @@
+{
+  "bunnyNotesTitle": "Memory & work ledger",
+  "bunnyNotesMemory": "Long-term memory",
+  "bunnyNotesLedger": "Work ledger",
+  "bunnyNotesHint": "When on, saved preferences are sent to your main chat model. Turning this off keeps them locally and stops including them.",
+  "bunnyNotesLedgerHint": "Constraints, corrections and open questions go to the main chat model even when memory is off. Each topic keeps its latest entry.",
+  "bunnyNotesPrivacy": "Never save secrets. Deleting an entry keeps the chat and existing summaries.",
+  "bunnyNotesTopic": "Topic",
+  "bunnyNotesText": "Details",
+  "bunnyNotesQuestion": "Open question",
+  "bunnyNotesConstraint": "Constraint",
+  "bunnyNotesCorrection": "Correction",
+  "bunnyNotesForget": "Remove this entry?",
+  "bunnyNotesManual": "Manual entry",
+  "bunnyNotesSource": "View chat source",
+  "bunnyNotesMissing": "Source message unavailable",
+  "bunnyNotesFailed": "Refresh to check the latest state. Each section holds 12 entries. Avoid secrets and line breaks.",
+  "bunnyNotesDuplicate": "This topic already exists. Edit its entry instead.",
+  "bunnyNotesEmpty": "No entries yet",
+  "bunnyNotesApproval": "Always ask before changes"
+}
