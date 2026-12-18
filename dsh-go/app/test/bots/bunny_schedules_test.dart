@@ -34,7 +34,10 @@ void main() {
   testWidgets('drawer reuses the conversation avatar and confirms a daily reminder without a model', (tester) async {
     const channel = MethodChannel('dsh/app');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async => call.method == 'getTimeZoneId' ? 'Asia/Shanghai' : null);
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'getTimeZoneId' ? 'Asia/Shanghai' : null,
+    );
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final api = ScheduleClient();
     await tester.pumpWidget(bunnyApp(BunnyHome(client: api, settings: await memorySettings())));
@@ -58,6 +61,7 @@ void main() {
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
+    expect(api.changes.single['requestId'], matches(RegExp(r'^[a-f0-9]{32}$')));
     expect(api.changes.single, containsPair('timezone', 'Asia/Shanghai'));
     expect(api.changes.single, containsPair('kind', 'reminder'));
     expect(api.changes.single, containsPair('scheduleType', 'cron'));

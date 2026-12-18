@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,11 @@ import '../notify/notify_channel.dart';
 import 'bunny_tasks.dart';
 
 typedef _Data = Map<String, dynamic>;
+
+class BunnyScheduleError implements Exception {
+  const BunnyScheduleError(this.code);
+  final String code;
+}
 
 class BunnySchedulesPage extends StatefulWidget {
   const BunnySchedulesPage({super.key, required this.call, required this.openTask, this.focusId});
@@ -23,6 +29,7 @@ class _SchedulesState extends State<BunnySchedulesPage> {
   final _notify = NotifyChannel();
   List<_Data>? jobs;
   bool busy = false, failed = false;
+  Future<void> _tail = Future.value();
   Timer? timer;
   String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
 
@@ -41,8 +48,12 @@ class _SchedulesState extends State<BunnySchedulesPage> {
     super.dispose();
   }
 
-  Future<void> refresh([_Data? change]) async {
-    if (busy) return;
+  Future<void> refresh([_Data? change]) {
+    return _tail = _tail.then((_) => _refresh(change));
+  }
+
+  Future<void> _refresh(_Data? change) async {
+    if (!mounted) return;
     busy = true;
     if (change != null) setState(() {});
     try {
@@ -75,15 +86,26 @@ class _SchedulesState extends State<BunnySchedulesPage> {
 
   Future<void> act(_Data job, String op) async {
     if (op == 'edit') return edit(job);
-    if (op == 'delete') {
+    if (op == 'delete' || op == 'acknowledge') {
+      final review = op == 'acknowledge';
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(t('删除这个计划？', 'Delete schedule?')),
-          content: Text(t('已派出的工作会话会保留。', 'Existing task conversations will be kept.')),
+          title: Text(review ? t('已核对工作会话？', 'Reviewed task chats?') : t('删除这个计划？', 'Delete schedule?')),
+          content: Text(
+            review
+                ? t(
+                    '旧任务可能仍会运行。核对后计划保持暂停，不会重试。',
+                    'The task might still run. This leaves the schedule inactive without retrying.',
+                  )
+                : t('已派出的工作会话会保留。', 'Existing task conversations will be kept.'),
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('取消', 'Cancel'))),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('删除', 'Delete'))),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(review ? t('已核对', 'Reviewed') : t('删除', 'Delete')),
+            ),
           ],
         ),
       );
@@ -106,8 +128,14 @@ class _SchedulesState extends State<BunnySchedulesPage> {
     final String? session = job['sessionId'];
     final state = switch (status) {
       'paused' => t('已暂停', 'Paused'),
-      'missed' => t('已错过，请重新安排', 'Missed · reschedule to run'),
-      'failed' => t('派发失败，请检查工作模型', 'Dispatch failed · check work model'),
+      'reviewed' => t('已核对，可重新安排', 'Reviewed · ready to reschedule'),
+      'missed' => daily ? t('本次错过，下次照常', 'Skipped this run only') : t('已错过，请重新安排', 'Missed · reschedule to run'),
+      'failed' => switch (job['reason']) {
+        'bunny_model_unavailable' => t('工作模型不可用', 'Work model unavailable'),
+        'bunny_task_busy' => t('工作队列繁忙', 'Task queue busy'),
+        'bunny_assignment_space_unavailable' => t('任务存储不可用', 'Task storage unavailable'),
+        _ => t('未能派发，请查看工作会话', 'Dispatch failed · check task chats'),
+      },
       'unknown' => t('运行中断，结果待核对', 'Interrupted · verify result'),
       'dispatching' => t('正在派发', 'Dispatching'),
       'submitted' => t('已派发', 'Dispatched'),
@@ -141,12 +169,14 @@ class _SchedulesState extends State<BunnySchedulesPage> {
                 PopupMenuButton<String>(
                   enabled: !busy && status != 'dispatching',
                   onSelected: (op) => act(job, op),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'edit', child: Text(t('编辑与改期', 'Edit or reschedule'))),
-                    if (next != null) PopupMenuItem(value: 'pause', child: Text(t('暂停', 'Pause'))),
-                    if (canResume) PopupMenuItem(value: 'resume', child: Text(t('恢复', 'Resume'))),
-                    PopupMenuItem(value: 'delete', child: Text(t('删除', 'Delete'))),
-                  ],
+                  itemBuilder: (_) => status == 'unknown'
+                      ? [PopupMenuItem(value: 'acknowledge', child: Text(t('核对派发结果', 'Review dispatch')))]
+                      : [
+                          PopupMenuItem(value: 'edit', child: Text(t('编辑与改期', 'Edit or reschedule'))),
+                          if (next != null) PopupMenuItem(value: 'pause', child: Text(t('暂停', 'Pause'))),
+                          if (canResume) PopupMenuItem(value: 'resume', child: Text(t('恢复', 'Resume'))),
+                          PopupMenuItem(value: 'delete', child: Text(t('删除', 'Delete'))),
+                        ],
                 ),
               ],
             ),
@@ -257,6 +287,9 @@ class _EditorState extends State<_Editor> {
   late DateTime date;
   late TimeOfDay time;
   bool saving = false, failed = false;
+  String? validation;
+  final _random = Random.secure();
+  late final _requestId = List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
   @override
   void initState() {
@@ -292,6 +325,7 @@ class _EditorState extends State<_Editor> {
       final job = widget.job;
       await widget.call('schedules', {
         'op': job == null ? 'create' : 'edit',
+        if (job == null) 'requestId': _requestId,
         if (job != null) ...{'id': job['id'], 'version': job['version']},
         'prompt': text.text.trim(),
         'kind': task ? 'task' : 'reminder',
@@ -300,6 +334,15 @@ class _EditorState extends State<_Editor> {
         if (daily) ...{'hour': time.hour, 'minutes': time.minute} else 'runAtMs': target.millisecondsSinceEpoch,
       });
       if (mounted) Navigator.pop(context, true);
+    } on BunnyScheduleError catch (error) {
+      if (mounted)
+        setState(() {
+          saving = false;
+          failed = error.code != 'invalid_schedule';
+          validation = failed
+              ? t('计划已变化，请返回列表刷新。', 'Schedule changed. Refresh the list.')
+              : t('请检查时间、时区及计划内容。', 'Check the time, zone and instructions.');
+        });
     } catch (_) {
       if (mounted)
         setState(() {
@@ -380,8 +423,8 @@ class _EditorState extends State<_Editor> {
             Text(
               task
                   ? t(
-                      '按手机当前时区安排。到点使用工作模型，可能产生费用。错过一分钟后需手动改期。',
-                      'Uses the current device zone and work model. Charges may apply. Reschedule if missed by a minute.',
+                      '按手机当前时区安排。到点使用工作模型，可能产生费用。迟到满一分钟跳过本次。',
+                      'Uses the current device zone and work model. Charges may apply. Runs a minute late are skipped.',
                     )
                   : t(
                       '按手机当前时区安排，不调用模型。请开启系统通知。',
@@ -389,7 +432,10 @@ class _EditorState extends State<_Editor> {
                     ),
             ),
             const SizedBox(height: 20),
-            if (failed) Text(t('未确认保存结果，请返回列表刷新核对。', 'Save not confirmed. Refresh the list before retrying.')),
+            if (validation != null)
+              Text(validation!)
+            else if (failed)
+              Text(t('未确认保存结果，请返回列表刷新核对。', 'Save not confirmed. Refresh the list before retrying.')),
             FilledButton(
               key: const Key('bunny.schedule.save'),
               onPressed: saving || failed || invalid || text.text.trim().isEmpty ? null : save,

@@ -104,6 +104,10 @@ class BunnyClient {
           final error = jsonDecode(data);
           if (error is Map) code = error['error'];
         } catch (_) {}
+        if (action == 'schedules' && code is String &&
+            const {'version_conflict','invalid_schedule','schedule_uncertain'}.contains(code)) {
+          throw BunnyScheduleError(code);
+        }
         if (code == 'version_conflict') throw const BunnyConflictException();
         if (code is String && _sendErrorCodes.contains(code)) {
           throw BunnyAttachmentException(code);

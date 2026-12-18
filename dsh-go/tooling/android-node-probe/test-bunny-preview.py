@@ -144,7 +144,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert state['models'] == [] and not state['assistant'] and not state['task']
                 assert state['permission'] == 'default'
                 assert request('bunny/files', dict(op='list')) == dict(folders=[], files=[])
-                job = request('bunny/schedules', dict(op='create', kind='reminder', prompt='check results',
+                job = request('bunny/schedules', dict(op='create', requestId='daily-01', kind='reminder', prompt='check results',
                               timezone='Asia/Shanghai', scheduleType='cron', hour=9, minutes=0))
                 assert job['schedule'] == '0 9 * * *'
                 assert request('bunny/notifications', {}) == dict(events=[], pending=[])
@@ -203,7 +203,7 @@ with tempfile.TemporaryDirectory() as work:
                 before = len(request('bunny/tasks')['tasks'])
                 target = int(time.time()*1000) + 1000
                 for kind in ('reminder', 'task'):
-                    request('bunny/schedules', dict(op='create', kind=kind, prompt='Check results',
+                    request('bunny/schedules', dict(op='create', requestId='run-'+kind, kind=kind, prompt='Check results',
                             timezone='UTC', scheduleType='once', runAtMs=target))
                 for _ in range(18):
                     time.sleep(1)

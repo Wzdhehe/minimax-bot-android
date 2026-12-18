@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Mobile subset of MiniMax-AI/minimax-code 787f87af, packages/agent-modules/cron/src/types.ts.
 // The official Bunny schedule origin table is for IM addresses, not job storage.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const check = ok => { if (!ok) throw Error('invalid_schedule'); };
 const minute = 60000;
@@ -14,7 +14,7 @@ const local = (formatter, ms) => {
   return Date.UTC(+fields.year, +fields.month - 1, +fields.day, +fields.hour, +fields.minute);
 };
 
-// At most one run per civil day, skipping a non-existent spring-forward time.
+// At most one run per civil day, rolling gaps forward to the first valid minute like Croner.
 export function nextDaily(after, timezone, hour, minutes) {
   const formatter = format(timezone);
   const wall = local(formatter, after);
@@ -22,11 +22,21 @@ export function nextDaily(after, timezone, hour, minutes) {
   let target = Math.floor(wall / day) * day + (hour * 60 + minutes) * minute;
   if (target <= wall) target += day;
   for (let i = 0; i < 4; i++, target += day) {
-    const candidates = new Set();
+    const candidates = new Set(), probes = [];
     for (const offset of [-day, 0, day]) {
       const probe = target + offset;
       const utc = target - (local(formatter, probe) - probe);
+      probes.push(utc);
       if (local(formatter, utc) === target) candidates.add(utc);
+    }
+    if (!candidates.size) {
+      let low = Math.min(...probes), high = Math.max(...probes);
+      while (high - low > minute) {
+        const mid = Math.floor((high + low) / (2 * minute)) * minute;
+        if (local(formatter, mid) < target) low = mid;
+        else high = mid;
+      }
+      if (local(formatter, high) >= target) candidates.add(high);
     }
     const first = Math.min(...candidates);
     if (Number.isFinite(first) && first > after) return first;
@@ -43,8 +53,12 @@ function next(job, after) {
   return nextDaily(after, job.timezone, h, m);
 }
 
-export function createSchedules({db, now = Date.now, dispatch, notify = () => {}}) {
+export function createSchedules({db, now = Date.now, dispatch, notify = () => {}, timeoutMs = 30000}) {
   db.exec('CREATE TABLE IF NOT EXISTS bunny_mobile_schedules (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+  // Retain request fingerprints even after deletion, never the deleted prompt.
+  db.exec('CREATE TABLE IF NOT EXISTS bunny_schedule_receipts (request TEXT PRIMARY KEY, job TEXT NOT NULL, digest TEXT NOT NULL)');
+  const receipt = db.prepare('SELECT job,digest FROM bunny_schedule_receipts WHERE request=?');
+  const remember = db.prepare('INSERT INTO bunny_schedule_receipts VALUES (?,?,?)');
   const all = db.prepare('SELECT data FROM bunny_mobile_schedules');
   const put = db.prepare('INSERT OR REPLACE INTO bunny_mobile_schedules VALUES (?,?)');
   const get = db.prepare('SELECT data FROM bunny_mobile_schedules WHERE id=?');
@@ -60,7 +74,8 @@ export function createSchedules({db, now = Date.now, dispatch, notify = () => {}
   // A crash between claim and assignment leaves an uncertain result. Never
   // repeat a potentially billable action when the runtime comes back.
   for (const job of list()) if (job.status === 'dispatching') {
-    save({...job, status: 'unknown', disabled: true, nextAtMs: null});
+    save({...job, status:'unknown', disabled:true, nextAtMs:null});
+    notify({kind:'scheduleUnknown', id:job.id + ':' + job.version, sessionId:job.id});
   }
 
   function handle(body) {
@@ -69,12 +84,17 @@ export function createSchedules({db, now = Date.now, dispatch, notify = () => {}
     if (op === 'list') return {items: list()};
     const previous = typeof id === 'string' ? read(id) : null;
     if (op === 'create') {
-      check(id === undefined && list().length < 100);
+      check(id === undefined && typeof body.requestId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(body.requestId));
     } else {
-      check(previous && previous.version === version && previous.status !== 'dispatching');
+      if (!previous || previous.version !== version || previous.status === 'dispatching') throw Error('version_conflict');
+      if (previous.status === 'unknown') {
+        if (op !== 'acknowledge') throw Error('schedule_uncertain');
+        return save({...previous, status:'reviewed'});
+      }
       if (op === 'delete') { remove.run(id); return {}; }
       if (op === 'pause' || op === 'resume') {
         const disabled = op === 'pause';
+        check(disabled ? previous.nextAtMs != null : previous.status === 'paused');
         return save({...previous, disabled, nextAtMs: disabled ? null : next(previous, now()),
           status: disabled ? 'paused' : 'ready'});
       }
@@ -83,7 +103,7 @@ export function createSchedules({db, now = Date.now, dispatch, notify = () => {}
     const {kind, timezone, scheduleType, runAtMs, hour, minutes} = body;
     check(['task','reminder'].includes(kind) && ['once','cron'].includes(scheduleType));
     check(typeof timezone === 'string' && timezone.length > 0 && timezone.length <= 80);
-    format(timezone);
+    try { format(timezone); } catch { throw Error('invalid_schedule'); }
     check(typeof body.prompt === 'string' && body.prompt.trim() && body.prompt.length <= 2000);
     if (scheduleType === 'cron') check(Number.isInteger(hour) && hour >= 0 && hour < 24 &&
       Number.isInteger(minutes) && minutes >= 0 && minutes < 60);
@@ -91,49 +111,95 @@ export function createSchedules({db, now = Date.now, dispatch, notify = () => {}
       kind, prompt: body.prompt.trim(), timezone, scheduleType, disabled: false, status: 'ready',
       session: {mode:'new'}, ...(scheduleType === 'once' ? {runAtMs, schedule:'once'} :
         {schedule: minutes + ' ' + hour + ' * * *'})};
+    if (previous) {
+      job.nextAtMs = next(job, now());
+      if (previous.sessionId) job.sessionId = previous.sessionId;
+      return save(job);
+    }
+    const digest = createHash('sha256').update(JSON.stringify([kind, job.prompt, timezone,
+      scheduleType, job.runAtMs, job.schedule])).digest('hex');
+    const prior = receipt.get(body.requestId);
+    if (prior) {
+      const existing = read(prior.job);
+      if (!existing || prior.digest !== digest) throw Error('version_conflict');
+      return existing;
+    }
+    check(list().length < 100);
     job.nextAtMs = next(job, now());
-    return save(job);
+    db.exec('SAVEPOINT schedule_create');
+    try {
+      remember.run(body.requestId, job.id, digest);
+      save(job);
+      db.exec('RELEASE schedule_create');
+      return job;
+    } catch (error) {
+      db.exec('ROLLBACK TO schedule_create; RELEASE schedule_create');
+      throw error;
+    }
   }
 
-  let running, timer, closed = false;
-  async function due() {
-    for (const candidate of list()) {
-      if (closed) return;
-      const job = read(candidate.id);
-      const time = now();
-      if (!job || job.disabled || job.nextAtMs == null || job.nextAtMs > time) continue;
+  let timer, closed = false;
+  const pending = new Set();
+  async function submit(claim, source) {
+    const controller = new AbortController();
+    let deadline;
+    const expiry = new Promise(resolve => {
+      deadline = setTimeout(() => {
+        resolve({status:'unknown', disabled:true, nextAtMs:null});
+        controller.abort();
+      }, timeoutMs);
+    });
+    const work = Promise.resolve().then(async () => {
+      const result = await dispatch(claim.prompt, source, controller.signal);
+      check(result?.sessionId);
+      return {sessionId:result.sessionId, status:'submitted'};
+    }).catch(error => ({
+      status:'failed',
+      reason: ['bunny_model_unavailable','bunny_assignment_space_unavailable','bunny_task_busy']
+        .includes(error?.message) ? error.message : 'dispatch_failed',
+    }));
+    let outcome;
+    try { outcome = await Promise.race([work, expiry]); }
+    finally { clearTimeout(deadline); }
+    const current = read(claim.id);
+    if (current?.version !== claim.version || current.status !== 'dispatching') return;
+    save({...current, ...outcome});
+    if (outcome.status !== 'submitted') {
+      notify({kind:outcome.status === 'unknown' ? 'scheduleUnknown' : 'scheduleFailed', id:source, sessionId:claim.id});
+    }
+  }
+
+  async function tick() {
+    if (closed) return;
+    const time = now();
+    const claimed = [];
+    // Snapshot the clock and persist every claim before awaiting external work.
+    for (const job of list()) {
+      if (job.disabled || job.status === 'dispatching' || job.nextAtMs == null || job.nextAtMs > time) continue;
       const slot = job.nextAtMs;
       const source = job.id + ':' + slot;
+      job.disabled = job.scheduleType === 'once';
+      job.nextAtMs = job.disabled ? null : next(job, time);
+      job.lastSlotMs = slot;
+      delete job.reason;
       if (job.kind === 'task' && time - slot >= minute) {
-        save({...job, disabled:true, nextAtMs:null, status:'missed'});
+        save({...job, status:'missed'});
         notify({kind:'missed', id:source, sessionId:job.id});
         continue;
       }
-      job.disabled = job.scheduleType === 'once';
-      job.nextAtMs = job.disabled ? null : next(job, time);
       job.lastAtMs = time;
-      delete job.sessionId;
       if (job.kind === 'reminder') {
         save({...job, status:'reminded'});
         notify({kind:'reminder', id:source, sessionId:job.id});
         continue;
       }
       save({...job, status:'dispatching'});
-      try {
-        const result = await dispatch(job.prompt, source);
-        check(result?.sessionId);
-        job.sessionId = result.sessionId;
-        job.status = 'submitted';
-      } catch {
-        job.status = 'failed';
-      }
-      save(job);
-      if (job.status === 'failed') notify({kind:'scheduleFailed', id:source, sessionId:job.id});
+      const operation = submit(read(job.id), source);
+      pending.add(operation);
+      operation.then(() => pending.delete(operation), () => pending.delete(operation));
+      claimed.push(operation);
     }
-  }
-  function tick() {
-    if (!running) running = due().finally(() => { running = null; });
-    return running;
+    await Promise.allSettled(claimed);
   }
   return {
     handle, tick,
@@ -144,6 +210,6 @@ export function createSchedules({db, now = Date.now, dispatch, notify = () => {}
       timer.unref?.();
       poll();
     },
-    async close() { closed = true; clearInterval(timer); await running; },
+    async close() { closed = true; clearInterval(timer); await Promise.allSettled([...pending]); },
   };
 }

@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
+import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createSchedules, nextDaily} from './bunny-schedules.mjs';
 
-function fixture(dispatch = async () => ({sessionId:'worker-1'})) {
+function fixture(dispatch = async () => ({sessionId:'worker-1'}), timeoutMs) {
   const db = new DatabaseSync(':memory:');
   const events = [];
   let time = Date.UTC(2026, 0, 1);
-  const start = () => createSchedules({db, now:() => time, notify:e => events.push(e), dispatch});
+  const start = () => createSchedules({db, timeoutMs, now:() => time, notify:e => events.push(e), dispatch});
   const api = start();
-  const add = patch => api.handle({op:'create', kind:'task', timezone:'Asia/Shanghai',
+  const add = patch => api.handle({op:'create', requestId:randomUUID(), kind:'task', timezone:'Asia/Shanghai',
     scheduleType:'once', runAtMs:time + 60000, prompt:'report', ...patch});
   const list = () => api.handle({op:'list'}).items;
   return {...api, add, list, start, advance:ms => { time += ms; }, events};
 }
-test('official daily expression follows local time and skips DST gaps and double runs', () => {
+test('official daily expression follows local time and advances past DST gaps and double runs', () => {
   const at = (iso,h,m) => new Date(nextDaily(Date.parse(iso),'America/New_York',h,m)).toISOString();
-  assert.equal(at('2026-03-08T05:00Z',2,30),'2026-03-09T06:30:00.000Z');
+  assert.equal(at('2026-03-08T05:00Z',2,30),'2026-03-08T07:00:00.000Z');
   assert.equal(at('2026-11-01T05:30Z',1,30),'2026-11-02T06:30:00.000Z');
   assert.equal(at('2026-11-01T06:00Z',1,30),'2026-11-02T06:30:00.000Z');
 });
@@ -81,4 +82,53 @@ test('invalid timezones and invalid expressions never reach storage', () => {
   for (const invalid of [{timezone:'??'}, {runAtMs:1}, {scheduleType:'cron',hour:25,minutes:0},
       {kind:'shell'}, {prompt:' '}]) assert.throws(() => f.add(invalid));
   assert.deepEqual(f.list(),[]);
+});
+
+test('a create receipt survives restart, edit and deletion without a second charge',async()=>{
+  let calls=0;
+  const f=fixture(async()=>({sessionId:String(++calls)}));
+  const body={op:'create',requestId:'original',kind:'task',scheduleType:'once',timezone:'UTC',
+    runAtMs:Date.UTC(2026,0,1,0,1),prompt:'report'};
+  const job=f.handle(body);
+  assert.equal(f.start().handle(body).id,job.id);
+  assert.throws(()=>f.handle({...body,prompt:'changed'}),/version_conflict/);
+  f.advance(60000);
+  await f.tick();
+  assert.equal(f.handle(body).version,3);
+  assert.throws(()=>f.handle({...job,version:2,op:'delete'}),/version_conflict/);
+  f.handle({...f.list()[0],op:'delete'});
+  assert.throws(()=>f.handle(body),/version_conflict/);
+  assert.equal(calls,1);
+});
+
+test('hung dispatch cannot block reminders or later work, late completion cannot erase unknown', async()=>{
+  let resolve;
+  const f=fixture(text=>text==='hang'?new Promise(r=>resolve=r):{sessionId:'ok'},40);
+  const job=f.add({prompt:'hang'});
+  f.add();
+  f.add({kind:'reminder'});
+  f.advance(60000);
+  const running=f.tick();
+  assert.equal(f.events[0].kind,'reminder');
+  f.add({kind:'reminder'});
+  f.advance(60000);
+  await f.tick();
+  assert.equal(f.events.length,2);
+  await running;
+  const uncertain=f.list().find(x=>x.id===job.id);
+  assert.equal(uncertain.status,'unknown');
+  assert.ok(f.list().some(x=>x.sessionId==='ok'));
+  for(const op of ['edit','pause','resume','delete']) assert.throws(()=>f.handle({...uncertain,op}),/schedule_uncertain/);
+  resolve({sessionId:'late'});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(f.handle({...uncertain,op:'acknowledge'}).status,'reviewed');
+});
+
+test('late daily work skips one occurrence and keeps the next day',async()=>{
+  const f=fixture();
+  f.add({scheduleType:'cron',hour:8,minutes:1});
+  f.advance(120000);
+  await f.tick();
+  assert.equal(f.list()[0].nextAtMs,Date.UTC(2026,0,2,0,1));
+  assert.equal(f.events[0].kind,'missed');
 });

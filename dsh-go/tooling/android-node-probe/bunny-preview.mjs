@@ -73,7 +73,7 @@ export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 // Only stable, user-actionable codes cross the local preview HTTP boundary.
 // Any other failure remains the generic preview_unavailable response.
 const PREVIEW_ERROR_CODES = new Set([
-  'version_conflict', 'unsupported_file', 'request_too_large', 'file_too_large',
+  'version_conflict', 'invalid_schedule', 'schedule_uncertain', 'unsupported_file', 'request_too_large', 'file_too_large',
   'context_window_too_small', 'invalid_file', 'local_file_unavailable', 'local_file_revoked',
   'not_seekable', 'size_unknown', 'permission_expired', 'ask_state_changed',
   'bunny_task_invalid', 'bunny_task_not_found', 'bunny_task_unavailable', 'bunny_task_closed',
@@ -871,6 +871,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       spaceId: created?.space?.id,
       providerId: model.providerId,
       modelId: model.modelId,
+      ...(mainRun.id === 'scheduled' ? {scheduleSource:callId} : {}),
       queued: created?.queued === true,
       reused: created?.reused === true,
     });
@@ -879,9 +880,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   }
   const schedules = createSchedules({
     db: main.rawDb, now, notify: notice,
-    async dispatch(prompt, source) {
+    async dispatch(prompt, source, deadline) {
       const worker = await selection('task');
-      if (!worker || !enabled()) throw Error('bunny_model_unavailable');
+      if (deadline.aborted || !worker || !enabled()) throw Error('bunny_model_unavailable');
       return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker} });
     },
   });

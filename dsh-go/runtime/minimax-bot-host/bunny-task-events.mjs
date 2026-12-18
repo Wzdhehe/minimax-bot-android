@@ -434,13 +434,14 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
   }
   return Object.freeze({
     append,
-    taskCreated(sessionId, { title, mainSessionId, spaceName, spaceId, providerId, modelId, queued, reused } = {}) {
+    taskCreated(sessionId, { title, mainSessionId, spaceName, spaceId, providerId, modelId, queued, reused, scheduleSource } = {}) {
       if (!identifier(sessionId)) return undefined;
       return append(sessionId, {
         type: TASK_EVENT_TYPES.taskCreated,
         payload: {
           title: typeof title === 'string' ? title : '',
           ...(identifier(mainSessionId) ? { mainSessionId } : {}),
+          ...(typeof scheduleSource === 'string' ? {scheduleSource} : {}),
           ...(typeof spaceName === 'string' && spaceName ? { spaceName } : {}),
           ...(typeof spaceId === 'string' && spaceId ? { spaceId } : {}),
           ...(typeof providerId === 'string' && providerId ? { providerId } : {}),
