@@ -18,6 +18,7 @@ import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-p
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
 import { createBunnyAssignments, criterionText } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
+import { createSchedules } from '../../runtime/minimax-bot-host/bunny-schedules.mjs';
 import { createBunnyTaskScheduler } from '../../runtime/minimax-bot-host/bunny-task-scheduler.mjs';
 import {
   createBunnyTaskEventStore, createBunnyTaskQuery, createBunnyTaskEventRecorder,
@@ -802,8 +803,19 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       });
     },
   });
+  // Only opaque routing IDs and finite event types cross the notification bridge.
+  const notices = new Map();
+  function notice(event) {
+    notices.set(event.id, event);
+    if (notices.size > 64) notices.delete(notices.keys().next().value);
+  }
   taskReports = createBunnyTaskReports({
-    onDelivered: reportWake.enqueue,
+    onDelivered(report) {
+      reportWake.enqueue(report);
+      if (['completed','failed'].includes(report.state)) {
+        notice({id:report.reportKey, kind:report.state, sessionId:report.sessionId});
+      }
+    },
     rawDb: main.rawDb,
     mainSessionId,
     readTask: readTaskForReport,
@@ -861,6 +873,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     Promise.resolve(tasks.kick()).catch(() => {});
     return created;
   }
+  const schedules = createSchedules({
+    db: main.rawDb, now, notify: notice,
+    async dispatch(prompt, source) {
+      const worker = await selection('task');
+      if (!worker || !enabled()) throw Error('bunny_model_unavailable');
+      return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker} });
+    },
+  });
   const sendController = createPreviewSendController({
     now, meta, patch, selection,
     permissionMode: permission,
@@ -869,6 +889,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     onStart(run) { current = run; terminal = undefined; },
     onFinish(run, status) {
       if (current === run) { terminal = status; current = undefined; }
+      if (status === 'completed') notice({id:run.id, kind:'chat', sessionId:mainSessionId});
       if (run.userId) patch(run.userId, { turn: status });
     },
   });
@@ -889,6 +910,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   async function mutate(path, body) {
     if (path === '/history') return history(body.before);
     if (path === '/files') return files.handle(body);
+    if (path === '/schedules') return schedules.handle(body);
+    if (path === '/notifications') {
+      const requests = await taskQuery.listPendingRequests();
+      return {events: [...notices.values()], pending: requests.filter(x => x.request.status === 'pending')
+        .map(({task, request}) => ({sessionId:task.sessionId, kind:request.kind, id:request.requestId}))};
+    }
     if (path === '/tasks') return taskQuery.listTasks(body ?? {});
     if (path === '/task') return taskQuery.getTask(body ?? {});
     if (path === '/task/inbox') return taskInbox();
@@ -1003,7 +1030,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment|tasks|task|task\/append|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|history|skip|test|permission|files|attachment|notifications|schedules|tasks|task|task\/append|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;
@@ -1018,12 +1045,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   });
   await transport.listenServer(server);
   const pump = startBotFdIngress({ transport, next: connections.next, signal });
+  schedules.start();
   onReady();
   return { done: pump.done, async close() {
     closed = true;
     connections.cancel();
     await pump.close().catch(() => {});
     transport.close();
+    await schedules.close();
     await reportWake.close();
     await tasks.close();
     await taskExecutor.close();

@@ -144,12 +144,21 @@ with tempfile.TemporaryDirectory() as work:
                 assert state['models'] == [] and not state['assistant'] and not state['task']
                 assert state['permission'] == 'default'
                 assert request('bunny/files', dict(op='list')) == dict(folders=[], files=[])
+                job = request('bunny/schedules', dict(op='create', kind='reminder', prompt='check results',
+                              timezone='Asia/Shanghai', scheduleType='cron', hour=9, minutes=0))
+                assert job['schedule'] == '0 9 * * *'
+                assert request('bunny/notifications', {}) == dict(events=[], pending=[])
+                assert request('bunny/schedules', dict(op='pause', id=job['id'], version=1))['disabled']
+                request('bunny/schedules', dict(op='delete', id=job['id'], version=1), expect=409)
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
             if step in (1, 3):
                 if step == 1:
                     assert not state['messages'] and not state['assistant']
+                    saved, = request('bunny/schedules', dict(op='list'))['items']
+                    assert saved['disabled'] and saved['prompt'] == 'check results'
+                    request('bunny/schedules', dict(op='delete', id=saved['id'], version=saved['version']))
                 assert state['permission'] == 'auto'
                 for role, model in [('assistant','assistant'),('task','worker')]:
                     request('bunny/model', dict(role=role, providerId='native', modelId=model))
