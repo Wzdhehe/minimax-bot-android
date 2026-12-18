@@ -86,6 +86,16 @@ class BunnyClient {
   }
 
   Future<BunnyData> call(String action, [BunnyData? body]) async {
+    if (action == 'send' && body != null) {
+      try {
+        final zone = await const MethodChannel('dsh/app').invokeMethod<String>('getTimeZoneId');
+        if (zone != null && zone.isNotEmpty) body = {...body, 'timezone': zone};
+      } on PlatformException {
+        // Sending ordinary messages does not depend on schedule support.
+      } on MissingPluginException {
+        // Some hosts have no Android clock bridge.
+      }
+    }
     final request = await _http
         .openUrl(body == null ? 'GET' : 'POST', _base!.resolve('/bunny/$action'))
         .timeout(const Duration(seconds: 10));

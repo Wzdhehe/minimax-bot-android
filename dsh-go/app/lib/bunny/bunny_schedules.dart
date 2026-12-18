@@ -231,6 +231,8 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                 ),
               ],
             ),
+            if (job['title'] is String && job['title'] != job['prompt'])
+              Text(job['title'], style: Theme.of(context).textTheme.titleSmall),
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: Text(job['prompt'], style: Theme.of(context).textTheme.titleMedium),
@@ -362,6 +364,7 @@ class _Editor extends StatefulWidget {
 class _EditorState extends State<_Editor> {
   late final text = TextEditingController(text: widget.job?['prompt']);
   late bool task = widget.job?['kind'] == 'task', daily = widget.job?['scheduleType'] == 'cron';
+  String? get dailyZone => daily && widget.job?['scheduleType'] == 'cron' ? (widget.job?['timezone'] as String?) : null;
   late DateTime date;
   late TimeOfDay time;
   bool saving = false, failed = false;
@@ -378,7 +381,7 @@ class _EditorState extends State<_Editor> {
         ? DateTime.fromMillisecondsSinceEpoch(ms)
         : now.add(const Duration(hours: 1));
     time = TimeOfDay.fromDateTime(date);
-    if (daily && ms == null) {
+    if (daily) {
       final parts = (widget.job!['schedule'] as String).split(' ');
       time = TimeOfDay(hour: int.parse(parts[1]), minute: int.parse(parts[0]));
     }
@@ -398,7 +401,7 @@ class _EditorState extends State<_Editor> {
       failed = false;
     });
     try {
-      final zone = await const MethodChannel('dsh/app').invokeMethod<String>('getTimeZoneId');
+      final zone = dailyZone ?? await const MethodChannel('dsh/app').invokeMethod<String>('getTimeZoneId');
       if (zone == null || zone.isEmpty || !mounted) throw StateError('timezone');
       final job = widget.job;
       await widget.call('schedules', {
@@ -497,16 +500,17 @@ class _EditorState extends State<_Editor> {
                       if (mounted && value != null) setState(() => time = value);
                     },
             ),
+            if (dailyZone != null) Text('${t("计划时区", "Schedule zone")} · $dailyZone'),
             if (invalid) Text(t('请选择未来的有效时间', 'Choose a valid future time')),
             Text(
               task
                   ? t(
-                      '按手机当前时区安排。到点使用工作模型，可能产生费用。迟到满一分钟跳过本次。',
-                      'Uses the current device zone and work model. Charges may apply. Runs a minute late are skipped.',
+                      '到点使用工作模型，可能产生费用。迟到满一分钟跳过本次。',
+                      'Uses the work model. Charges may apply. Runs a minute late are skipped.',
                     )
                   : t(
-                      '按手机当前时区安排，不调用模型。请开启系统通知。',
-                      'Uses the current device zone without calling a model. Enable system notifications.',
+                      '不调用模型。请开启系统通知。',
+                      'No model call. Enable system notifications.',
                     ),
             ),
             const SizedBox(height: 20),

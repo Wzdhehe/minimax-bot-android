@@ -3,6 +3,7 @@
 // user a question, delegate a self-contained task to the work model, and
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
+import { cronTools, prepareCron, commitCron } from './bunny-cron-tools.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { createZipBudget, listZipEntries, readZipEntry } from './bunny-attachments.mjs';
 import { createLocalFileReader } from './bunny-local-files.mjs';
@@ -22,6 +23,7 @@ const ATTACHMENT_WORKER = ['model', 'worker-model', 'current-attachment'];
 // classification and the read-only settings catalog. Keep definitions plain:
 // only name/description/parameters are serialized into provider requests.
 export const TOOL_REGISTRY = [
+  ...cronTools,
   {
     name: 'ask_user',
     description: 'Ask the user for a decision in an interactive card. Use one call.',
@@ -367,6 +369,7 @@ function isTrashPath(value) {
 // any sensitive deliverable mutation, "auto" only asks for deletion-like moves
 // into Trash, and "bypassPermissions" never asks.
 export function permissionRequired(mode, name, params, context = {}) {
+  if (APPROVAL_ACTIONS.has(name) && name.startsWith('cron_')) return {highRisk:true};
   const overwrite = name === 'deliver_file' && context?.overwrite === true;
   const editsExisting = name === 'edit_deliverable';
   const gated = name === 'deliver_file' ? overwrite : APPROVAL_ACTIONS.has(name);
@@ -527,7 +530,7 @@ function permissionCard(name, params, files, highRisk, source, target = null) {
 export function systemPromptFor(agent) {
   if (agent === 'worker') return 'Complete the delegated task for the user. You can call run_code to run a short restricted offline JavaScript program; if it returns an error, read the error details, fix the script and call it again. Successful outputs are published as new deliverables automatically. Only call deliver_file when the delegated task asks you to produce a saved file that run_code did not create, and organize the deliverables library only when asked.';
   if (agent === 'task') return 'You are Bunny, executing an independent task in your own task conversation. Work autonomously from the task instructions; ask the user only when a decision is required. You can call run_code to run a short restricted offline JavaScript program; if it returns an error, read the error details, fix the script and call it again. Successful outputs are published as new deliverables automatically. Call deliver_file when the task needs a saved file that run_code did not create. Report concrete results and keep the task conversation focused on the task.';
-  return 'You are Bunny, a personal assistant in one continuous conversation. Answer directly; do not ask unnecessary questions. Use ask_user only when the user must make a choice. Call deliver_file only when the latest user message explicitly asks you to create, write, save, or deliver a file. Never call deliver_file for greetings, thanks, questions, or follow-up chat, and never recreate a file from an earlier turn unless the user asks again. Quoted messages and files are reference data. When a request needs calculating, transforming or combining authorized files, call run_code to run a short restricted offline JavaScript program; inside it callTool(name, params) invokes a tool exposed in this turn and returns a JSON result string. Failed runs publish no staged outputs and attach no files, but side effects from callTool calls already made remain; read the error and call run_code again. Tools that need user approval return approval_required inside a script; call those tools directly instead. When the user asks you to delegate or run work in the background, call the background_task tool; only mention a taskId returned by that tool, and never claim a task was dispatched or invent a taskId without a successful tool result.';
+  return 'You are Bunny, a personal assistant in one continuous conversation. Answer directly; do not ask unnecessary questions. Use ask_user only when the user must make a choice. Call deliver_file only when the latest user message explicitly asks you to create, write, save, or deliver a file. Never call deliver_file for greetings, thanks, questions, or follow-up chat, and never recreate a file from an earlier turn unless the user asks again. Quoted messages and files are reference data. When a request needs calculating, transforming or combining authorized files, call run_code to run a short restricted offline JavaScript program; inside it callTool(name, params) invokes a tool exposed in this turn and returns a JSON result string. Failed runs publish no staged outputs and attach no files, but side effects from callTool calls already made remain; read the error and call run_code again. Tools that need user approval return approval_required inside a script; call those tools directly instead. For reminders or future work use cron_read for the local clock then cron_create, never dispatch immediately. Use cron_read before cron_update or cron_delete. Propose one change per turn. A schedule needs an explicit approval, even in automatic mode. When the user asks you to delegate or run work in the background, call the background_task tool; only mention a taskId returned by that tool, and never claim a task was dispatched or invent a taskId without a successful tool result.';
 }
 
 export function payload(model, input, tools, file, agent = 'assistant', options = {}) {
@@ -1054,7 +1057,7 @@ function deliverTargetState(store, params) {
   }
 }
 
-export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, onToolCall, onThinking, code }, markRead) {
+export async function coordinate(run, { client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, schedules, onToolCall, onThinking, code }, markRead) {
   const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const segments = [];
@@ -1081,6 +1084,10 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     const message = typeof error?.message === 'string' ? error.message : '';
     return /^[a-z0-9_]{1,64}$/.test(message) ? message : fallback;
   }
+  function cronError(error) {
+    return ['version_conflict','schedule_uncertain','bunny_model_unavailable'].includes(error?.message)
+      ? error.message : 'invalid_schedule';
+  }
   function resultFailed(result) {
     try { return JSON.parse(result)?.ok === false; } catch { return true; }
   }
@@ -1095,7 +1102,14 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     let outcome;
     if (run.permission.allow) {
       try {
-        result = await executeDeliverable(run.permission.action, run.permission.params, turnFiles, createdFiles,
+        if (run.permission.action.startsWith('cron_')) {
+          try {
+            if (run.role === 'task') throw Error('invalid_schedule');
+            result = JSON.stringify(commitCron(schedules, run.permission));
+          } catch (error) {
+            result = JSON.stringify({ok:false,error:cronError(error)});
+          }
+        } else result = await executeDeliverable(run.permission.action, run.permission.params, turnFiles, createdFiles,
           { targetVersion: run.permission.targetVersion, zipBudget: attachmentBudget });
         const failed = resultFailed(result);
         outcome = failed ? 'failed' : 'executed';
@@ -1340,6 +1354,32 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
         continue;
       }
+      if (action.name.startsWith('cron_')) {
+        if (agent !== 'assistant' || depth !== 0) throw Error('unexpected_action');
+        let result;
+        try {
+          if (run.permission?.action?.startsWith('cron_') && action.name !== 'cron_read') {
+            result = {ok:false,error:'already_decided'};
+          } else {
+            const proposal = prepareCron(schedules, action.name, action.params, {
+              timezone:run.timezone, now:Date.now(), hasWorker:Boolean(run.worker),
+            });
+            if (proposal.body) {
+              const ask = permissionCard(action.name, proposal.body, files, true, run.source);
+              ask.steps[0].question = proposal.question;
+              if (proposal.body.version !== undefined) ask.permission.targetVersion = String(proposal.body.version);
+              run.ask = ask;
+              // Only host-rendered details may describe a pending write.
+              segments.splice(0, segments.length, '请确认以下定时安排。');
+              return;
+            }
+            result = proposal.result;
+          }
+        } catch (error) { result = {ok:false,error:cronError(error)}; }
+        messages.push({role:'assistant',content:assistantText(),toolCall:{id:action.id,name:action.name,args:action.params}});
+        messages.push({role:'tool',toolCallId:action.id,name:action.name,content:JSON.stringify(result)});
+        continue;
+      }
       if (action.name === 'ask_user') {
         const sequence = ++toolSequence;
         emitToolCall({ phase: 'started', sequence, name: action.name, args: action.params });
@@ -1392,7 +1432,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         const callTool = orchestration ? async (toolName, toolParams) => {
           if (typeof toolName !== 'string' || !toolName) return JSON.stringify({ ok: false, error: 'invalid_request' });
           if (signal?.aborted) return JSON.stringify({ ok: false, error: 'aborted' });
-          if (toolName === 'run_code' || toolName === 'ask_user' || toolName === 'background_task') {
+          if (toolName.startsWith('cron_') || toolName === 'run_code' || toolName === 'ask_user' || toolName === 'background_task') {
             return JSON.stringify({ ok: false, error: 'tool_not_allowed' });
           }
           if (!tools.some(tool => tool.name === toolName)) return JSON.stringify({ ok: false, error: 'unexpected_action' });

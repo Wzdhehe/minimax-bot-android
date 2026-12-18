@@ -43,6 +43,29 @@ class _Notices extends NotifyChannel {
 }
 
 void main() {
+  testWidgets('editing a daily plan retains its wall time and named zone', (tester) async {
+    final api = ScheduleClient()
+      ..job = {
+        'id': 'one', 'version': 2, 'kind': 'reminder', 'prompt': 'Check mail', 'status': 'ready',
+        'scheduleType': 'cron', 'schedule': '5 9 * * *', 'timezone': 'America/New_York',
+        'nextAtMs': DateTime(2030, 4, 6, 21).millisecondsSinceEpoch,
+      };
+    await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑与改期'));
+    await tester.pumpAndSettle();
+    final save = find.byKey(const Key('bunny.schedule.save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(api.changes.single['timezone'], 'America/New_York');
+    expect(api.changes.single['hour'], 9);
+    expect(api.changes.single['minutes'], 5);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('foreground reminder opens its schedule without creating work', (tester) async {
     final api = ScheduleClient()
       ..job = {'id': 'daily', 'status': 'reminded', 'prompt': 'Review report', 'kind': 'reminder', 'timezone': 'UTC'};

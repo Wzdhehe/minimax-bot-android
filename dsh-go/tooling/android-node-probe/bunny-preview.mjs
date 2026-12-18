@@ -313,6 +313,7 @@ export function createPreviewSendController({
         };
       }
       const run = { id: runId, read: false, model, worker, quote, file: file,
+        ...(typeof body.timezone === 'string' ? {timezone:body.timezone} : {}),
         attachments: runAttachments, permissionMode: permissionMode(),
         ...(permission ? { permission } : {}) };
       onStart(run);
@@ -479,7 +480,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           ...ctx,
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
-          createTask: createTaskForRun,
+          createTask: createTaskForRun, schedules,
           code: codeRunner,
           onPermissionOutcome(requestId, outcome, result) {
             if (typeof requestId !== 'string' || !requestId) return;

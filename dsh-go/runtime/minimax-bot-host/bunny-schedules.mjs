@@ -119,13 +119,17 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
       kind, prompt: body.prompt.trim(), timezone, scheduleType, disabled: false, status: 'ready',
       session: {mode:'new'}, ...(scheduleType === 'once' ? {runAtMs, schedule:'once'} :
         {schedule: minutes + ' ' + hour + ' * * *'})};
+    if (body.title !== undefined) {
+      check(typeof body.title === 'string' && body.title.trim() && body.title.length <= 100);
+      job.title = body.title.trim();
+    } else if (previous?.title) job.title = previous.title;
     if (previous) {
       job.nextAtMs = next(job, now());
       if (previous.sessionId) job.sessionId = previous.sessionId;
       return save(job);
     }
     const digest = createHash('sha256').update(JSON.stringify([kind, job.prompt, timezone,
-      scheduleType, job.runAtMs, job.schedule])).digest('hex');
+      scheduleType, job.runAtMs, job.schedule, ...(job.title ? [job.title] : [])])).digest('hex');
     const prior = receipt.get(body.requestId);
     if (prior) {
       const existing = read(prior.job);

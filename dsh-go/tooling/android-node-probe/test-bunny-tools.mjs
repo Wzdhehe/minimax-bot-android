@@ -2,9 +2,14 @@
 // P1 registry checks: one tool definition source drives role/condition lists,
 // settings catalog and all four provider request serializations.
 import assert from 'node:assert/strict';
+import { DatabaseSync } from "node:sqlite";
+import { createSchedules } from "../../runtime/minimax-bot-host/bunny-schedules.mjs";
+import { prepareCron, commitCron } from "./bunny-cron-tools.mjs";
 import { TOOL_REGISTRY, systemPromptFor, toolCatalog, toolsForRequest, payload, coordinate } from './bunny-actions.mjs';
 
+const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
 const ALL_NAMES = [
+  ...CRON_NAMES,
   'ask_user', 'background_task', 'run_code', 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
@@ -33,10 +38,10 @@ const plainAssistant = toolsForRequest({ role: 'assistant' });
 assert.ok(plainAssistant.every(tool => JSON.stringify(Object.keys(tool).sort()) === JSON.stringify(['description', 'name', 'parameters'])));
 
 const names = list => list.map(tool => tool.name);
-const assistantBase = ['ask_user', 'run_code', ...DELIVERABLE_NAMES];
+const assistantBase = [...CRON_NAMES, 'ask_user', 'run_code', ...DELIVERABLE_NAMES];
 assert.deepEqual(names(toolsForRequest({ role: 'assistant' })), assistantBase);
-assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true })), ['ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES]);
-assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true })), ['ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
+assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true })), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES]);
+assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true })), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'assistant', greeting: true, hasWorker: true, hasAttachments: true })), ['ask_user', 'background_task']);
 assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasAttachments: true })), [...assistantBase, ...ATTACHMENT_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'worker' })), ['run_code', ...DELIVERABLE_NAMES]);
@@ -63,7 +68,7 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
 
 {
   const empty = toolCatalog({});
-  assert.equal(empty.items.length, 16);
+  assert.equal(empty.items.length, 20);
   const byName = Object.fromEntries(empty.items.map(item => [item.name, item]));
   assert.equal(byName.ask_user.availability.assistant.reason, 'assistant-model-required');
   assert.equal(byName.background_task.availability.assistant.reason, 'assistant-model-required');
@@ -158,7 +163,7 @@ for (const apiFormat of formats) {
   assertPlainTools(base, apiFormat);
 
   const delegated = payload(model, msgs, toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true }), null, 'assistant');
-  assert.deepEqual(requestToolNames(delegated, apiFormat), ['ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES], apiFormat);
+  assert.deepEqual(requestToolNames(delegated, apiFormat), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES], apiFormat);
   assertPlainTools(delegated, apiFormat);
 
   const greeting = payload(model, msgs, toolsForRequest({ role: 'assistant', greeting: true, hasWorker: true, hasAttachments: true }), null, 'assistant');
@@ -393,7 +398,7 @@ for (const apiFormat of formats) {
   assert.equal(calls[0].run, run);
   assert.equal(calls[0].run.worker.providerId, 'p');
   assert.equal(client.requests.length, 2);
-  assert.deepEqual(requestToolNames(client.requests[0], 'anthropic-messages'), ['ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES]);
+  assert.deepEqual(requestToolNames(client.requests[0], 'anthropic-messages'), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES]);
   const dispatched = JSON.parse(client.requests[1].messages.at(-1).content[0].content);
   assert.deepEqual(dispatched, { ok: true, taskId: 'mvs_task1', title: 'Write a report', status: 'queued' });
 }
@@ -684,7 +689,6 @@ for (const apiFormat of formats) {
   assert.equal(client.requests.length, 1);
 }
 
-console.log('PASS: P1 tool registry, role/condition lists, tool catalog, four protocols and tool result validation');
 
 {
   const model = modelFor('anthropic-messages');
@@ -699,3 +703,52 @@ console.log('PASS: P1 tool registry, role/condition lists, tool catalog, four pr
   assert.ok(blocks.some(item => item.type === 'image' && item.source.data === 'YWJj'));
   assert.ok(blocks.some(item => item.type === 'text' && item.text.includes('earlier answer')));
 }
+
+// Proposals use normalized, frozen times. No tool call alone can publish a job.
+{
+  const now = Date.UTC(2026,0,1);
+  const db = new DatabaseSync(':memory:');
+  const schedules = createSchedules({db,now:()=>now});
+  const proposal = (name, params, hasWorker = false) =>
+    prepareCron(schedules,name,params,{timezone:'Asia/Shanghai',now,hasWorker});
+  const base = {kind:'reminder',cron_name:'Mail',prompt:'Check mail',after:'10m'};
+  const {body,question} = proposal('cron_create',base);
+  assert.equal(body.runAtMs,now+600000);
+  assert.match(question,/08:10/);
+  assert.equal(proposal('cron_create',{...base,kind:'task'},true).question.includes('费用'),true);
+  assert.throws(()=>proposal('cron_create',{...base,kind:'task'}),/bunny_model_unavailable/);
+  for (const patch of [{after:'0m'},{schedule:'0 8 * * *'},{timezone:'??'},{session:{mode:'sessionId'}},
+      {enabled:true},{requestId:'external'},{op:'delete'}]) {
+    assert.throws(()=>proposal('cron_create',{...base,...patch}),/invalid_schedule/);
+  }
+  const {after,...once} = base;
+  assert.throws(()=>proposal('cron_create',{...once,at:'2026-02-30T10:00+08:00'}),/invalid_schedule/);
+  assert.throws(()=>proposal('cron_create',{...once,schedule:'*/5 * * * *'}),/invalid_schedule/);
+  assert.equal(proposal('cron_create',{...once,at:'2026-01-01T10:00+08:00'}).body.runAtMs,now+7200000);
+  assert.deepEqual(proposal('cron_read',{view:'list'}).result.items,[]);
+  const decision = {action:'cron_create',params:body,requestId:'perm_once',targetVersion:null,allow:true};
+  const {cron_id} = commitCron(schedules,decision);
+  assert.equal(commitCron(schedules,decision).cron_id,cron_id);
+  assert.equal(proposal('cron_read',{view:'detail',cron_id}).result.item.prompt,base.prompt);
+  const modify = enabled => {
+    const {body} = proposal('cron_update',{cron_id,enabled});
+    return commitCron(schedules,{action:'cron_update',params:body,allow:true,
+      targetVersion:String(body.version),requestId:'perm_update'});
+  };
+  assert.equal(modify(false).status,'paused');
+  assert.equal(modify(true).status,'ready');
+  const model = modelFor('anthropic-messages');
+  for (const permissionMode of ['default','auto','bypassPermissions']) {
+    const run = {model,permissionMode,timezone:'Asia/Shanghai',source:{kind:'main',sessionId:'root'}};
+    const ctx = {schedules,check(){},input:[{role:'user',content:'Delete this schedule'}]};
+    await coordinate(run,{...ctx,client:scriptedClient([toolEvents(model.apiFormat,'cron_delete',{cron_id})])},()=>{});
+    assert.equal(run.ask.permission.targetVersion,'3');
+    assert.equal(run.ask.permission.risk,'high');
+    await coordinate({...run,permission:{...run.ask.permission,allow:false}},
+      {...ctx,client:scriptedClient([textEvents(model.apiFormat,'Cancelled')])},()=>{});
+    assert.equal(schedules.handle({op:'list'}).items.length,1);
+  }
+  await schedules.close();
+  db.close();
+}
+console.log('PASS: tool registry, four protocols, cron proposals, time validation and refusal in all modes');

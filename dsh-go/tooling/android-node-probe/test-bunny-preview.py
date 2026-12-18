@@ -153,7 +153,7 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
-            if step in (1, 3, 4):
+            if step in (1, 3, 4, 5):
                 if step == 1:
                     assert not state['messages'] and not state['assistant']
                     saved, = request('bunny/schedules', dict(op='list'))['items']
@@ -228,6 +228,43 @@ with tempfile.TemporaryDirectory() as work:
                 assert any(n['kind']=='mainAsk' and n['id']==saved_ask for n in recovered), recovered
                 request('bunny/skip', dict(askId=saved_ask))
                 assert not request('bunny/notifications', {})['pending']
+                def propose(name, params):
+                    action(name, params)
+                    request('bunny/send', dict(text='Adjust my reminder', timezone='Asia/Shanghai'))
+                    row = wait_for('completed')['messages'][-1]
+                    card = row['ask']['permission']
+                    assert card['action'] == name and card['risk'] == 'high'
+                    assert 'undefined' not in row['ask']['steps'][0]['question']
+                    return dict(text='Allow', askId=row['id'], permission=dict(decision='allow',
+                        **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+
+                def approve(decision):
+                    response('Done')
+                    request('bunny/send', decision)
+                    wait_for('completed')
+                    request('bunny/send', decision, expect=409)
+
+                def plans():
+                    return [j for j in request('bunny/schedules', dict(op='list'))['items']
+                            if j.get('title') == 'Check mail']
+
+                action('cron_read', dict(view='list'))
+                decision = propose('cron_create', dict(cron_name='Check mail', prompt='Inbox',
+                                    kind='reminder', schedule='0 9 * * *'))
+                assert not plans()
+                approve(decision)
+                job, = plans()
+                assert job['timezone'] == 'Asia/Shanghai' and job['schedule'] == '0 9 * * *'
+                change = propose('cron_update', dict(cron_id=job['id'], schedule='0 10 * * *'))
+                assert plans()[0]['schedule'] == '0 9 * * *'
+                approve(change)
+                assert plans()[0]['schedule'] == '0 10 * * *'
+                remove = propose('cron_delete', dict(cron_id=job['id']))
+                request('bunny/schedules', dict(op='pause', id=job['id'], version=plans()[0]['version']))
+                approve(remove)
+                assert plans()[0]['status'] == 'paused'
+                approve(propose('cron_delete', dict(cron_id=job['id'])))
+                assert not plans()
             if step == 3:
                 workers = providers[-4:]
                 action('background_task', dict(prompt='Do this'))

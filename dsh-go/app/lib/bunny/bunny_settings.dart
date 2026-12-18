@@ -34,7 +34,7 @@ String bunnyPermissionDescription(BuildContext context, String mode) {
   final zh = Localizations.localeOf(context).languageCode == 'zh';
   return switch (mode) {
     'auto' => zh ? '仅高风险时询问' : 'Ask only for high-risk actions',
-    'bypassPermissions' => zh ? '不确认直接运行' : 'Run without confirmation',
+    'bypassPermissions' => zh ? '定时计划变更仍需确认' : 'Schedule changes still require confirmation',
     _ => zh ? '敏感操作需确认' : 'Confirm sensitive actions',
   };
 }
@@ -261,6 +261,10 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
   }
 
   String _toolTitle(String name) => switch (name) {
+    'cron_read' => _label('查看定时计划', 'View schedules'),
+    'cron_create' => _label('新建定时计划', 'Create schedule'),
+    'cron_update' => _label('调整定时计划', 'Update schedule'),
+    'cron_delete' => _label('删除定时计划', 'Delete schedule'),
     'ask_user' => _label('向用户提问', 'Ask user'),
     'background_task' => _label('派给工作模型', 'Delegate task'),
     'run_code' => _label('运行代码', 'Run code'),
@@ -335,7 +339,10 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
             final roles = (item['roles'] as List? ?? const []).whereType<String>().toList();
             final inputs = (item['inputs'] as List? ?? const []).whereType<String>().toList();
             final status = roles.map((role) => '${_toolRole(role)}：${_toolStatus(item, role)}').join(' · ');
-            final detail = '${_toolRisk('${item['risk'] ?? ''}')} · ${_label('输入', 'Inputs')}：${inputs.isEmpty ? _label('无', 'none') : inputs.join('、')}';
+            final risk = name.startsWith('cron_') && name != 'cron_read'
+                ? _label('修改计划前始终确认', 'Always confirm schedule changes')
+                : _toolRisk('${item['risk'] ?? ''}');
+            final detail = '$risk · ${_label('输入', 'Inputs')}：${inputs.isEmpty ? _label('无', 'none') : inputs.join('、')}';
             return ListTile(
               key: Key('bunny.settings.tool.$name'),
               dense: true,
