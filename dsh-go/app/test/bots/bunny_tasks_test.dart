@@ -392,7 +392,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(calls, ['tasks']);
-    expect(find.text('Bunny 主聊'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('bunny.drawer.home')), matching: find.text('Bunny')), findsOneWidget);
+    expect(find.text('定时任务'), findsOneWidget);
     expect(find.text('资料空间'), findsOneWidget);
     expect(find.text('任务对话'), findsOneWidget);
     expect(find.byKey(const Key('bunny.tasks.group.waiting')), findsOneWidget);
@@ -870,7 +871,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.drawer.home')), findsOneWidget);
     expect(find.byKey(const Key('bunny.drawer.library')), findsOneWidget);
-    expect(find.text('Bunny 主聊'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('bunny.drawer.home')), matching: find.text('Bunny')), findsOneWidget);
+    expect(find.text('定时任务'), findsOneWidget);
     expect(find.text('资料空间'), findsOneWidget);
     expect(find.text('任务对话'), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.unread.t1')), findsOneWidget);

@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny 侧栏和计划管理（969fc6c 之后）
+
+手机抽屉和平板侧栏使用聊天兔子头像与 Bunny，资料空间后新增定时任务。支持新建、暂停、恢复、改期、删除、打开最近派出的工作会话。编辑按当前设备时区重新确认并启用。Flutter bunny_tasks、bunny_delivery、bunny_schedules 共 38 项通过。设备通知另验。
+
 ## Bunny 定时运行时（d381fb1 之后）
 
 对照官方 787f87af 的 agent-modules/cron/src/types.ts 与 Bunny schedule-origins.ts。后者仅存 IM 地址。移动端在现有主库持久化一次和每日计划，用版本保护修改和删除。进程存活时轮询，提醒不调模型，工作复用既有派单、审批和汇报，迟到满一分钟暂停待改期，崩溃时不自动重复付费。Node 定向 6 项和 Linux test-bunny-preview.py 通过，覆盖跨重启读取及旧版本拒绝。设备后台与实际定时工作仍待验。

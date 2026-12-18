@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'bunny_art.dart';
 import 'bunny_settings.dart';
 import 'bunny_tasks.dart';
 
@@ -19,6 +20,7 @@ class BunnyTaskSidebar extends StatefulWidget {
     required this.onOpenTask,
     required this.onOpenLibrary,
     this.onHome,
+    this.onSchedules,
   });
 
   final BunnyTaskCall call;
@@ -26,6 +28,7 @@ class BunnyTaskSidebar extends StatefulWidget {
   final Future<void> Function(BunnyTaskModel task) onOpenTask;
   final Future<void> Function() onOpenLibrary;
   final VoidCallback? onHome;
+  final VoidCallback? onSchedules;
 
   @override
   State<BunnyTaskSidebar> createState() => BunnyTaskSidebarState();
@@ -223,8 +226,8 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
                   selected: true,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
-                  title: Text(zh ? 'Bunny 主聊' : 'Bunny chat', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  leading: const BunnyArt(avatar: true),
+                  title: const Text('Bunny', style: TextStyle(fontWeight: FontWeight.w600)),
                   onTap: widget.onHome,
                 ),
                 ListTile(
@@ -237,6 +240,17 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
                   title: Text(zh ? '资料空间' : 'Materials'),
                   trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
                   onTap: _openLibrary,
+                ),
+                ListTile(
+                  key: const Key('bunny.drawer.schedules'),
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  leading: const Icon(Icons.schedule_rounded, size: 20),
+                  title: Text(zh ? '定时任务' : 'Scheduled tasks'),
+                  trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
+                  onTap: widget.onSchedules,
                 ),
               ],
             ),

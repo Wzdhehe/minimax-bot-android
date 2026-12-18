@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../notify/notify_channel.dart';
+import 'bunny_tasks.dart';
+
+typedef _Data = Map<String, dynamic>;
+
+class BunnySchedulesPage extends StatefulWidget {
+  const BunnySchedulesPage({super.key, required this.call, required this.openTask, this.focusId});
+  final BunnyTaskCall call;
+  final Future<void> Function(String) openTask;
+  final String? focusId;
+
+  @override
+  State<BunnySchedulesPage> createState() => _SchedulesState();
+}
+
+class _SchedulesState extends State<BunnySchedulesPage> {
+  final _notify = NotifyChannel();
+  List<_Data>? jobs;
+  bool busy = false, failed = false;
+  Timer? timer;
+  String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+    timer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (ModalRoute.of(context)?.isCurrent == true && !failed) refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> refresh([_Data? change]) async {
+    if (busy) return;
+    busy = true;
+    if (change != null) setState(() {});
+    try {
+      if (change != null) await widget.call('schedules', change);
+      final data = await widget.call('schedules', {'op': 'list'});
+      final items = List<_Data>.from(data['items'] as List);
+      final focus = items.indexWhere((job) => job['id'] == widget.focusId);
+      if (focus > 0) items.insert(0, items.removeAt(focus));
+      if (mounted)
+        setState(() {
+          jobs = items;
+          failed = false;
+        });
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      busy = false;
+      if (mounted && change != null) setState(() {});
+    }
+  }
+
+  Future<void> edit([_Data? job]) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => _Editor(job: job, call: widget.call),
+      ),
+    );
+    if (mounted && saved == true) await refresh();
+  }
+
+  Future<void> act(_Data job, String op) async {
+    if (op == 'edit') return edit(job);
+    if (op == 'delete') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(t('删除这个计划？', 'Delete schedule?')),
+          content: Text(t('已派出的工作会话会保留。', 'Existing task conversations will be kept.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('取消', 'Cancel'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('删除', 'Delete'))),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    await refresh({'op': op, 'id': job['id'], 'version': job['version']});
+  }
+
+  String stamp(int ms) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+    final loc = MaterialLocalizations.of(context);
+    return '${loc.formatShortDate(dt)}  ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(dt), alwaysUse24HourFormat: true)}';
+  }
+
+  Widget tile(_Data job) {
+    final task = job['kind'] == 'task';
+    final daily = job['scheduleType'] == 'cron';
+    final status = job['status'];
+    final next = job['nextAtMs'];
+    final String? session = job['sessionId'];
+    final state = switch (status) {
+      'paused' => t('已暂停', 'Paused'),
+      'missed' => t('已错过，请重新安排', 'Missed · reschedule to run'),
+      'failed' => t('派发失败，请检查工作模型', 'Dispatch failed · check work model'),
+      'unknown' => t('运行中断，结果待核对', 'Interrupted · verify result'),
+      'dispatching' => t('正在派发', 'Dispatching'),
+      'submitted' => t('已派发', 'Dispatched'),
+      'reminded' => t('已提醒', 'Reminder due'),
+      _ => t('已安排', 'Scheduled'),
+    };
+    final colors = Theme.of(context).colorScheme;
+    final canResume = status == 'paused' && (daily || (job['runAtMs'] as int) > DateTime.now().millisecondsSinceEpoch);
+    return Card(
+      key: ValueKey(job['id']),
+      elevation: 0,
+      color: widget.focusId == job['id'] ? colors.secondaryContainer : colors.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 6, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  task ? Icons.auto_awesome_outlined : Icons.notifications_none_rounded,
+                  size: 20,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${task ? t("工作任务", "Work") : t("提醒", "Reminder")} · ${daily ? t("每天", "Daily") : t("一次", "Once")}',
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  enabled: !busy && status != 'dispatching',
+                  onSelected: (op) => act(job, op),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'edit', child: Text(t('编辑与改期', 'Edit or reschedule'))),
+                    if (next != null) PopupMenuItem(value: 'pause', child: Text(t('暂停', 'Pause'))),
+                    if (canResume) PopupMenuItem(value: 'resume', child: Text(t('恢复', 'Resume'))),
+                    PopupMenuItem(value: 'delete', child: Text(t('删除', 'Delete'))),
+                  ],
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Text(job['prompt'], style: Theme.of(context).textTheme.titleMedium),
+            ),
+            const SizedBox(height: 8),
+            if (next is int) Text('${t("下次", "Next")}  ${stamp(next)}'),
+            Text(
+              '$state${job["lastAtMs"] is int ? " · ${stamp(job["lastAtMs"])}" : ""}',
+              style: TextStyle(color: colors.onSurfaceVariant),
+            ),
+            Text('${t("计划时区", "Schedule zone")} · ${job["timezone"]}', style: Theme.of(context).textTheme.bodySmall),
+            if (session != null)
+              TextButton.icon(
+                onPressed: () => widget.openTask(session),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+                label: Text(t('查看工作会话', 'Open task chat')),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(t('定时任务', 'Scheduled tasks')),
+      actions: [
+        IconButton(
+          tooltip: t('系统通知设置', 'Notification settings'),
+          icon: const Icon(Icons.notifications_outlined),
+          onPressed: () => _notify.openSettings(),
+        ),
+      ],
+    ),
+    floatingActionButton: FloatingActionButton.extended(
+      key: const Key('bunny.schedule.add'),
+      onPressed: busy || failed ? null : () => edit(),
+      icon: const Icon(Icons.add),
+      label: Text(t('新建计划', 'New schedule')),
+    ),
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: RefreshIndicator(
+            onRefresh: refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+              children: [
+                Text(
+                  t(
+                    '时间按手机当地时间显示。Bunny 运行时才能触发，系统休眠可能延迟。',
+                    'Times are local. Bunny must be running. Device sleep may delay delivery.',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                if (failed)
+                  TextButton.icon(
+                    onPressed: () => refresh(),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(t('请刷新确认最新状态', 'Refresh to verify the latest state')),
+                  )
+                else if (jobs == null)
+                  const LinearProgressIndicator(),
+                if (jobs?.isEmpty == true)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 72),
+                    child: Column(
+                      children: [
+                        Icon(Icons.event_available_rounded, size: 42, color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(height: 16),
+                        Text(t('还没有定时任务', 'No scheduled tasks'), style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 6),
+                        Text(
+                          t('约个时间提醒自己，或让 Bunny 定时工作。', 'Set a reminder or schedule work for Bunny.'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                for (final job in jobs ?? const <_Data>[]) tile(job),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Editor extends StatefulWidget {
+  const _Editor({required this.job, required this.call});
+  final _Data? job;
+  final BunnyTaskCall call;
+  @override
+  State<_Editor> createState() => _EditorState();
+}
+
+class _EditorState extends State<_Editor> {
+  late final text = TextEditingController(text: widget.job?['prompt']);
+  late bool task = widget.job?['kind'] == 'task', daily = widget.job?['scheduleType'] == 'cron';
+  late DateTime date;
+  late TimeOfDay time;
+  bool saving = false, failed = false;
+  String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+  @override
+  void initState() {
+    super.initState();
+    final ms = widget.job?['nextAtMs'] ?? widget.job?['runAtMs'];
+    final now = DateTime.now();
+    date = ms is int && ms > now.millisecondsSinceEpoch
+        ? DateTime.fromMillisecondsSinceEpoch(ms)
+        : now.add(const Duration(hours: 1));
+    time = TimeOfDay.fromDateTime(date);
+    if (daily && ms == null) {
+      final parts = (widget.job!['schedule'] as String).split(' ');
+      time = TimeOfDay(hour: int.parse(parts[1]), minute: int.parse(parts[0]));
+    }
+  }
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  DateTime get target => DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  Future<void> save() async {
+    if (saving || text.text.trim().isEmpty) return;
+    setState(() {
+      saving = true;
+      failed = false;
+    });
+    try {
+      final zone = await const MethodChannel('dsh/app').invokeMethod<String>('getTimeZoneId');
+      if (zone == null || zone.isEmpty || !mounted) throw StateError('timezone');
+      final job = widget.job;
+      await widget.call('schedules', {
+        'op': job == null ? 'create' : 'edit',
+        if (job != null) ...{'id': job['id'], 'version': job['version']},
+        'prompt': text.text.trim(),
+        'kind': task ? 'task' : 'reminder',
+        'timezone': zone,
+        'scheduleType': daily ? 'cron' : 'once',
+        if (daily) ...{'hour': time.hour, 'minutes': time.minute} else 'runAtMs': target.millisecondsSinceEpoch,
+      });
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          saving = false;
+          failed = true;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final invalid =
+        !daily && (!target.isAfter(DateTime.now()) || target.hour != time.hour || target.minute != time.minute);
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.job == null ? t('新建计划', 'New schedule') : t('编辑与改期', 'Edit or reschedule'))),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, label: Text(t('仅提醒', 'Reminder'))),
+                ButtonSegment(value: true, label: Text(t('工作任务', 'Work task'))),
+              ],
+              selected: {task},
+              onSelectionChanged: saving ? null : (v) => setState(() => task = v.single),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('bunny.schedule.prompt'),
+              controller: text,
+              enabled: !saving,
+              minLines: 3,
+              maxLines: 8,
+              maxLength: 2000,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                hintText: task ? t('交给工作模型的任务', 'Work instructions') : t('提醒我…', 'Remind me to…'),
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(t('每天重复', 'Repeat daily')),
+              value: daily,
+              onChanged: saving ? null : (v) => setState(() => daily = v),
+            ),
+            if (!daily)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('日期', 'Date')),
+                trailing: Text(MaterialLocalizations.of(context).formatMediumDate(date)),
+                onTap: saving
+                    ? null
+                    : () async {
+                        final now = DateTime.now();
+                        final value = await showDatePicker(
+                          context: context,
+                          initialDate: date.isBefore(now) ? now : date,
+                          firstDate: now,
+                          lastDate: DateTime(now.year + 30),
+                        );
+                        if (mounted && value != null) setState(() => date = value);
+                      },
+              ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(t('时间', 'Time')),
+              trailing: Text(time.format(context)),
+              onTap: saving
+                  ? null
+                  : () async {
+                      final value = await showTimePicker(context: context, initialTime: time);
+                      if (mounted && value != null) setState(() => time = value);
+                    },
+            ),
+            if (invalid) Text(t('请选择未来的有效时间', 'Choose a valid future time')),
+            Text(
+              task
+                  ? t(
+                      '按手机当前时区安排。到点使用工作模型，可能产生费用。错过一分钟后需手动改期。',
+                      'Uses the current device zone and work model. Charges may apply. Reschedule if missed by a minute.',
+                    )
+                  : t(
+                      '按手机当前时区安排，不调用模型。请开启系统通知。',
+                      'Uses the current device zone without calling a model. Enable system notifications.',
+                    ),
+            ),
+            const SizedBox(height: 20),
+            if (failed) Text(t('未确认保存结果，请返回列表刷新核对。', 'Save not confirmed. Refresh the list before retrying.')),
+            FilledButton(
+              key: const Key('bunny.schedule.save'),
+              onPressed: saving || failed || invalid || text.text.trim().isEmpty ? null : save,
+              child: Text(t('确认并启用', 'Confirm and enable')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

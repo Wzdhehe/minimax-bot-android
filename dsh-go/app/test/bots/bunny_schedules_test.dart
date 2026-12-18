@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'package:dsh_app/bunny/bunny_art.dart';
+import 'package:dsh_app/bunny/bunny_home.dart';
+import 'package:dsh_app/bunny/bunny_schedules.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'bunny_test_support.dart';
+
+class ScheduleClient extends FakeBunnyClient {
+  final changes = <BunnyData>[];
+  BunnyData? job;
+  @override
+  Future<BunnyData> call(String action, [BunnyData? body]) async {
+    if (action != 'schedules') return super.call(action, body);
+    if (body?['op'] == 'list')
+      return {
+        'items': [?job],
+      };
+    changes.add(body!);
+    job = {
+      ...body,
+      'id': 'one',
+      'version': 1,
+      'status': 'ready',
+      'nextAtMs': DateTime.now().millisecondsSinceEpoch + 60000,
+    };
+    return job!;
+  }
+}
+
+void main() {
+  testWidgets('drawer reuses the conversation avatar and confirms a daily reminder without a model', (tester) async {
+    const channel = MethodChannel('dsh/app');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => call.method == 'getTimeZoneId' ? 'Asia/Shanghai' : null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final api = ScheduleClient();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: api, settings: await memorySettings())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.files')));
+    await tester.pumpAndSettle();
+    final home = find.byKey(const Key('bunny.drawer.home'));
+    expect(tester.widget<BunnyArt>(find.descendant(of: home, matching: find.byType(BunnyArt))).avatar, isTrue);
+    expect(find.descendant(of: home, matching: find.text('Bunny')), findsOneWidget);
+    await tester.tap(find.text('定时任务'));
+    await tester.pumpAndSettle();
+    expect(find.text('还没有定时任务'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.schedule.add')));
+    await tester.pumpAndSettle();
+    final save = find.byKey(const Key('bunny.schedule.save'));
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('bunny.schedule.prompt')), '查看实验结果');
+    await tester.tap(find.text('每天重复'));
+    await tester.pumpAndSettle();
+    expect(api.changes, isEmpty);
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(api.changes.single, containsPair('timezone', 'Asia/Shanghai'));
+    expect(api.changes.single, containsPair('kind', 'reminder'));
+    expect(api.changes.single, containsPair('scheduleType', 'cron'));
+    expect(find.text('查看实验结果'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('task history opens the assigned session without dispatching again', (tester) async {
+    final api = ScheduleClient()
+      ..job = {
+        'id': 'daily',
+        'status': 'submitted',
+        'prompt': 'Report',
+        'kind': 'task',
+        'sessionId': 'w1',
+        'timezone': 'UTC',
+      };
+    String? opened;
+    await tester.pumpWidget(
+      bunnyApp(
+        BunnySchedulesPage(
+          call: api.call,
+          openTask: (id) async {
+            opened = id;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('查看工作会话'));
+    expect(opened, 'w1');
+    expect(api.changes, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
