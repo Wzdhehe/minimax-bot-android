@@ -36,6 +36,7 @@ internal class NativeModelBroker(
     private val transport: ProviderTransport = OkHttpProviderTransport(),
     private val headerTimeoutMs: Long = 10_000,
     private val streamTimeoutMs: Long = 10 * 60_000,
+    private val web: BunnyWeb? = null,
     private val logger: (ModelBrokerCode) -> Unit = {},
 ) : Closeable {
     init { require(headerTimeoutMs in 1..60_000 && streamTimeoutMs in 1..10 * 60_000) }
@@ -130,9 +131,12 @@ internal class NativeModelBroker(
             }, "mbot-native-model-peer").apply { isDaemon = true; start() }
             if (cancellation.cancelled.get()) return
             val provider = resolveProvider(request.providerId, request.modelId)
-            val upstream = if (request.payload != null) provider.preparePayload(request.modelId, request.payload)
-                else provider.prepare(request.modelId, request.messages!!)
-            val call = transport.open(upstream)
+            val webRequest = request.web?.let { web!!.prepare(provider, it) }
+            val call = if (webRequest != null) web!!.open(webRequest) else {
+                val upstream = if (request.payload != null) provider.preparePayload(request.modelId, request.payload)
+                    else provider.prepare(request.modelId, request.messages!!)
+                transport.open(upstream)
+            }
             cancellation.attach(call)
             if (cancellation.cancelled.get()) return
             socket.getOutputStream().apply {
@@ -143,6 +147,12 @@ internal class NativeModelBroker(
             streaming = true
             call.use {
                 val response = call.execute()
+                if (webRequest != null) {
+                    val result = web!!.result(provider, webRequest, response)
+                    event(socket, JSONObject().put("web", result).toString())
+                    event(socket, "[DONE]")
+                    return
+                }
                 if (response.status !in 200..299) throw ModelBrokerFailure(ModelBrokerCode.PROVIDER_REJECTED)
                 if (response.contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT) != "text/event-stream") {
                     throw ModelBrokerFailure(ModelBrokerCode.INVALID_RESPONSE)
@@ -186,6 +196,7 @@ internal class NativeModelBroker(
         streams.values.forEach { it.cancel() }
         sockets.forEach { try { it.close() } catch (_: Exception) { } }
         workers.shutdownNow()
+        web?.close()
         (transport as? Closeable)?.close()
     }
 
@@ -201,7 +212,7 @@ internal class NativeModelBroker(
         fun cancel() { cancelled.set(true); call?.cancel() }
     }
 
-    private class Input(val providerId: String, val modelId: String, val messages: JSONArray?, val payload: JSONObject?)
+    private class Input(val providerId: String, val modelId: String, val messages: JSONArray?, val payload: JSONObject?, val web: JSONObject? = null)
     private fun parseRequest(raw: String): Input {
         try {
             requireNativeJsonBudget(raw, ModelBrokerCode.INVALID_REQUEST)
@@ -210,12 +221,14 @@ internal class NativeModelBroker(
             val keys = value.keys().asSequence().toSet()
             val text = keys == setOf("providerId", "modelId", "messages")
             val payload = keys == setOf("providerId", "modelId", "request")
-            if (tokener.nextClean().code != 0 || (!text && !payload)) {
+            val online = web != null && keys == setOf("providerId", "modelId", "web")
+            if (tokener.nextClean().code != 0 || (!text && !payload && !online)) {
                 throw IllegalArgumentException()
             }
             val provider = value.get("providerId") as? String ?: throw IllegalArgumentException()
             val model = value.get("modelId") as? String ?: throw IllegalArgumentException()
             if (provider.isBlank() || provider.length > 200 || model.isBlank() || model.length > 256) throw IllegalArgumentException()
+            if (online) return Input(provider, model, null, null, value.getJSONObject("web"))
             if (payload) return Input(provider, model, null, value.getJSONObject("request"))
             val messages = value.getJSONArray("messages")
             for (index in 0 until messages.length()) {

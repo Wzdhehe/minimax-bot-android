@@ -14,11 +14,12 @@ import tempfile
 import time
 
 bundle, addon, wrapper = map(Path, sys.argv[1:])
-model_ids = ['assistant'] * 16 + ['worker'] * 6
+model_ids = ['assistant'] * 22 + ['worker'] * 6
 program = r"""
 const io = require('node:fs');
 const [root, lib, wrapper, db, desc, http, model, control] = process.argv.slice(1);
 const read = io.readFileSync.bind(io), write = io.writeFileSync.bind(io);
+let expectedWebResult;
 const sockets = JSON.parse(http), providers = JSON.parse(model);
 const modelIds = __MODEL_IDS__;
 // The Android owner grants one connection per request. Pre-opened
@@ -71,6 +72,12 @@ const bindings = {
   mbot_bot_ingress:{next:nextGrant,cancel(){}},
   mbot_model_bridge:{open(id,payload){
     const {modelId, providerId} = JSON.parse(payload);
+    const {web} = JSON.parse(payload);
+    if (web && (Object.keys(JSON.parse(payload)).sort().join(',') !== 'modelId,providerId,web' ||
+        !['{"query":"fixture-weather-7321"}','{"url":"https://example.org/page"}'].includes(JSON.stringify(web))))
+      throw Error('invalid_web_envelope');
+    if (expectedWebResult && !payload.includes(expectedWebResult)) throw Error('missing_web_result');
+    expectedWebResult = web ? (web.query ? 'Public result' : 'Public page') : null;
     const slot = modelIds.indexOf(modelId);
     if(providerId!=='native' || slot < 0) throw Error();
     const workers = modelIds.filter(id => id === 'worker').length;
@@ -283,6 +290,17 @@ with tempfile.TemporaryDirectory() as work:
                 approve(dict(text='Allow', askId=row['id'], permission=dict(decision='allow',
                         **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
                 assert request('bunny/files',dict(op='read',id=item['id']))['text'] == 'const test = 43;'
+                for tool, args, result in [
+                    ('web_search',dict(query='fixture-weather-7321'),dict(organic=[dict(title='Public result',link='https://example.org/page')])),
+                    ('web_fetch',dict(url='https://example.org/page'),dict(content='Public page',contentType='text/plain',truncated=False)),
+                ]:
+                    decision = propose(tool,args)
+                    target = providers.pop(0)
+                    raw(target,[dict(web=dict(source='https://example.org/page',untrusted=True,**result))],False)
+                    target.sendall(b'data: [DONE]\n\n')
+                    target.shutdown(socket.SHUT_WR)
+                    approve(decision)
+                    assert request('bunny/state')['messages'][-1]['text'] == 'Done'
             if step == 3:
                 workers = providers[-4:]
                 action('background_task', dict(prompt='Write task/output.txt, then read line 2.'))
@@ -463,4 +481,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Android bootstrap on Linux, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
+print('PASS: Android bootstrap on Linux, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

@@ -17,7 +17,7 @@ try {
       events.push(event);
       if (mode === 'cancel-event') controller.abort();
       if (mode === 'callback-failure') throw new Error('must-not-appear-in-result');
-      if (mode === 'callback-code') throw new Error('multiple_actions');
+      if (mode === 'callback-code' && events.length === 2) throw new Error('multiple_actions');
       if (mode === 'slow-events') await new Promise((resolve) => setTimeout(resolve, 30));
       if (mode === 'blocked-callback') await new Promise(() => {});
     },

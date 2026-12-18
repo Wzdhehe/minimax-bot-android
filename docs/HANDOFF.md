@@ -1,6 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview 联网搜索与网页读取（be0d701 之后）
+
+对照 MiniMax-AI/minimax-code@787f87af 的 shared/web-search.ts 和 local-web-fetch-client.ts，以及 MiniMax-AI/cli@95de8fee 的 src/commands/search/query.ts、src/client/{endpoints,http}.ts。复用 MMX 搜索协议，未捆绑 CLI、OAuth、桌面 Matrix 或任意命令执行。web_search 和 web_fetch 进入主聊、任务和工作模型的工具集。默认及自动模式均需确认，完全访问模式免询问。run_code 不能嵌套联网。审批在 Preview 协调器内执行，原生层负责模型授权、网络限制与凭据隔离。
+
+- 搜索使用当前模型供应商，仅向其配置的 api.minimax.io、api.minimaxi.com 或 api.minimax.cn 原域 POST /v1/coding_plan/search，Bearer 凭据在 Main 注入。需要有该接口权益，最多 10 条，count 在本地裁剪。无自定义网关、时效筛选、垂类搜索、分页或跨区回退。各地域真实 API 可用性待验。
+- 网页读取仅匿名公网 HTTPS GET，拒绝自定义端口、重定向、Cookie 和调用者请求头。DNS 解析结果逐个检查，超时 30 秒，解压后上限 2 MiB，UTF-8 文本最多 32000 个 UTF-16 单元。HTML 仅做静态正文提取，不执行页面脚本。查询词和 URL 限 450 字符以适配任务权限卡。返回内容附来源，作为不可信外部数据。仅 Bunny Preview 进程装配启用网络工具，沿用原生 FD 和取消路径。
+- 重建 Preview bundle 和 APK 才能生效。设备待验同一会话搜索后读网页、任务在主聊授权和拒绝、停止时取消、无搜索权益与非官方供应商失败。未使用用户 Key、未连接真实搜索服务、未跑 APK、Android 编译或设备验证。
+- Linux 通过 Node 定向 189 项、Flutter 设置和任务 38 项、Linux Preview 脚本化搜索及网页批准后结果回传和重复提交拒绝。test-native-model-broker.sh 现编入实际 ModelRequestClient 与本地文件授权代码，需 ANDROID_HOME 下 platform 36 或 MBOT_ANDROID_JAR。使用 Kotlin 2.1.21、JDK 21、Robolectric android-all 14 的框架类运行 JVM 120 项和 Node 原生边界 63 项通过。首次扩展回归暴露 FD 测试夹具在第一事件过早抛 multiple_actions，已改到第二事件触发，保留原双事件断言。
+
 ## Bunny 文件工具（1aac349 之后）
 
 主聊和工作会话按 MiniMax-AI/minimax-code@787f87af 的 packages/agent-tools/src/core-tools/defs.ts 增加 read、write、edit、grep、glob。相对路径落在 /deliverables/，本轮 /attachments/<id>/<name> 只读。覆盖和编辑沿用权限模式，审批绑定文件版本。工作会话写出的文件带 task:<sessionId> 来源，任务事件携带产物 ID。edit 使用 file_path，默认只允许唯一匹配，replace_all=true 才全量字面替换。

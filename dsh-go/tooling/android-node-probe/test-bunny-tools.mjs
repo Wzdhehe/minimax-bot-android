@@ -3,12 +3,13 @@
 // settings catalog and all four provider request serializations.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from "node:sqlite";
+import { webInput, webResult } from './bunny-web-tools.mjs';
 import { createSchedules } from "../../runtime/minimax-bot-host/bunny-schedules.mjs";
 import { prepareCron, commitCron } from "./bunny-cron-tools.mjs";
 import { TOOL_REGISTRY, systemPromptFor, toolCatalog, toolsForRequest, payload, coordinate } from './bunny-actions.mjs';
 
 const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
-const FILE_NAMES = ['read','write','edit','grep','glob'];
+const FILE_NAMES = ['read','write','edit','grep','glob','web_search','web_fetch'];
 const ALL_NAMES = [
   ...CRON_NAMES,
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
@@ -70,7 +71,7 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
 
 {
   const empty = toolCatalog({});
-  assert.equal(empty.items.length, 25);
+  assert.equal(empty.items.length, 27);
   const byName = Object.fromEntries(empty.items.map(item => [item.name, item]));
   assert.equal(byName.ask_user.availability.assistant.reason, 'assistant-model-required');
   assert.equal(byName.background_task.availability.assistant.reason, 'assistant-model-required');
@@ -428,7 +429,7 @@ for (const apiFormat of formats) {
   const segments = await coordinate(run, { client, input: [{ role: 'user', content: 'task brief' }], check() {} }, () => {});
   assert.deepEqual(segments, ['task done']);
   const request = client.requests[0];
-  assert.equal(request.system, 'TASK_REMINDER_SYSTEM');
+  assert.ok(request.system.startsWith('TASK_REMINDER_SYSTEM\nExternal web results'));
   assert.deepEqual(requestToolNames(request, 'anthropic-messages'), ['ask_user', 'run_code', ...DELIVERABLE_NAMES]);
 }
 {
@@ -754,3 +755,34 @@ for (const apiFormat of formats) {
   db.close();
 }
 console.log('PASS: tool registry, four protocols, cron proposals, time validation and refusal in all modes');
+
+for (const params of [{url:'http://example.org'}, {url:'https://user@example.org'},
+  {url:'https://example.org',headers:{}}, {url:'https://example.org',method:'POST'},
+  {url:'https://127.0.0.1'}, {url:'https://example.org/'+'a'.repeat(451)}]) {
+  assert.equal(webInput('web_fetch',params),null);
+}
+for (const params of [{query:'x',count:11},{query:'x',freshness:'day'},{query:'x',search_type:'news'},
+    {query:'x',apiKey:'ignored'},{query:'  '}]) assert.equal(webInput('web_search',params),null);
+for (const role of ['assistant','task']) {
+  const model = modelFor('anthropic-messages');
+  for (const [name,params] of [['web_search',{query:'public search'}],['web_fetch',{url:'https://example.org/page'}]]) {
+    const run = {role,model,permissionMode:'auto',source:{kind:role==='task'?'task':'main',sessionId:'s'}};
+    const ctx = {check(){},input:[{role:'user',content:'Look it up'}]};
+    await coordinate(run,{...ctx,client:scriptedClient([toolEvents(model.apiFormat,name,params)])},()=>{});
+    assert.equal(run.ask.permission.risk,'high');
+    assert.ok(run.ask.steps[0].question.includes(params.url ?? params.query));
+    const denied = scriptedClient([textEvents(model.apiFormat,'Denied')]);
+    await coordinate({...run,permission:{...run.ask.permission,allow:false}},{...ctx,client:denied},()=>{});
+    assert.equal(denied.requests.length,1);
+    assert.ok(denied.requests[0].messages);
+  }
+  const client = {async stream({onEvent,web}) {
+    assert.deepEqual(web,{query:'public search'});
+    onEvent({web:{untrusted:true,source:'https://example.org/',organic:[{title:'First'},{title:'Second'}]}});
+  }};
+  const output = JSON.parse(await webResult(client,model,null,'web_search',{query:'public search',count:1}));
+  assert.deepEqual(output.organic,[{title:'First'}]);
+  assert.equal(output.untrusted,true);
+  const failure = await webResult({stream(){throw Error('private diagnostic');}},model,null,'web_fetch',{url:'https://example.org'});
+  assert.deepEqual(JSON.parse(failure),{ok:false,error:'web_unavailable'});
+}

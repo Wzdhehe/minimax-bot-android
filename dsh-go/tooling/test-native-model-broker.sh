@@ -14,10 +14,19 @@ for jar in json-20240303 okhttp-4.12.0 okio-jvm-3.6.0 mockwebserver-4.12.0 junit
   if [[ ! -f "$deps_dir/$jar.jar" ]]; then echo "Missing test dependency: $jar.jar" >&2; exit 2; fi
   classpath="$classpath:$deps_dir/$jar.jar"
 done
+# ModelRequestWire and local media grants live alongside Android FD clients.
+# Keep the real JVM org.json ahead of the Android platform classes.
+android_jar="${MBOT_ANDROID_JAR:-${ANDROID_HOME:-}/platforms/android-36/android.jar}"
+if [[ ! -f "$android_jar" ]]; then echo "Set MBOT_ANDROID_JAR or install Android platform 36" >&2; exit 2; fi
+classpath="$classpath:$android_jar"
 "$compiler" -J-Xmx512m -jvm-target 17 -cp "$classpath" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/model" \
   "$root_dir/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/model" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/BrokerProtocol.kt" \
+  "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/ModelRequestClient.kt" \
+  "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/BunnyLocalFileClient.kt" \
+  "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/BunnyLocalFileRegistry.kt" \
+  "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/BunnyLocalFileBounds.kt" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/WorkspacePathPolicy.kt" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/WorkspaceBroker.kt" \
   "$root_dir/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/isolation/RuntimeDatabaseLayout.kt" \
@@ -46,6 +55,9 @@ done
 classpath="$test_dir/tests.jar:$classpath"
 "$java_bin" -cp "$classpath" org.junit.runner.JUnitCore \
   io.github.ccch1mneyyy.dsh_app.model.NativeModelBrokerTest \
+  io.github.ccch1mneyyy.dsh_app.model.BunnyWebTest \
+  io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileBoundsTest \
+  io.github.ccch1mneyyy.dsh_app.isolation.BunnyTaskGrantTest \
   io.github.ccch1mneyyy.dsh_app.model.NativeModelPayloadTest \
   io.github.ccch1mneyyy.dsh_app.isolation.WorkspacePathPolicyTest \
   io.github.ccch1mneyyy.dsh_app.isolation.WorkspaceBrokerTest \

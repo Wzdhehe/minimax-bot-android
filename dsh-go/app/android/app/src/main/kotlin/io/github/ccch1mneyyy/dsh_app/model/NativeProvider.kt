@@ -88,6 +88,16 @@ internal class NativeProvider(
         return NativeModelRequest(target, headers, body.toString())
     }
 
+    // MiniMax-AI/cli@95de8fee src/commands/search/query.ts. Never transfer
+    // credentials across regions, to a custom gateway or to a fetched page.
+    fun search(query: String): NativeModelRequest {
+        val host = PublicWeb.host(baseUrl)
+        if (host !in setOf("api.minimax.io","api.minimaxi.com","api.minimax.cn") || URI(baseUrl).rawQuery != null)
+            throw ModelBrokerFailure(ModelBrokerCode.INVALID_ENDPOINT)
+        return NativeModelRequest("https://$host/v1/coding_plan/search",
+            mapOf("Authorization" to "Bearer $apiKey"), JSONObject().put("q",query).toString())
+    }
+
     fun guardResponse(value: Any?, depth: Int = 0) {
         if (depth > 64) throw ModelBrokerFailure(ModelBrokerCode.INVALID_RESPONSE)
         when (value) {
