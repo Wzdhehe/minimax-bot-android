@@ -1508,7 +1508,7 @@ export function createBunnyTaskScheduler({
     getTask,
     kick() {
       if (closed) return Promise.resolve();
-      return withControl(async () => { if (!closed) await pumpLocked(); }).catch(() => {});
+      return withControl(async () => { if (!closed) await pumpLocked(); });
     },
     listRequests,
     listTasks,

@@ -215,6 +215,7 @@ with tempfile.TemporaryDirectory() as work:
                     if all(j['disabled'] and j['status'] != 'dispatching' for j in jobs): break
                 assert sorted(j['status'] for j in jobs) == ['reminded', 'submitted'], jobs
                 scheduled = next(j['sessionId'] for j in jobs if j['kind']=='task')
+                assert request('bunny/task', dict(sessionId=scheduled))['task']['scheduledAtMs'] == target
                 assert len(request('bunny/tasks')['tasks']) == before + 1
                 for _ in range(10):
                     notices = request('bunny/notifications', {})['events']

@@ -11,14 +11,14 @@ import { createBindingLocalFileProvider } from './bunny-local-files.mjs';
 import { createPermissionStore, projectPermissionAsk, validatePermissionCard } from './bunny-permissions.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { probeSchema, probeRoot, probeQueue, probeIngress } from './bunny-probe-parts.mjs';
 import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-store-session.mjs';
 import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
 import { createBunnyAssignments, criterionText } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
-import { createSchedules } from '../../runtime/minimax-bot-host/bunny-schedules.mjs';
+import { backgroundRequestId, createSchedules } from '../../runtime/minimax-bot-host/bunny-schedules.mjs';
 import { createBunnyTaskScheduler } from '../../runtime/minimax-bot-host/bunny-task-scheduler.mjs';
 import {
   createBunnyTaskEventStore, createBunnyTaskQuery, createBunnyTaskEventRecorder,
@@ -774,7 +774,23 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     onTaskEnded: payload => taskReports ? taskReports.deliver(payload) : false,
     now,
   });
-  const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId });
+  const notices = new Map();
+  function notice(event) {
+    notices.set(event.id, event);
+    if (notices.size > 256) notices.delete(notices.keys().next().value);
+  }
+  const schedules = createSchedules({
+    db: main.rawDb, now, notify: notice,
+    retire: id => notices.delete(id),
+    lookup: requestId => assignments.findCreated({callerSessionId:mainSessionId, requestId}),
+    async dispatch(prompt, source, deadline) {
+      const worker = await selection('task');
+      if (deadline.aborted || !worker || !enabled()) throw Error('bunny_model_unavailable');
+      return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker} });
+    },
+  });
+  const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId,
+    scheduleOrigin: request => schedules.origin(request) });
   async function readTaskForReport(sessionId) {
     let afterSeq = 0;
     let task;
@@ -811,11 +827,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const mainQuestions = new Set(main.rawDb.prepare(
     "SELECT id FROM preview_messages WHERE json_valid(meta) AND json_extract(meta,'$.ask.status')='pending'"
   ).all().map(row => row.id));
-  const notices = new Map();
-  function notice(event) {
-    notices.set(event.id, event);
-    if (notices.size > 256) notices.delete(notices.keys().next().value);
-  }
   taskReports = createBunnyTaskReports({
     onDelivered(report) {
       reportWake.enqueue(report);
@@ -864,7 +875,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       callerSessionId: mainSessionId, title, content: prompt,
       doneWhen: ['完成任务并清晰报告结果'],
       userWords: (typeof latestUserText === 'string' && latestUserText.trim() ? latestUserText : prompt).slice(0, 16000),
-      requestId: 'mobile-bg-' + createHash('sha256').update(String(mainRun.id) + ':' + String(callId)).digest('hex').slice(0, 32),
+      requestId: backgroundRequestId(mainRun.id, callId),
       model,
     });
     taskRecorder.taskCreated(created?.sessionId, {
@@ -878,17 +889,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       queued: created?.queued === true,
       reused: created?.reused === true,
     });
-    Promise.resolve(tasks.kick()).catch(() => {});
+    if (mainRun.id === 'scheduled') {
+      try { await tasks.kick(); }
+      catch { return {...created, kickFailed:true}; }
+    } else Promise.resolve(tasks.kick()).catch(() => {});
     return created;
   }
-  const schedules = createSchedules({
-    db: main.rawDb, now, notify: notice,
-    async dispatch(prompt, source, deadline) {
-      const worker = await selection('task');
-      if (deadline.aborted || !worker || !enabled()) throw Error('bunny_model_unavailable');
-      return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker} });
-    },
-  });
   const sendController = createPreviewSendController({
     now, meta, patch, selection,
     permissionMode: permission,

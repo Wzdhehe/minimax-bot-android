@@ -568,7 +568,7 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
   });
 }
 
-export function createBunnyTaskQuery({ tasks, events, mainSessionId } = {}) {
+export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOrigin } = {}) {
   if (typeof tasks?.listTasks !== 'function' || typeof tasks?.getTask !== 'function' ||
       typeof events?.list !== 'function' || typeof events?.latestSeq !== 'function' ||
       (mainSessionId !== undefined && !identifier(mainSessionId))) {
@@ -626,6 +626,10 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId } = {}) {
     task.doneWhen = Array.isArray(assignment.doneWhen)
       ? assignment.doneWhen.slice(0, 32).map(item => criterionText(item)).filter(Boolean).map(text => safeText(text, 2000))
       : [];
+    if (typeof assignment.requestId === 'string') {
+      const origin = scheduleOrigin?.(assignment.requestId);
+      if (Number.isSafeInteger(origin?.slot)) task.scheduledAtMs = origin.slot;
+    }
     if (Number.isSafeInteger(assignment.assignedAt) && assignment.assignedAt > 0) task.assignedAtMs = assignment.assignedAt;
     const completion = projectCompletion(assignment.completion);
     if (completion) task.completion = completion;

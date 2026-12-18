@@ -839,5 +839,16 @@ export function createBunnyAssignments({
     return tasks;
   }
 
-  return Object.freeze({ create, getTask, listTasks, recoverPending });
+  // Unlike create/recoverPending this lookup cannot start or repair a task.
+  async function findCreated({callerSessionId, requestId}) {
+    checkIdentifier(callerSessionId);
+    checkIdentifier(requestId);
+    const row = log.get(callerSessionId, requestId);
+    if (row?.state !== ASSIGNMENT_CREATE_STATES.complete || !row.sessionId) return;
+    const task = await getTask({callerSessionId, sessionId:row.sessionId});
+    if (task?.assignment?.requestId === requestId &&
+        task.assignment.requestAssignerSessionId === callerSessionId) return task.sessionId;
+  }
+
+  return Object.freeze({ create, getTask, findCreated, listTasks, recoverPending });
 }

@@ -53,7 +53,15 @@ function next(job, after) {
   return nextDaily(after, job.timezone, h, m);
 }
 
-export function createSchedules({db, now = Date.now, dispatch, notify = () => {}, timeoutMs = 30000}) {
+export function backgroundRequestId(run, call) {
+  return 'mobile-bg-' + createHash('sha256').update(String(run) + ':' + String(call)).digest('hex').slice(0, 32);
+}
+
+export function createSchedules({db, now = Date.now, dispatch, lookup, retire = () => {}, notify = () => {}, timeoutMs = 30000}) {
+  // A task survives schedule deletion. Keep only its opaque origin and due time.
+  db.exec('CREATE TABLE IF NOT EXISTS bunny_mobile_origins (request TEXT PRIMARY KEY, job TEXT NOT NULL, slot INTEGER NOT NULL)');
+  const recordOrigin = db.prepare('INSERT OR IGNORE INTO bunny_mobile_origins VALUES (?,?,?)');
+  const origin = db.prepare('SELECT job,slot FROM bunny_mobile_origins WHERE request=?');
   db.exec('CREATE TABLE IF NOT EXISTS bunny_mobile_schedules (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
   // Retain request fingerprints even after deletion, never the deleted prompt.
   db.exec('CREATE TABLE IF NOT EXISTS bunny_schedule_receipts (request TEXT PRIMARY KEY, job TEXT NOT NULL, digest TEXT NOT NULL)');
@@ -74,7 +82,7 @@ export function createSchedules({db, now = Date.now, dispatch, notify = () => {}
   // A crash between claim and assignment leaves an uncertain result. Never
   // repeat a potentially billable action when the runtime comes back.
   for (const job of list()) if (job.status === 'dispatching') {
-    save({...job, status:'unknown', disabled:true, nextAtMs:null});
+    save({...job, status:'unknown', reason:'runtime_interrupted', disabled:true, nextAtMs:null});
     notify({kind:'scheduleUnknown', id:job.id + ':' + job.version, sessionId:job.id});
   }
 
@@ -140,30 +148,60 @@ export function createSchedules({db, now = Date.now, dispatch, notify = () => {}
 
   let timer, closed = false;
   const pending = new Set();
+  function track(operation) {
+    pending.add(operation);
+    operation.then(() => pending.delete(operation), () => pending.delete(operation));
+    return operation;
+  }
+
+  async function reconcile(job) {
+    if (closed || !lookup || job.status !== 'unknown' || job.kind !== 'task' ||
+        !Number.isSafeInteger(job.lastSlotMs)) return;
+    const source = job.id + ':' + job.lastSlotMs;
+    const request = backgroundRequestId('scheduled', source);
+    const sessionId = await lookup(request);
+    if (closed || typeof sessionId !== 'string' || !sessionId) return;
+    const current = read(job.id);
+    if (current?.status !== 'unknown' || current.version !== job.version ||
+        current.lastSlotMs !== job.lastSlotMs) return;
+    recordOrigin.run(request, job.id, job.lastSlotMs);
+    delete current.reason;
+    // A verified assignment does not grant permission to resume future runs.
+    save({...current, sessionId, status:'submitted'});
+    retire(job.reason === 'runtime_interrupted' ? job.id + ':' + (job.version - 1) : source);
+  }
+
   async function submit(claim, source) {
     const controller = new AbortController();
     let deadline;
     const expiry = new Promise(resolve => {
       deadline = setTimeout(() => {
-        resolve({status:'unknown', disabled:true, nextAtMs:null});
+        resolve({status:'unknown', reason:'dispatch_timeout', disabled:true, nextAtMs:null});
         controller.abort();
       }, timeoutMs);
     });
     const work = Promise.resolve().then(async () => {
       const result = await dispatch(claim.prompt, source, controller.signal);
       check(result?.sessionId);
+      if (result.kickFailed) return {sessionId:result.sessionId, status:'failed', reason:'queue_start_unconfirmed'};
       return {sessionId:result.sessionId, status:'submitted'};
-    }).catch(error => ({
-      status:'failed',
-      reason: ['bunny_model_unavailable','bunny_assignment_space_unavailable','bunny_task_busy']
-        .includes(error?.message) ? error.message : 'dispatch_failed',
-    }));
+    }).catch(error => error?.message === 'bunny_assignment_outcome_unknown'
+      ? {status:'unknown', reason:'assignment_uncertain', disabled:true, nextAtMs:null}
+      : {
+        status:'failed',
+        reason: ['bunny_model_unavailable','bunny_assignment_space_unavailable','bunny_task_busy']
+          .includes(error?.message) ? error.message : 'dispatch_failed',
+      });
     let outcome;
     try { outcome = await Promise.race([work, expiry]); }
     finally { clearTimeout(deadline); }
     const current = read(claim.id);
     if (current?.version !== claim.version || current.status !== 'dispatching') return;
-    save({...current, ...outcome});
+    const saved = save({...current, ...outcome});
+    if (outcome.status === 'unknown' && lookup) {
+      // Do not keep close() waiting for a hung dispatch. Only track the lookup.
+      void work.then(() => { if (!closed) track(reconcile(saved)); });
+    }
     if (outcome.status !== 'submitted') {
       notify({kind:outcome.status === 'unknown' ? 'scheduleUnknown' : 'scheduleFailed', id:source, sessionId:claim.id});
     }
@@ -193,18 +231,18 @@ export function createSchedules({db, now = Date.now, dispatch, notify = () => {}
         notify({kind:'reminder', id:source, sessionId:job.id});
         continue;
       }
+      recordOrigin.run(backgroundRequestId('scheduled', source), job.id, slot);
       save({...job, status:'dispatching'});
-      const operation = submit(read(job.id), source);
-      pending.add(operation);
-      operation.then(() => pending.delete(operation), () => pending.delete(operation));
-      claimed.push(operation);
+      claimed.push(track(submit(read(job.id), source)));
     }
     await Promise.allSettled(claimed);
   }
   return {
     handle, tick,
+    origin: request => origin.get(request),
     start() {
       if (timer || closed) return;
+      for (const job of list()) if (job.status === 'unknown') track(reconcile(job));
       const poll = () => tick().catch(() => {});
       timer = setInterval(poll, 10000);
       timer.unref?.();

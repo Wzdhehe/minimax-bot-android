@@ -3,18 +3,18 @@ import test from 'node:test';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {createSchedules, nextDaily} from './bunny-schedules.mjs';
+import {backgroundRequestId, createSchedules, nextDaily} from './bunny-schedules.mjs';
 
-function fixture(dispatch = async () => ({sessionId:'worker-1'}), timeoutMs) {
+function fixture(dispatch = async () => ({sessionId:'worker-1'}), timeoutMs, options) {
   const db = new DatabaseSync(':memory:');
   const events = [];
   let time = Date.UTC(2026, 0, 1);
-  const start = () => createSchedules({db, timeoutMs, now:() => time, notify:e => events.push(e), dispatch});
+  const start = () => createSchedules({db, timeoutMs, now:() => time, notify:e => events.push(e), dispatch, ...options});
   const api = start();
   const add = patch => api.handle({op:'create', requestId:randomUUID(), kind:'task', timezone:'Asia/Shanghai',
     scheduleType:'once', runAtMs:time + 60000, prompt:'report', ...patch});
   const list = () => api.handle({op:'list'}).items;
-  return {...api, add, list, start, advance:ms => { time += ms; }, events};
+  return {...api, db, add, list, start, advance:ms => { time += ms; }, events};
 }
 test('official daily expression follows local time and advances past DST gaps and double runs', () => {
   const at = (iso,h,m) => new Date(nextDaily(Date.parse(iso),'America/New_York',h,m)).toISOString();
@@ -131,4 +131,87 @@ test('late daily work skips one occurrence and keeps the next day',async()=>{
   await f.tick();
   assert.equal(f.list()[0].nextAtMs,Date.UTC(2026,0,2,0,1));
   assert.equal(f.events[0].kind,'missed');
+});
+
+test('late dispatch reconciles only the durable assignment for this slot, even after deleting the plan', async () => {
+  const work = Promise.withResolvers();
+  const retired = [];
+  let calls = 0;
+  const f = fixture(() => { calls++; return work.promise; }, 15, {
+    lookup: async key => key === request ? 'verified' : undefined,
+    retire: id => retired.push(id),
+  });
+  const job = f.add();
+  const source = job.id + ':' + job.runAtMs;
+  const request = backgroundRequestId('scheduled', source);
+  f.advance(60000);
+  await f.tick();
+  assert.equal(f.list()[0].reason, 'dispatch_timeout');
+  work.resolve({sessionId:'untrusted'});
+  await new Promise(setImmediate);
+  const result = f.list()[0];
+  assert.equal(result.sessionId, 'verified');
+  assert.equal(result.status, 'submitted');
+  assert.equal(result.reason, undefined);
+  assert.deepEqual(retired, [source]);
+  f.handle({...result, op:'delete'});
+  assert.equal(f.origin(request).slot, job.runAtMs);
+  assert.equal(calls, 1);
+  await f.close();
+});
+
+test('restart checks uncertain requests without reissuing them or overwriting acknowledgement', async () => {
+  const gate = Promise.withResolvers();
+  let calls = 0;
+  const f = fixture(async () => { calls++; throw Error('bunny_assignment_outcome_unknown'); },
+    1000, {lookup: () => gate.promise});
+  f.add();
+  f.add();
+  f.advance(60000);
+  await f.tick();
+  assert.equal(f.list()[0].reason, 'assignment_uncertain');
+  const restarted = f.start();
+  restarted.start();
+  const [first] = f.list();
+  restarted.handle({...first, op:'acknowledge'});
+  gate.resolve('found');
+  await new Promise(setImmediate);
+  await restarted.tick();
+  assert.equal(f.list().find(j => j.id === first.id).status, 'reviewed');
+  assert.equal(f.list().find(j => j.id !== first.id).sessionId, 'found');
+  assert.equal(calls, 2);
+  await restarted.close();
+  await f.close();
+});
+
+test('failed queue wake keeps the created session accessible', async () => {
+  const f = fixture(async () => ({sessionId:'queued', kickFailed:true}));
+  f.add();
+  f.advance(60000);
+  await f.tick();
+  assert.equal(f.list()[0].sessionId, 'queued');
+  assert.equal(f.list()[0].reason, 'queue_start_unconfirmed');
+  assert.equal(f.events[0].kind, 'scheduleFailed');
+});
+
+test('boot recovers a completed assignment from a legacy interrupted claim without replay', async () => {
+  const retired = [];
+  let dispatches = 0;
+  const f = fixture(() => { dispatches++; }, 100, {
+    lookup: async id => id === request ? 'existing' : undefined, retire: id => retired.push(id),
+  });
+  const job = f.add();
+  const request = backgroundRequestId('scheduled', job.id + ':' + job.runAtMs);
+  f.db.prepare('UPDATE bunny_mobile_schedules SET data=? WHERE id=?').run(JSON.stringify({
+    ...job, status:'dispatching', lastSlotMs:job.runAtMs, nextAtMs:null, disabled:true,
+  }), job.id);
+  await f.close();
+  const restarted = f.start();
+  restarted.start();
+  await new Promise(setImmediate);
+  assert.equal(f.list()[0].sessionId, 'existing');
+  assert.equal(restarted.origin(request).slot, job.runAtMs);
+  assert.deepEqual(retired, [f.events[0].id]);
+  assert.equal(dispatches, 0);
+  await restarted.close();
 });

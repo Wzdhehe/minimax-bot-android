@@ -113,13 +113,20 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
     }
   }
 
+  bool _editing = false;
   Future<void> edit([_Data? job]) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => _Editor(job: job, call: widget.call),
-      ),
-    );
-    if (mounted && saved == true) await refresh();
+    if (_editing) return;
+    _editing = true;
+    try {
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => _Editor(job: job, call: widget.call),
+        ),
+      );
+      if (mounted && saved == true) await refresh();
+    } finally {
+      _editing = false;
+    }
   }
 
   Future<void> act(_Data job, String op) async {
@@ -170,12 +177,18 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
       'missed' => daily ? t('本次错过，下次照常', 'Skipped this run only') : t('已错过，请重新安排', 'Missed · reschedule to run'),
       'failed' => switch (job['reason']) {
         'bunny_model_unavailable' => t('工作模型不可用', 'Work model unavailable'),
+        'queue_start_unconfirmed' => t('已创建任务，队列启动未确认', 'Task created · queue start unconfirmed'),
         'bunny_task_busy' => t('工作队列繁忙', 'Task queue busy'),
         'bunny_assignment_space_unavailable' => t('任务存储不可用', 'Task storage unavailable'),
         _ => t('未能派发，请查看工作会话', 'Dispatch failed · check task chats'),
       },
-      'unknown' => t('运行中断，结果待核对', 'Interrupted · verify result'),
+      'unknown' => switch (job['reason']) {
+        'dispatch_timeout' => t('派发超时，请核对工作会话', 'Dispatch timed out · check task chats'),
+        'assignment_uncertain' => t('任务创建结果待核对', 'Check whether the task was created'),
+        _ => t('运行中断，结果待核对', 'Interrupted · verify result'),
+      },
       'dispatching' => t('正在派发', 'Dispatching'),
+      'submitted' when daily && next == null => t('本次已派发，后续已暂停', 'Dispatched · future runs paused'),
       'submitted' => t('已派发', 'Dispatched'),
       'reminded' => t('提醒已到期', 'Reminder due'),
       _ => t('已安排', 'Scheduled'),

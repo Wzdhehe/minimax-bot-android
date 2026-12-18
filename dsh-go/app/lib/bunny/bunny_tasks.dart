@@ -162,6 +162,7 @@ class BunnyTaskModel {
     this.userWords,
     this.doneWhen = const [],
     this.assignedAtMs = 0,
+    this.scheduledAtMs = 0,
     this.completionState,
     this.completionReason,
     this.pendingRequest,
@@ -212,6 +213,7 @@ class BunnyTaskModel {
       userWords: _nonEmpty(map['userWords']),
       doneWhen: doneWhen,
       assignedAtMs: _positiveInt(map['assignedAtMs']),
+      scheduledAtMs: _positiveInt(map['scheduledAtMs']),
       completionState: _nonEmpty(completion?['state']),
       completionReason: _nonEmpty(completion?['reason']),
       pendingRequest: pending,
@@ -236,6 +238,7 @@ class BunnyTaskModel {
   final String? userWords;
   final List<String> doneWhen;
   final int assignedAtMs;
+  final int scheduledAtMs;
   final String? completionState;
   final String? completionReason;
   final BunnyTaskRequest? pendingRequest;

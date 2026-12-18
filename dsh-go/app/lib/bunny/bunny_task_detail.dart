@@ -713,6 +713,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
           if (task.error != null && task.error!.isNotEmpty)
             _metaRow(context, Icons.error_outline_rounded, zh ? '当前状态' : 'Current state',
                 bunnyTaskRunErrorText(task.error!, zh), color: colors.error),
+          if (task.scheduledAtMs > 0)
+            _metaRow(context, Icons.event_repeat_rounded, zh ? '定时任务' : 'Scheduled for', bunnyFormatFullTime(context, task.scheduledAtMs)),
           if (task.assignedAtMs > 0)
             _metaRow(context, Icons.schedule_rounded, zh ? '派单时间' : 'Assigned', bunnyFormatFullTime(context, task.assignedAtMs)),
           if (task.userWords != null && task.userWords!.trim().isNotEmpty) ...[

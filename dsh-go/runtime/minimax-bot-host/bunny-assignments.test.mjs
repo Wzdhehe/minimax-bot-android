@@ -324,6 +324,8 @@ test('same requestId sequential and concurrent calls reuse one task', async () =
     world.seedMainRoot();
     const assignments = world.wrap();
     const first = await assignments.create(baseInput({ requestId: 'seq' }));
+    assert.equal(await world.wrap().findCreated(baseInput({ requestId: 'seq' })), first.sessionId);
+    assert.equal(await assignments.findCreated(baseInput({ requestId: 'other' })), undefined);
     const second = await assignments.create(baseInput({ requestId: 'seq' }));
     assert.equal(first.reused, false);
     assert.equal(second.reused, true);

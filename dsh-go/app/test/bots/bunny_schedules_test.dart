@@ -103,7 +103,9 @@ void main() {
     await tester.tap(find.text('定时任务'));
     await tester.pumpAndSettle();
     expect(find.text('还没有定时任务'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('bunny.schedule.add')));
+    final add = tester.widget<FloatingActionButton>(find.byKey(const Key('bunny.schedule.add')));
+    add.onPressed!();
+    add.onPressed!();
     await tester.pumpAndSettle();
     final save = find.byKey(const Key('bunny.schedule.save'));
     expect(tester.widget<FilledButton>(save).onPressed, isNull);
