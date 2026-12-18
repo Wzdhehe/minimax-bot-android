@@ -807,11 +807,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
   });
   // Only opaque routing IDs and finite event types cross the notification bridge.
-  const mainQuestions = new Set();
+  // Rehydrate unanswered main-chat cards even when their page is not loaded.
+  const mainQuestions = new Set(main.rawDb.prepare(
+    "SELECT id FROM preview_messages WHERE json_valid(meta) AND json_extract(meta,'$.ask.status')='pending'"
+  ).all().map(row => row.id));
   const notices = new Map();
   function notice(event) {
     notices.set(event.id, event);
-    if (notices.size > 64) notices.delete(notices.keys().next().value);
+    if (notices.size > 256) notices.delete(notices.keys().next().value);
   }
   taskReports = createBunnyTaskReports({
     onDelivered(report) {
@@ -926,7 +929,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if (ask?.status !== 'pending') { mainQuestions.delete(id); continue; }
         pending.push({sessionId:mainSessionId, id, kind:ask.permission ? 'mainPermission' : 'mainAsk'});
       }
-      return {events:[...notices.values()], pending:pending.slice(-64)};
+      return {events:[...notices.values()], pending};
     }
     if (path === '/tasks') return taskQuery.listTasks(body ?? {});
     if (path === '/task') return taskQuery.getTask(body ?? {});

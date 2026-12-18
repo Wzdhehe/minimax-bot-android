@@ -239,9 +239,11 @@ class BunnyHome extends StatefulWidget {
     this.readFile,
     this.mirror,
     this.taskChat,
+    this.notifications,
   });
 
   final BunnyTaskChat? taskChat;
+  final NotifyChannel? notifications;
   final BunnyClient? client;
   final BunnyPicker? picker;
   final BunnyLocalFilePicker? localFiles;
@@ -289,33 +291,58 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Timer? pollTimer;
   Timer? _taskInboxTimer;
   StreamSubscription<NotifyTap>? _noticeTaps;
-  NotifyTap? _pendingNotice;
+  final _pendingNotices = <NotifyTap>[];
+  bool _navigatingNotice = false;
 
   Future<void> _listenNotices() async {
-    final channel = NotifyChannel();
+    final channel = widget.notifications ?? NotifyChannel();
     if (!(await channel.status()).native || !mounted) return;
     _noticeTaps = channel.taps.listen((tap) {
       if (!mounted || !tap.host.isLocal || !(tap.kind?.startsWith('bunny.') ?? false)) return;
-      _pendingNotice = tap;
+      if (!_pendingNotices.contains(tap)) _pendingNotices.add(tap);
       _openNoticeWhenReady();
     });
   }
 
   void _openNoticeWhenReady() {
-    if (_pendingNotice == null || !ready) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final tap = _pendingNotice;
-      if (!mounted || tap == null || !ready) return;
-      _pendingNotice = null;
-      final kind = tap.kind;
-      if (const {'bunny.reminder', 'bunny.missed', 'bunny.scheduleFailed'}.contains(kind)) {
-        unawaited(_openSchedules(tap.sessionId));
-      } else if (const {'bunny.completed', 'bunny.failed', 'bunny.ask', 'bunny.permission'}.contains(kind)) {
-        unawaited(_openTaskFromLink(tap.sessionId));
-      } else if (const {'bunny.chat', 'bunny.mainPermission', 'bunny.mainAsk'}.contains(kind)) {
-        Navigator.of(context).popUntil((route) => route == ModalRoute.of(context) || route.isFirst);
-        _closeSidebar();
-        _jumpToBottom();
+    if (_pendingNotices.isEmpty || !ready || _navigatingNotice) return;
+    _navigatingNotice = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        while (mounted && ready && _pendingNotices.isNotEmpty) {
+          final tap = _pendingNotices.removeAt(0);
+          final kind = tap.kind!;
+          if (kind.startsWith('bunny.foreground.')) {
+            final text = switch (kind.split('.').last) {
+              'reminder' => label('定时提醒已到', 'A reminder is due'),
+              'missed' => label('定时任务已错过', 'Scheduled task missed'),
+              'scheduleUnknown' => label('请核对定时任务派发结果', 'Check the dispatch result'),
+              _ => label('定时任务未能派发', 'Scheduled task could not start'),
+            };
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(text),
+              action: SnackBarAction(label: label('查看计划', 'View plan'), onPressed: () {
+                if (mounted) unawaited(_openSchedules(tap.sessionId));
+              }),
+            ));
+          } else if (const {'bunny.reminder', 'bunny.missed', 'bunny.scheduleFailed', 'bunny.scheduleUnknown'}.contains(kind)) {
+            unawaited(_openSchedules(tap.sessionId));
+          } else if (const {'bunny.completed', 'bunny.failed', 'bunny.ask', 'bunny.permission'}.contains(kind)) {
+            if (bunnyTaskLinkTarget('#bunny/task/${tap.sessionId}') != null) {
+              unawaited(_openTaskDetail(tap.sessionId, focusRequest: tap.eventId));
+            }
+          } else if (const {'bunny.chat', 'bunny.mainPermission', 'bunny.mainAsk'}.contains(kind)) {
+            final home = ModalRoute.of(context);
+            Navigator.of(context).popUntil((route) => route == home || route.isFirst);
+            _closeSidebar();
+            _jumpToBottom();
+            final target = _rowKeys[tap.eventId]?.currentContext;
+            if (target != null && target.mounted) await Scrollable.ensureVisible(target, alignment: .4);
+          }
+        }
+      } finally {
+        _navigatingNotice = false;
+        if (mounted) _openNoticeWhenReady();
       }
     });
     WidgetsBinding.instance.scheduleFrame();
@@ -352,7 +379,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       return;
     }
     WidgetsBinding.instance.addObserver(this);
-    if (Platform.isAndroid) unawaited(_listenNotices());
+    if (Platform.isAndroid || widget.notifications != null) unawaited(_listenNotices());
     scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) LaunchController.active.value?.ready(waitsForEngine: false);
@@ -1604,13 +1631,14 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await _openTaskDetail(taskId, summary: summary);
   }
 
-  Future<void> _openTaskDetail(String sessionId, {BunnyTaskModel? summary}) async {
+  Future<void> _openTaskDetail(String sessionId, {BunnyTaskModel? summary, String? focusRequest}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BunnyTaskDetailPage(
           call: _taskCall,
           sessionId: sessionId,
           initialSummary: summary,
+          focusRequest: focusRequest,
           client: client,
           picker: widget.picker,
           catalog: {'models': data?['models'], 'permission': permission, 'assistant': data?['task']},

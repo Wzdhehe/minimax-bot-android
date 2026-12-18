@@ -25,6 +25,7 @@ class BunnyTaskDetailPage extends StatefulWidget {
     required this.sessionId,
     this.settings,
     this.initialSummary,
+    this.focusRequest,
     this.client,
     this.picker,
     this.catalog,
@@ -39,6 +40,7 @@ class BunnyTaskDetailPage extends StatefulWidget {
   final String sessionId;
   final BunnySettings? settings;
   final BunnyTaskModel? initialSummary;
+  final String? focusRequest;
 
   @override
   State<BunnyTaskDetailPage> createState() => _BunnyTaskDetailPageState();
@@ -282,7 +284,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         _error = null;
         _moreError = null;
       });
-      _followLatest();
+      if (widget.focusRequest != null && task.pendingRequest?.requestId == widget.focusRequest) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+        });
+      } else {
+        _followLatest();
+      }
       await _markSeen();
       _schedulePoll();
     } catch (error) {
@@ -541,7 +549,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       for (final item in items) {'id': item.id, 'createdAtMs': item.createdAtMs},
     ]);
     final pending = task.pendingRequest;
-    final showPending = pending != null && !_pendingInTimeline(pending);
+    final pinned = pending != null && pending.requestId == widget.focusRequest;
+    final showPending = pending != null && (pinned || !_pendingInTimeline(pending));
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     return RefreshIndicator(
       onRefresh: _load,
@@ -580,7 +589,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                 style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
               ),
             ),
-          for (final item in items) ...[
+          for (final item in items) if (!pinned || item.request?.requestId != widget.focusRequest) ...[
             if (marks[item.id] != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),

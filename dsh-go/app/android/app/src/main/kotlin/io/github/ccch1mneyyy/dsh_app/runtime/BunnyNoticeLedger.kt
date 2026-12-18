@@ -12,14 +12,19 @@ internal class BunnyNoticeLedger {
     private var seen = emptySet<BunnyNotice>()
     private var waiting = emptySet<BunnyNotice>()
 
+    // A blocked system post is not delivery. Retry only while the event
+    // is still in the live snapshot; foreground consumption remains final.
+    fun retry(event: BunnyNotice) { seen = seen - event }
+
     fun update(events: List<BunnyNotice>, pending: List<BunnyNotice>, foreground: Boolean,
                show: (BunnyNotice) -> Unit, cancel: (BunnyNotice) -> Unit) {
         val active = pending.toSet()
         (waiting - active).forEach(cancel)
         val current = events.toSet() + active
-        if (!foreground) (current - seen).forEach(show)
+        val fresh = current - seen
         seen = current
         waiting = active
+        if (!foreground) fresh.forEach(show)
     }
 
     fun retire(cancel: (BunnyNotice) -> Unit) {

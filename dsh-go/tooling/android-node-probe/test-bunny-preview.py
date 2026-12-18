@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory() as work:
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
     inline_b64 = base64.b64encode(b'hello').decode()
-    for step in range(5):
+    for step in range(6):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
             providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
@@ -198,6 +198,10 @@ with tempfile.TemporaryDirectory() as work:
                     return current
 
             if step == 4:
+                action('ask_user', dict(steps=[dict(question='After restart?',options=[dict(label='Continue')])]))
+                request('bunny/send', dict(text='Ask before restarting'))
+                saved_ask = wait_for('completed')['messages'][-1]['id']
+                assert any(n['id']==saved_ask for n in request('bunny/notifications', {})['pending'])
                 raw(providers[-4], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
                 response('The task is done.')
                 before = len(request('bunny/tasks')['tasks'])
@@ -218,6 +222,11 @@ with tempfile.TemporaryDirectory() as work:
                     time.sleep(.3)
                 else: raise AssertionError(notices)
                 assert len([n for n in notices if n['kind']=='reminder']) == 1
+            if step == 5:
+                recovered = request('bunny/notifications', {})['pending']
+                assert any(n['kind']=='mainAsk' and n['id']==saved_ask for n in recovered), recovered
+                request('bunny/skip', dict(askId=saved_ask))
+                assert not request('bunny/notifications', {})['pending']
             if step == 3:
                 workers = providers[-4:]
                 action('background_task', dict(prompt='Do this'))

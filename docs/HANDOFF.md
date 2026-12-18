@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 定时审计修复二（a2f184b 之后）
+
+计划页按用户点击申请 Android 13+ 通知权限，拒绝时说明影响并提供系统设置。后台投递受阻且事件仍在运行时快照内时允许后续重试，前台消费后不补发。前台计划事件经 NotifyPlugin → Flutter 显示可打开计划的提示。冷启动点击改为有界队列，当前工作会话的匹配待答卡置顶。主聊 Ask 从 SQLite 恢复。事件快照限 256，等待卡不再截到 64，Android 解码限制 1 MiB、每组 2048 项，坏行跳过。主聊气泡精确定位仍限已渲染项，超大快照未分页。
+
+Linux test-bunny-preview.py 新增停机重启未回答问题恢复和跳过后撤销，实测通过。Flutter Bunny 159 项通过，增加前台提醒及拒权后定向 bunny_schedules_test.dart 4 项通过。K2 定向编译包含真实 NotifyPlugin 和 ChatNotifier，使用替身资源、主题、MainActivity、LiveActivity 等，JVM 账本 3 项通过。未构建 Android 包，通知授权、锁屏、后台点击与厂商渠道需设备实测。外部通知脚本缺 aux/bunny-notice-ledger.mjs，未把审计报告的 29 项记为本轮通过。
+
 ## 定时审计修复一（d478633 之后）
 
 创建必须携带 requestId，Flutter 每次打开新表单生成安全随机值。主库原子保存请求摘要与计划，同键同内容重放返回原记录，冲突及已删除拒绝。每次状态写入推进版本。到期批次先领取后并行派发，不并行绕过工作队列。30 秒超时结果待核对，禁止直接编辑或重试，可能已有任务正在运行。每日迟到满一分钟只跳本次，一次性任务需改期。DST 前拨缺口调整到首个有效分钟。定向 Node 9 项、Flutter 计划 2 项和 Linux test-bunny-preview.py 通过。手机待验。

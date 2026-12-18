@@ -30,4 +30,14 @@ class BunnyNoticeLedgerTest {
         assertEquals(listOf(event, question, approval), posted)
         assertEquals(listOf(question, approval), cancelled)
     }
+
+    @Test fun blockedPermissionRetriesOnlyLiveEventsAndStopsAfterSuccess() {
+        val ledger = BunnyNoticeLedger()
+        val reminder = BunnyNotice("s", "reminder", "r")
+        val approval = BunnyNotice("t", "permission", "a")
+        val shown = mutableListOf<BunnyNotice>()
+        ledger.update(listOf(reminder), listOf(approval), false, ledger::retry, {})
+        repeat(2) { ledger.update(listOf(reminder), emptyList(), false, { shown.add(it) }, {}) }
+        assertEquals(listOf(reminder), shown)
+    }
 }

@@ -25,7 +25,42 @@ class BunnySchedulesPage extends StatefulWidget {
   State<BunnySchedulesPage> createState() => _SchedulesState();
 }
 
-class _SchedulesState extends State<BunnySchedulesPage> {
+class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObserver {
+  bool blocked = false, denied = false, requesting = false;
+
+  Future<void> _checkNotifications() async {
+    final status = await _notify.status();
+    if (mounted)
+      setState(() {
+        blocked = status.native && !status.allOpen;
+        if (status.enabled && blocked) denied = true;
+        if (!blocked) denied = false;
+      });
+  }
+
+  Future<void> _enable() async {
+    if (requesting) return;
+    if (denied) {
+      await _notify.openSettings();
+      return;
+    }
+    setState(() => requesting = true);
+    try {
+      final granted = await const MethodChannel('dsh/notify').invokeMethod<bool>('requestNotifications');
+      if (mounted) setState(() => denied = granted != true);
+    } on PlatformException {
+      if (mounted) setState(() => denied = true);
+    } finally {
+      if (mounted) setState(() => requesting = false);
+    }
+    if (mounted) await _checkNotifications();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkNotifications();
+  }
+
   final _notify = NotifyChannel();
   List<_Data>? jobs;
   bool busy = false, failed = false;
@@ -36,6 +71,8 @@ class _SchedulesState extends State<BunnySchedulesPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkNotifications();
     refresh();
     timer = Timer.periodic(const Duration(seconds: 12), (_) {
       if (ModalRoute.of(context)?.isCurrent == true && !failed) refresh();
@@ -44,6 +81,7 @@ class _SchedulesState extends State<BunnySchedulesPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
     super.dispose();
   }
@@ -139,7 +177,7 @@ class _SchedulesState extends State<BunnySchedulesPage> {
       'unknown' => t('运行中断，结果待核对', 'Interrupted · verify result'),
       'dispatching' => t('正在派发', 'Dispatching'),
       'submitted' => t('已派发', 'Dispatched'),
-      'reminded' => t('已提醒', 'Reminder due'),
+      'reminded' => t('提醒已到期', 'Reminder due'),
       _ => t('已安排', 'Scheduled'),
     };
     final colors = Theme.of(context).colorScheme;
@@ -239,6 +277,33 @@ class _SchedulesState extends State<BunnySchedulesPage> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
+                if (blocked)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            denied
+                                ? t(
+                                    '系统通知已关闭。计划仍会运行，但后台提醒可能无法显示。',
+                                    'Notifications are blocked. Scheduled work continues without alerts.',
+                                  )
+                                : t(
+                                    '开启通知，离开 Bunny 后也能收到提醒、任务结果和审批请求。',
+                                    'Enable notifications for reminders, results and approval requests while away.',
+                                  ),
+                          ),
+                          TextButton(
+                            key: const Key('bunny.schedule.enable'),
+                            onPressed: requesting ? null : _enable,
+                            child: Text(denied ? t('前往系统设置', 'Open settings') : t('开启通知', 'Enable notifications')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 if (failed)
                   TextButton.icon(
                     onPressed: () => refresh(),

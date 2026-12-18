@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
+
+import 'package:dsh_app/notify/notify_channel.dart';
+import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/bunny/bunny_art.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_schedules.dart';
@@ -30,7 +34,56 @@ class ScheduleClient extends FakeBunnyClient {
   }
 }
 
+class _Notices extends NotifyChannel {
+  final stream = StreamController<NotifyTap>.broadcast();
+  @override
+  Future<NotifySystemStatus> status() async => const NotifySystemStatus();
+  @override
+  Stream<NotifyTap> get taps => stream.stream;
+}
+
 void main() {
+  testWidgets('foreground reminder opens its schedule without creating work', (tester) async {
+    final api = ScheduleClient()
+      ..job = {'id': 'daily', 'status': 'reminded', 'prompt': 'Review report', 'kind': 'reminder', 'timezone': 'UTC'};
+    final notices = _Notices();
+    addTearDown(notices.stream.close);
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: api, notifications: notices, settings: await memorySettings())));
+    await tester.pumpAndSettle();
+    notices.stream.add(
+      const NotifyTap(host: HostRef.local, sessionId: 'daily', kind: 'bunny.foreground.reminder', eventId: 'daily:1'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('定时提醒已到'), findsOneWidget);
+    await tester.tap(find.text('查看计划'));
+    await tester.pumpAndSettle();
+    expect(find.text('Review report'), findsOneWidget);
+    expect(api.changes, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('permission request needs a tap and denial offers settings', (tester) async {
+    const channel = MethodChannel('dsh/notify');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'status') return {'enabled': false};
+      return false;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: ScheduleClient().call, openTask: (_) async {})));
+    await tester.pumpAndSettle();
+    expect(calls, ['status']);
+    await tester.tap(find.text('开启通知'));
+    await tester.pumpAndSettle();
+    expect(calls, ['status', 'requestNotifications', 'status']);
+    await tester.tap(find.text('前往系统设置'));
+    await tester.pumpAndSettle();
+    expect(calls.last, 'openSettings');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('drawer reuses the conversation avatar and confirms a daily reminder without a model', (tester) async {
     const channel = MethodChannel('dsh/app');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

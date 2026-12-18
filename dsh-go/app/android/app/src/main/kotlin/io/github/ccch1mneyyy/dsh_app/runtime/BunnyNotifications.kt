@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.notify.ChatNotifier
+import io.github.ccch1mneyyy.dsh_app.notify.NotifyPlugin
 import okhttp3.OkHttpClient
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -27,6 +28,7 @@ internal class BunnyNotifications(private val app: Context) {
     private val labels = mapOf(
         "reminder" to ("定时提醒已到，请查看计划" to "A reminder is due"),
         "missed" to ("工作任务已错过，请重新安排" to "Missed task · reschedule to run"),
+        "scheduleUnknown" to ("定时任务派发结果待核对" to "Check scheduled task status"),
         "scheduleFailed" to ("定时任务派发失败" to "Scheduled work could not start"),
         "completed" to ("工作任务已完成" to "Task completed"),
         "failed" to ("工作任务失败" to "Task failed"),
@@ -51,16 +53,18 @@ internal class BunnyNotifications(private val app: Context) {
             .post("{}".toRequestBody("application/json".toMediaType())).build()
         val json = client.newCall(request).execute().use {
             if (!it.isSuccessful) return
-            val bytes = it.peekBody(65537).bytes()
-            if (bytes.size > 65536) return
+            val bytes = it.peekBody(1048577).bytes()
+            if (bytes.size > 1048576) return
             JSONObject(String(bytes, Charsets.UTF_8))
         }
         fun entries(name: String): List<BunnyNotice> {
             val rows = json.getJSONArray(name)
-            require(rows.length() <= 64)
-            return (0 until rows.length()).mapNotNull {
-                val row = rows.getJSONObject(it)
-                BunnyNotice(row.getString("sessionId"), row.getString("kind"), row.getString("id"))
+            return (0 until minOf(rows.length(), 2048)).mapNotNull {
+                val row = rows.optJSONObject(it) ?: return@mapNotNull null
+                val session = row.opt("sessionId") as? String ?: return@mapNotNull null
+                val kind = row.opt("kind") as? String ?: return@mapNotNull null
+                val id = row.opt("id") as? String ?: return@mapNotNull null
+                BunnyNotice(session, kind, id)
                     .takeIf { event -> event.kind in labels && event.session.length in 1..128 &&
                         event.id.length in 1..160 && event.attention == (name == "pending") }
             }
@@ -69,18 +73,27 @@ internal class BunnyNotifications(private val app: Context) {
         val pending = entries("pending")
         ui.post {
             if (!closed && live == BotRuntimeEndpoint.descriptor()) {
-                ledger.update(events, pending, MainActivity.inForeground, ::show, ::cancel)
+                val foreground = MainActivity.inForeground
+                ledger.update(events, pending, false, { event ->
+                    if (foreground) {
+                        if (event.kind in setOf("reminder","missed","scheduleFailed","scheduleUnknown") &&
+                            !NotifyPlugin.foregroundSchedule(event.session, event.kind, event.id)) ledger.retry(event)
+                    } else if (!show(event)) ledger.retry(event)
+                }, ::cancel)
             }
         }
     }
 
-    private fun show(event: BunnyNotice) {
+    private fun show(event: BunnyNotice): Boolean {
         val label = labels.getValue(event.kind)
         val text = if (app.resources.configuration.locales[0].language == "zh") label.first else label.second
-        runCatching {
+        return runCatching {
+            val status = notifier.status()
+            val channel = if (event.attention) "attention" else "done"
+            if (status["enabled"] != true || status[channel] != true) return false
             notifier.show(ChatNotifier.Post(event.group, event.key, event.attention, "Bunny", text, text,
                 event.session, """{"kind":"local","id":"local"}""", "bunny.${event.kind}", event.id))
-        }
+        }.isSuccess
     }
 
     private fun cancel(event: BunnyNotice) {

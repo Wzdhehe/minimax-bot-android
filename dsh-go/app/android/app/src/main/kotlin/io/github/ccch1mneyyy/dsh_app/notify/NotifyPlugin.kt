@@ -28,6 +28,7 @@ class NotifyPlugin :
     ActivityAware,
     MethodChannel.MethodCallHandler,
     EventChannel.StreamHandler,
+    PluginRegistry.RequestPermissionsResultListener,
     PluginRegistry.NewIntentListener {
 
     private lateinit var appContext: Context
@@ -38,7 +39,8 @@ class NotifyPlugin :
     private var actionSink: EventChannel.EventSink? = null
     private var activity: ActivityPluginBinding? = null
     private var sink: EventChannel.EventSink? = null
-    private var pendingTap: Map<String, Any?>? = null
+    private val pendingTaps = ArrayDeque<Map<String, Any?>>()
+    private var permissionResult: MethodChannel.Result? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         instance = this
@@ -70,6 +72,7 @@ class NotifyPlugin :
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding
         binding.addOnNewIntentListener(this)
+        binding.addRequestPermissionsResultListener(this)
         notifier.takeTap(binding.activity.intent)?.let(::deliver)
     }
 
@@ -79,6 +82,9 @@ class NotifyPlugin :
 
     override fun onDetachedFromActivity() {
         activity?.removeOnNewIntentListener(this)
+        activity?.removeRequestPermissionsResultListener(this)
+        permissionResult?.success(false)
+        permissionResult = null
         activity = null
     }
 
@@ -90,13 +96,38 @@ class NotifyPlugin :
 
     private fun deliver(tap: Map<String, Any?>) {
         val s = sink
-        if (s != null) s.success(tap) else pendingTap = tap
+        if (s != null) s.success(tap) else {
+            if (pendingTaps.size >= 32) pendingTaps.removeFirst()
+            pendingTaps.addLast(tap)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean {
+        if (requestCode != NOTICE_REQUEST) return false
+        val reply = permissionResult ?: return false
+        permissionResult = null
+        reply.success(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        return true
     }
 
     // MethodChannel
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "requestNotifications" -> {
+                val host = activity?.activity
+                if (android.os.Build.VERSION.SDK_INT < 33 || notifier.status()["enabled"] == true) {
+                    return result.success(notifier.status()["enabled"] == true)
+                }
+                if (host == null || permissionResult != null) return result.success(false)
+                permissionResult = result
+                try {
+                    host.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), NOTICE_REQUEST)
+                } catch (_: Exception) {
+                    permissionResult = null
+                    result.success(false)
+                }
+            }
             "status" -> result.success(notifier.status())
             "show" -> {
                 val group = call.argument<String>("group")
@@ -189,10 +220,7 @@ class NotifyPlugin :
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         sink = events
-        pendingTap?.let {
-            pendingTap = null
-            events.success(it)
-        }
+        while (pendingTaps.isNotEmpty()) events.success(pendingTaps.removeFirst())
     }
 
     override fun onCancel(arguments: Any?) {
@@ -200,6 +228,15 @@ class NotifyPlugin :
     }
 
     companion object {
+        private const val NOTICE_REQUEST = 4842
+
+        fun foregroundSchedule(session: String, kind: String, id: String): Boolean {
+            val listener = instance?.sink ?: return false
+            return runCatching {
+                listener.success(mapOf("sessionId" to session, "kind" to "bunny.foreground.$kind", "eventId" to id))
+            }.isSuccess
+        }
+
         @Volatile private var instance: NotifyPlugin? = null
 
         /** Sends a tapped approval button to Flutter; false when nothing listens (no engine yet). */
