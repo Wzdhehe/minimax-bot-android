@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory() as work:
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
     inline_b64 = base64.b64encode(b'hello').decode()
-    for step in range(4):
+    for step in range(5):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
             providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
@@ -153,7 +153,7 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
-            if step in (1, 3):
+            if step in (1, 3, 4):
                 if step == 1:
                     assert not state['messages'] and not state['assistant']
                     saved, = request('bunny/schedules', dict(op='list'))['items']
@@ -197,6 +197,27 @@ with tempfile.TemporaryDirectory() as work:
                     assert current.get('terminal') == status, current.get('terminal')
                     return current
 
+            if step == 4:
+                raw(providers[-4], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
+                response('The task is done.')
+                before = len(request('bunny/tasks')['tasks'])
+                target = int(time.time()*1000) + 1000
+                for kind in ('reminder', 'task'):
+                    request('bunny/schedules', dict(op='create', kind=kind, prompt='Check results',
+                            timezone='UTC', scheduleType='once', runAtMs=target))
+                for _ in range(18):
+                    time.sleep(1)
+                    jobs = request('bunny/schedules', dict(op='list'))['items']
+                    if all(j['disabled'] and j['status'] != 'dispatching' for j in jobs): break
+                assert sorted(j['status'] for j in jobs) == ['reminded', 'submitted'], jobs
+                scheduled = next(j['sessionId'] for j in jobs if j['kind']=='task')
+                assert len(request('bunny/tasks')['tasks']) == before + 1
+                for _ in range(10):
+                    notices = request('bunny/notifications', {})['events']
+                    if any(n['kind']=='completed' and n['sessionId']==scheduled for n in notices): break
+                    time.sleep(.3)
+                else: raise AssertionError(notices)
+                assert len([n for n in notices if n['kind']=='reminder']) == 1
             if step == 3:
                 workers = providers[-4:]
                 action('background_task', dict(prompt='Do this'))
@@ -213,6 +234,9 @@ with tempfile.TemporaryDirectory() as work:
                     reports = [m for m in request('bunny/state')['messages'] if m.get('taskReport')]
                     if reports and reports[-1].get('reportReply'): break
                 assert len(reports) == 1 and reports[0]['text'] == 'The task is done.', reports
+                notices = request('bunny/notifications', {})['events']
+                assert any(n['kind']=='completed' and n['sessionId']==session for n in notices), notices
+                assert all(set(n)=={'kind','sessionId','id'} for n in notices)
                 raw(workers[1], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Updated result'))])
                 follow = dict(sessionId=session, text='Check the file', requestId='follow-1',
                               quote=dict(role='assistant', text='Task result'),
@@ -261,7 +285,10 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/send', dict(text='Ask'))
                 row = wait_for('completed')['messages'][-1]
                 assert row['ask']['steps'][0]['question'] == 'Which?' and row['ask']['status'] == 'pending'
+                question, = request('bunny/notifications', {})['pending']
+                assert question['kind'] == 'mainAsk' and question['id'] == row['id']
                 request('bunny/skip', dict(askId=row['id']))
+                assert request('bunny/notifications', {})['pending'] == []
                 skipped = request('bunny/state')['messages'][-1]
                 assert skipped['ask']['status'] == 'skipped' and isinstance(skipped['ask']['skippedAt'], int)
                 response('Answered')

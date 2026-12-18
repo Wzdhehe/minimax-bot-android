@@ -10,6 +10,7 @@ import 'package:mbot_settings/mbot_settings.dart';
 
 import '../bot/bot_providers.dart';
 import '../launch/launch_state.dart';
+import '../notify/notify_channel.dart';
 import '../l10n/l10n.dart';
 import '../state/settings_state.dart';
 import '../ui/chat/voice/voice_bridge.dart';
@@ -283,6 +284,39 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   int _localSeq = 0;
   Timer? pollTimer;
   Timer? _taskInboxTimer;
+  StreamSubscription<NotifyTap>? _noticeTaps;
+  NotifyTap? _pendingNotice;
+
+  Future<void> _listenNotices() async {
+    final channel = NotifyChannel();
+    if (!(await channel.status()).native || !mounted) return;
+    _noticeTaps = channel.taps.listen((tap) {
+      if (!mounted || !tap.host.isLocal || !(tap.kind?.startsWith('bunny.') ?? false)) return;
+      _pendingNotice = tap;
+      _openNoticeWhenReady();
+    });
+  }
+
+  void _openNoticeWhenReady() {
+    if (_pendingNotice == null || !ready) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tap = _pendingNotice;
+      if (!mounted || tap == null || !ready) return;
+      _pendingNotice = null;
+      final kind = tap.kind;
+      if (const {'bunny.reminder', 'bunny.missed', 'bunny.scheduleFailed'}.contains(kind)) {
+        unawaited(_openSchedules(tap.sessionId));
+      } else if (const {'bunny.completed', 'bunny.failed', 'bunny.ask', 'bunny.permission'}.contains(kind)) {
+        unawaited(_openTaskFromLink(tap.sessionId));
+      } else if (const {'bunny.chat', 'bunny.mainPermission', 'bunny.mainAsk'}.contains(kind)) {
+        Navigator.of(context).popUntil((route) => route == ModalRoute.of(context) || route.isFirst);
+        _closeSidebar();
+        _jumpToBottom();
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   bool _taskInboxFetching = false;
   List<BunnyTaskInboxEntry> _taskRequests = const [];
   final Set<String> _handledTaskRequests = {};
@@ -314,6 +348,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       return;
     }
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.isAndroid) unawaited(_listenNotices());
     scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) LaunchController.active.value?.ready(waitsForEngine: false);
@@ -344,6 +379,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _noticeTaps?.cancel();
     pollTimer?.cancel();
     _taskInboxTimer?.cancel();
     generation++;
@@ -603,6 +639,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           if ((current.pixels - target).abs() > 0.5) current.jumpTo(target);
         });
       }
+      _openNoticeWhenReady();
       if (activeId != null) _poll(id, activeId);
       _scheduleTaskInbox();
       unawaited(_refreshTaskInbox());

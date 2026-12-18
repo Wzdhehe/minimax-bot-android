@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny 后台本地通知（3321820 之后）
+
+Bunny Preview 的 BotRuntimeService 每 5 秒读取经过认证的本机通知快照，按来源去重，前台不弹，后台用 ChatNotifier，不带正文、凭据和批准操作。点击导航到主聊、工作会话或计划列表。等待项解决后撤销。仅支持 App 服务和运行时存活期间，最多保留最近 64 条运行时事件，不保证跨进程补发。定时任务页右上角可进系统通知设置，Android 13+ 请检查权限。暂未提供按事件开关和主聊自然语言创建计划，当前通过侧栏新建。
+
+Linux test-bunny-preview.py 新增同一时间提醒和工作，实测产生一个工作会话及完成事件；主聊 Ask 跳过后从通知快照消失。脚本 SSE，无真实 Key。Flutter test/bots/bunny_*_test.dart 159 项通过，原有 3 条点击警告。Kotlin K2 定向编译使用 android-all、已编译运行时和 MainActivity、资源、主题、通知动作等外围替身，BunnyNoticeLedgerTest 2 项通过。未构建 APK。设备需重建 preview JS 与产品包，验前台静默、后台出通知、点击定位、拒权、到期与过时卡清理。完整系统验收前不标 N1–N3 完成。
+
 ## Bunny 侧栏和计划管理（969fc6c 之后）
 
 手机抽屉和平板侧栏使用聊天兔子头像与 Bunny，资料空间后新增定时任务。支持新建、暂停、恢复、改期、删除、打开最近派出的工作会话。编辑按当前设备时区重新确认并启用。Flutter bunny_tasks、bunny_delivery、bunny_schedules 共 38 项通过。设备通知另验。

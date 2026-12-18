@@ -42,6 +42,8 @@ import java.security.SecureRandom
  */
 class ChatNotifier(private val app: Context) {
 
+    private val appTitle get() = if (app.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview") "Bunny" else AppStrings.APP_NAME
+
     /** One notification as Flutter describes it. */
     data class Post(
         val group: String,
@@ -90,10 +92,10 @@ class ChatNotifier(private val app: Context) {
         val public = Notification.Builder(app, channel)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(ThemeAccent.notificationColor(app))
-            .setContentTitle(AppStrings.APP_NAME)
+            .setContentTitle(appTitle)
             .setContentText(post.publicText)
             .build()
-        val (title, text) = if (locked) AppStrings.APP_NAME to post.publicText else post.title to post.text
+        val (title, text) = if (locked) appTitle to post.publicText else post.title to post.text
         val builder = Notification.Builder(app, channel)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(ThemeAccent.notificationColor(app))
@@ -126,7 +128,7 @@ class ChatNotifier(private val app: Context) {
             if (locked) deferred[tag to id] = post to postedAt else deferred.remove(tag to id)
         }
         if (locked) watchUnlock()
-        summaries[tag] = (if (locked) AppStrings.APP_NAME else post.title) to channel
+        summaries[tag] = (if (locked) appTitle else post.title) to channel
         // The new child may not be listed yet: count it explicitly.
         updateSummary(tag, children(tag, exclude = id) + 1)
     }
@@ -257,7 +259,7 @@ class ChatNotifier(private val app: Context) {
         val public = Notification.Builder(app, channel)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(ThemeAccent.notificationColor(app))
-            .setContentTitle(AppStrings.APP_NAME)
+            .setContentTitle(appTitle)
             .setContentText(AppStrings.plural(app, R.plurals.notify_reminders, count, count))
             .build()
         val summary = Notification.Builder(app, channel)
@@ -351,7 +353,7 @@ class ChatNotifier(private val app: Context) {
         val builder = Notification.Builder(app, CHANNEL_ATTENTION)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(ThemeAccent.notificationColor(app))
-            .setContentTitle(post?.title ?: AppStrings.APP_NAME)
+            .setContentTitle(post?.title ?: appTitle)
             .setContentText(text)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)

@@ -15,13 +15,17 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 /** Keeps the local Bot alive independently of a Flutter page. System/user
  * process kills remain interruptions, never a promise of exact background timing. */
 class BotRuntimeService : Service() {
+    private var notices: BunnyNotifications? = null
+    private val isBunny get() = packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
+    private val appTitle get() = if (isBunny) "Bunny" else "MiniMax Bot"
     private val observer: () -> Unit = { update() }
     override fun onCreate() {
         super.onCreate()
         BotRuntimeManager.attach(this)
         BotRuntimeManager.observe(observer)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "MiniMax Bot", NotificationManager.IMPORTANCE_LOW))
+        if (isBunny) notices = BunnyNotifications(applicationContext).also { it.start() }
+        requireNotNull(getSystemService(NotificationManager::class.java)).createNotificationChannel(
+            NotificationChannel(CHANNEL, appTitle, NotificationManager.IMPORTANCE_LOW))
     }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -43,7 +47,7 @@ class BotRuntimeService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, BotRuntimeService::class.java).setAction(STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle("MiniMax Bot").setContentText(text).setContentIntent(open).setOngoing(true)
+            .setContentTitle(appTitle).setContentText(if (isBunny) text.replace("Bot", "Bunny") else text).setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, if (chinese) "停止" else "Stop", stop).build()).build()
     }
     private fun foreground(notification: Notification) {
@@ -53,9 +57,9 @@ class BotRuntimeService : Service() {
     private fun update() {
         val phase = BotRuntimeManager.status()["phase"]
         if (phase == "stopped" || phase == "failed") { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
-        else getSystemService(NotificationManager::class.java).notify(ID, notification())
+        else requireNotNull(getSystemService(NotificationManager::class.java)).notify(ID, notification())
     }
-    override fun onDestroy() { BotRuntimeManager.removeObserver(observer); BotRuntimeManager.stop(); super.onDestroy() }
+    override fun onDestroy() { notices?.close(); BotRuntimeManager.removeObserver(observer); BotRuntimeManager.stop(); super.onDestroy() }
     companion object {
         const val START = "minimax.bot.START"
         const val STOP = "minimax.bot.STOP"

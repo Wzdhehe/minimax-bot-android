@@ -502,7 +502,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (current.ask?.permission) {
         permissions.create({ messageId: id, permission: current.ask.permission, nowMs: now() });
       }
-      if (current.ask) fields.ask = current.ask;
+      if (current.ask) {
+        fields.ask = current.ask;
+        mainQuestions.add(id);
+      }
       // Always rewrite files, clearing it to undefined when this turn created
       // none, so an attachment card can never leak from an earlier turn.
       fields.files = current.fileIds?.length ? [...new Set(current.fileIds)] : undefined;
@@ -804,6 +807,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
   });
   // Only opaque routing IDs and finite event types cross the notification bridge.
+  const mainQuestions = new Set();
   const notices = new Map();
   function notice(event) {
     notices.set(event.id, event);
@@ -889,7 +893,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     onStart(run) { current = run; terminal = undefined; },
     onFinish(run, status) {
       if (current === run) { terminal = status; current = undefined; }
-      if (status === 'completed') notice({id:run.id, kind:'chat', sessionId:mainSessionId});
+      if (status === 'completed' && !run.ask) notice({id:run.id, kind:'chat', sessionId:mainSessionId});
       if (run.userId) patch(run.userId, { turn: status });
     },
   });
@@ -913,8 +917,15 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (path === '/schedules') return schedules.handle(body);
     if (path === '/notifications') {
       const requests = await taskQuery.listPendingRequests();
-      return {events: [...notices.values()], pending: requests.filter(x => x.request.status === 'pending')
-        .map(({task, request}) => ({sessionId:task.sessionId, kind:request.kind, id:request.requestId}))};
+      const pending = requests.filter(x => x.request.status === 'pending' &&
+          (!x.request.expiresAtMs || x.request.expiresAtMs > now()))
+        .map(({task, request}) => ({sessionId:task.sessionId, kind:request.kind, id:request.requestId}));
+      for (const id of mainQuestions) {
+        const ask = meta(id).ask;
+        if (ask?.status !== 'pending') { mainQuestions.delete(id); continue; }
+        pending.push({sessionId:mainSessionId, id, kind:ask.permission ? 'mainPermission' : 'mainAsk'});
+      }
+      return {events:[...notices.values()], pending:pending.slice(-64)};
     }
     if (path === '/tasks') return taskQuery.listTasks(body ?? {});
     if (path === '/task') return taskQuery.getTask(body ?? {});
