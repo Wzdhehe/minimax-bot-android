@@ -1,6 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny 文件工具（1aac349 之后）
+
+主聊和工作会话按 MiniMax-AI/minimax-code@787f87af 的 packages/agent-tools/src/core-tools/defs.ts 增加 read、write、edit、grep、glob。相对路径落在 /deliverables/，本轮 /attachments/<id>/<name> 只读。覆盖和编辑沿用权限模式，审批绑定文件版本。工作会话写出的文件带 task:<sessionId> 来源，任务事件携带产物 ID。edit 使用 file_path，默认只允许唯一匹配，replace_all=true 才全量字面替换。
+
+移动端范围：read 仅文本，行号从 1 开始，最多 2000 行，每行 2000 字符，约 24 KiB，按 next_offset 翻页。附件超过 1 MiB 或 ZIP 条目继续用 read_attachment 分段处理。grep 使用 RE2JS，单次扫描最多 4 MiB、10 万行。glob 支持 *、**、?。未开放任意手机路径、Shell 或插件执行。
+
+直接跑 Node 测试前在根目录执行 `npm ci --ignore-scripts --prefix dsh-go/tooling/mobile-runtime-bundle` 安装锁定的 re2js 2.11.0。重新生成 Preview bundle，旧包不含新工具。Linux Node 定向回归 186 项、Flutter 定向 162 项、设备脚本宿主单测 2 项通过。Linux Preview 用脚本化模型响应验证主聊查找、审批编辑、工作会话写入与按行读取、任务事件和交付文件来源关联。未用真实供应商，未构建或运行 Android APK。后续设备验证检查真实模型选工具、拒绝与过期审批、从交付文件回到来源任务。
+
 ## Bunny 主聊定时工具（bfd56d1 之后）
 
 对照 MiniMax-AI/minimax-code@787f87af 的 packages/agent-tools/src/cron/tool-defs.ts。主聊增加 cron_read（list/detail、分页、当前时间）、cron_create、cron_update、cron_delete。Android 发送主聊请求时附设备时区。支持 after、带偏移的 ISO 时间或毫秒时间戳、每日 M H * * *。每日计划在侧栏编辑时保留原时区和墙钟时间。kind 是移动端扩展，reminder 到点本地提醒，task 新开独立工作会话。未配置工作模型仍可设提醒。写操作逐次绑定审批卡，即使完全访问也需确认，拒绝、过期、重复提交及旧版本均不能变更。会话任务和 run_code 子调用不能管理定时计划。

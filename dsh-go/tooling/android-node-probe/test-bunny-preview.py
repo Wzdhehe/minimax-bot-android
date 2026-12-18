@@ -14,7 +14,7 @@ import tempfile
 import time
 
 bundle, addon, wrapper = map(Path, sys.argv[1:])
-model_ids = ['assistant'] * 16 + ['worker'] * 4
+model_ids = ['assistant'] * 16 + ['worker'] * 6
 program = r"""
 const io = require('node:fs');
 const [root, lib, wrapper, db, desc, http, model, control] = process.argv.slice(1);
@@ -202,7 +202,7 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/send', dict(text='Ask before restarting'))
                 saved_ask = wait_for('completed')['messages'][-1]['id']
                 assert any(n['id']==saved_ask for n in request('bunny/notifications', {})['pending'])
-                raw(providers[-4], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
+                raw(providers[-6], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
                 response('The task is done.')
                 before = len(request('bunny/tasks')['tasks'])
                 target = int(time.time()*1000) + 1000
@@ -265,9 +265,29 @@ with tempfile.TemporaryDirectory() as work:
                 assert plans()[0]['status'] == 'paused'
                 approve(propose('cron_delete', dict(cron_id=job['id'])))
                 assert not plans()
+                path = '/deliverables/code/main.js'
+                action('write', dict(path=path, content='const test = 42;'))
+                action('glob', dict(pattern='**/*.js'))
+                action('grep', dict(pattern='test\\s+=', glob='*.js', output_mode='content'))
+                action('read', dict(path=path, offset=1, limit=1))
+                response('Created')
+                request('bunny/send', dict(text='Create and inspect main.js'))
+                item, = wait_for('completed')['messages'][-1]['files']
+                assert item['name'] == 'main.js'
+                action('edit', dict(file_path=path, old_string='42', new_string='43'))
+                request('bunny/send', dict(text='Change 42 to 43'))
+                row = wait_for('completed')['messages'][-1]
+                card = row['ask']['permission']
+                assert card['action'] == 'edit' and len(card['targetVersion']) == 64
+                assert request('bunny/files',dict(op='read',id=item['id']))['text'] == 'const test = 42;'
+                approve(dict(text='Allow', askId=row['id'], permission=dict(decision='allow',
+                        **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                assert request('bunny/files',dict(op='read',id=item['id']))['text'] == 'const test = 43;'
             if step == 3:
                 workers = providers[-4:]
-                action('background_task', dict(prompt='Do this'))
+                action('background_task', dict(prompt='Write task/output.txt, then read line 2.'))
+                action('write', dict(path='task/output.txt', content='first line\nsecond line'), target=providers[-6])
+                action('read', dict(path='/deliverables/task/output.txt', offset=2, limit=1), target=providers[-5])
                 response('Assigned')
                 raw(workers[0], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
                 response('The task is done.')
@@ -281,6 +301,16 @@ with tempfile.TemporaryDirectory() as work:
                     reports = [m for m in request('bunny/state')['messages'] if m.get('taskReport')]
                     if reports and reports[-1].get('reportReply'): break
                 assert len(reports) == 1 and reports[0]['text'] == 'The task is done.', reports
+                events = request('bunny/task', dict(sessionId=session))['events']
+                calls = [e['payload'] for e in events if e['type']=='tool.finished']
+                assert [(c['name'],c['status']) for c in calls] == [('write','completed'), ('read','completed')]
+                artifact, = [e['payload'] for e in events if e['type']=='artifact.delivered']
+                assert artifact['toolCallId'] == calls[0]['toolCallId']
+                assert json.loads(calls[0]['result'])['id'] == artifact['artifactId']
+                assert json.loads(calls[1]['result'])['text'] == 'second line'
+                output = request('bunny/files',dict(op='read',id=artifact['artifactId']))
+                assert output['source'] == 'task:' + session
+                assert output['path'] == 'task/output.txt' and output['text'] == 'first line\nsecond line'
                 notices = request('bunny/notifications', {})['events']
                 assert any(n['kind']=='completed' and n['sessionId']==session for n in notices), notices
                 assert all(set(n)=={'kind','sessionId','id'} for n in notices)
@@ -433,4 +463,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Android bootstrap on Linux, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
+print('PASS: Android bootstrap on Linux, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

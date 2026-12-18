@@ -26,7 +26,7 @@ export const TOOL_OUTPUT_OMIT_MIN_TOKENS = 200;
 // Only read-only tools whose data lives in the attachment/deliverable store can
 // be replaced by a re-fetchable placeholder. Side-effecting results are kept.
 export const REFETCHABLE_TOOL_NAMES = Object.freeze([
-  'list_deliverables', 'search_files', 'read_deliverable', 'list_attachments', 'read_attachment',
+  'glob', 'grep', 'read', 'list_deliverables', 'search_files', 'read_deliverable', 'list_attachments', 'read_attachment',
 ]);
 
 // Mirrors official packages/shared/src/thinking-effort.ts ranks.

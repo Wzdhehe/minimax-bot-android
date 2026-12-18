@@ -39,6 +39,7 @@
     "pino-pretty": "11.3.0",
     "pngjs": "6.0.0",
     "proper-lockfile": "4.1.2",
+    "re2js": "2.11.0",
     "saxes": "6.0.0",
     "smol-toml": "1.7.1",
     "typebox": "1.1.38",

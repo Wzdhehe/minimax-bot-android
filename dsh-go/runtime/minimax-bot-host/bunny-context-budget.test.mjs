@@ -389,7 +389,7 @@ test('trimOldestTurn drops one complete turn and preserves system/current turn',
 test('omitOldestLargeToolOutput replaces only large re-fetchable results with a reference placeholder', () => {
   assert.equal(TOOL_OUTPUT_OMIT_MIN_TOKENS, 200);
   assert.deepEqual([...REFETCHABLE_TOOL_NAMES].sort(), [
-    'list_attachments', 'list_deliverables', 'read_attachment', 'read_deliverable', 'search_files',
+    'glob', 'grep', 'list_attachments', 'list_deliverables', 'read', 'read_attachment', 'read_deliverable', 'search_files',
   ]);
   assert.equal(omitOldestLargeToolOutput(null), false);
   assert.equal(omitOldestLargeToolOutput([]), false);

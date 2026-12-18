@@ -32,7 +32,7 @@ export function validatePermissionCard(permission) {
   if (permission.risk !== 'high' && permission.risk !== 'normal') throw Error('permission_card_invalid');
   // An overwrite card must bind the host-captured existing file version and
   // carry the high-risk label. New-file writes never produce a card.
-  if (permission.action === 'deliver_file' &&
+  if (['deliver_file','write','edit'].includes(permission.action) &&
       (permission.risk !== 'high' || typeof permission.targetVersion !== 'string' ||
         !FILE_VERSION.test(permission.targetVersion))) throw Error('permission_card_invalid');
   return permission;

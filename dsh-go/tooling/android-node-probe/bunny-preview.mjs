@@ -662,7 +662,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       };
       const result = await coordinate(run, {
         ...ctx,
-        files: { store: files, attachments: { store: attachments, items: media.items,
+        files: { store: files, taskSource: 'task:' + ctx.sessionId, attachments: { store: attachments, items: media.items,
           ...(localProvider ? { provider: localProvider } : {}) } },
         onPermissionOutcome(requestId, outcome, outcomeResult) {
           if (typeof requestId !== 'string' || !requestId) return;

@@ -8,14 +8,16 @@ import { prepareCron, commitCron } from "./bunny-cron-tools.mjs";
 import { TOOL_REGISTRY, systemPromptFor, toolCatalog, toolsForRequest, payload, coordinate } from './bunny-actions.mjs';
 
 const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
+const FILE_NAMES = ['read','write','edit','grep','glob'];
 const ALL_NAMES = [
   ...CRON_NAMES,
-  'ask_user', 'background_task', 'run_code', 'deliver_file', 'list_deliverables',
+  'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
   'delete_deliverable', 'delete_folder', 'list_attachments', 'read_attachment',
 ];
 const DELIVERABLE_NAMES = [
+  ...FILE_NAMES,
   'deliver_file', 'list_deliverables', 'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
   'delete_deliverable', 'delete_folder',
@@ -68,7 +70,7 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
 
 {
   const empty = toolCatalog({});
-  assert.equal(empty.items.length, 20);
+  assert.equal(empty.items.length, 25);
   const byName = Object.fromEntries(empty.items.map(item => [item.name, item]));
   assert.equal(byName.ask_user.availability.assistant.reason, 'assistant-model-required');
   assert.equal(byName.background_task.availability.assistant.reason, 'assistant-model-required');

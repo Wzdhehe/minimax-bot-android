@@ -94,6 +94,18 @@ export function createDeliverableStore({ db }) {
   db.exec('CREATE INDEX IF NOT EXISTS preview_files_folder ON preview_files(folder, name)');
 
   const selectFile = db.prepare('SELECT * FROM preview_files WHERE id=?');
+  const selectTarget = db.prepare('SELECT * FROM preview_files WHERE folder=? AND name=? ORDER BY id LIMIT 1');
+  // Bound metadata scans separately from file contents. A single search must
+  // never materialize the whole contents of the deliverable library.
+  const selectPaths = db.prepare(`SELECT id,name,folder,size,updated_at AS updated FROM preview_files
+    WHERE ?='' OR folder=? OR substr(folder,1,length(?)+1)=?||'/' OR
+      (CASE WHEN folder='' THEN name ELSE folder||'/'||name END)=?
+    ORDER BY folder,name,id LIMIT 10001`);
+  function scanPaths(path) {
+    const rows = selectPaths.all(path,path,path,path,path);
+    if (rows.length > 10000) throw Error('search_limit');
+    return rows.map(row => ({...row,path:joinFolder(row.folder,row.name)}));
+  }
   const selectAllFiles = db.prepare('SELECT * FROM preview_files ORDER BY id');
   const selectFolders = db.prepare('SELECT * FROM preview_folders ORDER BY path');
   const insertFile = db.prepare('INSERT INTO preview_files (id,name,folder,mime,size,created_at,updated_at,source,content) VALUES (?,?,?,?,?,?,?,?,?)');
@@ -142,6 +154,7 @@ export function createDeliverableStore({ db }) {
     const parts = path.split('/');
     for (let i = 1; i <= parts.length; i++) {
       const partial = parts.slice(0, i).join('/');
+      if (selectTarget.get(parentPath(partial),baseName(partial))) throw Error('name_conflict');
       insertFolder.run(partial, now, now);
     }
   }
@@ -189,7 +202,7 @@ export function createDeliverableStore({ db }) {
   function targetState({ name, folder } = {}) {
     const clean = cleanName(name);
     const dir = cleanFolder(folder ?? '');
-    const row = selectAllFiles.all().find(item => item.folder === dir && item.name === clean) ?? null;
+    const row = selectTarget.get(dir,clean) ?? null;
     return {
       name: clean, folder: dir, target: joinFolder(dir, clean),
       exists: Boolean(row), id: row?.id ?? null,
@@ -205,7 +218,7 @@ export function createDeliverableStore({ db }) {
     const mime = fileMime(clean);
     const size = Buffer.byteLength(content, 'utf8');
     return db.transaction(() => {
-      const existing = selectAllFiles.all().find(row => row.folder === dir && row.name === clean);
+      const existing = selectTarget.get(dir,clean);
       const current = existing ? fileVersion(existing) : 'absent';
       if (baseVersion !== undefined && baseVersion !== current) throw Error('version_conflict');
       const now = Date.now();
@@ -282,7 +295,7 @@ export function createDeliverableStore({ db }) {
     return { ...rowMeta(row), text: row.content };
   }
 
-  function editFile({ id, oldText, newText, version } = {}) {
+  function editFile({ id, oldText, newText, version, replaceAll = false, source } = {}) {
     if (typeof id !== 'string' || !id) throw Error('file_missing');
     if (typeof oldText !== 'string' || !oldText) throw Error('invalid_request');
     if (typeof newText !== 'string') throw Error('invalid_request');
@@ -293,13 +306,20 @@ export function createDeliverableStore({ db }) {
       const content = String(row.content ?? '');
       const first = content.indexOf(oldText);
       if (first < 0) throw Error('text_not_found');
-      if (content.indexOf(oldText, first + 1) >= 0) throw Error('text_not_unique');
-      const next = content.slice(0, first) + newText + content.slice(first + oldText.length);
+      if (replaceAll !== true && content.indexOf(oldText, first + 1) >= 0) throw Error('text_not_unique');
+      // Check expansion before allocating the replacement, including repeated one-byte matches.
+      let count = 1;
+      if (replaceAll === true) {
+        for (let at = first; (at = content.indexOf(oldText, at + oldText.length)) !== -1;) count++;
+      }
+      if (content.length + count * (newText.length - oldText.length) > MAX_CONTENT) throw Error('invalid_content');
+      const next = replaceAll === true ? content.split(oldText).join(newText)
+        : content.slice(0, first) + newText + content.slice(first + oldText.length);
       if (!next.length || next.length > MAX_CONTENT) throw Error('invalid_content');
       const now = Date.now();
       const mime = fileMime(row.name);
       const size = Buffer.byteLength(next, 'utf8');
-      updateFileContent.run(mime, size, now, row.source, next, id);
+      updateFileContent.run(mime, size, now, source ?? row.source, next, id);
       return rowMeta(selectFile.get(id));
     })();
   }
@@ -484,5 +504,5 @@ export function createDeliverableStore({ db }) {
     }
   }
 
-  return { get, filesMeta, list, exportAll, deliver, publishNew, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
+  return { get, scanPaths, filesMeta, list, exportAll, deliver, publishNew, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
 }

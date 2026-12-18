@@ -202,7 +202,7 @@ def main():
     args = parser.parse_args()
     require(output('node', '-v').startswith('v24.'), 'node_24_required')
     if args.preview:
-        for directory, module in [(HERE.parent / 'model-sdk-probe', 'esbuild'), (MOBILE, 'drizzle-orm')]:
+        for directory, module in [(HERE.parent / 'model-sdk-probe', 'esbuild'), (MOBILE, 'drizzle-orm'), (MOBILE, 're2js')]:
             if not (directory / 'node_modules' / module / 'package.json').is_file():
                 subprocess.run([shutil.which('npm') or 'npm', 'ci', '--ignore-scripts'], cwd=directory, check=True)
     root = sources(args.source)

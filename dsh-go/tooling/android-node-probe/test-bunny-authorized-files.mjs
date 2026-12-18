@@ -314,3 +314,108 @@ async function runCalls(calls, { files, permissionMode = 'bypassPermissions' } =
 }
 
 console.log('PASS: C1 authorized file read/edit/search tools');
+
+// Official tool names use virtual paths, including from independent work sessions.
+{
+  const store = makeStore();
+  const files = {store};
+  const call = async (name,args) => (await runCalls([{name,args}],{files})).results.get('c0');
+  const path = '/deliverables/src/实验.ts';
+  const content = 'const test = 1;\r\nconst next = 2;\nTEST\n';
+  const first = await call('write',{path,content});
+  assert.equal(first.bytes_written,Buffer.byteLength(content));
+  assert.equal(first.created,true);
+  assert.equal(store.read(first.id).text,content);
+  assert.equal((await call('write',{path:'src/实验.ts',content})).overwritten,true);
+  const page = await call('read',{path,offset:2,limit:1});
+  assert.equal(page.text,'const next = 2;');
+  assert.equal(page.next_offset,3);
+  assert.equal((await call('read',{path,offset:page.next_offset})).text,'TEST');
+  assert.equal((await call('read',{path,offset:0})).ok,false);
+  assert.deepEqual((await call('glob',{pattern:'**/*.ts'})).results,[path]);
+  assert.deepEqual((await call('glob',{path:'src',pattern:'*.ts'})).results,[path]);
+  const found = await call('grep',{pattern:'^const\\s+(test|other)',glob:'*.ts',output_mode:'content',context:1});
+  assert.deepEqual(found.results,[{path,line:1,text:'const test = 1;',before:[],after:['const next = 2;']}]);
+  assert.deepEqual((await call('grep',{pattern:'test',ignoreCase:true,output_mode:'count'})).results,[{path,count:2}]);
+  assert.deepEqual((await call('grep',{pattern:'test|next',literal:true})).results,[]);
+  assert.equal((await call('grep',{pattern:'('})).error,'invalid_pattern');
+  const hit = await call('grep',{pattern:'const',limit:1,output_mode:'content'});
+  assert.equal(hit.next_offset,1);
+  assert.equal((await call('grep',{pattern:'const',offset:1,output_mode:'content'})).results[0].line,2);
+  const edit = {file_path:path,old_string:'const',new_string:'$&'};
+  assert.equal((await call('edit',edit)).error,'text_not_unique');
+  assert.equal((await call('edit',{...edit,replace_all:true})).ok,true);
+  assert.equal(store.read(first.id).text,content.split('const').join('$&'));
+  assert.equal((await call('edit',{...edit,path})).ok,false);
+  assert.equal((await call('write',{path:path+'/child',content})).error,'name_conflict');
+  for (const invalid of ['/etc/hosts','/proc/self/fd/1','../other','a/../b','content://user/data',
+    '/deliverables//escape','C:\\drive','a/.env','id_rsa','src/.git/config','secret.pem']) {
+    for (const name of ['read','write']) assert.equal((await call(name,name==='read'?{path:invalid}:{path:invalid,content})).ok,false,invalid);
+  }
+  store.deliver({name:'.env',content:'sensitive'});
+  assert.deepEqual((await call('grep',{pattern:'sensitive'})).results,[]);
+  assert.equal((await call('glob',{pattern:'**/*',include_ignored:true})).error,'permission_denied');
+  const many = Array.from({length:80},(_,i) => '行'+i+'中"'.repeat(250));
+  store.deliver({name:'pages.txt',content:many.join('\n')});
+  let offset = 1, pages = 0;
+  const actual = [];
+  do {
+    const result = await call('read',{path:'pages.txt',offset});
+    assert.equal(result.line_numbers[0],offset);
+    assert.ok(Buffer.byteLength(JSON.stringify(result)) <= 24*1024);
+    actual.push(...result.text.split('\n'));
+    if (result.next_offset !== null) assert.equal(result.next_offset,offset+result.line_numbers.length);
+    offset = result.next_offset;
+    pages++;
+  } while (offset !== null);
+  assert.ok(pages > 1);
+  assert.deepEqual(actual,many);
+  const big = store.deliver({name:'big',content:'x'.repeat(200000)});
+  assert.equal((await call('edit',{file_path:'big',old_string:'x',new_string:'y'.repeat(1000),replace_all:true})).error,'invalid_content');
+  assert.equal(store.read(big.id).text.length,200000);
+  assert.equal((await call('read',{path:'big'})).lines_clipped,true);
+  const data = Buffer.from('first\nsecond');
+  let reads = 0;
+  files.attachments = {items:[{id:'att1',name:'in.txt',size:data.length}],store:{read(id){reads++; assert.equal(id,'att1'); return {data};}}};
+  const file = '/attachments/att1/in.txt';
+  assert.equal((await call('read',{path:'/attachments/another/in.txt'})).error,'file_missing');
+  assert.equal((await call('write',{path:file,content})).error,'permission_denied');
+  assert.equal(reads,0);
+  assert.equal((await call('read',{path:file,offset:2})).text,'second');
+  assert.deepEqual((await call('grep',{pattern:'first',path:'/attachments'})).results,[file]);
+  const ref = files.attachments.items[0];
+  ref.kind = 'reference';
+  let calls = 0;
+  files.attachments.reader = {async readText(id,{offset}) {
+    assert.equal(id,ref.id);
+    calls++;
+    return {text:data.subarray(offset).toString(),nextOffset:data.length,truncated:false};
+  }};
+  assert.equal((await call('read',{path:file})).text,data.toString());
+  ref.size = 5*1024**3;
+  assert.equal((await call('read',{path:file})).error,'use_read_attachment');
+  assert.equal(calls,1);
+  files.attachments.items = [];
+  assert.equal((await call('read',{path:file})).error,'file_missing');
+  console.log('PASS: mobile path tools, literal edits, line paging, RE2, private names and grant scope');
+}
+
+for (const name of ['write','edit']) {
+  const store = makeStore();
+  const row = store.deliver({name:'task.md',content:'original'});
+  const params = name === 'write' ? {path:row.name,content:'replacement'}
+    : {file_path:row.name,old_string:'original',new_string:'changed'};
+  const run = {id:'task',role:'task',model,permissionMode:'auto',source:{kind:'task',sessionId:'s'}};
+  const options = events => ({input:[{role:'user',content:'Update file'}],files:{store},check(){},
+    client:{async stream({onEvent}) { for (const event of events) onEvent(event); }}});
+  await coordinate(run,options(toolEvents(name,params)),()=>{});
+  assert.equal(run.ask.permission.targetVersion,row.version);
+  assert.equal(run.ask.permission.risk,'high');
+  assert.equal(store.read(row.id).text,'original');
+  store.deliver({name:row.name,content:'another revision'});
+  const outcomes = [];
+  await coordinate({...run,permission:{...run.ask.permission,allow:true}},
+    {...options(textEvents('conflict')),onPermissionOutcome:(_,status,result)=>outcomes.push([status,JSON.parse(result).error])},()=>{});
+  assert.deepEqual(outcomes,[['failed','version_conflict']]);
+  assert.equal(store.read(row.id).text,'another revision');
+}

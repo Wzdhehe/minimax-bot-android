@@ -538,7 +538,7 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
         let delivered;
         try { delivered = typeof event.result === 'string' ? JSON.parse(event.result) : event.result; } catch {}
         let artifacts = [];
-        if (name === 'deliver_file' && delivered && typeof delivered === 'object' && delivered.ok === true &&
+        if (['deliver_file','write','edit'].includes(name) && delivered && typeof delivered === 'object' && delivered.ok === true &&
             typeof delivered.id === 'string' && delivered.id) {
           artifacts = [delivered];
         } else if (name === 'run_code' && delivered && typeof delivered === 'object' && delivered.ok === true &&
