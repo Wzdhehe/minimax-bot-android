@@ -23,6 +23,9 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import io.github.ccch1mneyyy.dsh_app.isolation.ModelRequestWire
 
+private const val STREAM_HEADER = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" +
+    "X-Mbot-Broker-Protocol: 1\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+
 /** Host-only launch capability. Contains no provider configuration or API key.
  * Never publish this native session token to an Agent/Flutter settings channel. */
 internal class NativeBrokerSession(val baseUrl: String, val token: String) {
@@ -37,6 +40,8 @@ internal class NativeModelBroker(
     private val headerTimeoutMs: Long = 10_000,
     private val streamTimeoutMs: Long = 10 * 60_000,
     private val web: BunnyWeb? = null,
+    private val mmx: MmxGate? = null,
+    private val searchProvider: (NativeProvider) -> NativeProvider = { it },
     private val logger: (ModelBrokerCode) -> Unit = {},
 ) : Closeable {
     init { require(headerTimeoutMs in 1..60_000 && streamTimeoutMs in 1..10 * 60_000) }
@@ -130,7 +135,15 @@ internal class NativeModelBroker(
                 cancellation.cancel()
             }, "mbot-native-model-peer").apply { isDaemon = true; start() }
             if (cancellation.cancelled.get()) return
-            val provider = resolveProvider(request.providerId, request.modelId)
+            val current = resolveProvider(request.providerId, request.modelId)
+            val provider = if (request.web?.has("query") == true) searchProvider(current) else current
+            if (request.web?.has("mmx") == true) {
+                val result = requireNotNull(mmx).consume(request.web,cancellation::attach)
+                socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
+                event(socket,JSONObject().put("web",result).toString())
+                event(socket,"[DONE]")
+                return
+            }
             val webRequest = request.web?.let { web!!.prepare(provider, it) }
             val call = if (webRequest != null) web!!.open(webRequest) else {
                 val upstream = if (request.payload != null) provider.preparePayload(request.modelId, request.payload)
@@ -140,8 +153,7 @@ internal class NativeModelBroker(
             cancellation.attach(call)
             if (cancellation.cancelled.get()) return
             socket.getOutputStream().apply {
-                write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" +
-                    "X-Mbot-Broker-Protocol: 1\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray(UTF_8))
+                write(STREAM_HEADER.toByteArray(UTF_8))
                 flush()
             }
             streaming = true

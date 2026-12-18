@@ -272,6 +272,7 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
     'write' => _label('写入文件', 'Write file'),
     'edit' => _label('精确替换文本', 'Edit file'),
     'grep' => _label('搜索文件内容', 'Search file contents'),
+    'mmx' => _label('MMX 多媒体工具', 'MMX media tools'),
     'web_search' => _label('联网搜索', 'Web search'),
     'web_fetch' => _label('读取网页', 'Read webpage'),
     'glob' => _label('按路径查找文件', 'Find files by path'),

@@ -1,6 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · MMX 媒体工具（03bd4ba 之后）
+
+对照 MiniMax-AI/cli@95de8fee 的命令、鉴权与 endpoints。设置 → MMX CLI 选择已启用且已保存 Key 的官方 MiniMax 供应商，保存后可验证余额或额度接口。此验证不代表拥有全部媒体权限。搜索跟随选中的凭据，麦克风优先独立 ASR Key。只实现官方 API 子集，无 CLI 二进制、任意 Shell、OAuth 或插件加载。
+
+主聊和任务均可提出 mmx 的 image generate、video generate、speech synthesize、speech transcribe、vision describe。每次要求确认，完全访问也不豁免。Main 校验一次性请求 ID、显示内容和 60 秒授权窗口。识图与转写在审批时选单个文件，最多 10 MiB，原文件由 Main 发给 MiniMax，模型接收识别文字。提示词或合成文本最多 400 个 UTF-16 单元。生成结果在 MMX 页打开、导出或删除。视频提交后保存任务 ID，仅此页面在前台时轮询，下载上限 256 MiB。结果不明时不要自动重提。
+
+已跑 Linux Preview 引导与 FD 模拟媒体回合、Node 189 项、原生 broker JVM 122 项及配套 Node 63 项。Flutter 首轮两项独立 ASR 麦克风回归已修，复跑含选图取消、超限、提交及设置页的 5 个文件 68 项全过。原生媒体网络响应和 Flutter 通道使用测试替身。局部 Kotlin 编译对无关的 catalogChanged 使用桩。未构建 Android APK、未用真实 Key、未验证真机。
+
+下一步重建 Preview bundle 与 APK，重点验收两种聊天页授权、系统选择器取消、真图问答和独立 ASR 优先级。计费生成按需逐项授权，检查视频提交后离页再返回，能查原任务且不重复提交。
+
 ## Bunny Preview 联网搜索与网页读取（be0d701 之后）
 
 对照 MiniMax-AI/minimax-code@787f87af 的 shared/web-search.ts 和 local-web-fetch-client.ts，以及 MiniMax-AI/cli@95de8fee 的 src/commands/search/query.ts、src/client/{endpoints,http}.ts。复用 MMX 搜索协议，未捆绑 CLI、OAuth、桌面 Matrix 或任意命令执行。web_search 和 web_fetch 进入主聊、任务和工作模型的工具集。默认及自动模式均需确认，完全访问模式免询问。run_code 不能嵌套联网。审批在 Preview 协调器内执行，原生层负责模型授权、网络限制与凭据隔离。

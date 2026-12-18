@@ -14,7 +14,7 @@ import tempfile
 import time
 
 bundle, addon, wrapper = map(Path, sys.argv[1:])
-model_ids = ['assistant'] * 22 + ['worker'] * 6
+model_ids = ['assistant'] * 25 + ['worker'] * 6
 program = r"""
 const io = require('node:fs');
 const [root, lib, wrapper, db, desc, http, model, control] = process.argv.slice(1);
@@ -73,11 +73,14 @@ const bindings = {
   mbot_model_bridge:{open(id,payload){
     const {modelId, providerId} = JSON.parse(payload);
     const {web} = JSON.parse(payload);
-    if (web && (Object.keys(JSON.parse(payload)).sort().join(',') !== 'modelId,providerId,web' ||
+    if (web?.mmx && (Object.keys(web).sort().join(',') !== 'approval,mmx,value' ||
+        web.mmx !== 'image generate' || web.value !== 'Draw a red tree' || !web.approval.startsWith('perm_')))
+      throw Error('invalid_mmx_envelope');
+    if (web && !web.mmx && (Object.keys(JSON.parse(payload)).sort().join(',') !== 'modelId,providerId,web' ||
         !['{"query":"fixture-weather-7321"}','{"url":"https://example.org/page"}'].includes(JSON.stringify(web))))
       throw Error('invalid_web_envelope');
     if (expectedWebResult && !payload.includes(expectedWebResult)) throw Error('missing_web_result');
-    expectedWebResult = web ? (web.query ? 'Public result' : 'Public page') : null;
+    expectedWebResult = web?.mmx ? 'mmx-00000000-' : web ? (web.query ? 'Public result' : 'Public page') : null;
     const slot = modelIds.indexOf(modelId);
     if(providerId!=='native' || slot < 0) throw Error();
     const workers = modelIds.filter(id => id === 'worker').length;
@@ -301,6 +304,12 @@ with tempfile.TemporaryDirectory() as work:
                     target.shutdown(socket.SHUT_WR)
                     approve(decision)
                     assert request('bunny/state')['messages'][-1]['text'] == 'Done'
+                decision = propose('mmx',dict(command='image generate',prompt='Draw a red tree'))
+                target = providers.pop(0)
+                raw(target,[dict(web=dict(command='image generate',file='mmx-00000000-0000-0000-0000-000000000000.png'))],False)
+                target.sendall(b'data: [DONE]\n\n')
+                target.shutdown(socket.SHUT_WR)
+                approve(decision)
             if step == 3:
                 workers = providers[-4:]
                 action('background_task', dict(prompt='Write task/output.txt, then read line 2.'))

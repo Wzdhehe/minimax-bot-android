@@ -45,7 +45,8 @@ internal object PublicWeb {
     }
 }
 
-internal class BunnyWeb : Closeable {
+internal fun interface MmxTransport { fun media(request: Request): ProviderCall }
+internal class BunnyWeb : Closeable, MmxTransport {
     private val client = OkHttpClient.Builder()
         .proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(30, TimeUnit.SECONDS)
@@ -77,6 +78,9 @@ internal class BunnyWeb : Closeable {
     }
 
     fun open(request: Request) = OkHttpProviderCall(client.newCall(request))
+    private val mediaClient by lazy { client.newBuilder().readTimeout(180,TimeUnit.SECONDS)
+        .writeTimeout(90,TimeUnit.SECONDS).callTimeout(180,TimeUnit.SECONDS).build() }
+    override fun media(request: Request) = OkHttpProviderCall(mediaClient.newCall(request))
 
     // Extract static text before applying the model budget. Skip script/style
     // bodies even if a site puts a large application bundle before the article.

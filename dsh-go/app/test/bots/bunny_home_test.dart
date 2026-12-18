@@ -210,6 +210,7 @@ void main() {
     expect(find.text('MiniMax-M3 · 默认 · 512K'), findsOneWidget);
     expect(find.byKey(const Key('bunny.models.assistant')), findsOneWidget);
     expect(find.byKey(const Key('bunny.models.task')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.models.mmx')), findsOneWidget);
     expect(find.byKey(const Key('bunny.models.asr')), findsOneWidget);
     expect(find.text('语音识别模型'), findsOneWidget);
     expect(find.byKey(const Key('bunny.models.providers')), findsOneWidget);

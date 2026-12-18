@@ -715,6 +715,7 @@ IconData bunnyTaskToolIcon(String name) => switch (name) {
   'write' => Icons.save_outlined,
   'edit' => Icons.edit_note_rounded,
   'grep' => Icons.manage_search_rounded,
+  'mmx' => Icons.auto_awesome_outlined,
   'web_search' => Icons.travel_explore_rounded,
   'web_fetch' => Icons.public_rounded,
   'glob' => Icons.folder_open_rounded,

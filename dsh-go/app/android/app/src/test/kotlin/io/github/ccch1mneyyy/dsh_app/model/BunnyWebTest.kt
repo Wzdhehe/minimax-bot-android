@@ -64,4 +64,67 @@ class BunnyWebTest {
             assertFalse(resolved)
         }
     }
+
+    @Test fun mmxApprovalIsBoundToTheVisibleRequestAndUsedOnce() {
+        var now = 0L
+        val gate = MmxGate { now }
+        val id = "perm_12345678"
+        val command = MmxCommand("vision describe","read")
+        var count = 0
+        fun approve() = gate.approve(id,command.question) { _,_ -> count++; JSONObject() }
+        fun consume(value: String) = gate.consume(JSONObject().put("mmx",command.command)
+            .put("approval",id).put("value",value)) {}
+        approve()
+        assertTrue(runCatching { consume("changed") }.isFailure)
+        approve()
+        consume("read")
+        assertTrue(runCatching { consume("read") }.isFailure)
+        approve()
+        now = 60000
+        assertTrue(runCatching { consume("read") }.isFailure)
+        assertEquals(1,count)
+    }
+
+    @Test fun mediaCommandsUseTrustedOriginAndAnonymousDownload() {
+        val dir = java.nio.file.Files.createTempDirectory("mmx").toFile()
+        val transport = MmxTransport { request ->
+            val cdn = request.url.host == "cdn.example.org"
+            if (cdn) assertNull(request.header("Authorization")) else {
+                assertEquals("api.minimax.cn",request.url.host)
+                assertEquals("Bearer $key",request.header("Authorization"))
+            }
+            object : ProviderCall {
+                override fun cancel() {}
+                override fun close() {}
+                override fun execute() = when (request.url.encodedPath) {
+                    "/v1/coding_plan/vlm" -> {
+                        val buf = okio.Buffer()
+                        request.body!!.writeTo(buf)
+                        assertEquals("data:image/png;base64,AQID",JSONObject(buf.readUtf8()).getString("image_url"))
+                        data("""{"content":"red tree"}""")
+                    }
+                    "/v1/speech_to_text" -> data("""{"text":"hello"}""")
+                    "/v1/t2a_v2" -> data("""{"data":{"audio":"494433"}}""")
+                    "/v1/image_generation" -> data("""{"data":{"image_base64":["iVBORw0KGgoAAA=="]}}""")
+                    "/v1/video_generation" -> data("""{"task_id":"abc"}""")
+                    "/v1/query/video_generation" -> data("""{"task_id":"abc","file_id":"xyz","status":"Success"}""")
+                    "/v1/files/retrieve" -> data("""{"file":{"download_url":"https://cdn.example.org/movie"}}""")
+                    "/movie" -> data("0000ftypfile","video/mp4")
+                    else -> error("unexpected endpoint")
+                }
+            }
+        }
+        try {
+            val api = MmxApi(provider,transport)
+            fun run(name: String, ext: String? = null) = api.generate(MmxCommand(name,"test"),"voice",
+                ext?.let { MmxInput(it,byteArrayOf(1,2,3)) },dir)
+            assertEquals("red tree",run("vision describe","png").getString("text"))
+            assertTrue(runCatching { run("vision describe","zip") }.isFailure)
+            assertEquals("hello",run("speech transcribe","wav").getString("text"))
+            assertTrue(run("image generate").getString("file").endsWith(".png"))
+            assertTrue(run("speech synthesize").getString("file").endsWith(".mp3"))
+            assertTrue(api.video(run("video generate").getString("task_id"),dir).getString("file").endsWith(".mp4"))
+            assertEquals(3,dir.listFiles()!!.size)
+        } finally { dir.deleteRecursively() }
+    }
 }

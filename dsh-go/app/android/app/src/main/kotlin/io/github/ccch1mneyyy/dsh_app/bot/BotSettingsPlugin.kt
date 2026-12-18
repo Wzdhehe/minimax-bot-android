@@ -7,27 +7,39 @@ import io.flutter.plugin.common.MethodChannel
 /** The catalog crosses to Dart without secret fields. The settings editor may
  * read one saved key for its masked input field; the runtime guest never sees it. */
 class BotSettingsPlugin : FlutterPlugin {
+    private val mmx = java.util.concurrent.Executors.newFixedThreadPool(2)
     private var channel: MethodChannel? = null
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val store = BotSettingsStore(binding.applicationContext)
         val providers = BotProviderStore(binding.applicationContext)
         channel = MethodChannel(binding.binaryMessenger, "minimax/bot-settings").also { channel ->
             channel.setMethodCallHandler { call, result ->
+                if (call.method.startsWith("mmx")) {
+                    mmx.execute {
+                        try {
+                            result.success(BunnyMmx.handle(binding.applicationContext,call.method,call.arguments as? Map<*,*> ?: emptyMap<String,Any>()))
+                        } catch (_: Exception) { result.error("mmx_failed","MMX request failed",null) }
+                    }
+                    return@setMethodCallHandler
+                }
                 try {
                     when (call.method) {
                         "providers" -> result.success(providers.catalog())
                         "saveProvider" -> {
                             providers.save(call.arguments as? Map<*, *> ?: throw IllegalArgumentException())
+                            BunnyMmx.gate.clear()
                             io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.catalogChanged(binding.applicationContext)
                             result.success(providers.catalog())
                         }
                         "deleteProvider" -> {
                             providers.delete(call.argument<String>("providerId") ?: throw IllegalArgumentException())
+                            BunnyMmx.gate.clear()
                             io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.catalogChanged(binding.applicationContext)
                             result.success(providers.catalog())
                         }
                         "selectDefaultProviderModel" -> {
                             providers.selectDefault(call.argument<String>("providerId") ?: "", call.argument<String>("modelId") ?: "")
+                            BunnyMmx.gate.clear()
                             io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.catalogChanged(binding.applicationContext)
                             result.success(providers.catalog())
                         }
@@ -49,6 +61,7 @@ class BotSettingsPlugin : FlutterPlugin {
         }
     }
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        mmx.shutdownNow()
         channel?.setMethodCallHandler(null)
         channel = null
     }

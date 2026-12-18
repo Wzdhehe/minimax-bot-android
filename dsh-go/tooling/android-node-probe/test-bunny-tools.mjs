@@ -9,7 +9,7 @@ import { prepareCron, commitCron } from "./bunny-cron-tools.mjs";
 import { TOOL_REGISTRY, systemPromptFor, toolCatalog, toolsForRequest, payload, coordinate } from './bunny-actions.mjs';
 
 const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
-const FILE_NAMES = ['read','write','edit','grep','glob','web_search','web_fetch'];
+const FILE_NAMES = ['read','write','edit','grep','glob','web_search','web_fetch','mmx'];
 const ALL_NAMES = [
   ...CRON_NAMES,
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
@@ -71,7 +71,7 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
 
 {
   const empty = toolCatalog({});
-  assert.equal(empty.items.length, 27);
+  assert.equal(empty.items.length, 28);
   const byName = Object.fromEntries(empty.items.map(item => [item.name, item]));
   assert.equal(byName.ask_user.availability.assistant.reason, 'assistant-model-required');
   assert.equal(byName.background_task.availability.assistant.reason, 'assistant-model-required');
@@ -785,4 +785,37 @@ for (const role of ['assistant','task']) {
   assert.equal(output.untrusted,true);
   const failure = await webResult({stream(){throw Error('private diagnostic');}},model,null,'web_fetch',{url:'https://example.org'});
   assert.deepEqual(JSON.parse(failure),{ok:false,error:'web_unavailable'});
+}
+
+import { mmxValue, mmxQuestion, runMmx } from './bunny-mmx.mjs';
+for (const params of [{command:'vision describe',path:'/secret'}, {command:'speech transcribe',url:'https://example.org'},
+    {command:'image generate',prompt:'a'.repeat(401)}, {command:'auth login'}, {command:'speech synthesize',text:''}]) {
+  assert.equal(mmxValue(params),null);
+}
+for (const role of ['assistant','task']) {
+  const model = modelFor('anthropic-messages');
+  for (const params of [{command:'vision describe'}, {command:'speech transcribe'},
+      {command:'image generate',prompt:'red tree'}, {command:'video generate',prompt:'snow'},
+      {command:'speech synthesize',text:'Hello'}]) {
+    const run = {role,model,permissionMode:'bypassPermissions',source:{kind:role==='task'?'task':'main',sessionId:'s'}};
+    await coordinate(run,{check(){},input:[{role:'user',content:'Use MMX'}],
+      client:scriptedClient([toolEvents(model.apiFormat,'mmx',params)])},()=>{});
+    assert.equal(run.ask.permission.risk,'high');
+    assert.equal(run.ask.steps[0].question,mmxQuestion(params));
+    let calls = 0;
+    const client = {stream({web,onEvent}) {
+      calls++;
+      assert.deepEqual(web,{mmx:params.command,value:mmxValue(params),approval:run.ask.permission.requestId});
+      onEvent({web:{command:params.command,text:'hello',status:'submitted',task_id:'123',
+        file:'mmx-00000000-0000-0000-0000-000000000000.png',private:'not for model'}});
+    }};
+    const permission = {...run.ask.permission,params};
+    await runMmx(client,model,null,{...permission,allow:false});
+    assert.equal(calls,0);
+    const result = JSON.parse(await runMmx(client,model,null,{...permission,allow:true}));
+    assert.equal(calls,1);
+    assert.equal(result.ok,true);
+    assert.equal(result.private,undefined);
+    if (result.text) assert.equal(result.untrusted,true);
+  }
 }

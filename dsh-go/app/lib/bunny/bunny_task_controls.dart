@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:flutter/material.dart';
+import 'bunny_mmx.dart';
 
 import 'bunny_markdown.dart';
 import 'bunny_tasks.dart';
@@ -149,6 +150,14 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
       _error = null;
     });
     try {
+      final request = widget.request;
+      if (request.permissionAction == 'mmx' && decision == 'allow') {
+        if (!await BunnyMmx.approve(context, request.requestId, request.question ?? _steps.first.question)) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        if (!mounted || widget.request.requestId != request.requestId || !_canAct) return;
+      }
       await widget.onPermission(decision);
       if (mounted) setState(() => _busy = false);
     } catch (error) {

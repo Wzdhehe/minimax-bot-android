@@ -3,6 +3,7 @@
 // user a question, delegate a self-contained task to the work model, and
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
+import { mmxTool, mmxQuestion, mmxValue, runMmx } from './bunny-mmx.mjs';
 import { webTools, isWeb, webInput, webResult } from './bunny-web-tools.mjs';
 import { fileTools, isFileTool, executeFileTool, mutationTarget } from './bunny-file-tools.mjs';
 import { cronTools, prepareCron, commitCron } from './bunny-cron-tools.mjs';
@@ -56,7 +57,7 @@ export const TOOL_REGISTRY = [
     resultFormat: 'json: {ok, kind, runId, status, result, stdout, error?, usage, inputs, outputs, published, toolCalls?}',
     errors: ['invalid_request', 'reply_limit', 'unexpected_action', 'tool_failed', 'file_missing', 'deliverables_unavailable', 'bunny_code_busy', 'bunny_code_unavailable', 'syntax_error', 'script_limit', 'runtime_error', 'timeout', 'aborted', 'step_limit', 'memory_limit', 'output_limit', 'runtime_invalid', 'target_exists', 'name_conflict', 'invalid_output_path', 'invalid_content', 'duplicate_output', 'publish_failed', 'approval_required', 'tool_not_allowed', 'tool_limit'],
   },
-  ...fileTools, ...webTools,
+  ...fileTools, ...webTools, mmxTool,
   {
     name: 'deliver_file',
     description: 'Save a text file deliverable in the user deliverables library and attach it to this turn. Use it for any file the user asked you to produce (for example .txt, .md, .csv, source code). Supply the complete final content. Re-using the same name in the same folder overwrites that file after user approval; if the target changed meanwhile, request a new overwrite confirmation.',
@@ -372,7 +373,7 @@ function isTrashPath(value) {
 // any sensitive deliverable mutation, "auto" only asks for deletion-like moves
 // into Trash, and "bypassPermissions" never asks.
 export function permissionRequired(mode, name, params, context = {}) {
-  if (APPROVAL_ACTIONS.has(name) && name.startsWith('cron_')) return {highRisk:true};
+  if (name === 'mmx' || (APPROVAL_ACTIONS.has(name) && name.startsWith('cron_'))) return {highRisk:true};
   const overwrite = (name === 'deliver_file' || name === 'write') && context?.overwrite === true;
   const editsExisting = name === 'edit_deliverable' || name === 'edit';
   const gated = (name === 'deliver_file' || name === 'write') ? overwrite : APPROVAL_ACTIONS.has(name);
@@ -461,6 +462,7 @@ function permissionText(value, fallback) {
 }
 
 function permissionQuestion(name, params, files, target = null) {
+  if (name === 'mmx') return mmxQuestion(params);
   if (name === 'web_search') return '允许 Bunny 将以下搜索词发送给 MiniMax？\n' + params.query;
   if (name === 'web_fetch') return '允许 Bunny 访问以下公开网页？\n' + webInput(name,params).url;
   if (name === 'write') return 'Bunny 请求覆盖交付文件「' + target.target + '」的全部内容，是否允许？';
@@ -951,6 +953,7 @@ async function searchAuthorizedFiles(params, files) {
 }
 
 async function executeDeliverable(name, params, files, createdIds, options = {}) {
+  if (name === 'mmx') return JSON.stringify({ok:false,error:'invalid_request'});
   if (isWeb(name)) return files.web(name,params);
   if (isFileTool(name)) return executeFileTool(name, params, files, createdIds, options.targetVersion);
   if (name === 'list_attachments' || name === 'read_attachment') return await executeAttachment(name, params, files?.attachments, options.zipBudget);
@@ -1059,6 +1062,7 @@ function currentTargetVersion(store, name, params) {
 }
 
 function mutationState(store, name, params) {
+  if (name === 'mmx') return mmxValue(params) ? null : {invalid:true};
   if (isWeb(name)) return webInput(name,params) ? null : {invalid:true};
   if (name === 'deliver_file') return deliverTargetState(store, params);
   if (name !== 'edit' && name !== 'write') return null;
@@ -1122,7 +1126,9 @@ export async function coordinate(run, { client, input, signal, check, files, onP
     let outcome;
     if (run.permission.allow) {
       try {
-        if (run.permission.action.startsWith('cron_')) {
+        if (run.permission.action === 'mmx') {
+          result = await runMmx(client,run.model,signal,run.permission);
+        } else if (run.permission.action.startsWith('cron_')) {
           try {
             if (run.role === 'task') throw Error('invalid_schedule');
             result = JSON.stringify(commitCron(schedules, run.permission));
@@ -1147,6 +1153,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       }
       input.at(-1).content = (outcome === 'executed'
         ? 'The user granted permission. The action was already executed and returned: '
+        : run.permission.action === 'mmx' ? 'MMX did not confirm a result. Do not retry automatically: '
         : 'The user granted permission, but the action failed and nothing was changed: ') +
         result + '\nUser reply: ' + input.at(-1).content;
     } else {
@@ -1453,7 +1460,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         const callTool = orchestration ? async (toolName, toolParams) => {
           if (typeof toolName !== 'string' || !toolName) return JSON.stringify({ ok: false, error: 'invalid_request' });
           if (signal?.aborted) return JSON.stringify({ ok: false, error: 'aborted' });
-          if (isWeb(toolName) || toolName.startsWith('cron_') || toolName === 'run_code' || toolName === 'ask_user' || toolName === 'background_task') {
+          if (toolName === 'mmx' || isWeb(toolName) || toolName.startsWith('cron_') || toolName === 'run_code' || toolName === 'ask_user' || toolName === 'background_task') {
             return JSON.stringify({ ok: false, error: 'tool_not_allowed' });
           }
           if (!tools.some(tool => tool.name === toolName)) return JSON.stringify({ ok: false, error: 'unexpected_action' });

@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'bunny_mmx.dart';
 
 String bunnyRelativeTime(DateTime from, DateTime now, {required bool zh}) {
   final diff = now.difference(from);
@@ -196,6 +197,8 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
     return parts.join('\n');
   }
 
+  bool _picking = false;
+
   Future<void> _submit() async {
     if (_isPermission) {
       if (!_isStructuredPermission || _status != 'pending' || _remaining <= 0) {
@@ -205,7 +208,18 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
       final decision = _selectedPermissionDecision;
       final payload = decision == null ? null : _permissionPayload(decision);
       if (decision == null || payload == null || widget.onPermissionDecision == null || widget.busy) return;
-      await widget.onPermissionDecision!(widget.messageId, decision, payload);
+      if (_picking) return;
+      final id = widget.messageId;
+      if (_permission?['action'] == 'mmx' && decision == 'allow') {
+        _picking = true;
+        try {
+          if (!await BunnyMmx.approve(context, payload['requestId'] as String, _steps.first['question'] as String)) return;
+          if (!mounted || widget.messageId != id || _remaining <= 0 || _status != 'pending') return;
+        } finally {
+          _picking = false;
+        }
+      }
+      await widget.onPermissionDecision!(id, decision, payload);
       return;
     }
     final answer = _buildAnswer().trim();

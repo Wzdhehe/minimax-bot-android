@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'bunny_mmx.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mbot_settings/mbot_settings.dart';
@@ -293,6 +294,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   BunnyData? replyQuote;
   BunnyAttachment? attachment;
   String? _asrKey;
+  bool _mmxReady = false;
   bool _showMic = true;
   bool _backgrounded = false;
   ThemeMode _localThemeMode = ThemeMode.system;
@@ -523,9 +525,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _refreshSettings() async {
     final key = await settings.readAsrKey();
     final mic = await settings.readShowMic();
+    final mmx = (key == null || key.isEmpty) && await BunnyMmx.ready();
     if (!mounted) return;
     setState(() {
       _asrKey = key;
+      _mmxReady = mmx;
       _showMic = mic;
     });
   }
@@ -940,6 +944,14 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                 onTap: () => Navigator.pop(context, 'asr'),
               ),
               ListTile(
+                key: const Key('bunny.models.mmx'),
+                leading: _badge(Icons.auto_awesome_outlined),
+                title: const Text('MMX CLI'),
+                subtitle: Text(label('图片、视频、语音和识图', 'Images, video, speech and vision')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pop(context, 'mmx'),
+              ),
+              ListTile(
                 key: const Key('bunny.models.theme'),
                 leading: _badge(Icons.brightness_6_outlined),
                 title: Text(label('主题', 'Theme')),
@@ -962,6 +974,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       ),
     );
     if (!mounted || choice == null) return;
+    if (choice == 'mmx') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BunnyMmxPage()));
+      if (mounted) await _refreshSettings();
+      return;
+    }
     if (choice == 'providers') return _providers();
     if (choice == 'asr') return _openSettings();
     if (choice == 'theme') return _pickTheme();
@@ -1025,7 +1042,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   String get _asrSummary {
-    final ready = _asrKey != null && _asrKey!.isNotEmpty;
+    final ready = _mmxReady || (_asrKey != null && _asrKey!.isNotEmpty);
     return 'MiniMax ASR · asr-1.0 · ${label(ready ? '已配置' : '未配置', ready ? 'configured' : 'not configured')}';
   }
 
@@ -1085,7 +1102,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             }
           },
           asrPage: (_) => BunnySettingsPage(settings: settings, tools: _toolState),
-          asrConfigured: () async => ((await settings.readAsrKey()) ?? '').isNotEmpty,
+          asrConfigured: () async => ((await settings.readAsrKey()) ?? '').isNotEmpty || await BunnyMmx.ready(),
         ),
       ),
     );
@@ -1570,12 +1587,14 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           return;
         }
         final key = _asrKey;
-        if (key == null || key.isEmpty) {
+        if (!_mmxReady && (key == null || key.isEmpty)) {
           _showError(label('请先在设置中配置 ASR Key', 'Configure an ASR key in settings'));
           return;
         }
         setState(() => transcribing = true);
-        final text = await asr.transcribe(key: key, wav: bytes);
+        final text = key == null || key.isEmpty
+            ? await BunnyMmx.transcribe(bytes)
+            : await asr.transcribe(key: key, wav: bytes);
         if (!mounted) return;
         final current = draft.text;
         final selection = draft.selection;
@@ -1600,7 +1619,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       return;
     }
-    if (_asrKey == null || _asrKey!.isEmpty || !_showMic) return;
+    if (!_showMic || (!_mmxReady && (_asrKey == null || _asrKey!.isEmpty))) return;
     try {
       final permission = await voice.requestPermission();
       if (permission != VoicePermission.granted) {
@@ -2287,7 +2306,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final colors = theme.colorScheme;
     final disabled = MediaQuery.disableAnimationsOf(context);
     final mode = permission;
-    final showMic = _showMic && _asrKey != null && _asrKey!.trim().isNotEmpty;
+    final showMic = _showMic && (_mmxReady || (_asrKey != null && _asrKey!.trim().isNotEmpty));
     const radius = BorderRadius.all(Radius.circular(26));
     return Padding(
       padding: EdgeInsets.fromLTRB(14, 6, 14, compact ? 6 : 14),

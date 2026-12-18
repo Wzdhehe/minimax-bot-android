@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+class BunnyMmx {
+  static const channel = MethodChannel('minimax/bot-settings');
+
+  static Future<Map> state() async => (await channel.invokeMethod<Map>('mmxState'))!;
+
+  static Future<bool> ready() async {
+    try {
+      return (await state())['ready'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String> transcribe(Uint8List wav) async =>
+      (await channel.invokeMethod<String>('mmxMic', {'bytes': wav}))!;
+
+  // The selected bytes travel to Main once, never via the guest's chat history.
+  static Future<bool> approve(
+    BuildContext context,
+    String id,
+    String question, {
+    Future<PlatformFile?> Function()? pick,
+  }) async {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final messenger = ScaffoldMessenger.of(context);
+    final data = <String, dynamic>{'id': id, 'question': question};
+    var problem = zh ? '请先在设置 → MMX CLI 中选择已保存 Key 的供应商。' : 'Choose a saved provider in Settings → MMX CLI.';
+    try {
+      if (!await ready()) throw StateError('disabled');
+      if (!context.mounted) return false;
+      final image = question.startsWith('MMX · vision describe\n');
+      if (image || question.startsWith('MMX · speech transcribe\n')) {
+        problem = image
+            ? (zh ? '请选择 10 MB 以内的 JPG、PNG、WebP 或 GIF。' : 'Choose a JPG, PNG, WebP or GIF up to 10 MiB.')
+            : (zh ? '请选择 10 MB 以内的 WAV、MP3、M4A、FLAC 或 OGG。' : 'Choose a WAV, MP3, M4A, FLAC or OGG up to 10 MiB.');
+        final picked = await (pick ?? FilePicker.pickFile)();
+        if (picked == null || !context.mounted) return false;
+        var ext = picked.name.split('.').last.toLowerCase();
+        if (ext == 'jpg') ext = 'jpeg';
+        if (!(image ? ['jpeg', 'png', 'webp', 'gif'] : ['wav', 'mp3', 'm4a', 'flac', 'ogg']).contains(ext)) {
+          throw FormatException();
+        }
+        final bytes = BytesBuilder(copy: false);
+        await for (final chunk in picked.readAsByteStream()) {
+          if (bytes.length + chunk.length > 10485760) throw FormatException();
+          bytes.add(chunk);
+        }
+        if (bytes.isEmpty) throw FormatException();
+        data.addAll({'bytes': bytes.takeBytes(), 'extension': ext});
+      }
+      if (!context.mounted) return false;
+      problem = zh ? '授权未生效，请检查设置或重新发起请求。' : 'Approval failed. Check settings or request again.';
+      return await channel.invokeMethod<bool>('mmxApprove', data) == true;
+    } catch (_) {
+      if (messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(problem)));
+      return false;
+    }
+  }
+}
+
+class BunnyMmxPage extends StatefulWidget {
+  const BunnyMmxPage({super.key});
+  @override
+  State<BunnyMmxPage> createState() => _MmxPageState();
+}
+
+class _MmxPageState extends State<BunnyMmxPage> {
+  final voice = TextEditingController();
+  Map? state;
+  String? selected;
+  bool busy = false, verified = false, dirty = false;
+  String? message;
+  Timer? timer;
+  int index = 0;
+  final statuses = <String, String>{};
+  String tr(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+    timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      final jobs = state?['jobs'] as List?;
+      if (!mounted ||
+          busy ||
+          dirty ||
+          jobs == null ||
+          jobs.isEmpty ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      _load(job: jobs[index++ % jobs.length] as String);
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    voice.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool save = false, bool verify = false, String? job}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      message = null;
+      if (save || verify) verified = false;
+    });
+    try {
+      if (job != null) {
+        final status = await BunnyMmx.channel.invokeMethod<String>('mmxPoll', {'task': job});
+        statuses[job] = status ?? 'Unknown';
+        if (status == 'Failed') message = tr('视频生成失败', 'Video generation failed');
+      }
+      if (verify) await BunnyMmx.channel.invokeMethod('mmxVerify');
+      final next = save
+          ? (await BunnyMmx.channel.invokeMethod<Map>('mmxSave', {'provider': selected, 'voice': voice.text}))!
+          : await BunnyMmx.state();
+      if (!mounted) return;
+      state = next;
+      selected = next['ready'] == true ? next['provider'] as String : null;
+      voice.text = next['voice'] as String;
+      dirty = false;
+      if (verify) verified = true;
+      if (save) message = tr('设置已保存', 'Settings saved');
+    } catch (_) {
+      if (mounted) {
+        message = verify
+            ? tr('验证失败，请检查 Key、地区、套餐权限和网络。', 'Verification failed. Check key, region, plan and connection.')
+            : tr('操作失败，请检查网络与供应商配置。', 'Check your network and provider settings.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _file(Map file, String action) async {
+    try {
+      if (action == 'delete') {
+        if (await showDialog<bool>(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: Text(tr('删除这份本地作品？', 'Delete this local file?')),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('取消', 'Cancel'))),
+                  TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('删除', 'Delete'))),
+                ],
+              ),
+            ) !=
+            true) {
+          return;
+        }
+        await BunnyMmx.channel.invokeMethod('mmxDelete', {'name': file['name']});
+        if (mounted) await _load();
+      } else {
+        await const MethodChannel('dsh/files').invokeMethod(action, {'name': file['name'], 'path': file['path']});
+        if (mounted && action == 'saveToDownloads') {
+          setState(() {
+            message = tr('已保存到下载目录', 'Saved to Downloads');
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          message = tr('无法操作此文件', 'File operation failed');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final options = (state?['providers'] as List? ?? []).whereType<Map>();
+    final enabled = state?['ready'] == true && !dirty;
+    final files = (state?['files'] as List? ?? []).whereType<Map>().toList();
+    final jobs = state?['jobs'] as List? ?? [];
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('MMX CLI'),
+        actions: [
+          IconButton(
+            onPressed: busy || dirty ? null : () => _load(),
+            tooltip: tr('刷新', 'Refresh'),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+          children: [
+            if (busy) const LinearProgressIndicator(),
+            if (state != null) ...[
+              Text(tr('API Key 登录', 'API key authentication'), style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(
+                tr(
+                  '复用「管理供应商」中已保存的 MiniMax Key，地区跟随供应商。',
+                  'Reuse a MiniMax key from Manage providers. Region follows the provider.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                key: ValueKey(selected),
+                initialValue: selected ?? '',
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: tr('凭据来源', 'Credential source'),
+                  border: const OutlineInputBorder(),
+                ),
+                items: [
+                  DropdownMenuItem(value: '', child: Text(tr('关闭媒体工具', 'Disable media tools'))),
+                  for (final p in options)
+                    DropdownMenuItem(
+                      value: p['id'] as String,
+                      child: Text("${p['name']} · ${p['host']}", overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: busy
+                    ? null
+                    : (id) => setState(() {
+                        selected = id == '' ? null : id;
+                        dirty = true;
+                        verified = false;
+                        message = null;
+                      }),
+              ),
+              if (options.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    tr(
+                      '没有可用的官方供应商。请先添加并启用 MiniMax 供应商，保存 API Key。',
+                      'Add an enabled official MiniMax provider with a saved key first.',
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: voice,
+                enabled: !busy,
+                onChanged: (_) {
+                  if (!dirty) {
+                    setState(() {
+                      dirty = true;
+                    });
+                  }
+                },
+                decoration: InputDecoration(labelText: tr('合成音色 ID', 'Voice ID'), border: const OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                children: [
+                  FilledButton(
+                    onPressed: busy ? null : () => _load(save: true),
+                    child: Text(tr('保存设置', 'Save settings')),
+                  ),
+                  OutlinedButton(
+                    onPressed: busy || !enabled ? null : () => _load(verify: true),
+                    child: Text(tr('验证 Key', 'Verify key')),
+                  ),
+                ],
+              ),
+              if (verified && enabled) Text(tr('Key 验证成功，各项能力取决于套餐权限。', 'Key verified. Features depend on your plan.')),
+              if (enabled)
+                Text(
+                  tr(
+                    '联网搜索使用此 Key。麦克风优先使用独立 ASR Key。',
+                    'Search uses this key. A dedicated ASR key takes priority for the microphone.',
+                  ),
+                ),
+            ],
+            if (message != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(message!)),
+            const Divider(height: 36),
+            Text(tr('媒体工具', 'Media tools'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(
+              tr(
+                '在聊天中请 Bunny 生成图片、视频或语音。识图和转写时，点允许后再选择要发送的文件。每次调用都要确认，可能产生费用。',
+                'Ask Bunny for an image, video or voice clip. For vision and transcription, choose a file after approving. Each call requires confirmation and may incur charges.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('image-01 · MiniMax-Hailuo-2.3 · speech-2.8-hd · asr-1.0 · VLM', style: theme.textTheme.bodySmall),
+            const Divider(height: 36),
+            Text(tr('我的作品', 'My creations'), style: theme.textTheme.titleMedium),
+            if (files.isEmpty && jobs.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(tr('生成的图片、视频和语音会显示在这里。', 'Your generated images, videos and audio appear here.')),
+              ),
+            for (final id in jobs)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.movie_outlined),
+                title: Text(tr('视频生成中', 'Video pending')),
+                subtitle: Text("$id · ${statuses[id] ?? 'submitted'}"),
+                trailing: IconButton(
+                  icon: const Icon(Icons.sync),
+                  tooltip: tr('查询进度', 'Check progress'),
+                  onPressed: busy || dirty ? null : () => _load(job: id as String),
+                ),
+              ),
+            for (final file in files)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  file['name'].endsWith('.mp3')
+                      ? Icons.audiotrack
+                      : file['name'].endsWith('.mp4')
+                      ? Icons.movie_outlined
+                      : Icons.image_outlined,
+                ),
+                title: Text(file['name'], maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text("${(file['size'] / 1024).round()} KB"),
+                onTap: () => _file(file, 'open'),
+                trailing: PopupMenuButton<String>(
+                  enabled: !dirty && !busy,
+                  onSelected: (a) => _file(file, a),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'saveToDownloads', child: Text(tr('保存到下载目录', 'Save to Downloads'))),
+                    PopupMenuItem(value: 'delete', child: Text(tr('删除', 'Delete'))),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
