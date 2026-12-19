@@ -372,6 +372,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     main.rawDb.pragma('user_version = 1');
   })();
   else if (version !== 1) throw Error('preview_schema_unknown');
+  const { mobilePlugins } = await import('../bunny-plugins/mobile.generated.mjs');
+  const plugins = await mobilePlugins(main.rawDb);
   const notes = createBunnyNotes({ db: main.rawDb, now });
   const files = createDeliverableStore({ db: main.rawDb });
   const codeExecutor = createBunnyCodeExecutor();
@@ -493,6 +495,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       let succeeded = false;
       try {
         const result = await coordinate(run, {
+          mobileSkills: plugins.turn(),
           ...ctx,
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
@@ -732,6 +735,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...(round.permission ? { permission: round.permission } : {}),
       };
       const result = await coordinate(run, {
+          mobileSkills: plugins.turn(),
         ...ctx,
         children:agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model)),
         files: { store: files, taskSource: 'task:' + ctx.sessionId, attachments: { store: attachments, items: media.items,
@@ -1104,6 +1108,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { mainSessionId, requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
+    if (path === '/plugins') {
+      try { return await plugins.request(body); }
+      catch (e) {
+        return {pluginError: ['INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
+          'PLUGIN_DISABLED','TREE_MISMATCH','ARCHIVE_MISMATCH','SKILL_CONFLICT'].includes(e.message)
+          ? e.message : 'INVALID_PACKAGE'};
+      }
+    }
     if (path === '/spaces') {
       if (body?.op === 'list') {
         const snapshot = await board.list();
@@ -1304,7 +1316,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;

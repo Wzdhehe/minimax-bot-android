@@ -11,7 +11,8 @@ if (
 )
   throw Error("Use a clean, pinned MiniMax-AI/minimax-code checkout");
 const p = root + "/packages/";
-await build({
+const readerBuild = await build({
+  metafile: true,
   stdin: {
     contents: `
 export {parsePluginArchive} from './local-runtime-v2/src/service/plugin-system/plugin/package/archive-format.ts';
@@ -96,3 +97,58 @@ await build({
     js: "import {createRequire as makeReq2} from 'node:module';const require=makeReq2(import.meta.url);",
   },
 });
+
+// Main credentials and the desktop account entry must never enter the mobile bundle.
+const builtIn = (await import("node:fs")).readFileSync(
+  p + "local-runtime/assets/skills/code-review/SKILL.md",
+  "utf8",
+);
+const mobileBuild = await build({
+  metafile: true,
+  entryPoints: ["mobile.mjs"],
+  outfile: "mobile.generated.mjs",
+  platform: "node",
+  bundle: true,
+  format: "esm",
+  target: "node24",
+  legalComments: "eof",
+  define: { BUNNY_CODE_REVIEW: JSON.stringify(builtIn) },
+  banner: {
+    js: "import{createRequire as makeMobileRequire}from'node:module';const require=makeMobileRequire(import.meta.url);",
+  },
+  plugins: [
+    {
+      name: "plugin-scratch",
+      setup(b) {
+        b.onResolve({ filter: /^node:fs(\/promises)?$/ }, ({ importer }) =>
+          /[/\\](archive|official\.generated)\.mjs$/.test(importer)
+            ? { path: path.resolve("mobile-fs.mjs") }
+            : undefined,
+        );
+      },
+    },
+  ],
+});
+
+// Collect licenses of the tools actually linked into mobile, independently of OAuth.
+const io = await import("node:fs");
+const notices = [io.readFileSync("LICENSE-MiniMax", "utf8")];
+const roots = new Set();
+for (const graph of [readerBuild, mobileBuild]) {
+  for (const input of Object.keys(graph.metafile.inputs)) {
+    const match = input.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
+    if (match) roots.add(match[1]);
+  }
+}
+for (const dir of [...roots].sort()) {
+  const pkg = JSON.parse(
+    io.readFileSync(path.join(dir, "package.json"), "utf8"),
+  );
+  notices.push(pkg.name + "@" + pkg.version + " " + pkg.license);
+  for (const name of io
+    .readdirSync(dir)
+    .filter((name) => /^(licen[cs]e|notice)(\.(txt|md))?$/i.test(name))) {
+    notices.push(io.readFileSync(path.join(dir, name), "utf8"));
+  }
+}
+io.writeFileSync("mobile-notices.generated.txt", notices.join("\n"));

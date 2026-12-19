@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · 插件市场、账号和 Skills 接线
+
+- 基于 5eb521a 依次合并 Plugins-Integration 的 main 和 wiring，22 个文件与包内副本一致。中国区设备码登录与刷新由 Main 处理，令牌限插件下载，保留原 BYOK、MMX 和 ASR。插件和 Skills 支持导入与启停，主聊和任务按需读取。未开放脚本、MCP 或 Hooks。
+- 构建 Preview 前先按 dsh-go/tooling/bunny-plugins/README.md 生成移动模块和许可清单，再重建 staging。首次构建缺少稀疏检出的 code-review 技能，补齐同一上游提交后通过。
+- 移动插件 7 项、打包版 26 项、Flutter 插件和 MMX 13 项、账号 Kotlin/JVM 模拟及 Linux Preview 模拟集成通过。未构建 APK，未验证第三方设备码授权、实际 Keystore、受保护下载或真机登录。未接入订阅推理。
+
 ## Bunny Preview · 插件与账号、MMX、ARM64、Ubuntu 和手机操控合并
 
 - Plugins-Accounts 7e6130b 合入兼容模块，对照官方 83d6ef8、WebUI 78ff70e 构建。源码和打包版同一套 26 项均通过。插件市场、账号 OAuth、凭据代理和 IPC 尚未接入产品。未变更运行时 pin。

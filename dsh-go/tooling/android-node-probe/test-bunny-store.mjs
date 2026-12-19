@@ -539,7 +539,9 @@ if (library === '--input-digests') {
     fs.mkdirSync(wrapper);
     const files = { 'runtime.mjs': runtime.outputFiles[0].contents, 'filesystem.mjs': fs.readFileSync(join(dir, 'fs.mjs')),
       'resources.json': '[]', 'THIRD-PARTY-NOTICES.txt': 'Bunny Preview | MiniMax-AI/minimax-code @ 787f87af8420e55fb7f3c51e254db696e6eb3ab2\n' +
-        'RE2JS\n' + fs.readFileSync(join(re2,'LICENSE'),'utf8') };
+        'RE2JS\n' + fs.readFileSync(join(re2,'LICENSE'),'utf8') +
+        '\nBunny Plugins @ 83d6ef829e74471eef2ab0adfac9fad361c71967\n' +
+        fs.readFileSync(join(here,'../bunny-plugins/mobile-notices.generated.txt'),'utf8') };
     for (const [name, value] of Object.entries(files)) fs.writeFileSync(join(wrapper, name), value);
     const root = join(here, '../mobile-runtime-bundle');
     const paths = [script, join(host, 'mobile-filesystem.mjs'), ...Object.keys(runtime.metafile.inputs)

@@ -163,6 +163,18 @@ with tempfile.TemporaryDirectory() as work:
             request('api/state')
             state = request('bunny/state')
             if step == 0:
+                request('bunny/plugins',dict(op='list'),anonymous=True)
+                skills=request('bunny/plugins',dict(op='skills'))['items']
+                assert any(s['id']=='skill:code-review' and not s['enabled'] for s in skills)
+                md=b'---\nname: smoke\ndescription: Mobile skill\n---\nBody from socket'
+                installed=request('bunny/plugins',dict(op='install',kind='user',bytes=base64.b64encode(md).decode()))
+                assert installed==dict(id='skill:smoke'),installed
+                request('bunny/plugins',dict(op='enable',id='skill:smoke',enabled=True))
+            if step == 1:
+                assert any(s['name']=='smoke' and s['enabled'] for s in request('bunny/plugins',dict(op='skills'))['items'])
+                assert 'Body from socket' in request('bunny/plugins',dict(op='view',name='smoke'))['content']
+                request('bunny/plugins',dict(op='delete',id='skill:smoke'))
+            if step == 0:
                 assert state['models'] == [] and not state['assistant'] and not state['task']
                 assert state['permission'] == 'default'
                 assert request('bunny/files', dict(op='list')) == dict(folders=[], files=[])

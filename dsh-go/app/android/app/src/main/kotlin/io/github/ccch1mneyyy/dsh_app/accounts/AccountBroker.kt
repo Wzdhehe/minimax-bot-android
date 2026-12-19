@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package io.github.ccch1mneyyy.dsh_app.accounts
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
+import java.io.File
+import java.security.KeyStore
+import java.util.concurrent.TimeUnit
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import okhttp3.*
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+private class AndroidVault(ctx:Context):Vault {
+    private val file=AtomicFile(File(ctx.noBackupFilesDir,"bunny-subscription.cn"))
+    private val alias="bunny.mcode.cn.v1"
+    private fun cipher(write:Boolean, iv:ByteArray?=null):Cipher {
+        val store=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key=store.getKey(alias,null) as? SecretKey ?: run {
+            check(write)
+            KeyGenerator.getInstance("AES","AndroidKeyStore").apply {
+                init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes("GCM").setEncryptionPaddings("NoPadding").setKeySize(256).build())
+            }.generateKey()
+        }
+        return Cipher.getInstance("AES/GCM/NoPadding").apply {
+            if(write) init(Cipher.ENCRYPT_MODE,key) else init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,iv))
+            updateAAD(alias.toByteArray())
+        }
+    }
+    override fun read():JSONObject? {
+        val bytes=try {file.readFully()} catch(_:java.io.FileNotFoundException){return null}
+        require(bytes.size in 29..65536)
+        return JSONObject(String(cipher(false,bytes.copyOf(12)).doFinal(bytes,12,bytes.size-12),Charsets.UTF_8))
+    }
+    override fun write(record:JSONObject?) {
+        if(record==null) {
+            file.delete()
+            KeyStore.getInstance("AndroidKeyStore").apply {load(null);deleteEntry(alias)}
+            return
+        }
+        val c=cipher(true)
+        val bytes=c.iv+c.doFinal(record.toString().toByteArray())
+        require(c.iv.size==12 && bytes.size<=65536)
+        val stream=file.startWrite()
+        try {stream.write(bytes);file.finishWrite(stream)}
+        catch(e:Exception){file.failWrite(stream);throw e}
+    }
+}
+
+internal object AccountBroker {
+    private val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false).callTimeout(20,TimeUnit.SECONDS).build()
+    private const val api="https://agent.minimax.cn/minimax-cloud/api/v1"
+    private var session:DeviceSession?=null
+    private fun fetch(req:Request, max:Long=2097152, oauth:Boolean=false):ByteArray =
+        http.newCall(req).execute().use { response ->
+            if(!response.isSuccessful && !(oauth && response.code in listOf(400,401,403))) {
+                throw AccountError(if(response.code==401) "LOGIN_REQUIRED" else "request_failed")
+            }
+            val source=checkNotNull(response.body).source()
+            require(!source.request(max+1))
+            val bytes=source.readByteArray()
+            if(!response.isSuccessful) require(JSONObject(String(bytes,Charsets.UTF_8)).has("error"))
+            bytes
+        }
+    private fun form(path:String,values:Map<String,String>):JSONObject {
+        val body=FormBody.Builder().apply {values.forEach { (k,v)->add(k,v) }}.build()
+        val bytes=fetch(Request.Builder().url("https://account.minimax.cn/oauth2/$path").post(body).build(),65536,true)
+        return if(bytes.isEmpty() && path=="revoke") JSONObject() else JSONObject(String(bytes,Charsets.UTF_8))
+    }
+    @Synchronized private fun account(ctx:Context):DeviceSession =
+        session ?: DeviceSession(AndroidVault(ctx),::form,{url->
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }).also {session=it}
+    private fun json(req:Request):JSONObject {
+        val obj=JSONObject(String(fetch(req),Charsets.UTF_8))
+        require((obj.optJSONObject("base_resp")?.optInt("status_code") ?: 0)==0)
+        return obj
+    }
+    private fun segment(a:Map<*,*>,key:String)= (a[key] as String).also {
+        require(it.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,99}")))
+    }
+    fun handle(ctx:Context,op:String,a:Map<*,*>):Any {
+        val s=account(ctx)
+        return when(op){
+            "status" -> s.status()
+            "login" -> s.begin()
+            "open" -> {s.browser();true}
+            "poll" -> s.poll()
+            "cancel" -> {s.cancel();true}
+            "logout" -> s.logout()
+            "catalog" -> {
+                val cursor=(a["cursor"] as? String).orEmpty()
+                require(cursor.length<=2048)
+                val url=HttpUrl.Builder().scheme("https").host("agent.minimax.cn")
+                    .addPathSegments("minimax-cloud/api/v1/marketplace/plugins")
+                    .addQueryParameter("source","1").addQueryParameter("limit","50").addQueryParameter("skill_limit","1")
+                if(cursor.isNotEmpty()) url.addQueryParameter("cursor",cursor)
+                json(Request.Builder().url(url.build()).build()).toString()
+            }
+            "detail" -> json(Request.Builder().url("$api/marketplace/plugins/${segment(a,"name")}?source=1").build()).toString()
+            "download" -> synchronized(s){
+                val name=segment(a,"name")
+                val version=segment(a,"version")
+                val auth=json(Request.Builder().url("$api/plugins/$name/versions/$version/download-authorization")
+                    .header("Authorization","Bearer "+s.lease()).post(ByteArray(0).toRequestBody()).build()).getJSONObject("authorization")
+                val ref=auth.getJSONObject("package")
+                require(ref.getString("name")==name && ref.getString("version")==version)
+                val expires=auth.getLong("expires_at_ms")
+                require(expires>System.currentTimeMillis())
+                val request=Request.Builder().url(auth.getString("download_url")).build()
+                val u=request.url
+                require(u.isHttps && u.port==443 && u.username.isEmpty() && u.password.isEmpty() &&
+                    u.host in setOf("cdn.hailuoai.com","agent.minimax.cn","cdn.minimax.cn"))
+                // A fresh request carries no account header to object storage.
+                val data=fetch(request,8388608)
+                require(expires>System.currentTimeMillis())
+                mapOf("bytes" to data,"expires" to expires,"sha" to ref.getString("archive_sha256"),
+                    "digest" to ref.getString("content_digest"))
+            }
+            else -> throw AccountError("unsupported")
+        }
+    }
+}

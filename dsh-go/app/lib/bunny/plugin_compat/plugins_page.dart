@@ -12,6 +12,10 @@ abstract interface class PluginAdmin {
   Future<void> connect(String name, String server);
 }
 
+abstract interface class LocalUpdates {
+  Future<void> updateLocal(String name, String previous);
+}
+
 class BunnyPluginsPage extends StatefulWidget {
   const BunnyPluginsPage({super.key, required this.admin});
   final PluginAdmin admin;
@@ -22,8 +26,7 @@ class BunnyPluginsPage extends StatefulWidget {
 class _Page extends State<BunnyPluginsPage> {
   List<PluginInfo> items = [];
   bool busy = false, failed = false;
-  String tr(String cn, String en) =>
-      Localizations.localeOf(context).languageCode == 'zh' ? cn : en;
+  String tr(String cn, String en) => Localizations.localeOf(context).languageCode == 'zh' ? cn : en;
   @override
   void initState() {
     super.initState();
@@ -54,19 +57,12 @@ class _Page extends State<BunnyPluginsPage> {
         title: Text(tr('卸载插件？', 'Uninstall plugin?')),
         content: Text(name),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('取消', 'Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('卸载', 'Uninstall')),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('取消', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('卸载', 'Uninstall'))),
         ],
       ),
     );
-    if (mounted && ok == true)
-      await refresh(() => widget.admin.uninstall(name));
+    if (mounted && ok == true) await refresh(() => widget.admin.uninstall(name));
   }
 
   @override
@@ -85,8 +81,8 @@ class _Page extends State<BunnyPluginsPage> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
               tr(
-                '新插件默认停用。启用后模型可以读取技能说明。远程连接与工具调用需单独确认。',
-                'New plugins start disabled. Enabling exposes skill instructions to the model. Remote connections and calls require approval.',
+                '新插件默认停用。启用后模型可以读取技能说明。当前移动版不会运行 MCP、脚本或 Hooks。',
+                'New plugins start disabled. Enabling exposes skill instructions to the model. MCP, scripts and hooks are not executed on mobile.',
               ),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
@@ -95,10 +91,7 @@ class _Page extends State<BunnyPluginsPage> {
           if (failed)
             ListTile(
               title: Text(tr('操作失败或已拒绝', 'Operation failed or denied')),
-              trailing: TextButton(
-                onPressed: () => refresh(),
-                child: Text(tr('刷新', 'Reload')),
-              ),
+              trailing: TextButton(onPressed: () => refresh(), child: Text(tr('刷新', 'Reload'))),
             ),
           if (!busy && !failed && items.isEmpty)
             Padding(
@@ -113,8 +106,7 @@ class _Page extends State<BunnyPluginsPage> {
   Widget card(PluginInfo item) {
     final name = item['name'] as String;
     final enabled = item['enabled'] == true;
-    List<String> values(String key) =>
-        List<String>.from(item[key] as List? ?? []);
+    List<String> values(String key) => List<String>.from(item[key] as List? ?? []);
     final servers = values('servers'), skills = values('skills');
     final blocked = values('unsupported'), issues = values('diagnostics');
     return Card(
@@ -124,16 +116,13 @@ class _Page extends State<BunnyPluginsPage> {
         children: [
           SwitchListTile(
             title: Text(item['title'] as String),
-            subtitle: Text("$name · ${item['version']}"),
+            subtitle: Text("$name · ${item['version']} · ${item['source'] == 'market' ? 'MiniMax' : '本地'}"),
             value: enabled,
-            onChanged: busy || servers.isEmpty && skills.isEmpty
+            onChanged: busy || (servers.isEmpty || item["mobile"] == true) && skills.isEmpty
                 ? null
                 : (v) => refresh(() => widget.admin.enable(name, v)),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(item['description'] as String),
-          ),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(item['description'] as String)),
           if (skills.isNotEmpty)
             ListTile(
               leading: const Icon(Icons.menu_book_outlined),
@@ -145,14 +134,10 @@ class _Page extends State<BunnyPluginsPage> {
               leading: const Icon(Icons.hub_outlined),
               title: Text(server),
               trailing: TextButton(
-                onPressed: !enabled || busy
+                onPressed: !enabled || busy || item["mobile"] == true
                     ? null
                     : () => refresh(() => widget.admin.connect(name, server)),
-                child: Text(
-                  values('connected').contains(server)
-                      ? tr('重新连接', 'Reconnect')
-                      : tr('连接', 'Connect'),
-                ),
+                child: Text(values('connected').contains(server) ? tr('重新连接', 'Reconnect') : tr('连接', 'Connect')),
               ),
             ),
           if (blocked.isNotEmpty || issues.isNotEmpty)
@@ -160,6 +145,15 @@ class _Page extends State<BunnyPluginsPage> {
               leading: const Icon(Icons.info_outline),
               title: Text(tr('未加载的能力或诊断', 'Unavailable or skipped')),
               subtitle: Text([...blocked, ...issues].join(', ')),
+            ),
+          if (item['source'] == 'local' && widget.admin is LocalUpdates)
+            ListTile(
+              leading: const Icon(Icons.upgrade),
+              title: Text(tr('选择新版 ZIP', 'Select newer ZIP')),
+              subtitle: Text(tr('仅同名更高版本，更新后停用', 'Same name, newer version only. Disabled after update.')),
+              onTap: busy
+                  ? null
+                  : () => refresh(() => (widget.admin as LocalUpdates).updateLocal(name, item['version'])),
             ),
           Align(
             alignment: Alignment.centerRight,

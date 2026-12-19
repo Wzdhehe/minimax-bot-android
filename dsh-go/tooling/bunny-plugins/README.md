@@ -1,5 +1,20 @@
 # Bunny Android 插件兼容模块
 
+## 当前 Preview 构建入口
+
+在生成 Preview 之前，按下方构建说明设置 OFFICIAL 和 WEBUI 两个固定版本的干净检出。若使用稀疏检出，OFFICIAL 还须包含 packages/local-runtime/assets/skills/code-review/SKILL.md。运行以下命令。
+
+```sh
+cd dsh-go/tooling/bunny-plugins
+npm ci --ignore-scripts
+npm run build
+node --test mobile.test.mjs
+```
+
+移动专项测试还需要 mobile-runtime-bundle 依赖。保留本地生成的 mobile.generated.mjs 与 mobile-notices.generated.txt，随后重建 Preview、产品 staging 和 APK。每次更改插件实现都要重新生成。隔离 Node 仅载入移动入口。账号令牌由 Android Main 管理，用于中国区单账号插件下载，不用于推理。不要再次应用旧模块补丁或 MMX 策略补丁。
+
+## 旧版独立模块说明（以下为合并前记录）
+
 目标为 Wzdhehe/minimax-bot-android 的 feat/t-plugins，开工基线为 `018e95946d3f4de83101becc50b0d8be2a009d09`。只新增独立文件。主线负责入口、跨进程通信、网络代理和审批界面。没有注册主聊或任务入口。
 
 ## 合并

@@ -186,6 +186,14 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                       builder: (_) => BunnyExecutionPage(call: home._taskCall),
                     ));
                   }),
+                  tile('account', Icons.account_circle_outlined, '账号与凭据', action: () async {
+                    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MobileAccountPage(
+                      providers: home._providers, media: () => home._setting('mmx'), asr: home._openSettings)));
+                  }),
+                  tile('market', Icons.extension_outlined, '插件市场与 Skills', action: () async {
+                    final admin = MobileAdmin(home._taskCall);
+                    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => mobileMarket(admin)));
+                  }),
                   tile('mmx', Icons.auto_awesome_outlined, l.bunnyExecMmxTitle),
                   tile('providers', Icons.dns_outlined, l.bunnyPrefProvider),
                   tile('asr', Icons.graphic_eq_rounded, l.bunnyPrefVoice, value: home._asrSummary),

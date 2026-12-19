@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'plugin_compat/mobile_pages.dart';
+import 'plugin_compat/mobile_bridge.dart';
 import 'dart:convert';
 import 'dart:io';
 

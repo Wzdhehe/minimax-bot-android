@@ -7,6 +7,7 @@ import io.flutter.plugin.common.MethodChannel
 /** The catalog crosses to Dart without secret fields. The settings editor may
  * read one saved key for its masked input field; the runtime guest never sees it. */
 class BotSettingsPlugin : FlutterPlugin {
+    private val accounts = java.util.concurrent.Executors.newFixedThreadPool(2)
     private val mmx = java.util.concurrent.Executors.newFixedThreadPool(2)
     private var channel: MethodChannel? = null
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -16,6 +17,18 @@ class BotSettingsPlugin : FlutterPlugin {
         val providers = BotProviderStore(binding.applicationContext)
         channel = MethodChannel(binding.binaryMessenger, "minimax/bot-settings").also { channel ->
             channel.setMethodCallHandler { call, result ->
+                if (preview && call.method == "bunnyAccount") {
+                    val args = call.arguments as? Map<*,*> ?: emptyMap<String,Any>()
+                    accounts.execute {
+                        try {
+                            result.success(io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.handle(
+                                binding.applicationContext, args["op"] as String, args))
+                        } catch (e: io.github.ccch1mneyyy.dsh_app.accounts.AccountError) {
+                            result.error(e.code, "Account request failed", null)
+                        } catch (_: Exception) { result.error("account_unavailable", "Account unavailable", null) }
+                    }
+                    return@setMethodCallHandler
+                }
                 if (preview && call.method.startsWith("browser")) {
                     try {
                         result.success(BunnyBrowser.ui(call.method, call.arguments as? Map<*,*> ?: emptyMap<String,Any>()))
@@ -84,6 +97,7 @@ class BotSettingsPlugin : FlutterPlugin {
     }
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         if (binding.applicationContext.packageName.endsWith(".bunny.preview")) BunnyBrowser.unregister()
+        accounts.shutdownNow()
         mmx.shutdownNow()
         channel?.setMethodCallHandler(null)
         channel = null

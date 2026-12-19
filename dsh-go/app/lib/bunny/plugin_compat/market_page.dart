@@ -10,12 +10,7 @@ abstract interface class MarketAdmin implements PluginAdmin {
 }
 
 class BunnyMarketPage extends StatefulWidget {
-  const BunnyMarketPage({
-    super.key,
-    required this.admin,
-    this.connectors,
-    this.skills,
-  });
+  const BunnyMarketPage({super.key, required this.admin, this.connectors, this.skills});
   final WidgetBuilder? connectors, skills;
   final MarketAdmin admin;
   @override
@@ -63,13 +58,16 @@ class _Market extends State<BunnyMarketPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                d['title'],
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
+              Text(d['title'], style: Theme.of(context).textTheme.headlineSmall),
               Text("${d['author'] ?? ''} · ${d['version'] ?? ''}"),
               const Divider(),
               Text(d['description'] ?? ''),
+              if ((d['capabilityLabels'] as List?)?.isNotEmpty == true)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text("声明能力 · ${(d['capabilityLabels'] as List).join(' / ')}"),
+                ),
+              if (d['capabilityLabels'] != null) const Text('移动版仅加载 Skills 文本。外部工具、应用和命令不可用。'),
               for (final field in ['skills', 'servers'])
                 if ((d[field] as List?)?.isNotEmpty == true)
                   ListTile(
@@ -78,10 +76,7 @@ class _Market extends State<BunnyMarketPage> {
                   ),
               if (action == 'install' || action == 'update') ...[
                 const Text('需要 MiniMax 账号授权。安装或更新后默认停用，桌面专属能力不可用。'),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(action == 'install' ? '安装' : '更新'),
-                ),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action == 'install' ? '安装' : '更新')),
               ] else
                 Text(
                   action == 'local'
@@ -97,18 +92,11 @@ class _Market extends State<BunnyMarketPage> {
       if (confirmed != true || !mounted) return;
       setState(() => busy = true);
       await widget.admin.install(name, d['version']);
-      data = await widget.admin.catalog();
       if (mounted) setState(() => tab = 1);
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e.toString().contains('LOGIN_REQUIRED')
-                  ? '请先登录 MiniMax 账号'
-                  : '操作未完成，请检查账号权限或插件兼容性',
-            ),
-          ),
+          SnackBar(content: Text(e.toString().contains('LOGIN_REQUIRED') ? '请先登录 MiniMax 账号' : '操作未完成，请检查账号权限或插件兼容性')),
         );
     } finally {
       if (mounted) setState(() => busy = false);
@@ -121,14 +109,8 @@ class _Market extends State<BunnyMarketPage> {
         .whereType<Map>()
         .where(
           (p) =>
-              (tag.isEmpty ||
-                  (p['tags'] as List).any((t) => t['key'] == tag)) &&
-              [
-                p['title'],
-                p['name'],
-                p['description'],
-                p['author'],
-              ].join(' ').toLowerCase().contains(keyword),
+              (tag.isEmpty || (p['tags'] as List).any((t) => t['key'] == tag)) &&
+              [p['title'], p['name'], p['description'], p['author']].join(' ').toLowerCase().contains(keyword),
         )
         .toList();
     return Scaffold(
@@ -153,8 +135,7 @@ class _Market extends State<BunnyMarketPage> {
             if (busy) const LinearProgressIndicator(),
             Expanded(
               child: tab == 3
-                  ? widget.connectors?.call(context) ??
-                        const Center(child: Text('连接器服务暂不可用'))
+                  ? widget.connectors?.call(context) ?? const Center(child: Text('连接器服务暂不可用'))
                   : tab == 2
                   ? widget.skills?.call(context) ?? _Skills(widget.admin)
                   : tab == 1
@@ -174,9 +155,7 @@ class _Market extends State<BunnyMarketPage> {
                                     prefixIcon: Icon(Icons.search),
                                     hintText: '搜索插件、作者或描述',
                                   ),
-                                  onChanged: (s) => setState(
-                                    () => keyword = s.trim().toLowerCase(),
-                                  ),
+                                  onChanged: (s) => setState(() => keyword = s.trim().toLowerCase()),
                                   controller: null,
                                 ),
                                 SingleChildScrollView(
@@ -188,23 +167,17 @@ class _Market extends State<BunnyMarketPage> {
                                         ...?data?['tags'] as List?,
                                       ])
                                         Padding(
-                                          padding: const EdgeInsets.only(
-                                            right: 8,
-                                          ),
+                                          padding: const EdgeInsets.only(right: 8),
                                           child: ChoiceChip(
                                             label: Text(t['displayName']),
                                             selected: tag == t['key'],
-                                            onSelected: (_) =>
-                                                setState(() => tag = t['key']),
+                                            onSelected: (_) => setState(() => tag = t['key']),
                                           ),
                                         ),
                                     ],
                                   ),
                                 ),
-                                if (!busy && items.isEmpty)
-                                  Text(
-                                    data == null ? '市场暂不可用，请下拉刷新' : '没有符合条件的插件',
-                                  ),
+                                if (!busy && items.isEmpty) Text(data == null ? '市场暂不可用，请下拉刷新' : '没有符合条件的插件'),
                               ],
                             );
                           final p = items[i - 1];
@@ -212,11 +185,7 @@ class _Market extends State<BunnyMarketPage> {
                             child: ListTile(
                               leading: const Icon(Icons.extension_outlined),
                               title: Text(p['title']),
-                              subtitle: Text(
-                                p['description'] ?? '',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              subtitle: Text(p['description'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
                               trailing: Text(switch (p['action']) {
                                 'installed' => '已安装',
                                 'local' => '本地',
@@ -252,8 +221,7 @@ class _SkillsState extends State<_Skills> {
     future: entries,
     builder: (context, snapshot) {
       if (snapshot.hasError) return const Center(child: Text('无法读取技能'));
-      if (!snapshot.hasData)
-        return const Center(child: CircularProgressIndicator());
+      if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
       final rows = [
         for (final p in snapshot.data!)
           for (final name in p['skills'] as List? ?? [])
@@ -263,9 +231,7 @@ class _SkillsState extends State<_Skills> {
               trailing: Text(p['enabled'] == true ? '已启用' : '已停用'),
             ),
       ];
-      return rows.isEmpty
-          ? const Center(child: Text('暂无已安装技能'))
-          : ListView(children: rows);
+      return rows.isEmpty ? const Center(child: Text('暂无已安装技能')) : ListView(children: rows);
     },
   );
 }
@@ -274,9 +240,6 @@ class MarketDrawerEntry extends StatelessWidget {
   const MarketDrawerEntry({super.key, required this.openMarket});
   final VoidCallback openMarket;
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Icons.extension_outlined),
-    title: const Text('插件市场'),
-    onTap: openMarket,
-  );
+  Widget build(BuildContext context) =>
+      ListTile(leading: const Icon(Icons.extension_outlined), title: const Text('插件市场'), onTap: openMarket);
 }
