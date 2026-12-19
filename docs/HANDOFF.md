@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 下一阶段 · Bunny ARM64 真机
+
+先读 [ARM64 开发与验收计划](ARM64-PLAN.md)。R2 已在 7c5642a 合入，树为 d45c8c7aaa6974ae22d1066c3628f2dfd4d940d1。独立工作树补齐稀疏检出的 Bunny 资源后，75 份文档链接检查及 39 项检查器测试通过。暂缓大重构。先找回已审阅的 ARM64 内层 ZIP，再处理 Gradle、准备和复验、Android 运行时三处准入与真机脚本。保留旧架构及普通 Bot 回归。当前只完成审计与方案，未改 ARM64 产品实现。
+
 ## GitHub 仓库名称迁移准备
 
 GitHub 仓库 ID 固定为 1442982636。原名 Wzdhehe/minimax-bot-android，目标名 Wzdhehe/bunny-mobile。先运行 `gh api repositories/1442982636 --jq .full_name` 核对当前名称。来源校验要求匹配仓库 ID、当次运行的完整仓库名和 feat/t-plugins。历史链接保留原审计记录，操作命令动态解析。确认改名成功后执行 `git remote set-url origin https://github.com/Wzdhehe/bunny-mobile.git`，核对三个分支的 SHA，并在清退旧名后继续按 ID 校验。仓库改名不改变 Android 应用身份、签名、pin 或上游许可证。
