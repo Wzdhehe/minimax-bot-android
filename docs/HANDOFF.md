@@ -1,6 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny ARM64 Preview · S1 后的源码增量
+
+基线为 `feat/t-plugins` 的 `63ab4ee3cc593767030581be69404a80bc2d136e`。新增 ARM64 Debug 预览入口，沿用原有应用 ID、签名规则、JNI、数据库和上游 pin。x64 模拟器入口保留。更新准备脚本后，旧 staging 会因为源摘要过期而被拒绝，各 ABI 应在独立工作树重新准备。
+
+- Gradle 仅允许两个 Debug 变体。产品准备和复验要求独立输出、匹配 ABI 的双库清单与代码摘要、五个指定 JNI 库和对应来源。主进程和隔离服务共用 `BotCodeAssets`，核对 Preview 的调试标志、设备与进程架构。
+- 新增 `run-bunny-arm64-device.py`。准备、静态验包和指定真机安装分开执行。见[构建步骤](DEVELOPMENT.md)与[真机验收清单](ARM64-PLAN.md)。
+- 本轮宿主验证通过。Android 探针工具 159 项，产品准备 42 项，Kotlin 资产与隔离 58 项。另用独立 Kotlin 夹具执行 Gradle 开关和任务选择片段 29 例。核验官方输入 125 项，Preview JS 打包和 Linux FD SQLite 脚本化模型集成通过。涉及 ARM64 产物和设备的单元测试使用合成 ELF、ZIP 或模拟命令。Kotlin 编译仍提示 RuntimeFileCommitHost.kt 中已有的未使用表达式。
+- 当前环境缺已核准的内层 Node ZIP、Android 工具链和设备。没有执行真实 ARM64 交叉编译、完整 Gradle 构建、签名验包、安装、真机双库或模型验证，4 KiB 与 16 KiB 运行结果均待验。合并端先核对 Git 生产历史与归档，再按步骤验证，保留原始准入条件。
+
 ## Bunny S1 · 任务协作、语音与长消息
 
 增量以 feat/t-plugins 的 d887034 为基线，保留原仓库名。合并时须一起更新 Flutter、Node 和运行时打包输入。未改 ARM64 准入、Android 身份、上游 pin 或签名。

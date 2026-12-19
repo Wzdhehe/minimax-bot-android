@@ -18,8 +18,14 @@ val keyProps = Properties().apply {
 // and code assets are assembled explicitly for the selected Android ABI.
 val mobileTooling = rootProject.file("../../tooling/mobile-runtime-bundle")
 // Flutter passes each --dart-define as one base64 value. Use the same switch for both halves.
-val bunnyPreview = providers.gradleProperty("dart-defines").orNull.orEmpty().split(",")
-    .contains(Base64.getEncoder().encodeToString("BUNNY_PREVIEW=true".toByteArray()))
+val bunnyDefines = providers.gradleProperty("dart-defines").orNull.orEmpty().split(",")
+    .filter { it.isNotEmpty() }
+    .map { Base64.getDecoder().decode(it).toString(Charsets.UTF_8) }
+    .filter { it.substringBefore('=') == "BUNNY_PREVIEW" }
+require(bunnyDefines.size <= 1 && bunnyDefines.all { it in setOf("BUNNY_PREVIEW=true", "BUNNY_PREVIEW=false") }) {
+    "Pass a single boolean BUNNY_PREVIEW define"
+}
+val bunnyPreview = bunnyDefines.singleOrNull() == "BUNNY_PREVIEW=true"
 val mobileProducts = File(mobileTooling, if (bunnyPreview) "build/bunny-preview" else "build/product")
 
 // versionCode is the build minute, same encoding as tooling/build_number.py:
@@ -144,7 +150,9 @@ for ((flavor, abi) in listOf("X64" to "x86_64", "Arm64" to "arm64-v8a")) {
     tasks.configureEach {
         if (name.startsWith("pre${flavor}") && name.endsWith("Build")) {
             dependsOn(verifier)
-            if (bunnyPreview && name != "preX64DebugBuild") doFirst { error("Bunny Preview requires x64 debug") }
+            if (bunnyPreview && name !in setOf("preX64DebugBuild", "preArm64DebugBuild")) {
+                doFirst { error("Bunny Preview requires x64 or arm64 debug") }
+            }
         }
     }
 }

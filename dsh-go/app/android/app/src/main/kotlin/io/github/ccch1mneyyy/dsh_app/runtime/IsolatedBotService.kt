@@ -2,7 +2,6 @@
 package io.github.ccch1mneyyy.dsh_app.runtime
 
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -16,10 +15,8 @@ import android.os.Process
 import io.github.ccch1mneyyy.dsh_app.isolation.GrantedConnectionQueue
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseLayout
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import org.json.JSONObject
 
 internal object BotNodeWire {
     const val HELLO = 1
@@ -29,64 +26,6 @@ internal object BotNodeWire {
     const val STOP = 5
     const val FAILED = 6
     const val IDENTITY = 7
-}
-
-/** Reads only admitted immutable code assets from this signed APK. Never a
- * Bundle-supplied filename, user-data path or provider credential. */
-internal class BotCodeAssets(private val context: Context) {
-    private val manifest: JSONObject
-    val pinCommit: String
-    val abi: String
-    val layout: RuntimeDatabaseLayout
-    init {
-        val bytes = context.assets.open("mbot/product-manifest.json").use { stream ->
-            val result = java.io.ByteArrayOutputStream()
-            val chunk = ByteArray(4096)
-            while (true) {
-                val count = stream.read(chunk)
-                if (count < 0) break
-                if (result.size() + count > 64 * 1024) throw IOException("bot_assets_invalid")
-                result.write(chunk, 0, count)
-            }
-            result.toByteArray()
-        }
-        manifest = JSONObject(String(bytes, Charsets.UTF_8))
-        val preview = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
-        pinCommit = if (preview) "787f87af8420e55fb7f3c51e254db696e6eb3ab2" else "97818b2890b4acae1c6bd1200a226ff506680628"
-        if (manifest.getString("pinCommit") != pinCommit) throw IOException("bot_assets_invalid")
-        layout = RuntimeDatabaseLayout.fromManifest(manifest.opt("databaseLayout"))
-        abi = manifest.getString("abi")
-        if (preview && (abi != "x86_64" || layout != RuntimeDatabaseLayout.BUNNY ||
-                (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0))
-            throw IOException("bot_assets_invalid")
-        if (abi !in listOf("x86_64", "arm64-v8a") || abi !in Build.SUPPORTED_ABIS) throw IOException("bot_architecture_unavailable")
-        val files = manifest.getJSONObject("files")
-        if (files.keys().asSequence().toSet() != names.keys) throw IOException("bot_assets_invalid")
-    }
-    fun read(name: String): ByteArray {
-        val path = names[name] ?: throw IOException("bot_assets_invalid")
-        val entry = manifest.getJSONObject("files").getJSONObject(name)
-        val size = entry.getInt("bytes")
-        val expected = entry.getString("sha256")
-        if (entry.getString("path") != path || size !in 1..64 * 1024 * 1024 || !expected.matches(Regex("[0-9a-f]{64}"))) throw IOException("bot_assets_invalid")
-        val bytes = ByteArray(size)
-        context.assets.open("mbot/$path").use { stream ->
-            var offset = 0
-            while (offset < size) {
-                val count = stream.read(bytes, offset, size - offset)
-                if (count <= 0) throw IOException("bot_assets_invalid")
-                offset += count
-            }
-            if (stream.read() != -1) throw IOException("bot_assets_invalid")
-        }
-        val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
-        if (actual != expected) throw IOException("bot_assets_invalid")
-        return bytes
-    }
-    companion object {
-        private val names = mapOf("bootstrap" to "bootstrap.cjs", "runtime" to "runtime.mjs", "filesystem" to "filesystem.mjs",
-            "resources" to "resources.json", "sqlite-wrapper" to "sqlite-wrapper.cjs")
-    }
 }
 
 /** Product execution process. Every role/session check uses framework UID;
@@ -188,7 +127,7 @@ class IsolatedBotService : Service() {
                 EmbeddedBotNode.load()
                 val raw = files.map { it!!.detachFd() }
                 val result = EmbeddedBotNode.start(String(assets.read("bootstrap"), Charsets.UTF_8), raw[0], applicationInfo.uid,
-                    applicationInfo.sourceDir + "!/lib/" + assets.abi, raw.drop(1).toIntArray())
+                    assets.nativeDirectory(applicationInfo.sourceDir), raw.drop(1).toIntArray())
                 if (!stopping.get() || result != 0) send(reply, BotNodeWire.FAILED, nonce, "bot_runtime_exited")
             } catch (_: Throwable) { send(reply, BotNodeWire.FAILED, nonce, "bot_runtime_start_failed") }
             finally { files.forEach { try { it?.close() } catch (_: Exception) { } }; retire() }

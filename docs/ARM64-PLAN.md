@@ -1,11 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Preview 的 ARM64 真机路线
 
+## S1 后的进展
+
+基于 63ab4ee 补齐预览构建入口、准备和复验、运行时 ABI 检查以及独立验包与真机脚本。构建端请使用[最新步骤](DEVELOPMENT.md)，它已串联下文的手工准备命令，两条路线选一条即可。第 1、2 节保留原审计背景和回归依据。第 3、4 节的真实 APK 和设备验收仍需执行，详见[当前交接](HANDOFF.md)。
+
+## R2 审计背景
+
 审计基线为 R2 提交 `7c5642a`，仓库来源兼容提交为 `10e1f33`。本轮只做静态审计、元数据核验和宿主测试。下文命令是下一阶段操作说明。产品路径均相对 `dsh-go/`，根目录命令另标。参见[交接](HANDOFF.md)、[原 ARM64 执行记录](handoff/ARM64-RUNBOOK.md)、[构建入口](DEVELOPMENT.md)和[保护清单](refactor/CORE-PROTECTION.md)。
 
-## 结论与范围
+## R2 审计结论与范围
 
-**已有默认 Bot ARM64 装配先例。当前 Bunny ARM64 Preview 还不能构建并启动。** 首个可交付物是一台指定真机上的独立 Debug 包，打通双库、前后台、模型响应、取消及重启。之后用同源的可测性能构建取基线。保留 x64 Preview 回归和普通 Bot 两条通路，不改应用 ID、namespace、JNI 名称、签名和 Android 数据目录。暂停 R3、历史模块批量删除、Rust 重写和品牌切换。GitHub 名称迁移只影响来源标识。
+**已有默认 Bot ARM64 装配先例。R2 的 Bunny ARM64 Preview 还不能构建并启动。** 首个可交付物是一台指定真机上的独立 Debug 包，打通双库、前后台、模型响应、取消及重启。之后用同源的可测性能构建取基线。保留 x64 Preview 回归和普通 Bot 两条通路，不改应用 ID、namespace、JNI 名称、签名和 Android 数据目录。暂停 R3、历史模块批量删除、Rust 重写和品牌切换。GitHub 名称迁移只影响来源标识。
 
 | 层次 | 已有证据 | 当前仍缺 |
 |---|---|---|
@@ -40,7 +46,7 @@ node "$P/test-bunny-store.mjs" --preview "$NEW_BUNDLE" "$OFFICIAL_SOURCE"
 
 SQLite 使用 sqlite-runtime-pin.json 的 better-sqlite3 12.11.1，归档 SHA-256 为 `ebf0ed75a7a59dbcb3b24bbd014ef49d9f15bc328e4adcbf516f2a8fadfa2835`。历史 pin 中 x86_64 字段不能当成实际 ELF 的证据。prepare-sqlite.py 按目标检查 Android、V8 arm64、头文件与编译器，校验 FD VFS 和 wrapper 来源。Node 和 addon 进入 `build/abi/arm64-v8a`，备份双目标进入 `build/verified-backup`。逐项匹配 build-inputs、backup-inputs、libc++_shared.so 和许可。预览使用官方 787f87af8420e55fb7f3c51e254db696e6eb3ab2 和 Preview 构建器。默认产品 97818b2890b4acae1c6bd1200a226ff506680628 的资源不得混入。
 
-## 2. 最小实施面与回归门禁
+## 2. R2 审计提出的实施范围与回归门禁
 
 | 必改位置 | 下一阶段改动及验收 |
 |---|---|

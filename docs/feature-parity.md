@@ -8,7 +8,7 @@
 | Key与真实模型 | 原生加密存储、连接测试、真实MiniMax文本回复已通过，Key不进guest；其它provider仍需各自验证 |
 | 停止与恢复 | 生成中取消及下一条真实回复已通过；首token后停止、逐字增量尚未取证 |
 | Bot/模型/附件界面 | 多主Bot、原版美术、创建/编辑、模型独立开关和参数、文件选择/上传已有；五档effort/附件入模未真实验证 |
-| ARM64手机 | 有producer脚本、独立CI/来源核验及SQLite双ABI准备代码；尚无真实编译候选/已准入full-ICU/产品包/手机执行。详见[执行手册](handoff/ARM64-RUNBOOK.md)；CI计费阻塞不能算源码编译失败 |
+| ARM64手机 | Bunny Preview 已增加 arm64-v8a Debug 装配、进程检查和验包脚本。宿主测试通过，待取回核准的 Node 归档并验证真实 APK 和手机。见[开发入口](DEVELOPMENT.md)与[真机清单](ARM64-PLAN.md) |
 | 插件/工具/任务/群聊/后台 | 有上游业务或部分UI/协议，不算端到端完成；详见下一位合同 |
 
 

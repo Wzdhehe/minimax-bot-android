@@ -40,18 +40,54 @@ class ProductInputsTest(unittest.TestCase):
     def test_preview_only_accepts_separate_pin_and_both_database_families(self):
         path = 'assets/mbot/product-manifest.json'
         self.summary['pinCommit'] = product.PREVIEW_PIN
-        for layout in ('primary+bunny', 'primary'):
-            (self.output / path).write_text(json.dumps(dict(
-                pinCommit=product.PREVIEW_PIN, databaseLayout=layout)), encoding='utf-8')
-            self.summary['products'][path] = product.sha(self.output / path)
+        entries = {}
+        for key, name in product.PRODUCT_FILES.items():
+            asset = self.output / 'assets/mbot' / name
+            asset.write_bytes(name.encode())
+            entries[key] = dict(path=name, bytes=asset.stat().st_size, sha256=product.sha(asset))
+        for lib in product.PRODUCT_JNI:
+            (self.output / 'jniLibs/x86_64' / lib).write_bytes(b'\x7fELF\x02\x01' + bytes(10) + b'\x03\0\x3e\0' + bytes(44))
+
+        def update(**changes):
+            fields = dict(schemaVersion=1, abi='x86_64', files=entries,
+                          pinCommit=product.PREVIEW_PIN, databaseLayout='primary+bunny')
+            (self.output / path).write_text(json.dumps({**fields, **changes}), encoding='utf-8')
+            self.summary['products'] = {k: v for k, v in product.inventory(self.output).items()
+                                        if k != 'product-inputs.json'}
             self.write()
-            with self.assertRaises(RuntimeError):
-                product.verify(self.output, 'x86_64')
-            if layout == 'primary+bunny':
+
+        update()
+        product.verify(self.output, 'x86_64', preview=True)
+        with self.assertRaises(RuntimeError):
+            product.verify(self.output, 'x86_64')
+        for bad in [dict(databaseLayout='primary'), dict(abi='arm64-v8a'), dict(files={}),
+                    dict(pinCommit=product.PIN_COMMIT), dict(schemaVersion=2)]:
+            with self.subTest(fields=bad), self.assertRaises(RuntimeError):
+                update(**bad)
                 product.verify(self.output, 'x86_64', preview=True)
-            else:
-                with self.assertRaises(RuntimeError):
-                    product.verify(self.output, 'x86_64', preview=True)
+        (self.output / 'jniLibs/x86_64/libnode.so').write_bytes(b'not an x86 library')
+        update()
+        with self.assertRaisesRegex(RuntimeError, 'ELF'):
+            product.verify(self.output, 'x86_64', preview=True)
+
+    def test_preview_verify_cli_rejects_explicit_single_database(self):
+        import io
+        import sys
+        cmd = ['prepare-product.py', '--verify-only', '--bunny-preview', '--abi', 'arm64-v8a',
+               '--output', str(self.output)]
+        with patch.object(product, 'verify') as verify, patch.object(sys, 'stderr', io.StringIO()):
+            with patch.object(sys, 'argv', cmd + ['--database-layout', 'primary']), self.assertRaises(SystemExit):
+                product.main()
+            verify.assert_not_called()
+            with patch.object(sys, 'argv', cmd):
+                product.main()
+            verify.assert_called_once_with(self.output.resolve(), 'arm64-v8a', True)
+
+    def test_preview_forbids_implicit_bot_or_other_abi_output(self):
+        for path in [None, product.HERE / 'build/product/arm64-v8a',
+                     product.HERE / 'build/bunny-preview/x86_64']:
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                product.verify(path, 'arm64-v8a', preview=True)
 
     def test_exact_inventory_is_accepted(self):
         product.verify(self.output, 'x86_64')

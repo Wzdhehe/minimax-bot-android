@@ -96,14 +96,63 @@ def check_arm64_library(path):
     return arm64_consumer().check_android_elf(path, ARM64_NEEDED, prebuilt_runtime=(path.name == 'libc++_shared.so'))
 
 
+PRODUCT_FILES = {
+    'bootstrap': 'bootstrap.cjs', 'runtime': 'runtime.mjs', 'filesystem': 'filesystem.mjs',
+    'resources': 'resources.json', 'sqlite-wrapper': 'sqlite-wrapper.cjs',
+}
+PRODUCT_JNI = {'libnode.so', 'libc++_shared.so', 'libmbot_sqlite_probe.so', 'libmbot_sqlite_backup.so', NODE_LIBRARY}
+
+
+def require_preview_output(output, abi):
+    if not output or abi not in ('arm64-v8a', 'x86_64'):
+        raise ValueError('Bunny preview requires explicit separate staging and a supported ABI')
+    path = output.resolve()
+    if path.is_relative_to((HERE / 'build/product').resolve()) or any(
+            path.is_relative_to((HERE / 'build/bunny-preview' / other).resolve())
+            for other in TARGETS if other != abi):
+        raise ValueError('Bunny preview must not use Bot or another ABI staging')
+
+
+def verify_preview(output, abi, summary):
+    assets = output / 'assets/mbot'
+    manifest = document(assets / 'product-manifest.json')
+    if (manifest.get('schemaVersion') != 1 or manifest.get('abi') != abi or
+            manifest.get('databaseLayout') != 'primary+bunny' or manifest.get('pinCommit') != PREVIEW_PIN or
+            set(manifest.get('files', {})) != set(PRODUCT_FILES)):
+        raise RuntimeError('Invalid Bunny preview assets')
+    for key, name in PRODUCT_FILES.items():
+        entry = manifest['files'][key]
+        file = assets / name
+        if (entry.get('path') != name or not file.is_file() or
+                not 0 < file.stat().st_size <= 64 * 1024 * 1024 or file.stat().st_size != entry.get('bytes')):
+            raise RuntimeError('Invalid Bunny preview asset metadata')
+        matches(file, entry.get('sha256'))
+    jni = output / 'jniLibs'
+    if {p.relative_to(jni).as_posix() for p in jni.rglob("*") if p.is_file()} != {abi + '/' + name for name in PRODUCT_JNI}:
+        raise RuntimeError('Invalid Bunny preview JNI inventory')
+    if abi == 'arm64-v8a':
+        consumer = arm64_consumer()
+        record, _ = consumer.load_record(REPOSITORY)
+        consumer.check_producer_inputs(REPOSITORY, record)
+        if summary.get('sourceArchiveSha256') != record['archiveSha256']:
+            raise RuntimeError('Wrong Bunny ARM64 source archive')
+        matches(jni / abi / 'libnode.so', record['librarySha256'])
+    else:
+        for name in PRODUCT_JNI:
+            with (jni / abi / name).open('rb') as stream:
+                header = stream.read(64)
+            if len(header) != 64 or header[:6] != b'\x7fELF\x02\x01' or header[16:20] != b'\x03\x00\x3e\x00':
+                raise RuntimeError('Expected x86_64 ELF shared library')
+
+
 def verify(output, abi, preview=False):
     if preview:
-        manifest = document(output / 'assets/mbot/product-manifest.json')
-        if abi != 'x86_64' or manifest.get('databaseLayout') != 'primary+bunny' or manifest.get('pinCommit') != PREVIEW_PIN:
-            raise RuntimeError('Invalid Bunny preview assets')
+        require_preview_output(output, abi)
     summary = document(output / 'product-inputs.json')
     if summary.get('schemaVersion') != 1 or summary.get('abi') != abi or summary.get('pinCommit') != (PREVIEW_PIN if preview else PIN_COMMIT):
         raise RuntimeError('Wrong product ABI or runtime pin')
+    if preview:
+        verify_preview(output, abi, summary)
     for path, digest in summary['sources'].items():
         matches(repository_path(path), digest)
     expected = summary['products']
@@ -237,8 +286,10 @@ def admitted_native_arm64(source_sha):
 def prepare(args):
     layout = getattr(args, 'database_layout', 'primary')
     preview = getattr(args, 'bunny_preview', False)
-    if preview and (layout != 'primary+bunny' or args.abi != 'x86_64' or not args.output):
-        raise ValueError('Bunny preview requires separate x86_64 staging and both database grants')
+    if preview:
+        require_preview_output(args.output, args.abi)
+        if layout != 'primary+bunny':
+            raise ValueError('Bunny preview requires both database grants')
     if layout not in ('primary', 'primary+bunny'):
         raise ValueError('Invalid product database layout')
     target = TARGETS.get(args.abi)
@@ -322,8 +373,7 @@ def prepare(args):
             if path.is_file():
                 check_arm64_library(path)
     product_files = {}
-    for name, path in [('bootstrap', 'bootstrap.cjs'), ('runtime', 'runtime.mjs'), ('filesystem', 'filesystem.mjs'),
-                       ('resources', 'resources.json'), ('sqlite-wrapper', 'sqlite-wrapper.cjs')]:
+    for name, path in PRODUCT_FILES.items():
         product_files[name] = {'path': path, 'bytes': (assets / path).stat().st_size, 'sha256': sha(assets / path)}
     (assets / 'product-manifest.json').write_text(json.dumps({'schemaVersion': 1, 'abi': args.abi, 'pinCommit': PREVIEW_PIN if preview else PIN_COMMIT,
                                                           'databaseLayout': layout, 'files': product_files}, indent=2) + '\n', encoding='utf-8')
@@ -338,7 +388,7 @@ def prepare(args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--abi', choices=('x86_64', 'arm64-v8a'), default='x86_64')
-    parser.add_argument('--database-layout', choices=('primary', 'primary+bunny'), default='primary',
+    parser.add_argument('--database-layout', choices=('primary', 'primary+bunny'),
                         help='Opt into the additional Bunny database grant at APK preparation only')
     parser.add_argument('--ndk', type=Path)
     parser.add_argument('--mobile-bundle', type=Path)
@@ -347,12 +397,17 @@ def main():
     parser.add_argument('--bunny-preview', action='store_true')
     parser.add_argument('--verify-only', action='store_true')
     args = parser.parse_args()
+    if args.bunny_preview and not args.output:
+        parser.error('--bunny-preview requires --output')
+    if args.bunny_preview and args.database_layout == 'primary':
+        parser.error('--bunny-preview requires primary+bunny')
     if args.verify_only:
         verify(args.output.resolve() if args.output else HERE / 'build/product' / args.abi, args.abi, args.bunny_preview)
         print('Verified exact product source inputs, assets and Android native libraries')
     else:
         if args.ndk is None or args.mobile_bundle is None:
             parser.error('--ndk and --mobile-bundle are required for preparation')
+        args.database_layout = args.database_layout or 'primary'
         prepare(args)
 
 

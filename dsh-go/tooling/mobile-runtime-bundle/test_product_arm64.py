@@ -392,6 +392,66 @@ class Arm64ProductAdmissionTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'full-ICU'):
             product.admitted_native_arm64(self.record['archiveSha256'])
 
+    def stage_preview(self):
+        path = self.mobile / 'mobile-manifest.json'
+        manifest = json.loads(path.read_bytes())
+        manifest['upstream']['commit'] = product.PREVIEW_PIN
+        path.write_text(json.dumps(manifest), encoding='utf-8')
+        args = self.args(self.bundle / 'build/bunny-preview/arm64-v8a')
+        args.bunny_preview = True
+        args.database_layout = 'primary+bunny'
+        with patch.object(product.subprocess, 'run', side_effect=self.fake_run), \
+                patch.object(product.platform, 'system', return_value='Linux'):
+            product.prepare(args)
+        return args.output
+
+    def test_arm64_preview_stages_dual_database_and_rechecks_origin(self):
+        output = self.stage_preview()
+        summary = product.verify(output, 'arm64-v8a', preview=True)
+        self.assertEqual(product.PREVIEW_PIN, summary['pinCommit'])
+        self.assertIn('--target=aarch64-linux-android26', self.commands[-1])
+        with self.assertRaises(RuntimeError):
+            product.verify(output, 'arm64-v8a')
+        with self.assertRaisesRegex(ValueError, 'another ABI'):
+            product.verify(output, 'x86_64', preview=True)
+        other = self.root / 'alternate-stage'
+        shutil.copytree(output, other)
+        with self.assertRaisesRegex(RuntimeError, 'ABI'):
+            product.verify(other, 'x86_64', preview=True)
+        self.record['archiveSha256'] = 'b' * 64
+        with self.assertRaisesRegex(RuntimeError, 'source archive'):
+            product.verify(output, 'arm64-v8a', preview=True)
+
+    def test_arm64_preview_refuses_single_database_or_bot_bundle_before_compiling(self):
+        args = self.args(self.root / 'staged')
+        args.bunny_preview = True
+        with self.assertRaisesRegex(ValueError, 'database'):
+            product.prepare(args)
+        args.database_layout = 'primary+bunny'
+        with patch.object(product.platform, 'system', return_value='Linux'), self.assertRaisesRegex(RuntimeError, 'bundle'):
+            product.prepare(args)
+        self.assertFalse(args.output.exists())
+
+    def test_preview_rejects_wrong_abi_layout_digest_and_mixed_jni_even_with_updated_inventory(self):
+        output = self.stage_preview()
+        name = 'assets/mbot/product-manifest.json'
+        path = output / name
+        orig = json.loads(path.read_bytes())
+        for bad in [dict(abi='x86_64'), dict(databaseLayout='primary'), dict(pinCommit=product.PIN_COMMIT),
+                    dict(files={**orig['files'], 'runtime': {**orig['files']['runtime'], 'sha256': 'a'*64}})]:
+            path.write_text(json.dumps({**orig, **bad}), encoding='utf-8')
+            self.rewrite_summary(output, {name: product.sha(path)})
+            with self.assertRaises(RuntimeError):
+                product.verify(output, 'arm64-v8a', preview=True)
+        path.write_text(json.dumps(orig), encoding='utf-8')
+        self.rewrite_summary(output, {name: product.sha(path)})
+        for lib in ['jniLibs/arm64-v8a/libmbot_node_runtime.so', 'jniLibs/x86_64/libnode.so']:
+            (output / lib).parent.mkdir(parents=True, exist_ok=True)
+            (output / lib).write_bytes(X86_ELF)
+            self.rewrite_summary(output, {lib: product.sha(output / lib)})
+            with self.assertRaisesRegex(RuntimeError, 'AArch64|JNI inventory'):
+                product.verify(output, 'arm64-v8a', preview=True)
+
     def test_a_build_without_intl_is_refused(self):
         self.assert_validation_refused({'requiresIntl': False})
 

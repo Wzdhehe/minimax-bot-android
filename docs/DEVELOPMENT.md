@@ -1,6 +1,42 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 开发与复现入口
 
+## Bunny Preview 在 ARM64 Android 手机上的 Debug 验证
+
+从仓库根运行。使用完整 Git 历史及空的独立 LF 工作树。先合入源码，确认 [ARM64 来源与工具版本](ARM64-PLAN.md) 中的生产提交可追溯。需要 Python 3.11+、Node 24、Linux x64 或 Windows x64 构建机、Flutter、JDK 17、Android SDK、Build Tools 36.0.0、NDK 27.3.13750724 和 CMake 3.22.1。下例使用 Bash。
+
+将 $ARM_NODE_ZIP 指向原生产者保存的 `node-full-icu-arm64.zip` 内层 ZIP，$SQLITE_TGZ 指向固定的 better-sqlite3 12.11.1 源包，$OFFICIAL_SOURCE 指向 LF 字节的官方 `787f87af8420e55fb7f3c51e254db696e6eb3ab2` 工作树。省略 `--source` 及其值将按摘要拉取官方输入。缺 Node 归档时应找回原件，或重新生产并独立评审，勿替换 pin 或用模拟器库。
+
+```bash
+set -eu
+P=dsh-go/tooling/android-node-probe
+M=dsh-go/tooling/mobile-runtime-bundle
+SDK="$ANDROID_HOME"
+(cd dsh-go/tooling/model-sdk-probe && npm ci --ignore-scripts)
+(cd "$M" && npm ci --ignore-scripts)
+python3 "$P/run-bunny-arm64-device.py" --sdk "$SDK" --prepare \
+  --node "$ARM_NODE_ZIP" --sqlite "$SQLITE_TGZ" --source "$OFFICIAL_SOURCE"
+python3 "$M/prepare-product.py" --verify-only --abi arm64-v8a --bunny-preview \
+  --output "$M/build/bunny-preview/arm64-v8a"
+```
+
+准备只生成运行时输入。遇到已有 ABI、备份或 Preview 暂存目录时停止，保留旧目录。以下步骤供构建端执行。Gradle 会再次核对源摘要。静态验包使用同一工作树，逐项核对 ARM64 库、依赖、资源、服务隔离、签名及 16 KiB 对齐。默认不接触设备。
+
+```bash
+export ORG_GRADLE_PROJECT_mbotPython="$(command -v python3)"
+(cd dsh-go/app && flutter pub get && flutter build apk --debug \
+  --target-platform android-arm64 --flavor arm64 --dart-define=BUNNY_PREVIEW=true)
+APK=dsh-go/app/build/app/outputs/flutter-apk/app-arm64-debug.apk
+python3 "$P/run-bunny-arm64-device.py" --sdk "$SDK" --apk "$APK"
+```
+
+只在获准的测试机上执行下一步。$SERIAL 是指定真机的 adb 序列号。$TRUSTED_DEBUG_CERT_SHA256 从可信构建密钥记录独立取得，填入去除冒号的 64 位十六进制证书摘要。脚本使用 `adb -s` 与 `install -r`，不卸载、不清数据。它检查本次启动的资产、隔离进程、授权和就绪事件。随后按[真机清单](ARM64-PLAN.md)测试双库、聊天、任务、取消、重启及前后台切换。
+
+```bash
+python3 "$P/run-bunny-arm64-device.py" --sdk "$SDK" --apk "$APK" \
+  --install --serial "$SERIAL" --certificate-sha256 "$TRUSTED_DEBUG_CERT_SHA256"
+```
+
 ## 2026-12-14 在 Windows 模拟器使用 Bunny Preview
 
 这条路线启动独立调试 App，包名为 `io.github.ccch1mneyyy.dsh_app.bunny.preview`。已有 mbot 不必卸载或清数据。使用本地开发身份和精简测试主库，只用于本人验收。不要发布或导入生产账号数据。
