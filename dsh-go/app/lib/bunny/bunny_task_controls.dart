@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
 
-import 'bunny_markdown.dart';
 import 'bunny_tasks.dart';
 import 'bunny_timeline.dart';
 
@@ -500,120 +499,48 @@ class BunnyTaskReportCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final color = bunnyTaskStateColor(context, report.state);
-    final artifacts = report.artifacts.take(3).toList();
-    final artifactLabels = <String>[
-      for (final artifact in artifacts)
-        '${artifact.name}${artifact.folder.isEmpty ? '' : ' · ${artifact.folder}'}'
-            '${artifact.size == null ? '' : ' · ${bunnyTaskSizeLabel(artifact.size!)}'}',
-      if (report.artifactCount > artifacts.length) '+${report.artifactCount - artifacts.length}',
-    ];
-    return Container(
+    return Material(
       key: Key('bunny.task.report.${report.reportKey}'),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
+        side: BorderSide(color: colors.outlineVariant),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: Key('bunny.task.report.open.${report.reportKey}'),
+        onTap: onOpenTask,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
             children: [
-              Icon(bunnyTaskStateIcon(report.state), size: 18, color: color),
-              const SizedBox(width: 7),
+              Icon(bunnyTaskStateIcon(report.state), size: 21, color: color),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  zh ? '任务报告' : 'Task report',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.onSurface),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  bunnyTaskStateLabel(report.state, zh),
-                  key: Key('bunny.task.report.state.${report.reportKey}'),
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            report.displayTitle(zh),
-            key: Key('bunny.task.report.title.${report.reportKey}'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-          ),
-          if (report.error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                bunnyTaskRunErrorText(report.error!, zh),
-                style: TextStyle(fontSize: 12, color: colors.error, height: 1.35),
-              ),
-            ),
-          if (report.finalReply.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text(
-                bunnyMarkdownPreview(report.finalReply, zh: zh),
-                key: Key('bunny.task.report.reply.${report.reportKey}'),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurface),
-              ),
-            ),
-          if (artifactLabels.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Icon(Icons.upload_file_rounded, size: 14, color: colors.primary),
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      '${zh ? '交付物' : 'Deliverables'}：${artifactLabels.join('、')}',
-                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant, height: 1.35),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      report.displayTitle(zh),
+                      key: Key('bunny.task.report.title.${report.reportKey}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (report.createdAtMs > 0)
-                Expanded(
-                  child: Text(
-                    bunnyFormatFullTime(context, report.createdAtMs),
-                    style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
-                  ),
-                )
-              else
-                const Spacer(),
-              if (onOpenTask != null)
-                FilledButton.tonal(
-                  key: Key('bunny.task.report.open.${report.reportKey}'),
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  onPressed: onOpenTask,
-                  child: Text(zh ? '查看任务详情' : 'View task'),
+                    const SizedBox(height: 3),
+                    Text(
+                      bunnyTaskStateLabel(report.state, zh),
+                      key: Key('bunny.task.report.state.${report.reportKey}'),
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                    ),
+                  ],
                 ),
+              ),
+              if (onOpenTask != null)
+                Icon(Icons.chevron_right_rounded, size: 21, color: colors.onSurfaceVariant),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -1,0 +1,23 @@
+{
+  "bunnyNoticesTitle": "Background notifications",
+  "bunnyNoticesStatus": "System notifications",
+  "bunnyNoticesOff": "Notifications are disabled",
+  "bunnyNoticesOn": "Enabled",
+  "bunnyNoticesBlocked": "Some channels are blocked",
+  "bunnyNoticesEnable": "Allow notifications",
+  "bunnyNoticesOpen": "System settings",
+  "bunnyNoticesDone": "Result channel settings",
+  "bunnyNoticesAttention": "Request channel settings",
+  "bunnyNoticesUnavailable": "Background notifications are unavailable on this device",
+  "bunnyNoticesHint": "Notifications require the Bunny service to be running. They show only the event type. Approve requests in the app. Muting a category keeps tasks running.",
+  "bunnyNoticesChat": "Chat replies",
+  "bunnyNoticesCompleted": "Task completed",
+  "bunnyNoticesFailed": "Task failed",
+  "bunnyNoticesAsk": "Questions",
+  "bunnyNoticesPermission": "Approval requests",
+  "bunnyNoticesSchedule": "Reminders and scheduling issues",
+  "bunnyNoticesError": "Could not update notification settings. Try again.",
+  "bunnyNoticesGone": "Message removed or request already handled or expired",
+  "bunnyNoticesReadError": "Could not load the message for this notification",
+  "bunnyNoticesDetail": "Notification details"
+}

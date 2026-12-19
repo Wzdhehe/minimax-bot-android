@@ -12,7 +12,7 @@ import { TOOL_REGISTRY, systemPromptFor, toolCatalog, toolsForRequest, payload, 
 const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
 const FILE_NAMES = ['read','write','edit','grep','glob','web_search','web_fetch','mmx'];
 const ALL_NAMES = [
-  ...CRON_NAMES, 'remember', 'work_ledger',
+  ...CRON_NAMES, 'remember', 'work_ledger', 'conversation_search', 'conversation_read',
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
@@ -473,20 +473,28 @@ for (const apiFormat of formats) {
     },
   };
   const client = scriptedClient([
-    toolEvents('anthropic-messages', 'deliver_file', { name: 'a.txt', content: 'one' }, 'same-provider-id'),
+    [...textEvents('anthropic-messages', 'First file'), ...toolEvents('anthropic-messages', 'deliver_file', { name: 'a.txt', content: 'one', description: 'Save the first file' }, 'same-provider-id')],
     toolEvents('anthropic-messages', 'deliver_file', { name: 'b.txt', content: 'two' }, 'same-provider-id'),
     textEvents('anthropic-messages', 'done'),
   ]);
   const observed = [];
+  const ordered = [];
+  assert.ok(toolsForRequest({ role: 'task' }).every(t => t.parameters.properties.description.type === 'string'));
+  assert.ok(!toolsForRequest({ role: 'assistant' }).find(t => t.name === 'deliver_file').parameters.properties.description);
   const run = { id: 'r-task-tools', model, read: false, worker: null, role: 'task', system: 'TASK' };
   const segments = await coordinate(run, {
     client,
     input: [{ role: 'user', content: 'write two files' }],
     check() {},
     files: { store },
-    onToolCall: event => observed.push(event),
+    onStepText: (text, index) => ordered.push([text, index]),
+    onToolCall: event => { ordered.push(event.phase); observed.push(event); },
   }, () => {});
-  assert.deepEqual(segments, ['done']);
+  assert.deepEqual(segments, ['First file', 'done']);
+  assert.deepEqual(ordered.slice(0, 2), [['First file', 0], 'started']);
+  assert.equal(observed[0].description, 'Save the first file');
+  assert.deepEqual(observed[0].args, { name: 'a.txt', content: 'one' });
+  assert.equal(observed[2].description, undefined);
   assert.deepEqual(observed.map(event => [event.phase, event.sequence, event.name, event.status]), [
     ['started', 1, 'deliver_file', undefined],
     ['finished', 1, 'deliver_file', 'completed'],
@@ -863,3 +871,31 @@ for (const apiFormat of formats) {
   db.close();
 }
 console.log('PASS: opt-in preference, approved main-only context and declined ledger across four protocols');
+
+for (const apiFormat of formats) {
+  const model=modelFor(apiFormat);
+  const input=[{role:'user',content:'What was the earlier agreement?'}];
+  const calls=[];
+  const recall={async invoke(name,args,zone,id) {
+    calls.push([name,args,zone,id]);
+    return name==='conversation_search' ? {items:[{message_id:'hit'}]} : {item:{message_id:'hit',text:'prior agreement'}};
+  }};
+  const client=scriptedClient([
+    toolEvents(apiFormat,'conversation_search',{query:'agreement'}),
+    toolEvents(apiFormat,'conversation_read',{message_id:'hit'}),
+    textEvents(apiFormat,'prior agreement [1]'),
+  ]);
+  const run={model,timezone:'Asia/Shanghai',userId:'current'};
+  await coordinate(run,{client,recall,input,check(){}},()=>{});
+  assert.deepEqual(calls,[['conversation_search',{query:'agreement'},'Asia/Shanghai','current'],
+    ['conversation_read',{message_id:'hit'},'Asia/Shanghai','current']]);
+  assert.deepEqual(run.historySources,['hit']);
+  assert.match(JSON.stringify(client.requests[2]),/source_number/);
+  for(const role of ['worker','task']) {
+    assert.ok(!toolsForRequest({role,recall}).some(t=>t.name.startsWith('conversation_')));
+  }
+  const wrong=scriptedClient([toolEvents(apiFormat,'conversation_search',{query:'test'})]);
+  await assert.rejects(coordinate({role:'task',model},{client:wrong,recall,input,check(){}},()=>{}),/unexpected_action/);
+  assert.equal(calls.length,2);
+}
+console.log('PASS: main-only conversation search, read and citation IDs across four protocols');

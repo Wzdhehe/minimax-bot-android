@@ -113,6 +113,110 @@ Widget sidebarHarness(Widget child, {bool dark = false, double width = 320, doub
 );
 
 void main() {
+  testWidgets('old finished tasks fold into archive and active tasks remain visible', (tester) async {
+    final settings = await memorySettings();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final old = now - const Duration(days: 8).inMilliseconds;
+    await tester.pumpWidget(sidebarHarness(BunnyTaskSidebar(
+      call: (action, [body]) async => {'tasks': [
+        taskSummary(id: 'recent', state: 'completed', updatedAtMs: now),
+        taskSummary(id: 'old', state: 'completed', updatedAtMs: old),
+        taskSummary(id: 'running', state: 'running', updatedAtMs: old),
+      ]},
+      settings: settings,
+      onOpenTask: (_) async {},
+      onOpenLibrary: () async {},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.recent')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.running')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.old')), findsNothing);
+    final toggle = find.byKey(const Key('bunny.tasks.archived.toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.old')), findsOneWidget);
+  });
+
+  testWidgets('drag queue, recall full text, cancel one and steer with preference', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    final settings = await memorySettings();
+    final long = '正文' * 200;
+    final queued = ['第一条', long, '第三条'];
+    var initialReads = 0;
+    final actions = <String>[];
+    var version = 0;
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      sessionId: 'task-1',
+      settings: settings,
+      call: (action, [body]) async {
+        if (action == 'task') {
+          if (body?['afterSeq'] == null) initialReads++;
+          return detailResponse({
+            ...taskDetail(state: 'running'),
+            'interruptVersion': 'v$version',
+            'queuedMessages': [for (final text in queued) text.length > 240 ? text.substring(0,240) : text],
+          }, []);
+        }
+        if (action == 'task/stop') {
+          expect(body!['version'], 'v$version');
+          version++;
+          final index = body['index'] as int;
+          final op = body['op'] as String;
+          actions.add(op);
+          final value = queued.removeAt(index);
+          if (op == 'move') queued.insert(body['to'] as int, value);
+          if (op == 'edit') return {'text':value};
+        }
+        if (action == 'task/append') {
+          expect(body!['interruptVersion'], 'v$version');
+          expect(body['text'], long);
+          actions.add('sent');
+        }
+        return {};
+      },
+    )));
+    await tester.pumpAndSettle();
+    await tester.timedDrag(
+      find.byType(ReorderableDragStartListener).first,
+      const Offset(0, 46),
+      const Duration(milliseconds: 380),
+    );
+    await tester.pumpAndSettle();
+    expect(queued, [long, '第一条', '第三条']);
+    await tester.timedDrag(
+      find.byType(ReorderableDragStartListener).last,
+      const Offset(0, -46),
+      const Duration(milliseconds: 380),
+    );
+    await tester.pumpAndSettle();
+    expect(queued, [long, '第三条', '第一条']);
+    await tester.tap(find.byKey(const Key('bunny.queue.more.1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('关闭排队'));
+    await tester.pumpAndSettle();
+    expect(await settings.immediateSend(), isTrue);
+    await tester.tap(find.byKey(const Key('bunny.queue.cancel.1')));
+    await tester.pumpAndSettle();
+    expect(queued, [long, '第一条']);
+    await tester.tap(find.byKey(const Key('bunny.queue.more.0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑消息'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('bunny.task.append.field'))).controller!.text, long);
+    await tester.tap(find.byKey(const Key('bunny.queue.cancel.0')));
+    await tester.pumpAndSettle();
+    expect(queued, isEmpty);
+    expect(initialReads, 1, reason: 'queue edits should not reset conversation history');
+    await tester.tap(find.byKey(const Key('bunny.task.append.send')));
+    await tester.pumpAndSettle();
+    expect(actions, ['move', 'move', 'cancel', 'edit', 'cancel', 'sent']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('task groups, labels and icons distinguish waiting, active, ended and cancelled states', () {
     BunnyTaskModel model(String state) => BunnyTaskModel.fromMap(taskSummary(id: 't-$state', state: state));
     expect(bunnyTaskGroupOf(model('waiting_approval')), BunnyTaskGroup.waiting);
@@ -146,6 +250,7 @@ void main() {
     expect(bunnyTaskDurationLabel(120, true), '120 毫秒');
     expect(bunnyTaskDurationLabel(1500, true), '1.5 秒');
     expect(bunnyTaskDurationLabel(65000, false), '1m 5s');
+    expect(bunnyTaskDurationLabel(3869000, true), '1 小时 4 分 29 秒');
     expect(bunnyTaskSizeLabel(120), '120 B');
     expect(bunnyTaskSizeLabel(2048), '2.0 KiB');
   });
@@ -360,6 +465,7 @@ void main() {
     final settings = await memorySettings(
       prefsValues: {
         'bunny_task_seen': jsonEncode({'done': 2}),
+        'bunny_archive_days': 0,
       },
     );
     final tasks = [
@@ -575,26 +681,31 @@ void main() {
     Navigator.of(tester.element(find.byKey(const Key('bunny.task.title')))).pop();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.stage.r1')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.tool.r1:1')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.tool.r1:2')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.tool.truncated.r1:2')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.terminal.10')), findsOneWidget);
-    expect(find.text('参数'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('bunny.task.tool.toggle.r1:1')));
-    await tester.pump();
-    expect(find.text('参数'), findsOneWidget);
-    expect(find.text('产物'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.tool.r1:1')), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.task.summary.3')));
+    await tester.pumpAndSettle();
+    expect(find.text('总结'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.step.3')));
+    await tester.pumpAndSettle();
+    expect(find.text('输入'), findsOneWidget);
+    expect(find.text('输出'), findsOneWidget);
     expect(find.textContaining('report.md'), findsWidgets);
     expect(find.textContaining('2.0 KiB'), findsWidgets);
-
-    await tester.tap(find.byKey(const Key('bunny.task.tool.toggle.r1:2')));
-    await tester.pump();
-    expect(find.text('代码'), findsOneWidget);
-    expect(find.text('stdout'), findsOneWidget);
-    expect(find.text('stderr'), findsOneWidget);
-    expect(find.text('退出码'), findsOneWidget);
-    expect(find.text('内容过长，仅显示保存的前段'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.summary.back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.step.6')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.tool.truncated.r1:2')), findsOneWidget);
+    expect(find.textContaining('"code": "bad"'), findsOneWidget);
+    expect(find.textContaining('"stdout"'), findsOneWidget);
+    expect(find.textContaining('"stderr": "SyntaxError"'), findsOneWidget);
+    expect(find.textContaining('"exitCode": 1'), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const Key('bunny.task.summary.back')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('bunny.task.terminal.10')), findsOneWidget);
+    expect(find.text('输入'), findsNothing);
 
     await tester.tap(find.byKey(const Key('bunny.task.message.1')));
     await tester.pump();
@@ -604,7 +715,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('task detail shows public thinking summary preview and expands truncated text', (tester) async {
+  testWidgets('thinking rows never preview content and show truncation in detail', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(430, 1400);
     addTearDown(tester.view.reset);
@@ -630,21 +741,87 @@ void main() {
       settings: settings,
     )));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bunny.task.thinking.1')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.thinking.2')), findsOneWidget);
-    expect(find.text('思考摘要'), findsNWidgets(2));
-    expect(find.text('先核对表格列名，再按月汇总。'), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.thinking.truncated.1')), findsNothing);
-    expect(find.byKey(const Key('bunny.task.thinking.truncated.2')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.thinking.preview.2')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.task.thinking.full.2')), findsNothing);
-    await tester.tap(find.byKey(const Key('bunny.task.thinking.toggle.2')));
-    await tester.pump();
-    expect(find.byKey(const Key('bunny.task.thinking.full.2')), findsOneWidget);
+    expect(find.text('思考 2 次'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.summary.1')));
+    await tester.pumpAndSettle();
+    expect(find.text('思考过程'), findsNWidgets(2));
+    expect(find.textContaining('先核对表格列名'), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.task.step.2')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('详细步骤'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('bunny.task.thinking.toggle.2')));
+    expect(find.textContaining('已截断'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.summary.back')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('详细步骤'), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.task.step.1')));
+    await tester.pumpAndSettle();
+    expect(find.text('先核对表格列名，再按月汇总。'), findsOneWidget);
+    expect(find.textContaining('已截断'), findsNothing);
+  });
+
+  testWidgets('live task detail tracks one step across deltas, final save and following tools', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    var text = '第一段';
+    var done = false;
+    final cursors = <int>[];
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      sessionId: 'task-1',
+      call: (action, [body]) async {
+        if (action != 'task') return {};
+        final cursor = body?['afterSeq'] as int? ?? 0;
+        cursors.add(cursor);
+        if (!done) {
+          return {
+            ...detailResponse(taskDetail(state: 'running'), []),
+            'liveThinking': {'roundId': 'r1', 'step': 1, 'text': text},
+          };
+        }
+        return detailResponse(taskDetail(latestSeq: 5), [
+          taskEvent(seq: 1, type: 'thinking.summary', roundId: 'r1', payload: {'text': '最终内容', 'step': 1}),
+          taskEvent(seq: 2, type: 'tool.started', payload: {
+            'toolCallId': 'r1:1', 'name': 'run_code', 'description': '核对列名', 'args': {'script': 'return 1'},
+          }),
+          taskEvent(seq: 3, type: 'tool.finished', payload: {
+            'toolCallId': 'r1:1', 'name': 'run_code', 'status': 'completed', 'result': {'ok': true},
+          }),
+          taskEvent(seq: 4, type: 'message.assistant', payload: {'text': '核对完成'}),
+          taskEvent(seq: 5, type: 'tool.started', payload: {
+            'toolCallId': 'r1:2', 'name': 'read', 'args': {'path': 'files/table.csv'},
+          }),
+        ]);
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('思考 1 次'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.summary.1')));
+    await tester.pumpAndSettle();
+    expect(find.text('第一段'), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.task.step.1')));
+    await tester.pumpAndSettle();
+    expect(find.text('第一段'), findsOneWidget);
+    text = '第一段，第二段';
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
-    expect(find.byKey(const Key('bunny.task.thinking.preview.2')), findsOneWidget);
+    expect(find.text(text), findsOneWidget);
+    done = true;
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(cursors, everyElement(0));
+    expect(find.text('最终内容'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.summary.back')));
+    await tester.pumpAndSettle();
+    expect(find.text('思考过程'), findsOneWidget);
+    expect(find.text('核对列名'), findsOneWidget);
+    expect(find.text('最终内容'), findsNothing);
+    expect(find.byKey(const Key('bunny.task.step.5')), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.task.summary.back')));
+    await tester.pumpAndSettle();
+    expect(find.text('思考 1 次，使用 1 个工具'), findsOneWidget);
+    expect(find.text('核对完成'), findsOneWidget);
+    expect(find.text('读取文件 table.csv'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.summary.2')), findsNothing);
   });
 
   testWidgets('a new pending task question animates before the event page catches up', (tester) async {
@@ -1204,6 +1381,59 @@ void main() {
       'mime': 'application/zip', 'size': 5368709120, 'local': true});
   });
 
+  testWidgets('running task accepts a follow-up and advances the displayed queue without losing a draft', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 680);
+    addTearDown(tester.view.reset);
+    final messages = <String>[];
+    final stops = <Map<String, dynamic>>[];
+    await tester.pumpWidget(
+      bunnyApp(
+        BunnyTaskDetailPage(
+          sessionId: 'task-1',
+          settings: await memorySettings(),
+          call: (action, [body]) async {
+            if (action == 'task/append') messages.add(body!['text']);
+            if (action == 'task/stop') {
+              stops.add(body!);
+              messages.clear();
+            }
+            if (action == 'task') {
+              return detailResponse({
+                ...taskDetail(state: 'running'),
+                'interruptVersion': 'shown-${messages.length}',
+                'queuedMessages': [...messages],
+              }, []);
+            }
+            return {};
+          },
+        ),
+        dark: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('bunny.task.append.field'));
+    expect(find.text('Bunny'), findsNothing);
+    await tester.enterText(field, '只做中文版');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.task.append.send')));
+    await tester.pumpAndSettle();
+    expect(find.text('只做中文版'), findsOneWidget);
+    expect(stops, isEmpty);
+    await tester.enterText(field, '下一句还没发');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.advance')));
+    await tester.pumpAndSettle();
+    expect(stops.single, {'sessionId': 'task-1', 'version': 'shown-1', 'advance': true});
+    expect(find.byKey(const Key('bunny.task.queue')), findsNothing);
+    expect(tester.widget<TextField>(field).controller!.text, '下一句还没发');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('task detail appends follow-up text with retry id and confirms stop', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(430, 1600);
@@ -1228,11 +1458,12 @@ void main() {
         if (action == 'task/stop') {
           stops.add(Map<String, dynamic>.from(body!));
           stopped = true;
-          return {'sessionId': 'task-1', 'state': 'cancelled', 'reused': false, 'stop': 'cancelled'};
+          return {'sessionId': 'task-1', 'state': 'stopped'};
         }
         if (action == 'task') {
           return detailResponse(
-            taskDetail(id: 'task-1', title: '追加任务', state: stopped ? 'cancelled' : 'running', latestSeq: 0),
+            {...taskDetail(id: 'task-1', title: '追加任务', state: stopped ? 'stopped' : 'running', latestSeq: 0),
+              if (!stopped) 'interruptVersion':'v1'},
             [
               taskEvent(seq: 1, type: 'message.user', payload: {'text': '开始处理', 'messageId': 'm1', 'turnId': 'r1'}),
             ],
@@ -1283,10 +1514,15 @@ void main() {
     await tester.tap(find.byKey(const Key('bunny.task.stop.confirm')));
     await tester.pumpAndSettle();
     expect(stops, [
-      {'sessionId': 'task-1'},
+      {'sessionId': 'task-1', 'version':'v1','advance':false},
     ]);
-    expect(find.byKey(const Key('bunny.task.append.field')), findsNothing);
-    expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已取消')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.append.field')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已停止')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('bunny.task.append.field')), '接着处理');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.task.append.send')));
+    await tester.pumpAndSettle();
+    expect(appends.last['text'], '接着处理');
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
@@ -1392,12 +1628,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('主聊回复'), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.report.tr_demo')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.bubble.r1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.bubble.r1')), findsNothing);
+    expect(find.byKey(const Key('bunny.task.report.state.tr_demo')), findsOneWidget);
+    expect(find.textContaining('## 任务报告'), findsNothing);
     expect(find.byKey(const Key('bunny.task.report.title.tr_demo')), findsOneWidget);
-    expect(find.text('已生成月度报告'), findsOneWidget);
-    expect(find.textContaining('report.md'), findsOneWidget);
-    expect(find.textContaining('2.0 KiB'), findsOneWidget);
-    expect(find.text('统计好了，共计 32。'), findsOneWidget);
+    expect(find.text('已生成月度报告'), findsNothing);
+    expect(find.textContaining('report.md'), findsNothing);
+    expect(find.textContaining('2.0 KiB'), findsNothing);
+    expect(find.text('统计好了，共计 32。'), findsNothing);
     await tester.tap(find.byKey(const Key('bunny.task.report.open.tr_demo')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.header')), findsOneWidget);
@@ -1510,7 +1748,7 @@ void main() {
     expect(bunnyMarkdownPreview('```dart\nvoid main() {}\n```', zh: false), '[code]');
   });
 
-  testWidgets('task report card renders markdown and delivered-file markup as plain preview', (tester) async {
+  testWidgets('task status cards omit legacy summaries, errors and artifact previews', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(430, 900);
     addTearDown(tester.view.reset);
@@ -1531,14 +1769,12 @@ void main() {
       ),
     )));
     await tester.pumpAndSettle();
-    final reply = tester.widget<Text>(find.byKey(const Key('bunny.task.report.reply.tr_preview')));
-    final text = reply.data ?? '';
-    expect(text.contains('**'), isFalse);
-    expect(text.contains('`'), isFalse);
-    expect(text.contains('<media'), isFalse);
-    expect(text.contains('deliver-assets'), isFalse);
-    expect(text.contains('结论'), isTrue);
-    expect(text.contains('report.md'), isTrue);
+    expect(find.byKey(const Key('bunny.task.report.reply.tr_preview')), findsNothing);
+    expect(find.text('报告任务'), findsOneWidget);
+    expect(find.text('已完成'), findsOneWidget);
+    expect(find.textContaining('结论'), findsNothing);
+    expect(find.textContaining('report.md'), findsNothing);
+    expect(find.textContaining('deliver-assets'), findsNothing);
   });
 
   testWidgets('markdown renderer hides delivered-file tags outside code fences', (tester) async {
@@ -1678,7 +1914,7 @@ void main() {
     expect(answer, '范围？: 一月');
   });
 
-  testWidgets('tool and thinking expansion survives scrolling offscreen and back', (tester) async {
+  testWidgets('tool and thinking share a single row after scrolling offscreen and back', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(430, 800);
     addTearDown(tester.view.reset);
@@ -1718,41 +1954,28 @@ void main() {
       settings: settings,
     )));
     await tester.pumpAndSettle();
-    final toolToggle = find.byKey(const Key('bunny.task.tool.toggle.r1:1'));
-    final thinkingToggle = find.byKey(const Key('bunny.task.thinking.toggle.3'));
     final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
     expect(scroll.offset, greaterThan(0));
     scroll.jumpTo(0);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(toolToggle);
-    await tester.tap(toolToggle);
-    await tester.pump();
-    expect(find.text('参数'), findsOneWidget);
-    await tester.ensureVisible(thinkingToggle);
-    await tester.tap(thinkingToggle);
-    await tester.pump();
-    expect(find.byKey(const Key('bunny.task.thinking.full.3')), findsOneWidget);
-    final list = find.byType(ListView);
-    for (var i = 0; i < 4; i++) {
-      await tester.drag(list, const Offset(0, -900));
-      await tester.pump();
-    }
+    final row = find.text('思考 1 次，使用 1 个工具');
+    expect(row, findsOneWidget);
+    expect(tester.widget<Text>(row).maxLines, 1);
+    expect(find.byKey(const Key('bunny.task.summary.3')), findsNothing);
+    scroll.jumpTo(scroll.position.maxScrollExtent);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bunny.task.tool.toggle.r1:1')), findsNothing);
-    expect(find.byKey(const Key('bunny.task.thinking.toggle.3')), findsNothing);
-    for (var i = 0; i < 5; i++) {
-      await tester.drag(list, const Offset(0, 900));
-      await tester.pump();
-    }
+    expect(row, findsNothing);
+    scroll.jumpTo(0);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bunny.task.tool.toggle.r1:1')), findsOneWidget);
-    expect(find.text('参数'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('bunny.task.thinking.toggle.3')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bunny.task.thinking.full.3')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.step.1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.task.step.3')), findsOneWidget);
+    expect(find.textContaining('详细思考内容'), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.task.summary.back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.bottom')));
+    await tester.pumpAndSettle();
+    expect(scroll.position.extentAfter, lessThan(2));
   });
 }

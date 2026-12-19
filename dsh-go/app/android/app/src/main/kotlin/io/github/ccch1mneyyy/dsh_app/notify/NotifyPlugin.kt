@@ -2,6 +2,8 @@ package io.github.ccch1mneyyy.dsh_app.notify
 
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 import io.github.ccch1mneyyy.dsh_app.R
+import io.github.ccch1mneyyy.dsh_app.runtime.BunnyNoticePreferences
+import io.github.ccch1mneyyy.dsh_app.runtime.bunnyNoticeCategories
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -114,6 +116,15 @@ class NotifyPlugin :
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "bunnyNoticeOptions" -> result.success(BunnyNoticePreferences(appContext).options())
+            "setBunnyNoticeOption" -> {
+                val key = call.argument<String>("category")
+                val enabled = call.argument<Boolean>("enabled")
+                if (key == null || key !in bunnyNoticeCategories || enabled == null) {
+                    return result.error("bad_args", "Unknown notification option", null)
+                }
+                result.success(BunnyNoticePreferences(appContext).set(key, enabled))
+            }
             "requestNotifications" -> {
                 val host = activity?.activity
                 if (android.os.Build.VERSION.SDK_INT < 33 || notifier.status()["enabled"] == true) {

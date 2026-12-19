@@ -627,6 +627,7 @@ export function createContextCompactor({
       try {
         const committed = store.commitCompaction({
           sessionId,
+          expectedGeneration: state.expectedGeneration,
           expectedVersion: plan.expectedVersion,
           expectedCutoffMsgId: plan.expectedCutoffMsgId,
           cutoffMsgId: plan.cutoffMsgId,
@@ -650,12 +651,12 @@ export function createContextCompactor({
     }
   }
 
-  function startCompaction({ sessionId, model, plan }) {
+  function startCompaction({ sessionId, model, plan, expectedGeneration }) {
     const existing = inflight.get(sessionId);
     if (existing) return existing.promise;
     if (closed) return Promise.resolve({ status: 'failed', reason: 'aborted' });
     const controller = new AbortController();
-    const state = { controller, timedOut: false };
+    const state = { controller, timedOut: false, expectedGeneration };
     const promise = runCompaction({ sessionId, model, plan, state })
       .catch(() => ({ status: 'failed', reason: 'internal' }))
       .finally(() => {
@@ -671,6 +672,7 @@ export function createContextCompactor({
     if (closed) throw Error('context_closed');
     if (!Array.isArray(turns)) throw Error('context_turns_invalid');
     if (signal?.aborted) throw Error('bunny_turn_closed');
+    const expectedGeneration = store.generation?.(sessionId) ?? 0;
     return serialize(sessionId, signal, async () => {
       if (closed) throw Error('context_closed');
       if (signal?.aborted) throw Error('bunny_turn_closed');
@@ -693,6 +695,7 @@ export function createContextCompactor({
       let split = splitFor(storedSummary, activeNotes);
       const budget = await estimateBudget({ sessionId, spaceId, model, latestUser });
       if (signal?.aborted) throw Error('bunny_turn_closed');
+      if ((store.generation?.(sessionId) ?? 0) !== expectedGeneration) throw Error('bunny_turn_closed');
       const latestTokens = estimateMessageTokens([{ role: 'user', content: latestUser ?? '' }]);
       let estimatedTokens = estimateMessageTokens(split.history) + latestTokens;
       const resultFor = (compaction, plan) => ({
@@ -721,7 +724,7 @@ export function createContextCompactor({
           }, plan);
         }
         if (closed) throw Error('context_closed');
-        startCompaction({ sessionId, model, plan });
+        startCompaction({ sessionId, model, plan, expectedGeneration });
         return resultFor({ status: 'scheduled' }, plan);
       }
       // Hard cap: wait for the session's single compaction writer, then repeat
@@ -743,7 +746,7 @@ export function createContextCompactor({
           break;
         }
         const beforeVersion = storedSummary?.version ?? 0;
-        const promise = startCompaction({ sessionId, model, plan });
+        const promise = startCompaction({ sessionId, model, plan, expectedGeneration });
         const result = await waitWithSignal(promise, signal);
         attempts++;
         if (signal?.aborted || closed) {

@@ -9,20 +9,134 @@ void main() {
   FakeBunnyClient seeded() {
     final client = FakeBunnyClient();
     client.folders.addAll(['工作', '归档/旧']);
-    client.files['f1'] = {
-      ...fileRow('f1', name: 'joke.txt'),
-      'content': '冷笑话内容',
-    };
-    client.files['f2'] = {
-      ...fileRow('f2', name: 'main.dart', type: 'code', size: 500),
-      'content': 'void main() {}',
-    };
-    client.files['f3'] = {
-      ...fileRow('f3', name: 'cat.png', folder: '工作', type: 'image', size: 2048),
-      'content': 'png',
-    };
+    client.files['f1'] = {...fileRow('f1', name: 'joke.txt'), 'content': '冷笑话内容'};
+    client.files['f2'] = {...fileRow('f2', name: 'main.dart', type: 'code', size: 500), 'content': 'void main() {}'};
+    client.files['f3'] = {...fileRow('f3', name: 'cat.png', folder: '工作', type: 'image', size: 2048), 'content': 'png'};
     return client;
   }
+
+  testWidgets('long press selects files, batch trash checks all versions and needs confirmation', (tester) async {
+    final client = seeded();
+    final batches = <List>[];
+    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: (action, [body]) async {
+      if (body?['op'] == 'trashFiles') {
+        batches.add(body!['items'] as List);
+        return {'moved': 2};
+      }
+      return client.call(action, body);
+    })));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const Key('bunny.file.f1')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(find.byKey(const Key('bunny.batch.external'))).onPressed, isNotNull);
+    await tester.tap(find.text('全选'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(find.byKey(const Key('bunny.batch.external'))).onPressed, isNull);
+    expect(tester.widget<IconButton>(find.byKey(const Key('bunny.batch.share'))).onPressed, isNotNull);
+    await tester.tap(find.byKey(const Key('bunny.batch.trash')));
+    await tester.pumpAndSettle();
+    expect(batches, isEmpty);
+    await tester.tap(find.byKey(const Key('bunny.files.deleteConfirm')));
+    await tester.pumpAndSettle();
+    expect(batches.single.map((e)=>e['id']), unorderedEquals(['f1','f2']));
+    expect(batches.single.every((e)=>e['version'] is String), isTrue);
+  });
+
+  testWidgets('visible trash controls, restore, purge cancellation and snapshot confirmation', (tester) async {
+    final client = seeded();
+    final items = [
+      for (final id in ['one', 'two', 'three'])
+        <String, dynamic>{
+          'id': id,
+          'path': 'work/$id.txt',
+          'kind': 'file',
+          'bytes': 6,
+          'files': 1,
+          'deletedAt': 1704000000000,
+          'version': 'v-$id',
+        },
+    ];
+    final actions = <String>[];
+    Future<Map<String, dynamic>> call(String action, [Map<String, dynamic>? body]) async {
+      final op = body?['op'];
+      if (op == 'listTrash') {
+        return {
+          'items': [...items],
+          'version': 'snapshot-${items.length}',
+        };
+      }
+      if (op == 'emptyTrash') {
+        expect(body?['version'], 'snapshot-1');
+        items.clear();
+        return {'purged': 1};
+      }
+      if (op == 'restoreTrash' || op == 'purgeTrash') {
+        expect(body?['version'], 'v-${body?['id']}');
+        actions.add(op);
+        items.removeWhere((e) => e['id'] == body?['id']);
+        return {'path': 'work/restored.txt'};
+      }
+      return client.call(action, body);
+    }
+
+    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: call)));
+    await tester.pumpAndSettle();
+    Future<void> tap(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byKey(const Key('bunny.folder.trash.工作')), findsOneWidget);
+    await tap('bunny.file.trash.f1');
+    await tap('bunny.files.deleteCancel');
+    expect(client.files.containsKey('f1'), isTrue);
+    await tap('bunny.files.trash');
+    await tap('bunny.trash.restore.one');
+    await tap('bunny.trash.purge.two');
+    await tap('bunny.files.deleteCancel');
+    expect(actions, ['restoreTrash']);
+    await tap('bunny.trash.purge.two');
+    await tap('bunny.files.deleteConfirm');
+    expect(actions, ['restoreTrash', 'purgeTrash']);
+    await tap('bunny.trash.empty');
+    await tap('bunny.files.deleteConfirm');
+    expect(items, isEmpty);
+    expect(find.text('回收站为空'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.files.trash')), findsOneWidget);
+  });
+
+  testWidgets('narrow dark library filters folder names and resets an empty search with keyboard', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = seeded();
+    await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: api.call), dark: true));
+    await tester.pumpAndSettle();
+    final search = find.byKey(const Key('bunny.files.search'));
+    await tester.enterText(search, '工作');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.folder.工作')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.files.clear')));
+    await tester.pumpAndSettle();
+    expect(find.text('joke.txt'), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.enterText(search, 'missing-example');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.folder.工作')), findsNothing);
+    final reset = find.byKey(const Key('bunny.files.reset'));
+    await tester.ensureVisible(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(reset);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.text('joke.txt'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.folder.工作')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('deliverables page searches, filters by type, sorts, and browses folders', (tester) async {
     final client = seeded();
@@ -132,7 +246,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bunny.file.menu.delete.f1')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('此操作无法撤销'), findsOneWidget);
+    expect(find.textContaining('回收站还原'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.files.deleteCancel')));
     await tester.pumpAndSettle();
     expect(client.files.containsKey('f1'), isTrue);
@@ -144,7 +258,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.files.containsKey('f1'), isFalse);
     expect(find.text('joke.txt'), findsNothing);
-    expect(client.fileOps.lastWhere((op) => op['op'] == 'deleteFile')['version'], 'file-version-f1');
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'trashFile')['version'], 'file-version-f1');
 
     await tester.tap(find.byKey(const Key('bunny.folder.menu.工作')));
     await tester.pumpAndSettle();
@@ -154,7 +268,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.files.containsKey('f3'), isFalse);
     expect(client.folders.contains('工作'), isFalse);
-    expect(client.fileOps.lastWhere((op) => op['op'] == 'deleteFolder')['version'], 'fv-工作');
+    expect(client.fileOps.lastWhere((op) => op['op'] == 'trashFolder')['version'], 'fv-工作');
   });
 
   testWidgets('file viewer reads content, shows address, and renames/moves from its menu', (tester) async {
@@ -208,16 +322,20 @@ void main() {
   testWidgets('file card opens and exposes rename/move/menu actions', (tester) async {
     final opened = <String>[];
     final file = BunnyFileEntry.fromMap(fileRow('f1', name: 'joke.txt'));
-    await tester.pumpWidget(bunnyApp(Scaffold(
-      body: BunnyFileCard(
-        file: file,
-        onOpen: () => opened.add('open'),
-        onRename: () => opened.add('rename'),
-        onMove: () => opened.add('move'),
-        onShowInLibrary: () => opened.add('library'),
-        onDelete: () => opened.add('delete'),
+    await tester.pumpWidget(
+      bunnyApp(
+        Scaffold(
+          body: BunnyFileCard(
+            file: file,
+            onOpen: () => opened.add('open'),
+            onRename: () => opened.add('rename'),
+            onMove: () => opened.add('move'),
+            onShowInLibrary: () => opened.add('library'),
+            onDelete: () => opened.add('delete'),
+          ),
+        ),
       ),
-    )));
+    );
     expect(find.text('joke.txt'), findsOneWidget);
     expect(find.text('TXT · 120 B'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.filecard.open.f1')));
@@ -246,6 +364,7 @@ void main() {
       }
       return client.call(action, body);
     }
+
     await tester.pumpWidget(bunnyApp(BunnyDeliverablesPage(call: call)));
     await tester.pumpAndSettle();
     final before = listCalls;

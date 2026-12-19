@@ -3038,6 +3038,169 @@ class L10nEn extends L10n {
   String get brandZhihu => 'Zhihu';
 
   @override
+  String get bunnyHistoryTitle => 'History & storage';
+
+  @override
+  String get bunnyHistorySearch => 'Search conversations';
+
+  @override
+  String get bunnyHistoryRead => 'View original';
+
+  @override
+  String get bunnyHistoryHint => 'Keywords, spaces for AND, OR for alternatives';
+
+  @override
+  String get bunnyHistoryPrivacy =>
+      'Search stays on this device. The main chat model can separately request history through tools.';
+
+  @override
+  String get bunnyHistoryAll => 'All conversations';
+
+  @override
+  String get bunnyHistoryMain => 'Main chat';
+
+  @override
+  String get bunnyHistoryTasks => 'All tasks';
+
+  @override
+  String get bunnyHistoryReport => 'Task report';
+
+  @override
+  String get bunnyHistoryRole => 'All senders';
+
+  @override
+  String get bunnyHistoryUser => 'Me';
+
+  @override
+  String get bunnyHistoryAssistant => 'Assistant';
+
+  @override
+  String get bunnyHistoryFile => 'With files';
+
+  @override
+  String get bunnyHistoryNoFile => 'Without files';
+
+  @override
+  String get bunnyHistoryAnyFile => 'Any files';
+
+  @override
+  String get bunnyHistoryDate => 'Date range';
+
+  @override
+  String get bunnyHistoryStatus => 'All context states';
+
+  @override
+  String get bunnyHistoryRaw => 'Likely in context';
+
+  @override
+  String get bunnyHistorySummary => 'Referenced by summary';
+
+  @override
+  String get bunnyHistoryOutside => 'Outside context';
+
+  @override
+  String get bunnyHistoryUnknown => 'Unverified context';
+
+  @override
+  String get bunnyHistoryProtected => 'Task record protected';
+
+  @override
+  String get bunnyHistoryCard => 'Interactive or delivery card protected';
+
+  @override
+  String get bunnyHistoryEmpty => 'No matching messages';
+
+  @override
+  String get bunnyHistoryMore => 'Search further';
+
+  @override
+  String get bunnyHistoryUnavailable => 'Record unavailable or deleted';
+
+  @override
+  String get bunnyHistoryError => 'Could not load. Try again.';
+
+  @override
+  String get bunnyHistoryConflict =>
+      'History changed, a linked card is protected, or work is pending. Refresh and select again.';
+
+  @override
+  String get bunnyHistorySource => 'Source';
+
+  @override
+  String get bunnyHistoryFilters => 'Filters & usage';
+
+  @override
+  String get bunnyHistoryStats => 'Estimated local storage';
+
+  @override
+  String get bunnyHistoryMessages => 'Messages';
+
+  @override
+  String get bunnyHistoryAttachments => 'Attachments';
+
+  @override
+  String get bunnyHistoryMetadata => 'Message metadata';
+
+  @override
+  String get bunnyHistoryChoose => 'Select';
+
+  @override
+  String get bunnyHistorySelected => 'Selected';
+
+  @override
+  String get bunnyHistoryClear => 'Clear selection';
+
+  @override
+  String get bunnyHistoryDay => 'Same day (loaded)';
+
+  @override
+  String get bunnyHistoryTurn => 'Same turn (loaded)';
+
+  @override
+  String get bunnyHistoryPage => 'Select loaded messages outside context';
+
+  @override
+  String get bunnyHistoryPreview => 'Review deletion';
+
+  @override
+  String get bunnyHistoryDelete => 'Delete originals';
+
+  @override
+  String get bunnyHistoryDeleted => 'Original message deleted';
+
+  @override
+  String get bunnyHistoryQuotes => 'Quote previews to remove';
+
+  @override
+  String get bunnyHistoryReusable => 'Database space reusable';
+
+  @override
+  String get bunnyHistoryWarning =>
+      'Deletion is permanent and may affect future replies. Identical quote previews may be cleared. Original device files, shared copies, tasks, deliverables, memory, ledger, backups and other replies remain. Free space may not increase immediately.';
+
+  @override
+  String get bunnyHistoryLimit => 'Select up to 100 at a time';
+
+  @override
+  String get bunnyHistoryCancel => 'Cancel';
+
+  @override
+  String get bunnyHistoryRefresh => 'Refresh';
+
+  @override
+  String get bunnyHistoryDerived => 'Derived context notes';
+
+  @override
+  String get bunnyHistoryRebuild =>
+      'The main chat summary and automatically derived notes will be cleared. The next turn uses retained complete exchanges and rebuilds the summary as needed.';
+
+  @override
+  String get bunnyHistoryCopies => 'Also remove local copies unused by other messages or tasks';
+
+  @override
+  String get bunnyHistoryThumbs => 'Including cached thumbnails';
+
+  @override
   String get bunnyNotesTitle => 'Memory & work ledger';
 
   @override
@@ -3096,6 +3259,362 @@ class L10nEn extends L10n {
 
   @override
   String get bunnyNotesApproval => 'Always ask before changes';
+
+  @override
+  String get bunnyNoticesTitle => 'Background notifications';
+
+  @override
+  String get bunnyNoticesStatus => 'System notifications';
+
+  @override
+  String get bunnyNoticesOff => 'Notifications are disabled';
+
+  @override
+  String get bunnyNoticesOn => 'Enabled';
+
+  @override
+  String get bunnyNoticesBlocked => 'Some channels are blocked';
+
+  @override
+  String get bunnyNoticesEnable => 'Allow notifications';
+
+  @override
+  String get bunnyNoticesOpen => 'System settings';
+
+  @override
+  String get bunnyNoticesDone => 'Result channel settings';
+
+  @override
+  String get bunnyNoticesAttention => 'Request channel settings';
+
+  @override
+  String get bunnyNoticesUnavailable => 'Background notifications are unavailable on this device';
+
+  @override
+  String get bunnyNoticesHint =>
+      'Notifications require the Bunny service to be running. They show only the event type. Approve requests in the app. Muting a category keeps tasks running.';
+
+  @override
+  String get bunnyNoticesChat => 'Chat replies';
+
+  @override
+  String get bunnyNoticesCompleted => 'Task completed';
+
+  @override
+  String get bunnyNoticesFailed => 'Task failed';
+
+  @override
+  String get bunnyNoticesAsk => 'Questions';
+
+  @override
+  String get bunnyNoticesPermission => 'Approval requests';
+
+  @override
+  String get bunnyNoticesSchedule => 'Reminders and scheduling issues';
+
+  @override
+  String get bunnyNoticesError => 'Could not update notification settings. Try again.';
+
+  @override
+  String get bunnyNoticesGone => 'Message removed or request already handled or expired';
+
+  @override
+  String get bunnyNoticesReadError => 'Could not load the message for this notification';
+
+  @override
+  String get bunnyNoticesDetail => 'Notification details';
+
+  @override
+  String get bunnyTrashTitle => 'Trash';
+
+  @override
+  String get bunnyTrashMove => 'Move to Trash';
+
+  @override
+  String get bunnyTrashMoveFile => 'You can restore this file from Trash in Deliverables.';
+
+  @override
+  String get bunnyTrashMoveFolder => 'The entire folder and its contents can be restored from Trash.';
+
+  @override
+  String get bunnyTrashRestore => 'Restore';
+
+  @override
+  String get bunnyTrashRestored => 'Restored to';
+
+  @override
+  String get bunnyTrashPurge => 'Delete permanently';
+
+  @override
+  String get bunnyTrashClear => 'Empty Trash';
+
+  @override
+  String get bunnyTrashIrreversible => 'Permanently deleted items cannot be restored.';
+
+  @override
+  String get bunnyTrashHint =>
+      'Items stay here until you delete them. Restored items get a number if the name is taken.';
+
+  @override
+  String get bunnyTrashEmpty => 'Trash is empty';
+
+  @override
+  String get bunnyTrashFailed =>
+      'Refresh and try again. When restoring, check whether a file blocks the original folder.';
+
+  @override
+  String get bunnyTrashStale => 'Trash changed. Review the items again.';
+
+  @override
+  String get bunnyTrashCount => 'Items';
+
+  @override
+  String get bunnyTrashFiles => 'Files';
+
+  @override
+  String get bunnyTrashRetry => 'Retry';
+
+  @override
+  String get bunnyWorkspaceStopTitle => 'Stop this turn?';
+
+  @override
+  String get bunnyWorkspaceStopHint => 'Your conversation stays available for follow-ups.';
+
+  @override
+  String bunnyWorkspaceDrop(int queued) {
+    return 'Queued messages to remove · $queued';
+  }
+
+  @override
+  String get bunnyWorkspaceCloseRequest => 'The pending request will close.';
+
+  @override
+  String get bunnyWorkspaceStop => 'Stop this turn';
+
+  @override
+  String get bunnyWorkspaceChanged => 'The conversation changed. Check its current state.';
+
+  @override
+  String get bunnyWorkspaceAfterRequest => 'After pending request';
+
+  @override
+  String get bunnyWorkspaceQueued => 'Queued';
+
+  @override
+  String get bunnyWorkspaceNowHint => 'Interrupt this turn and process queued messages in order';
+
+  @override
+  String get bunnyWorkspaceNow => 'Interrupt';
+
+  @override
+  String bunnyWorkspaceThoughts(int thoughts) {
+    return 'Thinking · $thoughts';
+  }
+
+  @override
+  String bunnyWorkspaceTools(int tools) {
+    return 'Tool calls · $tools';
+  }
+
+  @override
+  String bunnyWorkspaceFailures(int failed) {
+    return '$failed failed';
+  }
+
+  @override
+  String get bunnyWorkspaceSummary => 'Summary';
+
+  @override
+  String get bunnyWorkspaceThinking => 'Thinking';
+
+  @override
+  String get bunnyWorkspaceCut => '\n(Truncated)';
+
+  @override
+  String get bunnyWorkspaceSend => 'Message the agent';
+
+  @override
+  String get bunnyWorkspaceSearch => 'Search this folder';
+
+  @override
+  String get bunnyWorkspaceNone => 'No matching items';
+
+  @override
+  String get bunnyWorkspaceReset => 'Clear search and filters';
+
+  @override
+  String get bunnyWorkspaceFolders => 'Folders';
+
+  @override
+  String get bunnyWorkspaceFiles => 'Files';
+
+  @override
+  String get bunnyWorkspaceCode => 'Run code';
+
+  @override
+  String get bunnyWorkspaceRead => 'Read file';
+
+  @override
+  String get bunnyWorkspaceEdit => 'Edit file';
+
+  @override
+  String get bunnyWorkspaceFetch => 'Fetch page';
+
+  @override
+  String get bunnyWorkspaceDeliver => 'Deliver file';
+
+  @override
+  String get bunnyWorkspaceFilesList => 'List files';
+
+  @override
+  String get bunnyWorkspaceAsk => 'Ask user';
+
+  @override
+  String get bunnyWorkspaceMatch => 'Find text';
+
+  @override
+  String get bunnyWorkspaceAttachment => 'Read attachment';
+
+  @override
+  String get bunnyWorkspaceRename => 'Rename';
+
+  @override
+  String get bunnyWorkspaceMove => 'Move';
+
+  @override
+  String get bunnyWorkspaceTrash => 'Move to trash';
+
+  @override
+  String get bunnyPrefSteer => 'Steer';
+
+  @override
+  String get bunnyPrefEditQueued => 'Edit message';
+
+  @override
+  String get bunnyPrefDropQueued => 'Cancel send';
+
+  @override
+  String get bunnyPrefDisable => 'Turn off queueing';
+
+  @override
+  String get bunnyPrefEnable => 'Turn on queueing';
+
+  @override
+  String get bunnyPrefReorder => 'Drag to reorder';
+
+  @override
+  String get bunnyPrefReselect => 'Text restored. Reattach the file before sending.';
+
+  @override
+  String get bunnyPrefDraftBusy => 'Finish your draft before recalling a message.';
+
+  @override
+  String get bunnyPrefSettings => 'Settings';
+
+  @override
+  String get bunnyPrefModels => 'Models & services';
+
+  @override
+  String get bunnyPrefProvider => 'Manage providers';
+
+  @override
+  String get bunnyPrefVoice => 'Speech recognition';
+
+  @override
+  String get bunnyPrefTheme => 'Theme';
+
+  @override
+  String get bunnyPrefOptions => 'Conversations & notifications';
+
+  @override
+  String get bunnyPrefStorage => 'Storage & data';
+
+  @override
+  String get bunnyPrefSendMode => 'Messages during a task';
+
+  @override
+  String get bunnyPrefWait => 'Queue';
+
+  @override
+  String get bunnyPrefNow => 'Send now';
+
+  @override
+  String get bunnyPrefNowInfo =>
+      'Interrupt the current reply and send the new message first. Messages still queue during approvals and questions.';
+
+  @override
+  String get bunnyPrefWaitInfo => 'Send in order after the current reply. Drag to reorder or steer at any time.';
+
+  @override
+  String get bunnyPrefArchive => 'Auto-archive tasks';
+
+  @override
+  String get bunnyPrefArchiveInfo => 'Group finished tasks by last activity. View them in the sidebar.';
+
+  @override
+  String get bunnyPrefRetention => 'Empty trash automatically';
+
+  @override
+  String get bunnyPrefRetentionInfo => 'Expired items are permanently deleted. Changes also apply to existing items.';
+
+  @override
+  String get bunnyPrefOff => 'Off';
+
+  @override
+  String get bunnyPrefDay => 'days';
+
+  @override
+  String get bunnyPrefCache => 'Clear cache';
+
+  @override
+  String get bunnyPrefCacheInfo => 'Remove temporary exports and cached images. Keep original files.';
+
+  @override
+  String get bunnyPrefClearMain => 'Clear Bunny chat history';
+
+  @override
+  String get bunnyPrefClearTasks => 'Clear task conversations';
+
+  @override
+  String get bunnyPrefClearInfo =>
+      'Permanently delete messages and context in this scope. Keep files, memories and work ledger.';
+
+  @override
+  String get bunnyPrefClearTaskInfo =>
+      'Clear messages and activity of finished tasks. Keep titles, assignments and report cards.';
+
+  @override
+  String get bunnyPrefClear => 'Confirm cleanup';
+
+  @override
+  String get bunnyPrefDone => 'Cleared';
+
+  @override
+  String get bunnyPrefBusy => 'Could not complete. Check for active sessions or pending requests and try again.';
+
+  @override
+  String get bunnyPrefSelect => 'Select';
+
+  @override
+  String get bunnyPrefAll => 'Select all';
+
+  @override
+  String get bunnyPrefUnselect => 'Deselect all';
+
+  @override
+  String get bunnyPrefExternal => 'Open with another app';
+
+  @override
+  String get bunnyPrefShare => 'Share';
+
+  @override
+  String get bunnyPrefExportError => 'File unavailable or changed. Refresh and retry.';
+
+  @override
+  String get bunnyPrefNoApp => 'No compatible app';
+
+  @override
+  String get bunnyPrefBatch => 'Items can be restored from trash during the retention period.';
 
   @override
   String get catalogCurrentChat => 'Current chat';

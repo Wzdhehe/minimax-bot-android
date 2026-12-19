@@ -1,0 +1,23 @@
+{
+  "bunnyNoticesTitle": "后台通知",
+  "bunnyNoticesStatus": "系统通知",
+  "bunnyNoticesOff": "通知权限未开启",
+  "bunnyNoticesOn": "已开启",
+  "bunnyNoticesBlocked": "部分通知渠道已关闭",
+  "bunnyNoticesEnable": "允许通知",
+  "bunnyNoticesOpen": "系统设置",
+  "bunnyNoticesDone": "打开结果通知设置",
+  "bunnyNoticesAttention": "打开待处理通知设置",
+  "bunnyNoticesUnavailable": "此设备暂不支持后台通知",
+  "bunnyNoticesHint": "Bunny 服务运行时才能发送通知。通知只显示事件类型，审批须在应用内完成。关闭提醒不会停止任务。",
+  "bunnyNoticesChat": "主聊回复",
+  "bunnyNoticesCompleted": "任务完成",
+  "bunnyNoticesFailed": "任务失败",
+  "bunnyNoticesAsk": "待回答的问题",
+  "bunnyNoticesPermission": "待审批的操作",
+  "bunnyNoticesSchedule": "定时提醒与派发异常",
+  "bunnyNoticesError": "无法更新通知设置，请重试",
+  "bunnyNoticesGone": "消息已移除或请求已处理、已过期",
+  "bunnyNoticesReadError": "暂时无法读取这条通知对应的消息",
+  "bunnyNoticesDetail": "通知详情"
+}

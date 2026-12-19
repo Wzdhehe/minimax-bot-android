@@ -423,6 +423,12 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
     throw failure('bunny_task_unavailable');
   }
   const toolStarts = new Map();
+  // One bounded, transient snapshot per active task. Never allocate a SQLite
+  // sequence or advance a read cursor for individual provider deltas.
+  const streaming = new Map();
+  function clearThinking(sessionId, roundId) {
+    if (streaming.get(sessionId)?.roundId === roundId) streaming.delete(sessionId);
+  }
   function append(sessionId, event) {
     try {
       const value = events.append(sessionId, event);
@@ -477,9 +483,25 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
         maxString: TASK_EVENT_LIMITS.maxMessageString,
       });
     },
+    clearThinking,
+    thinkingProgress(sessionId, roundId, event) {
+      if (identifier(sessionId) && identifier(roundId) && typeof event.text === 'string') {
+        streaming.set(sessionId, { roundId, step: event.index, text: event.text.slice(0, TASK_EVENT_LIMITS.maxThinkingString),
+          truncated: event.truncated || event.text.length > TASK_EVENT_LIMITS.maxThinkingString });
+      }
+    },
+    liveThinking(sessionId) {
+      const item = streaming.get(sessionId);
+      if (!item) return;
+      // Also cover incomplete credentials at a frame boundary.
+      const text = item.text.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----((?!-----END)[\s\S])*$/i, '[redacted]')
+        .replace(/\bsk-[\w-]*$/i, '[redacted]');
+      return { ...item, text: safeText(text, TASK_EVENT_LIMITS.maxThinkingString) };
+    },
     thinkingSummary(sessionId, { roundId, turnId, index, text, truncated } = {}) {
       if (!identifier(sessionId) || !identifier(roundId)) return undefined;
       if (typeof text !== 'string' || !text.trim()) return undefined;
+      clearThinking(sessionId, roundId);
       const step = Number.isSafeInteger(index) && index > 0 ? index : 1;
       return append(sessionId, {
         type: TASK_EVENT_TYPES.thinkingSummary,
@@ -506,6 +528,7 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
           type: TASK_EVENT_TYPES.toolStarted,
           payload: {
             toolCallId, name, sequence: event.sequence, args: event.args ?? {},
+            ...(typeof event.description === 'string' && event.description ? { description: event.description.slice(0, 240) } : {}),
             ...(permissionRequestId ? { permissionRequestId } : {}),
           },
           roundId,
@@ -564,7 +587,7 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
       }
       return toolCallId;
     },
-    close() { toolStarts.clear(); },
+    close() { toolStarts.clear(); streaming.clear(); },
   });
 }
 
@@ -620,6 +643,12 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
     let latest;
     try { latest = events.latestSeq(sessionId); } catch (error) { throw queryFailure(error); }
     const task = projectSummary(view, latest);
+    if (identifier(view.interruptVersion)) {
+      task.interruptVersion = view.interruptVersion;
+      if (Array.isArray(view.queuedFiles)) task.queuedFiles = view.queuedFiles.slice(0, 32).map(v => safeText(v, 160));
+      task.queuedMessages = Array.isArray(view.queuedMessages)
+        ? view.queuedMessages.slice(0, 32).filter(v => typeof v === 'string').map(v => safeText(v, 240)) : [];
+    }
     const assignment = isPlainObject(view.assignment) ? view.assignment : {};
     if (typeof assignment.goal === 'string' && assignment.goal) task.goal = safeText(assignment.goal, 16000);
     if (typeof assignment.userWords === 'string' && assignment.userWords) task.userWords = safeText(assignment.userWords, 16000);

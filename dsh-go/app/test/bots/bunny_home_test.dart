@@ -9,6 +9,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'bunny_test_support.dart';
 
 void main() {
+  testWidgets('settings route separates provider keys and stores task preferences', (tester) async {
+    final client = FakeBunnyClient();
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.preferences')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.models.assistant')), findsNothing);
+    expect(find.byKey(const Key('bunny.models.mmx')), findsOneWidget);
+    expect(find.text('语音识别模型'), findsOneWidget);
+    expect(find.text('管理供应商'), findsOneWidget);
+    expect(await settings.immediateSend(), isFalse);
+    await tester.tap(find.text('立即发送'));
+    await tester.pumpAndSettle();
+    expect(await settings.immediateSend(), isTrue);
+    final archive = find.byKey(const Key('bunny.models.archive'));
+    await tester.ensureVisible(archive);
+    await tester.pumpAndSettle();
+    await tester.tap(archive);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.days.14')));
+    await tester.pumpAndSettle();
+    expect(await settings.archiveDays(), 14);
+  });
+
   test('bunny effort sorting is weak to strong and keeps unknown levels', () {
     expect(bunnySortEfforts(['max', 'xhigh', 'low', 'medium', 'high']), ['low', 'medium', 'high', 'xhigh', 'max']);
     expect(bunnySortEfforts(['custom-b', 'high', 'low', 'custom-a', 'high']), ['custom-b', 'low', 'high', 'custom-a']);
@@ -103,12 +128,12 @@ void main() {
     await tester.pump();
     expect(client.sentBodies.single, {'text': '你好'});
     expect(find.byKey(const Key('bunny.thinking')), findsOneWidget);
-    expect(find.textContaining('正在思考'), findsOneWidget);
+    expect(find.textContaining('正在思考'), findsNothing);
     expect(find.byKey(const Key('bunny.stop')), findsOneWidget);
     expect(find.byKey(const Key('bunny.send')), findsNothing);
     await tester.pump(const Duration(milliseconds: 360));
     expect(find.byKey(const Key('bunny.read.local-1')), findsOneWidget);
-    expect(find.textContaining('正在思考'), findsOneWidget);
+    expect(find.textContaining('正在思考'), findsNothing);
     await tester.tap(find.byKey(const Key('bunny.stop')));
     await tester.pump();
     expect(client.calls.where((c) => c.$1 == 'stop').single.$2, <String, dynamic>{'id': 'run-1'});
@@ -210,12 +235,8 @@ void main() {
     expect(find.text('MiniMax-M3 · 默认 · 512K'), findsOneWidget);
     expect(find.byKey(const Key('bunny.models.assistant')), findsOneWidget);
     expect(find.byKey(const Key('bunny.models.task')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.models.mmx')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.models.asr')), findsOneWidget);
-    expect(find.text('语音识别模型'), findsOneWidget);
-    expect(find.byKey(const Key('bunny.models.providers')), findsOneWidget);
-    expect(find.text('管理供应商'), findsOneWidget);
-    expect(find.byKey(const Key('bunny.models.settings')), findsNothing);
+    expect(find.byKey(const Key('bunny.models.mmx')), findsNothing);
+    expect(find.byKey(const Key('bunny.models.providers')), findsNothing);
     await tester.tap(find.byKey(const Key('bunny.models.assistant')));
     await tester.pump();
     await tester.pump();

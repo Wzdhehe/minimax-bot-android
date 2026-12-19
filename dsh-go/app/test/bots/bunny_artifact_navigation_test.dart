@@ -151,9 +151,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.title')), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.artifact.f2')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('bunny.task.tool.toggle.r1:1')));
+    expect(find.byKey(const Key('bunny.task.artifact.f1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.artifact.f1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bunny.task.tool.toggle.r1:1')));
+    expect(find.byKey(const Key('bunny.viewer.markdown')), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.summary.1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.step.1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.toolArtifact.r1:1.f1')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('bunny.task.toolArtifact.r1:1.f1')));

@@ -25,7 +25,9 @@ import 'bunny_files.dart';
 import 'bunny_markdown.dart';
 import 'bunny_model_sheet.dart';
 import 'bunny_schedules.dart';
+import 'bunny_notifications.dart';
 import 'bunny_notes.dart';
+import 'bunny_history.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
 import 'bunny_task_detail.dart';
@@ -34,6 +36,8 @@ import 'bunny_tasks.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
+
+part 'bunny_preferences.dart';
 
 typedef BunnyData = Map<String, dynamic>;
 
@@ -231,7 +235,7 @@ class BunnyClient {
 /// quote selection, attachment picker and voice controls belong to this surface.
 class BunnyTaskChat {
   const BunnyTaskChat({required this.layout, required this.send, required this.catalog, required this.showTime, this.changePermission});
-  final Widget Function(Widget composer, Widget Function(BunnyData) bubble) layout;
+  final Widget Function(Widget composer, Widget Function(BunnyData) bubble, bool Function(BunnyData?) restore) layout;
   final Future<bool> Function(BunnyData) send;
   final BunnyData catalog;
   final ValueChanged<int> showTime;
@@ -312,7 +316,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!(await channel.status()).native || !mounted) return;
     _noticeTaps = channel.taps.listen((tap) {
       if (!mounted || !tap.host.isLocal || !(tap.kind?.startsWith('bunny.') ?? false)) return;
-      if (!_pendingNotices.contains(tap)) _pendingNotices.add(tap);
+      if (_pendingNotices.contains(tap)) return;
+      if (_pendingNotices.length >= 32) _pendingNotices.removeAt(0);
+      _pendingNotices.add(tap);
       _openNoticeWhenReady();
     });
   }
@@ -323,35 +329,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         while (mounted && ready && _pendingNotices.isNotEmpty) {
-          final tap = _pendingNotices.removeAt(0);
-          final kind = tap.kind!;
-          if (kind.startsWith('bunny.foreground.')) {
-            final text = switch (kind.split('.').last) {
-              'reminder' => label('定时提醒已到', 'A reminder is due'),
-              'missed' => label('定时任务已错过', 'Scheduled task missed'),
-              'scheduleUnknown' => label('请核对定时任务派发结果', 'Check the dispatch result'),
-              _ => label('定时任务未能派发', 'Scheduled task could not start'),
-            };
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(text),
-              action: SnackBarAction(label: label('查看计划', 'View plan'), onPressed: () {
-                if (mounted) unawaited(_openSchedules(tap.sessionId));
-              }),
-            ));
-          } else if (const {'bunny.reminder', 'bunny.missed', 'bunny.scheduleFailed', 'bunny.scheduleUnknown'}.contains(kind)) {
-            unawaited(_openSchedules(tap.sessionId));
-          } else if (const {'bunny.completed', 'bunny.failed', 'bunny.ask', 'bunny.permission'}.contains(kind)) {
-            if (bunnyTaskLinkTarget('#bunny/task/${tap.sessionId}') != null) {
-              unawaited(_openTaskDetail(tap.sessionId, focusRequest: tap.eventId));
-            }
-          } else if (const {'bunny.chat', 'bunny.mainPermission', 'bunny.mainAsk'}.contains(kind)) {
-            final home = ModalRoute.of(context);
-            Navigator.of(context).popUntil((route) => route == home || route.isFirst);
-            _closeSidebar();
-            _jumpToBottom();
-            final target = _rowKeys[tap.eventId]?.currentContext;
-            if (target != null && target.mounted) await Scrollable.ensureVisible(target, alignment: .4);
-          }
+          await _dispatchNotice(_pendingNotices.removeAt(0));
         }
       } finally {
         _navigatingNotice = false;
@@ -359,6 +337,102 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
     });
     WidgetsBinding.instance.scheduleFrame();
+  }
+
+  Future<void> _dispatchNotice(NotifyTap tap) async {
+    final kind = tap.kind!;
+    if (kind.startsWith('bunny.foreground.')) {
+      final text = switch (kind.split('.').last) {
+        'reminder' => label('定时提醒已到', 'A reminder is due'),
+        'missed' => label('定时任务已错过', 'Scheduled task missed'),
+        'scheduleUnknown' => label('请核对定时任务派发结果', 'Check the dispatch result'),
+        _ => label('定时任务未能派发', 'Scheduled task could not start'),
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(text),
+          action: SnackBarAction(
+            label: label('查看计划', 'View plan'),
+            onPressed: () {
+              if (mounted) unawaited(_openSchedules(tap.sessionId));
+            },
+          ),
+        ),
+      );
+    } else if (const {
+      'bunny.reminder',
+      'bunny.missed',
+      'bunny.scheduleFailed',
+      'bunny.scheduleUnknown',
+    }.contains(kind)) {
+      unawaited(_openSchedules(tap.sessionId));
+    } else if (const {
+      'bunny.chat',
+      'bunny.mainPermission',
+      'bunny.mainAsk',
+      'bunny.completed',
+      'bunny.failed',
+      'bunny.permission',
+      'bunny.ask',
+    }.contains(kind)) {
+      final l = lookupL10n(Localizations.localeOf(context));
+      final id = tap.eventId;
+      if (id == null || id.isEmpty) return;
+      final taskRequest = kind == 'bunny.ask' || kind == 'bunny.permission';
+      final category = kind.substring('bunny.'.length);
+      BunnyData response;
+      try {
+        response = await _taskCall(
+          'notifications',
+          taskRequest ? {} : {'op': 'locate', 'kind': category, 'sessionId': tap.sessionId, 'id': id},
+        );
+      } catch (_) {
+        _showError(l.bunnyNoticesReadError);
+        return;
+      }
+      if (!mounted) return;
+      if (taskRequest) {
+        final live = (response['pending'] as List? ?? const []).whereType<Map>().any(
+          (r) => r['sessionId'] == tap.sessionId && r['id'] == id && r['kind'] == category,
+        );
+        if (!live || bunnyTaskLinkTarget('#bunny/task/${tap.sessionId}') == null) {
+          _showError(l.bunnyNoticesGone);
+          return;
+        }
+        await _openTaskDetail(tap.sessionId, focusRequest: id);
+        return;
+      }
+      final row = response['message'];
+      if (row is! BunnyData || row['role'] != 'assistant' || row['id'] is! String) {
+        _showError(l.bunnyNoticesGone);
+        return;
+      }
+      final target = _rowKeys[row['id']]?.currentContext;
+      if (target != null &&
+          target.mounted &&
+          ModalRoute.isCurrentOf(context) == true &&
+          _scaffoldKey.currentState?.isDrawerOpen != true &&
+          row['ask'] == null) {
+        setState(() => selectedId = row['id']);
+        await Scrollable.ensureVisible(target, alignment: .38);
+        return;
+      }
+      // An older message may not be in the loaded page. Preserve the draft,
+      // scroll position and any open editor under the detail route.
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (route) => Scaffold(
+            appBar: AppBar(title: Text(l.bunnyNoticesDetail)),
+            body: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: _assistantBubble(row, closeDetail: () => Navigator.pop(route)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   bool _taskInboxFetching = false;
@@ -628,9 +702,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         for (final row in incoming) {
           final rowId = '${row['id']}';
           if (row['role'] != 'user' && !currentIds.contains(rowId)) _arrivals.mark(rowId);
-          if (row['reportReply'] != null && !messages.any((m) => m['id'] == row['id'] && m['reportReply'] != null)) {
-            _arrivals.mark('reply:$rowId');
-          }
         }
       }
       setState(() {
@@ -781,7 +852,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final response = await client.call('task/inbox');
       if (!mounted || data == null || failed) return;
       final inbox = bunnyParseTaskInbox(response);
-      final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}:${inbox.reports.replies}';
+      final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}';
       final baseline = _taskReportBaseline;
       final changed = baseline != null && baseline != signature;
       final requests = [
@@ -936,38 +1007,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                   enabled: models.isNotEmpty && !busy && !failed && !waiting && !sending,
                   onTap: () => Navigator.pop(context, role),
                 ),
-              ListTile(
-                key: const Key('bunny.models.asr'),
-                leading: _badge(Icons.graphic_eq_rounded),
-                title: Text(label('语音识别模型', 'Speech recognition')),
-                subtitle: Text(_asrSummary, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.pop(context, 'asr'),
-              ),
-              ListTile(
-                key: const Key('bunny.models.mmx'),
-                leading: _badge(Icons.auto_awesome_outlined),
-                title: const Text('MMX CLI'),
-                subtitle: Text(label('图片、视频、语音和识图', 'Images, video, speech and vision')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.pop(context, 'mmx'),
-              ),
-              ListTile(
-                key: const Key('bunny.models.theme'),
-                leading: _badge(Icons.brightness_6_outlined),
-                title: Text(label('主题', 'Theme')),
-                subtitle: Text(_themeModeLabel(_themeMode)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.pop(context, 'theme'),
-              ),
-              const Divider(indent: 20, endIndent: 20, height: 24),
-              ListTile(
-                key: const Key('bunny.models.providers'),
-                leading: _badge(Icons.dns_outlined),
-                trailing: const Icon(Icons.chevron_right),
-                title: Text(label('管理供应商', 'Manage providers')),
-                onTap: () => Navigator.pop(context, 'providers'),
-              ),
               const SizedBox(height: 16),
             ],
           ),
@@ -975,6 +1014,25 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       ),
     );
     if (!mounted || choice == null) return;
+    await _pickModel(choice);
+  }
+
+  Future<void> _preferences() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await Navigator.of(context).push(BunnySlideRoute<void>(
+      builder: (_) => _BunnyPreferences(home: this),
+    ));
+    if (mounted) await _sidebarKey.currentState?.reload();
+  }
+
+  Future<void> _setting(String choice) async {
+    if (choice == 'notifications') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => BunnyNotificationsPage(channel: widget.notifications ?? NotifyChannel()),
+      ));
+      return;
+    }
+    if (choice == 'history') return _openHistory('all');
     if (choice == 'mmx') {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BunnyMmxPage()));
       if (mounted) await _refreshSettings();
@@ -983,7 +1041,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (choice == 'providers') return _providers();
     if (choice == 'asr') return _openSettings();
     if (choice == 'theme') return _pickTheme();
-    await _pickModel(choice);
   }
 
   ThemeMode get _themeMode {
@@ -1708,6 +1765,30 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (mounted) await _reloadMessages();
   }
 
+  Future<void> _openHistory(String scope) async {
+    await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnyHistoryPage(
+      call: _taskCall,
+      initialScope: scope,
+      openNotes: _openNotes,
+      onDeleted: _afterCleanup,
+    )));
+  }
+
+  Future<void> _afterCleanup() async {
+    if (!mounted) return;
+    // Older pages would otherwise reintroduce a deleted message on merge.
+    setState(() {
+      messages = [];
+      nextCursor = null;
+      loadingOlder = false;
+      replyQuote = null;
+      selectedId = null;
+      _payloads.clear();
+      _lastPayload = null;
+    });
+    await _reloadMessages();
+  }
+
   Future<void> _reloadMessages() async {
     if (!mounted || sending) return;
     await _load(reconnect: false);
@@ -1735,7 +1816,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _deleteCardFile(BunnyFileEntry file) async {
-    if (await deleteBunnyFile(context, _filesCall, file, onConflict: _reloadMessages) && mounted) {
+    if (await deleteBunnyFile(context, _filesCall, file, onConflict: _reloadMessages, mirror: mirror) && mounted) {
       await _reloadMessages();
     }
   }
@@ -1881,17 +1962,33 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _assistantBubble(BunnyData row) {
+  Widget _assistantBubble(BunnyData row, {VoidCallback? closeDetail}) {
     final id = '${row['id']}';
     final report = bunnyTaskReportFromMap(row['taskReport']);
-    final text = report == null ? '${row['text'] ?? ''}' : '${row['reportReply'] ?? ''}';
+    // A report is a navigation card, never a second assistant reply. This
+    // also suppresses legacy report text in copy, quote and notification UI.
+    if (row['taskReport'] != null || row['reportReply'] != null) {
+      if (report == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: BunnyTaskReportCard(
+          report: report,
+          onOpenTask: () => unawaited(_openTaskFromLink(report.taskId)),
+        ),
+      );
+    }
+    final text = '${row['text'] ?? ''}';
     final files = _fileEntries(row);
     final colors = Theme.of(context).colorScheme;
-    final maxWidth = (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .88;
+    final agent = widget.taskChat != null;
+    final maxWidth = agent ? double.infinity : (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .88;
     final selected = selectedId == id;
     final ask = row['ask'];
     String? askQuestion;
-    if (ask is Map && ask['steps'] is List && (ask['steps'] as List).isNotEmpty && (ask['steps'] as List).first is Map) {
+    if (ask is Map &&
+        ask['steps'] is List &&
+        (ask['steps'] as List).isNotEmpty &&
+        (ask['steps'] as List).first is Map) {
       askQuestion = '${((ask['steps'] as List).first as Map)['question']}';
     }
     final hideText = (ask is Map && text == askQuestion && files.isEmpty);
@@ -1905,33 +2002,36 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             GestureDetector(
               key: Key('bunny.bubble.$id'),
               behavior: HitTestBehavior.opaque,
-              onTap: () => _select(row),
-              onLongPress: () => _bubbleMenu(row),
+              onTap: closeDetail == null ? () => _select(row) : null,
+              onLongPress: closeDetail == null ? () => _bubbleMenu(row) : null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      BunnyArt(avatar: true),
-                      SizedBox(width: 8),
-                      Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
+                  if (!agent)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        BunnyArt(avatar: true),
+                        SizedBox(width: 8),
+                        Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                      ],
+                    ),
+                  if (!agent) const SizedBox(height: 6),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: maxWidth),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainer,
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(6),
-                          topRight: Radius.circular(18),
-                          bottomLeft: Radius.circular(18),
-                          bottomRight: Radius.circular(18),
-                        ),
-                      ),
+                      padding: agent ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: agent
+                          ? null
+                          : BoxDecoration(
+                              color: colors.surfaceContainer,
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(6),
+                                topRight: Radius.circular(18),
+                                bottomLeft: Radius.circular(18),
+                                bottomRight: Radius.circular(18),
+                              ),
+                            ),
                       child: BunnyMarkdown(
                         text: text,
                         files: files,
@@ -1944,33 +2044,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                 ],
               ),
             ),
-          if (report != null)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _select(row),
-              onLongPress: () => _bubbleMenu(row),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!showBubble)
-                    Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      BunnyArt(avatar: true),
-                      SizedBox(width: 8),
-                      Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                    ],
+          if (row['historySources'] case final List sources)
+            Wrap(
+              children: [
+                for (final (index, id) in sources.whereType<String>().indexed)
+                  TextButton.icon(
+                    icon: const Icon(Icons.history, size: 16),
+                    label: Text('${lookupL10n(Localizations.localeOf(context)).bunnyHistorySource} [${index + 1}]'),
+                    onPressed: () => openHistorySource(context, _taskCall, id),
                   ),
-                  const SizedBox(height: 6),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: maxWidth),
-                    child: BunnyTaskReportCard(
-                      report: report,
-                      onOpenTask: () => unawaited(_openTaskFromLink(report.taskId)),
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           if (files.isNotEmpty)
             ConstrainedBox(
@@ -1993,22 +2076,40 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             BunnyAskCard(
               messageId: id,
               ask: Map<String, dynamic>.from(ask),
-              onSkip: _skipAsk,
-              onAnswer: _answerAsk,
-              onPermissionDecision: _answerPermission,
+              onSkip: (id) {
+                closeDetail?.call();
+                return _skipAsk(id);
+              },
+              onAnswer: (id, text) {
+                closeDetail?.call();
+                return _answerAsk(id, text);
+              },
+              onPermissionDecision: (id, decision, permission) {
+                closeDetail?.call();
+                return _answerPermission(id, decision, permission);
+              },
               busy: sending || waiting,
             ),
           // Always reserve the action row so selecting a bubble never changes
           // its height or shifts the bubbles around it.
-          SizedBox(height: 36, child: selected ? _actions(row) : null),
+          if (closeDetail == null) SizedBox(height: 36, child: selected ? _actions(row) : null),
         ],
       ),
     );
   }
 
+  String get _replyAuthor {
+    if (widget.taskChat == null) return 'Bunny';
+    final model = widget.taskChat?.catalog['assistant'];
+    return model is Map && model['modelId'] is String ? model['modelId'] as String : label('工作模型', 'Agent');
+  }
+
   Widget _userBubble(BunnyData row) {
     final id = '${row['id']}';
-    final colors = Theme.of(context).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
+    final colors = widget.taskChat == null
+        ? scheme
+        : scheme.copyWith(primary: scheme.surfaceContainerHigh, onPrimary: scheme.onSurface);
     final messageSelected = selectedId == id;
     final quote = row['quote'];
     final read = row['read'] == true || (row['_pending'] == true && waiting && activeRead);
@@ -2046,6 +2147,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (row['quoteDeleted'] == true)
+                        Text(lookupL10n(Localizations.localeOf(context)).bunnyHistoryDeleted,
+                          style: TextStyle(color: colors.onPrimary)),
                       if (quote is Map)
                         Container(
                           margin: const EdgeInsets.only(bottom: 6),
@@ -2054,7 +2158,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                             border: Border(left: BorderSide(color: colors.onPrimary.withValues(alpha: .7), width: 2.5)),
                           ),
                           child: Text(
-                            '${quote['role'] == 'user' ? label('你', 'You') : 'Bunny'}: ${quote['text'] ?? ''}',
+                            '${quote['role'] == 'user' ? label('你', 'You') : _replyAuthor}: ${quote['text'] ?? ''}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -2217,7 +2321,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              '${quote['role'] == 'user' ? label('你', 'You') : 'Bunny'}: ${quote['text'] ?? ''}',
+              '${quote['role'] == 'user' ? label('你', 'You') : _replyAuthor}: ${quote['text'] ?? ''}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
@@ -2316,7 +2420,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final showMic = _showMic && (_mmxReady || (_asrKey != null && _asrKey!.trim().isNotEmpty));
     const radius = BorderRadius.all(Radius.circular(26));
     return Padding(
-      padding: EdgeInsets.fromLTRB(14, 6, 14, compact ? 6 : 14),
+      padding: EdgeInsets.fromLTRB(14, widget.taskChat == null ? 6 : 0, 14, compact ? 6 : 14),
       child: BunnyGlassBackdrop(
         key: const Key('bunny.composer.glass'),
         borderRadius: radius,
@@ -2354,7 +2458,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                   hintMaxLines: 1,
                   hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 16),
-                  hintText: label('给 Bunny 发消息', 'Message Bunny'),
+                  hintText: widget.taskChat == null
+                      ? label('给 Bunny 发消息', 'Message Bunny')
+                      : lookupL10n(Localizations.localeOf(context)).bunnyWorkspaceSend,
                 ),
               ),
               Row(
@@ -2508,26 +2614,40 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               onPressed: data != null && !failed ? _openSidebar : null,
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+          InkWell(
+            key: const Key('bunny.models'),
+            borderRadius: BorderRadius.circular(999),
+            onTap: data != null && !failed ? _models : null,
+            child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 7, 9, 7),
             decoration: BoxDecoration(
               color: colors.surfaceContainerLow.withValues(alpha: theme.brightness == Brightness.dark ? .38 : .52),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: bunnyGlassHairline(context), width: .5),
             ),
-            child: Text(
-              'Bunny',
-              style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('Bunny', style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6)),
+              Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
+            ]),
+          )),
+          Positioned(
+            right: 46,
+            child: IconButton(
+              key: const Key('bunny.history'),
+              tooltip: lookupL10n(Localizations.localeOf(context)).bunnyHistorySearch,
+              style: actionStyle,
+              icon: const Icon(Icons.search_rounded, size: 22),
+              onPressed: data != null && !failed && !sending ? () => _openHistory('main') : null,
             ),
           ),
           Align(
             alignment: Alignment.centerRight,
             child: IconButton(
-              key: const Key('bunny.models'),
+              key: const Key('bunny.preferences'),
               tooltip: label('设置', 'Settings'),
               style: actionStyle,
               icon: const Icon(Icons.settings_outlined, size: 21),
-              onPressed: data != null && !failed && !waiting && !sending ? _models : null,
+              onPressed: _preferences,
             ),
           ),
         ],
@@ -2543,6 +2663,15 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       return task.layout(
         _composer(context, MediaQuery.sizeOf(context).width < 400),
         (row) => row['role'] == 'user' ? _userBubble(row) : _assistantBubble(row),
+        (message) {
+          if (message == null) return draft.text.isEmpty && attachment == null && replyQuote == null;
+          final text = message['text'] as String;
+          draft.value = TextEditingValue(text: draft.text.isEmpty ? text : '$text\n${draft.text}',
+              selection: TextSelection.collapsed(offset: text.length));
+          if (message['quote'] is Map) replyQuote ??= Map<String,dynamic>.from(message['quote'] as Map);
+          setState(() {});
+          return true;
+        },
       );
     }
     final theme = Theme.of(context);
@@ -2678,7 +2807,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                               if (ready && !hasModel)
                                                 FilledButton.tonalIcon(
                                                   key: const Key('bunny.setupModel'),
-                                                  onPressed: _models,
+                                                  onPressed: _preferences,
                                                   icon: const Icon(Icons.tune_rounded, size: 18),
                                                   label: Text(label('设置模型', 'Set up models')),
                                                 ),
@@ -2745,7 +2874,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                     child: entry,
                                                   );
                                             return RepaintBoundary(key: ValueKey(id), child: _arrivals.wrap(
-                                              row['reportReply'] == null ? id : 'reply:$id', keyed, outgoing: row['role'] == 'user',
+                                              id, keyed, outgoing: row['role'] == 'user',
                                             ));
                                           },
                                         ),
@@ -2841,48 +2970,29 @@ class _MeasureSizeState extends State<_MeasureSize> {
 }
 
 class BunnyThinkingBubble extends StatelessWidget {
-  const BunnyThinkingBubble({super.key});
+  const BunnyThinkingBubble({super.key, this.agent = false});
+  final bool agent;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final text = zh ? '正在思考' : 'Thinking';
-    return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              BunnyArt(avatar: true),
-              SizedBox(width: 8),
-              Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Container(
-            key: const Key('bunny.thinking'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLow,
-              border: Border.all(color: colors.outlineVariant),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(6),
-                topRight: Radius.circular(18),
-                bottomLeft: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-              ),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(text, style: TextStyle(fontSize: 15, color: colors.onSurfaceVariant)),
-              const SizedBox(width: 6),
-              const BunnyThinkingDots(),
-            ]),
-          ),
-        ],
-      ),
+    if (agent) {
+      return Padding(
+        key: const Key('bunny.thinking'),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          Text(text, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant)),
+          const SizedBox(width: 6),
+          const BunnyThinkingDots(),
+        ]),
+      );
+    }
+    return const Padding(
+      key: Key('bunny.thinking'),
+      padding: EdgeInsets.symmetric(vertical: 12),
+      child: Align(alignment: AlignmentDirectional.centerStart, child: BunnyThinkingDots()),
     );
   }
 }

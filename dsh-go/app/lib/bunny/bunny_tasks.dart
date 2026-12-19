@@ -161,6 +161,9 @@ class BunnyTaskModel {
     this.goal,
     this.userWords,
     this.doneWhen = const [],
+    this.interruptVersion,
+    this.queuedMessages = const [],
+    this.queuedFiles = const [],
     this.assignedAtMs = 0,
     this.scheduledAtMs = 0,
     this.completionState,
@@ -212,6 +215,9 @@ class BunnyTaskModel {
       goal: _nonEmpty(map['goal']),
       userWords: _nonEmpty(map['userWords']),
       doneWhen: doneWhen,
+      interruptVersion: _nonEmpty(map['interruptVersion']),
+      queuedFiles: (map['queuedFiles'] as List? ?? const []).whereType<String>().take(32).toList(),
+      queuedMessages: (map['queuedMessages'] as List? ?? const []).whereType<String>().take(32).toList(),
       assignedAtMs: _positiveInt(map['assignedAtMs']),
       scheduledAtMs: _positiveInt(map['scheduledAtMs']),
       completionState: _nonEmpty(completion?['state']),
@@ -237,6 +243,9 @@ class BunnyTaskModel {
   final String? goal;
   final String? userWords;
   final List<String> doneWhen;
+  final String? interruptVersion;
+  final List<String> queuedMessages;
+  final List<String> queuedFiles;
   final int assignedAtMs;
   final int scheduledAtMs;
   final String? completionState;
@@ -438,6 +447,7 @@ class BunnyTaskToolCall {
     this.finishedAtMs,
     this.status = 'running',
     this.durationMs,
+    this.description,
     this.args,
     this.result,
     this.error,
@@ -455,6 +465,7 @@ class BunnyTaskToolCall {
   final int? finishedAtMs;
   final String status;
   final int? durationMs;
+  final String? description;
   final Object? args;
   final Object? result;
   final Object? error;
@@ -667,8 +678,14 @@ String bunnyTaskDurationLabel(int? ms, bool zh) {
     final seconds = (ms / 1000).toStringAsFixed(1);
     return zh ? '$seconds 秒' : '$seconds s';
   }
-  final minutes = ms ~/ 60000;
-  final seconds = ((ms % 60000) / 1000).round();
+  final total = (ms / 1000).round();
+  final minutes = total ~/ 60;
+  final seconds = total % 60;
+  if (minutes >= 60) {
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    return zh ? '$hours 小时 $rest 分 $seconds 秒' : '${hours}h ${rest}m ${seconds}s';
+  }
   return zh ? '$minutes 分 $seconds 秒' : '${minutes}m ${seconds}s';
 }
 
@@ -722,6 +739,7 @@ IconData bunnyTaskToolIcon(String name) => switch (name) {
   'read' || 'read_file' || 'read_attachment' => Icons.description_outlined,
   'list_files' => Icons.folder_open_rounded,
   'run_code' => Icons.code_rounded,
+  'bash' || 'terminal' => Icons.terminal_rounded,
   _ => Icons.build_outlined,
 };
 
@@ -858,6 +876,7 @@ class _ToolDraft {
   int startedAtMs = 0;
   int? finishedAtMs;
   int? durationMs;
+  String? description;
   Object? args;
   Object? result;
   Object? error;
@@ -875,6 +894,7 @@ class _ToolDraft {
     finishedAtMs: finishedAtMs,
     status: status,
     durationMs: durationMs,
+    description: description,
     args: args,
     result: result,
     error: error,
@@ -965,7 +985,9 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
       if (text.isEmpty) continue;
       draftList.add(_Draft(
         kind: BunnyTaskItemKind.thinking,
-        id: eventId,
+        id: roundId != null && _positiveInt(payload['step']) > 0
+            ? 'thinking:$roundId:${payload['step']}'
+            : eventId,
         seq: seq,
         createdAtMs: at,
         text: text,
@@ -1001,6 +1023,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
       if (permissionRequestId != null) tool.permissionRequestId = permissionRequestId;
       if (isStart) {
         if (tool.startedAtMs <= 0) tool.startedAtMs = at;
+        tool.description = _nonEmpty(payload['description']);
         if (payload.containsKey('args')) tool.args = payload['args'];
         tool.truncated = tool.truncated || truncated;
         if (draft.createdAtMs <= 0) draft.createdAtMs = at;
@@ -1230,8 +1253,19 @@ Map<String, dynamic> bunnyParseTaskPage(Map<String, dynamic> response, String se
   final nextCursorRaw = response['nextCursor'];
   final expectedCursor = events.isEmpty ? afterSeq : last;
   if (nextCursorRaw is! int || nextCursorRaw != expectedCursor) throw const FormatException('cursor');
+  final live = _asMap(response['liveThinking']);
   return {
     'task': task,
+    // The transient tail is for display only. Never put it in the replay
+    // buffer or use it as the next cursor, even while a sheet is open.
+    if (task.state == 'running' && response['hasMore'] != true && live != null &&
+        _nonEmpty(live['roundId']) != null && _positiveInt(live['step']) > 0 && _nonEmpty(live['text']) != null)
+      'live': <String, dynamic>{
+        'seq': expectedCursor + 1,
+        'type': 'thinking.summary',
+        'roundId': live['roundId'],
+        'payload': live,
+      },
     'events': events,
     'nextCursor': expectedCursor,
     'hasMore': response['hasMore'] == true,

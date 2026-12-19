@@ -119,6 +119,26 @@ function fakeStore(seed) {
   };
 }
 
+// Batch removal is all-or-nothing. Retention never touches live files.
+{
+  const db = testDb();
+  const store = createDeliverableStore({db});
+  const a = store.deliver({name:'a.txt',content:'one'});
+  const b = store.deliver({name:'b.txt',content:'two'});
+  const keep = store.deliver({name:'c.txt',content:'keep'});
+  assert.throws(()=>store.handle({op:'trashFiles',items:[a,{...b,version:'old'}]}), /version_conflict/);
+  assert.equal(store.read(a.id).text,'one');
+  assert.equal(store.handle({op:'trashFiles',items:[a,b]}).moved,2);
+  assert.throws(()=>store.handle({op:'setRetention',days:-1}), /invalid_request/);
+  db.exec("UPDATE preview_trash SET deleted_at=1 WHERE path='a.txt'");
+  assert.equal(store.handle({op:'listTrash'}).items.length,2);
+  assert.equal(store.handle({op:'setRetention',days:7}).purged,1);
+  db.exec('UPDATE preview_trash SET deleted_at=1');
+  const reopened=createDeliverableStore({db});
+  assert.equal(reopened.handle({op:'listTrash'}).items.length,0);
+  assert.equal(reopened.read(keep.id).text,'keep');
+}
+
 // Real SQLite-backed store delete operations.
 {
   const db = testDb();
@@ -142,6 +162,58 @@ function fakeStore(seed) {
 }
 
 // Permission mode classification and answer parsing.
+// No trash content can enter the model's normal file or path APIs. Restoring
+// the original IDs reconnects old cards, but old approvals no longer apply.
+{
+  const db = testDb();
+  const store = createDeliverableStore({ db });
+  const root = store.deliver({ name: 'story.txt', content: 'old story' });
+  const nested = store.deliver({ name: 'nested.txt', folder: '工作/深层', content: 'never export' });
+  store.mkdir({ parent: '工作', name: '空' });
+  store.handle({op: 'trashFile', ...root});
+  const folder = store.list().folders.find(f => f.path === '工作');
+  store.handle({op: 'trashFolder', ...folder});
+  const reopened = createDeliverableStore({ db });
+  const op = (name, item) => reopened.handle({ op: name, id: item?.id, version: item?.version });
+  const snapshot = op('listTrash');
+  assert.equal(snapshot.items.length, 2);
+  assert.doesNotMatch(JSON.stringify(snapshot), /never export|old story/);
+  assert.deepEqual(reopened.exportAll(), { folders: [], files: [] });
+  assert.equal(reopened.scanPaths('').length, 0);
+  assert.throws(() => reopened.read(nested.id));
+  const entry = snapshot.items.find(row => row.kind === 'file');
+  const tree = snapshot.items.find(row => row.kind === 'folder');
+  assert.equal(tree.files, 1);
+  assert.throws(() => op('purgeTrash', { ...entry, version: 'stale' }), /version_conflict/);
+  const current = reopened.deliver({ name: 'story.txt', content: 'new story' });
+  reopened.mkdir({ name: '工作' });
+  assert.equal(op('restoreTrash', entry).path, 'story (2).txt');
+  assert.equal(reopened.read(root.id).text, 'old story');
+  assert.equal(reopened.read(current.id).text, 'new story');
+  assert.throws(() => op('restoreTrash', entry), /version_conflict/);
+  assert.throws(() => op('emptyTrash', snapshot), /version_conflict/);
+  db.exec("CREATE TRIGGER fail_restore BEFORE INSERT ON preview_files BEGIN SELECT RAISE(ABORT,'test'); END");
+  assert.throws(() => op('restoreTrash', tree), /test/);
+  assert.equal(op('listTrash').items.length, 1);
+  assert.deepEqual(reopened.exportAll().folders, ['工作']);
+  db.exec('DROP TRIGGER fail_restore');
+  assert.equal(op('restoreTrash', tree).path, '工作 (2)');
+  assert.ok(reopened.exportAll().folders.includes('工作 (2)/空'));
+  assert.equal(reopened.read(nested.id).folder, '工作 (2)/深层');
+  reopened.deleteFile(reopened.get(nested.id));
+  op('purgeTrash', op('listTrash').items[0]);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM preview_trash_files').get().n, 0);
+  reopened.deleteFile(current);
+  op('restoreTrash', op('listTrash').items[0]);
+  assert.throws(() => reopened.deleteFile(current), /version_conflict/);
+  reopened.deleteFile(reopened.get(current.id));
+  const old = op('listTrash');
+  reopened.deleteFile(reopened.get(root.id));
+  assert.throws(() => op('emptyTrash', old), /version_conflict/);
+  assert.equal(op('emptyTrash', op('listTrash')).purged, 2);
+  assert.equal(op('listTrash').items.length, 0);
+}
+
 assert.equal(permissionRequired('default', 'deliver_file', {}), null);
 assert.equal(permissionRequired('bypassPermissions', 'delete_deliverable', {}), null);
 assert.ok(permissionRequired('default', 'move_deliverable', { id: 'f1', folder: '归档' }));
@@ -232,7 +304,7 @@ assert.equal(permissionAnswerAllows(''), false);
   await coordinate(deleteRun, { client: deleteClient, input: [{ role: 'user', content: '删除' }], check() {}, files: { store: deleteStore } }, () => {});
   assert.equal(deleteStore.calls.length, 0);
   assert.equal(deleteRun.ask.permission.action, 'delete_deliverable');
-  assert.match(deleteRun.ask.steps[0].question, /无法撤销/);
+  assert.match(deleteRun.ask.steps[0].question, /移到回收站，可还原/);
 }
 
 // Bypass mode executes destructive tools directly.

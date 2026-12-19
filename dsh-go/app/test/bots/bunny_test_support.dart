@@ -220,12 +220,12 @@ class FakeBunnyClient extends BunnyClient {
       file['folder'] = body['folder'] ?? '';
       return {'file': Map<String, dynamic>.from(file)..remove('content')};
     }
-    if (op == 'deleteFile') {
+    if (op == 'trashFile') {
       final file = files.remove('${body['id']}');
       if (file == null) throw StateError('missing');
       return {'file': Map<String, dynamic>.from(file)..remove('content')};
     }
-    if (op == 'deleteFolder') {
+    if (op == 'trashFolder') {
       final oldPath = '${body['path']}';
       files.removeWhere((_, f) {
         final folder = '${f['folder'] ?? ''}';

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 
 import 'bunny_files.dart';
 import 'bunny_home.dart';
+import 'bunny_history.dart';
+import '../l10n/l10n.dart';
 import 'bunny_local_files.dart';
 import 'bunny_attachments.dart';
 import 'bunny_settings.dart';
@@ -14,6 +16,9 @@ import 'bunny_tasks.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
+
+part 'bunny_task_activity.dart';
+part 'bunny_queue.dart';
 
 /// Chat with a work model using the same composer and bubbles as the main
 /// conversation. It shares the same taskId as the sidebar,
@@ -92,22 +97,21 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   String? _appendRequestId;
   String _appendRequestText = '';
   String? _actionError;
-  final Set<String> _expandedTools = {};
-  final Set<int> _expandedThinking = {};
+  final _timeline = ValueNotifier<List<BunnyTaskTimelineItem>>([]);
+  BunnyData? _live;
+
+  void _updateTail(BunnyData parsed) {
+    _cursor = parsed['nextCursor'] as int;
+    _hasMore = parsed['hasMore'] as bool;
+    _live = parsed['live'] as BunnyData?;
+    _rebuildTimeline();
+  }
+
+  void _rebuildTimeline() {
+    _timeline.value = bunnyBuildTaskTimeline([..._events, ?_live]);
+  }
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
-
-  void _toggleTool(String id) {
-    setState(() {
-      if (!_expandedTools.add(id)) _expandedTools.remove(id);
-    });
-  }
-
-  void _toggleThinking(int seq) {
-    setState(() {
-      if (!_expandedThinking.add(seq)) _expandedThinking.remove(seq);
-    });
-  }
 
   @override
   void initState() {
@@ -120,6 +124,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   void dispose() {
     _generation++;
     _pollTimer?.cancel();
+    _timeline.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -154,50 +159,107 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     );
   }
 
-  Future<void> _stopTask() async {
-    final task = _task;
-    if (task == null || _stopping) return;
+  Future<void> _stopTask({bool advance = false, int index = 0, BunnyTaskModel? displayed}) async {
+    final task = displayed ?? _task;
+    final version = task?.interruptVersion;
+    if (task == null || version == null || _stopping || _appending) return;
     final zh = _zh;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        key: const Key('bunny.task.stop.dialog'),
-        title: Text(zh ? '停止任务？' : 'Stop task?'),
-        content: Text(zh ? '正在执行的工作会被中止，已生成的记录会保留。' : 'Active work will be aborted; existing records stay.'),
-        actions: [
-          TextButton(
-            key: const Key('bunny.task.stop.cancel'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(zh ? '继续运行' : 'Keep running'),
+    final labels = lookupL10n(Localizations.localeOf(context));
+    if (!advance) {
+      final queued = task.queuedMessages.length;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          key: const Key('bunny.task.stop.dialog'),
+          title: Text(labels.bunnyWorkspaceStopTitle),
+          content: Text(
+            [
+              labels.bunnyWorkspaceStopHint,
+              if (queued > 0) labels.bunnyWorkspaceDrop(queued),
+              if (task.pendingRequest != null) labels.bunnyWorkspaceCloseRequest,
+            ].join('\n'),
           ),
-          FilledButton(
-            key: const Key('bunny.task.stop.confirm'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(zh ? '停止' : 'Stop'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+          actions: [
+            TextButton(
+              key: const Key('bunny.task.stop.cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(zh ? '继续运行' : 'Keep running'),
+            ),
+            FilledButton(
+              key: const Key('bunny.task.stop.confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(zh ? '停止' : 'Stop'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     setState(() {
       _stopping = true;
       _actionError = null;
     });
     try {
-      await widget.call('task/stop', {'sessionId': widget.sessionId});
+      await widget.call('task/stop', {'sessionId': widget.sessionId, 'version': version, 'advance': advance, if (index != 0) 'index': index});
+      if (mounted) await _load();
+    } on BunnyConflictException {
       if (!mounted) return;
-      setState(() => _stopping = false);
       await _load();
+      if (mounted) _showActionError(labels.bunnyWorkspaceChanged);
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _stopping = false);
-      _showActionError(bunnyTaskErrorText(error, zh));
+      if (mounted) _showActionError(bunnyTaskErrorText(error, zh));
+    } finally {
+      if (mounted) setState(() => _stopping = false);
     }
   }
 
+  late final _preferences = widget.settings ?? BunnySettings();
+
+  Future<void> _queueAction(BunnyTaskModel task, int index, String op, bool Function(BunnyData?) restore, [int? to]) async {
+    if (_stopping || _appending || task.interruptVersion == null) return;
+    final labels = lookupL10n(Localizations.localeOf(context));
+    if (op == 'edit' && !restore(null)) {
+      _showActionError(labels.bunnyPrefDraftBusy);
+      return;
+    }
+    setState(() {
+      _stopping = true;
+      _actionError = null;
+    });
+    try {
+      final result = await widget.call('task/stop', {
+        'sessionId': widget.sessionId, 'version': task.interruptVersion,
+        'op': op, 'index': index, 'to': ?to,
+      });
+      if (!mounted) return;
+      if (op == 'edit') {
+        restore(result);
+        if (result['file'] != null) _showActionError(labels.bunnyPrefReselect);
+      }
+      // Keep previously loaded pages and the reader's scroll position. A
+      // concurrent poll may still be serving the pre-mutation snapshot.
+      await _refreshTail();
+      if (mounted && _task?.interruptVersion == task.interruptVersion) await _load();
+    } catch (_) {
+      if (!mounted) return;
+      await _load();
+      _showActionError(labels.bunnyWorkspaceChanged);
+    } finally {
+      if (mounted) setState(() => _stopping = false);
+    }
+  }
+
+  Widget _queueBar(BunnyTaskModel task, bool Function(BunnyData?) restore) => _TaskQueue(
+    task: task,
+    preferences: _preferences,
+    busy: _stopping || _appending || task.interruptVersion == null,
+    advance: (i) => _stopTask(advance: true, index: i, displayed: task),
+    action: (i, op, to) => _queueAction(task, i, op, restore, to),
+  );
+
   Future<bool> _sendAppend(BunnyData payload) async {
     final task = _task;
-    if (task == null || _appending) return false;
+    if (task == null || _appending || _stopping) return false;
     final zh = _zh;
     final text = payload['text'] as String;
     final signature = jsonEncode(payload);
@@ -225,7 +287,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         await const DeviceBunnyLocalFilePicker().reserveTask(fileId, '${widget.sessionId}:$requestId');
         if (!mounted) return false;
       }
-      await widget.call('task/append', {'sessionId': widget.sessionId, ...payload, 'requestId': requestId});
+      final displayed = _task;
+      final immediate = displayed?.state == 'running' && displayed?.pendingRequest == null &&
+          await _preferences.immediateSend();
+      final outcome = await widget.call('task/append', {
+        'sessionId': widget.sessionId, ...payload, 'requestId': requestId,
+        if (immediate && displayed?.interruptVersion != null) 'interruptVersion': displayed!.interruptVersion,
+      });
       if (!mounted) return true;
 
       _appendRequestId = null;
@@ -235,6 +303,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         _actionError = null;
       });
       await _load();
+      if (mounted && outcome['advanced'] == false) {
+        _showActionError(lookupL10n(Localizations.localeOf(context)).bunnyWorkspaceChanged);
+      }
       return true;
     } catch (error) {
       if (!mounted) return false;
@@ -278,8 +349,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         _events
           ..clear()
           ..addAll(events);
-        _cursor = parsed['nextCursor'] as int;
-        _hasMore = parsed['hasMore'] as bool;
+        _updateTail(parsed);
         _loading = false;
         _error = null;
         _moreError = null;
@@ -317,6 +387,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       final earlier = (parsed['events'] as List<BunnyData>).where((e) => (e['seq'] as int) <= end);
       setState(() {
         _events.insertAll(0, earlier);
+        _rebuildTimeline();
         _olderThrough = after;
       });
     } catch (error) {
@@ -344,8 +415,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
         _events.addAll(events);
-        _cursor = parsed['nextCursor'] as int;
-        _hasMore = parsed['hasMore'] as bool;
+        _updateTail(parsed);
         _loadingMore = false;
         _moreError = null;
       });
@@ -372,7 +442,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     _pollTimer?.cancel();
     final task = _task;
     if (!mounted || task == null || !_isActive(task.state)) return;
-    _pollTimer = Timer(const Duration(seconds: 3), () {
+    final delay = task.state == 'running'
+        ? Duration(milliseconds: _live == null ? 650 : 280)
+        : const Duration(seconds: 3);
+    _pollTimer = Timer(delay, () {
       if (mounted) unawaited(_refreshTail());
     });
   }
@@ -387,15 +460,15 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       if (!mounted || generation != _generation) return;
       final events = parsed['events'] as List<Map<String, dynamic>>;
       _markNewEvents(events, parsed['task'] as BunnyTaskModel);
-      final follow = events.isNotEmpty && _scroll.hasClients && _scroll.position.extentAfter < 72;
+      final follow = (events.isNotEmpty || (_live == null && parsed['live'] != null)) &&
+          _scroll.hasClients && _scroll.position.extentAfter < 72;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
         _events.addAll(events);
-        _cursor = parsed['nextCursor'] as int;
-        _hasMore = parsed['hasMore'] as bool;
+        _updateTail(parsed);
       });
       if (follow) _followLatest();
-      await _markSeen();
+      if (events.isNotEmpty) await _markSeen();
     } catch (_) {
       // Keep the last good replay; the next one-shot poll retries while active.
     } finally {
@@ -436,6 +509,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final zh = _zh;
+    final labels = lookupL10n(Localizations.localeOf(context));
     final title = _task?.displayTitle(zh) ?? (zh ? '任务详情' : 'Task details');
     return BunnyHome(
       client: widget.client,
@@ -446,52 +520,124 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         showTime: _showFullTime,
         catalog: _catalog,
         changePermission: widget.changePermission,
-        layout: (composer, bubble) => ScrollConfiguration(
-            behavior: bunnyNoStretchScrollBehavior,
-            child: Scaffold(
-              appBar: AppBar(
-                title: TextButton(
-                  key: const Key('bunny.task.header'),
-                  onPressed: _task == null ? null : () => showModalBottomSheet<void>(
-                    context: context, showDragHandle: true, useSafeArea: true,
-                    builder: (context) => SingleChildScrollView(child: _header(context, theme, zh, _task!)),
-                  ),
-                  child: Text(title, key: const Key('bunny.task.title'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-                actions: [
-                  if (_task != null) _StateChip(state: _task!.state, zh: zh),
-                  if (_task != null && _isActive(_task!.state))
-                    IconButton(
-                      key: const Key('bunny.task.stop'),
-                      tooltip: zh ? '停止任务' : 'Stop task',
-                      onPressed: _stopping ? null : _stopTask,
-                      icon: const Icon(Icons.stop_circle_outlined),
+        layout: (composer, bubble, restore) => ScrollConfiguration(
+          behavior: bunnyNoStretchScrollBehavior,
+          child: Scaffold(
+            appBar: AppBar(
+              title: TextButton(
+                key: const Key('bunny.task.header'),
+                onPressed: _task == null
+                    ? null
+                    : () => showModalBottomSheet<void>(
+                        context: context,
+                        showDragHandle: true,
+                        useSafeArea: true,
+                        builder: (context) => SingleChildScrollView(child: _header(context, theme, zh, _task!)),
+                      ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      key: const Key('bunny.task.title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                     ),
+                    if (_task != null && MediaQuery.sizeOf(context).width < 500)
+                      KeyedSubtree(
+                        key: const Key('bunny.task.state'),
+                        child: Text(
+                          bunnyTaskStateLabel(_task!.state, zh),
+                          style: TextStyle(fontSize: 11, color: bunnyTaskStateColor(context, _task!.state)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                if (_task != null && MediaQuery.sizeOf(context).width >= 500) _StateChip(state: _task!.state, zh: zh),
+                if (_task != null && _isActive(_task!.state))
+                  IconButton(
+                    key: const Key('bunny.task.stop'),
+                    tooltip: labels.bunnyWorkspaceStop,
+                    onPressed: _stopping || _appending || _task!.interruptVersion == null ? null : () => _stopTask(),
+                    icon: const Icon(Icons.stop_circle_outlined),
+                  ),
+                IconButton(
+                  key: const Key('bunny.task.history'),
+                  tooltip: lookupL10n(Localizations.localeOf(context)).bunnyHistorySearch,
+                  icon: const Icon(Icons.search_rounded),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => BunnyHistoryPage(call: widget.call, task: widget.sessionId),
+                    ),
+                  ),
+                ),
+                if (MediaQuery.sizeOf(context).width >= 500)
                   IconButton(
                     key: const Key('bunny.task.refresh'),
                     tooltip: zh ? '刷新任务' : 'Refresh task',
                     icon: const Icon(Icons.refresh_rounded),
                     onPressed: _loading ? null : _load,
                   ),
-                ],
-              ),
-              body: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 740),
-                    child: Column(
-                      children: [
-                        if (_loading && _task != null) const LinearProgressIndicator(minHeight: 2),
-                        if (_actionError != null)
-                          Text(_actionError!, key: const Key('bunny.task.actionError'), style: TextStyle(color: theme.colorScheme.error)),
-                        Expanded(child: _body(context, theme, zh, bubble)),
-                        if (_task != null && !_isCancelled(_task!.state)) composer,
-                      ],
-                    ),
+              ],
+            ),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 740),
+                  child: Column(
+                    children: [
+                      if (_loading && _task != null) const LinearProgressIndicator(minHeight: 2),
+                      if (_actionError != null)
+                        Text(
+                          _actionError!,
+                          key: const Key('bunny.task.actionError'),
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                      Expanded(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            _body(context, theme, zh, bubble),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 6,
+                              child: Center(
+                                child: ListenableBuilder(
+                                  listenable: _scroll,
+                                  builder: (context, _) {
+                                    if (!_scroll.hasClients ||
+                                        !_scroll.position.hasContentDimensions ||
+                                        _scroll.position.extentAfter < 180) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return IconButton.filledTonal(
+                                      key: const Key('bunny.task.bottom'),
+                                      tooltip: labels.chatBackToBottom,
+                                      icon: const Icon(Icons.arrow_downward_rounded, size: 19),
+                                      onPressed: () {
+                                        _followLatest();
+                                        WidgetsBinding.instance.scheduleFrame();
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_task?.queuedMessages.isNotEmpty == true) _queueBar(_task!, restore),
+                      if (_task != null && !_isCancelled(_task!.state)) composer,
+                    ],
                   ),
                 ),
               ),
             ),
+          ),
         ),
       ),
     );
@@ -544,7 +690,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
       );
     }
     final colors = theme.colorScheme;
-    final items = bunnyBuildTaskTimeline(_events);
+    final items = _timeline.value;
     final marks = bunnyTimelineMarks([
       for (final item in items) {'id': item.id, 'createdAtMs': item.createdAtMs},
     ]);
@@ -589,25 +735,42 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                 style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
               ),
             ),
-          for (final item in items) if (!pinned || item.request?.requestId != widget.focusRequest) ...[
-            if (marks[item.id] != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Center(
-                  child: Text(
-                    bunnyFormatTimeMark(context, marks[item.id]!),
-                    key: Key('bunny.task.time.${item.id}'),
-                    style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant, fontWeight: FontWeight.w500),
-                  ),
-                ),
+          for (final group in _activityGroups(items)) ...[
+            if (_activity(group.first)) ...[
+              _ActivitySummary(
+                group: group,
+                zh: zh,
+                timeline: _timeline,
+                openFile: (file) => unawaited(_openArtifact(file)),
               ),
-            if (item.kind == BunnyTaskItemKind.request || item.kind == BunnyTaskItemKind.message)
-              _arrivals.wrap('task:${item.seq}', _timelineItem(context, item, zh, nowMs, bubble),
-                  outgoing: item.role == 'user')
-            else
-              _timelineItem(context, item, zh, nowMs, bubble),
+              for (final entry in group)
+                for (final file in entry.tool?.artifacts ?? const <BunnyTaskArtifact>[])
+                  _ArtifactRow(artifact: file, zh: zh, onOpen: () => unawaited(_openArtifact(file))),
+            ] else
+              for (final item in group)
+                if (!pinned || item.request?.requestId != widget.focusRequest) ...[
+                  if (marks[item.id] != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Center(
+                        child: Text(
+                          bunnyFormatTimeMark(context, marks[item.id]!),
+                          key: Key('bunny.task.time.${item.id}'),
+                          style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ),
+                  if (item.kind == BunnyTaskItemKind.request || item.kind == BunnyTaskItemKind.message)
+                    _arrivals.wrap(
+                      'task:${item.seq}',
+                      _timelineItem(context, item, zh, nowMs, bubble),
+                      outgoing: item.role == 'user',
+                    )
+                  else
+                    _timelineItem(context, item, zh, nowMs, bubble),
+                ],
           ],
-          if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(),
+          if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(agent: true),
           if (_hasMore || _moreError != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -623,11 +786,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                         style: TextStyle(fontSize: 12, color: colors.error),
                       ),
                     ),
-                  if (_hasMore) FilledButton.tonal(
-                    key: const Key('bunny.task.loadMore'),
-                    onPressed: _loadingMore ? null : _loadMore,
-                    child: Text(_loadingMore ? (zh ? '加载中…' : 'Loading…') : (zh ? '加载更多' : 'Load more')),
-                  ),
+                  if (_hasMore)
+                    FilledButton.tonal(
+                      key: const Key('bunny.task.loadMore'),
+                      onPressed: _loadingMore ? null : _loadMore,
+                      child: Text(_loadingMore ? (zh ? '加载中…' : 'Loading…') : (zh ? '加载更多' : 'Load more')),
+                    ),
                 ],
               ),
             ),
@@ -642,24 +806,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
         key: Key('bunny.task.message.${item.seq}'),
         child: bubble({...item.messageExtras, 'id': item.id, 'role': item.role, 'text': item.text, 'createdAtMs': item.createdAtMs}),
       ),
-      BunnyTaskItemKind.thinking => _ThinkingCard(
-        key: ValueKey('thinking-${item.seq}'),
-        thinking: item.thinking!,
-        seq: item.seq,
-        zh: zh,
-        expanded: _expandedThinking.contains(item.seq),
-        onToggle: () => _toggleThinking(item.seq),
-      ),
-      BunnyTaskItemKind.tool => _ToolCard(
-        key: ValueKey('tool-${item.tool?.toolCallId ?? item.id}'),
-        tool: item.tool!,
-        truncated: item.tool!.truncated,
-        zh: zh,
-        showTime: _showFullTime,
-        expanded: _expandedTools.contains(item.tool!.toolCallId),
-        onToggle: () => _toggleTool(item.tool!.toolCallId),
-        onOpenArtifact: (artifact) => unawaited(_openArtifact(artifact)),
-      ),
+      BunnyTaskItemKind.thinking || BunnyTaskItemKind.tool => const SizedBox.shrink(),
       BunnyTaskItemKind.request => _requestCard(item.request!),
       BunnyTaskItemKind.artifact => _ArtifactRow(
         artifact: item.artifact!,
@@ -828,210 +975,6 @@ class _StateChip extends StatelessWidget {
   }
 }
 
-class _ToolCard extends StatelessWidget {
-  const _ToolCard({
-    super.key,
-    required this.tool,
-    required this.truncated,
-    required this.zh,
-    required this.showTime,
-    required this.expanded,
-    required this.onToggle,
-    required this.onOpenArtifact,
-  });
-  final BunnyTaskToolCall tool;
-  final bool truncated;
-  final bool zh;
-  final ValueChanged<int> showTime;
-  final bool expanded;
-  final VoidCallback onToggle;
-  final ValueChanged<BunnyTaskArtifact> onOpenArtifact;
-
-  Color _statusColor(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return switch (tool.status) {
-      'completed' => Theme.of(context).brightness == Brightness.dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
-      'failed' || 'denied' => colors.error,
-      'awaiting_user' || 'awaiting_approval' => colors.tertiary,
-      'running' || 'in_progress' => colors.primary,
-      _ => colors.onSurfaceVariant,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final statusColor = _statusColor(context);
-    final statusLabel = bunnyTaskToolStatusLabel(tool.status, zh);
-    final summary = bunnyToolResultSummary(tool, zh);
-    final duration = bunnyTaskDurationLabel(tool.durationMs, zh);
-    final sections = expanded ? bunnyToolDetailSections(tool, zh) : const <({String label, String value})>[];
-    final title = tool.name.isEmpty ? (zh ? '工具调用' : 'Tool call') : tool.name;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Container(
-        key: Key('bunny.task.tool.${tool.toolCallId}'),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            InkWell(
-              key: Key('bunny.task.tool.toggle.${tool.toolCallId}'),
-              onTap: onToggle,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(bunnyTaskToolIcon(tool.name), size: 18, color: colors.onSurfaceVariant),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: statusColor.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            statusLabel,
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
-                          ),
-                        ),
-                        Icon(
-                          expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                          size: 20,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 26, right: 4),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 3,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (duration.isNotEmpty)
-                            Tooltip(
-                              message: tool.createdAtMs > 0 ? bunnyFormatFullTime(context, tool.createdAtMs) : duration,
-                              child: Text(duration, style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
-                            ),
-                          if (truncated)
-                            Text(
-                              zh ? '已截断' : 'Truncated',
-                              key: Key('bunny.task.tool.truncated.${tool.toolCallId}'),
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.onSurfaceVariant),
-                            ),
-                          if (tool.replayed)
-                            Text(
-                              zh ? '已重放' : 'Replayed',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.onSurfaceVariant),
-                            ),
-                          if (summary.isNotEmpty)
-                            Text(
-                              summary,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (expanded) ...[
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final section in sections) ...[
-                      Text(
-                        section.label,
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: SelectableText(
-                          section.value,
-                          style: const TextStyle(fontSize: 12, height: 1.4, fontFamily: 'monospace'),
-                        ),
-                      ),
-                      const SizedBox(height: 9),
-                    ],
-                    if (tool.artifacts.isNotEmpty) ...[
-                      Text(
-                        zh ? '产物' : 'Artifacts',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 4),
-                      for (final artifact in tool.artifacts)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: _ArtifactLine(
-                            key: Key('bunny.task.toolArtifact.${tool.toolCallId}.${artifact.artifactId}'),
-                            artifact: artifact,
-                            zh: zh,
-                            onTap: () => onOpenArtifact(artifact),
-                          ),
-                        ),
-                      const SizedBox(height: 5),
-                    ],
-                    if (truncated)
-                      Row(
-                        children: [
-                          Icon(Icons.info_outline_rounded, size: 14, color: colors.onSurfaceVariant),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              zh ? '内容过长，仅显示保存的前段' : 'Content was truncated to the saved prefix',
-                              style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
-                            ),
-                          ),
-                        ],
-                      ),
-                    if (sections.isEmpty && tool.artifacts.isEmpty && !truncated)
-                      Text(
-                        zh ? '没有可显示的工具详情' : 'No tool details to show',
-                        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ArtifactLine extends StatelessWidget {
   const _ArtifactLine({super.key, required this.artifact, required this.zh, this.onTap});
   final BunnyTaskArtifact artifact;
@@ -1170,95 +1113,6 @@ class _StageRow extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _ThinkingCard extends StatelessWidget {
-  const _ThinkingCard({
-    super.key,
-    required this.thinking,
-    required this.seq,
-    required this.zh,
-    required this.expanded,
-    required this.onToggle,
-  });
-  final BunnyTaskThinking thinking;
-  final int seq;
-  final bool zh;
-  final bool expanded;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final text = thinking.text;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Container(
-        key: Key('bunny.task.thinking.$seq'),
-        padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            InkWell(
-              key: Key('bunny.task.thinking.toggle.$seq'),
-              onTap: onToggle,
-              child: Row(
-                children: [
-                  Icon(Icons.psychology_outlined, size: 16, color: colors.onSurfaceVariant),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      zh ? '思考摘要' : 'Thinking summary',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.onSurfaceVariant),
-                    ),
-                  ),
-                  if (thinking.truncated)
-                    Container(
-                      key: Key('bunny.task.thinking.truncated.$seq'),
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: colors.tertiary.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        zh ? '已截断' : 'Truncated',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: colors.tertiary),
-                      ),
-                    ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    size: 18,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-            if (expanded)
-              SelectableText(
-                text,
-                key: Key('bunny.task.thinking.full.$seq'),
-                style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurface),
-              )
-            else
-              Text(
-                text,
-                key: Key('bunny.task.thinking.preview.$seq'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurfaceVariant),
-              ),
-          ],
-        ),
       ),
     );
   }

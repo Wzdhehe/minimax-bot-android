@@ -451,13 +451,120 @@ export function createDeliverableStore({ db }) {
     })();
   }
 
+  // Trash lives outside the active tables. All model reads, path scans and
+  // mirror exports continue to see only live items. Never retain a device path.
+  db.exec('CREATE TABLE IF NOT EXISTS preview_trash (' +
+    'id TEXT PRIMARY KEY,kind TEXT NOT NULL,path TEXT NOT NULL,deleted_at INTEGER NOT NULL,' +
+    'version TEXT NOT NULL,file_count INTEGER NOT NULL,bytes INTEGER NOT NULL)');
+  db.exec('CREATE TABLE IF NOT EXISTS preview_trash_files (' +
+    'entry TEXT NOT NULL,id TEXT PRIMARY KEY,name TEXT NOT NULL,folder TEXT NOT NULL,mime TEXT NOT NULL,' +
+    'size INTEGER NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,source TEXT NOT NULL,content TEXT NOT NULL)');
+  db.exec('CREATE INDEX IF NOT EXISTS preview_trash_by_entry ON preview_trash_files(entry)');
+  db.exec('CREATE TABLE IF NOT EXISTS preview_trash_folders (' +
+    'entry TEXT NOT NULL,path TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(entry,path))');
+  const archiveFile = db.prepare('INSERT INTO preview_trash_files SELECT ?,id,name,folder,mime,size,created_at,updated_at,source,content FROM preview_files WHERE id=?');
+  const archiveFolder = db.prepare('INSERT INTO preview_trash_folders SELECT ?,path,created_at,updated_at FROM preview_folders WHERE path=?');
+  const trashRows = db.prepare('SELECT id,kind,path,deleted_at AS deletedAt,version,file_count AS files,bytes FROM preview_trash ORDER BY deleted_at DESC,id');
+  const trashRow = db.prepare('SELECT * FROM preview_trash WHERE id=?');
+  const restoreFile = db.prepare('INSERT INTO preview_files(id,name,folder,mime,size,created_at,updated_at,source,content) ' +
+    'SELECT id,?,?,mime,size,created_at,max(updated_at+1,?),source,content FROM preview_trash_files WHERE entry=? AND id=?');
+  const restoreFolder = db.prepare('INSERT INTO preview_folders(path,created_at,updated_at) VALUES(?,?,?)');
+
+  function archive(kind, path, files, folders) {
+    const entry = 'trash_' + randomUUID();
+    db.prepare('INSERT INTO preview_trash VALUES(?,?,?,?,?,?,?)').run(
+      entry, kind, path, Date.now(), randomUUID(), files.length, files.reduce((sum, row) => sum + row.size, 0));
+    for (const row of files) {
+      if (archiveFile.run(entry, row.id).changes !== 1) throw Error('version_conflict');
+      deleteFileRow.run(row.id);
+    }
+    for (const row of folders) {
+      if (archiveFolder.run(entry, row.path).changes !== 1) throw Error('version_conflict');
+      deleteFolderRow.run(row.path);
+    }
+  }
+
+  function listTrash() {
+    const items = trashRows.all();
+    const version = createHash('sha256').update(JSON.stringify(items.map(item => item.version))).digest('hex');
+    return { items, version };
+  }
+
+  function discard(entry) {
+    db.prepare('DELETE FROM preview_trash_files WHERE entry=?').run(entry);
+    db.prepare('DELETE FROM preview_trash_folders WHERE entry=?').run(entry);
+    db.prepare('DELETE FROM preview_trash WHERE id=?').run(entry);
+  }
+
+  // Preserve both versions if another file or directory took the original path.
+  function restorePath(path, folder) {
+    const parent = parentPath(path);
+    const name = baseName(path);
+    const dot = folder ? -1 : name.lastIndexOf('.');
+    const suffix = dot > 0 ? name.slice(dot) : '';
+    const stem = dot > 0 ? name.slice(0, dot) : name;
+    const dir = db.prepare('SELECT 1 FROM preview_folders WHERE path=?');
+    ensureFolder(parent);
+    for (let i = 1; i <= 10000; i++) {
+      const candidate = i === 1 ? name : stem + ' (' + i + ')' + suffix;
+      const full = joinFolder(parent, candidate);
+      if (!dir.get(full) && !selectTarget.get(parent, candidate)) {
+        if (folder) cleanFolder(full);
+        else cleanName(candidate);
+        return full;
+      }
+    }
+    throw Error('name_conflict');
+  }
+
+  function changeTrash({ op, id, version }) {
+    return db.transaction(() => {
+      if (op === 'emptyTrash') {
+        const snapshot = listTrash();
+        if (snapshot.version !== version) throw Error('version_conflict');
+        for (const item of snapshot.items) discard(item.id);
+        return { purged: snapshot.items.length };
+      }
+      const entry = typeof id === 'string' && trashRow.get(id);
+      if (!entry || entry.version !== version) throw Error('version_conflict');
+      if (op === 'purgeTrash') {
+        discard(id);
+        return { purged: 1 };
+      }
+      const folder = entry.kind === 'folder';
+      const target = restorePath(entry.path, folder);
+      const now = Date.now();
+      const folders = db.prepare('SELECT * FROM preview_trash_folders WHERE entry=? ORDER BY path').all(id);
+      const files = db.prepare('SELECT id,name,folder FROM preview_trash_files WHERE entry=?').all(id);
+      if (files.length !== entry.file_count || (folder && !folders.some(row => row.path === entry.path))) {
+        throw Error('version_conflict');
+      }
+      const rebase = path => {
+        if (path !== entry.path && !path.startsWith(entry.path + '/')) throw Error('invalid_folder');
+        return cleanFolder(target + path.slice(entry.path.length));
+      };
+      for (const row of folders) {
+        restoreFolder.run(rebase(row.path), row.created_at, Math.max(now, row.updated_at + 1));
+      }
+      for (const row of files) {
+        const name = folder ? row.name : baseName(target);
+        const dir = folder ? rebase(row.folder) : parentPath(target);
+        if (selectTarget.get(dir, name) || restoreFile.run(name, dir, now, id, row.id).changes !== 1) {
+          throw Error('version_conflict');
+        }
+      }
+      discard(id);
+      return { path: target };
+    })();
+  }
+
   function deleteFile({ id, version } = {}) {
     return db.transaction(() => {
       if (typeof id !== 'string' || !id) throw Error('file_missing');
       const row = selectFile.get(id);
       if (!row) throw Error('file_missing');
       requireFileVersion(row, version);
-      deleteFileRow.run(id);
+      archive('file', joinFolder(row.folder, row.name), [row], []);
       return rowMeta(row);
     })();
   }
@@ -470,12 +577,8 @@ export function createDeliverableStore({ db }) {
       const files = selectAllFiles.all();
       if (!folders.some(row => row.path === oldPath)) throw Error('folder_missing');
       requireFolderVersion(version, folderVersion(oldPath, folders, files));
-      for (const row of files) {
-        if (row.folder === oldPath || row.folder.startsWith(oldPath + '/')) deleteFileRow.run(row.id);
-      }
-      for (const row of folders) {
-        if (row.path === oldPath || row.path.startsWith(oldPath + '/')) deleteFolderRow.run(row.path);
-      }
+      const inside = value => value === oldPath || value.startsWith(oldPath + '/');
+      archive('folder', oldPath, files.filter(row => inside(row.folder)), folders.filter(row => inside(row.path)));
       return { path: oldPath };
     })();
   }
@@ -487,18 +590,60 @@ export function createDeliverableStore({ db }) {
     };
   }
 
+  // Retention is opt-in. Sweep at startup and on access, including after
+  // a long period with no Android process running.
+  db.exec('CREATE TABLE IF NOT EXISTS preview_trash_policy (id INTEGER PRIMARY KEY, days INTEGER NOT NULL)');
+  const policy = db.prepare('SELECT days FROM preview_trash_policy WHERE id=1');
+  function retention() { return policy.get()?.days ?? 0; }
+  function sweepTrash(days) {
+    if (!days) return 0;
+    const expired = db.prepare('SELECT id FROM preview_trash WHERE deleted_at <= ?').all(Date.now()-days*86400000);
+    for (const row of expired) discard(row.id);
+    return expired.length;
+  }
+  const sweep = db.transaction(() => sweepTrash(retention()));
+  sweep();
+
+  function trashFiles(items) {
+    if (!Array.isArray(items) || !items.length) throw Error('invalid_request');
+    return db.transaction(() => {
+      for (const item of items) {
+        const row = typeof item?.id === 'string' && selectFile.get(item.id);
+        if (!row) throw Error('version_conflict');
+        requireFileVersion(row,item.version);
+        archive('file', joinFolder(row.folder, row.name), [row], []);
+      }
+      return { moved:items.length };
+    })();
+  }
+
   function handle(body) {
     if (!body || typeof body !== 'object') throw Error('invalid_request');
     switch (body.op) {
-      case 'list': return list(body);
+      case 'list': sweep(); return list(body);
+      case 'trashFiles': return trashFiles(body.items);
+      case 'retention': return {days:retention()};
+      case 'setRetention': {
+        if (![0,1,3,7,14,30,60,90].includes(body.days)) throw Error('invalid_request');
+        return db.transaction(() => {
+          db.prepare('INSERT OR REPLACE INTO preview_trash_policy VALUES (1,?)').run(body.days);
+          return {days:body.days,purged:sweepTrash(body.days)};
+        })();
+      }
+      case 'listTrash': sweep(); return listTrash();
+      case 'purgeTrash':
+      case 'emptyTrash':
+      case 'restoreTrash': return changeTrash(body);
       case 'export': return exportAll();
       case 'read': return read(body.id);
       case 'mkdir': return mkdir(body);
       case 'renameFile': return { file: renameFile(body) };
       case 'moveFile': return { file: moveFile(body) };
+      case 'trashFile':
       case 'deleteFile': return { file: deleteFile(body) };
       case 'renameFolder': return { folder: renameFolder(body) };
       case 'moveFolder': return { folder: moveFolder(body) };
+      case 'trashFolder':
       case 'deleteFolder': return { folder: deleteFolder(body) };
       default: throw Error('invalid_request');
     }

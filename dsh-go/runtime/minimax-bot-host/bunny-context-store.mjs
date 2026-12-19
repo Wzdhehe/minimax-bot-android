@@ -85,6 +85,33 @@ export function createContextStore({
   )`);
   db.exec('CREATE INDEX IF NOT EXISTS bunny_context_notes_session ON bunny_context_notes(session_id, status, created_at_ms)');
 
+  // The summary version can restart at one after history deletion. Keep a
+  // separate revision so even a delayed first summary cannot resurrect text.
+  db.exec('CREATE TABLE IF NOT EXISTS bunny_context_generations (session_id TEXT PRIMARY KEY, generation INTEGER NOT NULL)');
+  const readGeneration = db.prepare('SELECT generation FROM bunny_context_generations WHERE session_id=?');
+  function generation(sessionId) {
+    return readGeneration.get(sessionId)?.generation ?? 0;
+  }
+
+  // The history owner holds BEGIN IMMEDIATE on this connection. Removing
+  // derived notes never touches independently curated bunny_mobile_notes.
+  function invalidateHistory(sessionId, expectedGeneration, resetSummary) {
+    if (!validSessionId(sessionId) || generation(sessionId) !== expectedGeneration ||
+        (sessionExists && !sessionExists(sessionId))) fail('version_conflict');
+    db.exec('SAVEPOINT bunny_reset_context');
+    try {
+      db.prepare('INSERT OR REPLACE INTO bunny_context_generations VALUES(?,?)').run(sessionId, expectedGeneration + 1);
+      if (resetSummary) {
+        db.prepare('DELETE FROM bunny_context_notes WHERE session_id=?').run(sessionId);
+        db.prepare('DELETE FROM bunny_context_summaries WHERE session_id=?').run(sessionId);
+      }
+      db.exec('RELEASE bunny_reset_context');
+    } catch (error) {
+      db.exec('ROLLBACK TO bunny_reset_context; RELEASE bunny_reset_context');
+      throw error;
+    }
+  }
+
   const selectSummary = db.prepare('SELECT * FROM bunny_context_summaries WHERE session_id=?');
   const insertSummary = db.prepare(`INSERT INTO bunny_context_summaries
     (session_id,version,cutoff_msg_id,cutoff_turn_id,covered_turns_json,summary_text,source_fingerprint,
@@ -228,6 +255,7 @@ export function createContextStore({
       // A deleted session must never receive a new or updated summary. The
       // predicate runs on the same connection inside BEGIN IMMEDIATE.
       if (sessionExists && !sessionExists(sessionId)) return { status: 'conflict' };
+      if ((input.expectedGeneration ?? 0) !== generation(sessionId)) return { status: 'conflict' };
       const existingRow = selectSummary.get(sessionId);
       const existing = rowToSummary(existingRow);
       if (expectedVersion === 0) {
@@ -277,6 +305,8 @@ export function createContextStore({
 
   return Object.freeze({
     getSummary,
+    generation,
+    invalidateHistory,
     listNotes,
     commitCompaction,
   });

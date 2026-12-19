@@ -84,7 +84,36 @@ class BunnySettings {
     await prefs.setBool(micPrefsKey, value);
   }
 
+  Future<bool> immediateSend() async {
+    try {
+      return (await _prefs()).getBool('bunny_send_now') ?? false;
+    } catch (_) {
+      // A missing setting must never interrupt a running task.
+      return false;
+    }
+  }
+
+  Future<void> setImmediateSend(bool enabled) async {
+    if (!await (await _prefs()).setBool('bunny_send_now', enabled)) throw StateError('preferences');
+  }
+
+  Future<int> archiveDays() async {
+    try {
+      return (await _prefs()).getInt('bunny_archive_days') ?? 7;
+    } catch (_) {
+      return 7;
+    }
+  }
+
+  Future<void> setArchiveDays(int days) async {
+    if (!await (await _prefs()).setInt('bunny_archive_days', days)) throw StateError('preferences');
+  }
+
   static const taskSeenPrefsKey = 'bunny_task_seen';
+
+  Future<void> clearTaskSeen() async {
+    await (await _prefs()).remove(taskSeenPrefsKey);
+  }
 
   /// Last event sequence the user actually saw per task session. Opening the
   /// sidebar never writes here; only loading task detail pages does.
@@ -262,6 +291,8 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
   }
 
   String _toolTitle(String name) => switch (name) {
+    'conversation_search' => lookupL10n(Localizations.localeOf(context)).bunnyHistorySearch,
+    'conversation_read' => lookupL10n(Localizations.localeOf(context)).bunnyHistoryRead,
     'remember' => lookupL10n(Localizations.localeOf(context)).bunnyNotesMemory,
     'work_ledger' => lookupL10n(Localizations.localeOf(context)).bunnyNotesLedger,
     'cron_read' => _label('查看定时计划', 'View schedules'),
@@ -302,7 +333,7 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
   };
 
   String _toolRisk(String risk) => switch (risk) {
-    'destructive' => _label('删除，不可撤销', 'Delete, irreversible'),
+    'destructive' => _label('删除，移到回收站', 'Moves to Trash'),
     'sensitive' => _label('敏感操作，受权限模式约束', 'Sensitive, permission-gated'),
     'write' => _label('写入文件', 'Writes files'),
     _ => _label('无文件写入', 'No file writes'),

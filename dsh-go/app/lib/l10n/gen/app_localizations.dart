@@ -5294,6 +5294,324 @@ abstract class L10n {
   /// **'知乎'**
   String get brandZhihu;
 
+  /// No description provided for @bunnyHistoryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'历史记录与存储'**
+  String get bunnyHistoryTitle;
+
+  /// No description provided for @bunnyHistorySearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'查找聊天记录'**
+  String get bunnyHistorySearch;
+
+  /// No description provided for @bunnyHistoryRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看原文'**
+  String get bunnyHistoryRead;
+
+  /// No description provided for @bunnyHistoryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'关键词用空格分隔，可用 OR'**
+  String get bunnyHistoryHint;
+
+  /// No description provided for @bunnyHistoryPrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本机搜索。主聊模型可通过工具单独查阅历史。'**
+  String get bunnyHistoryPrivacy;
+
+  /// No description provided for @bunnyHistoryAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部会话'**
+  String get bunnyHistoryAll;
+
+  /// No description provided for @bunnyHistoryMain.
+  ///
+  /// In zh, this message translates to:
+  /// **'主聊'**
+  String get bunnyHistoryMain;
+
+  /// No description provided for @bunnyHistoryTasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部任务'**
+  String get bunnyHistoryTasks;
+
+  /// No description provided for @bunnyHistoryReport.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务报告'**
+  String get bunnyHistoryReport;
+
+  /// No description provided for @bunnyHistoryRole.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部发言人'**
+  String get bunnyHistoryRole;
+
+  /// No description provided for @bunnyHistoryUser.
+  ///
+  /// In zh, this message translates to:
+  /// **'我'**
+  String get bunnyHistoryUser;
+
+  /// No description provided for @bunnyHistoryAssistant.
+  ///
+  /// In zh, this message translates to:
+  /// **'助手'**
+  String get bunnyHistoryAssistant;
+
+  /// No description provided for @bunnyHistoryFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'有附件'**
+  String get bunnyHistoryFile;
+
+  /// No description provided for @bunnyHistoryNoFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'无附件'**
+  String get bunnyHistoryNoFile;
+
+  /// No description provided for @bunnyHistoryAnyFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'不限附件'**
+  String get bunnyHistoryAnyFile;
+
+  /// No description provided for @bunnyHistoryDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'日期范围'**
+  String get bunnyHistoryDate;
+
+  /// No description provided for @bunnyHistoryStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部上下文状态'**
+  String get bunnyHistoryStatus;
+
+  /// No description provided for @bunnyHistoryRaw.
+  ///
+  /// In zh, this message translates to:
+  /// **'预计使用原文'**
+  String get bunnyHistoryRaw;
+
+  /// No description provided for @bunnyHistorySummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'摘要已引用'**
+  String get bunnyHistorySummary;
+
+  /// No description provided for @bunnyHistoryOutside.
+  ///
+  /// In zh, this message translates to:
+  /// **'上下文外'**
+  String get bunnyHistoryOutside;
+
+  /// No description provided for @bunnyHistoryUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'状态待核实'**
+  String get bunnyHistoryUnknown;
+
+  /// No description provided for @bunnyHistoryProtected.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留任务记录'**
+  String get bunnyHistoryProtected;
+
+  /// No description provided for @bunnyHistoryCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留交互卡和交付记录'**
+  String get bunnyHistoryCard;
+
+  /// No description provided for @bunnyHistoryEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的记录'**
+  String get bunnyHistoryEmpty;
+
+  /// No description provided for @bunnyHistoryMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续查找'**
+  String get bunnyHistoryMore;
+
+  /// No description provided for @bunnyHistoryUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'记录不可用或已删除'**
+  String get bunnyHistoryUnavailable;
+
+  /// No description provided for @bunnyHistoryError.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载失败，请重试'**
+  String get bunnyHistoryError;
+
+  /// No description provided for @bunnyHistoryConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'记录或状态变化、有关联卡片，或有未完成的任务。请刷新后重新选择。'**
+  String get bunnyHistoryConflict;
+
+  /// No description provided for @bunnyHistorySource.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源'**
+  String get bunnyHistorySource;
+
+  /// No description provided for @bunnyHistoryFilters.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选与用量'**
+  String get bunnyHistoryFilters;
+
+  /// No description provided for @bunnyHistoryStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机记录估算'**
+  String get bunnyHistoryStats;
+
+  /// No description provided for @bunnyHistoryMessages.
+  ///
+  /// In zh, this message translates to:
+  /// **'消息'**
+  String get bunnyHistoryMessages;
+
+  /// No description provided for @bunnyHistoryAttachments.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件'**
+  String get bunnyHistoryAttachments;
+
+  /// No description provided for @bunnyHistoryMetadata.
+  ///
+  /// In zh, this message translates to:
+  /// **'消息附加数据'**
+  String get bunnyHistoryMetadata;
+
+  /// No description provided for @bunnyHistoryChoose.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择'**
+  String get bunnyHistoryChoose;
+
+  /// No description provided for @bunnyHistorySelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选'**
+  String get bunnyHistorySelected;
+
+  /// No description provided for @bunnyHistoryClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空选择'**
+  String get bunnyHistoryClear;
+
+  /// No description provided for @bunnyHistoryDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'同一天（已加载）'**
+  String get bunnyHistoryDay;
+
+  /// No description provided for @bunnyHistoryTurn.
+  ///
+  /// In zh, this message translates to:
+  /// **'同一回合（已加载）'**
+  String get bunnyHistoryTurn;
+
+  /// No description provided for @bunnyHistoryPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'勾选已加载的上下文外消息'**
+  String get bunnyHistoryPage;
+
+  /// No description provided for @bunnyHistoryPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览清理'**
+  String get bunnyHistoryPreview;
+
+  /// No description provided for @bunnyHistoryDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除所选原文'**
+  String get bunnyHistoryDelete;
+
+  /// No description provided for @bunnyHistoryDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'原消息已删除'**
+  String get bunnyHistoryDeleted;
+
+  /// No description provided for @bunnyHistoryQuotes.
+  ///
+  /// In zh, this message translates to:
+  /// **'将清除的引用片段'**
+  String get bunnyHistoryQuotes;
+
+  /// No description provided for @bunnyHistoryReusable.
+  ///
+  /// In zh, this message translates to:
+  /// **'数据库预计可复用'**
+  String get bunnyHistoryReusable;
+
+  /// No description provided for @bunnyHistoryWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除无法撤销，可能改变后续回复。同文引用预览也可能被清除。手机原件、共享附件、任务、交付物、长期记忆、账本、备份和其他回复均保留。系统可用空间可能不会立即增加。'**
+  String get bunnyHistoryWarning;
+
+  /// No description provided for @bunnyHistoryLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'一次最多选择 100 条'**
+  String get bunnyHistoryLimit;
+
+  /// No description provided for @bunnyHistoryCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get bunnyHistoryCancel;
+
+  /// No description provided for @bunnyHistoryRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get bunnyHistoryRefresh;
+
+  /// No description provided for @bunnyHistoryDerived.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动提取的上下文笔记'**
+  String get bunnyHistoryDerived;
+
+  /// No description provided for @bunnyHistoryRebuild.
+  ///
+  /// In zh, this message translates to:
+  /// **'这会清除主聊的旧摘要和自动提取的上下文笔记。下次发消息时将从保留的完整问答重新组织上下文，按需生成新摘要。'**
+  String get bunnyHistoryRebuild;
+
+  /// No description provided for @bunnyHistoryCopies.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时删除未被其他消息或任务引用的本地附件副本'**
+  String get bunnyHistoryCopies;
+
+  /// No description provided for @bunnyHistoryThumbs.
+  ///
+  /// In zh, this message translates to:
+  /// **'其中缩略图缓存'**
+  String get bunnyHistoryThumbs;
+
   /// No description provided for @bunnyNotesTitle.
   ///
   /// In zh, this message translates to:
@@ -5407,6 +5725,690 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'变更前始终确认'**
   String get bunnyNotesApproval;
+
+  /// No description provided for @bunnyNoticesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台通知'**
+  String get bunnyNoticesTitle;
+
+  /// No description provided for @bunnyNoticesStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统通知'**
+  String get bunnyNoticesStatus;
+
+  /// No description provided for @bunnyNoticesOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知权限未开启'**
+  String get bunnyNoticesOff;
+
+  /// No description provided for @bunnyNoticesOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启'**
+  String get bunnyNoticesOn;
+
+  /// No description provided for @bunnyNoticesBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分通知渠道已关闭'**
+  String get bunnyNoticesBlocked;
+
+  /// No description provided for @bunnyNoticesEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许通知'**
+  String get bunnyNoticesEnable;
+
+  /// No description provided for @bunnyNoticesOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统设置'**
+  String get bunnyNoticesOpen;
+
+  /// No description provided for @bunnyNoticesDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开结果通知设置'**
+  String get bunnyNoticesDone;
+
+  /// No description provided for @bunnyNoticesAttention.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开待处理通知设置'**
+  String get bunnyNoticesAttention;
+
+  /// No description provided for @bunnyNoticesUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'此设备暂不支持后台通知'**
+  String get bunnyNoticesUnavailable;
+
+  /// No description provided for @bunnyNoticesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Bunny 服务运行时才能发送通知。通知只显示事件类型，审批须在应用内完成。关闭提醒不会停止任务。'**
+  String get bunnyNoticesHint;
+
+  /// No description provided for @bunnyNoticesChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'主聊回复'**
+  String get bunnyNoticesChat;
+
+  /// No description provided for @bunnyNoticesCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务完成'**
+  String get bunnyNoticesCompleted;
+
+  /// No description provided for @bunnyNoticesFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务失败'**
+  String get bunnyNoticesFailed;
+
+  /// No description provided for @bunnyNoticesAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'待回答的问题'**
+  String get bunnyNoticesAsk;
+
+  /// No description provided for @bunnyNoticesPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'待审批的操作'**
+  String get bunnyNoticesPermission;
+
+  /// No description provided for @bunnyNoticesSchedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'定时提醒与派发异常'**
+  String get bunnyNoticesSchedule;
+
+  /// No description provided for @bunnyNoticesError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法更新通知设置，请重试'**
+  String get bunnyNoticesError;
+
+  /// No description provided for @bunnyNoticesGone.
+  ///
+  /// In zh, this message translates to:
+  /// **'消息已移除或请求已处理、已过期'**
+  String get bunnyNoticesGone;
+
+  /// No description provided for @bunnyNoticesReadError.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法读取这条通知对应的消息'**
+  String get bunnyNoticesReadError;
+
+  /// No description provided for @bunnyNoticesDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知详情'**
+  String get bunnyNoticesDetail;
+
+  /// No description provided for @bunnyTrashTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'回收站'**
+  String get bunnyTrashTitle;
+
+  /// No description provided for @bunnyTrashMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移到回收站'**
+  String get bunnyTrashMove;
+
+  /// No description provided for @bunnyTrashMoveFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'可从交付物空间的回收站还原。'**
+  String get bunnyTrashMoveFile;
+
+  /// No description provided for @bunnyTrashMoveFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹及其全部内容将一起移入回收站，可随时还原。'**
+  String get bunnyTrashMoveFolder;
+
+  /// No description provided for @bunnyTrashRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'还原'**
+  String get bunnyTrashRestore;
+
+  /// No description provided for @bunnyTrashRestored.
+  ///
+  /// In zh, this message translates to:
+  /// **'已还原至'**
+  String get bunnyTrashRestored;
+
+  /// No description provided for @bunnyTrashPurge.
+  ///
+  /// In zh, this message translates to:
+  /// **'永久删除'**
+  String get bunnyTrashPurge;
+
+  /// No description provided for @bunnyTrashClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空回收站'**
+  String get bunnyTrashClear;
+
+  /// No description provided for @bunnyTrashIrreversible.
+  ///
+  /// In zh, this message translates to:
+  /// **'永久删除后无法还原。'**
+  String get bunnyTrashIrreversible;
+
+  /// No description provided for @bunnyTrashHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留到你手动清理。还原时会保留同名文件，自动给还原的项目加序号。'**
+  String get bunnyTrashHint;
+
+  /// No description provided for @bunnyTrashEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'回收站为空'**
+  String get bunnyTrashEmpty;
+
+  /// No description provided for @bunnyTrashFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作失败，请刷新后重试。还原时请检查原目录是否被同名文件占用。'**
+  String get bunnyTrashFailed;
+
+  /// No description provided for @bunnyTrashStale.
+  ///
+  /// In zh, this message translates to:
+  /// **'回收站内容有变化，请重新确认。'**
+  String get bunnyTrashStale;
+
+  /// No description provided for @bunnyTrashCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目数'**
+  String get bunnyTrashCount;
+
+  /// No description provided for @bunnyTrashFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件数'**
+  String get bunnyTrashFiles;
+
+  /// No description provided for @bunnyTrashRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get bunnyTrashRetry;
+
+  /// No description provided for @bunnyWorkspaceStopTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止本轮？'**
+  String get bunnyWorkspaceStopTitle;
+
+  /// No description provided for @bunnyWorkspaceStopHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留当前会话和已生成的内容，之后可以继续发消息。'**
+  String get bunnyWorkspaceStopHint;
+
+  /// No description provided for @bunnyWorkspaceDrop.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时撤回 {queued} 条排队消息。'**
+  String bunnyWorkspaceDrop(int queued);
+
+  /// No description provided for @bunnyWorkspaceCloseRequest.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前待处理的请求将失效。'**
+  String get bunnyWorkspaceCloseRequest;
+
+  /// No description provided for @bunnyWorkspaceStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止本轮'**
+  String get bunnyWorkspaceStop;
+
+  /// No description provided for @bunnyWorkspaceChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话已更新，请核对当前状态'**
+  String get bunnyWorkspaceChanged;
+
+  /// No description provided for @bunnyWorkspaceAfterRequest.
+  ///
+  /// In zh, this message translates to:
+  /// **'处理请求后发送'**
+  String get bunnyWorkspaceAfterRequest;
+
+  /// No description provided for @bunnyWorkspaceQueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'排队中'**
+  String get bunnyWorkspaceQueued;
+
+  /// No description provided for @bunnyWorkspaceNowHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'中断本轮，按顺序处理排队消息'**
+  String get bunnyWorkspaceNowHint;
+
+  /// No description provided for @bunnyWorkspaceNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即插话'**
+  String get bunnyWorkspaceNow;
+
+  /// No description provided for @bunnyWorkspaceThoughts.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考 {thoughts} 次'**
+  String bunnyWorkspaceThoughts(int thoughts);
+
+  /// No description provided for @bunnyWorkspaceTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 {tools} 个工具'**
+  String bunnyWorkspaceTools(int tools);
+
+  /// No description provided for @bunnyWorkspaceFailures.
+  ///
+  /// In zh, this message translates to:
+  /// **'{failed} 次失败'**
+  String bunnyWorkspaceFailures(int failed);
+
+  /// No description provided for @bunnyWorkspaceSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'总结'**
+  String get bunnyWorkspaceSummary;
+
+  /// No description provided for @bunnyWorkspaceThinking.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考过程'**
+  String get bunnyWorkspaceThinking;
+
+  /// No description provided for @bunnyWorkspaceCut.
+  ///
+  /// In zh, this message translates to:
+  /// **'\n（已截断）'**
+  String get bunnyWorkspaceCut;
+
+  /// No description provided for @bunnyWorkspaceSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'给工作模型发消息'**
+  String get bunnyWorkspaceSend;
+
+  /// No description provided for @bunnyWorkspaceSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索名称或内容'**
+  String get bunnyWorkspaceSearch;
+
+  /// No description provided for @bunnyWorkspaceNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的项目'**
+  String get bunnyWorkspaceNone;
+
+  /// No description provided for @bunnyWorkspaceReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除搜索和筛选'**
+  String get bunnyWorkspaceReset;
+
+  /// No description provided for @bunnyWorkspaceFolders.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹'**
+  String get bunnyWorkspaceFolders;
+
+  /// No description provided for @bunnyWorkspaceFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get bunnyWorkspaceFiles;
+
+  /// No description provided for @bunnyWorkspaceCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代码执行'**
+  String get bunnyWorkspaceCode;
+
+  /// No description provided for @bunnyWorkspaceRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取文件'**
+  String get bunnyWorkspaceRead;
+
+  /// No description provided for @bunnyWorkspaceEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑文件'**
+  String get bunnyWorkspaceEdit;
+
+  /// No description provided for @bunnyWorkspaceFetch.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取网页'**
+  String get bunnyWorkspaceFetch;
+
+  /// No description provided for @bunnyWorkspaceDeliver.
+  ///
+  /// In zh, this message translates to:
+  /// **'交付文件'**
+  String get bunnyWorkspaceDeliver;
+
+  /// No description provided for @bunnyWorkspaceFilesList.
+  ///
+  /// In zh, this message translates to:
+  /// **'列出文件'**
+  String get bunnyWorkspaceFilesList;
+
+  /// No description provided for @bunnyWorkspaceAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'提问'**
+  String get bunnyWorkspaceAsk;
+
+  /// No description provided for @bunnyWorkspaceMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'查找内容'**
+  String get bunnyWorkspaceMatch;
+
+  /// No description provided for @bunnyWorkspaceAttachment.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取附件'**
+  String get bunnyWorkspaceAttachment;
+
+  /// No description provided for @bunnyWorkspaceRename.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名'**
+  String get bunnyWorkspaceRename;
+
+  /// No description provided for @bunnyWorkspaceMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动'**
+  String get bunnyWorkspaceMove;
+
+  /// No description provided for @bunnyWorkspaceTrash.
+  ///
+  /// In zh, this message translates to:
+  /// **'移至回收站'**
+  String get bunnyWorkspaceTrash;
+
+  /// No description provided for @bunnyPrefSteer.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导'**
+  String get bunnyPrefSteer;
+
+  /// No description provided for @bunnyPrefEditQueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑消息'**
+  String get bunnyPrefEditQueued;
+
+  /// No description provided for @bunnyPrefDropQueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消发送'**
+  String get bunnyPrefDropQueued;
+
+  /// No description provided for @bunnyPrefDisable.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭排队'**
+  String get bunnyPrefDisable;
+
+  /// No description provided for @bunnyPrefEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启排队'**
+  String get bunnyPrefEnable;
+
+  /// No description provided for @bunnyPrefReorder.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动排序'**
+  String get bunnyPrefReorder;
+
+  /// No description provided for @bunnyPrefReselect.
+  ///
+  /// In zh, this message translates to:
+  /// **'文字已撤回，发送前请重新选择附件'**
+  String get bunnyPrefReselect;
+
+  /// No description provided for @bunnyPrefDraftBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先处理输入框里的草稿，再撤回消息'**
+  String get bunnyPrefDraftBusy;
+
+  /// No description provided for @bunnyPrefSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get bunnyPrefSettings;
+
+  /// No description provided for @bunnyPrefModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型与服务'**
+  String get bunnyPrefModels;
+
+  /// No description provided for @bunnyPrefProvider.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理供应商'**
+  String get bunnyPrefProvider;
+
+  /// No description provided for @bunnyPrefVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音识别模型'**
+  String get bunnyPrefVoice;
+
+  /// No description provided for @bunnyPrefTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get bunnyPrefTheme;
+
+  /// No description provided for @bunnyPrefOptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话与通知'**
+  String get bunnyPrefOptions;
+
+  /// No description provided for @bunnyPrefStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'存储与数据'**
+  String get bunnyPrefStorage;
+
+  /// No description provided for @bunnyPrefSendMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务运行中发送消息'**
+  String get bunnyPrefSendMode;
+
+  /// No description provided for @bunnyPrefWait.
+  ///
+  /// In zh, this message translates to:
+  /// **'排队发送'**
+  String get bunnyPrefWait;
+
+  /// No description provided for @bunnyPrefNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即发送'**
+  String get bunnyPrefNow;
+
+  /// No description provided for @bunnyPrefNowInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'中断当前回复，优先发送新消息。等待授权或回答时仍会排队。'**
+  String get bunnyPrefNowInfo;
+
+  /// No description provided for @bunnyPrefWaitInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前回复结束后按顺序发送，可拖动排序或随时引导。'**
+  String get bunnyPrefWaitInfo;
+
+  /// No description provided for @bunnyPrefArchive.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务自动归档'**
+  String get bunnyPrefArchive;
+
+  /// No description provided for @bunnyPrefArchiveInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'按最后活动时间收起已结束的任务，可在侧栏查看。'**
+  String get bunnyPrefArchiveInfo;
+
+  /// No description provided for @bunnyPrefRetention.
+  ///
+  /// In zh, this message translates to:
+  /// **'回收站自动清理'**
+  String get bunnyPrefRetention;
+
+  /// No description provided for @bunnyPrefRetentionInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期后永久删除，缩短保留时间也会影响已有文件。'**
+  String get bunnyPrefRetentionInfo;
+
+  /// No description provided for @bunnyPrefOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get bunnyPrefOff;
+
+  /// No description provided for @bunnyPrefDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'天'**
+  String get bunnyPrefDay;
+
+  /// No description provided for @bunnyPrefCache.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理缓存'**
+  String get bunnyPrefCache;
+
+  /// No description provided for @bunnyPrefCacheInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理临时分享副本和图片缓存，保留资料空间原件。'**
+  String get bunnyPrefCacheInfo;
+
+  /// No description provided for @bunnyPrefClearMain.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理 Bunny 对话记录'**
+  String get bunnyPrefClearMain;
+
+  /// No description provided for @bunnyPrefClearTasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理任务会话记录'**
+  String get bunnyPrefClearTasks;
+
+  /// No description provided for @bunnyPrefClearInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'永久清除所选范围的消息和上下文，保留资料空间文件、长期记忆与工作账本。'**
+  String get bunnyPrefClearInfo;
+
+  /// No description provided for @bunnyPrefClearTaskInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除已结束任务的对话和执行记录，保留任务名称、派发信息和汇报卡。'**
+  String get bunnyPrefClearTaskInfo;
+
+  /// No description provided for @bunnyPrefClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认清理'**
+  String get bunnyPrefClear;
+
+  /// No description provided for @bunnyPrefDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已清理'**
+  String get bunnyPrefDone;
+
+  /// No description provided for @bunnyPrefBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作未完成，请确认没有进行中的会话或待处理的请求后重试。'**
+  String get bunnyPrefBusy;
+
+  /// No description provided for @bunnyPrefSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'多选'**
+  String get bunnyPrefSelect;
+
+  /// No description provided for @bunnyPrefAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get bunnyPrefAll;
+
+  /// No description provided for @bunnyPrefUnselect.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消全选'**
+  String get bunnyPrefUnselect;
+
+  /// No description provided for @bunnyPrefExternal.
+  ///
+  /// In zh, this message translates to:
+  /// **'用其他应用打开'**
+  String get bunnyPrefExternal;
+
+  /// No description provided for @bunnyPrefShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享'**
+  String get bunnyPrefShare;
+
+  /// No description provided for @bunnyPrefExportError.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件不可用或已变更，请刷新后重试'**
+  String get bunnyPrefExportError;
+
+  /// No description provided for @bunnyPrefNoApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有可用的应用'**
+  String get bunnyPrefNoApp;
+
+  /// No description provided for @bunnyPrefBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'移入回收站后可在保留期内恢复。'**
+  String get bunnyPrefBatch;
 
   /// No description provided for @catalogCurrentChat.
   ///

@@ -1,0 +1,107 @@
+{
+  "bunnyWorkspaceStopTitle": "Stop this turn?",
+  "bunnyWorkspaceStopHint": "Your conversation stays available for follow-ups.",
+  "bunnyWorkspaceDrop": "Queued messages to remove · {queued}",
+  "@bunnyWorkspaceDrop": {
+    "placeholders": {
+      "queued": {
+        "type": "int"
+      }
+    }
+  },
+  "bunnyWorkspaceCloseRequest": "The pending request will close.",
+  "bunnyWorkspaceStop": "Stop this turn",
+  "bunnyWorkspaceChanged": "The conversation changed. Check its current state.",
+  "bunnyWorkspaceAfterRequest": "After pending request",
+  "bunnyWorkspaceQueued": "Queued",
+  "bunnyWorkspaceNowHint": "Interrupt this turn and process queued messages in order",
+  "bunnyWorkspaceNow": "Interrupt",
+  "bunnyWorkspaceThoughts": "Thinking · {thoughts}",
+  "@bunnyWorkspaceThoughts": {
+    "placeholders": {
+      "thoughts": {
+        "type": "int"
+      }
+    }
+  },
+  "bunnyWorkspaceTools": "Tool calls · {tools}",
+  "@bunnyWorkspaceTools": {
+    "placeholders": {
+      "tools": {
+        "type": "int"
+      }
+    }
+  },
+  "bunnyWorkspaceFailures": "{failed} failed",
+  "@bunnyWorkspaceFailures": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "bunnyWorkspaceSummary": "Summary",
+  "bunnyWorkspaceThinking": "Thinking",
+  "bunnyWorkspaceCut": "\n(Truncated)",
+  "bunnyWorkspaceSend": "Message the agent",
+  "bunnyWorkspaceSearch": "Search this folder",
+  "bunnyWorkspaceNone": "No matching items",
+  "bunnyWorkspaceReset": "Clear search and filters",
+  "bunnyWorkspaceFolders": "Folders",
+  "bunnyWorkspaceFiles": "Files",
+  "bunnyWorkspaceCode": "Run code",
+  "bunnyWorkspaceRead": "Read file",
+  "bunnyWorkspaceEdit": "Edit file",
+  "bunnyWorkspaceFetch": "Fetch page",
+  "bunnyWorkspaceDeliver": "Deliver file",
+  "bunnyWorkspaceFilesList": "List files",
+  "bunnyWorkspaceAsk": "Ask user",
+  "bunnyWorkspaceMatch": "Find text",
+  "bunnyWorkspaceAttachment": "Read attachment",
+  "bunnyWorkspaceRename": "Rename",
+  "bunnyWorkspaceMove": "Move",
+  "bunnyWorkspaceTrash": "Move to trash",
+  "bunnyPrefSteer": "Steer",
+  "bunnyPrefEditQueued": "Edit message",
+  "bunnyPrefDropQueued": "Cancel send",
+  "bunnyPrefDisable": "Turn off queueing",
+  "bunnyPrefEnable": "Turn on queueing",
+  "bunnyPrefReorder": "Drag to reorder",
+  "bunnyPrefReselect": "Text restored. Reattach the file before sending.",
+  "bunnyPrefDraftBusy": "Finish your draft before recalling a message.",
+  "bunnyPrefSettings": "Settings",
+  "bunnyPrefModels": "Models & services",
+  "bunnyPrefProvider": "Manage providers",
+  "bunnyPrefVoice": "Speech recognition",
+  "bunnyPrefTheme": "Theme",
+  "bunnyPrefOptions": "Conversations & notifications",
+  "bunnyPrefStorage": "Storage & data",
+  "bunnyPrefSendMode": "Messages during a task",
+  "bunnyPrefWait": "Queue",
+  "bunnyPrefNow": "Send now",
+  "bunnyPrefNowInfo": "Interrupt the current reply and send the new message first. Messages still queue during approvals and questions.",
+  "bunnyPrefWaitInfo": "Send in order after the current reply. Drag to reorder or steer at any time.",
+  "bunnyPrefArchive": "Auto-archive tasks",
+  "bunnyPrefArchiveInfo": "Group finished tasks by last activity. View them in the sidebar.",
+  "bunnyPrefRetention": "Empty trash automatically",
+  "bunnyPrefRetentionInfo": "Expired items are permanently deleted. Changes also apply to existing items.",
+  "bunnyPrefOff": "Off",
+  "bunnyPrefDay": "days",
+  "bunnyPrefCache": "Clear cache",
+  "bunnyPrefCacheInfo": "Remove temporary exports and cached images. Keep original files.",
+  "bunnyPrefClearMain": "Clear Bunny chat history",
+  "bunnyPrefClearTasks": "Clear task conversations",
+  "bunnyPrefClearInfo": "Permanently delete messages and context in this scope. Keep files, memories and work ledger.",
+  "bunnyPrefClearTaskInfo": "Clear messages and activity of finished tasks. Keep titles, assignments and report cards.",
+  "bunnyPrefClear": "Confirm cleanup",
+  "bunnyPrefDone": "Cleared",
+  "bunnyPrefBusy": "Could not complete. Check for active sessions or pending requests and try again.",
+  "bunnyPrefSelect": "Select",
+  "bunnyPrefAll": "Select all",
+  "bunnyPrefUnselect": "Deselect all",
+  "bunnyPrefExternal": "Open with another app",
+  "bunnyPrefShare": "Share",
+  "bunnyPrefExportError": "File unavailable or changed. Refresh and retry.",
+  "bunnyPrefNoApp": "No compatible app",
+  "bunnyPrefBatch": "Items can be restored from trash during the retention period."
+}

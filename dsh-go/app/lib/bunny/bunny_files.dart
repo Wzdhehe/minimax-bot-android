@@ -7,11 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/l10n.dart';
 import '../ui/chat/render/code_block.dart' show highlightCode;
 import '../ui/theme/typography.dart' show AppType;
 import 'bunny_theme.dart';
+
+part 'bunny_trash.dart';
+part 'bunny_file_actions.dart';
 
 typedef BunnyFilesCall = Future<Map<String, dynamic>> Function(String action, [Map<String, dynamic>? body]);
 
@@ -411,7 +416,7 @@ class BunnyFileCard extends StatelessWidget {
                 PopupMenuItem(
                   key: Key('bunny.filecard.menu.delete.${file.id}'),
                   value: 'delete',
-                  child: Text(zh ? '删除' : 'Delete', style: TextStyle(color: colors.error)),
+                  child: Text(_fileLabels(context).bunnyTrashMove, style: TextStyle(color: colors.error)),
                 ),
             ],
           ),
@@ -581,6 +586,7 @@ Future<bool> showBunnyDeleteConfirmDialog(
   BuildContext context, {
   required String title,
   required String message,
+  String? confirmLabel,
 }) async {
   final zh = _zh(context);
   final result = await showBunnyDialog<bool>(
@@ -591,15 +597,12 @@ Future<bool> showBunnyDeleteConfirmDialog(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
-          ),
+          Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           Text(message, style: TextStyle(fontSize: 14, height: 1.5, color: colors.onSurfaceVariant)),
           const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          Wrap(
+            alignment: WrapAlignment.end,
             children: [
               TextButton(
                 key: const Key('bunny.files.deleteCancel'),
@@ -611,7 +614,7 @@ Future<bool> showBunnyDeleteConfirmDialog(
                 key: const Key('bunny.files.deleteConfirm'),
                 style: FilledButton.styleFrom(backgroundColor: colors.error, foregroundColor: colors.onError),
                 onPressed: () => Navigator.pop(context, true),
-                child: Text(zh ? '删除' : 'Delete'),
+                child: Text(confirmLabel ?? _fileLabels(context).bunnyTrashMove),
               ),
             ],
           ),
@@ -627,27 +630,36 @@ Future<bool> deleteBunnyFile(
   BunnyFilesCall call,
   BunnyFileEntry file, {
   Future<void> Function()? onConflict,
+  BunnyDeliverablesMirror? mirror,
 }) async {
   final zh = _zh(context);
   final confirmed = await showBunnyDeleteConfirmDialog(
     context,
-    title: zh ? '删除文件' : 'Delete file',
-    message: zh
-        ? '确定删除「${file.name}」吗？此操作无法撤销。'
-        : 'Delete “${file.name}”? This cannot be undone.',
+    title: _fileLabels(context).bunnyTrashMove,
+    message: '/${file.path}\n${_fileLabels(context).bunnyTrashMoveFile}',
   );
   if (!confirmed || !context.mounted) return false;
   try {
-    await call('files', {'op': 'deleteFile', 'id': file.id, 'version': file.version});
+    await call('files', {'op': 'trashFile', 'id': file.id, 'version': file.version});
+    // A card or viewer may be open without a library page to refresh its mirror.
+    if (mirror != null) {
+      try {
+        await mirror.sync(await call('files', {'op': 'export'}));
+      } catch (_) {
+        // The database already committed. Opening the library retries sync.
+      }
+    }
     return true;
   } catch (error) {
     final conflict = error is BunnyConflictException;
     if (conflict) await onConflict?.call();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(conflict
-            ? (zh ? '文件已更新，请重新确认' : 'File changed; confirm again')
-            : (zh ? '删除失败' : 'Delete failed'))),
+        SnackBar(
+          content: Text(
+            conflict ? (zh ? '文件已更新，请重新确认' : 'File changed; confirm again') : (zh ? '删除失败' : 'Delete failed'),
+          ),
+        ),
       );
     }
     return false;
@@ -901,12 +913,24 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                 key: const Key('bunny.viewer.menu'),
                 tooltip: zh ? '更多操作' : 'More',
                 onSelected: (value) async {
-                  if (value == 'rename') {
-                    if (await showBunnyRenameFileDialog(context, widget.call, file, onConflict: _changed)) await _changed();
+                  if (value == 'external' || value == 'share') {
+                    await _exportFiles(context, widget.call, [file], value);
+                  } else if (value == 'rename') {
+                    if (await showBunnyRenameFileDialog(context, widget.call, file, onConflict: _changed)) {
+                      await _changed();
+                    }
                   } else if (value == 'move') {
-                    if (await showBunnyMoveFileDialog(context, widget.call, file, onConflict: _changed)) await _changed();
+                    if (await showBunnyMoveFileDialog(context, widget.call, file, onConflict: _changed)) {
+                      await _changed();
+                    }
                   } else if (value == 'delete') {
-                    final deleted = await deleteBunnyFile(context, widget.call, file, onConflict: _changed);
+                    final deleted = await deleteBunnyFile(
+                      context,
+                      widget.call,
+                      file,
+                      onConflict: _changed,
+                      mirror: widget.mirror,
+                    );
                     if (deleted && mounted) {
                       await widget.onChanged?.call();
                       if (mounted) Navigator.of(this.context).pop();
@@ -916,12 +940,13 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
                   }
                 },
                 itemBuilder: (context) => [
+                  ..._exportMenu(context),
                   PopupMenuItem(value: 'rename', child: Text(zh ? '重命名' : 'Rename')),
                   PopupMenuItem(value: 'move', child: Text(zh ? '移动' : 'Move')),
                   PopupMenuItem(
                     key: const Key('bunny.viewer.menu.delete'),
                     value: 'delete',
-                    child: Text(zh ? '删除' : 'Delete', style: TextStyle(color: colors.error)),
+                    child: Text(_fileLabels(context).bunnyTrashMove, style: TextStyle(color: colors.error)),
                   ),
                   PopupMenuItem(value: 'copyPath', child: Text(zh ? '复制地址' : 'Copy address')),
                 ],
@@ -1157,6 +1182,48 @@ class BunnyDeliverablesPage extends StatefulWidget {
 }
 
 class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
+  final _selected = <String>{};
+  bool _selecting = false;
+  void _toggleFile(BunnyFileEntry file) => setState(() {
+    _selecting = true;
+    if (!_selected.add(file.id)) _selected.remove(file.id);
+  });
+
+  void _endSelection() => setState(() {
+    _selected.clear();
+    _selecting = false;
+  });
+
+  Future<void> _batchTrash(List<BunnyFileEntry> files) async {
+    final labels = _fileLabels(context);
+    final confirmed = await showBunnyDeleteConfirmDialog(context,
+      title: '${labels.bunnyTrashMove} · ${files.length}', message: labels.bunnyPrefBatch);
+    if (!mounted || !confirmed) return;
+    try {
+      await widget.call('files', {'op':'trashFiles','items':[
+        for(final file in files) {'id':file.id,'version':file.version},
+      ]});
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(labels.bunnyPrefExportError)));
+    }
+    if (!mounted) return;
+    _endSelection();
+    await _load();
+  }
+
+  Widget _selectionBar() {
+    final l = _fileLabels(context);
+    final files = _files.where((f) => _selected.contains(f.id)).toList();
+    return Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly, children:[
+      IconButton(key:const Key('bunny.batch.external'),tooltip:l.bunnyPrefExternal,
+        onPressed:files.length==1 ? ()=>_exportFiles(context,widget.call,files,'external'):null,icon:const Icon(Icons.open_in_new_rounded)),
+      IconButton(key:const Key('bunny.batch.share'),tooltip:l.bunnyPrefShare,
+        onPressed:files.isEmpty?null:()=>_exportFiles(context,widget.call,files,'share'),icon:const Icon(Icons.share_outlined)),
+      IconButton(key:const Key('bunny.batch.trash'),tooltip:l.bunnyTrashMove,
+        onPressed:files.isEmpty?null:()=>_batchTrash(files),icon:const Icon(Icons.delete_outline_rounded)),
+    ]);
+  }
+
   final _search = TextEditingController();
   Timer? _debounce;
   String _folder = '';
@@ -1210,6 +1277,7 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
           .map((e) => BunnyFolderEntry.fromMap(Map<String, dynamic>.from(e)))
           .toList();
       setState(() {
+        _selected.removeWhere((id)=>!files.any((f)=>f.id==id && _files.any((old)=>old.id==id && old.version==f.version)));
         _files = files;
         _folders = folders;
         _loaded = true;
@@ -1271,12 +1339,11 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
     if (name == null || name.isEmpty || !mounted) return;
     try {
       await widget.call('files', {'op': 'mkdir', 'parent': _folder, 'name': name});
-      await _load();
+      if (mounted) _resetFilters();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_label('创建文件夹失败', 'Could not create folder'))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_label('创建文件夹失败', 'Could not create folder'))));
       }
     }
   }
@@ -1343,15 +1410,12 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
   Future<void> _deleteFolder(BunnyFolderEntry folder) async {
     final confirmed = await showBunnyDeleteConfirmDialog(
       context,
-      title: _label('删除文件夹', 'Delete folder'),
-      message: _label(
-        '确定删除文件夹「${folder.name}」及其中的全部文件吗？此操作无法撤销。',
-        'Delete folder “${folder.name}” and all files inside? This cannot be undone.',
-      ),
+      title: _fileLabels(context).bunnyTrashMove,
+      message: '/${folder.path}\n${_fileLabels(context).bunnyTrashMoveFolder}',
     );
     if (!confirmed || !mounted) return;
     try {
-      await widget.call('files', {'op': 'deleteFolder', 'path': folder.path, 'version': folder.version});
+      await widget.call('files', {'op': 'trashFolder', 'path': folder.path, 'version': folder.version});
       if (mounted && (_folder == folder.path || _folder.startsWith('${folder.path}/'))) {
         _folder = '';
       }
@@ -1412,9 +1476,10 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
             onPressed: _folder.isEmpty
                 ? null
                 : () {
-                    setState(() => _folder = '');
-                    _load();
+                    _folder = '';
+                    _resetFilters();
                   },
+            style: TextButton.styleFrom(disabledForegroundColor: colors.onSurface),
             child: Text(_label('全部文件', 'All files')),
           ),
           for (var i = 0; i < parts.length; i++) ...[
@@ -1424,9 +1489,10 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
               onPressed: i == parts.length - 1
                   ? null
                   : () {
-                      setState(() => _folder = parts.take(i + 1).join('/'));
-                      _load();
+                      _folder = parts.take(i + 1).join('/');
+                      _resetFilters();
                     },
+              style: TextButton.styleFrom(disabledForegroundColor: colors.onSurface),
               child: Text(parts[i]),
             ),
           ],
@@ -1445,8 +1511,7 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
     };
     return PopupMenuButton<String>(
       key: const Key('bunny.files.sort'),
-      tooltip: _label('排序', 'Sort'),
-      icon: const Icon(Icons.swap_vert_rounded),
+      tooltip: options[_sort],
       initialValue: _sort,
       onSelected: (value) {
         setState(() => _sort = value);
@@ -1456,26 +1521,409 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
         for (final entry in options.entries)
           PopupMenuItem(key: Key('bunny.files.sort.${entry.key}'), value: entry.key, child: Text(entry.value)),
       ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              options[_sort]!.split(RegExp('[：:]')).first,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(width: 3),
+            Icon(_sort.endsWith('desc') ? Icons.south_rounded : Icons.north_rounded, size: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _resetFilters() {
+    _debounce?.cancel();
+    _search.clear();
+    _query = '';
+    _type = 'all';
+    FocusScope.of(context).unfocus();
+    _load();
+  }
+
+  Widget _toolbar() {
+    final colors = Theme.of(context).colorScheme;
+    final border = OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(15));
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          child: TextField(
+            key: const Key('bunny.files.search'),
+            controller: _search,
+            onChanged: _searchChanged,
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(fontSize: 15),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: colors.surfaceContainer,
+              isDense: true,
+              enabledBorder: border,
+              border: border,
+              focusedBorder: border.copyWith(borderSide: BorderSide(color: colors.primary)),
+              prefixIcon: const Icon(Icons.search_rounded, size: 22),
+              hintText: _fileLabels(context).bunnyWorkspaceSearch,
+              suffixIcon: ValueListenableBuilder(
+                valueListenable: _search,
+                builder: (context, value, _) => value.text.isEmpty
+                    ? const SizedBox.shrink()
+                    : IconButton(
+                        key: const Key('bunny.files.clear'),
+                        tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+                        icon: const Icon(Icons.cancel_rounded, size: 19),
+                        onPressed: () {
+                          _debounce?.cancel();
+                          _search.clear();
+                          _query = '';
+                          _load();
+                        },
+                      ),
+              ),
+            ),
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+          child: Row(
+            children: [
+              for (final (key, zh, en) in const [
+                ('all', '全部', 'All'),
+                ('doc', '文档', 'Docs'),
+                ('code', '代码', 'Code'),
+                ('image', '图片', 'Images'),
+                ('video', '视频', 'Video'),
+                ('other', '其他', 'Other'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 7),
+                  child: ChoiceChip(
+                    key: Key('bunny.files.type.$key'),
+                    label: Text(_label(zh, en)),
+                    labelStyle: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _type == key ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+                    ),
+                    selected: _type == key,
+                    selectedColor: colors.primaryContainer,
+                    backgroundColor: colors.surfaceContainer,
+                    shape: const StadiumBorder(),
+                    side: BorderSide.none,
+                    showCheckmark: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                    onSelected: (_) {
+                      _type = key;
+                      _load();
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            children: [
+              Expanded(child: _breadcrumbs()),
+              _sortMenu(),
+              IconButton(
+                key: const Key('bunny.files.newFolder'),
+                tooltip: _label('新建文件夹', 'New folder'),
+                icon: const Icon(Icons.create_new_folder_outlined),
+                onPressed: _newFolder,
+              ),
+            ],
+          ),
+        ),
+        if (_loading) const LinearProgressIndicator(minHeight: 1) else Divider(height: 1, color: colors.outlineVariant),
+      ],
+    );
+  }
+
+  Widget _section(String title, int count, {int? bytes}) {
+    final colors = Theme.of(context).colorScheme;
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 5),
+        child: Row(
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            const SizedBox(width: 7),
+            Text('$count', style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
+            if (bytes != null) ...[
+              const Spacer(),
+              Text(bunnyFileSize(bytes), style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _entry({
+    required Key key,
+    required String type,
+    required String name,
+    required String path,
+    required Key pathKey,
+    required VoidCallback open,
+    VoidCallback? longPress,
+    required Widget actions,
+    String? metadata,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final secondary = TextStyle(fontSize: 12, height: 1.4, color: colors.onSurfaceVariant);
+    return InkWell(
+      key: key,
+      onTap: open,
+      onLongPress: longPress,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+        child: Row(
+          children: [
+            _LibraryIcon(type),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  if (metadata != null) Text(metadata, style: secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('/$path', key: pathKey, maxLines: 1, overflow: TextOverflow.ellipsis, style: secondary),
+                ],
+              ),
+            ),
+            IconTheme(
+              data: IconThemeData(color: colors.onSurfaceVariant, size: 21),
+              child: actions,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _folderRow(BunnyFolderEntry folder) {
+    final colors = Theme.of(context).colorScheme;
+    return _entry(
+      key: Key('bunny.folder.${folder.path}'),
+      type: 'folder',
+      name: folder.name,
+      path: folder.path,
+      pathKey: Key('bunny.folder.path.${folder.path}'),
+      open: () {
+        _folder = folder.path;
+        _resetFilters();
+      },
+      actions: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: Key('bunny.folder.trash.${folder.path}'),
+            tooltip: _fileLabels(context).bunnyTrashMove,
+            icon: const Icon(Icons.delete_outline_rounded, size: 21),
+            onPressed: () => _deleteFolder(folder),
+          ),
+          PopupMenuButton<String>(
+            key: Key('bunny.folder.menu.${folder.path}'),
+            tooltip: _label('文件夹操作', 'Folder actions'),
+            onSelected: (value) {
+              if (value == 'rename') _renameFolder(folder);
+              if (value == 'move') _moveFolder(folder);
+              if (value == 'copyPath') _copyAddress(_addressFor(folder.path));
+              if (value == 'delete') _deleteFolder(folder);
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(value: 'rename', child: Text(_label('重命名', 'Rename'))),
+              PopupMenuItem(value: 'move', child: Text(_label('移动', 'Move'))),
+              PopupMenuItem(value: 'copyPath', child: Text(_label('复制地址', 'Copy address'))),
+              PopupMenuItem(
+                key: Key('bunny.folder.menu.delete.${folder.path}'),
+                value: 'delete',
+                child: Text(_fileLabels(context).bunnyTrashMove, style: TextStyle(color: colors.error)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _modified(int stamp) {
+    final now = DateTime.now();
+    final date = DateTime.fromMillisecondsSinceEpoch(stamp);
+    final full = bunnyFileDate(stamp);
+    if (DateUtils.isSameDay(now, date)) return full.substring(11);
+    return full.substring(0, 10);
+  }
+
+  Widget _fileRow(BunnyFileEntry file) {
+    final colors = Theme.of(context).colorScheme;
+    return _entry(
+      key: Key('bunny.file.${file.id}'),
+      type: file.type,
+      name: file.name,
+      path: file.path,
+      pathKey: Key('bunny.file.path.${file.id}'),
+      metadata: '${bunnyFileSize(file.size)} · ${_modified(file.updatedAt)}',
+      open: () => _selecting ? _toggleFile(file) : _openFile(file),
+      longPress: () => _toggleFile(file),
+      actions: _selecting ? Checkbox(value:_selected.contains(file.id),onChanged:(_)=>_toggleFile(file)) : Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: Key('bunny.file.trash.${file.id}'),
+            tooltip: _fileLabels(context).bunnyTrashMove,
+            icon: const Icon(Icons.delete_outline_rounded, size: 21),
+            onPressed: () => _deleteFile(file),
+          ),
+          PopupMenuButton<String>(
+            key: Key('bunny.file.menu.${file.id}'),
+            tooltip: _label('文件操作', 'File actions'),
+            onSelected: (value) {
+              if (value == 'external' || value == 'share') _exportFiles(context,widget.call,[file],value);
+              if (value == 'open') _openFile(file);
+              if (value == 'rename') _renameFile(file);
+              if (value == 'move') _moveFile(file);
+              if (value == 'copyPath') _copyAddress(_addressFor(file.path));
+              if (value == 'delete') _deleteFile(file);
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(value: 'open', child: Text(_label('打开', 'Open'))),
+              ..._exportMenu(context),
+              PopupMenuItem(value: 'rename', child: Text(_label('重命名', 'Rename'))),
+              PopupMenuItem(value: 'move', child: Text(_label('移动', 'Move'))),
+              PopupMenuItem(value: 'copyPath', child: Text(_label('复制地址', 'Copy address'))),
+              PopupMenuItem(
+                key: Key('bunny.file.menu.delete.${file.id}'),
+                value: 'delete',
+                child: Text(_fileLabels(context).bunnyTrashMove, style: TextStyle(color: colors.error)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _empty() {
+    final filtered = _query.isNotEmpty || _type != 'all';
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 52, horizontal: 18),
+      child: Column(
+        children: [
+          Icon(
+            _failed
+                ? Icons.sync_problem_rounded
+                : filtered
+                ? Icons.search_off_rounded
+                : Icons.folder_open_rounded,
+            size: 46,
+            color: colors.onSurfaceVariant,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            _failed
+                ? _label('无法读取交付物', 'Could not load deliverables')
+                : filtered
+                ? _fileLabels(context).bunnyWorkspaceNone
+                : _label('这里还没有文件', 'No files here yet'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          if (_failed)
+            TextButton(onPressed: _load, child: Text(_label('重试', 'Retry')))
+          else if (filtered)
+            TextButton(
+              key: const Key('bunny.files.reset'),
+              onPressed: _resetFilters,
+              child: Text(_fileLabels(context).bunnyWorkspaceReset),
+            )
+          else
+            TextButton.icon(
+              onPressed: _newFolder,
+              icon: const Icon(Icons.create_new_folder_outlined),
+              label: Text(_label('新建文件夹', 'New folder')),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _addressBar() {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: const Key('bunny.files.addressBar'),
+      padding: const EdgeInsets.only(left: 18, right: 6),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.link_rounded, size: 18, color: colors.onSurfaceVariant),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              _addressFor(_folder),
+              key: const Key('bunny.files.address'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, height: 1.35, color: colors.onSurfaceVariant),
+            ),
+          ),
+          IconButton(
+            key: const Key('bunny.files.copyAddress'),
+            tooltip: _label('复制地址', 'Copy address'),
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            onPressed: () => _copyAddress(_addressFor(_folder)),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final children = _folders.where((folder) => folder.parent == _folder).toList();
+    final needle = _query.toLowerCase();
+    final children = _folders
+        .where((folder) => _type == 'all' && folder.parent == _folder && folder.name.toLowerCase().contains(needle))
+        .toList();
     return ScrollConfiguration(
       behavior: bunnyNoStretchScrollBehavior,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_label('交付物空间', 'Deliverables')),
-          actions: [
-            _sortMenu(),
-            IconButton(
-              key: const Key('bunny.files.newFolder'),
-              tooltip: _label('新建文件夹', 'New folder'),
-              icon: const Icon(Icons.create_new_folder_outlined),
-              onPressed: _newFolder,
+          leading: _selecting ? CloseButton(onPressed:_endSelection) : null,
+          title: Text(_selecting ? '${_selected.length} / ${_files.length}' : _label('交付物空间', 'Deliverables'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: _selecting ? [
+            TextButton(onPressed:()=>setState((){
+              if(_selected.length==_files.length){_selected.clear();}else{_selected.addAll(_files.map((f)=>f.id));}
+            }),child:Text(_selected.length==_files.length?_fileLabels(context).bunnyPrefUnselect:_fileLabels(context).bunnyPrefAll)),
+          ] : [
+            if(_files.isNotEmpty) IconButton(key:const Key('bunny.files.select'),tooltip:_fileLabels(context).bunnyPrefSelect,
+                icon:const Icon(Icons.checklist_rounded),onPressed:()=>setState(()=>_selecting=true)),
+            TextButton.icon(
+              key: const Key('bunny.files.trash'),
+              icon: const Icon(Icons.delete_outline_rounded, size: 19),
+              label: Text(_fileLabels(context).bunnyTrashTitle),
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _BunnyTrashPage(widget.call)));
+                if (mounted) await _load();
+              },
             ),
+            const SizedBox(width: 4),
           ],
         ),
         body: SafeArea(
@@ -1484,212 +1932,82 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
               constraints: const BoxConstraints(maxWidth: 740),
               child: Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: TextField(
-                      key: const Key('bunny.files.search'),
-                      controller: _search,
-                      onChanged: _searchChanged,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        hintText: _label('搜索文件名或内容', 'Search names or content'),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    height: 44,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      children: [
-                        for (final entry in const [
-                          ('all', '全部', 'All'),
-                          ('doc', '文档', 'Docs'),
-                          ('code', '代码', 'Code'),
-                          ('image', '图片', 'Images'),
-                          ('video', '视频', 'Video'),
-                          ('other', '其他', 'Other'),
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              key: Key('bunny.files.type.${entry.$1}'),
-                              label: Text(_label(entry.$2, entry.$3)),
-                              selected: _type == entry.$1,
-                              onSelected: (_) {
-                                setState(() => _type = entry.$1);
-                                _load();
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  _breadcrumbs(),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                    child: Container(
-                      key: const Key('bunny.files.addressBar'),
-                      padding: const EdgeInsets.only(left: 12, right: 2),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: colors.outlineVariant),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.link_rounded, size: 16, color: colors.onSurfaceVariant),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _addressFor(_folder),
-                              key: const Key('bunny.files.address'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, height: 1.35, color: colors.onSurfaceVariant),
-                            ),
-                          ),
-                          IconButton(
-                            key: const Key('bunny.files.copyAddress'),
-                            tooltip: _label('复制地址', 'Copy address'),
-                            icon: const Icon(Icons.copy_rounded, size: 17),
-                            onPressed: () => _copyAddress(_addressFor(_folder)),
-                          ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _load,
+                      child: CustomScrollView(
+                        key: const Key('bunny.files.list'),
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                        slivers: [
+                          if (!_selecting) SliverToBoxAdapter(child: _toolbar()),
+                          if (!_loaded && _loading)
+                            const SliverToBoxAdapter(
+                              child: Padding(
+                                padding: EdgeInsets.all(48),
+                                child: Center(child: CircularProgressIndicator()),
+                              ),
+                            )
+                          else if (_failed || (children.isEmpty && _files.isEmpty))
+                            SliverToBoxAdapter(child: _empty())
+                          else ...[
+                            if (!_selecting && children.isNotEmpty) ...[
+                              _section(_fileLabels(context).bunnyWorkspaceFolders, children.length),
+                              SliverList.builder(
+                                itemCount: children.length,
+                                itemBuilder: (_, i) => _folderRow(children[i]),
+                              ),
+                            ],
+                            if (_files.isNotEmpty) ...[
+                              _section(
+                                _fileLabels(context).bunnyWorkspaceFiles,
+                                _files.length,
+                                bytes: _files.fold<int>(0, (n, f) => n + f.size),
+                              ),
+                              SliverList.separated(
+                                itemCount: _files.length,
+                                separatorBuilder: (_, _) => const Divider(height: 1, indent: 70, endIndent: 16),
+                                itemBuilder: (_, i) => _fileRow(_files[i]),
+                              ),
+                            ],
+                          ],
+                          const SliverToBoxAdapter(child: SizedBox(height: 24)),
                         ],
                       ),
                     ),
                   ),
-                  if (_loading && !_loaded) const LinearProgressIndicator(minHeight: 2),
-                  Expanded(
-                    child: !_loaded && _loading
-                        ? const Center(child: CircularProgressIndicator())
-                        : _failed
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(_label('无法读取交付物', 'Could not load deliverables')),
-                                const SizedBox(height: 8),
-                                TextButton(onPressed: _load, child: Text(_label('重试', 'Retry'))),
-                              ],
-                            ),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: _load,
-                            child: ListView(
-                              key: const Key('bunny.files.list'),
-                              physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                              children: [
-                                if (children.isEmpty && _files.isEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
-                                    child: Column(
-                                      children: [
-                                        Icon(Icons.folder_off_outlined, size: 40, color: colors.onSurfaceVariant),
-                                        const SizedBox(height: 12),
-                                        Text(
-                                          _label('这里还没有文件', 'No files here yet'),
-                                          style: TextStyle(color: colors.onSurfaceVariant),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                for (final folder in children)
-                                  ListTile(
-                                    key: Key('bunny.folder.${folder.path}'),
-                                    leading: Icon(Icons.folder_outlined, color: colors.primary),
-                                    title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    subtitle: Text(
-                                      '${_label('文件夹', 'Folder')} · /${folder.path}',
-                                      key: Key('bunny.folder.path.${folder.path}'),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    onTap: () {
-                                      setState(() => _folder = folder.path);
-                                      _load();
-                                    },
-                                    trailing: PopupMenuButton<String>(
-                                      key: Key('bunny.folder.menu.${folder.path}'),
-                                      tooltip: _label('文件夹操作', 'Folder actions'),
-                                      onSelected: (value) {
-                                        if (value == 'rename') _renameFolder(folder);
-                                        if (value == 'move') _moveFolder(folder);
-                                        if (value == 'copyPath') _copyAddress(_addressFor(folder.path));
-                                        if (value == 'delete') _deleteFolder(folder);
-                                      },
-                                      itemBuilder: (context) => [
-                                        PopupMenuItem(value: 'rename', child: Text(_label('重命名', 'Rename'))),
-                                        PopupMenuItem(value: 'move', child: Text(_label('移动', 'Move'))),
-                                        PopupMenuItem(value: 'copyPath', child: Text(_label('复制地址', 'Copy address'))),
-                                        PopupMenuItem(
-                                          key: Key('bunny.folder.menu.delete.${folder.path}'),
-                                          value: 'delete',
-                                          child: Text(_label('删除', 'Delete'), style: TextStyle(color: colors.error)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                for (final file in _files)
-                                  ListTile(
-                                    key: Key('bunny.file.${file.id}'),
-                                    leading: Icon(bunnyFileIcon(file.type), color: colors.onSurfaceVariant),
-                                    title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    isThreeLine: true,
-                                    subtitle: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '${bunnyFileTypeLabel(context, file.type)} · ${bunnyFileSize(file.size)} · ${bunnyFileDate(file.updatedAt)}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '/${file.path}',
-                                          key: Key('bunny.file.path.${file.id}'),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant),
-                                        ),
-                                      ],
-                                    ),
-                                    onTap: () => _openFile(file),
-                                    trailing: PopupMenuButton<String>(
-                                      key: Key('bunny.file.menu.${file.id}'),
-                                      tooltip: _label('文件操作', 'File actions'),
-                                      onSelected: (value) {
-                                        if (value == 'open') _openFile(file);
-                                        if (value == 'rename') _renameFile(file);
-                                        if (value == 'move') _moveFile(file);
-                                        if (value == 'copyPath') _copyAddress(_addressFor(file.path));
-                                        if (value == 'delete') _deleteFile(file);
-                                      },
-                                      itemBuilder: (context) => [
-                                        PopupMenuItem(value: 'open', child: Text(_label('打开', 'Open'))),
-                                        PopupMenuItem(value: 'rename', child: Text(_label('重命名', 'Rename'))),
-                                        PopupMenuItem(value: 'move', child: Text(_label('移动', 'Move'))),
-                                        PopupMenuItem(value: 'copyPath', child: Text(_label('复制地址', 'Copy address'))),
-                                        PopupMenuItem(
-                                          key: Key('bunny.file.menu.delete.${file.id}'),
-                                          value: 'delete',
-                                          child: Text(_label('删除', 'Delete'), style: TextStyle(color: colors.error)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                  ),
+                  if (_selecting) _selectionBar() else if (MediaQuery.viewInsetsOf(context).bottom == 0) _addressBar(),
                 ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _LibraryIcon extends StatelessWidget {
+  const _LibraryIcon(this.type);
+  final String type;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final ink = switch (type) {
+      'folder' => const Color(0xffe59a20),
+      'doc' => const Color(0xff227ada),
+      'code' => const Color(0xff805ad5),
+      'image' => const Color(0xff14866b),
+      'video' => const Color(0xffd45266),
+      _ => colors.onSurfaceVariant,
+    };
+    final tint = colors.brightness == Brightness.dark ? Color.lerp(ink, Colors.white, .32)! : ink;
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(color: tint.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
+      child: Icon(type == 'folder' ? Icons.folder_rounded : bunnyFileIcon(type), size: 24, color: tint),
     );
   }
 }

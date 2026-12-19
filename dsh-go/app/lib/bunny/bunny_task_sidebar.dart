@@ -46,6 +46,16 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
   bool _loaded = false;
   bool _hasMore = false;
   bool _archivedExpanded = false;
+  int _archiveDays = 7;
+
+  BunnyTaskGroup _group(BunnyTaskModel task) {
+    final base = bunnyTaskGroupOf(task);
+    if (base == BunnyTaskGroup.ended && _archiveDays > 0 && task.updatedAtMs > 0 &&
+        DateTime.now().millisecondsSinceEpoch - task.updatedAtMs >= Duration(days: _archiveDays).inMilliseconds) {
+      return BunnyTaskGroup.archived;
+    }
+    return base;
+  }
   bool _openingTask = false;
   bool _openingLibrary = false;
   String _query = '';
@@ -80,6 +90,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
     var seen = <String, int>{};
     try {
       seen = await widget.settings.readTaskSeenSeqs();
+      _archiveDays = await widget.settings.archiveDays();
     } catch (_) {
       seen = <String, int>{};
     }
@@ -457,7 +468,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final grouped = <BunnyTaskGroup, List<BunnyTaskModel>>{
       for (final group in BunnyTaskGroup.values)
-        group: tasks.where((task) => bunnyTaskGroupOf(task) == group).toList(),
+        group: tasks.where((task) => _group(task) == group).toList(),
     };
     final children = <Widget>[];
     for (final group in BunnyTaskGroup.values) {
@@ -465,7 +476,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
       if (items.isEmpty) continue;
       final archived = group == BunnyTaskGroup.archived;
       children.add(_groupHeader(context, group, items.length, zh, colors, archived));
-      if (archived && !_archivedExpanded) continue;
+      if (archived && !_archivedExpanded && _query.trim().isEmpty && _filter == _TaskFilter.all) continue;
       for (final task in items) {
         children.add(_TaskTile(
           task: task,

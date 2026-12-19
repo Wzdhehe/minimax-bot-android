@@ -91,8 +91,10 @@ const bindings = {
       if (!payload.includes('Task result') || !payload.includes('Check the file') ||
           !payload.includes('a.txt') || !payload.includes('hello')) throw Error('missing_task_input');
     }
-    if (modelId === 'assistant' && payload.includes('Report the outcome') &&
-        !payload.includes('Task result')) throw Error('missing_result');
+    if (modelId === 'assistant' && payload.includes('Report the outcome')) {
+      require('node:fs').writeFileSync('unexpected-report-summary', 'requested');
+      throw Error('unexpected_report_summary');
+    }
     modelIds.splice(slot, 1);
     return providers.splice(slot, 1)[0];
   },cancel(){}},
@@ -107,7 +109,7 @@ with tempfile.TemporaryDirectory() as work:
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
     inline_b64 = base64.b64encode(b'hello').decode()
-    for step in range(8):
+    for step in range(11):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
             providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
@@ -163,7 +165,7 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
-            if step in (1, 3, 4, 5, 6):
+            if step in (1, 3, 4, 5, 6, 8, 10):
                 if step == 1:
                     assert not state['messages'] and not state['assistant']
                     saved, = request('bunny/schedules', dict(op='list'))['items']
@@ -207,13 +209,137 @@ with tempfile.TemporaryDirectory() as work:
                     assert current.get('terminal') == status, current.get('terminal')
                     return current
 
+            if step == 10:
+                # Hold a real worker stream open, queue another message and
+                # interrupt only the old turn. Keep the original session ID.
+                def task_state():
+                    return request('bunny/task',dict(sessionId=session))['task']
+                def worker(index, text, finish=True):
+                    raw(providers[index],[dict(type='content_block_delta',delta=dict(type='text_delta',text=text))],finish)
+                def thought(text):
+                    return dict(type='content_block_delta',delta=dict(type='thinking_delta',thinking=text))
+                raw(providers[-6],[thought('Checking token=example')],False)
+                request('bunny/task/append',dict(sessionId=session,text='Start again',requestId='start-again'))
+                time.sleep(.25)
+                before=task_state()
+                assert before['state']=='running',before
+                live=request('bunny/task',dict(sessionId=session))
+                assert live['liveThinking']['text']=='Checking token=[redacted]',live.get('liveThinking')
+                providers[-6].sendall(b'data: '+json.dumps(thought(' next')).encode()+b'\n\n')
+                time.sleep(.1)
+                update=request('bunny/task',dict(sessionId=session,afterSeq=live['nextCursor']))
+                assert update['liveThinking']['text']=='Checking token=[redacted] next'
+                assert not update['events'] and update['nextCursor']==live['nextCursor']
+                request('bunny/task/append',dict(sessionId=session,text='New direction',requestId='steer'))
+                current=task_state()
+                assert current['queuedMessages']==['New direction'], current
+                def stop(snapshot,advance=False,expect=200):
+                    return request('bunny/task/stop',dict(sessionId=session,version=snapshot['interruptVersion'],
+                                   advance=advance),expect=expect)
+                assert stop(before,expect=409)['error']=='version_conflict'
+                worker(-5,'Following new direction',False)
+                stop(current,True)
+                time.sleep(.25)
+                next_turn=task_state()
+                assert 'liveThinking' not in request('bunny/task',dict(sessionId=session))
+                assert next_turn['state']=='running' and next_turn['turnId']!=before['turnId'],next_turn
+                assert next_turn['queuedMessages']==[]
+                assert stop(current,True,409)['error']=='version_conflict'
+                stop(next_turn)
+                assert task_state()['state']=='stopped'
+                worker(-4,'Resumed normally')
+                request('bunny/task/append',dict(sessionId=session,text='Continue here',requestId='same-session'))
+                for _ in range(20):
+                    time.sleep(.1)
+                    if task_state()['state']=='completed': break
+                else: raise AssertionError(task_state())
+                events=request('bunny/task',dict(sessionId=session))['events']
+                assert any(e['payload'].get('text')=='Resumed normally' for e in events)
+                request('bunny/task/inbox')
+                def clear(scope):
+                    plan=request('bunny/recall',dict(op='clearPreview',scope=scope))
+                    assert plan['messages']>0
+                    receipt=request('bunny/recall',dict(op='clearHistory',scope=scope,token=plan['token']))
+                    assert receipt['messages']==plan['messages']
+                clear('tasks')
+                assert not request('bunny/task',dict(sessionId=session))['events']
+                assert request('bunny/state')['messages']
+                clear('main')
+                assert not request('bunny/state')['messages']
+                assert request('bunny/files',dict(op='list'))['folders']
+                assert request('bunny/files',dict(op='retention'))['days']==0
+                assert request('bunny/files',dict(op='setRetention',days=7))['days']==7
+
+            if step in (8, 9):
+                def recall(op='list', **params):
+                    return request('bunny/recall',dict(op=op,**params))
+                result = recall(query='Cancel',scope='main')['items']
+                if step == 8:
+                    item, = result
+                    assert item['state'] == 'outside', item
+                    source_id = item['message_id']
+                    assert recall('read',message_id=source_id)['item']['text']=='Cancel'
+                    assert recall(scope='tasks',query='Task result')['items']
+                    assert recall(role='report',query='completed')['items']
+                    assert recall(file=True,query='a.txt')['items']
+                    assert recall(file=True,query='joke3.txt')['items']
+                    assert recall(query='Which?',scope='main')['items'][0]['lock']=='card'
+                    action('conversation_search',dict(query='Cancel'))
+                    action('conversation_read',dict(message_id=source_id))
+                    response('Previous request [1]')
+                    request('bunny/send', dict(text='What was the earlier request?'))
+                    answer=wait_for('completed')['messages'][-1]
+                    assert answer.get('historySources')==[source_id], answer
+                    chat=next(n for n in request('bunny/notifications', {})['events'] if n['id']==answer['id'])
+                    assert chat['kind']=='chat'
+                    assert request('bunny/notifications', dict(chat,op='locate'))['message']['text']==answer['text']
+                    assert request('bunny/notifications', dict(chat,op='locate',kind='mainAsk'))['message'] is None
+                    original=next(r for r in recall(query='Hello',role='assistant')['items'] if r['snippet']=='Hello')
+                    assert original['state']=='raw',original
+                    draft=recall('preview',ids=[original['message_id']])
+                    assert draft['quotes']==1
+                    recall('delete',token=draft['token'])
+                    asset=request('bunny/attachment',dict(op='begin',name='local.txt',mime='text/plain',size=5))['id']
+                    request('bunny/attachment',dict(op='chunk',id=asset,data=inline_b64))
+                    request('bunny/attachment',dict(op='finish',id=asset))
+                    response('Saved locally')
+                    request('bunny/send',dict(text='Local upload',file=dict(attachmentId=asset,name='local.txt',local=True)))
+                    wait_for('completed')
+                    uploaded=recall(query='Local upload')['items'][0]
+                    draft=recall('preview',ids=[uploaded['message_id']])
+                    assert draft['copies']==1 and draft['copyBytes']==5,draft
+                    assert recall('delete',token=draft['copyToken'])==dict(deleted=1,copies=1)
+                    assert not recall()['stats']['attachments']
+                    live=request('bunny/files',dict(op='read',id=file_id))
+                    request('bunny/files',dict(op='trashFile',id=file_id,version=live['version']))
+                    request('bunny/files',dict(op='read',id=file_id),expect=409)
+                    trashed,=request('bunny/files',dict(op='listTrash'))['items']
+                    assert trashed['path']==live['path']
+                    assert not recall(query='joke3.txt')['items']
+                    ticket=recall('preview',ids=[source_id])['token']
+                    assert recall('delete',token=ticket)==recall('delete',token=ticket)==dict(deleted=1)
+                else:
+                    assert not result
+                    assert not recall()['stats']['attachments']
+                    assert request('bunny/files',dict(op='listTrash'))['items']==[trashed]
+                    request('bunny/files',dict(op='restoreTrash',id=trashed['id'],version=trashed['version']))
+                    restored=request('bunny/files',dict(op='read',id=file_id))
+                    assert restored['text']==live['text'] and restored['version']!=live['version']
+                    assert recall(query='joke3.txt')['items']
+                    request('bunny/files',dict(op='trashFile',id=file_id,version=restored['version']))
+                    again,=request('bunny/files',dict(op='listTrash'))['items']
+                    request('bunny/files',dict(op='purgeTrash',id=again['id'],version=again['version']))
+                    assert not request('bunny/files',dict(op='listTrash'))['items']
+                    assert all(r['snippet']!='Hello' for r in recall(query='Hello',role='assistant')['items'])
+                    assert not any(r.get('quote',{}).get('text')=='Hello' for r in state['messages'])
+                    request('bunny/recall',dict(op='read',message_id=source_id),expect=409)
+                    assert recall(scope='tasks',query='Task result')['items']
             if step == 4:
                 action('ask_user', dict(steps=[dict(question='After restart?',options=[dict(label='Continue')])]))
                 request('bunny/send', dict(text='Ask before restarting'))
                 saved_ask = wait_for('completed')['messages'][-1]['id']
                 assert any(n['id']==saved_ask for n in request('bunny/notifications', {})['pending'])
                 raw(providers[-6], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
-                response('The task is done.')
                 before = len(request('bunny/tasks')['tasks'])
                 target = int(time.time()*1000) + 1000
                 for kind in ('reminder', 'task'):
@@ -271,7 +397,10 @@ with tempfile.TemporaryDirectory() as work:
             if step == 5:
                 recovered = request('bunny/notifications', {})['pending']
                 assert any(n['kind']=='mainAsk' and n['id']==saved_ask for n in recovered), recovered
+                target=dict(next(n for n in recovered if n['id']==saved_ask),op='locate')
+                assert request('bunny/notifications',target)['message']['ask']['status']=='pending'
                 request('bunny/skip', dict(askId=saved_ask))
+                assert request('bunny/notifications',target)['message'] is None
                 assert not request('bunny/notifications', {})['pending']
                 def propose(name, params):
                     action(name, params)
@@ -349,10 +478,10 @@ with tempfile.TemporaryDirectory() as work:
                 workers = providers[-4:]
                 action('background_task', dict(prompt='Write task/output.txt, then read line 2.'))
                 action('write', dict(path='task/output.txt', content='first line\nsecond line'), target=providers[-6])
-                action('read', dict(path='/deliverables/task/output.txt', offset=2, limit=1), target=providers[-5])
+                action('read', dict(path='/deliverables/task/output.txt', offset=2, limit=1, description='Check line 2'),
+                       text='The file is ready.', target=providers[-5])
                 response('Assigned')
                 raw(workers[0], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
-                response('The task is done.')
                 request('bunny/send', dict(text='Please delegate this task'))
                 wait_for('completed')
                 tasks = request('bunny/tasks')['tasks']
@@ -361,9 +490,17 @@ with tempfile.TemporaryDirectory() as work:
                 for _ in range(25):
                     time.sleep(.15)
                     reports = [m for m in request('bunny/state')['messages'] if m.get('taskReport')]
-                    if reports and reports[-1].get('reportReply'): break
-                assert len(reports) == 1 and reports[0]['text'] == 'The task is done.', reports
+                    if reports: break
+                assert len(reports) == 1 and reports[0]['text'] == '' and 'reportReply' not in reports[0], reports
+                assert set(reports[0]['taskReport']) == {'reportKey','taskId','title','state','createdAtMs'}
+                assert reports[0]['taskReport']['taskId'] == session and reports[0]['taskReport']['state']=='completed'
                 events = request('bunny/task', dict(sessionId=session))['events']
+                steps = [e for e in events if e['type'] in ('message.assistant', 'tool.started')]
+                assert [e['payload'].get('text',e['payload'].get('name')) for e in steps] == [
+                    'write','The file is ready.','read','Task result'], steps
+                assert steps[2]['payload']['description']=='Check line 2'
+                assert 'description' not in steps[2]['payload']['args']
+                assert 'Check line 2' not in json.dumps(request('bunny/state'))
                 calls = [e['payload'] for e in events if e['type']=='tool.finished']
                 assert [(c['name'],c['status']) for c in calls] == [('write','completed'), ('read','completed')]
                 artifact, = [e['payload'] for e in events if e['type']=='artifact.delivered']
@@ -375,6 +512,9 @@ with tempfile.TemporaryDirectory() as work:
                 assert output['path'] == 'task/output.txt' and output['text'] == 'first line\nsecond line'
                 notices = request('bunny/notifications', {})['events']
                 assert any(n['kind']=='completed' and n['sessionId']==session for n in notices), notices
+                event=next(n for n in notices if n['sessionId']==session and n['kind']=='completed')
+                assert request('bunny/notifications',dict(event,op='locate'))['message']['id']==reports[0]['id']
+                assert request('bunny/notifications',dict(event,op='locate',sessionId='other'))['message'] is None
                 assert all(set(n)=={'kind','sessionId','id'} for n in notices)
                 raw(workers[1], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Updated result'))])
                 follow = dict(sessionId=session, text='Check the file', requestId='follow-1',
@@ -518,6 +658,7 @@ with tempfile.TemporaryDirectory() as work:
             grant.close()
             child.stdin.flush()
             assert child.wait(timeout=5) == 0
+            assert not Path(work,'unexpected-report-summary').exists()
         finally:
             grant.close()
             if child.poll() is None:
@@ -525,4 +666,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Android bootstrap on Linux, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
+print('PASS: Android bootstrap on Linux, task interrupt and resume, local search and model citations, protected cards, local copy cleanup, trash restore across restart and purge, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

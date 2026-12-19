@@ -40,4 +40,37 @@ class BunnyNoticeLedgerTest {
         repeat(2) { ledger.update(listOf(reminder), emptyList(), false, { shown.add(it) }, {}) }
         assertEquals(listOf(reminder), shown)
     }
+
+    @Test fun pendingInForegroundPostsOnceWhenLeaving() {
+        val ledger = BunnyNoticeLedger()
+        val question = BunnyNotice("s", "mainAsk", "1")
+        val shown = mutableListOf<BunnyNotice>()
+        for (foreground in listOf(true, true, false, false)) {
+            ledger.update(emptyList(), listOf(question), foreground, { shown.add(it) }, {})
+        }
+        assertEquals(listOf(question), shown)
+    }
+
+    @Test fun muteRetractsPostedAndDoesNotReplayOldEvents() {
+        val ledger = BunnyNoticeLedger()
+        val done = BunnyNotice("s", "completed", "1")
+        val missed = BunnyNotice("s", "missed", "2")
+        val shown = mutableListOf<BunnyNotice>()
+        val cancelled = mutableListOf<BunnyNotice>()
+        for (muted in listOf(setOf("schedule"), setOf("schedule", "completed"), emptySet())) {
+            ledger.update(listOf(done, missed), emptyList(), false, { shown.add(it) }, { cancelled.add(it) }, muted)
+        }
+        assertEquals(listOf(done), shown)
+        assertEquals(shown, cancelled)
+    }
+
+    @Test fun categoriesCoverBothConversationsAndEveryScheduleOutcome() {
+        for (kind in listOf("reminder", "missed", "scheduleFailed", "scheduleUnknown")) {
+            assertEquals("schedule", BunnyNotice("s", kind, "1").category)
+        }
+        for (category in listOf("ask", "permission")) {
+            assertEquals(category, BunnyNotice("s", "main" + category.replaceFirstChar { it.uppercase() }, "1").category)
+            assertEquals(category, BunnyNotice("s", category, "1").category)
+        }
+    }
 }

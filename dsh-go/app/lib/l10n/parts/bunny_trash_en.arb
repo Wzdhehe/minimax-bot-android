@@ -1,0 +1,18 @@
+{
+  "bunnyTrashTitle": "Trash",
+  "bunnyTrashMove": "Move to Trash",
+  "bunnyTrashMoveFile": "You can restore this file from Trash in Deliverables.",
+  "bunnyTrashMoveFolder": "The entire folder and its contents can be restored from Trash.",
+  "bunnyTrashRestore": "Restore",
+  "bunnyTrashRestored": "Restored to",
+  "bunnyTrashPurge": "Delete permanently",
+  "bunnyTrashClear": "Empty Trash",
+  "bunnyTrashIrreversible": "Permanently deleted items cannot be restored.",
+  "bunnyTrashHint": "Items stay here until you delete them. Restored items get a number if the name is taken.",
+  "bunnyTrashEmpty": "Trash is empty",
+  "bunnyTrashFailed": "Refresh and try again. When restoring, check whether a file blocks the original folder.",
+  "bunnyTrashStale": "Trash changed. Review the items again.",
+  "bunnyTrashCount": "Items",
+  "bunnyTrashFiles": "Files",
+  "bunnyTrashRetry": "Retry"
+}

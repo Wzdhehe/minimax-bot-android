@@ -623,3 +623,38 @@ test('unexpected process exit leaves no partial summary and restart reuses commi
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a delayed first summary cannot commit after deletion and the next turn rebuilds from survivors', async () => {
+  const db = new DatabaseSync(':memory:');
+  const store = createContextStore({ db });
+  const started = deferred();
+  const pending = deferred();
+  let calls = 0;
+  const turns = makeTurns(100);
+  const compactor = createContextCompactor({
+    store,
+    requestSummary: async input => {
+      if (++calls === 1) {
+        started.resolve();
+        return pending.promise;
+      }
+      assert.doesNotMatch(JSON.stringify(input.messages), /removed_marker/);
+      return validOutput();
+    },
+    estimateBudget: async () => budget,
+  });
+  const args = { sessionId:'s1', model, turns, latestUser:'继续' };
+  const before = structuredClone(turns);
+  before[0].messages[0].content += 'removed_marker';
+  const earlier = compactor.prepareTurn({...args,turns:before});
+  await started.promise;
+  store.invalidateHistory('s1',0,true);
+  pending.resolve(validOutput({first:'removed_marker'}));
+  assert.equal((await earlier).compaction.status,'conflict');
+  assert.equal(store.getSummary('s1'),null);
+  const rebuilt = await compactor.prepareTurn({...args,turns:turns.slice(1)});
+  assert.equal(rebuilt.compaction.status,'committed');
+  assert.doesNotMatch(JSON.stringify(store.getSummary('s1')), /removed_marker/);
+  await compactor.close();
+  db.close();
+});

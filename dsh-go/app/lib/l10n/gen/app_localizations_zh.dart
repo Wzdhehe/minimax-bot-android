@@ -2885,6 +2885,165 @@ class L10nZh extends L10n {
   String get brandZhihu => '知乎';
 
   @override
+  String get bunnyHistoryTitle => '历史记录与存储';
+
+  @override
+  String get bunnyHistorySearch => '查找聊天记录';
+
+  @override
+  String get bunnyHistoryRead => '查看原文';
+
+  @override
+  String get bunnyHistoryHint => '关键词用空格分隔，可用 OR';
+
+  @override
+  String get bunnyHistoryPrivacy => '在本机搜索。主聊模型可通过工具单独查阅历史。';
+
+  @override
+  String get bunnyHistoryAll => '全部会话';
+
+  @override
+  String get bunnyHistoryMain => '主聊';
+
+  @override
+  String get bunnyHistoryTasks => '全部任务';
+
+  @override
+  String get bunnyHistoryReport => '任务报告';
+
+  @override
+  String get bunnyHistoryRole => '全部发言人';
+
+  @override
+  String get bunnyHistoryUser => '我';
+
+  @override
+  String get bunnyHistoryAssistant => '助手';
+
+  @override
+  String get bunnyHistoryFile => '有附件';
+
+  @override
+  String get bunnyHistoryNoFile => '无附件';
+
+  @override
+  String get bunnyHistoryAnyFile => '不限附件';
+
+  @override
+  String get bunnyHistoryDate => '日期范围';
+
+  @override
+  String get bunnyHistoryStatus => '全部上下文状态';
+
+  @override
+  String get bunnyHistoryRaw => '预计使用原文';
+
+  @override
+  String get bunnyHistorySummary => '摘要已引用';
+
+  @override
+  String get bunnyHistoryOutside => '上下文外';
+
+  @override
+  String get bunnyHistoryUnknown => '状态待核实';
+
+  @override
+  String get bunnyHistoryProtected => '保留任务记录';
+
+  @override
+  String get bunnyHistoryCard => '保留交互卡和交付记录';
+
+  @override
+  String get bunnyHistoryEmpty => '没有匹配的记录';
+
+  @override
+  String get bunnyHistoryMore => '继续查找';
+
+  @override
+  String get bunnyHistoryUnavailable => '记录不可用或已删除';
+
+  @override
+  String get bunnyHistoryError => '加载失败，请重试';
+
+  @override
+  String get bunnyHistoryConflict => '记录或状态变化、有关联卡片，或有未完成的任务。请刷新后重新选择。';
+
+  @override
+  String get bunnyHistorySource => '来源';
+
+  @override
+  String get bunnyHistoryFilters => '筛选与用量';
+
+  @override
+  String get bunnyHistoryStats => '本机记录估算';
+
+  @override
+  String get bunnyHistoryMessages => '消息';
+
+  @override
+  String get bunnyHistoryAttachments => '附件';
+
+  @override
+  String get bunnyHistoryMetadata => '消息附加数据';
+
+  @override
+  String get bunnyHistoryChoose => '选择';
+
+  @override
+  String get bunnyHistorySelected => '已选';
+
+  @override
+  String get bunnyHistoryClear => '清空选择';
+
+  @override
+  String get bunnyHistoryDay => '同一天（已加载）';
+
+  @override
+  String get bunnyHistoryTurn => '同一回合（已加载）';
+
+  @override
+  String get bunnyHistoryPage => '勾选已加载的上下文外消息';
+
+  @override
+  String get bunnyHistoryPreview => '预览清理';
+
+  @override
+  String get bunnyHistoryDelete => '删除所选原文';
+
+  @override
+  String get bunnyHistoryDeleted => '原消息已删除';
+
+  @override
+  String get bunnyHistoryQuotes => '将清除的引用片段';
+
+  @override
+  String get bunnyHistoryReusable => '数据库预计可复用';
+
+  @override
+  String get bunnyHistoryWarning => '删除无法撤销，可能改变后续回复。同文引用预览也可能被清除。手机原件、共享附件、任务、交付物、长期记忆、账本、备份和其他回复均保留。系统可用空间可能不会立即增加。';
+
+  @override
+  String get bunnyHistoryLimit => '一次最多选择 100 条';
+
+  @override
+  String get bunnyHistoryCancel => '取消';
+
+  @override
+  String get bunnyHistoryRefresh => '刷新';
+
+  @override
+  String get bunnyHistoryDerived => '自动提取的上下文笔记';
+
+  @override
+  String get bunnyHistoryRebuild => '这会清除主聊的旧摘要和自动提取的上下文笔记。下次发消息时将从保留的完整问答重新组织上下文，按需生成新摘要。';
+
+  @override
+  String get bunnyHistoryCopies => '同时删除未被其他消息或任务引用的本地附件副本';
+
+  @override
+  String get bunnyHistoryThumbs => '其中缩略图缓存';
+
+  @override
   String get bunnyNotesTitle => '记忆与工作账本';
 
   @override
@@ -2940,6 +3099,356 @@ class L10nZh extends L10n {
 
   @override
   String get bunnyNotesApproval => '变更前始终确认';
+
+  @override
+  String get bunnyNoticesTitle => '后台通知';
+
+  @override
+  String get bunnyNoticesStatus => '系统通知';
+
+  @override
+  String get bunnyNoticesOff => '通知权限未开启';
+
+  @override
+  String get bunnyNoticesOn => '已开启';
+
+  @override
+  String get bunnyNoticesBlocked => '部分通知渠道已关闭';
+
+  @override
+  String get bunnyNoticesEnable => '允许通知';
+
+  @override
+  String get bunnyNoticesOpen => '系统设置';
+
+  @override
+  String get bunnyNoticesDone => '打开结果通知设置';
+
+  @override
+  String get bunnyNoticesAttention => '打开待处理通知设置';
+
+  @override
+  String get bunnyNoticesUnavailable => '此设备暂不支持后台通知';
+
+  @override
+  String get bunnyNoticesHint => 'Bunny 服务运行时才能发送通知。通知只显示事件类型，审批须在应用内完成。关闭提醒不会停止任务。';
+
+  @override
+  String get bunnyNoticesChat => '主聊回复';
+
+  @override
+  String get bunnyNoticesCompleted => '任务完成';
+
+  @override
+  String get bunnyNoticesFailed => '任务失败';
+
+  @override
+  String get bunnyNoticesAsk => '待回答的问题';
+
+  @override
+  String get bunnyNoticesPermission => '待审批的操作';
+
+  @override
+  String get bunnyNoticesSchedule => '定时提醒与派发异常';
+
+  @override
+  String get bunnyNoticesError => '无法更新通知设置，请重试';
+
+  @override
+  String get bunnyNoticesGone => '消息已移除或请求已处理、已过期';
+
+  @override
+  String get bunnyNoticesReadError => '暂时无法读取这条通知对应的消息';
+
+  @override
+  String get bunnyNoticesDetail => '通知详情';
+
+  @override
+  String get bunnyTrashTitle => '回收站';
+
+  @override
+  String get bunnyTrashMove => '移到回收站';
+
+  @override
+  String get bunnyTrashMoveFile => '可从交付物空间的回收站还原。';
+
+  @override
+  String get bunnyTrashMoveFolder => '文件夹及其全部内容将一起移入回收站，可随时还原。';
+
+  @override
+  String get bunnyTrashRestore => '还原';
+
+  @override
+  String get bunnyTrashRestored => '已还原至';
+
+  @override
+  String get bunnyTrashPurge => '永久删除';
+
+  @override
+  String get bunnyTrashClear => '清空回收站';
+
+  @override
+  String get bunnyTrashIrreversible => '永久删除后无法还原。';
+
+  @override
+  String get bunnyTrashHint => '保留到你手动清理。还原时会保留同名文件，自动给还原的项目加序号。';
+
+  @override
+  String get bunnyTrashEmpty => '回收站为空';
+
+  @override
+  String get bunnyTrashFailed => '操作失败，请刷新后重试。还原时请检查原目录是否被同名文件占用。';
+
+  @override
+  String get bunnyTrashStale => '回收站内容有变化，请重新确认。';
+
+  @override
+  String get bunnyTrashCount => '项目数';
+
+  @override
+  String get bunnyTrashFiles => '文件数';
+
+  @override
+  String get bunnyTrashRetry => '重试';
+
+  @override
+  String get bunnyWorkspaceStopTitle => '停止本轮？';
+
+  @override
+  String get bunnyWorkspaceStopHint => '保留当前会话和已生成的内容，之后可以继续发消息。';
+
+  @override
+  String bunnyWorkspaceDrop(int queued) {
+    return '同时撤回 $queued 条排队消息。';
+  }
+
+  @override
+  String get bunnyWorkspaceCloseRequest => '当前待处理的请求将失效。';
+
+  @override
+  String get bunnyWorkspaceStop => '停止本轮';
+
+  @override
+  String get bunnyWorkspaceChanged => '会话已更新，请核对当前状态';
+
+  @override
+  String get bunnyWorkspaceAfterRequest => '处理请求后发送';
+
+  @override
+  String get bunnyWorkspaceQueued => '排队中';
+
+  @override
+  String get bunnyWorkspaceNowHint => '中断本轮，按顺序处理排队消息';
+
+  @override
+  String get bunnyWorkspaceNow => '立即插话';
+
+  @override
+  String bunnyWorkspaceThoughts(int thoughts) {
+    return '思考 $thoughts 次';
+  }
+
+  @override
+  String bunnyWorkspaceTools(int tools) {
+    return '使用 $tools 个工具';
+  }
+
+  @override
+  String bunnyWorkspaceFailures(int failed) {
+    return '$failed 次失败';
+  }
+
+  @override
+  String get bunnyWorkspaceSummary => '总结';
+
+  @override
+  String get bunnyWorkspaceThinking => '思考过程';
+
+  @override
+  String get bunnyWorkspaceCut => '\n（已截断）';
+
+  @override
+  String get bunnyWorkspaceSend => '给工作模型发消息';
+
+  @override
+  String get bunnyWorkspaceSearch => '搜索名称或内容';
+
+  @override
+  String get bunnyWorkspaceNone => '没有匹配的项目';
+
+  @override
+  String get bunnyWorkspaceReset => '清除搜索和筛选';
+
+  @override
+  String get bunnyWorkspaceFolders => '文件夹';
+
+  @override
+  String get bunnyWorkspaceFiles => '文件';
+
+  @override
+  String get bunnyWorkspaceCode => '代码执行';
+
+  @override
+  String get bunnyWorkspaceRead => '读取文件';
+
+  @override
+  String get bunnyWorkspaceEdit => '编辑文件';
+
+  @override
+  String get bunnyWorkspaceFetch => '读取网页';
+
+  @override
+  String get bunnyWorkspaceDeliver => '交付文件';
+
+  @override
+  String get bunnyWorkspaceFilesList => '列出文件';
+
+  @override
+  String get bunnyWorkspaceAsk => '提问';
+
+  @override
+  String get bunnyWorkspaceMatch => '查找内容';
+
+  @override
+  String get bunnyWorkspaceAttachment => '读取附件';
+
+  @override
+  String get bunnyWorkspaceRename => '重命名';
+
+  @override
+  String get bunnyWorkspaceMove => '移动';
+
+  @override
+  String get bunnyWorkspaceTrash => '移至回收站';
+
+  @override
+  String get bunnyPrefSteer => '引导';
+
+  @override
+  String get bunnyPrefEditQueued => '编辑消息';
+
+  @override
+  String get bunnyPrefDropQueued => '取消发送';
+
+  @override
+  String get bunnyPrefDisable => '关闭排队';
+
+  @override
+  String get bunnyPrefEnable => '开启排队';
+
+  @override
+  String get bunnyPrefReorder => '拖动排序';
+
+  @override
+  String get bunnyPrefReselect => '文字已撤回，发送前请重新选择附件';
+
+  @override
+  String get bunnyPrefDraftBusy => '请先处理输入框里的草稿，再撤回消息';
+
+  @override
+  String get bunnyPrefSettings => '设置';
+
+  @override
+  String get bunnyPrefModels => '模型与服务';
+
+  @override
+  String get bunnyPrefProvider => '管理供应商';
+
+  @override
+  String get bunnyPrefVoice => '语音识别模型';
+
+  @override
+  String get bunnyPrefTheme => '主题';
+
+  @override
+  String get bunnyPrefOptions => '会话与通知';
+
+  @override
+  String get bunnyPrefStorage => '存储与数据';
+
+  @override
+  String get bunnyPrefSendMode => '任务运行中发送消息';
+
+  @override
+  String get bunnyPrefWait => '排队发送';
+
+  @override
+  String get bunnyPrefNow => '立即发送';
+
+  @override
+  String get bunnyPrefNowInfo => '中断当前回复，优先发送新消息。等待授权或回答时仍会排队。';
+
+  @override
+  String get bunnyPrefWaitInfo => '当前回复结束后按顺序发送，可拖动排序或随时引导。';
+
+  @override
+  String get bunnyPrefArchive => '任务自动归档';
+
+  @override
+  String get bunnyPrefArchiveInfo => '按最后活动时间收起已结束的任务，可在侧栏查看。';
+
+  @override
+  String get bunnyPrefRetention => '回收站自动清理';
+
+  @override
+  String get bunnyPrefRetentionInfo => '到期后永久删除，缩短保留时间也会影响已有文件。';
+
+  @override
+  String get bunnyPrefOff => '关闭';
+
+  @override
+  String get bunnyPrefDay => '天';
+
+  @override
+  String get bunnyPrefCache => '清理缓存';
+
+  @override
+  String get bunnyPrefCacheInfo => '清理临时分享副本和图片缓存，保留资料空间原件。';
+
+  @override
+  String get bunnyPrefClearMain => '清理 Bunny 对话记录';
+
+  @override
+  String get bunnyPrefClearTasks => '清理任务会话记录';
+
+  @override
+  String get bunnyPrefClearInfo => '永久清除所选范围的消息和上下文，保留资料空间文件、长期记忆与工作账本。';
+
+  @override
+  String get bunnyPrefClearTaskInfo => '清除已结束任务的对话和执行记录，保留任务名称、派发信息和汇报卡。';
+
+  @override
+  String get bunnyPrefClear => '确认清理';
+
+  @override
+  String get bunnyPrefDone => '已清理';
+
+  @override
+  String get bunnyPrefBusy => '操作未完成，请确认没有进行中的会话或待处理的请求后重试。';
+
+  @override
+  String get bunnyPrefSelect => '多选';
+
+  @override
+  String get bunnyPrefAll => '全选';
+
+  @override
+  String get bunnyPrefUnselect => '取消全选';
+
+  @override
+  String get bunnyPrefExternal => '用其他应用打开';
+
+  @override
+  String get bunnyPrefShare => '分享';
+
+  @override
+  String get bunnyPrefExportError => '文件不可用或已变更，请刷新后重试';
+
+  @override
+  String get bunnyPrefNoApp => '没有可用的应用';
+
+  @override
+  String get bunnyPrefBatch => '移入回收站后可在保留期内恢复。';
 
   @override
   String get catalogCurrentChat => '当前对话';

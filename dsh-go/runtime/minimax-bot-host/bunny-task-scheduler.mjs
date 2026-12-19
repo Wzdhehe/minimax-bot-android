@@ -148,6 +148,9 @@ function createStore(rawDb, now) {
       input_id INTEGER PRIMARY KEY REFERENCES ${TASK_INPUTS_TABLE}(input_id) ON DELETE CASCADE,
       payload TEXT NOT NULL)`);
     rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_INPUTS_TABLE}_pending ON ${TASK_INPUTS_TABLE} (session_id, state)`);
+    rawDb.exec(`CREATE TABLE IF NOT EXISTS bunny_task_order (
+      input_id INTEGER PRIMARY KEY REFERENCES ${TASK_INPUTS_TABLE}(input_id) ON DELETE CASCADE,
+      position INTEGER NOT NULL)`);
     rawDb.exec(REQUESTS_DDL);
     rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_REQUESTS_TABLE}_pending ON ${TASK_REQUESTS_TABLE} (session_id, status)`);
   } catch {
@@ -175,7 +178,8 @@ function createStore(rawDb, now) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const listPendingInputs = rawDb.prepare(`SELECT * FROM ${TASK_INPUTS_TABLE}
     WHERE session_id = ? AND state IN (?, ?)
-    ORDER BY CASE kind WHEN 'answer' THEN 0 WHEN 'permission' THEN 0 ELSE 1 END, input_id`);
+    ORDER BY CASE kind WHEN 'answer' THEN 0 WHEN 'permission' THEN 0 ELSE 1 END,
+      COALESCE((SELECT position FROM bunny_task_order WHERE input_id=${TASK_INPUTS_TABLE}.input_id), input_id), input_id`);
   const countPendingInputs = rawDb.prepare(`SELECT COUNT(*) AS total FROM ${TASK_INPUTS_TABLE}
     WHERE session_id = ? AND state IN (?, ?)`);
   const updateInputState = rawDb.prepare(`UPDATE ${TASK_INPUTS_TABLE}
@@ -962,7 +966,8 @@ export function createBunnyTaskScheduler({
             terminalError = 'bunny_task_request_unavailable';
           }
         } else {
-          const nextState = status === 'completed' ? TASK_STATES.completed
+          const continuing = status !== 'failed' && store.pendingInputCount(round.sessionId) > 0;
+          const nextState = continuing ? TASK_STATES.queued : status === 'completed' ? TASK_STATES.completed
             : status === 'aborted' ? TASK_STATES.stopped : TASK_STATES.failed;
           saveRuntime(round.sessionId, {
             state: nextState,
@@ -985,7 +990,7 @@ export function createBunnyTaskScheduler({
             roundId: round.id,
             dedupeKey: 'request:' + requestCreated.requestId + ':created',
           });
-        } else if (stateAfter !== TASK_STATES.waitingAnswer && stateAfter !== TASK_STATES.waitingApproval) {
+        } else if (stateAfter !== TASK_STATES.queued && !WAITING_STATES.has(stateAfter)) {
           recordTaskEnded(round.sessionId, stateAfter, {
             ...(terminalError ? { error: terminalError } : {}),
             roundId: round.id,
@@ -1054,6 +1059,118 @@ export function createBunnyTaskScheduler({
     return result;
   }
 
+  // An interruption targets the displayed round and its exact input queue.
+  // A stale tap must never stop the next turn or discard a later message.
+  function editable(inputs) {
+    return inputs.filter(input => input.kind === TASK_INPUT_KINDS.append && input.state === TASK_INPUT_STATES.pending);
+  }
+
+  const setPosition = rawDb.prepare('INSERT OR REPLACE INTO bunny_task_order VALUES (?,?)');
+  function move(inputs, from, to) {
+    const ordered = editable(inputs);
+    if (!Number.isInteger(from) || !ordered[from] || !Number.isInteger(to) || !ordered[to]) {
+      throw failure('version_conflict');
+    }
+    const [item] = ordered.splice(from, 1);
+    ordered.splice(to, 0, item);
+    store.atomic(() => ordered.forEach((input, index) => setPosition.run(input.inputId, index + 1)));
+  }
+
+  function controlSnapshot(view, runtime) {
+    if (![TASK_STATES.queued, TASK_STATES.running].includes(runtime.state) &&
+        !WAITING_STATES.has(runtime.state)) return {};
+    const inputs = store.pendingInputs(view.sessionId);
+    const version = queueKey('interrupt', view.sessionId, runtime.state, runtime.turnId,
+      runtime.requestId, runtime.updatedAtMs, view.assignment?.pendingStart?.queuedAt,
+      ...inputs.map(input => input.inputId));
+    return {
+      interruptVersion: version,
+      queuedMessages: editable(inputs).map(input => input.content.slice(0, 240)),
+      queuedFiles: editable(inputs).map(input => input.extras?.name ?? ''),
+    };
+  }
+
+  async function changeQueue({ sessionId, version, index, to, op }) {
+    if (!identifier(sessionId) || !identifier(version) || !Number.isInteger(index)) throw failure('bunny_task_invalid');
+    return withControl(async () => {
+      requireOpen();
+      const view = await requireTaskView(sessionId);
+      const runtime = ensureRuntime(view);
+      if (controlSnapshot(view, runtime).interruptVersion !== version) throw failure('version_conflict');
+      const inputs = store.pendingInputs(sessionId);
+      const input = editable(inputs)[index];
+      if (!input) throw failure('version_conflict');
+      if (op === 'move') {
+        move(inputs, index, to);
+        return { moved:true };
+      }
+      if (!['cancel', 'edit'].includes(op)) throw failure('bunny_task_invalid');
+      const timestamp = now();
+      store.atomic(() => {
+        store.inputState(input.inputId, TASK_INPUT_STATES.cancelled, { nowMs:timestamp });
+        if (runtime.state === TASK_STATES.queued && inputs.length === 1 && !view.assignment?.pendingStart) {
+          saveRuntime(sessionId, { state:TASK_STATES.stopped, updatedAtMs:timestamp, inputId:null });
+        }
+      });
+      return op === 'edit' ? { text:input.content, quote:input.extras?.quote, file:input.extras?.name } : { cancelled:true };
+    });
+  }
+
+  async function interrupt({ sessionId, version, advance = false, index = 0 } = {}) {
+    if (!identifier(sessionId) || !identifier(version) || typeof advance !== 'boolean') {
+      throw failure('bunny_task_invalid');
+    }
+    let settling;
+    await withControl(async () => {
+      requireOpen();
+      const view = await requireTaskView(sessionId);
+      expireRequestsLocked();
+      const runtime = ensureRuntime(view);
+      const snapshot = controlSnapshot(view, runtime);
+      if (version !== snapshot.interruptVersion) throw failure('version_conflict');
+      const timestamp = now();
+      if (runtime.state === TASK_STATES.running) {
+        const round = activeRound;
+        if (!round || round.sessionId !== sessionId || round.turnId !== runtime.turnId ||
+            !round.turnId || round.finished || round.interrupting ||
+            (advance && !snapshot.queuedMessages.length)) throw failure('version_conflict');
+        const inputs = store.pendingInputs(sessionId);
+        if (advance && !editable(inputs)[index]) throw failure('version_conflict');
+        const aborted = await ingress.abort(sessionId, 'user_stop', round.turnId);
+        if (aborted !== true && !(round.itemId && await ingress.cancelQueued(sessionId, round.itemId))) {
+          throw failure('bunny_task_busy');
+        }
+        if (advance && index !== 0) move(inputs, index, 0);
+        round.interrupting = true;
+        if (!advance) store.cancelPendingInputs(sessionId, timestamp);
+        settling = round.settled;
+        // finishRound owns the terminal state. Do not wait under the control lock.
+        return;
+      }
+      if (advance) throw failure('version_conflict');
+      if (view.assignment?.pendingStart) {
+        await repo.clearPendingStart(sessionId, view.worklineId ? { spaceId: view.worklineId } : {});
+      }
+      const request = runtime.requestId && store.request(runtime.requestId);
+      store.atomic(() => {
+        store.cancelPendingInputs(sessionId, timestamp);
+        store.cancelSessionRequests(sessionId, timestamp);
+        saveRuntime(sessionId, { state: TASK_STATES.stopped, error: null,
+          requestId: null, inputId: null, updatedAtMs: timestamp });
+      });
+      if (request) {
+        recordTaskEvent(sessionId, TASK_EVENT_TYPES.requestResolved, {
+          requestId: request.requestId, kind: request.kind, status: TASK_REQUEST_STATUSES.cancelled,
+        }, { dedupeKey: 'request:' + request.requestId + ':status:cancelled' });
+      }
+      recordTaskEnded(sessionId, TASK_STATES.stopped, { dedupeKey: 'task:ended:' + version });
+      await pumpLocked();
+    });
+    if (settling) await settling;
+    return { sessionId, state: store.runtime(sessionId)?.state };
+  }
+
+
   async function getTask(sessionId) {
     let view;
     try { view = await requireTaskView(sessionId); }
@@ -1065,6 +1182,7 @@ export function createBunnyTaskScheduler({
     const runtime = ensureRuntime(view);
     const request = runtime.requestId ? store.request(runtime.requestId) : undefined;
     return {
+      ...controlSnapshot(view, runtime),
       sessionId: view.sessionId,
       title: view.title ?? '',
       state: runtime.state,
@@ -1092,12 +1210,13 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
       ? randomUUID().replaceAll('-', '') : cleanRequestId(requestId);
-    return withControl(async () => {
+    let steer;
+    const result = await withControl(async () => {
       requireOpen();
       const view = await requireTaskView(sessionId);
       expireRequestsLocked();
@@ -1121,6 +1240,8 @@ export function createBunnyTaskScheduler({
       if (store.pendingInputCount(sessionId) >= TASK_LIMITS.pendingInputs) throw failure('bunny_task_busy');
       const timestamp = now();
       const activeHere = activeRound?.sessionId === sessionId;
+      const immediate = interruptVersion && activeHere && runtime.state === TASK_STATES.running &&
+        controlSnapshot(view, runtime).interruptVersion === interruptVersion;
       let inserted;
       store.atomic(() => {
         inserted = store.inputInsert({
@@ -1134,9 +1255,19 @@ export function createBunnyTaskScheduler({
       });
       if (extras?.scope && typeof releaseInput === 'function') reservations.set(inserted.inputId, inserted.extras);
       runtime = store.runtime(sessionId);
+      if (immediate) {
+        const snapshot = controlSnapshot(view, runtime);
+        steer = { sessionId, version:snapshot.interruptVersion, advance:true, index:snapshot.queuedMessages.length - 1 };
+      }
       await pumpLocked();
       return { sessionId, requestId: id, kind: TASK_INPUT_KINDS.append, reused: false };
     });
+    // Enqueue first. Never abort a newer turn or retry a committed append.
+    if (steer) {
+      try { await interrupt(steer); return { ...result, advanced:true }; }
+      catch { return { ...result, advanced:false }; }
+    }
+    return result;
   }
 
   async function answerRequest({ requestId, text } = {}) {
@@ -1502,6 +1633,7 @@ export function createBunnyTaskScheduler({
   return Object.freeze({
     append,
     answerRequest,
+    interrupt, changeQueue,
     cancelTask,
     close,
     dispatchReady,

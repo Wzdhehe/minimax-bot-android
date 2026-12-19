@@ -18,7 +18,7 @@ const FALLBACK_NATIVE_MAX_OUTPUT_TOKENS = 4096;
 // belongs to the same user turn before moving on. Never replay rejected,
 // interrupted, tool or system records. Each group keeps its display message
 // IDs so compaction cutoffs can only fall after a complete turn.
-function extractTurns(rows, spaceId) {
+export function extractTurns(rows, spaceId) {
   const turns = [];
   if (!Array.isArray(rows)) return turns;
   for (let i = 0; i < rows.length;) {
@@ -189,9 +189,10 @@ export function createBunnyTextExecutor({
       const input = [...history, { role: 'user', content: entry.text }];
       if (space) input.unshift({ role: 'system', content: 'Bunny Space context: ' +
         JSON.stringify({ name: space.name, goal: space.goal }) });
+      const replyId = index => 'assistant-' + turnId + '-' + index;
       let segments = [];
       if (coordinate) {
-        const value = await coordinate({ client, input, signal, check, userId: delivery.userMessageId,
+        const value = await coordinate({ client, input, signal, check, turnId, replyId, userId: delivery.userMessageId,
           sessionId, usage, model: entry.model });
         segments = Array.isArray(value) ? value : [value];
       } else {
@@ -236,7 +237,7 @@ export function createBunnyTextExecutor({
       if (!visible.length || total > 262144) throw Error('bunny_empty_reply');
       const ids = [];
       for (let index = 0; index < visible.length; index++) {
-        const msgId = 'assistant-' + turnId + '-' + index;
+        const msgId = replyId(index);
         await messages.upsert({ sessionId, turnId, message: { ...identity, msg_id: msgId,
           role: 'assistant', msg_content: visible[index] } }, { signal });
         ids.push(msgId);

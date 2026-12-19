@@ -1,0 +1,18 @@
+{
+  "bunnyTrashTitle": "回收站",
+  "bunnyTrashMove": "移到回收站",
+  "bunnyTrashMoveFile": "可从交付物空间的回收站还原。",
+  "bunnyTrashMoveFolder": "文件夹及其全部内容将一起移入回收站，可随时还原。",
+  "bunnyTrashRestore": "还原",
+  "bunnyTrashRestored": "已还原至",
+  "bunnyTrashPurge": "永久删除",
+  "bunnyTrashClear": "清空回收站",
+  "bunnyTrashIrreversible": "永久删除后无法还原。",
+  "bunnyTrashHint": "保留到你手动清理。还原时会保留同名文件，自动给还原的项目加序号。",
+  "bunnyTrashEmpty": "回收站为空",
+  "bunnyTrashFailed": "操作失败，请刷新后重试。还原时请检查原目录是否被同名文件占用。",
+  "bunnyTrashStale": "回收站内容有变化，请重新确认。",
+  "bunnyTrashCount": "项目数",
+  "bunnyTrashFiles": "文件数",
+  "bunnyTrashRetry": "重试"
+}

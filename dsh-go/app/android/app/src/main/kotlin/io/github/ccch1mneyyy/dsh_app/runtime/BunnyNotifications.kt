@@ -22,6 +22,7 @@ internal class BunnyNotifications(private val app: Context) {
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val notifier = ChatNotifier(app)
     private val ledger = BunnyNoticeLedger()
+    private val preferences = BunnyNoticePreferences(app)
     private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .callTimeout(5, TimeUnit.SECONDS).build()
@@ -73,13 +74,14 @@ internal class BunnyNotifications(private val app: Context) {
         val pending = entries("pending")
         ui.post {
             if (!closed && live == BotRuntimeEndpoint.descriptor()) {
-                val foreground = MainActivity.inForeground
-                ledger.update(events, pending, false, { event ->
-                    if (foreground) {
-                        if (event.kind in setOf("reminder","missed","scheduleFailed","scheduleUnknown") &&
-                            !NotifyPlugin.foregroundSchedule(event.session, event.kind, event.id)) ledger.retry(event)
-                    } else if (!show(event)) ledger.retry(event)
-                }, ::cancel)
+                ledger.update(events, pending, MainActivity.inForeground,
+                    show = { event -> if (!show(event)) ledger.retry(event) },
+                    cancel = ::cancel,
+                    muted = preferences.muted(),
+                    inApp = { event ->
+                        event.category != "schedule" ||
+                            NotifyPlugin.foregroundSchedule(event.session, event.kind, event.id)
+                    })
             }
         }
     }

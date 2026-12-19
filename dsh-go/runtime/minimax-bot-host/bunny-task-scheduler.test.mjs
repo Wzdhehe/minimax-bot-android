@@ -941,3 +941,126 @@ test('task file grants survive the queue and retire once after execution or canc
   await scheduler.close();
   assert.deepEqual(released.sort(), ['task-a:first', 'task-a:second', 'task-a:third']);
 });
+
+test('interrupt advances queued messages in order without closing the conversation or reporting early', async () => {
+  const world = createWorld();
+  const sessionId = 'task-a';
+  world.addTask(sessionId, { queuedAt: 100 });
+  const reports = [];
+  const events = createBunnyTaskEventStore({ rawDb: world.rawDb, now: () => world.now });
+  const scheduler = world.scheduler({ events, onTaskEnded: row => reports.push(row.state) });
+  const query = createBunnyTaskQuery({ tasks: scheduler, events, mainSessionId: 'root' });
+  const read = async () => (await query.getTask({sessionId})).task;
+  await scheduler.kick();
+  const old = await read();
+  await scheduler.append({sessionId, text:'换个方向', requestId:'a1'});
+  await scheduler.append({sessionId, text:'继续', requestId:'a2'});
+  const { interruptVersion: version, queuedMessages } = await read();
+  assert.deepEqual(queuedMessages, ['换个方向', '继续']);
+  await assert.rejects(scheduler.interrupt({sessionId, version:old.interruptVersion}), /version_conflict/);
+  assert.equal(world.calls.aborts.length, 0);
+  await scheduler.interrupt({sessionId, version, advance:true});
+  assert.equal(world.calls.stages[1].text, '换个方向');
+  assert.deepEqual((await read()).queuedMessages, ['继续']);
+  await assert.rejects(scheduler.interrupt({sessionId, version, advance:true}), /version_conflict/);
+  assert.equal(world.calls.aborts.length, 1);
+  world.finish(scheduler, world.submissions[1]);
+  await waitFor(() => world.submissions.length === 3, 'next follow-up');
+  assert.equal(world.calls.stages[2].text, '继续');
+  assert.deepEqual(reports, []);
+  world.finish(scheduler, world.submissions[2]);
+  await waitFor(() => reports.length === 1, 'final report');
+  assert.deepEqual(reports, ['completed']);
+  assert.deepEqual(world.calls.closes, []);
+  await scheduler.close();
+});
+
+test('stop preserves the task, drops only its pending inputs and allows a fresh turn', async () => {
+  const world = createWorld();
+  const sessionId = 'task-a';
+  world.addTask(sessionId, { queuedAt: 100 });
+  world.addTask('task-b', { queuedAt: 200 });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  const stop = async id => scheduler.interrupt({sessionId:id, version:(await scheduler.getTask(id)).interruptVersion});
+  await stop('task-b');
+  assert.equal((await scheduler.getTask('task-b')).state, 'stopped');
+  assert.equal(world.calls.aborts.length, 0);
+  await scheduler.append({sessionId, text:'不要执行', requestId:'a1'});
+  await stop(sessionId);
+  assert.equal((await scheduler.getTask(sessionId)).state, 'stopped');
+  assert.equal(world.submissions.length, 1);
+  await scheduler.append({sessionId, text:'重试', requestId:'a2'});
+  assert.equal(world.calls.stages[1].text, '重试');
+  world.finish(scheduler, world.submissions[1], 'completed', {ask:askCard(world.now)});
+  await waitFor(async () => (await scheduler.getTask(sessionId)).state === 'waiting_answer', 'question');
+  const requestId = (await scheduler.getTask(sessionId)).pendingRequest.requestId;
+  await stop(sessionId);
+  await assert.rejects(scheduler.answerRequest({requestId,text:'迟到'}), /bunny_task_request_closed/);
+  await scheduler.append({sessionId,text:'继续',requestId:'a3'});
+  assert.equal(world.calls.stages[2].text, '继续');
+  assert.deepEqual(world.calls.closes, []);
+  world.finish(scheduler, world.submissions[2]);
+  await scheduler.close();
+});
+
+test('queue edits use exact versions, full text and durable order, immediate append takes priority', async () => {
+  const world = createWorld();
+  const sessionId = 'task-a';
+  world.addTask(sessionId, {queuedAt:100});
+  const scheduler = world.scheduler();
+  const read = () => scheduler.getTask(sessionId);
+  const change = async (op,index,to) => scheduler.changeQueue({sessionId, version:(await read()).interruptVersion,op,index,to});
+  await scheduler.kick();
+  const long = 'abc'.repeat(110);
+  for (const text of ['A','B',long,'C']) await scheduler.append({sessionId,text});
+  const initial = await read();
+  await change('move',3,0);
+  assert.deepEqual((await read()).queuedMessages,['C','A','B',long.slice(0,240)]);
+  await assert.rejects(scheduler.changeQueue({sessionId, op:'cancel',index:0,version:initial.interruptVersion}),/version_conflict/);
+  await change('cancel',1);
+  assert.equal((await change('edit',2)).text,long);
+  assert.deepEqual((await read()).queuedMessages,['C','B']);
+  await scheduler.interrupt({sessionId,advance:true,index:1,version:(await read()).interruptVersion});
+  assert.equal(world.calls.stages[1].text,'B');
+  const result=await scheduler.append({sessionId,text:'now',interruptVersion:(await read()).interruptVersion});
+  assert.equal(result.advanced,true);
+  assert.equal(world.calls.stages[2].text,'now');
+  assert.deepEqual((await read()).queuedMessages,['C']);
+  await scheduler.close();
+});
+
+test('drag applies to normal dispatch and editing or cancelling releases only the selected grant', async () => {
+  const world = createWorld();
+  const sessionId = 'task-a';
+  world.addTask(sessionId, { queuedAt: 100 });
+  const released = [];
+  const scheduler = world.scheduler({ releaseInput: async extras => released.push(extras.scope) });
+  const read = () => scheduler.getTask(sessionId);
+  const change = async (op, index, to) => scheduler.changeQueue({
+    sessionId, version: (await read()).interruptVersion, op, index, to,
+  });
+  await scheduler.kick();
+  for (const text of ['first', 'second', 'third', 'fourth']) {
+    await scheduler.append({
+      sessionId, text, requestId: text,
+      extras: { name: text + '.txt', scope: sessionId + ':' + text },
+    });
+  }
+  await change('move', 3, 0);
+  await change('move', 1, 2);
+  assert.deepEqual((await read()).queuedFiles, ['fourth.txt', 'second.txt', 'first.txt', 'third.txt']);
+  assert.deepEqual(released, []);
+  assert.equal((await change('edit', 1)).file, 'second.txt');
+  await change('cancel', 2);
+  assert.deepEqual(released, ['task-a:second', 'task-a:third']);
+  await scheduler.append({sessionId, text: 'new'});
+  for (const [i, text] of ['fourth', 'first', 'new'].entries()) {
+    world.finish(scheduler, world.submissions[i]);
+    await waitFor(() => world.submissions.length === i + 2, text);
+    assert.equal(world.calls.stages[i + 1].text, text);
+  }
+  assert.deepEqual(world.calls.aborts, []);
+  await scheduler.close();
+  assert.deepEqual(released, ['task-a:second', 'task-a:third', 'task-a:fourth', 'task-a:first']);
+});
