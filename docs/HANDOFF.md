@@ -1,6 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · 插件与账号、MMX、ARM64、Ubuntu 和手机操控合并
+
+- Plugins-Accounts 7e6130b 合入兼容模块，对照官方 83d6ef8、WebUI 78ff70e 构建。源码和打包版同一套 26 项均通过。插件市场、账号 OAuth、凭据代理和 IPC 尚未接入产品。未变更运行时 pin。
+- MMX 仅在前台当前路由处理有效审批卡。「询问」手动确认，「自动」可自动计费生图和语音合成，「完全允许」还可自动生成视频。图片理解和转写仍需选择文件。未取得主聊权限模式时回退手动确认。需设备验证切后台、文件选择返回、拒绝和取消，不用真实密钥做回归。
+- Phone Use v1.3 基于 7faed32 合并，保留 Chief、浏览器、授权清理和续跑刷新。Android 14+ 视觉模式经计划审批后可将目标应用窗口图像送给工作模型。需真机验证遮挡、敏感页、停止和窗口切换。
+- ARM64 d4c8b87 合入验收脚本、共享 bootstrap 缓冲释放、确定性 staging 与轮询优化。补查备份进程名，测试跨 realm 字节视图与释放后 loader 再读取。ARM64 工具 28 项、探针 159 项、产品准备 42 项与 asset-probe 通过。仍需 4/16 KiB 真机测启动、任务并行、后台耗电和轮询恢复。
+- Ubuntu afff8ed 独立模块保持关闭，未注册到 App。验包要求独立可信 bridge、ELF 和 JNI 核验、资产白名单；新增任务目录锁和孤儿清理、工具结果必填字段校验。一个任务复用一个 Guest，首次启动固定输入，新增授权文件须开新任务。Node 5 项、Java CacheTest 33 个检查、合成验包 2 项通过，ECJ 编译通过。未运行 QEMU，尚待 Android 打包、隔离 UID、Binder、TCG、强杀回收验证。
+- 合并回归：Linux Preview 模拟模型集成通过；Flutter Bunny 与供应商 211 项通过，接入 MMX 策略后另跑插件、MMX、任务、浏览器和轮询定向 68 项通过（有重叠），分析 30 条 info，无 warning/error。Kotlin/JVM 45 项通过。Node v24.22.3 与 Dart 分析并跑时 callTool 大数组用例一次未得到预期 RangeError，保留原限额与断言独立复跑 259/259，根因未定。未构建 APK、未调用付费模型，未完成 Android 真机验收。
+
 ## Bunny Preview · 会话内浏览器
 
 - 参照 minimax-code 787f87af 的 builtin-browser-defs.ts。主聊委派后任务使用 browser，支持 navigate、inspect、scroll、click、fill 和短暂 wait。只开放前台单任务公开 HTTPS 静态页，同站 GET，不支持网页脚本、跳转重定向、登录和提交表单。网页内容视作不可信数据。打开网址、点击链接和填搜索框逐次审批。
