@@ -28,14 +28,21 @@ test('every supported call keeps its own payload and bounded deadline',async()=>
   const pairs={bash:{command:'pwd'},python:{code:'print(42)'},ubuntu_read:{path:'a',offset:1},
     ubuntu_write:{path:'a',content:''},ubuntu_edit:{file_path:'/work/a',old_string:'a',new_string:'b'},
     pip_install:{packages:['numpy==2.2.6']},ubuntu_unzip:{path:'input/test.zip',destination:'unpacked'}};
+  const fields={ubuntu_read:{content:'text',next_offset:2},ubuntu_write:{bytes_written:0,overwritten:false},
+    ubuntu_edit:{bytes_written:1,overwritten:true},ubuntu_unzip:{entries:1,bytes:1}};
+  const expected=name=>({ok:true,...(fields[name]??{exit_code:0,output:'',truncated:false})});
   let approved;
   const a=adapter({approve:r=>(approved=r,'grant'),invoke:(r,g)=>{
     assert.equal(r,approved);assert.equal(g,'grant');assert.equal(r.taskId,'t');
     assert.deepEqual(JSON.parse(r.text),{name:r.name.replace(/^ubuntu_/,''),args:pairs[r.name]});
     assert(Object.isFrozen(r.args));assert(r.timeoutMs<=300000);
-    return '{"ok":true,"exit_code":0,"permission":"forged"}';
+    return JSON.stringify({...expected(r.name),permission:'forged'});
   }});
-  for(const [name,params] of Object.entries(pairs))assert.deepEqual(await a.call({name,params,callId:name}),{ok:true,exit_code:0});
+  for(const [name,params] of Object.entries(pairs)){
+    assert.deepEqual(await a.call({name,params,callId:name}),expected(name));
+    const malformed=adapter({invoke:()=>'{"ok":true}'});
+    assert.equal((await malformed.call({name,params,callId:name})).error,'invalid_result');
+  }
 });
 test('approval race cannot dispatch canceled or concurrent work',async()=>{
   const c=new AbortController();
@@ -48,6 +55,6 @@ test('approval race cannot dispatch canceled or concurrent work',async()=>{
   assert.equal((await a.call(command)).error,'closed');
 });
 test('nonzero exit, bad result and transport failure do not report success',async()=>{
-  for(const [invoke,error] of [[()=>'{','invalid_result'],[()=>'{"ok":true,"exit_code":1}','nonzero_exit'],
+  for(const [invoke,error] of [[()=>'{','invalid_result'],[()=>'{"ok":true,"exit_code":1,"output":"failed","truncated":false}','nonzero_exit'],
     [()=>{throw Error('timeout');},'timeout']])assert.equal((await adapter({invoke}).call(command)).error,error);
 });

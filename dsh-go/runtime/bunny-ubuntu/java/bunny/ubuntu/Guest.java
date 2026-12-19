@@ -52,9 +52,8 @@ public final class Guest implements AutoCloseable {
     private void boot() throws IOException {
         if(serial!=null) return;
         Path image=cache.verified(kernel,()->closed);
-        Path dir=Files.createTempDirectory(Files.createDirectories(jobs),"task-");
-        Path initrd=dir.resolve("initrd");
-        try {
+        try (JobDirectory job=JobDirectory.create(jobs)) {
+            Path initrd=job.initrd();
             Boot.compose(initrd,cache,root,wheels,inputs,()->closed);
             Cache.check(()->closed);
             engine.start(image,initrd);
@@ -62,9 +61,7 @@ public final class Guest implements AutoCloseable {
             tx=new BufferedOutputStream(engine.input());
             for(int i=0;i<32;i++) if(line().equals("BUNNY1")) return;
             throw new IOException("boot_protocol");
-        } finally {
-            Files.deleteIfExists(initrd);
-            Files.deleteIfExists(dir);
+
         }
     }
 

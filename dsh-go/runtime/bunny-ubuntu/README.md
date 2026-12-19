@@ -51,14 +51,14 @@ python3 -B verify_bundle.py "$WORK/boot" "$WORK/engine"
 
 1. 主线在现有 Bunny ARM64 源集纳入 java/、client/、android/ 下的 Java 类，按 android/AndroidManifest.example.xml 合入单个 service。不要替换 application，不增加权限，不变更应用身份。仅合入示例中的服务。保留 android/consumer-rules.pro。检查 Application 在隔离进程不初始化模型、数据库、Phone Use 或 Flutter 引擎。
 2. ARM64 CMake 通过 add_subdirectory 引入 native/ 并构建 bunny_vm_bridge。保留现有不提取原生库的设置。应用原生库目录纳入生成的 engine/jniLibs。打包时保留库字节，避免二次 strip。引擎和 69 个依赖均采用独立库名，避免替换已有 libc++_shared.so 等。构建机验证 16 KiB 加载段和依赖闭合。保留真实设备对动态链接、TCG、匿名文件和入口 main 的检查。
-3. 资源源集仅加入生成的 boot/assets 目录。最终 APK 中应有 assets/ubuntu/boot.json、kernel.dat 和 root.dat。不要把 boot 顶层中间镜像、wheel、deb 或第二个 APK 放入包。主线本地出包后可给 verify_bundle.py 追加 --apk 路径，检查条目、字节一致性和未压缩原生库的 ZIP 对齐。该检查不代替签名、清单和启动验收。
+3. 资源源集仅加入生成的 boot/assets 目录。最终 APK 中应有 assets/ubuntu/boot.json、kernel.dat 和 root.dat。不要把 boot 顶层中间镜像、wheel、deb 或第二个 APK 放入包。主线本地出包后可给 verify_bundle.py 追加 --apk 路径和 --bridge 构建机同版本最终打包的桥库路径（需要 readelf），检查条目、字节一致性和未压缩原生库的 ZIP 对齐。该检查不代替签名、清单和启动验收。
 4. 首次执行时从包内资源解压内核、校验两个镜像并原子写入 noBackupFilesDir 下的私有缓存。命中时校验摘要，损坏则从本机 APK 恢复。无需网络、外部安装或登录。引擎及资源合计约 152 MiB，另有首次本地解包缓存约 110 MiB 和按任务产生的临时启动盘。近似数未计最终 APK 中其他模块和对齐。旧镜像缓存回收待主线制定升级策略。
 
 ## 主线接线
 
 1. 只在满足设备条件、功能已启用且具有顶层工作任务授权时注册 tools.mjs 中的 ubuntuTools。不要向 run_code 子调用、只读复核、定时任务或子代理暴露。主应用创建 WorkerClient(context)，所有准备、读写和 Binder 操作在后台线程完成。
 2. 每个任务创建一次 createUbuntuAdapter，传入可信 taskId、role 为 task、depth 为 0 以及 approve、invoke、cancel。用 adapter.call({name,params,callId,signal}) 调用。approve 向主线申请用户一次性授权，绑定完整命令、request.text 的 UTF-8 字节、超时、输入清单和版本。由可信原生端检查并消费，不信任模型自报的 ID 或授权。
-3. invoke 在通过审批后调用 WorkerClient.begin(inputs,stop) 返回 Guest。每个 Guest.Input 包含别名、准确字节数、SHA-256 和只读快照输入流工厂。stop 是取消标记。每个任务复用同一 Guest。把 request.text 的 UTF-8 字节、request.timeoutMs 传给 guest.call，返回字节解码为 UTF-8 JSON 字符串交回适配器。忙碌时退出或排队，不得复用其他任务的 VM。
+3. 仅在首次调用通过审批后执行一次 WorkerClient.begin(inputs,stop)，按任务持有 Guest。首次启动前固定全部只读输入及版本，后续审批必须匹配该快照。新增或变更输入须另开任务，不允许静默重建客体或丢弃 /work。每个 Guest.Input 包含别名、准确字节数、SHA-256 和只读快照输入流工厂。stop 是取消标记。每个任务复用同一 Guest。把 request.text 的 UTF-8 字节、request.timeoutMs 传给 guest.call，返回字节解码为 UTF-8 JSON 字符串交回适配器。忙碌时退出或排队，不得复用其他任务的 VM。
 4. 取消从独立线程调用 guest.close()。导出先由用户明确授权，再调用 guest.export(name,staging,timeoutMs)。主应用只在成功后核验输出并发布，处理重名、类型和大小。严禁把结果解释成授权或自动执行的指令。在 finally 关闭适配器和 Guest。真实设备验证以前保持关闭，禁止降级到主进程执行。
 
 本轮只改独立模块。主线接线、商店、APK 出包及真机验收均未执行。

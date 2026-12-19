@@ -22,6 +22,15 @@ public class CacheTest {
     public static void main(String[] args)throws Exception{
         Path d=Files.createTempDirectory("ubuntu-install");
         try{
+            Path orphan=Files.createDirectory(d.resolve("task-stale"));
+            Files.write(orphan.resolve("initrd"),new byte[]{1});
+            try(JobDirectory live=JobDirectory.create(d)){
+                Files.write(live.initrd(),new byte[]{2});
+                JobDirectory.recover(d);
+                check(!Files.exists(orphan));
+                check(Files.readAllBytes(live.initrd())[0]==2);
+            }
+            try(var files=Files.list(d)){ check(files.findAny().isEmpty()); }
             Cache c=new Cache(d);
             byte[] a="test".getBytes();
             Cache.Spec s=new Cache.Spec("Image",a.length,sha(a));

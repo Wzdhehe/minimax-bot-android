@@ -27,6 +27,7 @@ public final class WorkerClient {
         Path base=context.getNoBackupFilesDir().toPath().resolve("ubuntu-v2");
         cache=new Cache(base.resolve("cache"));
         jobs=Files.createDirectories(base.resolve("jobs"));
+        JobDirectory.recover(jobs);
     }
     private JSONObject asset(String file)throws IOException,JSONException{
         try(InputStream in=context.getAssets().open("ubuntu/"+file);ByteArrayOutputStream out=new ByteArrayOutputStream()){

@@ -6,6 +6,9 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import subprocess
+import sys
+import re
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -18,7 +21,23 @@ def digest(stream):
     with stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
-def check(boot, engine, apk=None):
+def verify_bridge(path):
+    require(path is not None and path.is_file(), 'provide --bridge from the trusted build')
+    sys.path.insert(0, str(HERE.parent/'lib'))
+    from rtbuild import Elf
+    elf = Elf(path.read_bytes())
+    require(elf.type == 3 and elf.machine == 183 and elf.bits == 64, 'wrong bridge ABI')
+    require((elf.min_load_align() or 0) >= 16384, 'unaligned bridge LOAD')
+    symbols = subprocess.check_output(['readelf','--dyn-syms','--wide',str(path.resolve())], text=True)
+    require(re.search(r'\bFUNC\s+GLOBAL\s+DEFAULT\s+\d+\s+Java_bunny_ubuntu_WorkerService_boot\s*$',
+                      symbols, re.M), 'missing bridge entry')
+
+def verify_assets(names):
+    want = {'assets/ubuntu/' + name for name in ('boot.json','kernel.dat','root.dat')}
+    require(sorted(n for n in names if n.startswith('assets/ubuntu/')) == sorted(want),
+            'unexpected, missing or duplicate Ubuntu assets')
+
+def check(boot, engine, apk=None, bridge_file=None):
     assets = boot/'assets/ubuntu'
     manifest = json.loads((assets/'boot.json').read_text())
     wheels = json.loads((HERE/'wheels.json').read_text())
@@ -38,21 +57,20 @@ def check(boot, engine, apk=None):
     print(len(libraries),'native binaries plus 3 assets, bytes',sum(p.stat().st_size for p in entries.values()))
     if apk is None:
         return
+    verify_bridge(bridge_file)
+    entries['lib/arm64-v8a/libbunny_vm_bridge.so'] = bridge_file
     with zipfile.ZipFile(apk) as z, apk.open('rb') as raw:
         names=z.namelist()
-        bridge='lib/arm64-v8a/libbunny_vm_bridge.so'
-        for name in [*entries,bridge]:
+        verify_assets(names)
+        for name in entries:
             require(names.count(name)==1,'missing or duplicate: '+name)
             row=z.getinfo(name)
-            if name!=bridge:
-                require(digest(z.open(name))==digest(entries[name].open('rb')),'APK differs: '+name)
+            require(digest(z.open(row))==digest(entries[name].open('rb')),'APK differs: '+name)
             if name.startswith('lib/'):
                 require(row.compress_type==zipfile.ZIP_STORED,'compressed library: '+name)
                 raw.seek(row.header_offset+26)
                 n,e=struct.unpack('<HH',raw.read(4))
                 require((row.header_offset+30+n+e)%16384==0,'unaligned library: '+name)
-        require(not any(n.startswith('assets/ubuntu/') and n.endswith(('.apk','.whl')) for n in names),
-                'unexpected nested package')
         print('PASS packaged inputs (not a launch or signature check)')
 
 if __name__=='__main__':
@@ -60,5 +78,8 @@ if __name__=='__main__':
     p.add_argument('boot',type=Path)
     p.add_argument('engine',type=Path)
     p.add_argument('--apk',type=Path)
+    p.add_argument('--bridge',type=Path)
     a=p.parse_args()
-    check(a.boot,a.engine,a.apk)
+    if bool(a.apk) != bool(a.bridge):
+        p.error('--apk and --bridge must be used together')
+    check(a.boot,a.engine,a.apk,a.bridge)

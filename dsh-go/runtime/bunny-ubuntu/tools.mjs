@@ -96,6 +96,17 @@ export function createUbuntuAdapter({taskId,role,depth,approve,invoke,cancel}) {
       let data;
       try{data=JSON.parse(response);}catch{return {ok:false,error:'invalid_result'};}
       if(typeof data?.ok!=='boolean')return {ok:false,error:'invalid_result'};
+      if(data.ok){
+        const size=n=>Number.isSafeInteger(n)&&n>=0;
+        const valid=name==='ubuntu_read'
+          ? typeof data.content==='string'&&(data.next_offset===null||size(data.next_offset)&&data.next_offset>0)
+          : name==='ubuntu_write'||name==='ubuntu_edit'
+          ? size(data.bytes_written)&&typeof data.overwritten==='boolean'
+          : name==='ubuntu_unzip'
+          ? size(data.entries)&&size(data.bytes)
+          : Number.isSafeInteger(data.exit_code)&&typeof data.output==='string'&&typeof data.truncated==='boolean';
+        if(!valid)return {ok:false,error:'invalid_result'};
+      }
       // Deliberately never forward guest-supplied card, approval or tool metadata.
       const result={ok:data.ok};
       if(!data.ok)result.error=typeof data.error==='string'?data.error.slice(0,128):'guest_error';
