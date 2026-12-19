@@ -21,6 +21,7 @@ internal class NativeProvider(
     val apiFormat: String,
     val baseUrl: String,
     private val apiKey: String,
+    val supportsImageInput: Boolean = false,
 ) {
     init {
         if (apiKey.isEmpty() || apiKey.length > 8192 || apiKey.any { it.code !in 33..126 }) {

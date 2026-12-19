@@ -42,7 +42,7 @@ internal class PhoneScans {
     }
 }
 
-/** No screenshot, coordinate injection, clipboard, hidden service or legacy DSH bridge. */
+/** Selected-window access only. No coordinate injection, clipboard or legacy bridge. */
 class BunnyPhoneService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     override fun onServiceConnected() { BunnyPhoneHost.connected(this) }
@@ -77,10 +77,13 @@ class BunnyPhoneService : AccessibilityService() {
             }
         }
     }
+    internal fun canCaptureWindow() = Build.VERSION.SDK_INT >= 34 &&
+        ((serviceInfo?.capabilities ?: 0) and android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT) != 0
+
     internal fun surface(): PhoneSurface = WindowSession()
 
     private class Item(val node: Node, val label: String, val editable: Boolean)
-    private class View(val items: List<Item>, val window: Int) {
+    private class View(val items: List<Item>, val window: Int, val safeForImage: Boolean) {
         fun labels() = items.mapNotNull {
             if (it.label.isBlank()) null else (if (it.editable) "[input] " else "") + ScreenMask.mask(it.label)
         }
@@ -105,6 +108,7 @@ class BunnyPhoneService : AccessibilityService() {
         val queue = ArrayDeque<Node>()
         queue.add(root)
         var visited = 0
+        var safeForImage = true
         val items = mutableListOf<Item>()
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
@@ -113,6 +117,10 @@ class BunnyPhoneService : AccessibilityService() {
             if (!node.isVisibleToUser) continue
             ensurePhone(node.packageName?.toString() == app,"app_changed")
             guard(node)
+            // Text redaction alone cannot protect the equivalent pixels.
+            if (node.isEditable || listOf(node.text,node.contentDescription,node.hintText).any {
+                    it != null && (PhoneSafety.secretText(it.toString()) || ScreenMask.mask(it.toString()) != it.toString())
+                }) safeForImage = false
             // Never return an editable field's existing value.
             val label = (if (node.isEditable) node.hintText
                 else node.text ?: node.contentDescription)?.toString()?.trim().orEmpty()
@@ -120,7 +128,7 @@ class BunnyPhoneService : AccessibilityService() {
             if (safe.isNotEmpty() || node.isScrollable) items.add(Item(node,safe,node.isEditable))
         }
         ensurePhone(items.isNotEmpty(),"unreadable_screen")
-        return View(items,root.windowId)
+        return View(items,root.windowId,safeForImage)
     }
 
     private inner class WindowSession : PhoneSurface {
@@ -183,6 +191,42 @@ class BunnyPhoneService : AccessibilityService() {
             throw PhoneStop("app_not_visible")
         }
 
+        // Window coordinates share the unscaled capture origin, including in split screen.
+        private var captured: List<Pair<String,Rect>>? = null
+        private var width = 0
+        private var height = 0
+
+        @android.annotation.TargetApi(34)
+        private fun layout(view: View) = view.items.map {
+            it.label to Rect().also(it.node::getBoundsInWindow)
+        }
+
+        override fun screenshot(app: String, check: () -> Unit): ByteArray? {
+            captured = null
+            if (Build.VERSION.SDK_INT < 34 || !canCaptureWindow()) return null
+            fun verified(): View {
+                check()
+                requireOverlay()
+                val view = snapshot(app)
+                ensurePhone(view.window == window && foreground === this,"window_changed")
+                return view
+            }
+            val before = verified()
+            if (!before.safeForImage) return null
+            val positions = layout(before)
+            val bytes = PhoneScreenshot.take(this@BunnyPhoneService,window,check) { w,h ->
+                width = w
+                height = h
+            }
+            val after = verified()
+            if (!after.safeForImage || before.labels() != after.labels() || positions != layout(after)) {
+                bytes?.fill(0)
+                return null
+            }
+            if (bytes != null) captured = positions
+            return bytes
+        }
+
         override fun inspect(app: String, check: () -> Unit): List<String> {
             check()
             requireOverlay()
@@ -195,6 +239,9 @@ class BunnyPhoneService : AccessibilityService() {
             val deadline = SystemClock.elapsedRealtime()+3000
             var view: View
             var matches: List<Item>
+            val previous = captured
+            captured = null
+            var hit: Rect? = null
             do {
                 check()
                 requireOverlay()
@@ -203,6 +250,18 @@ class BunnyPhoneService : AccessibilityService() {
                 matches = view.items.filter {
                     if (step.op == "scroll") it.node.isScrollable
                     else it.label == step.target && it.label != "[redacted]" && (step.op != "input" || it.editable)
+                }
+                if (step.point != null) {
+                    ensurePhone(Build.VERSION.SDK_INT >= 34 && previous != null &&
+                        view.safeForImage && previous == layout(view),"stale_frame")
+                    val candidates = previous!!.indices.filter { i ->
+                        val r = previous[i].second
+                        view.items[i] in matches && view.items[i].node.isClickable &&
+                            step.point.hits(width,height,r.left,r.top,r.right,r.bottom)
+                    }
+                    val i = candidates.singleOrNull() ?: throw PhoneStop("point_mismatch")
+                    hit = previous[i].second
+                    matches = listOf(view.items[i])
                 }
                 if (matches.isNotEmpty()) break
                 ensurePhone(step.op != "expect" && SystemClock.elapsedRealtime()<deadline,"target_missing")
@@ -226,6 +285,8 @@ class BunnyPhoneService : AccessibilityService() {
                 node.contentDescription?.toString() == originalDescription &&
                 rootInActiveWindow?.let { it.windowId == window && it.packageName?.toString() == app } == true,"stale_target")
             guard(node)
+            if (hit != null) ensurePhone(Build.VERSION.SDK_INT >= 34 &&
+                hit == Rect().also(node::getBoundsInWindow),"stale_target")
             val bounds = Rect().also(node::getBoundsInScreen)
             ensurePhone(!bounds.isEmpty,"stale_target")
             requireOverlay()

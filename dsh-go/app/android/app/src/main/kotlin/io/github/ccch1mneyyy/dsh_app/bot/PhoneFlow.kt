@@ -16,15 +16,31 @@ private fun JSONObject.label(key: String): String {
     ensurePhone(text.length in 1..72 && text.trim() == text && !forbidden.containsMatchIn(text))
     return text
 }
-internal class PhoneStep(val op: String, val target: String, val value: String? = null)
+internal data class PhonePoint(val x: Int, val y: Int) {
+    init { ensurePhone(x in 0..999 && y in 0..999,"invalid_point") }
+    fun hits(width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int): Boolean {
+        val px = x.toLong()*width/1000
+        val py = y.toLong()*height/1000
+        return width > 0 && height > 0 && px >= left && px < right && py >= top && py < bottom
+    }
+}
+internal data class PhoneStep(val op: String, val target: String, val value: String? = null,
+    val point: PhonePoint? = null)
 internal class PhonePlan(json: JSONObject) {
     val app = json.get("app") as String
     val mode = json.get("mode") as String
     val select = mode == "task"
+    val vision = if (json.has("vision")) json.get("vision") as String else null
     val steps: List<PhoneStep>
     val question: String
     init {
-        if (select) json.exact("app","mode","steps","goal") else json.exact("app","mode","steps")
+        val fields = mutableListOf("app","mode","steps")
+        if (select) fields.add("goal")
+        if (vision != null) {
+            ensurePhone(vision.matches(Regex("[A-Za-z0-9_.-]{1,128} / [A-Za-z0-9._:/-]{1,256}")))
+            fields.add("vision")
+        }
+        json.exact(*fields.toTypedArray())
         ensurePhone(app.length <= 120 && app.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+")))
         ensurePhone(mode in setOf("observe","watch","act","apply","task"))
         val actions = json.getJSONArray("steps")
@@ -53,6 +69,7 @@ internal class PhonePlan(json: JSONObject) {
             lines.add("${i+1}. $title「$target」" + (value?.let { " ←「$it」" } ?: ""))
             PhoneStep(op,target,value)
         }
+        if (vision != null) lines.add("本次可将所选应用窗口截图发送给 $vision，不再逐张询问。")
         lines.add("本次将打开应用并向任务模型提供可见文字。只允许这一次？")
         question = lines.joinToString("\n")
         ensurePhone(question.length <= 490)
@@ -63,6 +80,7 @@ internal interface PhoneSurface {
     fun begin(app: String, check: () -> Unit): List<String>
     fun inspect(app: String, check: () -> Unit): List<String>
     fun step(app: String, step: PhoneStep, check: () -> Unit): List<String>
+    fun screenshot(app: String, check: () -> Unit): ByteArray? = null
     fun close()
 }
 
@@ -70,6 +88,7 @@ internal interface PhoneSurface {
 // ordered subset in task mode, but never supply new parameters after start.
 internal class PhoneGate(private val now: () -> Long, private val id: () -> String = { UUID.randomUUID().toString() }) {
     private class Session(val plan: PhonePlan, val surface: PhoneSurface, val key: String, val deadline: Long) {
+        var frame: String? = null
         var reads = 0
         var last = 0
     }
@@ -115,14 +134,45 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
     }
     @Synchronized fun busy(): Boolean { expire(); return active != null || grant != null }
 
-    fun handle(web: JSONObject, app: () -> String?, surface: () -> PhoneSurface, cancelled: () -> Boolean): JSONObject {
+    // The isolated task only gets a single-use reference. Pixels go straight
+    // into the approved model request in Main, never through tool events.
+    fun capture(key: String, vision: String, app: () -> String?, cancelled: () -> Boolean): ByteArray? =
+        synchronized(serial) {
+            val owner = synchronized(this) {
+                expire()
+                val current = active ?: throw PhoneStop("phone_stopped")
+                ensurePhone(current.frame == key && current.plan.vision == vision,"frame_invalid")
+                current.frame = null
+                current
+            }
+            val check = {
+                ensurePhone(!cancelled() && app() == owner.plan.app,"phone_stopped")
+                synchronized(this) {
+                    expire()
+                    ensurePhone(active === owner,"phone_stopped")
+                }
+            }
+            try {
+                check()
+                val data = owner.surface.screenshot(owner.plan.app,check)
+                check()
+                if (!owner.plan.select) stop(owner.surface)
+                data
+            } catch (e: Exception) {
+                stop(owner.surface)
+                throw e
+            }
+        }
+
+    fun handle(web: JSONObject, app: () -> String?, surface: () -> PhoneSurface, cancelled: () -> Boolean,
+               vision: String? = null): JSONObject {
         val reply = JSONObject().put("phone",true)
         var owner: Session? = null
         try {
             val command = web.get("phone") as String
             if (command == "status") {
                 web.exact("phone")
-                return if (busy()) reply.put("busy",true) else reply.put("app",app())
+                return if (busy()) reply.put("busy",true) else reply.put("app",app()).put("vision",vision != null)
             }
             return synchronized(serial) {
                 val session = synchronized(this) {
@@ -135,6 +185,7 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
                         grant = null
                         val plan = PhonePlan(web.getJSONObject("plan"))
                         ensurePhone(g.app == plan.app && g.question == plan.question && app() == plan.app,"plan_changed")
+                        ensurePhone(plan.vision == null || plan.vision == vision,"model_changed")
                         Session(plan,surface(),id(),now()+60_000).also { active = it }
                     } else {
                         val s = active ?: throw PhoneStop("phone_stopped")
@@ -143,6 +194,8 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
                     }
                 }
                 owner = session
+                session.frame = null
+                ensurePhone(command == "end" || session.plan.vision == null || session.plan.vision == vision,"model_changed")
                 val check = {
                     synchronized(this) {
                         expire()
@@ -161,12 +214,19 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
                         session.surface.inspect(session.plan.app,check)
                     }
                     "step" -> {
-                        web.exact("phone","session","index")
+                        val pointed = web.has("x") || web.has("y")
+                        if (pointed) web.exact("phone","session","index","x","y")
+                        else web.exact("phone","session","index")
                         val index = web.get("index") as Int
                         ensurePhone(index > session.last && index <= session.plan.steps.size &&
                             (session.plan.select || index == session.last + 1),"wrong_step")
                         session.last = index
-                        session.surface.step(session.plan.app,session.plan.steps[index-1],check)
+                        val step = session.plan.steps[index-1]
+                        val selected = if (pointed) {
+                            ensurePhone(session.plan.select && session.plan.vision != null && step.op == "tap","wrong_step")
+                            step.copy(point = PhonePoint(web.get("x") as Int,web.get("y") as Int))
+                        } else step
+                        session.surface.step(session.plan.app,selected,check)
                     }
                     "end" -> {
                         web.exact("phone","session")
@@ -176,6 +236,12 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
                     else -> throw PhoneStop("invalid_phone_plan")
                 }
                 check()
+                val planning = session.plan.select && (command == "start" || command == "inspect")
+                val result = !session.plan.select && session.last == session.plan.steps.size
+                if (session.plan.vision != null && (planning || result)) {
+                    session.frame = UUID.randomUUID().toString()
+                    reply.put("frame",session.frame)
+                }
                 reply.put("ok",true).put("screen",JSONArray(labels.take(48).map { it.take(100) }))
             }
         } catch (e: Exception) {

@@ -86,6 +86,26 @@ MbotProviderCatalog _catalog({bool enabled = true}) => MbotProviderCatalog(
     );
 
 void main() {
+  testWidgets('image input is saved per model and can be turned off again', (tester) async {
+    final port = _MemoryProviderPort(_catalog());
+    await tester.pumpWidget(bunnyApp(MbotProviderSettingsPage(port: port)));
+    await tester.pumpAndSettle();
+    for (final enabled in [false, true, false]) {
+      await tester.tap(find.byKey(const ValueKey('mbot.model.edit.p.MiniMax-M3.1-Flash')));
+      await tester.pumpAndSettle();
+      final chip = find.byKey(const ValueKey('mbot.model.input.image'));
+      await tester.dragUntilVisible(chip, find.byType(ListView).first, const Offset(0, -220));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(chip).selected, !enabled);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mbot.model.save')));
+      await tester.pumpAndSettle();
+      final row = (port.saves.last['modelSettings'] as List).single as Map;
+      expect(row['modalities']['input'], ['text', if (enabled) 'image']);
+    }
+  });
+
   testWidgets('provider settings shows enabled switch in card, renamed title and ASR card', (tester) async {
     final port = _MemoryProviderPort(_catalog());
     var asrOpened = 0;

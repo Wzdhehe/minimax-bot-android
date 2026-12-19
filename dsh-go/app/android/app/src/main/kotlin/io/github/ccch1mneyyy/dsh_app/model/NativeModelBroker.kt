@@ -42,7 +42,8 @@ internal class NativeModelBroker(
     private val web: BunnyWeb? = null,
     private val mmx: MmxGate? = null,
     private val browser: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
-    private val phone: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
+    private val phone: ((JSONObject, String?, () -> Boolean) -> JSONObject)? = null,
+    private val phoneFrame: ((String, String, () -> Boolean) -> ByteArray?)? = null,
     private val searchProvider: (NativeProvider) -> NativeProvider = { it },
     private val logger: (ModelBrokerCode) -> Unit = {},
 ) : Closeable {
@@ -139,9 +140,12 @@ internal class NativeModelBroker(
             if (cancellation.cancelled.get()) return
             val current = resolveProvider(request.providerId, request.modelId)
             val provider = if (request.web?.has("query") == true) searchProvider(current) else current
+            val vision = if (current.supportsImageInput && phoneFrame != null)
+                "${request.providerId} / ${request.modelId}" else null
             if (request.web?.has("phone") == true || request.web?.has("browser") == true) {
-                val handler = if (request.web.has("browser")) browser else phone
-                val result = requireNotNull(handler)(request.web) { cancellation.cancelled.get() }
+                val result = if (request.web.has("browser"))
+                    requireNotNull(browser)(request.web) { cancellation.cancelled.get() }
+                else requireNotNull(phone)(request.web,vision) { cancellation.cancelled.get() }
                 socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
                 event(socket,JSONObject().put("web",result).toString())
                 event(socket,"[DONE]")
@@ -156,8 +160,12 @@ internal class NativeModelBroker(
             }
             val webRequest = request.web?.let { web!!.prepare(provider, it) }
             val call = if (webRequest != null) web!!.open(webRequest) else {
-                val upstream = if (request.payload != null) provider.preparePayload(request.modelId, request.payload)
-                    else provider.prepare(request.modelId, request.messages!!)
+                val upstream = if (request.payload != null) {
+                    provider.preparePayload(request.modelId, request.payload) { ref ->
+                        requireNotNull(phoneFrame)(ref,requireNotNull(vision)) { cancellation.cancelled.get() }
+                    }
+                } else provider.prepare(request.modelId, request.messages!!)
+                if (cancellation.cancelled.get()) return
                 transport.open(upstream)
             }
             cancellation.attach(call)

@@ -183,11 +183,10 @@ internal class BotProviderStore(private val context: Context) {
         if (provider == null || !provider.optBoolean("enabled", true)) {
             throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)
         }
-        if (modelSettings(provider).none { it.modelId == model && it.enabled }) {
-            throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)
-        }
+        val entry = modelSettings(provider).firstOrNull { it.modelId == model && it.enabled }
+            ?: throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)
         val apiKey = readKeyForBroker(id) ?: throw ModelBrokerFailure(ModelBrokerCode.MISSING_KEY)
-        return NativeProvider(provider.getString("apiFormat"), provider.getString("baseUrl"), apiKey)
+        return NativeProvider(provider.getString("apiFormat"), provider.getString("baseUrl"), apiKey, entry.supportsImageInput)
     }
 
     /** Native-only authorization for the MiniMax Files API upload helper. The

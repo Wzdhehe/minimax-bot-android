@@ -92,7 +92,7 @@ class PhoneFlowTest {
     @Test fun brokerRoutesOnlyApprovedLocalCommands() {
         val provider = NativeProvider("anthropic-messages","https://api.minimax.cn/anthropic/v1","fixture")
         val client = OkHttpClient()
-        NativeModelBroker({_,_->provider},web=BunnyWeb(),phone={body,abort->
+        NativeModelBroker({_,_->provider},web=BunnyWeb(),phone={body,_,abort->
             gate.handle(body,{app},{surface},abort)
         }).use { broker ->
             fun call(body: JSONObject): JSONObject {

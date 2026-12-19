@@ -8,7 +8,7 @@ import {
 import {createChiefMeter,needsReview,reportFiles} from './bunny-chief-policy.mjs';
 import { createChiefWake } from './bunny-chief-wake.mjs';
 import { createChief } from './bunny-chief.mjs';
-import { phoneApp } from './bunny-phone.mjs';
+import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
 import { createBindingLocalFileProvider } from './bunny-local-files.mjs';
@@ -724,8 +724,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const run = {
         id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
         browser: true,
-        phoneApp: round.permission?.action === 'phone_flow' && round.permission.allow
-          ? null : await phoneApp(ctx.client,ctx.model,ctx.signal),
+        ...(round.permission?.action === 'phone_flow' && round.permission.allow
+          ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),
         permissionMode: round.permissionMode, file: media.file, quote: round.extras?.quote,
         source: { kind: 'task', sessionId: ctx.sessionId, runId: round.runId, userMessageId: ctx.userId },
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),

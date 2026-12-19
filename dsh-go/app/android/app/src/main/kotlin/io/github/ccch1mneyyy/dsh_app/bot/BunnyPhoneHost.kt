@@ -16,7 +16,7 @@ import org.json.JSONObject
  * No downloaded bytecode, exported plugin IPC or guest-controlled intents. */
 internal object BunnyPhoneHost {
     private const val PREVIEW = "io.github.ccch1mneyyy.dsh_app.bunny.preview"
-    private const val BUNDLED_VERSION = "1.2.0"
+    private const val BUNDLED_VERSION = "1.3.0"
     private val gate = PhoneGate(SystemClock::elapsedRealtime)
     @Volatile var service: BunnyPhoneService? = null
         private set
@@ -68,12 +68,16 @@ internal object BunnyPhoneHost {
     fun stop() = gate.stop()
     fun stop(owner: PhoneSurface) = gate.stop(owner)
 
-    fun command(c: Context, request: JSONObject, cancelled: () -> Boolean): JSONObject {
+    fun capture(c: Context, ref: String, vision: String, cancelled: () -> Boolean): ByteArray? =
+        gate.capture(ref,vision,{ target(c) },cancelled)
+
+    fun command(c: Context, request: JSONObject, vision: String?, cancelled: () -> Boolean): JSONObject {
         // Recheck app eligibility per command, not under the lock on every poll.
         val selected = target(c)
         val answer = gate.handle(request, {
             selected?.takeIf { enabled(c) && service != null && prefs(c).getString("app",null) == it && it !in blocked(c) }
-        }, { requireNotNull(service).surface() },cancelled)
+        }, { requireNotNull(service).surface() },cancelled,
+            vision?.takeIf { service?.canCaptureWindow() == true })
         if (request.optString("phone") == "start" && answer.optBoolean("ok")) {
             main.postDelayed({ gate.expire() },60_100)
         }

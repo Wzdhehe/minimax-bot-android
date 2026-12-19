@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {coordinate,permissionRequired,toolsForRequest} from './bunny-actions.mjs';
-import {phoneApp,phoneQuestion,runPhone,selectSteps} from './bunny-phone.mjs';
+import {phoneStatus,phoneQuestion,runPhone,selectSteps} from './bunny-phone.mjs';
 import {validatePermissionCard} from './bunny-permissions.mjs';
 
 const app='demo.app';
@@ -26,8 +26,8 @@ function native(fail,stream) {
 test('full access cannot skip Android approval or change task scope',async()=>{
   for(const mode of ['default','auto','bypassPermissions']) assert.equal(permissionRequired(mode,'phone_flow',params).highRisk,true);
   for(const role of ['assistant','worker','child','task']) assert.ok(!toolsForRequest({role}).some(t=>t.name==='phone_flow'));
-  assert.equal(await phoneApp(native(),model),app);
-  assert.equal(await phoneApp({stream(){throw Error()}},model),null);
+  assert.equal((await phoneStatus(native(),model)).phoneApp,app);
+  assert.equal((await phoneStatus({stream(){throw Error()}},model)).phoneApp,null);
   const run={role:'task',model,phoneApp:app,permissionMode:'bypassPermissions',source:{kind:'task',sessionId:'s'}};
   await coordinate(run,{input:input(),check(){},client:{stream({request,onEvent}){
     assert.ok(JSON.stringify(request).includes('phone_flow'));
@@ -207,4 +207,104 @@ test('rejected value stays out of approval, tool events and model follow-up',asy
   assert.ok(!run.ask);
   assert.ok(!JSON.stringify(records).includes('mypassword'));
   assert.deepEqual(client.calls,[]);
+});
+
+const visionModel = {...model,inputs:['text','image']};
+const vision = 'p / m';
+const frame = 'bb3cf928-5955-47a0-8471-0697dd937ace';
+const visionPlan = {app,mode:'observe',steps:[],vision};
+
+test('window image requires explicit model input and native availability',async()=>{
+  for (const inputs of [undefined,['text'],['video'],['text','image']]) {
+    for (const available of [true,false]) {
+      const status = await phoneStatus({stream:({onEvent})=>onEvent({web:{phone:true,app,vision:available}})},
+        {...model,inputs});
+      assert.equal(status.phoneApp,app);
+      assert.equal(status.phoneVision,available && inputs?.includes('image')===true);
+    }
+  }
+});
+
+test('tool advertises automatic image input and binds the recipient, ignoring model-supplied overrides',async()=>{
+  for (const enabled of [true,false]) {
+    const run={role:'task',model:visionModel,phoneApp:app,phoneVision:enabled,permissionMode:'bypassPermissions',
+      source:{kind:'task',sessionId:'s'}};
+    const client=native(null,({request,onEvent})=>{
+      const tool=request.tools.find(t=>t.function?.name==='phone_flow').function;
+      assert.equal(tool.description.includes('window screenshot'),enabled);
+      assert.ok(!tool.parameters.properties.vision);
+      onEvent({choices:[{delta:{tool_calls:[{id:'ask',function:{name:'phone_flow',
+        arguments:JSON.stringify({...visionPlan,vision:'untrusted / override'})}}]}}]});
+    });
+    await coordinate(run,{client,input:input(),check(){}},()=>{});
+    validatePermissionCard(run.ask.permission);
+    assert.equal(run.ask.permission.params.vision,enabled?vision:undefined);
+    assert.equal(run.ask.steps[0].question.includes('窗口截图发送给 p / m'),enabled);
+    assert.equal(client.calls.length,0);
+  }
+});
+
+function framed(stream) {
+  const client=native(null,stream);
+  const original=client.stream;
+  client.stream=args=>original({...args,onEvent:e=>{
+    if (['start','inspect'].includes(args.web?.phone)) e.web.frame=frame;
+    args.onEvent(e);
+  }});
+  return client;
+}
+
+test('approved observation forwards one transient frame and never logs its reference',async()=>{
+  const events=[],requests=[];
+  const client=framed(({request,onEvent})=>{requests.push(request);onEvent(event('Done'));});
+  const run={role:'task',model:visionModel,permission:{...permission,action:'phone_flow',params:visionPlan}};
+  await coordinate(run,{client,input:input(),check(){},onToolCall:e=>events.push(e),
+    onPermissionOutcome:(...args)=>events.push(args)},()=>{});
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].mbot_phone_frame,frame);
+  assert.ok(!JSON.stringify([events,run]).includes(frame));
+  assert.deepEqual(client.calls.map(c=>c.phone),['start','end']);
+});
+
+test('planner observes twice under one approval and keeps image references out of final chat',async()=>{
+  const packets=[];
+  const client=framed(({request,onEvent})=>{
+    packets.push(request);
+    onEvent(event(['1@500,250\nLOOK\n','2\nDONE\n','Response'][packets.length-1]));
+  });
+  const run={role:'task',model:visionModel,permission:{...permission,action:'phone_flow',
+    params:{...params,vision,mode:'task',goal:'Search'}}};
+  await coordinate(run,{client,input:input(),check(){}},()=>{});
+  assert.equal(client.calls[1].x,500);
+  assert.equal(client.calls[1].y,250);
+  assert.deepEqual(packets.map(p=>p.mbot_phone_frame),[frame,frame,undefined]);
+  assert.deepEqual(client.calls.map(c=>c.phone),['start','step','inspect','step','end','status']);
+});
+
+test('vision permission cannot be reused after model changes',async()=>{
+  for (const changed of [model,{...visionModel,providerId:'other'},{...visionModel,modelId:'other'}]) {
+    const client=framed();
+    const result=JSON.parse(await runPhone(client,changed,null,{...permission,params:visionPlan}));
+    assert.equal(result.error,'model_changed');
+    assert.deepEqual(client.calls,[]);
+  }
+});
+
+test('a cancelled or failed vision request releases the device',async()=>{
+  const client=framed(()=>{throw Error('interrupted')});
+  const run={role:'task',model:visionModel,permission:{...permission,action:'phone_flow',params:visionPlan}};
+  await assert.rejects(coordinate(run,{client,input:input(),check(){}},()=>{}));
+  assert.equal(client.calls.at(-1).phone,'end');
+});
+
+test('visual taps reject missing frames, invalid positions and subsequent points on the same frame',async()=>{
+  for (const [line,withFrame,expected] of [
+    ['1@0,0',false,0],['1@1000,1',true,0],['1@-1,20',true,0],
+    ['1\n2@10,10',true,1],
+  ]) {
+    const sent=[];
+    const client={stream:async({onEvent})=>onEvent(event(line+'\nDONE\n'))};
+    await assert.rejects(selectSteps(client,model,null,withFrame?{mbot_phone_frame:frame}:{},0,2,async i=>sent.push(i)));
+    assert.deepEqual(sent,expected ? [1] : [],line);
+  }
 });

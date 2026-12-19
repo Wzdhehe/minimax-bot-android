@@ -1,2 +1,2 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
-<resources><string name="bunny_phone_description">Read visible labels and operate controls in your chosen app after you approve a task. Visible text may go to the task model. Stop from the floating button.</string></resources>
+<resources><string name="bunny_phone_description">Read visible labels and operate controls in your chosen app after you approve a task. Visible text and window screenshots may go to the task model. Stop from the floating button.</string></resources>

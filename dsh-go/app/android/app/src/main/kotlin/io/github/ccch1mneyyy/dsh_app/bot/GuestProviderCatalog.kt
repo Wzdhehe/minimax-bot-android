@@ -22,6 +22,10 @@ internal class GuestModelSettings private constructor(
     private val json: String,
 ) {
     fun toJson(): JSONObject = JSONObject(json)
+    val supportsImageInput: Boolean
+        get() = enabled && toJson().optJSONObject("modalities")?.optJSONArray("input")?.let { list ->
+            (0 until list.length()).any { list.optString(it) == "image" }
+        } == true
     fun toMap(): Map<String, Any?> = asMap(toJson())
 
     companion object {

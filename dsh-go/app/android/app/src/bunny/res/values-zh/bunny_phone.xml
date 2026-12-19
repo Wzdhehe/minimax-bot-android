@@ -1,2 +1,2 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
-<resources><string name="bunny_phone_description">仅在你批准任务后读取所选应用的可见文字并操作控件。文字可能发送至任务模型。点浮动按钮即可停止。</string></resources>
+<resources><string name="bunny_phone_description">仅在你批准任务后读取所选应用的可见文字并操作控件。文字和所选应用的窗口截图可能发送至支持相应输入的任务模型。点浮动按钮即可停止。</string></resources>

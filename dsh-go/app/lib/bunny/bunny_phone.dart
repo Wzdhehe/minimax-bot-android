@@ -115,8 +115,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                   'Stop control and clear the selected app. Your blocked list and chat history will remain.',
                 )
               : t(
-                  '开启系统无障碍服务后，插件能读取所选应用的可见文字，点击、填写或滚动。每批操作都需批准，文字会发给任务模型，并可能保留在任务记录中。请勿选择含敏感信息的应用。可随时点浮动按钮停止。',
-                  'With accessibility access, Phone Use can read visible labels, tap, fill and scroll in one app. Approve each plan separately. Text goes to the task model and may remain in history. Avoid apps with private data. Use the floating button to stop.',
+                  '授权后可读取所选应用的文字、点击、填写和滚动。每批都需批准。文字可能留在任务记录。Android 14 及以上的图片输入模型还会收到该窗口截图，本批内不逐张询问。请避开隐私内容，可随时点浮窗停止。',
+                  'Approve each plan to read labels, tap, fill or scroll in one app. Labels can remain in history. On Android 14+, image-capable task models may receive window screenshots within the approved plan without further prompts. Avoid private data. Tap Stop to interrupt.',
                 ),
         ),
         actions: [
@@ -370,8 +370,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                           const SizedBox(height: 14),
                           Text(
                             t(
-                              'Bunny 负责派发，任务会话通过控件文字操作手机，无需截图或视觉模型。一次仅限一个会话、一个应用。',
-                              'Bunny delegates to one task session at a time. It uses text labels in one app, without screenshots or a vision model.',
+                              '仅限一个任务会话、一个应用。任务模型开启「图片」输入后，Android 14 及以上自动使用窗口截图辅助识别。其他情况只用控件文字。',
+                              'One task and app at a time. Image input enables window screenshots on Android 14+. Other models and devices use labels only.',
                             ),
                           ),
                           const SizedBox(height: 8),
