@@ -104,6 +104,7 @@ class _ExecutionState extends State<BunnyExecutionPage> {
     final s = board;
     final limit = s?['childLimit'] as int? ?? 0;
     final auto = s?['autoReview'] == true;
+    final usage = s?['usage'] as Map?;
     final heading = Theme.of(context).textTheme.titleMedium;
     return Scaffold(
       appBar: AppBar(title: Text(l.bunnyExecExecution)),
@@ -166,13 +167,31 @@ class _ExecutionState extends State<BunnyExecutionPage> {
                     picker('subagent'),
                   ],
                   const Divider(height: 32),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    key: const Key('bunny.execution.wake'),
+                    title: Text(l.bunnyExecWake),
+                    subtitle: Text(l.bunnyExecWakeInfo),
+                    value: s['autoWake'] == true,
+                    onChanged: busy ? null : (v) => load(update: {'autoWake': v}),
+                  ),
+                  const Divider(height: 32),
                   picker('review'),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
+                    key: const Key('bunny.execution.autoReview'),
                     title: Text(l.bunnySpaceAuto),
                     subtitle: Text(l.bunnySpaceCost),
                     value: auto,
                     onChanged: busy ? null : (v) => load(update: {'autoReview': v}),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    key: const Key('bunny.execution.risk'),
+                    title: Text(l.bunnyChiefRisk),
+                    subtitle: Text(l.bunnyChiefRiskHint),
+                    value: s['riskOnly'] == true,
+                    onChanged: busy || !auto ? null : (v) => load(update: {'riskOnly': v}),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -181,6 +200,24 @@ class _ExecutionState extends State<BunnyExecutionPage> {
                     value: auto && s['autoRework'] == true,
                     onChanged: busy || !auto ? null : (v) => load(update: {'autoRework': v}),
                   ),
+                  const Divider(height: 32),
+                  Row(children: [
+                    Expanded(child: Text('${l.bunnyChiefCalls}  ${usage?['total'] ?? 0}', style: heading)),
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
+                      icon: const Icon(Icons.refresh),
+                      onPressed: busy ? null : () => load(),
+                    ),
+                  ]),
+                  if (usage != null) ...[
+                    for (final (key, label) in [
+                      ('main', l.bunnyChiefMain), ('task', l.bunnyChiefTasks),
+                      ('compact', l.bunnyChiefCompact), ('review', l.bunnyChiefManual),
+                      ('wake', l.bunnyChiefWakes), ('autoReview', l.bunnyChiefReviews),
+                      ('rework', l.bunnyChiefReworks),
+                    ])
+                      Row(children: [Expanded(child: Text(label)), Text('${usage[key] ?? 0}')]),
+                  ],
                 ],
               ],
             ),

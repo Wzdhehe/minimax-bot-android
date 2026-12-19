@@ -88,6 +88,9 @@ const bindings = {
       throw Error('child_scope');
     if (modelId==='worker' && payload.includes('left analysis') &&
         (!payload.includes('left answer') || !payload.includes('right answer'))) throw Error('missing_join');
+    if (payload.includes('Verified source') && payload.includes('already executed') && !payload.includes('closed'))
+      throw Error('closure_missing');
+    if (payload.includes('Task operation not confirmed')) throw Error('closure_failed');
     const slot = modelIds.indexOf(modelId);
     if(providerId!=='native' || slot < 0) throw Error();
     const workers = modelIds.filter(id => id === 'worker').length;
@@ -174,6 +177,11 @@ with tempfile.TemporaryDirectory() as work:
                 assert request('bunny/state')['permission'] == 'auto'
             if step in (1, 3, 4, 5, 6, 8, 10, 11, 12):
                 if step == 1:
+                    # Foreground fixtures expect immediate task notifications.
+                    initial=request('bunny/spaces',dict(op='list'))
+                    assert initial['autoWake'] is True
+                    request('bunny/spaces',dict(op='settings',slots=2,autoWake=False,
+                        autoReview=False,revision=initial['revision']))
                     assert not state['messages'] and not state['assistant']
                     saved, = request('bunny/schedules', dict(op='list'))['items']
                     assert saved['disabled'] and saved['prompt'] == 'check results'
@@ -221,7 +229,19 @@ with tempfile.TemporaryDirectory() as work:
                     return request('bunny/spaces',dict(op=op,**args))
                 request('bunny/model',dict(role='subagent',providerId='native',modelId='assistant',contextWindow=64000))
                 assert request('bunny/state')['subagent']['contextWindow']==64000
+                action('send_to_user',dict(content=['Starting the check'],end_turn=False),text='Do not display')
+                request('bunny/send',dict(text='Check the current plan'))
+                for _ in range(10):
+                    time.sleep(.1)
+                    progress=request('bunny/progress')['active']
+                    if progress and progress.get('progress'): break
+                assert progress and progress['progress']==1,progress
+                assert request('bunny/state')['messages'][-1]['text']=='Starting the check'
+                action('send_to_user',dict(content=['Checked','Ready'],end_turn=True))
+                complete=wait_for('completed')
+                assert [m['text'] for m in complete['messages'][-3:]]==['Starting the check','Checked','Ready']
                 first=board()
+                assert first['usage']['main']>=2 and 'wakeLimit' not in first
                 assert first['slots']==2 and not first['autoReview']
                 created=board('create',revision=first['revision'],name='Project A',goal='Public sources only')
                 project=created['selected']
@@ -229,7 +249,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert any(t['id']==project and t['name']=='Alpha' for t in changed['spaces'])
                 request('bunny/spaces',dict(op='select',revision=first['revision'],id=None),expect=409)
                 for i in range(2):
-                    action('background_task',dict(prompt='Research '+str(i),doneWhen=['show the source']))
+                    action('assignment_create' if i else 'background_task',dict(prompt='Research '+str(i),doneWhen=['show the source']))
                     response('Assigned '+str(i))
                     request('bunny/send',dict(text='Please delegate research '+str(i)))
                     wait_for('completed')
@@ -266,7 +286,8 @@ with tempfile.TemporaryDirectory() as work:
                     time.sleep(.05)
                     if detail()['review']['verdict']!='checking': break
                 assert detail()['review']['verdict']=='revise',detail()
-                board('settings',slots=3,autoReview=True,revision=changed['revision'])
+                assert first['autoWake'] is False
+                waking=board('settings',slots=3,autoReview=True,autoWake=True,revision=changed['revision'])
                 response(json.dumps(dict(verdict='pass',reason='Source present')))
                 raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Source: example.org'))])
                 other=next(t['id'] for t in pair if t['id']!=done)
@@ -275,11 +296,31 @@ with tempfile.TemporaryDirectory() as work:
                     v=request('bunny/task',dict(sessionId=other))['task'].get('review')
                     if v and v['verdict']=='pass': break
                 assert v and v['verdict']=='pass',v
+                response('Chief assessed the source')
+                time.sleep(2.5)
+                assert request('bunny/task/inbox')['reports']['replies']==1
+                assert any(m.get('chiefReply')=='Chief assessed the source' for m in request('bunny/state')['messages'])
+                board('settings',slots=3,autoReview=True,autoWake=False,revision=waking['revision'])
+                action('session_list',{})
+                action('session_get',dict(sessionId=other))
+                action('session_messages',dict(sessionId=other))
+                action('assignment_summary',dict(sessionId=other,summary='Verified source'))
+                request('bunny/send',dict(text='Check the completed work and close it'))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='assignment_summary'
+                decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                response('Accepted')
+                request('bunny/send',decision)
+                wait_for('completed')
+                request('bunny/send',decision,expect=409)
             if step == 12:
                 restored=request('bunny/spaces',dict(op='list'))
                 assert request('bunny/state')['subagent']['contextWindow']==64000
                 request('bunny/model',dict(role='subagent',inherit=True))
                 assert request('bunny/state')['subagent'] is None
+                assert restored['usage']['wake']==1 and restored['usage']['autoReview']>=1, restored['usage']
                 assert restored['selected']==project and restored['slots']==3 and restored['autoReview']
                 assert request('bunny/task',dict(sessionId=done))['task']['review']['verdict']=='revise'
                 cleared=request('bunny/spaces',dict(op='select',id=None,revision=restored['revision']))
@@ -292,8 +333,8 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/send',dict(text='Please delegate corrections to a new task'))
                 wait_for('completed')
                 sid, = [t['id'] for t in request('bunny/spaces',dict(op='list'))['tasks'] if t['state']=='running']
-                for index,reason in enumerate(['Check sources again','Stop after this review']):
-                    response(json.dumps(dict(verdict='revise',reason=reason)))
+                for index,reason in enumerate(['Check sources again','Check dates','Stop after this review']):
+                    response(json.dumps(dict(verdict='pass' if index==2 else 'revise',reason=reason)))
                     raw(providers[-6+index],[dict(type='content_block_delta',
                         delta=dict(type='text_delta',text='Revision '+str(index)))])
                 for _ in range(30):
@@ -305,7 +346,7 @@ with tempfile.TemporaryDirectory() as work:
                 final=request('bunny/task',dict(sessionId=sid))
                 assert final['task']['state']=='completed',final
                 assert sum(e['type']=='message.user' and 'Bunny 自动返工' in e['payload']['text']
-                           for e in final['events'])==1, final
+                           for e in final['events'])==2, final
             if step == 10:
                 # Hold a real worker stream open, queue another message and
                 # interrupt only the old turn. Keep the original session ID.
@@ -601,6 +642,7 @@ with tempfile.TemporaryDirectory() as work:
                 calls = [e['payload'] for e in events if e['type']=='tool.finished']
                 assert [(c['name'],c['status']) for c in calls] == [('write','completed'), ('read','completed')]
                 artifact, = [e['payload'] for e in events if e['type']=='artifact.delivered']
+                assert [f['id'] for f in reports[0]['files']]==[artifact['artifactId']]
                 assert artifact['toolCallId'] == calls[0]['toolCallId']
                 assert json.loads(calls[0]['result'])['id'] == artifact['artifactId']
                 assert json.loads(calls[1]['result'])['text'] == 'second line'

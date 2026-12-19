@@ -343,6 +343,9 @@ export function createBunnyHistory({db, main, tasks, getModels, contextStore, bu
           // Preserve request IDs and resolved states to reject stale retries.
           db.prepare("UPDATE bunny_task_inputs SET content='',permission_json=NULL WHERE session_id=?").run(session);
           db.prepare("UPDATE bunny_task_requests SET payload_json='{}',answer=NULL WHERE session_id=?").run(session);
+          if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_chief_queue'").get())
+            db.prepare(`DELETE FROM bunny_chief_queue WHERE key IN (SELECT report_key FROM bunny_task_reports WHERE session_id=?)
+              OR batch IN (SELECT q.batch FROM bunny_chief_queue q JOIN bunny_task_reports r ON q.key=r.report_key WHERE r.session_id=?)`).run(session,session);
           db.prepare('UPDATE bunny_task_reports SET model_delivered=1 WHERE session_id=? AND main_session_id=?').run(session,main);
         }
         invalidate(session);
@@ -409,5 +412,13 @@ export function createBunnyHistory({db, main, tasks, getModels, contextStore, bu
       throw error;
     }
   }
-  return {handle,invoke};
+  function taskPage(sessionId,title,before=Number.MAX_SAFE_INTEGER) {
+    const allowed=new Map([[sessionId,title]]);
+    const rows=db.prepare('SELECT * FROM '+messageTable+' WHERE session_id=? AND id<? ORDER BY id DESC LIMIT 11')
+      .all(sessionId,before);
+    const items=rows.slice(0,10).map(r=>project(r,allowed)).filter(Boolean)
+      .map(({role,text,at})=>({role,at,text:text.slice(0,1200),truncated:text.length>1200})).reverse();
+    return {ok:true,sessionId,items,...(rows.length>10?{nextBefore:rows[9].id}:{})};
+  }
+  return {handle,invoke,taskPage};
 }

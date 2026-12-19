@@ -1606,6 +1606,8 @@ void main() {
       {
         'id': 'r1',
         'role': 'assistant',
+        'files': [fileRow('verified', name: 'result.txt')],
+        'chiefReply': '本次汇总尚缺原始数据。',
         'reportReply': '统计好了，共计 32。',
         'text': '## 任务报告：汇总任务\n\n[查看任务详情](#bunny/task/task-1)',
         'taskReport': {
@@ -1636,6 +1638,8 @@ void main() {
     expect(find.textContaining('report.md'), findsNothing);
     expect(find.textContaining('2.0 KiB'), findsNothing);
     expect(find.text('统计好了，共计 32。'), findsNothing);
+    expect(find.byKey(const Key('bunny.filecard.verified')), findsOneWidget);
+    expect(find.text('本次汇总尚缺原始数据。'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.task.report.open.tr_demo')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.task.header')), findsOneWidget);

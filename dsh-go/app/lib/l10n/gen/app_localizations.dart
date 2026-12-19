@@ -76,17 +76,14 @@ abstract class L10n {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -5360,6 +5357,78 @@ abstract class L10n {
   /// **'跟随主聊模型'**
   String get bunnyExecUseMain;
 
+  /// No description provided for @bunnyChiefRisk.
+  ///
+  /// In zh, this message translates to:
+  /// **'按风险复核'**
+  String get bunnyChiefRisk;
+
+  /// No description provided for @bunnyChiefRiskHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只自动复核有交付文件、敏感操作、异常或涉及重要决策等任务。关闭后复核全部完成任务。'**
+  String get bunnyChiefRiskHint;
+
+  /// No description provided for @bunnyChiefWakes.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动唤醒'**
+  String get bunnyChiefWakes;
+
+  /// No description provided for @bunnyChiefReviews.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动复核'**
+  String get bunnyChiefReviews;
+
+  /// No description provided for @bunnyChiefReworks.
+  ///
+  /// In zh, this message translates to:
+  /// **'返工轮次'**
+  String get bunnyChiefReworks;
+
+  /// No description provided for @bunnyChiefCalls.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日模型请求（UTC）'**
+  String get bunnyChiefCalls;
+
+  /// No description provided for @bunnyChiefMain.
+  ///
+  /// In zh, this message translates to:
+  /// **'主聊'**
+  String get bunnyChiefMain;
+
+  /// No description provided for @bunnyChiefTasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务与子 Agent'**
+  String get bunnyChiefTasks;
+
+  /// No description provided for @bunnyChiefCompact.
+  ///
+  /// In zh, this message translates to:
+  /// **'上下文压缩'**
+  String get bunnyChiefCompact;
+
+  /// No description provided for @bunnyChiefManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动复核'**
+  String get bunnyChiefManual;
+
+  /// No description provided for @bunnyExecWake.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务结束后唤醒主模型'**
+  String get bunnyExecWake;
+
+  /// No description provided for @bunnyExecWakeInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动汇总同一事项的新报告并分析失败原因。每批最多 5 条，会额外消耗额度。不会自动重试或执行操作。'**
+  String get bunnyExecWakeInfo;
+
   /// No description provided for @bunnyExecRework.
   ///
   /// In zh, this message translates to:
@@ -5369,7 +5438,7 @@ abstract class L10n {
   /// No description provided for @bunnyExecReworkInfo.
   ///
   /// In zh, this message translates to:
-  /// **'仅自动复核明确要求修改时触发，每个任务最多一次。返工和再复核会额外消耗额度。'**
+  /// **'审查明确要求修改且证据完整时，自动返工并再次审查。轮数不限，可能持续产生费用。关闭后不再追加返工。'**
   String get bunnyExecReworkInfo;
 
   /// No description provided for @bunnyExecChildStop.
@@ -6101,7 +6170,7 @@ abstract class L10n {
   /// No description provided for @bunnySpaceAuto.
   ///
   /// In zh, this message translates to:
-  /// **'完成后自动复核'**
+  /// **'任务自动审查'**
   String get bunnySpaceAuto;
 
   /// No description provided for @bunnySpaceCost.

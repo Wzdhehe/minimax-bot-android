@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { createChiefWake } from './bunny-chief-wake.mjs';
+import { createWorkbench } from '../../runtime/minimax-bot-host/bunny-workbench.mjs';
+import { createChief } from './bunny-chief.mjs';
+
+async function fixture(t) {
+  const db=new DatabaseSync(':memory:');
+  const board=createWorkbench({db,session:{listSpaces:async()=>[]}});
+  db.exec(`CREATE TABLE preview_messages(id TEXT PRIMARY KEY);
+    CREATE TABLE bunny_task_reports(report_key TEXT PRIMARY KEY, session_id TEXT, main_session_id TEXT,
+      message_id TEXT, delivered_at_ms INTEGER, state TEXT, title TEXT, text TEXT, error TEXT)`);
+  const calls=[];
+  let time=1000;
+  const config={db,main:'main',now:()=>time,scope:id=>id[0],ready:async()=>true,
+    assess:async(model,rows)=>{calls.push(rows);return 'assessment';}};
+  function start(extra={}) {
+    const service=createChiefWake({...config,...extra});
+    t.after(()=>service.close());
+    return service;
+  }
+  function deliver(key,state='completed') {
+    db.prepare('INSERT INTO preview_messages VALUES(?)').run(key);
+    db.prepare("INSERT INTO bunny_task_reports VALUES(?,?,'main',?,NULL,?,'title','report',NULL)").run(key,key,key,state);
+    db.prepare('UPDATE bunny_task_reports SET delivered_at_ms=? WHERE report_key=?').run(++time,key);
+  }
+  async function toggle(autoWake) {
+    return board.change({op:'settings',revision:board.read().revision,slots:2,autoReview:false,autoWake});
+  }
+  return {db,start,calls,deliver,toggle,advance:()=>{time+=61000;}};
+}
+
+test('default-on, idle wait, restart, merge by space, exclude stopped and deduplicate',async t=>{
+  const {db,start,calls,deliver,toggle}=await fixture(t);
+  const busy=start({ready:async()=>null});
+  assert.equal((await toggle(false)).autoWake,false);
+  deliver('a0');
+  await toggle(true);
+  deliver('a1'); deliver('b1'); deliver('a2','failed'); deliver('a3','stopped');
+  await busy.drain();
+  assert.equal(calls.length,0);
+  await busy.close();
+  const wake=start();
+  await Promise.all([wake.drain(),wake.drain()]);
+  assert.deepEqual(calls[0].map(r=>r.id),['a1','a2']);
+  assert.equal(calls[0][1].state,'failed');
+  assert.equal(wake.reply('a2'),'assessment');
+  await wake.drain();
+  await wake.drain();
+  assert.equal(calls.length,2);
+  assert.equal(wake.revision(),2);
+  db.exec("DELETE FROM preview_messages WHERE id='a1'");
+  assert.equal(wake.revision(),1);
+  assert.equal(wake.reply('a2'),undefined);
+});
+
+test('failed inference is never replayed, disable drops backlog and aborts in-flight work',async t=>{
+  const {start,calls,deliver,toggle}=await fixture(t);
+  const failed=start({assess:async()=>{throw Error('offline');}});
+  await toggle(true);
+  deliver('a1');
+  await failed.drain();
+  await failed.close();
+  const wake=start();
+  await wake.drain();
+  assert.equal(calls.length,0);
+  deliver('b1');
+  await toggle(false);
+  await toggle(true);
+  await wake.drain();
+  assert.equal(calls.length,0);
+  const pending=start({assess:async(_,rows,signal)=>{
+    await toggle(false);
+    pending.disable();
+    assert.equal(signal.aborted,true);
+    return 'late';
+  }});
+  deliver('b2');
+  await pending.drain();
+  assert.equal(pending.revision(),0);
+});
+
+test('limit five per batch and no rate cap across restarts',async t=>{
+  const {start,calls,deliver,toggle,advance}=await fixture(t);
+  const wake=start();
+  await toggle(true);
+  for(let i=0;i<26;i++) deliver('a'+i);
+  for(let i=0;i<4;i++) await wake.drain();
+  assert.deepEqual(calls.map(b=>b.length),[5,5,5,5]);
+  await wake.close();
+  const next=start();
+  await next.drain();
+  await next.drain();
+  assert.deepEqual(calls.map(b=>b.length),[5,5,5,5,5,1]);
+});
+
+test('stop and cancel use distinct versioned scheduler operations and review blocks acceptance',async()=>{
+  const calls=[];
+  const task={sessionId:'job',state:'running',title:'Title',interruptVersion:'v1'};
+  const chief=createChief({tasks:{getTask:async()=>task,
+    cancelTask:(id,v)=>calls.push([id,v]),interrupt:arg=>calls.push(arg)},
+    inScope:()=>true,review:async()=>'revise',check(){}});
+  for(const action of ['assignment_stop','assignment_cancel']) {
+    const {body}=await chief.invoke(action,{sessionId:'job'});
+    const result=await chief.invoke(action,body,{action,allow:true,targetVersion:'v1'});
+    assert.equal(result.ok,true);
+  }
+  assert.deepEqual(calls,[{sessionId:'job',version:'v1'},['job','v1']]);
+  Object.assign(task,{state:'completed',turnId:'t',interruptVersion:null});
+  assert.equal((await chief.invoke('assignment_summary',{sessionId:'job',summary:'done'})).error,'version_conflict');
+});
+
+import {createChiefMeter, needsReview, reportFiles} from './bunny-chief-policy.mjs';
+import {createStreamPool} from '../../runtime/minimax-bot-host/bunny-workbench.mjs';
+
+test('daily counters survive restart, count failed calls and leave manual work available',async()=>{
+  const db=new DatabaseSync(':memory:');
+  let clock=Date.UTC(2026,11,1,23,59,59);
+  const board=createWorkbench({db,session:{listSpaces:async()=>[]}});
+  const options={op:'settings',revision:0,slots:2,autoWake:true,autoReview:true,
+    autoRework:true,riskOnly:true};
+  for (const patch of [{riskOnly:3}])
+    await assert.rejects(board.change({...options,...patch}),/bunny_space_invalid/);
+  assert.equal((await board.change(options)).riskOnly,true);
+  const meter=createChiefMeter(db,board.read,()=>clock);
+  const opened=[];
+  const client=createStreamPool(meter)({stream:async input=>{
+    assert.equal(input.chiefKind,undefined);
+    opened.push(input);
+    if (input.offline) throw Error('offline');
+  }},'main');
+  const result=await Promise.allSettled([client.stream({chiefKind:'wake',offline:true}),
+    client.stream({chiefKind:'wake'}),client.stream({chiefKind:'autoReview'})]);
+  assert.deepEqual(result.map(r=>r.reason?.message),['offline',undefined,undefined]);
+  await client.stream({chiefKind:'review'});
+  await client.stream({web:{query:'example'}});
+  await client.stream({});
+  meter.charge('rework');
+  meter.charge('rework');
+  const restored=createChiefMeter(db,board.read,()=>clock);
+  assert.deepEqual(restored.stats(),{main:1,task:0,total:5,compact:0,review:1,autoReview:1,rework:2,wake:2});
+  assert.equal(opened.length,6);
+  clock+=1000;
+  assert.equal(restored.stats().total,0);
+  assert.equal(restored.allowed('wake'),true);
+  db.close();
+});
+
+test('risk review selects consequential work, sensitive tools, errors and incomplete evidence',()=>{
+  const task={goal:'Summarize the weather'};
+  const plain=[{type:'message.user',payload:{text:'Weather please'}}];
+  assert.equal(needsReview(task,plain,[]),false);
+  assert.ok(needsReview(task,plain,[{id:'a'}]));
+  assert.ok(needsReview({goal:'发布应用'},plain,[]));
+  for(const e of [{type:'tool.started',payload:{name:'phone_flow'}},{truncated:true},
+      {payload:{status:'failed'}},{payload:{permission:{}}}]) assert.ok(needsReview(task,[e],[]));
+});
+
+test('silent success keeps cards, but a failed task or an artifact forces a visible assessment',async t=>{
+  const {start,deliver,toggle}=await fixture(t);
+  const silent=[];
+  const wake=start({assess:async()=>'[SILENT]',artifacts:key=>key==='c'?['report.txt']:[],
+    onResult:(_,quiet)=>silent.push(quiet)});
+  await toggle(true);
+  deliver('a'); deliver('b','failed'); deliver('c');
+  for(let i=0;i<3;i++) await wake.drain();
+  assert.deepEqual(silent,[true,false,false]);
+  assert.equal(wake.revision(),2);
+  assert.match(wake.reply('b'),/failed/);
+  assert.doesNotMatch(wake.reply('c'),/SILENT/);
+});
+
+test('deliverable projection rejects other rounds, owners, sessions and deleted files',()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE bunny_task_reports(report_key,session_id,state,dedupe_key);
+    CREATE TABLE bunny_task_events(session_id,seq,round_id,type,payload_json);
+    CREATE TABLE preview_files(id,source);
+    INSERT INTO bunny_task_reports VALUES('key','one','completed','task:ended:round:r2');
+    INSERT INTO preview_files VALUES('a','task:one'),('b','task:two'),('c','task:one');`);
+  const add=db.prepare("INSERT INTO bunny_task_events VALUES('one',?,?,'artifact.delivered',?)");
+  for (const [i,id] of ['a','b','c','c'].entries()) add.run(i,i?'r2':'r1',JSON.stringify({artifactId:id}));
+  const read=reportFiles(db,{filesMeta:ids=>ids});
+  assert.deepEqual(read('key','two'),[]);
+  assert.deepEqual(read('key','one'),['c']);
+  db.exec("DELETE FROM preview_files WHERE id='c'");
+  assert.deepEqual(read('key','one'),[]);
+  db.close();
+});
+
+test('legacy caps cannot block wake, review or rework and explicit opt-out persists',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const session={listSpaces:async()=>[]};
+  const board=createWorkbench({db,session});
+  for (const name of ['wake_limit','review_limit','rework_limit'])
+    db.exec('ALTER TABLE bunny_workbench ADD COLUMN '+name+' INTEGER NOT NULL DEFAULT 0');
+  await board.change({op:'settings',slots:2,revision:0,autoReview:true,autoRework:true});
+  const meter=createChiefMeter(db,board.read);
+  for (let i=0;i<101;i++) for (const kind of ['wake','autoReview','rework']) meter.charge(kind);
+  assert.equal(meter.stats().total,202);
+  assert.equal(meter.stats().rework,101);
+  await board.change({op:'settings',slots:2,revision:1,autoReview:false,autoWake:false});
+  assert.equal((await createWorkbench({db,session}).list()).autoWake,false);
+  for (const kind of ['wake','autoReview','rework']) assert.throws(()=>meter.charge(kind),/disabled/);
+  db.close();
+});

@@ -295,6 +295,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   bool busy = false, failed = false, sending = false, waiting = false, activeRead = false;
   bool loadingOlder = false, uploading = false, recording = false, transcribing = false;
   String? _activeId;
+  int _progressCount = 0;
   bool _localTurnAuthorized = false;
   String? selectedId;
   BunnyData? replyQuote;
@@ -710,6 +711,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         waiting = activeId != null;
         activeRead = active is Map && active['read'] == true;
         _activeId = activeId;
+        _progressCount = active is Map && active['progress'] is int ? active['progress'] as int : 0;
         sending = false;
         busy = false;
         loadingOlder = false;
@@ -816,6 +818,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           await _load(reconnect: false);
           return;
         }
+        if (active is Map && active['progress'] is int && active['progress'] > _progressCount) {
+          await _load(reconnect: false);
+          return;
+        }
         final read = active is Map && active['read'] == true;
         if (read != activeRead) setState(() => activeRead = read);
         _poll(id, turnId);
@@ -851,7 +857,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final response = await client.call('task/inbox');
       if (!mounted || data == null || failed) return;
       final inbox = bunnyParseTaskInbox(response);
-      final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}';
+      final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}:${inbox.reports.replies}';
       final baseline = _taskReportBaseline;
       final changed = baseline != null && baseline != signature;
       final requests = [
@@ -2002,9 +2008,26 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (report == null) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: BunnyTaskReportCard(
-          report: report,
-          onOpenTask: () => unawaited(_openTaskFromLink(report.taskId)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            BunnyTaskReportCard(
+              report: report,
+              onOpenTask: () => unawaited(_openTaskFromLink(report.taskId)),
+            ),
+            for (final file in _fileEntries(row))
+              BunnyFileCard(
+                file: file,
+                onOpen: () => _openCardFile(file),
+                onRename: () => _renameCardFile(file),
+                onMove: () => _moveCardFile(file),
+                onShowInLibrary: _openLibrary,
+              ),
+            if (row['chiefReply'] case final String assessment) ...[
+              const SizedBox(height: 8),
+              SelectableText(assessment),
+            ],
+          ],
         ),
       );
     }

@@ -1119,3 +1119,53 @@ test('unlimited admits six independent sessions without parallel turns on one se
   assert.equal(w.submissions.length,6);
   await s.close();
 });
+
+test('Chief mutation versions protect new queue entries and acceptance closes only the completed turn',async t=>{
+  const w=createWorld();
+  w.addTask('job',{queuedAt:100,content:'Research'});
+  const s=w.scheduler();
+  t.after(()=>s.close());
+  await s.kick();
+  const active=await s.getTask('job');
+  await assert.rejects(s.cancelTask('job','stale'),/version_conflict/);
+  await assert.rejects(s.append({sessionId:'job',text:'stale',expectedVersion:'old'}),/version_conflict/);
+  await assert.rejects(s.accept('job',active.interruptVersion),/version_conflict/);
+  w.finish(s,w.submissions[0]);
+  await waitFor(async ()=>(await s.getTask('job')).state==='completed');
+  const done=await s.getTask('job');
+  await assert.rejects(s.accept('job',active.interruptVersion),/version_conflict/);
+  const version=[done.state,done.turnId,done.updatedAtMs].join(':');
+  await s.accept('job',version);
+  assert.equal(w.assignments.get('job').completion.reason,'user_marked');
+  await assert.rejects(s.accept('job',version),/version_conflict/);
+});
+
+test('automatic revision counts each completed turn once and permits further rounds',async t=>{
+  const w=createWorld();
+  w.addTask('job',{queuedAt:100,content:'Produce a report'});
+  const s=w.scheduler();
+  t.after(()=>s.close());
+  await s.kick();
+  w.finish(s,w.submissions[0]);
+  await waitFor(async ()=>(await s.getTask('job')).state==='completed');
+  const turnId=(await s.getTask('job')).turnId;
+  const append=reserve=>s.append({sessionId:'job',text:'add sources',rework:{turnId,valid:()=>true,reserve}});
+  await assert.rejects(append(()=>{throw Error('chief_automation_disabled');}),/chief_automation_disabled/);
+  assert.equal((await s.getTask('job')).state,'completed');
+  assert.equal(w.submissions.length,1);
+  let charges=0;
+  await append(()=>charges++);
+  assert.equal(w.submissions.length,2);
+  await assert.rejects(append(()=>charges++),/version_conflict/);
+  assert.equal(charges,1);
+  for (let round=1;round<=5;round++) {
+    w.finish(s,w.submissions[round]);
+    await waitFor(async ()=>(await s.getTask('job')).state==='completed');
+    await assert.rejects(append(()=>charges++),/version_conflict/);
+    if (round===5) break;
+    const next=(await s.getTask('job')).turnId;
+    await s.append({sessionId:'job',text:'add sources',rework:{turnId:next,valid:()=>true,reserve:()=>charges++}});
+    assert.equal(w.submissions.length,round+2);
+  }
+  assert.equal(charges,5);
+});

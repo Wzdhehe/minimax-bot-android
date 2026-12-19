@@ -192,9 +192,21 @@ export function createBunnyTextExecutor({
       if (space) input.unshift({ role: 'system', content: 'Bunny Space context: ' +
         JSON.stringify({ name: space.name, goal: space.goal }) });
       const replyId = index => 'assistant-' + turnId + '-' + index;
+      // Persist a progress bubble before requesting the next model step.
+      // Keep the IDs stable and skip the saved prefix at final settlement.
+      const published=[];
+      async function publish(parts) {
+        for (const text of parts) {
+          check();
+          const msgId=replyId(published.length);
+          await messages.upsert({sessionId,turnId,message:{...identity,msg_id:msgId,
+            role:'assistant',msg_content:text}},{signal});
+          published.push(text);
+        }
+      }
       let segments = [];
       if (coordinate) {
-        const value = await coordinate({ client, input, signal, check, turnId, replyId, userId: delivery.userMessageId,
+        const value = await coordinate({ client, input, signal, check, turnId, replyId, publish, userId: delivery.userMessageId,
           sessionId, usage, model: entry.model });
         segments = Array.isArray(value) ? value : [value];
       } else {
@@ -234,16 +246,12 @@ export function createBunnyTextExecutor({
         segments = [text];
       }
       check();
-      const visible = segments.map(part => typeof part === 'string' ? part.trim() : '').filter(Boolean);
+      const tail = segments.map(part => typeof part === 'string' ? part.trim() : '').filter(Boolean);
+      const visible = [...published,...tail];
       const total = visible.reduce((sum, part) => sum + part.length, 0);
       if (!visible.length || total > 262144) throw Error('bunny_empty_reply');
-      const ids = [];
-      for (let index = 0; index < visible.length; index++) {
-        const msgId = replyId(index);
-        await messages.upsert({ sessionId, turnId, message: { ...identity, msg_id: msgId,
-          role: 'assistant', msg_content: visible[index] } }, { signal });
-        ids.push(msgId);
-      }
+      await publish(tail);
+      const ids=visible.map((_,index)=>replyId(index));
       onReply?.(ids, { sessionId, turnId, texts: visible });
       status = 'completed';
     } catch (error) {

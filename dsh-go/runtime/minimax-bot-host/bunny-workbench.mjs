@@ -15,27 +15,38 @@ export function createWorkbench({db, session, invalidate, kick}) {
   if (!db.prepare('PRAGMA table_info(bunny_workbench)').all().some(c=>c.name==='auto_rework')) {
     db.exec(`ALTER TABLE bunny_workbench ADD COLUMN auto_rework INTEGER NOT NULL DEFAULT 0`);
   }
+  if (!db.prepare('PRAGMA table_info(bunny_workbench)').all().some(c=>c.name==='auto_wake')) {
+    db.exec('ALTER TABLE bunny_workbench ADD COLUMN auto_wake INTEGER NOT NULL DEFAULT 1');
+  }
+  if (!db.prepare('PRAGMA table_info(bunny_workbench)').all().some(c=>c.name==='risk_only')) {
+    db.exec('ALTER TABLE bunny_workbench ADD COLUMN risk_only INTEGER NOT NULL DEFAULT 0');
+  }
   db.exec('UPDATE bunny_workbench SET slots=2 WHERE slots NOT IN (0,2,3)');
   const row = db.prepare('SELECT * FROM bunny_workbench WHERE singleton=1');
-  const save = db.prepare('UPDATE bunny_workbench SET selected=?,slots=?,auto_review=?,child_limit=?,auto_rework=?,revision=revision+1 WHERE singleton=1');
+  const save = db.prepare('UPDATE bunny_workbench SET selected=?,slots=?,auto_review=?,child_limit=?,auto_rework=?,auto_wake=?,risk_only=?,revision=revision+1 WHERE singleton=1');
   const read = () => row.get();
   async function list() {
     const spaces = (await session.listSpaces()).map(({id,name,goal}) => ({id,name,goal:goal ?? ''}));
-    const {selected, slots, auto_review, revision, child_limit, auto_rework} = read();
-    return {spaces,selected,slots,autoReview:Boolean(auto_review),childLimit:child_limit,autoRework:Boolean(auto_rework),revision};
+    const {selected, slots, auto_review, revision, child_limit, auto_rework, auto_wake, risk_only} = read();
+    return {spaces,selected,slots,autoReview:Boolean(auto_review),childLimit:child_limit,autoRework:Boolean(auto_rework),autoWake:Boolean(auto_wake),
+      riskOnly:Boolean(risk_only),revision};
   }
   async function change(body) {
     const state = await list();
     if (body?.revision !== state.revision) throw Error('version_conflict');
-    let {selected,slots,autoReview,childLimit,autoRework} = state;
+    let {selected,slots,autoReview,childLimit,autoRework,autoWake} = state;
     const space = state.spaces.find(item => item.id === body.id);
     switch (body.op) {
       case 'settings':
-        if (![0,2,3].includes(body.slots) ||
+        if ((body.riskOnly!==undefined && typeof body.riskOnly!=='boolean') ||
+            ![0,2,3].includes(body.slots) ||
             (body.childLimit !== undefined && (!Number.isInteger(body.childLimit) || body.childLimit<0 || body.childLimit>8)) ||
+            (body.autoWake !== undefined && typeof body.autoWake !== 'boolean') ||
             (body.autoRework !== undefined && typeof body.autoRework !== 'boolean') ||
             typeof body.autoReview !== 'boolean') throw Error('bunny_space_invalid');
+        state.riskOnly = body.riskOnly ?? state.riskOnly;
         slots = body.slots;
+        autoWake = body.autoWake ?? autoWake;
         autoReview = body.autoReview;
         childLimit = body.childLimit ?? childLimit;
         autoRework = autoReview && (body.autoRework ?? autoRework);
@@ -61,7 +72,7 @@ export function createWorkbench({db, session, invalidate, kick}) {
     // Compacted history is keyed by root session, raw turns by space. Drop
     // only the derived root summary on switch so it cannot cross worklines.
     if (state.selected !== selected) invalidate();
-    save.run(selected,slots,Number(autoReview),childLimit,Number(autoRework));
+    save.run(selected,slots,Number(autoReview),childLimit,Number(autoRework),Number(autoWake),Number(state.riskOnly));
     if (state.slots !== 0 && (slots === 0 || state.slots < slots)) await kick();
     return list();
   }
@@ -131,7 +142,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     entry.done = (async()=>{
       let verdict = 'error', reason = '';
       try {
-        const raw = await ask(instruction,JSON.stringify(evidence),controller.signal);
+        const raw = await ask(instruction,JSON.stringify(evidence),controller.signal,automatic);
         const reply = JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,''));
         if (['pass','revise','uncertain'].includes(reply?.verdict) &&
             typeof reply.reason==='string' && reply.reason.trim()) {
@@ -161,7 +172,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
 
 // NativeModelChannel admits four concurrent streams per owner. Coordinate all
 // Preview clients (including compaction/review) before acquiring a descriptor.
-export function createStreamPool() {
+export function createStreamPool(meter) {
   let running = 0;
   const pending = [];
   function pump() {
@@ -172,7 +183,7 @@ export function createStreamPool() {
       waiter.resolve();
     }
   }
-  return client => ({
+  return (client,category) => ({
     async stream(input) {
       const {signal} = input;
       signal?.throwIfAborted();
@@ -188,8 +199,9 @@ export function createStreamPool() {
       });
       try {
         signal?.throwIfAborted();
-        const {onAdmitted, ...request} = input;
+        const {onAdmitted, chiefKind, ...request} = input;
         onAdmitted?.();
+        if (meter && !request.web && (chiefKind || category)) meter.charge(chiefKind || category);
         return await client.stream(request);
       } finally {
         running--;

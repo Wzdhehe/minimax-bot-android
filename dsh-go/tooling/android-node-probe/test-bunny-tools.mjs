@@ -13,6 +13,8 @@ const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
 const FILE_NAMES = ['read','write','edit','grep','glob','web_search','web_fetch','mmx'];
 const ALL_NAMES = [
   ...CRON_NAMES, 'remember', 'work_ledger', 'conversation_search', 'conversation_read',
+  'send_to_user','assignment_create','session_list','session_get','session_messages',
+  'assignment_send','assignment_stop','assignment_cancel','assignment_summary',
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
@@ -899,3 +901,62 @@ for (const apiFormat of formats) {
   assert.equal(calls.length,2);
 }
 console.log('PASS: main-only conversation search, read and citation IDs across four protocols');
+
+import { createChief, chiefTools } from './bunny-chief.mjs';
+import { validatePermissionCard } from './bunny-permissions.mjs';
+for (const apiFormat of formats) {
+  const model=modelFor(apiFormat);
+  const task={sessionId:'job',title:'Collect',state:'running',interruptVersion:'r1'};
+  const sent=[];
+  const chief=createChief({tasks:{
+    listTasks:async()=>[task,{...task,sessionId:'foreign'}],getTask:async()=>task,
+    append:async a=>sent.push(a),
+  },inScope:id=>id==='job',check(){},review:async()=>null});
+  const run={model,worker:model,id:'main',source:{sessionId:'root',kind:'main'}};
+  const input=()=>[{role:'user',content:'Please check my task and follow up'}];
+  const client=scriptedClient([
+    toolEvents(apiFormat,'assignment_create',{prompt:'Research'}),
+    toolEvents(apiFormat,'session_list',{},'tool_2'),
+    toolEvents(apiFormat,'session_get',{sessionId:'job'},'tool_3'),
+    toolEvents(apiFormat,'assignment_send',{sessionId:'job',text:'Add sources'},'tool_4'),
+  ]);
+  let creates=0;
+  await coordinate(run,{client,input:input(),chief,check(){},
+    async createTask(){creates++;return {status:'accepted',sessionId:'job'};}},()=>{});
+  assert.equal(creates,1);
+  assert.doesNotMatch(JSON.stringify(client.requests),/foreign/);
+  for (const {name} of chiefTools) {
+    assert.ok(requestToolNames(client.requests[0],apiFormat).includes(name));
+    assert.ok(!toolsForRequest({role:'task',chief,hasWorker:true}).some(t=>t.name===name));
+  }
+  const grant=validatePermissionCard(run.ask.permission);
+  assert.equal(grant.targetVersion,'r1');
+  assert.equal(sent.length,0);
+  for (const allow of [false,true]) {
+    await coordinate({model,permission:{...grant,allow}},{client:scriptedClient([textEvents(apiFormat,'OK')]),
+      input:input(),chief,check(){}},()=>{});
+    assert.equal(sent.length,Number(allow));
+  }
+  assert.equal(sent[0].expectedVersion,'r1');
+  task.interruptVersion='r2';
+  assert.equal((await chief.invoke(grant.action,grant.params,{...grant,allow:true})).error,'version_conflict');
+  assert.equal((await chief.invoke('session_get',{sessionId:'foreign'})).ok,false);
+  assert.equal((await chief.invoke('assignment_cancel',{sessionId:'job',version:'r2'})).ok,false);
+}
+console.log('PASS: Chief tool dispatch, scoping, one-time approval handoff and stale version across four protocols');
+
+for (const apiFormat of formats) {
+  const run={model:modelFor(apiFormat)};
+  const sent=[];
+  const client=scriptedClient([
+    toolEvents(apiFormat,'send_to_user',{content:['Starting','Checking now']}),
+    toolEvents(apiFormat,'send_to_user',{content:['Result','Conclusion'],end_turn:true},'tool_2'),
+  ]);
+  const answer=await coordinate(run,{client,input:[{role:'user',content:'Investigate the plan'}],
+    check(){},chief:{},publish:async parts=>{assert.equal(client.requests.length,1);sent.push(...parts);}},()=>{});
+  assert.deepEqual(sent,['Starting','Checking now']);
+  assert.deepEqual(answer,['Result','Conclusion']);
+  assert.equal(client.requests.length,2);
+  assert.equal(run.ask,undefined);
+}
+console.log('PASS: staged send_to_user and immediate end_turn across four protocols');

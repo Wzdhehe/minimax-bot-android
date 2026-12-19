@@ -2918,10 +2918,46 @@ class L10nZh extends L10n {
   String get bunnyExecUseMain => '跟随主聊模型';
 
   @override
+  String get bunnyChiefRisk => '按风险复核';
+
+  @override
+  String get bunnyChiefRiskHint => '只自动复核有交付文件、敏感操作、异常或涉及重要决策等任务。关闭后复核全部完成任务。';
+
+  @override
+  String get bunnyChiefWakes => '自动唤醒';
+
+  @override
+  String get bunnyChiefReviews => '自动复核';
+
+  @override
+  String get bunnyChiefReworks => '返工轮次';
+
+  @override
+  String get bunnyChiefCalls => '今日模型请求（UTC）';
+
+  @override
+  String get bunnyChiefMain => '主聊';
+
+  @override
+  String get bunnyChiefTasks => '任务与子 Agent';
+
+  @override
+  String get bunnyChiefCompact => '上下文压缩';
+
+  @override
+  String get bunnyChiefManual => '手动复核';
+
+  @override
+  String get bunnyExecWake => '任务结束后唤醒主模型';
+
+  @override
+  String get bunnyExecWakeInfo => '自动汇总同一事项的新报告并分析失败原因。每批最多 5 条，会额外消耗额度。不会自动重试或执行操作。';
+
+  @override
   String get bunnyExecRework => '复核后自动返工';
 
   @override
-  String get bunnyExecReworkInfo => '仅自动复核明确要求修改时触发，每个任务最多一次。返工和再复核会额外消耗额度。';
+  String get bunnyExecReworkInfo => '审查明确要求修改且证据完整时，自动返工并再次审查。轮数不限，可能持续产生费用。关闭后不再追加返工。';
 
   @override
   String get bunnyExecChildStop => '停止此子 Agent';
@@ -3287,7 +3323,7 @@ class L10nZh extends L10n {
   String get bunnySpaceSlotsHint => '同一任务中的消息仍按顺序处理。调低上限不会中断运行中的任务。';
 
   @override
-  String get bunnySpaceAuto => '完成后自动复核';
+  String get bunnySpaceAuto => '任务自动审查';
 
   @override
   String get bunnySpaceCost => '每次复核会额外调用一次复核模型。只读核对任务说明、近期要求、结果及该任务的交付文本，可能产生费用。';

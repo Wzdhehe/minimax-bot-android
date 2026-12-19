@@ -170,6 +170,34 @@ void main() {
     expect(stopped && refreshed, isTrue);
   });
 
+  testWidgets('Chief risk, automatic review and usage without quotas', (t) async {
+    final client = FakeBunnyClient();
+    final s = <String, dynamic>{
+      'slots': 2, 'revision': 1, 'childLimit': 3, 'autoReview': true,
+      'usage': {'total': 123, 'autoReview': 4},
+    };
+    client.handler = (action, body) async {
+      if (action != 'spaces') return {};
+      if (body?['op'] == 'settings') s.addAll(body!);
+      return {...s, '__handled__': true};
+    };
+    await t.pumpWidget(bunnyApp(BunnyExecutionPage(call: client.call)));
+    await t.pumpAndSettle();
+    for (final name in ['risk', 'autoReview']) {
+      final control = key('bunny.execution.$name');
+      await t.scrollUntilVisible(control, 200, scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
+      await t.tap(control);
+      await t.pumpAndSettle();
+    }
+    expect(s['autoReview'], isFalse);
+    await t.pumpAndSettle();
+    expect(s['riskOnly'], isTrue);
+    expect(key('bunny.execution.wakeLimit'), findsNothing);
+    await t.scrollUntilVisible(find.textContaining('123'), 120, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('123'), findsOneWidget);
+  });
+
   testWidgets('execution settings save limits and validate model context', (t) async {
     final client = FakeBunnyClient();
     final s = <String, dynamic>{'slots': 2, 'revision': 1, 'childLimit': 3, 'autoReview': false};
@@ -180,12 +208,14 @@ void main() {
     };
     await t.pumpWidget(bunnyApp(BunnyExecutionPage(call: client.call)));
     await t.pumpAndSettle();
-    for (final id in ['bunny.slots.0', 'bunny.limit.7', 'bunny.execution.subagent']) {
-      await t.ensureVisible(key(id));
+    for (final id in ['bunny.slots.0', 'bunny.limit.7', 'bunny.execution.wake', 'bunny.execution.subagent']) {
+      await t.scrollUntilVisible(key(id), id == 'bunny.execution.subagent' ? -150 : 150, scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
       await t.tap(key(id));
       await t.pumpAndSettle();
     }
     expect(s['slots'], 0);
+    expect(s['autoWake'], isTrue);
     expect(s['childLimit'], 7);
     final field = key('bunny.model.window');
     await t.ensureVisible(field);

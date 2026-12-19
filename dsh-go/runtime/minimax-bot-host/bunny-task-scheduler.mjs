@@ -1182,6 +1182,24 @@ export function createBunnyTaskScheduler({
   }
 
 
+  function chiefVersion(view,runtime) {
+    return controlSnapshot(view,runtime).interruptVersion ||
+      [runtime.state,runtime.turnId,runtime.updatedAtMs].join(':');
+  }
+
+  async function accept(sessionId,version) {
+    return withControl(async () => {
+      requireOpen();
+      const view=await requireTaskView(sessionId);
+      const runtime=ensureRuntime(view);
+      if (runtime.state!==TASK_STATES.completed || !runtime.turnId || view.assignment?.completion ||
+          rounds.has(sessionId) || store.pendingInputCount(sessionId) || chiefVersion(view,runtime)!==version)
+        throw failure('version_conflict');
+      const closed=await repo.close(sessionId,{state:'completed',by:'user',at:now(),reason:'user_marked'});
+      if (closed?.completion?.state!=='completed') throw failure('bunny_task_unavailable');
+    });
+  }
+
   async function getTask(sessionId) {
     let view;
     try { view = await requireTaskView(sessionId); }
@@ -1221,7 +1239,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras, interruptVersion, rework } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1232,6 +1250,7 @@ export function createBunnyTaskScheduler({
       const view = await requireTaskView(sessionId);
       expireRequestsLocked();
       let runtime = ensureRuntime(view);
+      if (expectedVersion !== undefined && chiefVersion(view,runtime) !== expectedVersion) throw failure('version_conflict');
       if (runtime.state === TASK_STATES.cancelled) throw failure('bunny_task_cancelled');
       const completion = view.assignment?.completion;
       if (completion?.state === 'cancelled' || completion?.state === 'taken_over') {
@@ -1244,7 +1263,7 @@ export function createBunnyTaskScheduler({
           rounds.has(sessionId) || store.pendingInputCount(sessionId) || !rework.valid())) {
         throw failure('version_conflict');
       }
-      const queueRequestId = rework ? queueKey('review-rework', sessionId) : queueKey('task-append', sessionId, id);
+      const queueRequestId = rework ? queueKey('review-rework', sessionId, rework.turnId) : queueKey('task-append', sessionId, id);
       const existing = store.inputByQueue(sessionId, queueRequestId);
       if (existing) {
         if (existing.kind === TASK_INPUT_KINDS.append && existing.content === content &&
@@ -1261,6 +1280,7 @@ export function createBunnyTaskScheduler({
         controlSnapshot(view, runtime).interruptVersion === interruptVersion;
       let inserted;
       store.atomic(() => {
+        rework?.reserve?.();
         inserted = store.inputInsert({
           sessionId, kind: TASK_INPUT_KINDS.append, content, queueRequestId, extras,
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
@@ -1401,7 +1421,7 @@ export function createBunnyTaskScheduler({
     });
   }
 
-  async function cancelTask(sessionId) {
+  async function cancelTask(sessionId, expectedVersion) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     let stoppedRound;
     let stopResult = 'none';
@@ -1411,6 +1431,7 @@ export function createBunnyTaskScheduler({
       const view = await requireTaskView(sessionId);
       expireRequestsLocked();
       let runtime = ensureRuntime(view);
+      if (expectedVersion !== undefined && chiefVersion(view,runtime) !== expectedVersion) throw failure('version_conflict');
       if (runtime.state === TASK_STATES.cancelled) {
         const completion = view.assignment?.completion;
         if (completion?.state !== 'cancelled' && completion?.state !== 'taken_over') {
@@ -1649,7 +1670,7 @@ export function createBunnyTaskScheduler({
   return Object.freeze({
     append,
     answerRequest,
-    interrupt, changeQueue,
+    interrupt, changeQueue, accept,
     cancelTask,
     close,
     dispatchReady,

@@ -13,7 +13,7 @@
   "bunnySpaceFailure": "操作未完成。请刷新后重试，或等主聊回复结束。",
   "bunnySpaceSlots": "并行任务上限",
   "bunnySpaceSlotsHint": "同一任务中的消息仍按顺序处理。调低上限不会中断运行中的任务。",
-  "bunnySpaceAuto": "完成后自动复核",
+  "bunnySpaceAuto": "任务自动审查",
   "bunnySpaceCost": "每次复核会额外调用一次复核模型。只读核对任务说明、近期要求、结果及该任务的交付文本，可能产生费用。",
   "bunnySpaceReview": "独立复核",
   "bunnySpaceCheck": "开始复核",

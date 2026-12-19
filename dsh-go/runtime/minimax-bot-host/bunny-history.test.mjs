@@ -45,6 +45,9 @@ test('search only visible projections, authorized task and report, never tool by
   assert.equal((await list({file:true,query:'REPORT.CSV'})).items.length,1);
   assert.equal((await list({role:'report'})).items[0].lock,'task');
   assert.equal((await list({role:'report',query:'private report preview'})).items.length,0);
+  const page=api.taskPage('job','Task');
+  assert.deepEqual(page.items.map(i=>i.text),['核对 Atlas 价格']);
+  assert.doesNotMatch(JSON.stringify(page),/hidden|private/);
   const matches=await api.invoke('conversation_search',{query:'价格 "ATLAS" OR nope',task:'job'});
   assert.equal(matches.items.length,1);
   const message_id=matches.items[0].message_id;

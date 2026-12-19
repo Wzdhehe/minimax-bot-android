@@ -3073,11 +3073,49 @@ class L10nEn extends L10n {
   String get bunnyExecUseMain => 'Use main chat model';
 
   @override
+  String get bunnyChiefRisk => 'Review by risk';
+
+  @override
+  String get bunnyChiefRiskHint =>
+      'Focus automatic reviews on deliverables, sensitive actions, errors and decisions. Turn off to review all completed tasks.';
+
+  @override
+  String get bunnyChiefWakes => 'Automatic wake-ups';
+
+  @override
+  String get bunnyChiefReviews => 'Automatic reviews';
+
+  @override
+  String get bunnyChiefReworks => 'Rework rounds';
+
+  @override
+  String get bunnyChiefCalls => 'Model requests today (UTC)';
+
+  @override
+  String get bunnyChiefMain => 'Main chat';
+
+  @override
+  String get bunnyChiefTasks => 'Tasks and sub-agents';
+
+  @override
+  String get bunnyChiefCompact => 'Context compaction';
+
+  @override
+  String get bunnyChiefManual => 'Manual reviews';
+
+  @override
+  String get bunnyExecWake => 'Wake the main model after tasks finish';
+
+  @override
+  String get bunnyExecWakeInfo =>
+      'Summarize up to 5 new reports from one space and analyze failures. Uses extra model calls. No automatic retries or actions.';
+
+  @override
   String get bunnyExecRework => 'Automatic revision';
 
   @override
   String get bunnyExecReworkInfo =>
-      'Only after an automatic review requests changes. One revision per task. Revision and review incur additional usage.';
+      'Each explicit request for changes with complete evidence can trigger another revision and review. There is no round limit. Calls may incur ongoing charges. Turn this off to prevent further revisions.';
 
   @override
   String get bunnyExecChildStop => 'Stop this sub-agent';
