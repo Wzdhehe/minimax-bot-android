@@ -50,7 +50,7 @@
 
 ```bash
 WEBUI_SOURCE=/tmp/mbot-mcode-reference \
-ESBUILD_MODULE=/workspace/minimax-bot-android/dsh-go/tooling/model-sdk-probe/node_modules/esbuild/lib/main.js \
+ESBUILD_MODULE="$PWD"/dsh-go/tooling/model-sdk-probe/node_modules/esbuild/lib/main.js \
   node --test dsh-go/runtime/minimax-bot-host/runtime-host-session.test.mjs
 ```
 

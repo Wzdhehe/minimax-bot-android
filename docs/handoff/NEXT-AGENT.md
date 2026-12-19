@@ -22,7 +22,7 @@
 ## 先做什么
 
 1. 阅读根AGENTS.md、dsh-go/AGENTS.md、[HANDOFF](../HANDOFF.md)、本文件、[DEVELOPMENT](../DEVELOPMENT.md)、[sandbox](../sandbox.md)、[架构](../architecture.md)、[runtime pin](../UPSTREAM-RUNTIME.md)。改哪个子树再读其适用指令。
-2. 仓库 Wzdhehe/minimax-bot-android，**继续feat/t-plugins，不另起分支**。先git status、fetch、merge --ff-only；有他人改动或不能快进时保留现场，不reset/stash/force覆盖。后续文档提交的HEAD会在e9d0beb之后，正常；已验产品源码仍是e9d0beb。
+2. 仓库 ID 1442982636，**继续feat/t-plugins，不另起分支**。先git status、fetch、merge --ff-only；有他人改动或不能快进时保留现场，不reset/stash/force覆盖。后续文档提交的HEAD会在e9d0beb之后，正常；已验产品源码仍是e9d0beb。
 3. [当前事实](../HANDOFF.md)：官方Bot产品已经在API35/x86_64跑过真实MiniMax文本、生成中取消及再次对话。**不要重新实现launcher、SQLite迁移备份、Flutter换芯、连接测试或目录500修复。** 这些不再是“尚未开始”。
 4. 读完不要重做 12-03 已完成的 x64 重包，也不要再把同一无 KVM 无窗口软解观察加时或反复重开。停点分析已写入交接：环境干扰可能性高，不是已证实的产品早停缺陷，因此未改 FGS/超时。下一最小步骤是在有窗口且有硬件加速的模拟器、或用户指定设备上，对同一 15e40eb APK 做一次 180 秒观察；阶段 C 仍缺用户指定 ARM64 设备，不能拿本机 x64 软解结果补勾。每个可审阅阶段跑相关检查、明确暂存、commit并正常push，再继续下一阶段。用户已授权阶段性推送，不需要每次重问。
 
@@ -128,7 +128,7 @@
 
 ## 可直接发给接手模型的启动提示词
 
-> 接手私有仓Wzdhehe/minimax-bot-android的feat/t-plugins，不新开分支。先git status，保留任何他人改动，再fetch并只允许merge --ff-only。读AGENTS.md、dsh-go/AGENTS.md、docs/HANDOFF.md、docs/handoff/NEXT-AGENT.md、docs/DEVELOPMENT.md和docs/handoff/ARM64-RUNBOOK.md。旧DSH背景不覆盖这些当前合同。x64产品在e9d0beb已通过真实MiniMax文本/取消/恢复，别重新造launcher、换芯或连通性测试。ARM64手工full-ICU候选已复核；256ca35补Node消费者并真实编出ARM64 JNI/SQLite addon；76f67a0接通prepare-product ARM64闸门并编出ARM64调试APK。07c5a34/01941e0/faa531c分别完成独立CI/来源、CI表达式修正、SQLite双ABI隔离。**阶段B（产品准入与APK）已完成，阶段D已修FGS启动顺序并把我们自己的启动预算提到 180 秒，隔离未削弱，仍不代表手机可用或启动全流程已通（本机软解模拟器 180 秒内未见 bot_ready）。** 下一张是阶段C：仅在用户指定的ARM64真机上install -r并验收启动与短文本；无该设备就写“仅编译/打包，设备未验证”，不能拿x64模拟器补勾。不要重做已完成的producer/消费者/产品闸门/FGS启动顺序/启动预算，不要为这一台过载软解模拟器再盲目加长预算，不要放宽验证或把mock打印当编译。不要把 Node 挪回主进程，不要关掉 isolatedProcess。Key不需要交给你。每一小阶段跑相关测试、记下真实结果和未验证项，明确暂存自己的文件，commit并正常push。main/dev/integration不动，不force、不PR、不发布二进制。文档已写明的日常选择直接执行，只有缺少来源/授权等无法从代码与文档决定的信息才提问。
+> 接手 GitHub 仓库 ID 1442982636 的feat/t-plugins，不新开分支。先git status，保留任何他人改动，再fetch并只允许merge --ff-only。读AGENTS.md、dsh-go/AGENTS.md、docs/HANDOFF.md、docs/handoff/NEXT-AGENT.md、docs/DEVELOPMENT.md和docs/handoff/ARM64-RUNBOOK.md。旧DSH背景不覆盖这些当前合同。x64产品在e9d0beb已通过真实MiniMax文本/取消/恢复，别重新造launcher、换芯或连通性测试。ARM64手工full-ICU候选已复核；256ca35补Node消费者并真实编出ARM64 JNI/SQLite addon；76f67a0接通prepare-product ARM64闸门并编出ARM64调试APK。07c5a34/01941e0/faa531c分别完成独立CI/来源、CI表达式修正、SQLite双ABI隔离。**阶段B（产品准入与APK）已完成，阶段D已修FGS启动顺序并把我们自己的启动预算提到 180 秒，隔离未削弱，仍不代表手机可用或启动全流程已通（本机软解模拟器 180 秒内未见 bot_ready）。** 下一张是阶段C：仅在用户指定的ARM64真机上install -r并验收启动与短文本；无该设备就写“仅编译/打包，设备未验证”，不能拿x64模拟器补勾。不要重做已完成的producer/消费者/产品闸门/FGS启动顺序/启动预算，不要为这一台过载软解模拟器再盲目加长预算，不要放宽验证或把mock打印当编译。不要把 Node 挪回主进程，不要关掉 isolatedProcess。Key不需要交给你。每一小阶段跑相关测试、记下真实结果和未验证项，明确暂存自己的文件，commit并正常push。main/dev/integration不动，不force、不PR、不发布二进制。文档已写明的日常选择直接执行，只有缺少来源/授权等无法从代码与文档决定的信息才提问。
 
 不要让“模型较弱”变成越过准入的理由。任务太大就依现有边界拆开，交付一个完整、可审阅的小阶段。阶段B已完成产品准入与调试APK；没有用户指定的ARM64设备就不能宣布阶段C通过，也不能拿x64模拟器结果补勾。
 

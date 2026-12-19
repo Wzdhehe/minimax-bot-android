@@ -128,7 +128,7 @@ python3 dsh-go/tooling/android-node-probe/build-arm64-source.py \
 成功记录须是：正确workflow、正确分支/commit、唯一build job completed/success、对应唯一未过期candidate artifact。进度状态artifact不是候选库；cache保存成功不是Node编译成功。
 
 ```bash
-GITHUB_REPOSITORY=Wzdhehe/minimax-bot-android GITHUB_REF_NAME=feat/t-plugins \
+GITHUB_REPOSITORY="$(gh api repositories/1442982636 --jq .full_name)" GITHUB_REF_NAME=feat/t-plugins \
   python3 dsh-go/tooling/android-node-probe/verify-arm64-source-run.py "$MBOT_ARM64_RUN_ID"
 ```
 

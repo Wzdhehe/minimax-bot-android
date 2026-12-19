@@ -20,10 +20,20 @@ class SourceRunAuthorityTest(unittest.TestCase):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(('fixed source ' + name).encode())
-        self.run_metadata = dict(id=123, head_repository={'full_name': 'owner/repo'}, head_branch='feat/t-plugins',
+        self.run_metadata = dict(id=123, head_repository={'full_name': 'Wzdhehe/minimax-bot-android', 'id': 1442982636}, head_branch='feat/t-plugins',
                         path=self.module.SOURCE_WORKFLOW, event='push', head_sha='a' * 40)
         self.build = dict(name='build', status='completed', conclusion='success')
         self.calls = []
+
+    def test_rename_preserves_identity_but_reused_names_are_not_trusted(self):
+        for repo in ('Wzdhehe/bunny-mobile', 'Wzdhehe/minimax-bot-android'):
+            head = self.run_metadata['head_repository']
+            head.update(full_name=repo, id=1442982636)
+            self.module.verify('123', repo, 'feat/t-plugins', self.api, self.root)
+            for wrong in (None, 1442982637):
+                head['id'] = wrong
+                with self.assertRaises(ValueError):
+                    self.module.verify('123', repo, 'feat/t-plugins', self.api, self.root)
 
     def api(self, endpoint):
         self.calls.append(endpoint)
@@ -35,7 +45,7 @@ class SourceRunAuthorityTest(unittest.TestCase):
         return copy.deepcopy(self.run_metadata)
 
     def verify(self, run_id='123'):
-        self.module.verify(run_id, 'owner/repo', 'feat/t-plugins', self.api, self.root)
+        self.module.verify(run_id, 'Wzdhehe/minimax-bot-android', 'feat/t-plugins', self.api, self.root)
 
     def test_completed_producer_with_identical_inputs_can_be_retested(self):
         self.verify()
@@ -71,4 +81,4 @@ class SourceRunAuthorityTest(unittest.TestCase):
                     blob['content'] = base64.b64encode(b'different producer input').decode()
                 return blob
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'source_build_inputs_changed'):
-                self.module.verify('123', 'owner/repo', 'feat/t-plugins', api, self.root)
+                self.module.verify('123', 'Wzdhehe/minimax-bot-android', 'feat/t-plugins', api, self.root)

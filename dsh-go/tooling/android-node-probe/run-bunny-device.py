@@ -82,7 +82,9 @@ def authorize(archive):
             path.write_bytes(subprocess.check_output(['git', 'cat-file', 'blob', 'HEAD:' + name], cwd=REPO))
             require((REPO / name).read_bytes() in (path.read_bytes(), path.read_bytes().replace(b'\n', b'\r\n')),
                     'local_recipe_changed')
-        authority['verify']('41826964330', 'Wzdhehe/minimax-bot-android', 'feat/t-plugins',
+        identity = authority['github_api'](f"repositories/{authority['REPOSITORY_ID']}")
+        require(identity.get('id') == authority['REPOSITORY_ID'], 'unexpected_repository')
+        authority['verify']('41826964330', identity['full_name'], 'feat/t-plugins',
                             authority['github_api'], root=Path(work))
     print('Verified full-ICU archive and producer', flush=True)
 

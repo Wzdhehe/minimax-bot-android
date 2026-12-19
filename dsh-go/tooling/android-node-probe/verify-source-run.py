@@ -9,6 +9,9 @@ import re
 import subprocess
 import sys
 
+# The numeric ID survives a rename and prevents trusting a reused old name.
+REPOSITORY_ID = 1442982636
+REPOSITORY_NAMES = ('Wzdhehe/minimax-bot-android', 'Wzdhehe/bunny-mobile')
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE_WORKFLOW = '.github/workflows/android-node-source.yml'
 INPUTS = (SOURCE_WORKFLOW, 'dsh-go/tooling/android-node-probe/node-source-build.json',
@@ -20,11 +23,12 @@ INPUTS = (SOURCE_WORKFLOW, 'dsh-go/tooling/android-node-probe/node-source-build.
 def verify(run_id, repository, branch, api, root=ROOT):
     if not re.fullmatch(r'[1-9][0-9]{0,19}', run_id):
         raise ValueError('source_run_invalid')
-    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository) or branch != 'feat/t-plugins':
+    if repository not in REPOSITORY_NAMES or branch != 'feat/t-plugins':
         raise ValueError('source_run_authority_invalid')
     run = api(f'repos/{repository}/actions/runs/{run_id}')
     sha = run.get('head_sha', '')
     if (str(run.get('id')) != run_id or run.get('head_repository', {}).get('full_name') != repository or
+            run.get('head_repository', {}).get('id') != REPOSITORY_ID or
             run.get('head_branch') != branch or run.get('path') != SOURCE_WORKFLOW or
             run.get('event') not in ('push', 'workflow_dispatch') or not re.fullmatch('[0-9a-f]{40}', sha)):
         raise ValueError('source_run_untrusted')

@@ -84,7 +84,7 @@ Android固定用例计划完整保留模型/SDK/84KB/取消/Key边界，额外WA
 ```bash
 probe_run=41700450899
 env -u GH_TOKEN -u GITHUB_TOKEN gh api \
-  "repos/Wzdhehe/minimax-bot-android/actions/runs/${probe_run}/artifacts" \
+  "repositories/1442982636/actions/runs/${probe_run}/artifacts" \
   --jq '.artifacts[]|{id,name}'
 ```
 

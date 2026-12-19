@@ -23,7 +23,7 @@ class Arm64RunAuthorityTest(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
             self.expected[name] = content
-        self.run = dict(id=123, head_repository={'full_name': 'Wzdhehe/minimax-bot-android'},
+        self.run = dict(id=123, head_repository={'full_name': 'Wzdhehe/minimax-bot-android', 'id': 1442982636},
                         head_branch='feat/t-plugins', path=self.module.SOURCE_WORKFLOW,
                         head_sha='a' * 40, event='push', status='completed', conclusion='success')
         self.jobs = dict(total_count=1, jobs=[dict(name='build', status='completed', conclusion='success')])
@@ -32,6 +32,16 @@ class Arm64RunAuthorityTest(unittest.TestCase):
                              workflow_run=dict(id=123, head_sha='a' * 40, head_branch='feat/t-plugins'))
         self.artifacts = dict(total_count=1, artifacts=[self.artifact])
         self.calls = []
+
+    def test_rename_preserves_identity_but_reused_names_are_not_trusted(self):
+        for repo in ('Wzdhehe/bunny-mobile', 'Wzdhehe/minimax-bot-android'):
+            head = self.run['head_repository']
+            head.update(full_name=repo, id=1442982636)
+            self.module.verify('123', repo, 'feat/t-plugins', self.api, self.root)
+            for wrong in (None, 1442982637):
+                head['id'] = wrong
+                with self.assertRaises(ValueError):
+                    self.module.verify('123', repo, 'feat/t-plugins', self.api, self.root)
 
     def api(self, endpoint):
         self.calls.append(endpoint)

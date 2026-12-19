@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## GitHub 仓库名称迁移准备
+
+GitHub 仓库 ID 固定为 1442982636。原名 Wzdhehe/minimax-bot-android，目标名 Wzdhehe/bunny-mobile。先运行 `gh api repositories/1442982636 --jq .full_name` 核对当前名称。来源校验要求匹配仓库 ID、当次运行的完整仓库名和 feat/t-plugins。历史链接保留原审计记录，操作命令动态解析。确认改名成功后执行 `git remote set-url origin https://github.com/Wzdhehe/bunny-mobile.git`，核对三个分支的 SHA，并在清退旧名后继续按 ID 校验。仓库改名不改变 Android 应用身份、签名、pin 或上游许可证。
+
+改名尚待 GitHub 管理权限。当前集成的改名请求返回 403，要求 administration=write。已用真实 x64 run 41826964330 只读核对来源。ARM64 宿主 72/72（复用同锁文件 esbuild）、x64 来源 6/6、产品准备 37/37、工作流 YAML 解析通过。旧名和新名必须同时满足固定 ID 条件，不能接受同名新仓库。未触发候选编译。历史记录中的旧仓名仅作为原始证据。
+
 ## R2 · 清理根目录 Java 原型
 
 以 `3e37e04` 为基线，移除根目录 Java 原型、原型测试、配套 Gradle 文件和原型专用工作流，共 18 个文件、100,131 字节。原型可从 Git 历史查阅。保留 `dsh-go/` 下的全部工程、测试和资源，保留其余 9 个工作流。R1 文档中的图片数量已按目录范围校正。
@@ -652,7 +658,7 @@ flowchart LR
 
 | 项目 | 确切基线 |
 |---|---|
-| 仓库 / 工作分支 | 私有 Wzdhehe/minimax-bot-android；只在 feat/t-plugins 快进提交推送 |
+| 仓库 / 工作分支 | GitHub 仓库 ID 1442982636，当前名称以 GitHub 返回值为准；只在 feat/t-plugins 快进提交推送 |
 | 已验产品源码 | `e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e`，构建时 tracked 工作树干净 |
 | 保护分支 | main=`e32fbd7383cd9bdc268aa7df2ec9150e8bc4e48e`；dev/integration=`891aefa71c5aea952ec8aa2502c2ada854854042`，未动 |
 | 产品工程 | dsh-go/app；applicationId=`io.github.ccch1mneyyy.dsh_app.mbot` |

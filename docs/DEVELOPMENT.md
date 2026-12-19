@@ -115,7 +115,7 @@ npm ci --ignore-scripts --no-audit --no-fund --prefix dsh-go/tooling/mobile-runt
 2. 下载/使用前以当前权威输入实查授权，不只信这串摘要：
 
 ```bash
-GITHUB_REPOSITORY=Wzdhehe/minimax-bot-android GITHUB_REF_NAME=feat/t-plugins \
+GITHUB_REPOSITORY="$(gh api repositories/1442982636 --jq .full_name)" GITHUB_REF_NAME=feat/t-plugins \
   python3 dsh-go/tooling/android-node-probe/verify-source-run.py 41826964330
 ```
 

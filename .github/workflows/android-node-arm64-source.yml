@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'Wzdhehe/minimax-bot-android' && github.ref == 'refs/heads/feat/t-plugins'
+    if: github.repository_id == '1442982636' && (github.repository == 'Wzdhehe/minimax-bot-android' || github.repository == 'Wzdhehe/bunny-mobile') && github.ref == 'refs/heads/feat/t-plugins'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:

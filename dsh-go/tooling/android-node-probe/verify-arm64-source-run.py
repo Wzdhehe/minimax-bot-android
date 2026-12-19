@@ -14,6 +14,9 @@ import re
 import subprocess
 import sys
 
+# The numeric ID survives a rename and prevents trusting a reused old name.
+REPOSITORY_ID = 1442982636
+REPOSITORY_NAMES = ('Wzdhehe/minimax-bot-android', 'Wzdhehe/bunny-mobile')
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE_WORKFLOW = '.github/workflows/android-node-arm64-source.yml'
 ARTIFACT_NAME = 'node-full-icu-arm64-candidate'
@@ -29,12 +32,13 @@ INPUTS = (SOURCE_WORKFLOW,
 def verify(run_id, repository, branch, api, root=ROOT):
     if not isinstance(run_id, str) or not re.fullmatch(r'[1-9][0-9]{0,19}', run_id):
         raise ValueError('arm64_source_run_invalid')
-    if repository != 'Wzdhehe/minimax-bot-android' or branch != 'feat/t-plugins':
+    if repository not in REPOSITORY_NAMES or branch != 'feat/t-plugins':
         raise ValueError('arm64_source_authority_invalid')
     base = f'repos/{repository}/actions/runs/{run_id}'
     run = api(base)
     commit = run.get('head_sha', '')
     if (str(run.get('id')) != run_id or run.get('head_repository', {}).get('full_name') != repository or
+            run.get('head_repository', {}).get('id') != REPOSITORY_ID or
             run.get('head_branch') != branch or run.get('path') != SOURCE_WORKFLOW or
             run.get('event') not in ('push', 'workflow_dispatch') or not isinstance(commit, str) or not re.fullmatch('[0-9a-f]{40}', commit) or
             run.get('status') != 'completed' or run.get('conclusion') != 'success'):

@@ -36,8 +36,8 @@ python dsh-go/tooling/android-node-probe/prepare-sqlite.py --ndk D:/android-sdk/
 
 先完成 A，再按下述来源授权下载。下载失败不影响 A 独立交付。云端上次在 artifact 存储重定向遇到 Forbidden，并非构建或设备失败。
 
-1. 官方已审核 producer run `41826964330`；artifact 名 `node-full-icu-verification-input`，ID `13318613900`，外层大小 45,047,372 字节（不是内层 zip 的 hash）。**使用前必须重新运行现成 `verify-source-run.py`**，设置 `GITHUB_REPOSITORY=Wzdhehe/minimax-bot-android`、`GITHUB_REF_NAME=feat/t-plugins`；它会检查同仓同分支、成功 producer 和五个权威输入逐字节一致。失败则停在这一小步，报告，不修改验证器或使用未授权产物。
-2. 通过后用 `gh run download 41826964330 --repo Wzdhehe/minimax-bot-android --name node-full-icu-verification-input --dir <新的本地目录>`。不得打印 token、带签名下载 URL 或代理认证信息，不关闭 TLS 验证。
+1. 官方已审核 producer run `41826964330`；artifact 名 `node-full-icu-verification-input`，ID `13318613900`，外层大小 45,047,372 字节（不是内层 zip 的 hash）。**使用前必须重新运行现成 `verify-source-run.py`**，设置 `GITHUB_REPOSITORY="$(gh api repositories/1442982636 --jq .full_name)"`、`GITHUB_REF_NAME=feat/t-plugins`；它会检查同仓同分支、成功 producer 和五个权威输入逐字节一致。失败则停在这一小步，报告，不修改验证器或使用未授权产物。
+2. 通过后用 `gh run download 41826964330 --repo "$(gh api repositories/1442982636 --jq .full_name)" --name node-full-icu-verification-input --dir <新的本地目录>`。不得打印 token、带签名下载 URL 或代理认证信息，不关闭 TLS 验证。
 3. 内层 `node-full-icu.zip` 算 SHA256，传给现成 `prepare-probe.py --ndk <NDK27d> --archive <内层zip> --source-build-sha <实际摘要>`；再跑 A 的 SQLite 准备。检查 `build/verified-assets/node-validation.json` 的 `requiresIntl`、`requiresSqlite`、`requiresFdVfs` **全为 true**，否则不进入「组合已验证」结论。
 4. 使用已有 JDK17（此前本机实跑通过）或已有21，记录版本，不为此改 Java target/依赖。构建命令沿用：
 
