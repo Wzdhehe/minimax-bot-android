@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { mkdtemp, mkdir, writeFile, rm, readdir } from "node:fs/promises";
+import path from "node:path";
+import { fromBufferPromise } from "yauzl";
+import {
+  readMiniMaxPluginPackage,
+  SkillRegistry,
+  buildPluginSkillRuntimeName,
+} from "./official.generated.mjs";
+
+export function check(condition, code = "INVALID_PACKAGE") {
+  if (!condition) throw Error(code);
+}
+
+// Never give package files executable modes or load JS from the extraction tree.
+async function extract(data, dir) {
+  check(Buffer.isBuffer(data) && data.length <= 8 * 1024 * 1024);
+  const zip = await fromBufferPromise(data, {
+    lazyEntries: true,
+    strictFileNames: true,
+  });
+  const seen = new Set();
+  let size = 0;
+  try {
+    check(zip.entryCount <= 512);
+    for await (const e of zip.eachEntry()) {
+      const folder = e.fileName.endsWith("/");
+      const name = e.fileName.replace(/\/$/, "");
+      const key = name.normalize("NFC").toLowerCase();
+      const mode = (e.externalFileAttributes >>> 16) & 0xf000;
+      check(
+        !seen.has(key) &&
+          name.length <= 512 &&
+          !/[\x00-\x1f:\\]/.test(name) &&
+          name.split("/").every((x) => x && x !== "." && x !== "..") &&
+          (!mode || mode === (folder ? 0x4000 : 0x8000)) &&
+          !e.isEncrypted(),
+      );
+      seen.add(key);
+      if (folder) continue;
+      check(
+        e.uncompressedSize <= 4 * 1024 * 1024 &&
+          (size += e.uncompressedSize) <= 16 * 1024 * 1024,
+      );
+      const file = path.join(dir, name);
+      await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+      const chunks = [];
+      let length = 0;
+      for await (const part of await zip.openReadStreamPromise(e)) {
+        check((length += part.length) <= e.uncompressedSize);
+        chunks.push(part);
+      }
+      const bytes = Buffer.concat(chunks);
+      check(length === e.uncompressedSize && crc32(bytes) === e.crc32);
+      await writeFile(file, bytes, { flag: "wx", mode: 0o600 });
+    }
+  } finally {
+    zip.close();
+  }
+  const entries = await readdir(dir, { withFileTypes: true });
+  return entries.length === 1 &&
+    entries[0].isDirectory() &&
+    entries[0].name !== ".minimax-plugin"
+    ? path.join(dir, entries[0].name)
+    : dir;
+}
+
+import { computePluginDirectoryDigest } from "./official.generated.mjs";
+import { crc32 } from "node:zlib";
+export async function parsePackage(data, store, digest) {
+  const dir = await mkdtemp(path.join(store, ".read-"));
+  try {
+    const root = await extract(data, dir);
+    if (digest)
+      check(
+        (await computePluginDirectoryDigest(root)).contentDigest === digest,
+        "TREE_MISMATCH",
+      );
+    const pkg = await readMiniMaxPluginPackage(root, {
+      source: "LOCAL_MINIMAX",
+    });
+    const registry = new SkillRegistry([
+      {
+        id: pkg.name,
+        kind: "user",
+        rootPath: path.join(root, "skills"),
+        external: true,
+      },
+    ]);
+    const entries = pkg.skills.length ? (await registry.refresh()).entries : [];
+    const skills = pkg.skills.map((skill) => {
+      const entry = entries.find((e) => e.skillDir === skill.skillRoot);
+      check(entry && skill.content.length <= 131072, "INVALID_SKILL");
+      const name = buildPluginSkillRuntimeName(pkg.name, skill.name);
+      return {
+        name,
+        read: () => registry.readByLocationUri(entry.locationUri),
+        firstDescriptionLine: skill.description
+          .split("\n")[0]
+          .replace(/[<>]/g, " "),
+        description: skill.description.replace(/[<>\r\n]/g, " ").slice(0, 512),
+        locationUri:
+          "skill://" +
+          encodeURIComponent(pkg.name) +
+          "/" +
+          encodeURIComponent(skill.name),
+        sourceExternal: true,
+      };
+    });
+    const servers = pkg.mcpServers.filter(
+      (s) => s.resolvedServer.transport.type !== "stdio",
+    );
+    const unsupported = [
+      "agents",
+      "hooks",
+      "apps",
+      "hostBindings",
+      "miniapp",
+    ].filter((k) => (Array.isArray(pkg[k]) ? pkg[k].length : pkg[k]));
+    if (servers.length !== pkg.mcpServers.length) unsupported.push("stdio");
+    return {
+      skills,
+      servers,
+      info: {
+        name: pkg.name,
+        title: pkg.displayName || pkg.name,
+        version: pkg.version,
+        description: pkg.description.slice(0, 512),
+        skills: skills.map((s) => s.name),
+        servers: servers.map((s) => s.name),
+        unsupported,
+        diagnostics: (pkg.diagnostics || []).map((d) => d.code),
+      },
+    };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

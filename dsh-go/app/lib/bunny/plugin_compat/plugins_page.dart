@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'package:flutter/material.dart';
+
+typedef PluginInfo = Map<String, dynamic>;
+
+/// Trusted settings UI only. The bridge owns the Android document picker.
+abstract interface class PluginAdmin {
+  Future<List<PluginInfo>> list();
+  Future<void> pickAndInstall();
+  Future<void> enable(String name, bool enabled);
+  Future<void> uninstall(String name);
+  Future<void> connect(String name, String server);
+}
+
+class BunnyPluginsPage extends StatefulWidget {
+  const BunnyPluginsPage({super.key, required this.admin});
+  final PluginAdmin admin;
+  @override
+  State<BunnyPluginsPage> createState() => _Page();
+}
+
+class _Page extends State<BunnyPluginsPage> {
+  List<PluginInfo> items = [];
+  bool busy = false, failed = false;
+  String tr(String cn, String en) =>
+      Localizations.localeOf(context).languageCode == 'zh' ? cn : en;
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh([Future<void> Function()? action]) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    try {
+      await action?.call();
+      final updated = await widget.admin.list();
+      if (mounted) setState(() => items = updated);
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> remove(String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('卸载插件？', 'Uninstall plugin?')),
+        content: Text(name),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('取消', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('卸载', 'Uninstall')),
+          ),
+        ],
+      ),
+    );
+    if (mounted && ok == true)
+      await refresh(() => widget.admin.uninstall(name));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(tr('本地插件', 'Local plugins'))),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          FilledButton.tonalIcon(
+            onPressed: busy ? null : () => refresh(widget.admin.pickAndInstall),
+            icon: const Icon(Icons.folder_zip_outlined),
+            label: Text(tr('安装本地 ZIP', 'Install local ZIP')),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              tr(
+                '新插件默认停用。启用后模型可以读取技能说明。远程连接与工具调用需单独确认。',
+                'New plugins start disabled. Enabling exposes skill instructions to the model. Remote connections and calls require approval.',
+              ),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          if (busy) const LinearProgressIndicator(),
+          if (failed)
+            ListTile(
+              title: Text(tr('操作失败或已拒绝', 'Operation failed or denied')),
+              trailing: TextButton(
+                onPressed: () => refresh(),
+                child: Text(tr('刷新', 'Reload')),
+              ),
+            ),
+          if (!busy && !failed && items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(child: Text(tr('尚未安装插件', 'No plugins installed'))),
+            ),
+          for (final item in items) card(item),
+        ],
+      ),
+    ),
+  );
+  Widget card(PluginInfo item) {
+    final name = item['name'] as String;
+    final enabled = item['enabled'] == true;
+    List<String> values(String key) =>
+        List<String>.from(item[key] as List? ?? []);
+    final servers = values('servers'), skills = values('skills');
+    final blocked = values('unsupported'), issues = values('diagnostics');
+    return Card(
+      key: ValueKey(name),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SwitchListTile(
+            title: Text(item['title'] as String),
+            subtitle: Text("$name · ${item['version']}"),
+            value: enabled,
+            onChanged: busy || servers.isEmpty && skills.isEmpty
+                ? null
+                : (v) => refresh(() => widget.admin.enable(name, v)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(item['description'] as String),
+          ),
+          if (skills.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: const Text('Skills'),
+              subtitle: Text(skills.join('\n')),
+            ),
+          for (final server in servers)
+            ListTile(
+              leading: const Icon(Icons.hub_outlined),
+              title: Text(server),
+              trailing: TextButton(
+                onPressed: !enabled || busy
+                    ? null
+                    : () => refresh(() => widget.admin.connect(name, server)),
+                child: Text(
+                  values('connected').contains(server)
+                      ? tr('重新连接', 'Reconnect')
+                      : tr('连接', 'Connect'),
+                ),
+              ),
+            ),
+          if (blocked.isNotEmpty || issues.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(tr('未加载的能力或诊断', 'Unavailable or skipped')),
+              subtitle: Text([...blocked, ...issues].join(', ')),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: busy ? null : () => remove(name),
+              icon: const Icon(Icons.delete_outline),
+              label: Text(tr('卸载', 'Uninstall')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
