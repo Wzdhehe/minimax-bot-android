@@ -337,6 +337,8 @@ export function createBunnyHistory({db, main, tasks, getModels, contextStore, bu
           db.prepare('DELETE FROM bunny_task_events WHERE session_id=?').run(session);
           if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_reviews'").get())
             db.prepare('DELETE FROM bunny_reviews WHERE session_id=?').run(session);
+          if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_children'").get())
+            db.prepare('DELETE FROM bunny_children WHERE session_id=?').run(session);
           db.prepare('DELETE FROM bunny_task_input_extras WHERE input_id IN (SELECT input_id FROM bunny_task_inputs WHERE session_id=?)').run(session);
           // Preserve request IDs and resolved states to reject stale retries.
           db.prepare("UPDATE bunny_task_inputs SET content='',permission_json=NULL WHERE session_id=?").run(session);

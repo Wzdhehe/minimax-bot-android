@@ -3038,6 +3038,92 @@ class L10nEn extends L10n {
   String get brandZhihu => 'Zhihu';
 
   @override
+  String get bunnyExecExecution => 'Tasks and execution';
+
+  @override
+  String get bunnyExecUnlimited => 'Unlimited';
+
+  @override
+  String get bunnyExecCapacityInfo =>
+      'Concurrent task sessions. Model requests still wait for an available channel in unlimited mode.';
+
+  @override
+  String get bunnyExecChildEnable => 'Allow sub-agents';
+
+  @override
+  String get bunnyExecChildHint =>
+      'Sub-agents receive only assigned prompts, can calculate offline and cannot delegate. Extra calls may incur charges.';
+
+  @override
+  String get bunnyExecChildLimit => 'Sub-agents per task';
+
+  @override
+  String get bunnyExecChildLimitInfo => 'Total across turns in one task session. Changes apply from the next turn.';
+
+  @override
+  String get bunnyExecChildModel => 'Sub-agent model';
+
+  @override
+  String get bunnyExecReviewModel => 'Review model';
+
+  @override
+  String get bunnyExecUseTask => 'Use task model';
+
+  @override
+  String get bunnyExecUseMain => 'Use main chat model';
+
+  @override
+  String get bunnyExecRework => 'Automatic revision';
+
+  @override
+  String get bunnyExecReworkInfo =>
+      'Only after an automatic review requests changes. One revision per task. Revision and review incur additional usage.';
+
+  @override
+  String get bunnyExecChildStop => 'Stop this sub-agent';
+
+  @override
+  String get bunnyExecChildInterrupted => 'Interrupted';
+
+  @override
+  String get bunnyExecChildSummary => 'Reasoning summary';
+
+  @override
+  String get bunnyExecChildOutput => 'Result';
+
+  @override
+  String get bunnyExecMmxShared =>
+      'MMX CLI and voice input use the same key and region from the selected MiniMax provider.';
+
+  @override
+  String get bunnyExecMic => 'Show voice input button';
+
+  @override
+  String get bunnyExecMicHint =>
+      'The microphone appears in chat and task sessions when enabled and an MMX key is configured.';
+
+  @override
+  String get bunnyExecMmxTitle => 'MMX CLI and voice input';
+
+  @override
+  String get bunnyExecContextOverride => 'Context limit (tokens)';
+
+  @override
+  String get bunnyExecContextDefault => 'Leave blank for model default';
+
+  @override
+  String get bunnyExecContextInvalid => 'Enter a positive integer within the model limit';
+
+  @override
+  String get bunnyExecChildFailed => 'Failed. Check the model and context settings.';
+
+  @override
+  String get bunnyExecChildGroup => 'Sub-agents · Latest 8';
+
+  @override
+  String get bunnyExecModelUnavailable => 'Selected model unavailable. Choose another model.';
+
+  @override
   String get bunnyHistoryTitle => 'History & storage';
 
   @override
@@ -3373,7 +3459,7 @@ class L10nEn extends L10n {
 
   @override
   String get bunnySpaceCost =>
-      'Each review makes an extra call to the chat model and may incur charges. It checks the brief, recent requests, answer and this task’s delivered text without tools.';
+      'Each review makes an extra call to the review model and may incur charges. It checks the brief, recent requests, answer and this task’s delivered text without tools.';
 
   @override
   String get bunnySpaceReview => 'Independent review';
@@ -3605,7 +3691,7 @@ class L10nEn extends L10n {
   String get bunnyPrefProvider => 'Manage providers';
 
   @override
-  String get bunnyPrefVoice => 'Speech recognition';
+  String get bunnyPrefVoice => 'Voice input and tools';
 
   @override
   String get bunnyPrefTheme => 'Theme';

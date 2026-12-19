@@ -8,7 +8,6 @@ import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_settings.dart';
 import 'package:dsh_app/bunny/bunny_theme.dart';
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/ui/chat/voice/voice_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -417,21 +416,6 @@ class FakeVoice implements VoiceBridge {
   Future<void> cancel() async {}
 }
 
-class FakeAsr extends BunnyAsr {
-  String text = '转写文本';
-  Object? error;
-  String? seenKey;
-  Uint8List? seenWav;
-
-  @override
-  Future<String> transcribe({required String key, required Uint8List wav}) async {
-    seenKey = key;
-    seenWav = wav;
-    if (error != null) throw error!;
-    return text;
-  }
-}
-
 Widget bunnyApp(Widget home, {bool dark = false}) => MaterialApp(
   locale: AppLocale.zhCN,
   localizationsDelegates: L10n.localizationsDelegates,
@@ -461,8 +445,8 @@ List<String> mockClipboard(WidgetTester tester) {
   return copied;
 }
 
-Future<BunnySettings> memorySettings({Map<String, String>? secrets, Map<String, Object>? prefsValues}) async {
+Future<BunnySettings> memorySettings({Map<String, Object>? prefsValues}) async {
   SharedPreferences.setMockInitialValues(prefsValues ?? {});
   final prefs = await SharedPreferences.getInstance();
-  return BunnySettings(store: MemorySecretStore(secrets), prefs: () async => prefs);
+  return BunnySettings(prefs: () async => prefs);
 }

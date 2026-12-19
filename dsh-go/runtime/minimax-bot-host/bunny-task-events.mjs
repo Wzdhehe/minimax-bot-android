@@ -95,7 +95,7 @@ function sanitizeString(value, maxString, state) {
   return text;
 }
 
-function safeText(value, maxString) {
+export function safeText(value, maxString) {
   if (typeof value !== 'string') return '';
   return sanitizeString(value, maxString, { truncated: false });
 }

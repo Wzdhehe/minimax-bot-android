@@ -6,6 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
+
 class BunnyMmx {
   static const channel = MethodChannel('minimax/bot-settings');
 
@@ -194,7 +196,7 @@ class _MmxPageState extends State<BunnyMmxPage> {
     final jobs = state?['jobs'] as List? ?? [];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('MMX CLI'),
+        title: Text(lookupL10n(Localizations.localeOf(context)).bunnyExecMmxTitle),
         actions: [
           IconButton(
             onPressed: busy || dirty ? null : () => _load(),
@@ -212,10 +214,7 @@ class _MmxPageState extends State<BunnyMmxPage> {
               Text(tr('API Key 登录', 'API key authentication'), style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
               Text(
-                tr(
-                  '复用「管理供应商」中已保存的 MiniMax Key，地区跟随供应商。',
-                  'Reuse a MiniMax key from Manage providers. Region follows the provider.',
-                ),
+                lookupL10n(Localizations.localeOf(context)).bunnyExecMmxShared,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
@@ -227,7 +226,7 @@ class _MmxPageState extends State<BunnyMmxPage> {
                   border: const OutlineInputBorder(),
                 ),
                 items: [
-                  DropdownMenuItem(value: '', child: Text(tr('关闭媒体工具', 'Disable media tools'))),
+                  DropdownMenuItem(value: '', child: Text(tr('关闭 MMX CLI 和语音输入', 'Disable MMX CLI and voice input'))),
                   for (final p in options)
                     DropdownMenuItem(
                       value: p['id'] as String,
@@ -284,8 +283,8 @@ class _MmxPageState extends State<BunnyMmxPage> {
               if (enabled)
                 Text(
                   tr(
-                    '联网搜索使用此 Key。麦克风优先使用独立 ASR Key。',
-                    'Search uses this key. A dedicated ASR key takes priority for the microphone.',
+                    '联网搜索和语音输入也使用此 Key。',
+                    'Search and voice input also use this key.',
                   ),
                 ),
             ],

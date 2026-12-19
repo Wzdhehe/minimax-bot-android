@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
+
 /// `524288` → `512K`, `1000000` → `1M`; the same units model context
 /// windows are quoted in throughout the app.
 String bunnyFormatTokens(int value) {
@@ -127,6 +129,20 @@ class BunnyModelSheet extends StatefulWidget {
 class _BunnyModelSheetState extends State<BunnyModelSheet> {
   Map<String, dynamic>? _model;
   String? _effort;
+  final _window = TextEditingController();
+  bool get _custom => widget.role == 'subagent' || widget.role == 'review';
+  bool get _invalidWindow {
+    if (!_custom || _window.text.isEmpty) return false;
+    final n = int.tryParse(_window.text);
+    final max = _model?['contextWindow'];
+    return n == null || n <= 0 || n > 2147483647 || (max is num && max > 0 && n > max);
+  }
+
+  @override
+  void dispose() {
+    _window.dispose();
+    super.dispose();
+  }
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
   String _t(String zh, String en) => _zh ? zh : en;
@@ -138,6 +154,9 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
       if (model['providerId'] == widget.selected['providerId'] &&
           model['modelId'] == widget.selected['modelId']) {
         _model = model;
+        if (_custom && widget.selected['contextWindow'] is int) {
+          _window.text = widget.selected['contextWindow'].toString();
+        }
         break;
       }
     }
@@ -158,6 +177,7 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
     setState(() {
       _model = model;
       _effort = null;
+      _window.clear();
     });
   }
 
@@ -169,10 +189,17 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
       'providerId': model['providerId'],
       'modelId': model['modelId'],
       if (_effort != null) 'effort': _effort,
+      if (_custom && _window.text.isNotEmpty) 'contextWindow': int.parse(_window.text),
     });
   }
 
-  String _roleTitle() => widget.role == 'task' ? _t('工作模型', 'Work model') : _t('助手模型', 'Assistant model');
+  L10n get l => lookupL10n(Localizations.localeOf(context));
+  String _roleTitle() => switch(widget.role) {
+    'subagent' => l.bunnyExecChildModel,
+    'review' => l.bunnyExecReviewModel,
+    'task' => _t('工作模型', 'Work model'),
+    _ => _t('助手模型', 'Assistant model'),
+  };
 
   String _contextText() {
     final model = _model;
@@ -303,7 +330,17 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                      child: Text(
+                      child: _custom ? TextField(
+                        key: const Key('bunny.model.window'),
+                        controller: _window,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: l.bunnyExecContextOverride, hintText: l.bunnyExecContextDefault,
+                          errorText: _invalidWindow ? l.bunnyExecContextInvalid : null, errorMaxLines: 2,
+                        ),
+                      ) : Text(
                         _t('来自模型设置', 'From model settings'),
                         style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
                       ),
@@ -318,7 +355,7 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
                 width: double.infinity,
                 child: FilledButton(
                   key: const Key('bunny.model.confirm'),
-                  onPressed: model == null ? null : _confirm,
+                  onPressed: model == null || _invalidWindow ? null : _confirm,
                   child: Text(_t('完成', 'Done')),
                 ),
               ),

@@ -2885,6 +2885,87 @@ class L10nZh extends L10n {
   String get brandZhihu => '知乎';
 
   @override
+  String get bunnyExecExecution => '任务与执行';
+
+  @override
+  String get bunnyExecUnlimited => '不限制';
+
+  @override
+  String get bunnyExecCapacityInfo => '同时运行的任务会话数。不限制时，模型通道满载仍会等待。';
+
+  @override
+  String get bunnyExecChildEnable => '允许任务调用子 Agent';
+
+  @override
+  String get bunnyExecChildHint => '子 Agent 仅接收分配的子问题，可离线计算，不能再派发。每次调用可能产生额外费用。';
+
+  @override
+  String get bunnyExecChildLimit => '单任务子 Agent 上限';
+
+  @override
+  String get bunnyExecChildLimitInfo => '同一任务会话跨轮累计，调整后从下一轮生效。';
+
+  @override
+  String get bunnyExecChildModel => '子 Agent 模型';
+
+  @override
+  String get bunnyExecReviewModel => '独立复核模型';
+
+  @override
+  String get bunnyExecUseTask => '跟随任务模型';
+
+  @override
+  String get bunnyExecUseMain => '跟随主聊模型';
+
+  @override
+  String get bunnyExecRework => '复核后自动返工';
+
+  @override
+  String get bunnyExecReworkInfo => '仅自动复核明确要求修改时触发，每个任务最多一次。返工和再复核会额外消耗额度。';
+
+  @override
+  String get bunnyExecChildStop => '停止此子 Agent';
+
+  @override
+  String get bunnyExecChildInterrupted => '运行中断';
+
+  @override
+  String get bunnyExecChildSummary => '思考摘要';
+
+  @override
+  String get bunnyExecChildOutput => '返回结果';
+
+  @override
+  String get bunnyExecMmxShared => 'MMX CLI 和语音输入共用所选 MiniMax 供应商的 Key，地区跟随供应商。';
+
+  @override
+  String get bunnyExecMic => '显示语音输入按钮';
+
+  @override
+  String get bunnyExecMicHint => '开启并配置 MMX Key 后，主聊和任务会话显示麦克风。';
+
+  @override
+  String get bunnyExecMmxTitle => 'MMX CLI 与语音输入';
+
+  @override
+  String get bunnyExecContextOverride => '上下文上限（Token）';
+
+  @override
+  String get bunnyExecContextDefault => '留空使用模型默认值';
+
+  @override
+  String get bunnyExecContextInvalid => '请输入有效的正整数，不能超过模型上限';
+
+  @override
+  String get bunnyExecChildFailed => '执行失败，请检查模型与上下文设置';
+
+  @override
+  String get bunnyExecChildGroup => '子 Agent · 最近 8 项';
+
+  @override
+  String get bunnyExecModelUnavailable => '已选模型不可用，请重新选择';
+
+  @override
   String get bunnyHistoryTitle => '历史记录与存储';
 
   @override
@@ -3209,7 +3290,7 @@ class L10nZh extends L10n {
   String get bunnySpaceAuto => '完成后自动复核';
 
   @override
-  String get bunnySpaceCost => '每次复核会额外调用一次主聊模型。只读核对任务说明、近期要求、结果及该任务的交付文本，可能产生费用。';
+  String get bunnySpaceCost => '每次复核会额外调用一次复核模型。只读核对任务说明、近期要求、结果及该任务的交付文本，可能产生费用。';
 
   @override
   String get bunnySpaceReview => '独立复核';
@@ -3439,7 +3520,7 @@ class L10nZh extends L10n {
   String get bunnyPrefProvider => '管理供应商';
 
   @override
-  String get bunnyPrefVoice => '语音识别模型';
+  String get bunnyPrefVoice => '语音输入与工具';
 
   @override
   String get bunnyPrefTheme => '主题';

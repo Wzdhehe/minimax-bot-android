@@ -14,7 +14,7 @@
   "bunnySpaceSlots": "Parallel task limit",
   "bunnySpaceSlotsHint": "Messages within a task stay in order. Lowering the limit lets current tasks finish.",
   "bunnySpaceAuto": "Review completed tasks automatically",
-  "bunnySpaceCost": "Each review makes an extra call to the chat model and may incur charges. It checks the brief, recent requests, answer and this task’s delivered text without tools.",
+  "bunnySpaceCost": "Each review makes an extra call to the review model and may incur charges. It checks the brief, recent requests, answer and this task’s delivered text without tools.",
   "bunnySpaceReview": "Independent review",
   "bunnySpaceCheck": "Start review",
   "bunnySpaceAgain": "Review again",

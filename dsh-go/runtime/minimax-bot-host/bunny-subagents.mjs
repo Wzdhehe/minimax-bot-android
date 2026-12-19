@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from 'node:crypto';
+import { safeText } from './bunny-task-events.mjs';
+
+// Children have no assignment, queue, persistent chat or dispatch capability.
+// They borrow only a pooled model stream, never the parent session's history,
+// file grants, permission state or API credentials.
+export function createSubagents({ db, execute }) {
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_children(
+    id TEXT PRIMARY KEY, session_id TEXT NOT NULL, turn_id TEXT NOT NULL,
+    status TEXT NOT NULL, detail TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS bunny_children_session ON bunny_children(session_id,turn_id);
+    UPDATE bunny_children SET status='interrupted' WHERE status IN ('queued','running')`);
+  const insert = db.prepare("INSERT INTO bunny_children VALUES(?,?,?,'queued',?)");
+  const update = db.prepare('UPDATE bunny_children SET status=?,detail=? WHERE id=?');
+  const rows = db.prepare('SELECT * FROM bunny_children WHERE session_id=? ORDER BY rowid DESC LIMIT 8');
+  const count = db.prepare('SELECT COUNT(*) AS n FROM bunny_children WHERE session_id=?');
+  const active = new Map();
+  const list = sessionId => rows.all(sessionId).reverse().map(row => ({
+    ...JSON.parse(row.detail), id:row.id, turnId:row.turn_id, status:row.status,
+  }));
+  function stop({sessionId, id}) {
+    const child = active.get(id);
+    if (!child || child.sessionId !== sessionId) throw Error('version_conflict');
+    child.controller.abort();
+  }
+  async function run(ctx, prompt, model) {
+    const { sessionId, turnId, signal } = ctx;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const id = randomUUID();
+    const detail = {prompt:safeText(prompt, 800), model:model.modelId,
+      effort:model.effort, contextWindow:model.contextWindow, tools:[], summaries:[]};
+    insert.run(id, sessionId, turnId, JSON.stringify(detail));
+    signal.addEventListener('abort', cancel, {once:true});
+    active.set(id, {controller, sessionId});
+    let status = 'queued';
+    const save = () => update.run(status, JSON.stringify(detail), id);
+    const check = () => {
+      signal.throwIfAborted();
+      controller.signal.throwIfAborted();
+      ctx.check();
+    };
+    try {
+      check();
+      const text = await execute({
+        model, prompt, signal:controller.signal, check,
+        client:{stream(input) {
+          return ctx.client.stream({...input, onAdmitted() {
+            check();
+            status = 'running';
+            save();
+          }});
+        }},
+        onThinking({text}) {
+          if (!controller.signal.aborted && detail.summaries.length < 4) {
+            detail.summaries.push(safeText(text, 600));
+            save();
+          }
+        },
+        onToolCall(event) {
+          if (controller.signal.aborted || event.sequence > 6) return;
+          const item = detail.tools[event.sequence - 1] ??= {name:event.name};
+          item.status = event.status ?? 'running';
+          if (event.args?.script) item.script = safeText(event.args.script, 360);
+          if (event.result) item.result = safeText(event.result, 480);
+          save();
+        },
+      });
+      check();
+      if (typeof text !== 'string' || !text.trim()) throw Error('empty_child');
+      status = 'completed';
+      detail.result = safeText(text, 4000);
+    } catch (error) {
+      status = controller.signal.aborted || signal.aborted ? 'stopped' : 'failed';
+      if (status === 'failed') detail.error = ['unexpected_action','context_window_too_small',
+        'request_too_large','reply_limit','bunny_model_unavailable'].includes(error?.message)
+        ? error.message : 'model_failed';
+    } finally {
+      signal.removeEventListener('abort', cancel);
+      active.delete(id);
+      save();
+    }
+    return {id, status, result:detail.result, error:detail.error};
+  }
+  function forTurn(ctx, limit, model) {
+    if (!limit) return null;
+    const budget = () => Math.max(0,limit-count.get(ctx.sessionId).n);
+    if (!budget()) return null;
+    return {limit:budget(), async delegate(prompts) {
+      ctx.check();
+      if (!model) return {ok:false,error:'bunny_model_unavailable'};
+      if (!Array.isArray(prompts) || !prompts.length || prompts.length > limit ||
+          prompts.some(p=>typeof p !== 'string' || !p.trim() || p.length > 8000)) {
+        return {ok:false,error:'invalid_prompts',limit};
+      }
+      const remaining = budget();
+      if (prompts.length > remaining) return {ok:false,error:'child_limit',remaining};
+      // Reserve the entire batch synchronously before yielding the event loop.
+      const results = await Promise.all(prompts.map(p=>run(ctx,p.trim(),model)));
+      ctx.check();
+      return {ok:results.every(r=>r.status==='completed'),results};
+    }};
+  }
+  return {list,stop,forTurn};
+}

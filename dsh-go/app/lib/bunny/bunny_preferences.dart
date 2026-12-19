@@ -181,7 +181,12 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
               children: [
                 section(l.bunnyPrefModels, [
-                  tile('mmx', Icons.auto_awesome_outlined, 'MMX CLI · API Key'),
+                  tile('execution', Icons.account_tree_outlined, l.bunnyExecExecution, action: () async {
+                    await Navigator.of(context).push(BunnySlideRoute<void>(
+                      builder: (_) => BunnyExecutionPage(call: home._taskCall),
+                    ));
+                  }),
+                  tile('mmx', Icons.auto_awesome_outlined, l.bunnyExecMmxTitle),
                   tile('providers', Icons.dns_outlined, l.bunnyPrefProvider),
                   tile('asr', Icons.graphic_eq_rounded, l.bunnyPrefVoice, value: home._asrSummary),
                 ]),

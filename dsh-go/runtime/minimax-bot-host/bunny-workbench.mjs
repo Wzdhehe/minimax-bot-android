@@ -7,26 +7,38 @@ export function createWorkbench({db, session, invalidate, kick}) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_workbench (
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), selected TEXT, slots INTEGER NOT NULL,
     auto_review INTEGER NOT NULL, revision INTEGER NOT NULL);
-    INSERT OR IGNORE INTO bunny_workbench VALUES(1,NULL,2,0,0)`);
+    INSERT OR IGNORE INTO bunny_workbench(singleton,selected,slots,auto_review,revision) VALUES(1,NULL,2,0,0)`);
+  // 0 = no *session* cap. Physical broker stream capacity is independent.
+  if (!db.prepare('PRAGMA table_info(bunny_workbench)').all().some(c=>c.name==='child_limit')) {
+    db.exec(`ALTER TABLE bunny_workbench ADD COLUMN child_limit INTEGER NOT NULL DEFAULT 3`);
+  }
+  if (!db.prepare('PRAGMA table_info(bunny_workbench)').all().some(c=>c.name==='auto_rework')) {
+    db.exec(`ALTER TABLE bunny_workbench ADD COLUMN auto_rework INTEGER NOT NULL DEFAULT 0`);
+  }
+  db.exec('UPDATE bunny_workbench SET slots=2 WHERE slots NOT IN (0,2,3)');
   const row = db.prepare('SELECT * FROM bunny_workbench WHERE singleton=1');
-  const save = db.prepare('UPDATE bunny_workbench SET selected=?,slots=?,auto_review=?,revision=revision+1 WHERE singleton=1');
+  const save = db.prepare('UPDATE bunny_workbench SET selected=?,slots=?,auto_review=?,child_limit=?,auto_rework=?,revision=revision+1 WHERE singleton=1');
   const read = () => row.get();
   async function list() {
     const spaces = (await session.listSpaces()).map(({id,name,goal}) => ({id,name,goal:goal ?? ''}));
-    const {selected, slots, auto_review, revision} = read();
-    return {spaces,selected,slots,autoReview:Boolean(auto_review),revision};
+    const {selected, slots, auto_review, revision, child_limit, auto_rework} = read();
+    return {spaces,selected,slots,autoReview:Boolean(auto_review),childLimit:child_limit,autoRework:Boolean(auto_rework),revision};
   }
   async function change(body) {
     const state = await list();
     if (body?.revision !== state.revision) throw Error('version_conflict');
-    let {selected,slots,autoReview} = state;
+    let {selected,slots,autoReview,childLimit,autoRework} = state;
     const space = state.spaces.find(item => item.id === body.id);
     switch (body.op) {
       case 'settings':
-        if (!Number.isInteger(body.slots) || body.slots < 1 || body.slots > 4 ||
+        if (![0,2,3].includes(body.slots) ||
+            (body.childLimit !== undefined && (!Number.isInteger(body.childLimit) || body.childLimit<0 || body.childLimit>8)) ||
+            (body.autoRework !== undefined && typeof body.autoRework !== 'boolean') ||
             typeof body.autoReview !== 'boolean') throw Error('bunny_space_invalid');
         slots = body.slots;
         autoReview = body.autoReview;
+        childLimit = body.childLimit ?? childLimit;
+        autoRework = autoReview && (body.autoRework ?? autoRework);
         break;
       case 'select':
         if (body.id !== null && !space) throw Error('bunny_space_missing');
@@ -49,8 +61,8 @@ export function createWorkbench({db, session, invalidate, kick}) {
     // Compacted history is keyed by root session, raw turns by space. Drop
     // only the derived root summary on switch so it cannot cross worklines.
     if (state.selected !== selected) invalidate();
-    save.run(selected,slots,Number(autoReview));
-    if (state.slots < slots) await kick();
+    save.run(selected,slots,Number(autoReview),childLimit,Number(autoRework));
+    if (state.slots !== 0 && (slots === 0 || state.slots < slots)) await kick();
     return list();
   }
   return {read,list,change};
@@ -67,7 +79,7 @@ const instruction = [
 
 // Separate tool-free inference. No worker conversation, private reasoning,
 // other tasks, local grants or tool outputs enter this call.
-export function createIndependentReview({db,events,getTask,files,ask,now=Date.now}) {
+export function createIndependentReview({db,events,getTask,files,ask,rework,now=Date.now}) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_reviews(
     session_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, verdict TEXT NOT NULL,
     reason TEXT NOT NULL, at_ms INTEGER NOT NULL)`);
@@ -85,13 +97,13 @@ export function createIndependentReview({db,events,getTask,files,ask,now=Date.no
     const row = saved.get(task.sessionId);
     return row?.fingerprint === fingerprint ? {verdict:row.verdict,reason:row.reason,at:row.at_ms} : null;
   }
-  async function start(id,turnId,{automatic=false}={}) {
+  async function start(id,turnId,{automatic=false,allowRework=false}={}) {
     if (closed || !turnId || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw Error('bunny_task_invalid');
     const task = await getTask(id);
     if (closed || !task || task.state !== 'completed' || task.turnId !== turnId || !task.latestSeq)
       throw Error('version_conflict');
     if (active.has(id)) return;
-    if (active.size >= 4) throw Error('bunny_task_busy');
+    // createStreamPool queues reviews behind active native streams.
     const items = files(id);
     if (automatic && status(task,items)) return;
     const fingerprint = key(task,items);
@@ -129,9 +141,15 @@ export function createIndependentReview({db,events,getTask,files,ask,now=Date.no
       } catch { /* never expose broker diagnostics or accept malformed responses */ }
       if (closed || controller.signal.aborted) return;
       const latest = await getTask(id);
-      if (!closed && latest?.state==='completed' && key(latest,files(id))===fingerprint)
+      if (!closed && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
         save.run(id,fingerprint,verdict,reason,now());
-    })().catch(()=>{}).finally(()=>active.delete(id));
+        if (automatic && allowRework && verdict==='revise' && !incomplete && rework) {
+          // Retire this review before the next turn can publish its own result.
+          active.delete(id);
+          await rework(id,turnId,reason,()=>!closed && key(latest,files(id))===fingerprint);
+        }
+      }
+    })().catch(()=>{}).finally(()=>{ if (active.get(id)===entry) active.delete(id); });
   }
   async function close() {
     closed = true;
@@ -170,7 +188,9 @@ export function createStreamPool() {
       });
       try {
         signal?.throwIfAborted();
-        return await client.stream(input);
+        const {onAdmitted, ...request} = input;
+        onAdmitted?.();
+        return await client.stream(request);
       } finally {
         running--;
         pump();

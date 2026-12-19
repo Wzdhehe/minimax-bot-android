@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'bunny_files.dart';
+import 'bunny_execution.dart';
 import 'bunny_home.dart';
 import 'bunny_history.dart';
 import '../l10n/l10n.dart';
@@ -771,6 +772,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                     _timelineItem(context, item, zh, nowMs, bubble),
                 ],
           ],
+          if (task.children.isNotEmpty && !_hasMore)
+            BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),
           if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)
             BunnyReviewPanel(task: task, call: widget.call, refresh: _load),
           if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(agent: true),

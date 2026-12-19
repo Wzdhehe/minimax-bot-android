@@ -12,8 +12,8 @@ test('settings validate limits, keep current space and reject stale writes',asyn
   const board=createWorkbench({db,session,kick:()=>kicks++,invalidate:()=>resets++});
   await board.change({op:'select',revision:0,id:'a'});
   const config={op:'settings',autoReview:true,revision:1};
-  for (const slots of [0,1.2,5,'2']) await assert.rejects(board.change({...config,slots}),/invalid/);
-  await board.change({...config,slots:4});
+  for (const slots of [1,4,1.2,5,'2']) await assert.rejects(board.change({...config,slots}),/invalid/);
+  await board.change({...config,slots:0});
   await assert.rejects(board.change({op:'select',revision:1,id:null}),/version_conflict/);
   assert.deepEqual([board.read().selected,kicks,resets],['a',1,1]);
   db.close();
@@ -106,5 +106,23 @@ test('omitted attachments and quotes prevent full approval',async()=>{
     await flush();
     assert.equal(f.status().verdict,'partial');
     f.db.close();
+  }
+});
+
+test('upgrade preserves selection and review choice, resets retired slots and validates child limits',async()=>{
+  for(const old of [1,4]){
+    const db=new DatabaseSync(':memory:');
+    db.exec(`CREATE TABLE bunny_workbench(singleton INTEGER PRIMARY KEY,selected TEXT,slots INTEGER,
+      auto_review INTEGER,revision INTEGER); INSERT INTO bunny_workbench VALUES(1,'current',${old},1,7)`);
+    const board=createWorkbench({db,session:{listSpaces:async()=>[]},invalidate(){},kick(){}});
+    const s=await board.list();
+    assert.deepEqual([s.slots,s.childLimit,s.autoReview,s.autoRework,s.selected,s.revision],[2,3,true,false,'current',7]);
+    const opts={op:'settings',slots:3,revision:7,autoReview:true,autoRework:true};
+    for(const childLimit of [-1,9,1.5,'3'])await assert.rejects(board.change({...opts,childLimit}),/invalid/);
+    await board.change({...opts,childLimit:0});
+    await board.change({op:'settings',revision:8,slots:0,autoReview:false});
+    assert.equal(board.read().child_limit,0);
+    assert.equal(board.read().auto_rework,0);
+    db.close();
   }
 });

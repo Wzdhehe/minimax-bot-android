@@ -22,6 +22,7 @@ import 'bunny_ask_card.dart';
 import 'bunny_attachments.dart';
 import 'bunny_local_files.dart';
 import 'bunny_files.dart';
+import 'bunny_execution.dart';
 import 'bunny_markdown.dart';
 import 'bunny_model_sheet.dart';
 import 'bunny_schedules.dart';
@@ -252,7 +253,6 @@ class BunnyHome extends StatefulWidget {
     this.uploader,
     this.voice,
     this.settings,
-    this.asr,
     this.readFile,
     this.mirror,
     this.taskChat,
@@ -267,7 +267,6 @@ class BunnyHome extends StatefulWidget {
   final BunnyVideoUploader? uploader;
   final VoiceBridge? voice;
   final BunnySettings? settings;
-  final BunnyAsr? asr;
   final Future<Uint8List> Function(String path)? readFile;
   final BunnyDeliverablesMirror? mirror;
 
@@ -283,9 +282,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   late final BunnyVideoUploader uploader = widget.uploader ?? const ChannelBunnyVideoUploader();
   late final VoiceBridge voice = widget.voice ?? MethodChannelVoiceBridge();
   late final BunnySettings settings = widget.settings ?? BunnySettings();
-  late final BunnyAsr asr = widget.asr ?? BunnyAsr();
   late final BunnyDeliverablesMirror mirror = widget.mirror ?? DeviceBunnyDeliverablesMirror();
   final draft = TextEditingController();
+  final _draftFocus = FocusNode();
   final scroll = ScrollController();
 
   BunnyData? data;
@@ -299,7 +298,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   String? selectedId;
   BunnyData? replyQuote;
   BunnyAttachment? attachment;
-  String? _asrKey;
   bool _mmxReady = false;
   bool _showMic = true;
   bool _backgrounded = false;
@@ -463,7 +461,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     super.initState();
     if (widget.taskChat != null) {
       data = widget.taskChat!.catalog;
-      if (widget.settings != null) _refreshSettings();
+      _refreshSettings();
       return;
     }
     WidgetsBinding.instance.addObserver(this);
@@ -513,7 +511,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       unawaited(localFiles?.endTurn() ?? Future<void>.value());
     }
     if (widget.taskChat == null || widget.client == null) client.close();
-    asr.close();
+    _draftFocus.dispose();
     draft.dispose();
     _rowKeys.clear();
     super.dispose();
@@ -599,12 +597,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshSettings() async {
-    final key = await settings.readAsrKey();
     final mic = await settings.readShowMic();
-    final mmx = (key == null || key.isEmpty) && await BunnyMmx.ready();
+    final mmx = await BunnyMmx.ready();
     if (!mounted) return;
     setState(() {
-      _asrKey = key;
       _mmxReady = mmx;
       _showMic = mic;
     });
@@ -1101,7 +1097,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   String get _asrSummary {
-    final ready = _mmxReady || (_asrKey != null && _asrKey!.isNotEmpty);
+    final ready = _mmxReady;
     return 'MiniMax ASR · asr-1.0 · ${label(ready ? '已配置' : '未配置', ready ? 'configured' : 'not configured')}';
   }
 
@@ -1160,8 +1156,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               probe.close();
             }
           },
-          asrPage: (_) => BunnySettingsPage(settings: settings, tools: _toolState),
-          asrConfigured: () async => ((await settings.readAsrKey()) ?? '').isNotEmpty || await BunnyMmx.ready(),
         ),
       ),
     );
@@ -1645,15 +1639,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           _showError(label('没有录到声音', 'No audio recorded'));
           return;
         }
-        final key = _asrKey;
-        if (!_mmxReady && (key == null || key.isEmpty)) {
-          _showError(label('请先在设置中配置 ASR Key', 'Configure an ASR key in settings'));
+        if (!_mmxReady) {
+          _showError(label('请先配置 MMX CLI 与语音输入', 'Configure MMX CLI and voice input first'));
           return;
         }
         setState(() => transcribing = true);
-        final text = key == null || key.isEmpty
-            ? await BunnyMmx.transcribe(bytes)
-            : await asr.transcribe(key: key, wav: bytes);
+        final text = await BunnyMmx.transcribe(bytes);
         if (!mounted) return;
         final current = draft.text;
         final selection = draft.selection;
@@ -1678,7 +1669,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       return;
     }
-    if (!_showMic || (!_mmxReady && (_asrKey == null || _asrKey!.isEmpty))) return;
+    if (!_showMic || !_mmxReady) return;
     try {
       final permission = await voice.requestPermission();
       if (permission != VoicePermission.granted) {
@@ -2119,6 +2110,54 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     return model is Map && model['modelId'] is String ? model['modelId'] as String : label('工作模型', 'Agent');
   }
 
+  // Keep each outgoing bubble's choice while polling or recycling rows.
+  final _expandedOutgoing = <String>{};
+
+  Widget _outgoingText(String id, String text, Color color) {
+    final style = DefaultTextStyle.of(context).style.merge(
+      TextStyle(fontSize: 16, height: 1.5, color: color),
+    );
+    return LayoutBuilder(builder: (ctx, box) {
+      const lines = 8;
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(ctx),
+        textScaler: MediaQuery.textScalerOf(ctx),
+        locale: Localizations.localeOf(ctx),
+        maxLines: lines,
+      )..layout(maxWidth: box.maxWidth);
+      final long = painter.didExceedMaxLines;
+      painter.dispose();
+      if (!long) return Text(text, style: style);
+      final expanded = _expandedOutgoing.contains(id);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(text, style: style, maxLines: expanded ? null : lines,
+            overflow: expanded ? TextOverflow.clip : TextOverflow.ellipsis),
+          TextButton.icon(
+            key: Key('bunny.fold.$id'),
+            iconAlignment: IconAlignment.end,
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero, foregroundColor: color,
+              minimumSize: const Size(44, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => setState(() {
+              if (expanded) {
+                _expandedOutgoing.remove(id);
+              } else {
+                _expandedOutgoing.add(id);
+              }
+            }),
+            icon: Icon(expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 18),
+            label: Text(expanded ? label('收起', 'Show less') : label('显示更多', 'Show more')),
+          ),
+        ],
+      );
+    });
+  }
+
   Widget _userBubble(BunnyData row) {
     final id = '${row['id']}';
     final scheme = Theme.of(context).colorScheme;
@@ -2182,10 +2221,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                      Text(
-                        '${row['text'] ?? ''}',
-                        style: TextStyle(fontSize: 16, height: 1.5, color: colors.onPrimary),
-                      ),
+                      _outgoingText(id, '${row['text'] ?? ''}', colors.onPrimary),
                       if (row['file'] is String) _userAttachment(row, colors),
                     ],
                   ),
@@ -2427,12 +2463,72 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _expandDraft() async {
+    final restoreFocus = _draftFocus.hasFocus;
+    final send = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
+      fullscreenDialog: true,
+      builder: (ctx) => Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('bunny.draft.expanded'),
+                    controller: draft,
+                    autofocus: true,
+                    expands: true,
+                    minLines: null,
+                    maxLines: null,
+                    maxLength: 16000,
+                    textAlignVertical: TextAlignVertical.top,
+                    decoration: const InputDecoration(border: InputBorder.none, counterText: ''),
+                  ),
+                ),
+                Column(children: [
+                  IconButton(
+                    key: const Key('bunny.draft.collapse'),
+                    tooltip: label('收起输入框', 'Collapse editor'),
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_fullscreen_rounded),
+                  ),
+                  const Spacer(),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: draft,
+                    builder: (_, value, _) => IconButton.filled(
+                      key: const Key('bunny.draft.expanded.send'),
+                      tooltip: label('发送', 'Send'),
+                      onPressed: value.text.trim().isEmpty || !ready || sending || waiting || uploading || transcribing
+                          ? null : () => Navigator.pop(ctx, true),
+                      icon: const Icon(Icons.arrow_upward_rounded),
+                    ),
+                  ),
+                ]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ));
+    if (!mounted) return;
+    if (send == true) {
+      await _sendComposer();
+    } else if (restoreFocus) {
+      _draftFocus.requestFocus();
+    }
+  }
+
   Widget _composer(BuildContext context, bool compact) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final disabled = MediaQuery.disableAnimationsOf(context);
     final mode = permission;
-    final showMic = _showMic && (_mmxReady || (_asrKey != null && _asrKey!.trim().isNotEmpty));
+    final viewport = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom;
+    final maxLines = ((viewport - 240) / (MediaQuery.textScalerOf(context).scale(16) * 1.5)).floor().clamp(1, 6);
+    final style = theme.textTheme.bodyLarge!.copyWith(fontSize: 16, height: 1.5);
+    final showMic = recording || (_showMic && _mmxReady);
     const radius = BorderRadius.all(Radius.circular(26));
     return Padding(
       padding: EdgeInsets.fromLTRB(14, widget.taskChat == null ? 6 : 0, 14, compact ? 6 : 14),
@@ -2456,9 +2552,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               TextField(
                 key: widget.taskChat == null ? const Key('bunny.draft') : const Key('bunny.task.append.field'),
                 controller: draft,
+                focusNode: _draftFocus,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                style: style,
                 enabled: !busy && (widget.taskChat == null || !sending),
                 minLines: 1,
-                maxLines: compact ? 1 : 4,
+                maxLines: maxLines,
                 maxLength: 16000,
                 onTap: () {
                   if (selectedId != null) setState(() => selectedId = null);
@@ -2478,7 +2578,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       : lookupL10n(Localizations.localeOf(context)).bunnyWorkspaceSend,
                 ),
               ),
-              Row(
+              LayoutBuilder(builder: (context, box) => Row(
                 children: [
                   IconButton(
                     key: const Key('bunny.attach'),
@@ -2488,7 +2588,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.add_rounded),
                   ),
-                  TextButton.icon(
+                  Flexible(child: TextButton.icon(
                     key: const Key('bunny.permission'),
                     style: TextButton.styleFrom(
                       foregroundColor: colors.onSurfaceVariant,
@@ -2498,9 +2598,30 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                     ),
                     onPressed: ready && !waiting && !sending ? _choosePermission : null,
                     icon: Icon(bunnyPermissionIcon(mode), size: 17),
-                    label: Text(bunnyPermissionShort(context, mode), style: const TextStyle(fontSize: 12.5)),
-                  ),
+                    label: Text(bunnyPermissionShort(context, mode), maxLines:1, overflow:TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                  )),
                   const Spacer(),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: draft,
+                    builder: (_, value, _) {
+                      if (value.text.isEmpty) return const SizedBox.shrink();
+                      final painter = TextPainter(
+                        text: TextSpan(text: value.text, style: style),
+                        textDirection: Directionality.of(context),
+                        textScaler: MediaQuery.textScalerOf(context),
+                        maxLines: maxLines == 1 ? 1 : 2,
+                      )..layout(maxWidth: (box.maxWidth - 16).clamp(1.0, double.infinity));
+                      final show = painter.didExceedMaxLines;
+                      painter.dispose();
+                      if (!show) return const SizedBox.shrink();
+                      return IconButton(
+                        key: const Key('bunny.draft.expand'),
+                        tooltip: label('展开输入框', 'Expand editor'),
+                        onPressed: busy || sending || transcribing || recording ? null : _expandDraft,
+                        icon: const Icon(Icons.open_in_full_rounded, size: 20),
+                      );
+                    },
+                  ),
                   if (showMic)
                     IconButton(
                       key: const Key('bunny.mic'),
@@ -2541,7 +2662,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       ),
                     ),
                 ],
-              ),
+              )),
             ],
           ),
         ),

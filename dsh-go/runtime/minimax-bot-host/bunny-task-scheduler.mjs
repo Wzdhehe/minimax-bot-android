@@ -420,6 +420,7 @@ export function createBunnyTaskScheduler({
   const rounds = new Map();
   const capacity = () => {
     const count = concurrency();
+    if (count === 0) return Infinity;
     return Number.isInteger(count) && count >= 1 && count <= 4 ? count : 1;
   };
   function releaseSlot(round) {
@@ -1220,7 +1221,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras, interruptVersion } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion, rework } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1237,7 +1238,13 @@ export function createBunnyTaskScheduler({
         saveRuntime(sessionId, { state: TASK_STATES.cancelled, error: null, requestId: null, updatedAtMs: now() });
         throw failure('bunny_task_cancelled');
       }
-      const queueRequestId = queueKey('task-append', sessionId, id);
+      // Only the internal review hook can request a rework. Recheck inside
+      // the scheduler lock to avoid crossing a user append, stop or cleanup.
+      if (rework && (runtime.state !== TASK_STATES.completed || runtime.turnId !== rework.turnId ||
+          rounds.has(sessionId) || store.pendingInputCount(sessionId) || !rework.valid())) {
+        throw failure('version_conflict');
+      }
+      const queueRequestId = rework ? queueKey('review-rework', sessionId) : queueKey('task-append', sessionId, id);
       const existing = store.inputByQueue(sessionId, queueRequestId);
       if (existing) {
         if (existing.kind === TASK_INPUT_KINDS.append && existing.content === content &&

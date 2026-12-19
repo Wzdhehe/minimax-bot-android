@@ -5294,6 +5294,168 @@ abstract class L10n {
   /// **'知乎'**
   String get brandZhihu;
 
+  /// No description provided for @bunnyExecExecution.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务与执行'**
+  String get bunnyExecExecution;
+
+  /// No description provided for @bunnyExecUnlimited.
+  ///
+  /// In zh, this message translates to:
+  /// **'不限制'**
+  String get bunnyExecUnlimited;
+
+  /// No description provided for @bunnyExecCapacityInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时运行的任务会话数。不限制时，模型通道满载仍会等待。'**
+  String get bunnyExecCapacityInfo;
+
+  /// No description provided for @bunnyExecChildEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许任务调用子 Agent'**
+  String get bunnyExecChildEnable;
+
+  /// No description provided for @bunnyExecChildHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'子 Agent 仅接收分配的子问题，可离线计算，不能再派发。每次调用可能产生额外费用。'**
+  String get bunnyExecChildHint;
+
+  /// No description provided for @bunnyExecChildLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'单任务子 Agent 上限'**
+  String get bunnyExecChildLimit;
+
+  /// No description provided for @bunnyExecChildLimitInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'同一任务会话跨轮累计，调整后从下一轮生效。'**
+  String get bunnyExecChildLimitInfo;
+
+  /// No description provided for @bunnyExecChildModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'子 Agent 模型'**
+  String get bunnyExecChildModel;
+
+  /// No description provided for @bunnyExecReviewModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立复核模型'**
+  String get bunnyExecReviewModel;
+
+  /// No description provided for @bunnyExecUseTask.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随任务模型'**
+  String get bunnyExecUseTask;
+
+  /// No description provided for @bunnyExecUseMain.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随主聊模型'**
+  String get bunnyExecUseMain;
+
+  /// No description provided for @bunnyExecRework.
+  ///
+  /// In zh, this message translates to:
+  /// **'复核后自动返工'**
+  String get bunnyExecRework;
+
+  /// No description provided for @bunnyExecReworkInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅自动复核明确要求修改时触发，每个任务最多一次。返工和再复核会额外消耗额度。'**
+  String get bunnyExecReworkInfo;
+
+  /// No description provided for @bunnyExecChildStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止此子 Agent'**
+  String get bunnyExecChildStop;
+
+  /// No description provided for @bunnyExecChildInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行中断'**
+  String get bunnyExecChildInterrupted;
+
+  /// No description provided for @bunnyExecChildSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考摘要'**
+  String get bunnyExecChildSummary;
+
+  /// No description provided for @bunnyExecChildOutput.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回结果'**
+  String get bunnyExecChildOutput;
+
+  /// No description provided for @bunnyExecMmxShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'MMX CLI 和语音输入共用所选 MiniMax 供应商的 Key，地区跟随供应商。'**
+  String get bunnyExecMmxShared;
+
+  /// No description provided for @bunnyExecMic.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示语音输入按钮'**
+  String get bunnyExecMic;
+
+  /// No description provided for @bunnyExecMicHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启并配置 MMX Key 后，主聊和任务会话显示麦克风。'**
+  String get bunnyExecMicHint;
+
+  /// No description provided for @bunnyExecMmxTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'MMX CLI 与语音输入'**
+  String get bunnyExecMmxTitle;
+
+  /// No description provided for @bunnyExecContextOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'上下文上限（Token）'**
+  String get bunnyExecContextOverride;
+
+  /// No description provided for @bunnyExecContextDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空使用模型默认值'**
+  String get bunnyExecContextDefault;
+
+  /// No description provided for @bunnyExecContextInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入有效的正整数，不能超过模型上限'**
+  String get bunnyExecContextInvalid;
+
+  /// No description provided for @bunnyExecChildFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行失败，请检查模型与上下文设置'**
+  String get bunnyExecChildFailed;
+
+  /// No description provided for @bunnyExecChildGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'子 Agent · 最近 8 项'**
+  String get bunnyExecChildGroup;
+
+  /// No description provided for @bunnyExecModelUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选模型不可用，请重新选择'**
+  String get bunnyExecModelUnavailable;
+
   /// No description provided for @bunnyHistoryTitle.
   ///
   /// In zh, this message translates to:
@@ -5945,7 +6107,7 @@ abstract class L10n {
   /// No description provided for @bunnySpaceCost.
   ///
   /// In zh, this message translates to:
-  /// **'每次复核会额外调用一次主聊模型。只读核对任务说明、近期要求、结果及该任务的交付文本，可能产生费用。'**
+  /// **'每次复核会额外调用一次复核模型。只读核对任务说明、近期要求、结果及该任务的交付文本，可能产生费用。'**
   String get bunnySpaceCost;
 
   /// No description provided for @bunnySpaceReview.
@@ -6389,7 +6551,7 @@ abstract class L10n {
   /// No description provided for @bunnyPrefVoice.
   ///
   /// In zh, this message translates to:
-  /// **'语音识别模型'**
+  /// **'语音输入与工具'**
   String get bunnyPrefVoice;
 
   /// No description provided for @bunnyPrefTheme.

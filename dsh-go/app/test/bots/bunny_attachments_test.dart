@@ -4,7 +4,8 @@ import 'dart:typed_data';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
-import 'package:dsh_app/bunny/bunny_settings.dart';
+import 'package:dsh_app/bunny/bunny_mmx.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -188,12 +189,18 @@ void main() {
   testWidgets('ASR mic is shown only with a key, records and fills the draft', (tester) async {
     final client = FakeBunnyClient();
     final voice = FakeVoice();
-    final asr = FakeAsr()..text = '你好语音';
-    final settings = await memorySettings(secrets: {'bunny_asr': 'asr-secret'});
+    int calls = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(BunnyMmx.channel, (call) async {
+      if (call.method == 'mmxState') return {'ready':true};
+      expect(call.method, 'mmxMic');
+      expect(call.arguments, {'bytes':voice.wav});
+      calls++;
+      return '你好语音';
+    });
+    final settings = await memorySettings();
     await tester.pumpWidget(bunnyApp(BunnyHome(
       client: client,
       voice: voice,
-      asr: asr,
       settings: settings,
     )));
     await tester.pumpAndSettle();
@@ -207,8 +214,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(voice.stopCalls, 1);
-    expect(asr.seenKey, 'asr-secret');
-    expect(asr.seenWav, voice.wav);
+    expect(calls,1);
     final field = tester.widget<TextField>(find.byKey(const Key('bunny.draft')));
     expect(field.controller!.text, '你好语音');
     expect(find.text('asr-secret'), findsNothing);
@@ -216,17 +222,18 @@ void main() {
 
   testWidgets('ASR mic is hidden without a key or when disabled in settings', (tester) async {
     final client = FakeBunnyClient();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(BunnyMmx.channel, (call) async => {'ready': false});
     final noKey = await memorySettings();
     await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: noKey)));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('bunny.mic')), findsNothing);
 
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(BunnyMmx.channel, (call) async => {'ready': true});
     final disabled = await memorySettings(
-      secrets: {'bunny_asr': 'asr-secret'},
       prefsValues: {'bunny_asr_mic': false},
     );
-    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: disabled)));
+    await tester.pumpWidget(bunnyApp(BunnyHome(key:UniqueKey(),client: FakeBunnyClient(), settings: disabled)));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('bunny.mic')), findsNothing);
@@ -235,12 +242,14 @@ void main() {
   testWidgets('ASR failure shows a generic error without the key', (tester) async {
     final client = FakeBunnyClient();
     final voice = FakeVoice();
-    final asr = FakeAsr()..error = const BunnyAsrException();
-    final settings = await memorySettings(secrets: {'bunny_asr': 'asr-secret'});
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(BunnyMmx.channel, (call) async {
+      if (call.method == 'mmxState') return {'ready':true};
+      throw PlatformException(code:'error',message:'asr-secret');
+    });
+    final settings = await memorySettings();
     await tester.pumpWidget(bunnyApp(BunnyHome(
       client: client,
       voice: voice,
-      asr: asr,
       settings: settings,
     )));
     await tester.pumpAndSettle();

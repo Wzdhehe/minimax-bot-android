@@ -217,10 +217,10 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
                     Wrap(
                       spacing: 8,
                       children: [
-                        for (int i = 1; i <= 4; i++)
+                        for (final i in const [2, 3, 0])
                           ChoiceChip(
                             key: Key('bunny.slots.$i'),
-                            label: Text('$i'),
+                            label: Text(i == 0 ? l.bunnyExecUnlimited : '$i'),
                             selected: s['slots'] == i,
                             onSelected: busy
                                 ? null
@@ -231,6 +231,7 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
                       ],
                     ),
                     Text(l.bunnySpaceSlotsHint),
+                    Text(l.bunnyExecCapacityInfo),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(l.bunnySpaceAuto),

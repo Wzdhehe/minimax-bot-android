@@ -1107,3 +1107,15 @@ test('a queued follow-up never overlaps its own turn and cancellation stays loca
   assert.equal(w.submissions[2].content,'next');
   await s.close();
 });
+
+test('unlimited admits six independent sessions without parallel turns on one session', async () => {
+  const w=createWorld();
+  for (const id of ['a','b','c','d','e','f']) w.addTask(id);
+  const s=w.scheduler({concurrency:()=>0});
+  await s.kick();
+  assert.equal(w.submissions.length,6);
+  await s.append({sessionId:'a',text:'later',requestId:'again'});
+  await s.kick();
+  assert.equal(w.submissions.length,6);
+  await s.close();
+});
