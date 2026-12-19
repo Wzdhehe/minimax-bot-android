@@ -119,7 +119,7 @@ test('task resumes after approval with real planner payload and untrusted receip
   assert.ok(!packets[0].includes('phone_flow'));
   assert.ok(packets[1].includes('untrusted'));
   assert.ok(!packets[1].includes('lease'));
-  assert.deepEqual(client.calls.map(c=>c.phone),['start','step','step','end']);
+  assert.deepEqual(client.calls.map(c=>c.phone),['start','step','step','end','status']);
 });
 test('stopping from overlay invalidates a pending success receipt', async()=>{
   const client=native();
@@ -149,15 +149,62 @@ test('each mode asks first even for read-only access and full permissions',async
 
 test('identical second observe cannot reuse a previous result or permission',async()=>{
   const p={app,mode:'observe',steps:[]};
-  const run={role:'task',model,phoneApp:app,permissionMode:'bypassPermissions',
+  const run={role:'task',model,phoneApp:null,permissionMode:'bypassPermissions',
     source:{kind:'task',sessionId:'s'},permission:{...permission,action:'phone_flow',params:p}};
   let rounds=0;
-  const client=native(null,({onEvent})=>{
+  const client=native(null,({request,onEvent})=>{
+    assert.ok(request.tools.some(tool=>tool.function.name==='phone_flow'));
     assert.equal(++rounds,1);
     onEvent({choices:[{delta:{tool_calls:[{id:'repeat',function:{name:'phone_flow',arguments:JSON.stringify(p)}}]}}]});
   });
   await coordinate(run,{input:input(),check(){},client},()=>{});
   assert.equal(run.ask.steps[0].question,phoneQuestion(p));
   assert.notEqual(run.ask.permission.requestId,permission.requestId);
-  assert.deepEqual(client.calls.map(c=>c.phone),['start','end']);
+  assert.deepEqual(client.calls.map(c=>c.phone),['start','end','status']);
+});
+
+test('sensitive input never becomes a visible plan',()=>{
+  const question=value=>phoneQuestion({...params,steps:[{op:'input',target:'Search',value}]});
+  for (const value of ['mypassword','交易密码','验证码','银行','123','１２３','pin','foo@example.org','token'])
+    assert.equal(question(value),null);
+  assert.match(question('Bunny maps'),/Bunny maps/);
+});
+
+test('resumed task hides phone tools when another session owns the phone or the app changed',async()=>{
+  for (const status of [{busy:true},{app:'other.app'}]) {
+    const run={role:'task',model,phoneApp:app,permissionMode:'default',
+      permission:{...permission,action:'phone_flow',params:{app,mode:'observe',steps:[]}}};
+    let checked=false;
+    const client=native(null,({request,onEvent})=>{
+      checked=true;
+      assert.ok(!request.tools.some(tool=>tool.function.name==='phone_flow'));
+      onEvent(event('Finished'));
+    });
+    const stream=client.stream;
+    client.stream=args=>args.web?.phone==='status'
+      ? args.onEvent({web:{phone:true,...status}}) : stream(args);
+    await coordinate(run,{input:input(),check(){},client},()=>{});
+    assert.ok(checked);
+    assert.equal(run.phoneApp,null);
+  }
+});
+
+test('rejected value stays out of approval, tool events and model follow-up',async()=>{
+  const run={role:'task',model,phoneApp:app,permissionMode:'default'};
+  const records=[];
+  const p={...params,steps:[{op:'input',target:'Search',value:'mypassword'}]};
+  let rounds=0;
+  const client=native(null,({request,onEvent})=>{
+    if (++rounds===1) {
+      onEvent({choices:[{delta:{tool_calls:[{id:'unsafe',function:{name:'phone_flow',arguments:JSON.stringify(p)}}]}}]});
+    } else {
+      assert.ok(!JSON.stringify(request).includes('mypassword'));
+      onEvent(event('Stopped'));
+    }
+  });
+  await coordinate(run,{input:input(),check(){},client,onToolCall:e=>records.push(e)},()=>{});
+  assert.equal(rounds,2);
+  assert.ok(!run.ask);
+  assert.ok(!JSON.stringify(records).includes('mypassword'));
+  assert.deepEqual(client.calls,[]);
 });

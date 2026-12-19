@@ -702,7 +702,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const run = {
         id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
-        phoneApp: await phoneApp(ctx.client,ctx.model,ctx.signal),
+        phoneApp: round.permission?.action === 'phone_flow' && round.permission.allow
+          ? null : await phoneApp(ctx.client,ctx.model,ctx.signal),
         permissionMode: round.permissionMode, file: media.file, quote: round.extras?.quote,
         source: { kind: 'task', sessionId: ctx.sessionId, runId: round.runId, userMessageId: ctx.userId },
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),

@@ -39,6 +39,56 @@ class PhoneFlowTest {
     private fun approve() = gate.approve(id,PhonePlan(plan).question,app!!)
     private fun send(data:JSONObject) = gate.handle(data,{app},{surface},{cancelled})
     private fun step(i:Int,key:String="session1") = send(JSONObject().put("phone","step").put("session",key).put("index",i))
+    @Test fun revokeOnlyPendingMatchingGrantAndRetry() {
+        val question = PhonePlan(plan).question
+        approve()
+        assertFalse(gate.revoke("perm_other123", question))
+        assertFalse(gate.revoke(id, question+"!"))
+        assertTrue(gate.busy())
+        assertTrue(gate.revoke(id,question))
+        assertFalse(gate.busy())
+        assertEquals("approval_required",send(start).getString("error"))
+        approve()
+        assertTrue(send(start).getBoolean("ok"))
+        assertFalse(gate.revoke(id,question))
+        assertTrue(step(1).getBoolean("ok"))
+        gate.stop()
+        assertThrows(PhoneStop::class.java) { approve() }
+    }
+
+    @Test fun sensitiveValuesFailBeforeQuestionCreation() {
+        val input = JSONObject().put("op","input").put("target","Search")
+        val batch = JSONObject().put("app",app).put("mode","act").put("steps",org.json.JSONArray().put(input))
+        for (value in listOf("mypassword","交易密码","验证码","银行","123","１２３","pin","foo@example.org","token")) {
+            input.put("value",value)
+            assertThrows(PhoneStop::class.java) { PhonePlan(batch) }
+        }
+        input.put("value","Bunny maps")
+        assertTrue(PhonePlan(batch).question.contains("Bunny maps"))
+    }
+
+    @Test fun scanStormKeepsOneTrailingCheck() {
+        val queue = ArrayDeque<Runnable>()
+        val executor = java.util.concurrent.Executor { queue.add(it) }
+        val scans = PhoneScans()
+        var runs = 0
+        fun submit() {
+            scans.submit(executor) {
+                if (++runs == 1) {
+                    repeat(1000) { submit() }
+                    assertTrue(queue.isEmpty())
+                }
+            }
+        }
+        repeat(100) { submit() }
+        assertEquals(1,queue.size)
+        queue.removeFirst().run()
+        assertEquals(1,queue.size)
+        queue.removeFirst().run()
+        assertTrue(queue.isEmpty())
+        assertEquals(2,runs)
+    }
+
     @Test fun brokerRoutesOnlyApprovedLocalCommands() {
         val provider = NativeProvider("anthropic-messages","https://api.minimax.cn/anthropic/v1","fixture")
         val client = OkHttpClient()

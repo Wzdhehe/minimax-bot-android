@@ -143,6 +143,7 @@ internal object BunnyPhoneHost {
                 gate.approve(args["id"] as String,args["question"] as String,requireNotNull(target(c)))
                 return true
             }
+            "phoneRevoke" -> return gate.revoke(args["id"] as String, args["question"] as String)
             "phoneStop" -> gate.stop()
             "phoneState" -> Unit
             else -> error("unknown_operation")

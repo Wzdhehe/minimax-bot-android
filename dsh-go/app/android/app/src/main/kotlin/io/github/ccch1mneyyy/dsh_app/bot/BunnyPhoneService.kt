@@ -20,7 +20,27 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 private val protectedAction = Regex("删除|移除|清空|发送|提交|下单|购买|转账|授权|允许|分享|发布|确认|安装|卸载|拨打|delete|remove|clear all|send|submit|buy|purchase|transfer|allow|share|publish|confirm|install|call now", RegexOption.IGNORE_CASE)
-private val secret = Regex("(?i)(?:\\b(?:bearer|token|secret|api[_ -]?key)\\b|sk-[a-z0-9]|\\d{4,}|\\S+@\\S+)")
+
+// Coalesce changes during a scan into one trailing scan, including a late login sheet.
+internal class PhoneScans {
+    private val pending = AtomicBoolean()
+    private val dirty = AtomicBoolean()
+    fun submit(executor: java.util.concurrent.Executor, scan: () -> Unit) {
+        dirty.set(true)
+        if (!pending.compareAndSet(false, true)) return
+        try {
+            executor.execute {
+                dirty.set(false)
+                try { scan() } finally {
+                    pending.set(false)
+                    if (dirty.get()) submit(executor, scan)
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            pending.set(false) // service destroyed
+        }
+    }
+}
 
 /** No screenshot, coordinate injection, clipboard, hidden service or legacy DSH bridge. */
 class BunnyPhoneService : AccessibilityService() {
@@ -47,8 +67,7 @@ class BunnyPhoneService : AccessibilityService() {
             return
         }
         // A login sheet can appear while waiting for the next model response.
-        if (owner.pending.compareAndSet(false,true)) monitor.execute {
-            owner.pending.set(false)
+        owner.scans.submit(monitor) {
             if (foreground === owner) {
                 try {
                     snapshot(owner.app)
@@ -79,7 +98,7 @@ class BunnyPhoneService : AccessibilityService() {
             (Build.VERSION.SDK_INT < 28 || !PhoneSafety.protected(node.paneTitle)) &&
             node.className?.toString() != "android.webkit.WebView","protected_screen")
     }
-    private fun snapshot(app: String): View {
+    @Synchronized private fun snapshot(app: String): View {
         unlocked()
         val root = rootInActiveWindow ?: throw PhoneStop("window_missing")
         ensurePhone(root.packageName?.toString() == app,"app_changed")
@@ -97,7 +116,7 @@ class BunnyPhoneService : AccessibilityService() {
             // Never return an editable field's existing value.
             val label = (if (node.isEditable) node.hintText
                 else node.text ?: node.contentDescription)?.toString()?.trim().orEmpty()
-            val safe = if (secret.containsMatchIn(label)) "[redacted]" else label
+            val safe = if (PhoneSafety.secretText(label)) "[redacted]" else label
             if (safe.isNotEmpty() || node.isScrollable) items.add(Item(node,safe,node.isEditable))
         }
         ensurePhone(items.isNotEmpty(),"unreadable_screen")
@@ -107,7 +126,7 @@ class BunnyPhoneService : AccessibilityService() {
     private inner class WindowSession : PhoneSurface {
         @Volatile private var overlay: PhoneOverlay? = null
         lateinit var app: String
-        val pending = AtomicBoolean()
+        val scans = PhoneScans()
         private fun requireOverlay() = ensurePhone(!closed && overlay?.visible == true,"phone_stopped")
         @Volatile private var closed = false
         private var window = -1
@@ -198,7 +217,7 @@ class BunnyPhoneService : AccessibilityService() {
             val originalDescription = node.contentDescription?.toString()
             ensurePhone(!protectedAction.containsMatchIn(item.label) &&
                 !protectedAction.containsMatchIn(node.contentDescription?.toString().orEmpty()) &&
-                !secret.containsMatchIn(step.value.orEmpty()),"protected_action")
+                !(step.value != null && PhoneSafety.sensitiveValue(step.value)),"protected_action")
             check()
             unlocked()
             ensurePhone(node.refresh() && node.isVisibleToUser && node.isEnabled && !node.isPassword &&

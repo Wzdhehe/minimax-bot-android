@@ -154,11 +154,15 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
       if (request.permissionAction == 'phone_flow' && decision == 'allow') {
         if (!BunnyPhonePrompts.eligible(request)) throw StateError('expired');
         final visible = BunnyPhonePrompts.question(request);
-        if (!await BunnyPhone.approve(context, request.requestId, visible)) {
-          if (mounted) setState(() => _busy = false);
-          return;
-        }
-        if (!mounted || widget.request.requestId != request.requestId || !_canAct) return;
+        await BunnyPhone.submitOnce(
+          context, request.requestId, visible,
+          () => mounted && _canAct && widget.request.requestId == request.requestId &&
+              widget.request.sessionId == request.sessionId && BunnyPhonePrompts.eligible(widget.request) &&
+              BunnyPhonePrompts.question(widget.request) == visible,
+          () => widget.onPermission(decision),
+        );
+        if (mounted) setState(() => _busy = false);
+        return;
       }
       if (request.permissionAction == 'mmx' && decision == 'allow') {
         if (!await BunnyMmx.approve(context, request.requestId, request.question ?? _steps.first.question)) {
@@ -616,9 +620,11 @@ class BunnyPhonePrompts {
       if (choice == null || !context.mounted) return;
       try {
         if (!valid()) throw StateError('expired');
-        if (choice == 'allow' && !await BunnyPhone.approve(context,id,text)) return;
-        if (!valid()) throw StateError('expired');
-        await submit(id,choice);
+        if (choice == 'allow') {
+          await BunnyPhone.submitOnce(context, id, text, valid, () => submit(id, choice));
+        } else {
+          await submit(id, choice);
+        }
       } catch (_) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(

@@ -38,6 +38,7 @@ internal class PhonePlan(json: JSONObject) {
             val target = item.label("target")
             ensurePhone(!PhoneSafety.protected(target),"protected_screen")
             val value = if (op == "input") item.label("value") else null
+            ensurePhone(value == null || !PhoneSafety.sensitiveValue(value),"protected_action")
             ensurePhone(!select || value == null)
             ensurePhone(mode != "watch" || op in setOf("expect","wait"))
             ensurePhone(op != "scroll" || target in setOf("up","down"))
@@ -86,6 +87,16 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
         ensurePhone(active == null && grant == null,"phone_busy")
         seen[request] = now()+120_000
         grant = Grant(request,question,app,now()+30_000)
+    }
+
+    // Only a still-pending grant can be rolled back. Consumed requests stay in seen.
+    @Synchronized fun revoke(request: String, question: String): Boolean {
+        expire()
+        val g = grant ?: return false
+        if (g.request != request || g.question != question) return false
+        grant = null
+        seen.remove(request)
+        return true
     }
 
     @Synchronized fun stop(owner: PhoneSurface) {

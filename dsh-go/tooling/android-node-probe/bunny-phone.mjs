@@ -4,6 +4,18 @@
 const actions = ['tap','input','scroll','wait','expect'];
 const modes = ['observe','act','apply','watch','task'];
 const appId = /^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+$/;
+// Mirror PhoneSafety.protected before building or persisting an approval card.
+const privateWords = /登录|登入|登錄|注册|註冊|账号|帐号|账户|帐户|帳號|賬號|帳戶|賬戶|用户名|用戶名|密码|密碼|口令|通行密钥|验证码|驗證碼|动态码|短信码|身份验证|身份驗證|生物识别|人脸识别|指纹|解锁|安全码|手机号码|手机号|邮箱|银行|銀行|金融|证券|證券|基金|理财|理財|股票|保险|保險|期货|借款|贷款|借记卡|信用卡|钱包|錢包|付款|支付|收款|转账|轉帳|交易|充值|提现|余额|餘額|银行卡|投资|数字货币|加密货币|login|logon|signin|signup|register|account|username|userid|email|mobilephone|phonenumber|password|passwd|passcode|passkey|credential|verification|authenticat|onetime|otpcode|securitycode|biometric|fingerprint|unlock|bank|financ|payment|wallet|alipay|paypal|creditcard|debitcard|cardnumber|checkout|transfer|invest|broker|securities|trading|crypto|loan|mortgage|insurance|stockmarket|balance|deposit|withdraw/u;
+function protectedLabel(text) {
+  const normalized = text.normalize('NFKC').toLowerCase();
+  const joined = normalized.replace(/[^\p{L}\p{N}]/gu,'');
+  return privateWords.test(joined) || /(?<![a-z0-9])(pin|otp|cvv|cvc|2fa|mfa|pwd|iban|upi)(?![a-z0-9])/.test(normalized) ||
+    /^(pin|otp|pwd|cvv|cvc|2fa|mfa)$|^(pinentry|otpinput)/.test(joined);
+}
+function sensitiveValue(text) {
+  return protectedLabel(text) ||
+    /\b(?:bearer|token|secret|api[_ -]?key)\b|sk-[a-z0-9]|\p{Nd}{4,}|\S+@\S+|^[\p{Nd} .-]+$/iu.test(text.normalize('NFKC'));
+}
 function label(s) {
   return typeof s === 'string' && s.length > 0 && s.length <= 72 && s === s.trim() &&
     !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}「」]/u.test(s);
@@ -20,8 +32,8 @@ export function phoneQuestion(p) {
   if (p.mode === 'task') lines.push('目标「'+p.goal+'」· 模型可依序选做以下步骤，另计模型用量');
   for (const [i,s] of p.steps.entries()) {
     if (!only(s,s?.op === 'input' ? ['op','target','value'] : ['op','target']) ||
-        !actions.includes(s.op) || !label(s.target) ||
-        (s.op === 'input' && (!label(s.value) || p.mode === 'task')) ||
+        !actions.includes(s.op) || !label(s.target) || protectedLabel(s.target) ||
+        (s.op === 'input' && (!label(s.value) || sensitiveValue(s.value) || p.mode === 'task')) ||
         (s.op === 'scroll' && !['up','down'].includes(s.target)) ||
         (p.mode === 'watch' && !['wait','expect'].includes(s.op))) return null;
     const op = {tap:'点击',input:'填入',scroll:'滚动',wait:'等待',expect:'核对'}[s.op];

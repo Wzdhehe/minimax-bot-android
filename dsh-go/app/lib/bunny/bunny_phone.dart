@@ -5,7 +5,30 @@ import 'package:flutter/services.dart';
 class BunnyPhone {
   static const channel = MethodChannel('minimax/bot-settings');
 
-  static Future<bool> approve(BuildContext context, String id, String question) async {
+  static Future<void> submitOnce(
+    BuildContext context,
+    String id,
+    String question,
+    bool Function() valid,
+    Future<void> Function() submit,
+  ) async {
+    if (!valid()) throw StateError('expired');
+    if (!await _approve(context, id, question)) return;
+    try {
+      if (!valid()) throw StateError('expired');
+      await submit();
+    } catch (_) {
+      // A lost response may follow a successful start. Never stop an active session.
+      try {
+        await channel.invokeMethod<bool>('phoneRevoke', {'id': id, 'question': question});
+      } on Exception {
+        // Native expiry is the fallback when the channel is unavailable.
+      }
+      rethrow;
+    }
+  }
+
+  static Future<bool> _approve(BuildContext context, String id, String question) async {
     try {
       return await channel.invokeMethod<bool>('phoneApprove', {'id': id, 'question': question}) == true;
     } on PlatformException catch (error) {

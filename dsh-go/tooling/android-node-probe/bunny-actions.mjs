@@ -3,7 +3,7 @@
 // user a question, delegate a self-contained task to the work model, and
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
-import { phoneQuestion, phoneTool, runPhone } from './bunny-phone.mjs';
+import { phoneApp, phoneQuestion, phoneTool, runPhone } from './bunny-phone.mjs';
 import { mmxTool, mmxQuestion, mmxValue, runMmx } from './bunny-mmx.mjs';
 import { webTools, isWeb, webInput, webResult } from './bunny-web-tools.mjs';
 import { fileTools, isFileTool, executeFileTool, mutationTarget } from './bunny-file-tools.mjs';
@@ -1627,7 +1627,7 @@ export async function coordinate(run, { client, input, signal, check, files, onP
       if (action.name === 'phone_flow' && (agent !== 'task' || !run.phoneApp ||
           run.phoneApp !== action.params.app || !phoneQuestion(action.params))) {
         const result = JSON.stringify({ok:false,error:'invalid_phone_plan'});
-        messages.push({role:'assistant',content:assistantText(),toolCall:{id:action.id,name:action.name,args:action.params}});
+        messages.push({role:'assistant',content:assistantText(),toolCall:{id:action.id,name:action.name,args:{}}});
         messages.push({role:'tool',toolCallId:action.id,name:action.name,content:result});
         continue;
       }
@@ -1706,6 +1706,14 @@ export async function coordinate(run, { client, input, signal, check, files, onP
   const requestTools = role === 'task'
     ? toolsForRequest({ role: 'task', hasAttachments })
     : toolsForRequest({ role: 'assistant', recall, notes: notes?.context(), greeting: isGreetingOnly(latestUserText), hasWorker: Boolean(run.worker), hasAttachments });
+  // The pending grant hides the app until start consumes it and end releases the session.
+  if (role === 'task' && run.permission?.action === 'phone_flow' && run.permission.allow) {
+    run.phoneApp = null;
+    if (run.permissionResultOutcome === 'executed') {
+      const available = await phoneApp(client,run.model,signal);
+      if (available === run.permission.params.app) run.phoneApp = available;
+    }
+  }
   if (role === 'task' && run.phoneApp) requestTools.push(phoneTool(run.phoneApp));
   if (role === 'task' && children) {
     requestTools.push({

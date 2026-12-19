@@ -23,6 +23,11 @@ internal object PhoneSafety {
         "银行|银行业|icbc|cmbchina|unionpay|wechatpay|googlepay|gpay|samsungpay|cashapp|revolut|monzo|" +
         "coinbase|binance|metamask|venmo|robinhood|fidelity|schwab|wellsfargo|hsbc|wealth|forex|stockexchange"
     )
+    private val secret = Regex("(?i)(?:\\b(?:bearer|token|secret|api[_ -]?key)\\b|sk-[a-z0-9]|\\d{4,}|\\S+@\\S+)")
+    fun secretText(text: String) = secret.containsMatchIn(Normalizer.normalize(text, Normalizer.Form.NFKC))
+    fun sensitiveValue(text: String) = protected(text) || secretText(text) ||
+        Normalizer.normalize(text, Normalizer.Form.NFKC).all { it.isDigit() || it in " -." }
+
     private val separators = Regex("[^\\p{L}\\p{N}]")
     private val privateWords = Regex(
         "登录|登入|登錄|注册|註冊|账号|帐号|账户|帐户|帳號|賬號|帳戶|賬戶|用户名|用戶名|密码|密碼|口令|通行密钥|" +

@@ -136,6 +136,32 @@ void main() {
     expect(log.length, 3);
   });
 
+  testWidgets('failed or stale decisions revoke only the pending grant', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <String>[];
+    var valid = true;
+    const id = 'perm_pending1';
+    const question = 'Phone Use · demo.app · observe';
+    messenger.setMockMethodCallHandler(BunnyPhone.channel, (call) async {
+      expect(call.arguments, {'id': id, 'question': question});
+      calls.add(call.method);
+      if (calls.length == 3) valid = false;
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(BunnyPhone.channel, null));
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final context = tester.element(find.byType(Scaffold));
+    var attempts = 0;
+    Future<void> decide() => BunnyPhone.submitOnce(context, id, question, () => valid, () async {
+      attempts++;
+      throw StateError('lost response');
+    });
+    await expectLater(decide(), throwsStateError);
+    await expectLater(decide(), throwsStateError);
+    expect(attempts, 1);
+    expect(calls, ['phoneApprove', 'phoneRevoke', 'phoneApprove', 'phoneRevoke']);
+  });
+
   for (final compact in [true, false]) {
     testWidgets('explicit Phone Use grant in task card, compact=$compact', (tester) async {
       const question = 'Phone Use · demo.app · act\n1. 点击「Search」';
