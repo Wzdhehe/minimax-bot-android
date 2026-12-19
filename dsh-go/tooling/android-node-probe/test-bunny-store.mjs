@@ -517,6 +517,16 @@ if (library === '--input-digests') {
     const esbuild = await import('../model-sdk-probe/node_modules/esbuild/lib/main.js');
     const runtime = await esbuild.build({ platform: 'node', target: 'node24', format: 'esm',
       bundle: true, write: false, metafile: true, absWorkingDir: here,
+      // Keep the random scratch path out of esbuild's source comments.
+      // Only the stdin entry may resolve the verified intermediate bundle.
+      plugins: [{ name: 'bunny-preview-store', setup(b) {
+        b.onResolve({ filter: /^\.\/store\.mjs$/ }, args => {
+          if (args.importer === '<stdin>') return { path: 'store.mjs', namespace: 'bunny-verified' };
+        });
+        b.onLoad({ filter: /^store\.mjs$/, namespace: 'bunny-verified' }, () => ({
+          contents: fs.readFileSync(join(dir, 'store.mjs')), loader: 'js', resolveDir: dir,
+        }));
+      } }],
       banner: { js: "import {createRequire as previewRequire} from 'node:module'; const require=previewRequire(import.meta.url);" },
       stdin: { resolveDir: dir, contents: `
         import * as api from './store.mjs';
@@ -524,6 +534,7 @@ if (library === '--input-digests') {
         export const startMobileBotRuntime = options => startPreview(api, options);
       ` },
     });
+    assert.ok(Object.hasOwn(runtime.metafile.inputs, 'bunny-verified:store.mjs'));
     const hash = value => createHash('sha256').update(value).digest('hex');
     fs.mkdirSync(wrapper);
     const files = { 'runtime.mjs': runtime.outputFiles[0].contents, 'filesystem.mjs': fs.readFileSync(join(dir, 'fs.mjs')),
@@ -532,7 +543,7 @@ if (library === '--input-digests') {
     for (const [name, value] of Object.entries(files)) fs.writeFileSync(join(wrapper, name), value);
     const root = join(here, '../mobile-runtime-bundle');
     const paths = [script, join(host, 'mobile-filesystem.mjs'), ...Object.keys(runtime.metafile.inputs)
-      .filter(name => name !== '<stdin>' && !resolve(here, name).startsWith(dir + '/'))
+      .filter(name => name !== '<stdin>' && name !== 'bunny-verified:store.mjs' && !resolve(here, name).startsWith(dir + '/'))
       .map(name => resolve(here, name)).filter(name => name.startsWith(resolve(here, '../..')) && !name.includes('node_modules'))];
     const inputs = Object.fromEntries(paths.map(name => [relative(root, name).split(sep).join('/'), hash(fs.readFileSync(name))]));
     fs.writeFileSync(join(wrapper, 'mobile-manifest.json'), JSON.stringify({
