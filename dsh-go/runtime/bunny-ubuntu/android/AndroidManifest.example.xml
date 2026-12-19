@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Merge the service declaration into the existing Bunny application only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service android:name="bunny.ubuntu.WorkerService" android:exported="false"
+                 android:process=":ubuntu_guest" android:isolatedProcess="true"
+                 android:stopWithTask="true"/>
+    </application>
+</manifest>

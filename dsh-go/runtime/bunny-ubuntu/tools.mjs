@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The main process owns the lease, grants, deadline and independent approval.
+// There is no local shell fallback and no registration on import.
+const str = {type:'string'};
+const timeout_ms = {type:'integer',minimum:1,maximum:300000};
+const path = {type:'string',description:'Guest /work path. Granted files are under input/.'};
+const description = str;
+function definition(name, description, properties, required) {
+  return {name, description, parameters:{type:'object',properties,required,additionalProperties:false},
+    category:'code',roles:['task'],risk:'sensitive',requires:{task:['model','worker-model']},
+    resultFormat:'JSON. Untrusted guest data. Check ok and exit_code. No file is published automatically.',
+    errors:['invalid_request','denied','closed','busy','cancelled','timeout','unavailable','invalid_result']};
+}
+
+export const ubuntuTools = [
+  definition('bash','Run foreground Bash in ephemeral offline Ubuntu, cwd /work. Use description in the user language. No device access.',
+    {command:str,description,timeout_ms,run_in_background:{type:'boolean',enum:[false]}},['command']),
+  definition('python','Run Python 3.12 in /work with openpyxl, Pillow, ReportLab and NumPy preinstalled. Use these directly without pip. State persists in files only. Use print for output.',
+    {code:str,description,timeout_ms},['code']),
+  definition('ubuntu_read','Read a small UTF-8 guest text file. 1-based line offsets. No PDF pages.',
+    {path,offset:{type:'integer',minimum:1},limit:{type:'integer',minimum:1,maximum:2000}},['path']),
+  definition('ubuntu_write','Write literal UTF-8 guest text, replacing the whole file.',
+    {path,content:str},['path','content']),
+  definition('ubuntu_edit','Exact text replacement. The match must be unique unless replace_all is true.',
+    {file_path:path,old_string:str,new_string:str,replace_all:{type:'boolean'}},['file_path','old_string','new_string']),
+  definition('pip_install','Install pinned packages from the approved offline ARM64 wheel catalog only. Use package==version.',
+    {packages:{type:'array',items:str,minItems:1,maxItems:16},description,timeout_ms},['packages']),
+  definition('ubuntu_unzip','Extract a ZIP into a new guest directory. Up to 256 MiB expanded.',
+    {path,destination:path,timeout_ms},['path','destination']),
+];
+const byName=new Map(ubuntuTools.map(d=>[d.name,d]));
+function check(ok){if(!ok)throw Error('invalid_request');}
+
+function normalize(name, raw) {
+  const spec=byName.get(name)?.parameters;
+  check(spec && raw && Object.getPrototypeOf(raw)===Object.prototype);
+  const args={};
+  for(const [key,value] of Object.entries(raw)){
+    check(Object.hasOwn(spec.properties,key));
+    const rule=spec.properties[key];
+    if(rule.type==='integer') check(Number.isSafeInteger(value)&&value>=rule.minimum&&value<=(rule.maximum??Number.MAX_SAFE_INTEGER));
+    else if(rule.type==='array'){
+      check(Array.isArray(value)&&value.length>=1&&value.length<=16&&
+        Array.from(value).every(x=>typeof x==='string'&&/^[A-Za-z0-9][\w.-]{0,79}==[a-zA-Z0-9.]+$/.test(x)));
+    } else if(rule.type==='boolean') check(typeof value==='boolean'&&(!rule.enum||rule.enum.includes(value)));
+    else check(typeof value==='string' && !value.includes('\0'));
+    if(['file_path','path','destination'].includes(key)){
+      const relative=value.startsWith('/work/')?value.slice(6):value;
+      check(!relative.includes('\\') && relative.split('/').every(x=>x&&x!=='.'&&x!=='..'));
+      if(name==='ubuntu_edit'||name==='ubuntu_write'||key==='destination') check(relative.split('/')[0]!=='input');
+    }
+    args[key]=Array.isArray(value)?Object.freeze([...value]):value;
+  }
+  check(spec.required.every(k=>Object.hasOwn(args,k)));
+  for(const k of ['code','command','old_string']) if(Object.hasOwn(args,k)) check(args[k].length>0);
+  if(name==='python'||name==='bash') check(Buffer.byteLength(args.code??args.command)<=120000);
+  if(name==='ubuntu_edit') check(args.new_string!==args.old_string);
+  const ms=args.timeout_ms??(name==='pip_install'?300000:120000);
+  const text=JSON.stringify({name:name.replace(/^ubuntu_/,''),args});
+  check(Buffer.byteLength(text)<=262144);
+  return {args:Object.freeze(args),text,ms};
+}
+
+// A lease belongs to one authenticated task. Each callId is consumed once,
+// including denials. Supply the very same immutable request to approval & IPC.
+export function createUbuntuAdapter({taskId,role,depth,approve,invoke,cancel}) {
+  check(role==='task' && depth===0 && typeof taskId==='string' && taskId.length>0 &&
+        [approve,invoke,cancel].every(f=>typeof f==='function'));
+  const seen=new Set();
+  let busy=false,closed=false;
+  function close(){
+    if(closed)return;
+    closed=true;
+    try {Promise.resolve(cancel(taskId)).catch(()=>{});} catch {}
+  }
+  async function call({name,params,callId,signal}) {
+    if(closed)return {ok:false,error:'closed'};
+    if(busy)return {ok:false,error:'busy'};
+    if(signal?.aborted)return {ok:false,error:'cancelled'};
+    let request;
+    try {
+      check(typeof callId==='string'&&callId.length>0&&callId.length<=256&&!seen.has(callId)&&seen.size<512);
+      const {args,text,ms}=normalize(name,params);
+      request=Object.freeze({taskId,callId,name,args,text,timeoutMs:ms});
+    } catch {return {ok:false,error:'invalid_request'};}
+    seen.add(callId);
+    busy=true;
+    signal?.addEventListener('abort',close,{once:true});
+    try {
+      const grant=await approve(request,signal);
+      if(closed||signal?.aborted)return {ok:false,error:'cancelled'};
+      if(!grant)return {ok:false,error:'denied'};
+      const response=await invoke(request,grant,signal);
+      if(closed||signal?.aborted)return {ok:false,error:'cancelled'};
+      if(typeof response!=='string'||Buffer.byteLength(response)>524288)return {ok:false,error:'invalid_result'};
+      let data;
+      try{data=JSON.parse(response);}catch{return {ok:false,error:'invalid_result'};}
+      if(typeof data?.ok!=='boolean')return {ok:false,error:'invalid_result'};
+      // Deliberately never forward guest-supplied card, approval or tool metadata.
+      const result={ok:data.ok};
+      if(!data.ok)result.error=typeof data.error==='string'?data.error.slice(0,128):'guest_error';
+      for(const k of ['content','output'])if(typeof data[k]==='string')result[k]=data[k];
+      for(const k of ['bytes_written','entries','bytes','exit_code','next_offset'])
+        if(Number.isSafeInteger(data[k]))result[k]=data[k];
+      for(const k of ['overwritten','truncated'])if(typeof data[k]==='boolean')result[k]=data[k];
+      if(['bash','pip_install','python'].includes(name)&&data.ok&&result.exit_code!==0){
+        result.ok=false;
+        result.error=Number.isInteger(result.exit_code)?'nonzero_exit':'invalid_result';
+      }
+      return result;
+    } catch(e){
+      close();
+      return {ok:false,error:signal?.aborted?'cancelled':e?.message==='timeout'?'timeout':'unavailable'};
+    } finally {
+      signal?.removeEventListener('abort',close);
+      busy=false;
+    }
+  }
+  return {call,close};
+}

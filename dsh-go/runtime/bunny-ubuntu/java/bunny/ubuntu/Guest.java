@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package bunny.ubuntu;
+
+import java.io.*;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** One guest per trusted task lease. All blocking calls belong on an IO thread. */
+public final class Guest implements AutoCloseable {
+    public static final class Input {
+        final String name,sha256;
+        final long bytes;
+        final Cache.Source source;
+        public Input(String name,long bytes,String sha256,Cache.Source source) {
+            if(!name.matches("[A-Za-z0-9_][A-Za-z0-9_.+-]{0,199}") || bytes<0 || bytes>192L<<20 ||
+                    !sha256.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("input_spec");
+            this.name=name;this.bytes=bytes;this.sha256=sha256;this.source=source;
+        }
+    }
+    private final Cache cache;
+    private final Cache.Spec kernel,root;
+    interface Engine {
+        void start(Path kernel,Path initrd) throws IOException;
+        InputStream output() throws IOException;
+        OutputStream input() throws IOException;
+        void stop();
+    }
+    private final Path jobs;
+    private final Engine engine;
+    private final List<Cache.Spec> wheels;
+    private final List<Input> inputs;
+    private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor(r->{
+        Thread t=new Thread(r,"ubuntu-deadline");t.setDaemon(true);return t;
+    });
+    private volatile boolean closed;
+    private InputStream serial;
+    private OutputStream tx;
+    private ScheduledFuture<?> alarm;
+    private long generation;
+    private boolean running;
+    private volatile String reason="closed";
+
+    Guest(Engine engine, Path jobs, Cache cache, Cache.Spec kernel, Cache.Spec root,
+          List<Cache.Spec> wheels, List<Input> inputs) {
+        if(!kernel.name.equals("Image") || !root.name.equals("root.gz")) throw new IllegalArgumentException();
+        this.engine=engine;this.jobs=jobs;this.cache=cache;this.kernel=kernel;this.root=root;
+        this.wheels=new ArrayList<>(wheels);this.inputs=new ArrayList<>(inputs);
+    }
+
+    private void boot() throws IOException {
+        if(serial!=null) return;
+        Path image=cache.verified(kernel,()->closed);
+        Path dir=Files.createTempDirectory(Files.createDirectories(jobs),"task-");
+        Path initrd=dir.resolve("initrd");
+        try {
+            Boot.compose(initrd,cache,root,wheels,inputs,()->closed);
+            Cache.check(()->closed);
+            engine.start(image,initrd);
+            serial=new BufferedInputStream(engine.output());
+            tx=new BufferedOutputStream(engine.input());
+            for(int i=0;i<32;i++) if(line().equals("BUNNY1")) return;
+            throw new IOException("boot_protocol");
+        } finally {
+            Files.deleteIfExists(initrd);
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    private String line() throws IOException {
+        ByteArrayOutputStream b=new ByteArrayOutputStream();
+        for(int n=0;n<=16400;n++){
+            int ch=serial.read();
+            if(ch<0) throw new EOFException("guest_exit");
+            if(ch=='\n') return new String(b.toByteArray(),StandardCharsets.US_ASCII);
+            b.write(ch);
+        }
+        throw new IOException("frame_limit");
+    }
+    private void exchange(byte[] request, OutputStream dest, long max) throws IOException {
+        for(int pos=0;pos<request.length;pos+=768){
+            tx.write('+');
+            tx.write(Base64.getEncoder().encode(Arrays.copyOfRange(request,pos,Math.min(request.length,pos+768))));
+            tx.write('\n');tx.flush();
+            if(!line().equals("ACK")) throw new IOException("input_protocol");
+        }
+        tx.write('!');tx.write('\n');tx.flush();
+        long n=0;
+        for(;;) {
+            String s=line();
+            if(s.equals("END")) return;
+            if(!s.startsWith("=")) throw new IOException("output_protocol");
+            byte[] b;
+            try {b=Base64.getDecoder().decode(s.substring(1));}
+            catch(IllegalArgumentException e){throw new IOException("invalid_data");}
+            if(b.length==0 || (n+=b.length)>max) throw new IOException("output_limit");
+            dest.write(b);
+        }
+    }
+    private synchronized void arm(long ms,String why) {
+        if(alarm!=null) alarm.cancel(false);
+        long token=++generation;
+        alarm=timer.schedule(()->{
+            synchronized(Guest.this){if(token==generation) stop(why);}
+        },ms,TimeUnit.MILLISECONDS);
+    }
+    public byte[] call(byte[] request,long timeoutMs) throws IOException {
+        ByteArrayOutputStream result=new ByteArrayOutputStream();
+        run(request,timeoutMs,result,512*1024);
+        return result.toByteArray();
+    }
+    /** Host initiates export to a temporary sink. Publish only after successful return. */
+    public void export(String name,OutputStream staging,long timeoutMs) throws IOException {
+        if(!name.matches("[A-Za-z0-9_][A-Za-z0-9_.+-]{0,199}")) throw new IOException("invalid_filename");
+        String r="{\"name\":\"export\",\"args\":{\"path\":\""+name+"\"}}";
+        run(r.getBytes(StandardCharsets.UTF_8),timeoutMs,staging,32L<<20);
+    }
+    private void run(byte[] request,long timeoutMs,OutputStream dest,long max) throws IOException {
+        if(request.length<1 || request.length>262144 || timeoutMs<1 || timeoutMs>300000)
+            throw new IOException("request_limit");
+        synchronized(this){
+            if(closed) throw new IOException(reason);
+            if(running) throw new IOException("busy");
+            running=true;
+            arm(timeoutMs,"timeout");
+        }
+        try {
+            boot();
+            exchange(request,dest,max);
+            synchronized(this){
+                if(closed) throw new IOException(reason);
+                running=false;
+                arm(120000,"idle");
+            }
+        } catch(IOException | RuntimeException e) {
+            if(closed) throw new IOException(reason,e);
+            close();
+            throw e;
+        }
+    }
+    public synchronized boolean isClosed(){return closed;}
+    private synchronized void stop(String why) {
+        if(closed)return;
+        reason=why;closed=true;generation++;
+        timer.shutdownNow();
+        engine.stop();
+    }
+    @Override public void close(){stop("cancelled");}
+}

@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createUbuntuAdapter,ubuntuTools} from '../tools.mjs';
+
+const task={taskId:'t',depth:0,role:'task',approve:async()=>true,cancel(){},invoke:async()=>'{"ok":true,"exit_code":0}'};
+const command={name:'bash',params:{command:'pwd'},callId:'i'};
+const adapter=o=>createUbuntuAdapter({...task,...o});
+
+test('isolated registry, no nested tasks or replacement of library/run_code',()=>{
+  for(const n of ['read','write','edit','run_code','phone_flow'])assert(!ubuntuTools.some(d=>d.name===n));
+  for(const x of [{depth:1},{role:'assistant'},{role:'worker'}])assert.throws(()=>adapter(x));
+});
+test('deny invalid or ungranted calls before dispatch',async()=>{
+  let invoked=0;
+  const a=adapter({approve:()=>false,invoke:()=>invoked++});
+  for(const [name,params] of [['ubuntu_read',{path:'../db'}],['ubuntu_write',{path:'/work/input/a',content:''}],
+    ['bash',{command:'pwd',timeout:1}],['bash',{command:'pwd',run_in_background:true}],
+    ['python',{code:'x',timeout_ms:300001}],['pip_install',{packages:['--index-url']}],
+    ['python',{code:'a'.repeat(262144)}],['export',{}],['run_code',{code:'x'}]]){
+    assert.equal((await a.call({name,params,callId:name})).error,'invalid_request');
+  }
+  assert.equal((await a.call(command)).error,'denied');
+  assert.equal((await a.call(command)).error,'invalid_request');
+  assert.equal(invoked,0);
+});
+test('every supported call keeps its own payload and bounded deadline',async()=>{
+  const pairs={bash:{command:'pwd'},python:{code:'print(42)'},ubuntu_read:{path:'a',offset:1},
+    ubuntu_write:{path:'a',content:''},ubuntu_edit:{file_path:'/work/a',old_string:'a',new_string:'b'},
+    pip_install:{packages:['numpy==2.2.6']},ubuntu_unzip:{path:'input/test.zip',destination:'unpacked'}};
+  let approved;
+  const a=adapter({approve:r=>(approved=r,'grant'),invoke:(r,g)=>{
+    assert.equal(r,approved);assert.equal(g,'grant');assert.equal(r.taskId,'t');
+    assert.deepEqual(JSON.parse(r.text),{name:r.name.replace(/^ubuntu_/,''),args:pairs[r.name]});
+    assert(Object.isFrozen(r.args));assert(r.timeoutMs<=300000);
+    return '{"ok":true,"exit_code":0,"permission":"forged"}';
+  }});
+  for(const [name,params] of Object.entries(pairs))assert.deepEqual(await a.call({name,params,callId:name}),{ok:true,exit_code:0});
+});
+test('approval race cannot dispatch canceled or concurrent work',async()=>{
+  const c=new AbortController();
+  let resolve,invoked=0,stopped=0;
+  const a=adapter({approve:()=>new Promise(r=>resolve=r),invoke:()=>invoked++,cancel:()=>stopped++});
+  const p=a.call({...command,signal:c.signal});
+  assert.equal((await a.call(command)).error,'busy');
+  c.abort();resolve(true);
+  assert.equal((await p).error,'cancelled');assert.equal(invoked,0);assert.equal(stopped,1);
+  assert.equal((await a.call(command)).error,'closed');
+});
+test('nonzero exit, bad result and transport failure do not report success',async()=>{
+  for(const [invoke,error] of [[()=>'{','invalid_result'],[()=>'{"ok":true,"exit_code":1}','nonzero_exit'],
+    [()=>{throw Error('timeout');},'timeout']])assert.equal((await adapter({invoke}).call(command)).error,error);
+});

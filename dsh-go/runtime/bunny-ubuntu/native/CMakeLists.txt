@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+cmake_minimum_required(VERSION 3.22)
+project(bunny_vm_bridge LANGUAGES C)
+if(NOT ANDROID OR NOT ANDROID_ABI STREQUAL "arm64-v8a")
+  message(FATAL_ERROR "The Ubuntu JNI bridge is ARM64 Android only")
+endif()
+add_library(bunny_vm_bridge SHARED bridge.c)
+target_compile_features(bunny_vm_bridge PRIVATE c_std_11)
+target_compile_options(bunny_vm_bridge PRIVATE -Wall -Wextra -Werror -fvisibility=hidden)
+target_link_options(bunny_vm_bridge PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,now -Wl,-z,relro)
+target_link_libraries(bunny_vm_bridge PRIVATE dl)
