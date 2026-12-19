@@ -26,6 +26,7 @@ import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeFileCommitHost
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeSnapshotHost
 import io.github.ccch1mneyyy.dsh_app.model.NativeModelBroker
 import io.github.ccch1mneyyy.dsh_app.model.BunnyWeb
+import io.github.ccch1mneyyy.dsh_app.bot.BunnyPhoneHost
 import io.github.ccch1mneyyy.dsh_app.bot.BunnyMmx
 import java.io.Closeable
 import java.io.File
@@ -130,6 +131,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                 val selected = permitted.firstOrNull() ?: ("unconfigured" to "unconfigured")
                 val preview = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
                 val network = NativeModelBroker(store::resolveForModelBroker,
+                    phone = if (preview) { body, cancelled -> BunnyPhoneHost.command(context,body,cancelled) } else null,
                     web = if (preview) BunnyWeb() else null, mmx = if (preview) BunnyMmx.gate else null,
                     searchProvider = { BunnyMmx.search(context,it) }
                 ).also { broker = it }
@@ -222,6 +224,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
     }
     fun closeAsync(): CompletableFuture<Unit> {
         closing.set(true)
+        BunnyPhoneHost.stop()
         healthGate?.close()
         identity.completeExceptionally(IOException("bot_runtime_closed"))
         offers.values.forEach { it.completeExceptionally(IOException("bot_runtime_closed")) }; offers.clear()

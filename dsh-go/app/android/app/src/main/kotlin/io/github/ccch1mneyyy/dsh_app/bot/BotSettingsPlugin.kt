@@ -14,6 +14,20 @@ class BotSettingsPlugin : FlutterPlugin {
         val providers = BotProviderStore(binding.applicationContext)
         channel = MethodChannel(binding.binaryMessenger, "minimax/bot-settings").also { channel ->
             channel.setMethodCallHandler { call, result ->
+                if (call.method.startsWith("phone")) {
+                    val handle = Runnable {
+                        try {
+                            result.success(BunnyPhoneHost.settings(binding.applicationContext,call.method,
+                                call.arguments as? Map<*,*> ?: emptyMap<String,Any>()))
+                        } catch (error: PhoneStop) {
+                            result.error(error.reason,"Phone Use unavailable",null)
+                        } catch (_: Exception) { result.error("phone_failed","Phone Use unavailable",null) }
+                    }
+                    // Launcher inventory can require hundreds of PackageManager IPCs.
+                    if (call.method == "phoneApps" || call.method == "phoneRestrictions") mmx.execute(handle)
+                    else handle.run()
+                    return@setMethodCallHandler
+                }
                 if (call.method.startsWith("mmx")) {
                     mmx.execute {
                         try {

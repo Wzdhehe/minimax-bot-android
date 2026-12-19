@@ -328,7 +328,7 @@ Future<Uint8List?> bunnyMakeThumbnail(Uint8List bytes) async {
 
 /// Pickers behind the composer "+" menu. Tests swap in a fake.
 abstract class BunnyPicker {
-  Future<BunnyAttachment?> pickImage();
+  Future<BunnyAttachment?> pickImage({bool camera = false});
   Future<BunnyAttachment?> pickVideo();
   Future<BunnyAttachment?> pickFile();
 }
@@ -409,14 +409,20 @@ class DeviceBunnyPicker implements BunnyPicker {
   final bool queued;
 
   @override
-  Future<BunnyAttachment?> pickImage() async {
-    final x = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 2560,
-      maxHeight: 2560,
-      imageQuality: 88,
-      requestFullMetadata: false,
-    );
+  Future<BunnyAttachment?> pickImage({bool camera = false}) async {
+    final XFile? x;
+    try {
+      x = await ImagePicker().pickImage(
+        source: camera ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 2560,
+        maxHeight: 2560,
+        imageQuality: 88,
+        requestFullMetadata: false,
+      );
+    } on PlatformException {
+      if (!camera) rethrow;
+      throw const BunnyAttachmentException('camera_unavailable');
+    }
     if (x == null) return null;
     final name = x.name.isEmpty ? 'image.jpg' : x.name;
     final size = await x.length();
@@ -429,12 +435,42 @@ class DeviceBunnyPicker implements BunnyPicker {
       return BunnyAttachment(name: name, mime: bunnyMimeFor(name), kind: BunnyAttachmentKind.image,
           size: bytes.length, bytes: bytes, thumb: await bunnyMakeThumbnail(bytes));
     }
-    return makePickedBunnyImage(
+    final image = await makePickedBunnyImage(
       path: x.path,
       name: name,
       size: size,
       readBytes: x.readAsBytes,
     );
+    if (!camera || !image.isReference) return image;
+    // A large camera photo stays a native reference. Decode only a local
+    // preview after cache-path validation. toSend() omits it for references.
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    ui.Image? frame;
+    try {
+      buffer = await ui.ImmutableBuffer.fromFilePath(x.path);
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      final longest = math.max(descriptor.width, descriptor.height);
+      final scale = math.min(1.0, 112 / longest);
+      codec = await descriptor.instantiateCodec(
+        targetWidth: math.max(1, (descriptor.width * scale).round()),
+        targetHeight: math.max(1, (descriptor.height * scale).round()),
+      );
+      frame = (await codec.getNextFrame()).image;
+      final thumb = await frame.toByteData(format: ui.ImageByteFormat.png);
+      if (thumb != null && thumb.lengthInBytes <= bunnyThumbMaxBytes) {
+        return image.withThumb(thumb.buffer.asUint8List(thumb.offsetInBytes, thumb.lengthInBytes));
+      }
+    } catch (_) {
+      // A thumbnail failure must not discard a valid attachment.
+    } finally {
+      frame?.dispose();
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer?.dispose();
+    }
+    return image;
   }
 
   @override

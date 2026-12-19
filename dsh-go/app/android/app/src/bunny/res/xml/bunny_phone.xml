@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeViewScrolled|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:isAccessibilityTool="false"
+    android:description="@string/bunny_phone_description"
+    android:notificationTimeout="70"/>

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "phone-use",
+  "version": "1.2.0",
+  "hostBinding": "android.accessibility.selected-app",
+  "tool": "phone_flow",
+  "roles": ["task"],
+  "approval": "once-per-plan"
+}

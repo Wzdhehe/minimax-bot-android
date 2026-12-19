@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {coordinate,permissionRequired,toolsForRequest} from './bunny-actions.mjs';
+import {phoneApp,phoneQuestion,runPhone,selectSteps} from './bunny-phone.mjs';
+import {validatePermissionCard} from './bunny-permissions.mjs';
+
+const app='demo.app';
+const steps=[{op:'tap',target:'Search'},{op:'wait',target:'Result'}];
+const params={app,mode:'act',steps};
+const permission={params,requestId:'perm_12345678',allow:true};
+const model={providerId:'p',modelId:'m',apiFormat:'openai-completions',contextWindow:200000,maxTokens:1000};
+const event = text=>({choices:[{delta:{content:text}}]});
+const input=()=>[{role:'user',content:'Inspect the search results'}];
+function native(fail,stream) {
+  const calls=[];
+  return {calls,async stream({web,onEvent,...rest}){
+    if (!web) return stream({onEvent,...rest});
+    calls.push(web);
+    if (web.phone==='start') assert.equal(web.approval,permission.requestId);
+    if (web.phone==='step' || web.phone==='end') assert.equal(web.session,'lease');
+    onEvent({web:{phone:true,app,session:'lease',screen:['Search'],private:'no',
+      ...(web.index && web.index===fail?{ok:false,error:'stale_target'}:{ok:true})}});
+  }};
+}
+test('full access cannot skip Android approval or change task scope',async()=>{
+  for(const mode of ['default','auto','bypassPermissions']) assert.equal(permissionRequired(mode,'phone_flow',params).highRisk,true);
+  for(const role of ['assistant','worker','child','task']) assert.ok(!toolsForRequest({role}).some(t=>t.name==='phone_flow'));
+  assert.equal(await phoneApp(native(),model),app);
+  assert.equal(await phoneApp({stream(){throw Error()}},model),null);
+  const run={role:'task',model,phoneApp:app,permissionMode:'bypassPermissions',source:{kind:'task',sessionId:'s'}};
+  await coordinate(run,{input:input(),check(){},client:{stream({request,onEvent}){
+    assert.ok(JSON.stringify(request).includes('phone_flow'));
+    onEvent({choices:[{delta:{tool_calls:[{id:'call_1',function:{name:'phone_flow',arguments:JSON.stringify({...params,description:'Reason'})}}]}}]});
+  }}},()=>{});
+  assert.equal(run.ask.steps[0].question,phoneQuestion(params));
+  assert.equal(run.ask.permission.risk,'high');
+  validatePermissionCard(run.ask.permission);
+  assert.deepEqual(run.ask.permission.params,params);
+  assert.equal(phoneQuestion(params),'Phone Use · demo.app · act\n1. 点击「Search」\n2. 等待「Result」\n本次将打开应用并向任务模型提供可见文字。只允许这一次？');
+});
+test('denied, malformed and injected plans never start',async()=>{
+  const client=native();
+  for(const bad of [{mode:'watch'},{mode:'task'},{app:'any'},{steps:[]},{steps:Array(9).fill(steps[0])},
+    {extra:'x'},{steps:[{op:'input',target:'x'}]},{steps:[{op:'tap',target:'Send\nPay'}]},
+    {steps:[{op:'tap',target:'Send',value:'hidden'}]},{steps:[{op:'script',target:'hello'}]}]) {
+    const p={...params,...bad};
+    assert.equal(phoneQuestion(p),null);
+    assert.equal(JSON.parse(await runPhone(client,model,null,{...permission,params:p})).ok,false);
+  }
+  await runPhone(client,model,null,{...permission,allow:false});
+  assert.equal(client.calls.length,0);
+});
+test('known batch stops and releases on first failed receipt',async()=>{
+  const client=native(1);
+  const result=JSON.parse(await runPhone(client,model,null,permission));
+  assert.deepEqual(client.calls.map(c=>c.phone),['start','step','end']);
+  assert.equal(result.error,'stale_target');
+  assert.equal(result.attempted,1);
+  assert.equal(result.screen,undefined);
+});
+test('successful receipt reports step numbers and untrusted labels only',async()=>{
+  const client=native();
+  const result=JSON.parse(await runPhone(client,model,null,permission));
+  assert.deepEqual(result,{ok:true,completed:[1,2],untrusted:true,screen:['Search']});
+  assert.equal(client.calls[2].index,2);
+});
+for(const apiFormat of ['openai-completions','anthropic-messages','openai-responses','google-generative-ai']) {
+  test(apiFormat+' dispatches a full line before the stream ends',async()=>{
+    const ids=[];
+    const client={async stream({onEvent}){
+      const emit=s=>onEvent(apiFormat==='anthropic-messages'?{type:'content_block_delta',delta:{type:'text_delta',text:s}}:
+        apiFormat==='openai-responses'?{type:'response.output_text.delta',delta:s}:
+        apiFormat==='google-generative-ai'?{candidates:[{content:{parts:[{thought:true,text:'5\n'},{text:s}]}}]}:event(s));
+      emit('1');await Promise.resolve();assert.deepEqual(ids,[]);
+      emit('\n');await new Promise(r=>setImmediate(r));assert.deepEqual(ids,[1]);
+      emit('2\nDONE');
+    }};
+    assert.equal(await selectSteps(client,{...model,apiFormat},null,{},0,2,i=>ids.push(i)),'DONE');
+    assert.deepEqual(ids,[1,2]);
+  });
+}
+test('task refresh retains only the approved monotone suffix',async()=>{
+  let rounds=0;
+  const client=native(null,({onEvent})=>onEvent(event(++rounds===1?'1\nLOOK\n':'2\nDONE\n')));
+  const result=JSON.parse(await runPhone(client,model,null,
+    {...permission,params:{...params,mode:'task',goal:'Inspect'}},()=>({})));
+  assert.deepEqual(result.completed,[1,2]);
+  assert.equal(rounds,2);
+  assert.deepEqual(client.calls.map(c=>c.phone),['start','step','inspect','step','end']);
+});
+test('invalid, duplicate or incomplete planning commands stop the stream',async()=>{
+  for(const text of ['1','1\n1\n','3\n','x\n','1\nDONE\n2\n','1\n2']) {
+    const ids=[];
+    await assert.rejects(selectSteps({stream:({onEvent})=>onEvent(event(text))},model,null,{},0,2,i=>ids.push(i)));
+    assert.ok(!ids.includes(2));
+  }
+});
+test('cancelled tasks release ownership without dispatching later steps',async()=>{
+  const c=new AbortController();
+  const client=native(null,async({onEvent})=>{onEvent(event('1\n')); c.abort()});
+  await assert.rejects(runPhone(client,model,c.signal,{...permission,params:{...params,mode:'task',goal:'Inspect'}},()=>({})));
+  assert.equal(client.calls.at(-1).phone,'end');
+  assert.ok(!client.calls.some(c=>c.phone==='step'));
+});
+
+test('task resumes after approval with real planner payload and untrusted receipt', async () => {
+  const packets=[];
+  const client=native(null,({onEvent,request})=>{
+    packets.push(JSON.stringify(request));
+    onEvent(event(packets.length===1?'1\n2\nDONE\n':'Checked'));
+  });
+  const run={role:'task',model,phoneApp:app,permissionMode:'bypassPermissions',
+    permission:{...permission,action:'phone_flow',params:{...params,mode:'task',goal:'Inspect'}}};
+  let outcome;
+  await coordinate(run,{client,input:input(),check(){},onPermissionOutcome:(id,status)=>{outcome=[id,status]}},()=>{});
+  assert.deepEqual(outcome,[permission.requestId,'executed']);
+  assert.equal(packets.length,2);
+  assert.ok(!packets[0].includes('phone_flow'));
+  assert.ok(packets[1].includes('untrusted'));
+  assert.ok(!packets[1].includes('lease'));
+  assert.deepEqual(client.calls.map(c=>c.phone),['start','step','step','end']);
+});
+test('stopping from overlay invalidates a pending success receipt', async()=>{
+  const client=native();
+  const original=client.stream;
+  client.stream=args=>args.web.phone==='end'?args.onEvent({web:{phone:true,ok:false,error:'phone_stopped'}}):original(args);
+  const result=JSON.parse(await runPhone(client,model,null,permission));
+  assert.equal(result.error,'phone_stopped');
+  assert.equal(result.screen,undefined);
+});
+
+test('each mode asks first even for read-only access and full permissions',async()=>{
+  for (const permissionMode of ['default','auto','bypassPermissions']) {
+    for (const mode of ['observe','watch','task','act','apply']) {
+      const p={app,mode,steps:mode==='observe'?[]:mode==='watch'?[steps[1]]:steps,
+        ...(mode==='task'?{goal:'Inspect'}:{})};
+      const run={role:'task',model,phoneApp:app,permissionMode,source:{kind:'task',sessionId:'s'}};
+      const client=native(null,({onEvent})=>{
+        onEvent({choices:[{delta:{tool_calls:[{id:'request',function:{name:'phone_flow',arguments:JSON.stringify(p)}}]}}]});
+      });
+      await coordinate(run,{input:input(),check(){},client},()=>{});
+      assert.equal(run.ask.steps[0].question,phoneQuestion(p));
+      assert.equal(run.ask.permission.risk,'high');
+      assert.deepEqual(client.calls,[]);
+    }
+  }
+});
+
+test('identical second observe cannot reuse a previous result or permission',async()=>{
+  const p={app,mode:'observe',steps:[]};
+  const run={role:'task',model,phoneApp:app,permissionMode:'bypassPermissions',
+    source:{kind:'task',sessionId:'s'},permission:{...permission,action:'phone_flow',params:p}};
+  let rounds=0;
+  const client=native(null,({onEvent})=>{
+    assert.equal(++rounds,1);
+    onEvent({choices:[{delta:{tool_calls:[{id:'repeat',function:{name:'phone_flow',arguments:JSON.stringify(p)}}]}}]});
+  });
+  await coordinate(run,{input:input(),check(){},client},()=>{});
+  assert.equal(run.ask.steps[0].question,phoneQuestion(p));
+  assert.notEqual(run.ask.permission.requestId,permission.requestId);
+  assert.deepEqual(client.calls.map(c=>c.phone),['start','end']);
+});

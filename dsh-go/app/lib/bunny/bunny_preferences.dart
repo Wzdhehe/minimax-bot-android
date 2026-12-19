@@ -190,6 +190,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                   tile('providers', Icons.dns_outlined, l.bunnyPrefProvider),
                   tile('asr', Icons.graphic_eq_rounded, l.bunnyPrefVoice, value: home._asrSummary),
                 ]),
+                if (Platform.isAndroid) const BunnyPluginsPage(embedded: true),
                 section(l.bunnyPrefOptions, [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),

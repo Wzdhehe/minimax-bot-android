@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
+import 'bunny_phone.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mbot_settings/mbot_settings.dart';
@@ -434,6 +435,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
   }
 
+  final _phonePrompts = BunnyPhonePrompts();
   bool _taskInboxFetching = false;
   List<BunnyTaskInboxEntry> _taskRequests = const [];
   final Set<String> _handledTaskRequests = {};
@@ -1431,6 +1433,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (code == 'permission_expired') return label('审批已过期，请重新申请', 'Approval expired; request again');
     if (code == 'ask_state_changed') return label('请求状态已变化，请按最新卡片操作', 'Request changed; use the latest card');
     if (code == 'file_too_large') return label('文件过大', 'File is too large');
+    if (code == 'camera_unavailable') {
+      return label('无法打开相机，请检查相机应用和权限，或从相册选择。', 'Camera unavailable. Check access or choose a gallery image.');
+    }
     if (code == 'invalid_image') return label('仅支持 JPG/PNG/GIF/WEBP 图片', 'Only JPG/PNG/GIF/WEBP images are supported');
     if (code == 'invalid_video') return label('仅支持 MP4/MOV/AVI/MKV 视频', 'Only MP4/MOV/AVI/MKV videos are supported');
     if (code == 'invalid_file') return label('文件无效', 'Invalid file');
@@ -1476,13 +1481,26 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<void> _attachMenu() async {
     if (!ready || waiting || sending || uploading || transcribing) return;
+    var camera = false;
     final kind = await showBunnySheet<BunnyAttachmentKind>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             _heading(label('添加附件', 'Attach')),
+            if (Platform.isAndroid || Platform.isIOS || widget.picker != null)
+              ListTile(
+                key: const Key('bunny.attach.camera'),
+                leading: _badge(Icons.photo_camera_outlined),
+                title: Text(label('拍照', 'Take photo')),
+                onTap: () {
+                  camera = true;
+                  Navigator.pop(context, BunnyAttachmentKind.image);
+                },
+              ),
             ListTile(
               key: const Key('bunny.attach.image'),
               leading: _badge(Icons.image_outlined),
@@ -1509,10 +1527,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (kind != null && mounted) await _pickAttachment(kind);
+    if (kind != null && mounted) await _pickAttachment(kind, camera: camera);
   }
 
-  Future<void> _pickAttachment(BunnyAttachmentKind kind) async {
+  Future<void> _pickAttachment(BunnyAttachmentKind kind, {bool camera = false}) async {
     if (!ready || waiting || sending || uploading || transcribing) return;
     setState(() => uploading = true);
     try {
@@ -1542,7 +1560,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       BunnyAttachment? picked;
       if (kind == BunnyAttachmentKind.image) {
-        picked = await picker.pickImage();
+        picked = await picker.pickImage(camera: camera);
       } else if (kind == BunnyAttachmentKind.video) {
         picked = await picker.pickVideo();
       } else {
@@ -1609,11 +1627,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         final assetId = await client.uploadAttachment(picked);
         picked = picked.withAssetId(assetId);
       }
+      if (!mounted) {
+        if (picked.localFileId != null) await localFiles?.release(picked.localFileId!);
+        return;
+      }
       final replaced = attachment;
       if (replaced?.localFileId != null) {
         await localFiles?.release(replaced!.localFileId!);
       }
-      if (!mounted) return;
+      if (!mounted) {
+        if (picked.localFileId != null) await localFiles?.release(picked.localFileId!);
+        return;
+      }
       setState(() {
         attachment = picked;
         uploading = false;
@@ -2805,6 +2830,15 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final task = widget.taskChat;
+    if (task == null && !_backgrounded) {
+      final zh = Localizations.localeOf(context).languageCode == 'zh';
+      for (final entry in _taskRequests) {
+        final request = entry.request;
+        _phonePrompts.offer(context, request, entry.task.displayTitle(zh),
+            () => _taskRequests.where((e) => e.request.requestId == request.requestId).firstOrNull?.request,
+            _resolveTaskPermissionRequest);
+      }
+    }
     if (task != null) {
       return task.layout(
         _composer(context, MediaQuery.sizeOf(context).width < 400),

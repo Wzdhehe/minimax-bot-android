@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
+import 'bunny_phone.dart';
 
 import 'bunny_tasks.dart';
 import 'bunny_timeline.dart';
@@ -150,6 +151,15 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     });
     try {
       final request = widget.request;
+      if (request.permissionAction == 'phone_flow' && decision == 'allow') {
+        if (!BunnyPhonePrompts.eligible(request)) throw StateError('expired');
+        final visible = BunnyPhonePrompts.question(request);
+        if (!await BunnyPhone.approve(context, request.requestId, visible)) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        if (!mounted || widget.request.requestId != request.requestId || !_canAct) return;
+      }
       if (request.permissionAction == 'mmx' && decision == 'allow') {
         if (!await BunnyMmx.approve(context, request.requestId, request.question ?? _steps.first.question)) {
           if (mounted) setState(() => _busy = false);
@@ -437,7 +447,7 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
               FilledButton(
                 key: Key('bunny.task.request.allow.${request.requestId}'),
                 onPressed: _busy ? null : () => _submitPermission('allow'),
-                child: Text(zh ? '允许' : 'Allow'),
+                child: Text(request.permissionAction == 'phone_flow' ? (zh ? '仅允许这一次' : 'Allow once') : (zh ? '允许' : 'Allow')),
               ),
             ],
           ),
@@ -543,5 +553,78 @@ class BunnyTaskReportCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Surface phone requests even when the timeline card is scrolled offscreen.
+/// Dismissing the dialog leaves the original card pending. No decision is implied.
+class BunnyPhonePrompts {
+  final _shown = <String>{};
+
+  static String question(BunnyTaskRequest request) =>
+      request.steps.isNotEmpty ? request.steps.first.question : request.question ?? '';
+
+  static bool eligible(BunnyTaskRequest request) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return request.kind == 'permission' && request.permissionAction == 'phone_flow' &&
+        request.status == 'pending' && request.requestId.isNotEmpty &&
+        (request.expiresAtMs <= 0 || request.expiresAtMs > now) &&
+        (request.permissionExpiresAtMs <= 0 || request.permissionExpiresAtMs > now) &&
+        request.steps.length <= 1 && question(request).startsWith('Phone Use · ');
+  }
+
+  void offer(BuildContext context, BunnyTaskRequest request, String title,
+      BunnyTaskRequest? Function() latest, Future<void> Function(String, String) submit) {
+    final id = request.requestId;
+    if (!eligible(request) || _shown.contains(id) || ModalRoute.isCurrentOf(context) != true) return;
+    final text = question(request);
+    bool valid() {
+      if (!context.mounted) return false;
+      final current = latest();
+      return current != null && current.requestId == id && current.sessionId == request.sessionId &&
+          eligible(current) && question(current) == text;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!valid() || ModalRoute.of(context)?.isCurrent != true || !_shown.add(id)) return;
+      if (_shown.length > 256) _shown.remove(_shown.first);
+      final zh = Localizations.localeOf(context).languageCode == 'zh';
+      final choice = await showDialog<String>(
+        context: context,
+        useRootNavigator: false,
+        builder: (dialog) => AlertDialog(
+          key: Key('phone.prompt.$id'),
+          scrollable: true,
+          icon: const Icon(Icons.phonelink_lock_rounded),
+          title: Text(zh ? '允许本次手机操控？' : 'Allow Phone Use this time?'),
+          content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (title.isNotEmpty) Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: Theme.of(dialog).textTheme.labelLarge),
+            const SizedBox(height: 12),
+            Text(text),
+            const SizedBox(height: 12),
+            Text(zh ? '仅限本次请求。完全访问也需逐次确认。' : 'One request only, even with full access.',
+                style: Theme.of(dialog).textTheme.bodySmall),
+          ]),
+          actions: [
+            TextButton(key: Key('phone.prompt.deny.$id'), onPressed: () => Navigator.pop(dialog,'deny'),
+                child: Text(zh ? '拒绝' : 'Deny')),
+            FilledButton(key: Key('phone.prompt.allow.$id'), onPressed: () => Navigator.pop(dialog,'allow'),
+                child: Text(zh ? '仅允许这一次' : 'Allow once')),
+          ],
+        ),
+      );
+      if (choice == null || !context.mounted) return;
+      try {
+        if (!valid()) throw StateError('expired');
+        if (choice == 'allow' && !await BunnyPhone.approve(context,id,text)) return;
+        if (!valid()) throw StateError('expired');
+        await submit(id,choice);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content:Text(zh ? '请求已变更或提交失败，请检查任务状态。' : 'Request changed or failed. Check the task.')));
+        }
+      }
+    });
   }
 }

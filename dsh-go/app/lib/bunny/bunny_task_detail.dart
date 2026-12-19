@@ -62,6 +62,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   final _scroll = ScrollController();
   final _arrivals = BunnyArrivals();
   bool _loadedOnce = false;
+  final _phonePrompts = BunnyPhonePrompts();
 
   void _markNewEvents(List<BunnyData> events, BunnyTaskModel task) {
     if (_loadedOnce) {
@@ -513,6 +514,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
     final zh = _zh;
     final labels = lookupL10n(Localizations.localeOf(context));
     final title = _task?.displayTitle(zh) ?? (zh ? '任务详情' : 'Task details');
+    final pending = _task?.pendingRequest;
+    if (pending != null) {
+      _phonePrompts.offer(context, pending, title, () => _task?.pendingRequest, _resolveTaskPermission);
+    }
     return BunnyHome(
       client: widget.client,
       picker: widget.picker,

@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package io.github.ccch1mneyyy.dsh_app.bot
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.Intent
+import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo as Node
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.ScreenMask
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+
+private val protectedAction = Regex("删除|移除|清空|发送|提交|下单|购买|转账|授权|允许|分享|发布|确认|安装|卸载|拨打|delete|remove|clear all|send|submit|buy|purchase|transfer|allow|share|publish|confirm|install|call now", RegexOption.IGNORE_CASE)
+private val secret = Regex("(?i)(?:\\b(?:bearer|token|secret|api[_ -]?key)\\b|sk-[a-z0-9]|\\d{4,}|\\S+@\\S+)")
+
+/** No screenshot, coordinate injection, clipboard, hidden service or legacy DSH bridge. */
+class BunnyPhoneService : AccessibilityService() {
+    private val main = Handler(Looper.getMainLooper())
+    override fun onServiceConnected() { BunnyPhoneHost.connected(this) }
+    override fun onInterrupt() { BunnyPhoneHost.stop() }
+    override fun onUnbind(intent: Intent?): Boolean {
+        BunnyPhoneHost.disconnected(this)
+        return super.onUnbind(intent)
+    }
+    private val monitor = Executors.newSingleThreadExecutor()
+    override fun onDestroy() {
+        BunnyPhoneHost.disconnected(this)
+        monitor.shutdownNow()
+        super.onDestroy()
+    }
+    @Volatile private var foreground: WindowSession? = null
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val owner = foreground ?: return
+        if (event == null) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.packageName?.toString() != owner.app && rootInActiveWindow?.packageName?.toString() != owner.app) {
+            BunnyPhoneHost.stop(owner)
+            return
+        }
+        // A login sheet can appear while waiting for the next model response.
+        if (owner.pending.compareAndSet(false,true)) monitor.execute {
+            owner.pending.set(false)
+            if (foreground === owner) {
+                try {
+                    snapshot(owner.app)
+                } catch (e: PhoneStop) {
+                    if (e.reason !in setOf("window_missing","unreadable_screen")) BunnyPhoneHost.stop(owner)
+                } catch (_: Exception) { BunnyPhoneHost.stop(owner) }
+            }
+        }
+    }
+    internal fun surface(): PhoneSurface = WindowSession()
+
+    private class Item(val node: Node, val label: String, val editable: Boolean)
+    private class View(val items: List<Item>, val window: Int) {
+        fun labels() = items.mapNotNull {
+            if (it.label.isBlank()) null else (if (it.editable) "[input] " else "") + ScreenMask.mask(it.label)
+        }
+    }
+
+    private fun unlocked() {
+        ensurePhone(getSystemService(PowerManager::class.java)!!.isInteractive &&
+            !getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked,"locked")
+    }
+    private fun guard(node: Node) {
+        ensurePhone(!PhoneSafety.protectedInput(node.isPassword,node.inputType),"protected_screen")
+        ensurePhone(!PhoneSafety.protected(node.viewIdResourceName?.substringAfter(":id/")) &&
+            !PhoneSafety.protected(node.hintText) && !PhoneSafety.protected(node.contentDescription) &&
+            (node.isEditable || !PhoneSafety.protected(node.text)) &&
+            (Build.VERSION.SDK_INT < 28 || !PhoneSafety.protected(node.paneTitle)) &&
+            node.className?.toString() != "android.webkit.WebView","protected_screen")
+    }
+    private fun snapshot(app: String): View {
+        unlocked()
+        val root = rootInActiveWindow ?: throw PhoneStop("window_missing")
+        ensurePhone(root.packageName?.toString() == app,"app_changed")
+        val queue = ArrayDeque<Node>()
+        queue.add(root)
+        var visited = 0
+        val items = mutableListOf<Item>()
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            ensurePhone(++visited <= 600 && node.childCount + queue.size <= 600,"tree_too_large")
+            repeat(node.childCount) { queue.add(node.getChild(it) ?: throw PhoneStop("incomplete_tree")) }
+            if (!node.isVisibleToUser) continue
+            ensurePhone(node.packageName?.toString() == app,"app_changed")
+            guard(node)
+            // Never return an editable field's existing value.
+            val label = (if (node.isEditable) node.hintText
+                else node.text ?: node.contentDescription)?.toString()?.trim().orEmpty()
+            val safe = if (secret.containsMatchIn(label)) "[redacted]" else label
+            if (safe.isNotEmpty() || node.isScrollable) items.add(Item(node,safe,node.isEditable))
+        }
+        ensurePhone(items.isNotEmpty(),"unreadable_screen")
+        return View(items,root.windowId)
+    }
+
+    private inner class WindowSession : PhoneSurface {
+        @Volatile private var overlay: PhoneOverlay? = null
+        lateinit var app: String
+        val pending = AtomicBoolean()
+        private fun requireOverlay() = ensurePhone(!closed && overlay?.visible == true,"phone_stopped")
+        @Volatile private var closed = false
+        private var window = -1
+        private fun show(app: String,check: () -> Unit) {
+            val future = FutureTask<PhoneOverlay> {
+                check()
+                unlocked()
+                ensurePhone(!closed,"phone_stopped")
+                val ui = PhoneOverlay(this@BunnyPhoneService) { BunnyPhoneHost.stop(this) }
+                overlay = ui
+                ui.show()
+                ui
+            }
+            main.post(future)
+            future.get(3,TimeUnit.SECONDS).awaitLayout()
+            val open = FutureTask<Unit> {
+                check()
+                requireOverlay()
+                unlocked()
+                val launch = packageManager.getLaunchIntentForPackage(app) ?: throw PhoneStop("app_missing")
+                ensurePhone(launch.component?.packageName == app,"app_changed")
+                startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            main.post(open)
+            open.get(3,TimeUnit.SECONDS)
+        }
+        override fun close() {
+            closed = true
+            if (foreground === this) foreground = null
+            main.post {
+                overlay?.close()
+                overlay = null
+            }
+        }
+        override fun begin(app: String, check: () -> Unit): List<String> {
+            this.app = app
+            show(app,check)
+            val until = SystemClock.elapsedRealtime()+5000
+            do {
+                check()
+                if (rootInActiveWindow?.packageName?.toString() == app) {
+                    Thread.sleep(180)
+                    check()
+                    requireOverlay()
+                    foreground = this
+                    if (closed) { foreground = null; throw PhoneStop("phone_stopped") }
+                    val view = snapshot(app)
+                    check()
+                    window = view.window
+                    return view.labels()
+                }
+                Thread.sleep(90)
+            } while (SystemClock.elapsedRealtime() < until)
+            throw PhoneStop("app_not_visible")
+        }
+
+        override fun inspect(app: String, check: () -> Unit): List<String> {
+            check()
+            requireOverlay()
+            val view = snapshot(app)
+            ensurePhone(view.window == window,"window_changed")
+            return view.labels()
+        }
+
+        override fun step(app: String, step: PhoneStep, check: () -> Unit): List<String> {
+            val deadline = SystemClock.elapsedRealtime()+3000
+            var view: View
+            var matches: List<Item>
+            do {
+                check()
+                requireOverlay()
+                view = snapshot(app)
+                ensurePhone(view.window == window,"window_changed")
+                matches = view.items.filter {
+                    if (step.op == "scroll") it.node.isScrollable
+                    else it.label == step.target && it.label != "[redacted]" && (step.op != "input" || it.editable)
+                }
+                if (matches.isNotEmpty()) break
+                ensurePhone(step.op != "expect" && SystemClock.elapsedRealtime()<deadline,"target_missing")
+                Thread.sleep(100)
+            } while (true)
+            if (step.op in setOf("wait","expect")) return view.labels()
+            ensurePhone(matches.size == 1,"ambiguous_target")
+            val item = matches.single()
+            val node = item.node
+            val originalText = if (node.isEditable) null else node.text?.toString()
+            val originalHint = node.hintText?.toString()
+            val originalDescription = node.contentDescription?.toString()
+            ensurePhone(!protectedAction.containsMatchIn(item.label) &&
+                !protectedAction.containsMatchIn(node.contentDescription?.toString().orEmpty()) &&
+                !secret.containsMatchIn(step.value.orEmpty()),"protected_action")
+            check()
+            unlocked()
+            ensurePhone(node.refresh() && node.isVisibleToUser && node.isEnabled && !node.isPassword &&
+                node.windowId == window && node.packageName?.toString() == app &&
+                node.isEditable == item.editable && (item.editable || node.text?.toString() == originalText) && node.hintText?.toString() == originalHint &&
+                node.contentDescription?.toString() == originalDescription &&
+                rootInActiveWindow?.let { it.windowId == window && it.packageName?.toString() == app } == true,"stale_target")
+            guard(node)
+            val bounds = Rect().also(node::getBoundsInScreen)
+            ensurePhone(!bounds.isEmpty,"stale_target")
+            requireOverlay()
+            check()
+            val accepted = when (step.op) {
+                "tap" -> node.isClickable && node.performAction(Node.ACTION_CLICK)
+                "input" -> node.isEditable && node.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
+                    putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.value)
+                })
+                "scroll" -> node.performAction(if (step.target=="down") Node.ACTION_SCROLL_FORWARD else Node.ACTION_SCROLL_BACKWARD)
+                else -> false
+            }
+            ensurePhone(accepted,"action_rejected")
+            check()
+            main.post { if (!closed) overlay?.mark(bounds,step) }
+            // Let the last marker finish even on a fast response. Stop invalidates it immediately.
+            val finish = SystemClock.elapsedRealtime()+PhoneTrace.DURATION
+            val before = view.labels()
+            fun verified(after: View): List<String> {
+                while (SystemClock.elapsedRealtime() < finish) {
+                    check()
+                    requireOverlay()
+                    Thread.sleep(25)
+                }
+                check()
+                val latest = snapshot(app)
+                ensurePhone(after.window == latest.window,"window_changed")
+                window = latest.window
+                return latest.labels()
+            }
+            do {
+                Thread.sleep(120)
+                check()
+                val after = snapshot(app)
+                if (step.op == "input") {
+                    if (after.window == window && node.refresh() && !node.isPassword && node.text?.toString()==step.value)
+                        return verified(after)
+                } else if (after.labels() != before || after.window != window ||
+                    (item.editable && node.refresh() && node.isFocused)) {
+                    return verified(after)
+                }
+            } while (SystemClock.elapsedRealtime()<deadline)
+            throw PhoneStop("effect_unverified")
+        }
+    }
+}

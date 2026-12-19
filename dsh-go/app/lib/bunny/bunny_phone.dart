@@ -1,0 +1,604 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+class BunnyPhone {
+  static const channel = MethodChannel('minimax/bot-settings');
+
+  static Future<bool> approve(BuildContext context, String id, String question) async {
+    try {
+      return await channel.invokeMethod<bool>('phoneApprove', {'id': id, 'question': question}) == true;
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        final zh = Localizations.localeOf(context).languageCode == 'zh';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error.code == 'phone_busy'
+                  ? (zh ? '另一会话正在使用手机。请等它结束后再批准。' : 'Phone Use is busy in another session. Approve again when it ends.')
+                  : (zh ? '请检查插件、所选应用和无障碍权限。' : 'Check the plugin, selected app and accessibility access.'),
+            ),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+}
+
+class BunnyPluginsPage extends StatefulWidget {
+  const BunnyPluginsPage({super.key, this.embedded = false});
+  final bool embedded;
+  @override
+  State<BunnyPluginsPage> createState() => _PluginsState();
+}
+
+class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver {
+  Map<dynamic, dynamic>? state;
+  bool busy = false;
+  bool failed = false;
+  String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    call('phoneState');
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState value) {
+    if (value == AppLifecycleState.resumed) call('phoneState');
+  }
+
+  Future<void> call(String method, [Map<String, Object>? data]) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    try {
+      final next = await BunnyPhone.channel.invokeMapMethod<dynamic, dynamic>(method, data);
+      if (mounted) setState(() => state = next);
+    } on Exception {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> confirm(bool removing) async {
+    final install = !removing && state?['version'] == null;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          removing
+              ? t('卸载 Phone Use？', 'Uninstall Phone Use?')
+              : install
+              ? t('安装并启用 Phone Use？', 'Install and enable Phone Use?')
+              : t('启用 Phone Use？', 'Enable Phone Use?'),
+        ),
+        content: Text(
+          removing
+              ? t(
+                  '停止接管并清除所选应用。禁用列表与会话记录会保留。',
+                  'Stop control and clear the selected app. Your blocked list and chat history will remain.',
+                )
+              : t(
+                  '开启系统无障碍服务后，插件能读取所选应用的可见文字，点击、填写或滚动。每批操作都需批准，文字会发给任务模型，并可能保留在任务记录中。请勿选择含敏感信息的应用。可随时点浮动按钮停止。',
+                  'With accessibility access, Phone Use can read visible labels, tap, fill and scroll in one app. Approve each plan separately. Text goes to the task model and may remain in history. Avoid apps with private data. Use the floating button to stop.',
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('取消', 'Cancel'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              removing
+                  ? t('卸载', 'Uninstall')
+                  : install
+                  ? t('安装并启用', 'Install and enable')
+                  : t('启用', 'Enable'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || ok != true) return;
+    if (install) {
+      await call('phoneInstall');
+      if (!mounted || failed || state?['version'] == null) return;
+    }
+    if (mounted) await call(removing ? 'phoneUninstall' : 'phoneEnable', removing ? null : {'on': true});
+  }
+
+  Future<void> restrictions() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _BlockedApps()));
+    if (mounted) await call('phoneState');
+  }
+
+  Widget blockedTile() {
+    final count = (state?['blocked'] as List?)?.length ?? 0;
+    return ListTile(
+      key: const Key('phone.restrictions'),
+      leading: const Icon(Icons.block_rounded, size: 21),
+      title: Text(t('禁止使用的应用', 'Blocked apps')),
+      subtitle: Text(t('已手动禁止 $count 个 · 含系统保护项', '$count manually blocked · Built-in protection')),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: busy ? null : restrictions,
+    );
+  }
+
+  Future<void> choose() async {
+    List<Map> apps;
+    try {
+      apps = (await BunnyPhone.channel.invokeListMethod<dynamic>('phoneApps'))!.cast<Map>();
+    } on Exception {
+      if (mounted) setState(() => failed = true);
+      return;
+    }
+    if (!mounted) return;
+    var filter = '';
+    final app = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) {
+          final visible = apps.where((a) => '${a['name']} ${a['package']}'.toLowerCase().contains(filter)).toList();
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+            child: FractionallySizedBox(
+              heightFactor: .8,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: TextField(
+                      onChanged: (s) => update(() => filter = s.trim().toLowerCase()),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: t('搜索应用或包名', 'Find an app or package'),
+                      ),
+                    ),
+                  ),
+                  if (visible.isEmpty) Text(t('没有可选应用', 'No matching apps')),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (context, i) {
+                        final a = visible[i];
+                        return ListTile(
+                          title: Text(a['name'] as String),
+                          subtitle: Text(a['package'] as String),
+                          trailing: a['package'] == state?['app'] ? const Icon(Icons.check_rounded) : null,
+                          onTap: () => Navigator.pop(context, a['package'] as String),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (mounted && app != null) await call('phoneSelect', {'app': app});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final installed = state?['version'] != null;
+    final enabled = state?['enabled'] == true;
+    final connected = state?['connected'] == true;
+    final selected = state?['app'] as String?;
+    final color = Theme.of(context).colorScheme;
+    final ready = enabled && connected && selected != null;
+    if (widget.embedded) {
+      if (state == null) {
+        if (!failed) return const SizedBox.shrink();
+        return ListTile(
+          title: const Text('Phone Use'),
+          subtitle: Text(t('暂不可用，点按重试', 'Unavailable. Tap to retry')),
+          onTap: busy ? null : () => call('phoneState'),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Material(
+          color: color.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              SwitchListTile.adaptive(
+                key: const Key('bunny.preferences.phone'),
+                secondary: const Icon(Icons.touch_app_outlined, size: 22),
+                title: const Text('Phone Use'),
+                subtitle: Text(
+                  enabled
+                      ? t('每次使用都要询问，包括完全访问', 'Always ask, even with full access')
+                      : t('已关闭 · 仅允许任务会话使用', 'Off · Task sessions only'),
+                ),
+                value: enabled,
+                onChanged: busy ? null : (v) => v ? confirm(false) : call('phoneEnable', {'on': false}),
+              ),
+              if (failed) Text(t('未能更新，请重试', 'Could not update. Try again.'), style: TextStyle(color: color.error)),
+              blockedTile(),
+              if (enabled) ...[
+                ListTile(
+                  leading: const Icon(Icons.apps_rounded, size: 21),
+                  title: Text(t('允许操作的应用', 'Allowed app')),
+                  subtitle: Text(selected ?? t('选择一个应用', 'Choose one app')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: busy ? null : choose,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.accessibility_new_rounded, size: 21),
+                  title: Text(t('系统无障碍服务', 'Accessibility service')),
+                  subtitle: Text(connected ? t('已连接', 'Connected') : t('在系统设置中开启', 'Enable in system settings')),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+                  onTap: busy ? null : () => call('phoneAccess'),
+                ),
+              ],
+              ListTile(
+                key: const Key('bunny.settings.plugins'),
+                leading: const Icon(Icons.extension_outlined, size: 21),
+                title: Text(t('插件市场', 'Plugins')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: busy
+                    ? null
+                    : () async {
+                        await Navigator.of(context)
+                            .push(MaterialPageRoute<void>(builder: (_) => const BunnyPluginsPage()));
+                        if (mounted) await call('phoneState');
+                      },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t('插件市场', 'Plugins')),
+        actions: [
+          IconButton(
+            tooltip: t('刷新', 'Refresh'),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: busy ? null : () => call('phoneState'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                if (busy) const LinearProgressIndicator(),
+                if (failed)
+                  Text(
+                    t('暂时无法连接手机插件，请刷新。', 'Unable to reach Phone Use. Try refreshing.'),
+                    style: TextStyle(color: color.error),
+                  ),
+                if (state != null) ...[
+                  Text(t('随应用提供', 'Included with Bunny'), style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 10),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    elevation: 0,
+                    color: color.surfaceContainerLow,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: color.primaryContainer,
+                                foregroundColor: color.onPrimaryContainer,
+                                child: const Icon(Icons.touch_app_rounded),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Phone Use', style: Theme.of(context).textTheme.titleMedium),
+                                    Text(
+                                      ready
+                                          ? t('可在任务中使用', 'Ready for tasks')
+                                          : enabled
+                                          ? t('待配置', 'Setup required')
+                                          : installed
+                                          ? t('已停用', 'Disabled')
+                                          : t('未安装', 'Not installed'),
+                                      style: TextStyle(color: ready ? color.primary : color.onSurfaceVariant),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (installed)
+                                Semantics(
+                                  label: t('启用手机操控', 'Enable Phone Use'),
+                                  child: Switch.adaptive(
+                                    key: const Key('phone.switch'),
+                                    value: enabled,
+                                    onChanged: busy
+                                        ? null
+                                        : (v) => v ? confirm(false) : call('phoneEnable', {'on': false}),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            t(
+                              'Bunny 负责派发，任务会话通过控件文字操作手机，无需截图或视觉模型。一次仅限一个会话、一个应用。',
+                              'Bunny delegates to one task session at a time. It uses text labels in one app, without screenshots or a vision model.',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            t(
+                              '可手动禁止应用。系统会拦截识别出的登录、银行和金融场景，仍可能漏判。请勿选择含敏感信息的应用。',
+                              'Block apps you want to exclude. Sign-in and finance detection can miss sensitive screens. Avoid apps with private data.',
+                            ),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          blockedTile(),
+                          if (!installed) ...[
+                            const SizedBox(height: 18),
+                            FilledButton.tonalIcon(
+                              icon: const Icon(Icons.add_rounded),
+                              label: Text(t('安装插件', 'Install plugin')),
+                              onPressed: busy ? null : () => call('phoneInstall'),
+                            ),
+                          ] else ...[
+                            const Divider(height: 30),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.apps_rounded),
+                              title: Text(t('允许操作的应用', 'Allowed app')),
+                              subtitle: Text(selected ?? t('选择一个应用', 'Choose one app')),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: busy ? null : choose,
+                            ),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.accessibility_new_rounded),
+                              title: Text(t('系统无障碍服务', 'Accessibility service')),
+                              subtitle: Text(
+                                connected
+                                    ? t('已连接', 'Connected')
+                                    : enabled
+                                    ? t('在系统设置中开启 Bunny · Phone Use', 'Enable Bunny · Phone Use in system settings')
+                                    : t('请先启用插件', 'Enable the plugin first'),
+                              ),
+                              trailing: const Icon(Icons.open_in_new_rounded),
+                              onTap: busy || !enabled ? null : () => call('phoneAccess'),
+                            ),
+                            if (state?['busy'] == true)
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.stop_rounded),
+                                label: Text(t('停止手机操作', 'Stop Phone Use')),
+                                onPressed: busy ? null : () => call('phoneStop'),
+                              ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text('v${state?['version']}', style: Theme.of(context).textTheme.bodySmall),
+                                ),
+                                TextButton(
+                                  onPressed: busy ? null : () => confirm(true),
+                                  child: Text(t('卸载插件', 'Uninstall plugin'), style: TextStyle(color: color.error)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (installed)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        t(
+                          '即使开启完全访问，每批操作仍需你确认。停用后会断开无障碍服务。',
+                          'Each plan needs approval even with full access. Disabling disconnects accessibility.',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BlockedApps extends StatefulWidget {
+  const _BlockedApps();
+  @override
+  State<_BlockedApps> createState() => _BlockedAppsState();
+}
+
+class _BlockedAppsState extends State<_BlockedApps> {
+  List<Map>? apps;
+  String query = '';
+  bool failed = false;
+  String? writing;
+  String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() => failed = false);
+    try {
+      final list = await BunnyPhone.channel.invokeListMethod<dynamic>('phoneRestrictions');
+      if (mounted) setState(() => apps = list!.cast<Map>());
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  Future<void> toggle(Map app, bool block) async {
+    if (writing != null || app['locked'] == true) return;
+    setState(() => writing = app['package'] as String);
+    try {
+      final result = await BunnyPhone.channel.invokeMapMethod<dynamic, dynamic>('phoneBlock', {
+        'app': app['package'],
+        'blocked': block,
+      });
+      final blocked = (result!['blocked'] as List).cast<String>().toSet();
+      if (!mounted) return;
+      setState(() {
+        apps = [
+          for (final item in apps!) {...item, 'blocked': blocked.contains(item['package'])},
+        ];
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t('未能保存，请重试', 'Could not save. Try again.'))));
+      }
+    } finally {
+      if (mounted) setState(() => writing = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final filtered = (apps ?? []).where((a) => '${a['name']} ${a['package']}'.toLowerCase().contains(query));
+    final locked = filtered.where((a) => a['locked'] == true);
+    final manual = filtered.where((a) => a['locked'] != true && a['blocked'] == true);
+    final available = filtered.where((a) => a['locked'] != true && a['blocked'] != true);
+    Widget group(String name, Iterable<Map> items) {
+      final rows = items.toList();
+      if (rows.isEmpty) return const SliverToBoxAdapter();
+      return SliverList.builder(
+        itemCount: rows.length + 1,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 16, 6),
+              child: Text(
+                '$name · ${rows.length}',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: colors.primary),
+              ),
+            );
+          }
+          final app = rows[index - 1];
+          final pkg = app['package'] as String;
+          final title = Text(app['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis);
+          final subtitle = Text(pkg, maxLines: 2, overflow: TextOverflow.ellipsis);
+          if (app['locked'] == true) {
+            return ListTile(
+              key: Key('phone.locked.$pkg'),
+              title: title,
+              subtitle: subtitle,
+              trailing: Icon(Icons.lock_outline_rounded, semanticLabel: t('始终禁止', 'Always blocked')),
+            );
+          }
+          return SwitchListTile.adaptive(
+            key: Key('phone.block.$pkg'),
+            title: title,
+            subtitle: subtitle,
+            value: app['blocked'] == true,
+            onChanged: writing == null ? (value) => toggle(app, value) : null,
+          );
+        },
+      );
+    }
+
+    return PopScope(
+      canPop: writing == null,
+      child: Scaffold(
+        appBar: AppBar(title: Text(t('禁止使用的应用', 'Blocked apps'))),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: TextField(
+                      key: const Key('phone.block.search'),
+                      onChanged: (s) => setState(() => query = s.trim().toLowerCase()),
+                      decoration: InputDecoration(
+                        filled: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: BorderSide.none,
+                        ),
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        hintText: t('搜索应用或包名', 'Find an app or package'),
+                      ),
+                    ),
+                  ),
+                  if (writing != null) const LinearProgressIndicator(),
+                  Expanded(
+                    child: CustomScrollView(
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Text(
+                              t(
+                                '打开下方开关即可禁止操控。禁止当前应用会立即停止接管并取消选择。系统保护项无法解除，金融应用识别可能有遗漏。',
+                                'Switch on to block an app. Blocking the selected app stops control and clears the selection. Built-in protections cannot be removed. Finance detection is imperfect.',
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          ),
+                        ),
+                        if (failed)
+                          SliverToBoxAdapter(
+                            child: TextButton(onPressed: load, child: Text(t('加载失败，重试', 'Loading failed. Retry'))),
+                          )
+                        else if (apps == null)
+                          const SliverToBoxAdapter(child: LinearProgressIndicator())
+                        else if (filtered.isEmpty)
+                          SliverToBoxAdapter(child: ListTile(title: Text(t('没有匹配的应用', 'No matching apps'))))
+                        else ...[
+                          group(t('手动禁止', 'Blocked by you'), manual),
+                          group(t('系统保护 · 始终禁止', 'Always blocked'), locked),
+                          group(t('其他应用', 'Other apps'), available),
+                          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

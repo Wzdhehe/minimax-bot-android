@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
@@ -13,6 +12,66 @@ import 'package:flutter_test/flutter_test.dart';
 import 'bunny_test_support.dart';
 
 void main() {
+  test('large photo preview remains local when sending a reference', () {
+    final photo = BunnyAttachment(
+      name: 'camera.jpg',
+      mime: 'image/jpeg',
+      kind: BunnyAttachmentKind.image,
+      size: bunnyImageInlineMaxBytes + 1,
+      localFileId: 'lf_example12345',
+      seekable: true,
+    ).withThumb(Uint8List.fromList([1, 2, 3]));
+    expect(photo.thumb, isNotNull);
+    expect(photo.toSend()['fileId'], 'lf_example12345');
+    expect(photo.toSend(), isNot(contains('thumb')));
+    expect(photo.toSend(), isNot(contains('base64')));
+  });
+
+  for (final task in [false, true]) {
+    testWidgets('camera previews only, cancel keeps draft and photo, task=$task', (tester) async {
+      final client = FakeBunnyClient();
+      final picker = FakePicker()
+        ..image = BunnyAttachment(
+          name: 'camera.jpg',
+          mime: 'image/jpeg',
+          kind: BunnyAttachmentKind.image,
+          size: 3,
+          bytes: Uint8List.fromList([1, 2, 3]),
+        );
+      var sends = 0;
+      final chat = BunnyTaskChat(
+        catalog: client.state,
+        showTime: (_) {},
+        send: (_) async {
+          sends++;
+          return true;
+        },
+        layout: (composer, bubble, restore) => Scaffold(body: Align(alignment: Alignment.bottomCenter, child: composer)),
+      );
+      await tester.pumpWidget(bunnyApp(BunnyHome(
+        client: client,
+        picker: picker,
+        settings: await memorySettings(),
+        taskChat: task ? chat : null,
+      )));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(Key(task ? 'bunny.task.append.field' : 'bunny.draft')), 'Draft text');
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await tester.tap(find.byKey(const Key('bunny.attach')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('bunny.attach.camera')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('camera.jpg'), findsOneWidget);
+        expect(find.text('Draft text'), findsOneWidget);
+        expect(picker.cameraCalls, attempt + 1);
+        expect(picker.imageCalls, 0);
+        expect(client.sentBodies, isEmpty);
+        expect(sends, 0);
+        picker.image = null;
+      }
+    });
+  }
+
   testWidgets('image attachment is attached, sent as base64 and cleared after send', (tester) async {
     final client = FakeBunnyClient();
     final picker = FakePicker()

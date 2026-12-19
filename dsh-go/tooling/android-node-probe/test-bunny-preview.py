@@ -73,6 +73,8 @@ const bindings = {
   mbot_model_bridge:{open(id,payload){
     const {modelId, providerId} = JSON.parse(payload);
     const {web} = JSON.parse(payload);
+    // The Linux fixture has no Android accessibility host or extra model FD.
+    if (web?.phone === 'status' && Object.keys(web).length === 1) throw Error('phone_unavailable');
     if (web?.mmx && (Object.keys(web).sort().join(',') !== 'approval,mmx,value' ||
         web.mmx !== 'image generate' || web.value !== 'Draw a red tree' || !web.approval.startsWith('perm_')))
       throw Error('invalid_mmx_envelope');

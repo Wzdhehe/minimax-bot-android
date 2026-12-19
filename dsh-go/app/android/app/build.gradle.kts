@@ -85,7 +85,11 @@ android {
 
     sourceSets {
         // Overlay all launcher aliases and system splash resources only for the preview.
-        if (bunnyPreview) getByName("debug").res.srcDir("src/bunny/res")
+        if (bunnyPreview) getByName("debug").apply {
+            res.srcDir("src/bunny/res")
+            manifest.srcFile("src/bunny/AndroidManifest.xml")
+            assets.srcDir("src/bunny/assets")
+        }
         getByName("arm64") {
             assets.srcDir(File(mobileProducts, "arm64-v8a/assets"))
             jniLibs.srcDir(File(mobileProducts, "arm64-v8a/jniLibs"))

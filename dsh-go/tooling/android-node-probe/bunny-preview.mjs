@@ -5,6 +5,7 @@ import {
   coordinate, quoteOf, fileOf, toolCatalog, payload, requestByteLength, systemPromptFor, toolsForRequest,
   PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES, MODEL_REQUEST_MAX_BYTES,
 } from './bunny-actions.mjs';
+import { phoneApp } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
 import { createBindingLocalFileProvider } from './bunny-local-files.mjs';
@@ -701,6 +702,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const run = {
         id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
+        phoneApp: await phoneApp(ctx.client,ctx.model,ctx.signal),
         permissionMode: round.permissionMode, file: media.file, quote: round.extras?.quote,
         source: { kind: 'task', sessionId: ctx.sessionId, runId: round.runId, userMessageId: ctx.userId },
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),

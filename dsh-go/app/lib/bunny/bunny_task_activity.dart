@@ -18,6 +18,7 @@ List<List<BunnyTaskTimelineItem>> _activityGroups(List<BunnyTaskTimelineItem> it
 bool _activity(BunnyTaskTimelineItem item) => item.thinking != null || item.tool != null;
 
 String _toolName(L10n l, String name) => switch (name) {
+  'phone_flow' => 'Phone Use',
   'run_code' => l.bunnyWorkspaceCode,
   'bash' || 'terminal' => l.botsTerminal,
   'read' || 'read_file' || 'read_deliverable' => l.bunnyWorkspaceRead,

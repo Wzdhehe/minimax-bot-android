@@ -134,7 +134,7 @@ class FakeBunnyClient extends BunnyClient {
           _attachmentUploads[id]!.addAll(bytes);
           return {'received': _attachmentUploads[id]!.length};
         }
-        if (op == 'finish') return {'id': '${body!['id']}', 'path': '/attachments/${body!['id']}/file'};
+        if (op == 'finish') return {'id': '${body!['id']}', 'path': '/attachments/${body['id']}/file'};
         return {};
       case 'history':
         return {
@@ -339,9 +339,15 @@ class FakePicker implements BunnyPicker {
   Object? error;
   int imageCalls = 0, videoCalls = 0, fileCalls = 0;
 
+  int cameraCalls = 0;
+
   @override
-  Future<BunnyAttachment?> pickImage() async {
-    imageCalls++;
+  Future<BunnyAttachment?> pickImage({bool camera = false}) async {
+    if (camera) {
+      cameraCalls++;
+    } else {
+      imageCalls++;
+    }
     if (error != null) throw error!;
     return image;
   }
