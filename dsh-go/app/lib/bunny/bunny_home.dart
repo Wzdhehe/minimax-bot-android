@@ -248,6 +248,9 @@ class BunnyTaskChat {
 }
 
 class BunnyHome extends StatefulWidget {
+  static String mediaMode(BuildContext context) =>
+      context.findAncestorStateOfType<_BunnyHomeState>()?.permission ?? 'default';
+
   const BunnyHome({
     super.key,
     this.client,

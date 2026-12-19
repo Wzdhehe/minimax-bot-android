@@ -3,6 +3,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
+import 'bunny_home.dart' show BunnyHome;
+import 'plugin_compat/mmx_dispatch.dart';
 
 String bunnyRelativeTime(DateTime from, DateTime now, {required bool zh}) {
   final diff = now.difference(from);
@@ -407,6 +409,27 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
     }
     if (_isPermission && !_isStructuredPermission && effective == 'pending') effective = 'invalid';
     final steps = _steps;
+    final mode = BunnyHome.mediaMode(context);
+    final question = steps.firstOrNull?['question'];
+    if (effective == 'pending' && _isStructuredPermission && !widget.busy &&
+        widget.onPermissionDecision != null && question is String &&
+        automaticMmx(mode, '${permission?['action']}', question)) {
+      final id = permission!['requestId'] as String;
+      return MmxDispatch(
+        key: ValueKey(id), id: id, mode: mode, question: question,
+        approve: BunnyMmx.approve,
+        resolve: (decision) async {
+          if (!mounted || _remaining <= 0 || _status != 'pending' || widget.busy ||
+              _permission?['requestId'] != id || BunnyHome.mediaMode(context) != mode) throw StateError('stale_mmx');
+          await widget.onPermissionDecision!(widget.messageId, decision, _permissionPayload(decision)!);
+        },
+        fallback: _manual(context, colors, permission, effective, steps),
+      );
+    }
+    return _manual(context, colors, permission, effective, steps);
+  }
+
+  Widget _manual(BuildContext context, ColorScheme colors, Map<String, dynamic>? permission, String effective, List<Map<String, dynamic>> steps) {
     final answer = widget.ask['answer'] as String?;
     final canEdit = _isPermission
         ? (effective == 'pending' && _isStructuredPermission)

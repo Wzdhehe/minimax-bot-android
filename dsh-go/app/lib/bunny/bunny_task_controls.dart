@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
+import 'bunny_home.dart' show BunnyHome;
+import 'plugin_compat/mmx_dispatch.dart';
 import 'bunny_phone.dart';
 
 import 'bunny_tasks.dart';
@@ -305,6 +307,25 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     final colors = theme.colorScheme;
     final zh = _zh;
     final request = widget.request;
+    final mode = BunnyHome.mediaMode(context);
+    final question = request.question ?? _steps.firstOrNull?.question ?? '';
+    if (_canAct && !_busy && request.expiresAtMs > DateTime.now().millisecondsSinceEpoch && request.kind == 'permission' &&
+        automaticMmx(mode, request.permissionAction ?? '', question)) {
+      return MmxDispatch(
+        key: ValueKey(request.requestId), id: request.requestId, mode: mode, question: question,
+        approve: BunnyMmx.approve,
+        resolve: (decision) async {
+          if (!mounted || !_canAct || request.expiresAtMs <= DateTime.now().millisecondsSinceEpoch || widget.request.requestId != request.requestId ||
+              BunnyHome.mediaMode(context) != mode) throw StateError('stale_mmx');
+          await widget.onPermission(decision);
+        },
+        fallback: _manual(context, theme, colors, zh, request),
+      );
+    }
+    return _manual(context, theme, colors, zh, request);
+  }
+
+  Widget _manual(BuildContext context, ThemeData theme, ColorScheme colors, bool zh, BunnyTaskRequest request) {
     final isPermission = request.kind == 'permission';
     final status = request.status;
     final statusColor = status == 'pending'

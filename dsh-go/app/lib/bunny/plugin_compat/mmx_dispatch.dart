@@ -97,7 +97,7 @@ class _DispatchState extends State<MmxDispatch> with WidgetsBindingObserver {
     _busy = true;
     try {
       final ok = await item.approve(context, item.id, item.question);
-      if (current(item)) {
+      if (mounted && current(item) && foreground && ModalRoute.of(context)?.isCurrent == true) {
         await widget.resolve(ok ? 'allow' : 'deny');
       } else {
         _failed.add(item.id);

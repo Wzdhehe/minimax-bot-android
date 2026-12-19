@@ -31,8 +31,8 @@ String bunnyPermissionTitle(BuildContext context, String mode) {
 String bunnyPermissionDescription(BuildContext context, String mode) {
   final zh = Localizations.localeOf(context).languageCode == 'zh';
   return switch (mode) {
-    'auto' => zh ? '仅高风险时询问' : 'Ask only for high-risk actions',
-    'bypassPermissions' => zh ? '定时计划变更仍需确认' : 'Schedule changes still require confirmation',
+    'auto' => zh ? '生图、语音合成可自动调用并计费，视频需确认' : 'Images and speech may incur charges automatically. Video requires confirmation.',
+    'bypassPermissions' => zh ? '生图、语音、视频可自动计费。浏览器操作、手机操控、记忆与账本写入、计划变更和部分任务操作仍需确认' : 'Media may incur charges automatically. Browser actions, phone control, memory and ledger writes, schedule changes and some task actions still require confirmation',
     _ => zh ? '敏感操作需确认' : 'Confirm sensitive actions',
   };
 }
