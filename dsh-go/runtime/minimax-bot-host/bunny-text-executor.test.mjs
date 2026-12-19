@@ -494,3 +494,27 @@ test('non-code failure details stay private and map to a stable code', async () 
   assert.deepEqual(f.failures, [{ sessionId: 'root', turnId: 'turn', error: 'bunny_internal_error', userMessageId: 'id' }]);
 });
 
+
+test('one executor streams two sessions and aborts only the matching turn', async () => {
+  const gates=new Map(), entered=Promise.withResolvers();
+  const f=setup({upsert:async()=>{},coordinate:async({sessionId,signal})=>{
+    const gate=Promise.withResolvers();
+    gates.set(sessionId,gate);
+    if(gates.size===2) entered.resolve();
+    signal.addEventListener('abort',()=>gate.reject(Error('aborted')),{once:true});
+    return gate.promise;
+  }});
+  const start=async id=>{
+    f.textExecutor.stage({...f.entry,sessionId:id,requestId:id});
+    return f.textExecutor.execute({...f.delivery,sessionId:id,requestedTurnId:id,
+      ingress:{...f.delivery.ingress,clientRequestId:id}});
+  };
+  const [a,b]=await Promise.all([start('a'),start('b')]);
+  assert.ok(a.accepted && b.accepted);
+  await entered.promise;
+  await f.textExecutor.abort({sessionId:'a',turnId:'a'});
+  gates.get('b').resolve('ok');
+  assert.equal((await a.completion).status,'aborted');
+  assert.equal((await b.completion).status,'completed');
+  await f.textExecutor.close();
+});

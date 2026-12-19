@@ -238,6 +238,7 @@ function createWorld() {
       turnStatus: options.turnStatus,
       events: options.events,
       onTaskEnded: options.onTaskEnded,
+      concurrency: options.concurrency,
       releaseInput: options.releaseInput,
       createPermission: ports.createPermission,
       claimPermission: ports.claimPermission,
@@ -1063,4 +1064,46 @@ test('drag applies to normal dispatch and editing or cancelling releases only th
   assert.deepEqual(world.calls.aborts, []);
   await scheduler.close();
   assert.deepEqual(released, ['task-a:second', 'task-a:third', 'task-a:fourth', 'task-a:first']);
+});
+
+test('bounded parallelism fills independent slots, preserves waits and drains on shrink', async () => {
+  const w=createWorld();
+  for(const name of ['a','b','c','d']) w.addTask(name);
+  let slots=2;
+  const s=w.scheduler({concurrency:()=>slots});
+  await Promise.all([s.kick(),s.kick()]);
+  assert.deepEqual(w.submissions.map(t=>t.sessionId),['a','b']);
+  const [a,b]=w.submissions;
+  assert.equal(s.dispatchReady({sessionId:'a',clientRequestId:b.clientRequestId}),false);
+  w.finish(s,b,'completed',{ask:askCard()});
+  await waitFor(()=>w.submissions.length===3);
+  assert.equal((await s.getTask('b')).state,'waiting_answer');
+  assert.equal((await s.getTask('a')).state,'running');
+  slots=1;
+  w.finish(s,a);
+  await waitFor(async()=>(await s.getTask('a')).state==='completed');
+  await s.kick();
+  assert.equal(w.submissions.length,3);
+  slots=2;
+  await s.kick();
+  assert.equal(w.submissions[3].sessionId,'d');
+  await s.close();
+  assert.deepEqual(w.calls.aborts.map(a=>a.sessionId).sort(),['c','d']);
+});
+
+test('a queued follow-up never overlaps its own turn and cancellation stays local', async () => {
+  const w=createWorld();
+  w.addTask('a');w.addTask('b');
+  const s=w.scheduler({concurrency:()=>3});
+  await s.kick();
+  await s.append({sessionId:'a',text:'next',requestId:'follow'});
+  await s.kick();
+  assert.equal(w.submissions.length,2);
+  await s.cancelTask('b');
+  assert.equal((await s.getTask('a')).state,'running');
+  assert.equal(w.submissions[0].done,false);
+  w.finish(s,w.submissions[0]);
+  await waitFor(()=>w.submissions.length===3);
+  assert.equal(w.submissions[2].content,'next');
+  await s.close();
 });

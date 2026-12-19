@@ -149,6 +149,7 @@ class BunnyTaskModel {
     required this.state,
     this.error,
     this.turnId,
+    this.review,
     this.requestId,
     this.createdAtMs = 0,
     this.updatedAtMs = 0,
@@ -203,6 +204,7 @@ class BunnyTaskModel {
       state: _nonEmpty(map['state']) ?? 'queued',
       error: _nonEmpty(map['error']),
       turnId: _nonEmpty(map['turnId']),
+      review: _asMap(map['review']),
       requestId: _nonEmpty(map['requestId']),
       createdAtMs: _positiveInt(map['createdAtMs']),
       updatedAtMs: _positiveInt(map['updatedAtMs']),
@@ -231,6 +233,7 @@ class BunnyTaskModel {
   final String state;
   final String? error;
   final String? turnId;
+  final Map<String, dynamic>? review;
   final String? requestId;
   final int createdAtMs;
   final int updatedAtMs;

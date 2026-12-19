@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory() as work:
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
     inline_b64 = base64.b64encode(b'hello').decode()
-    for step in range(11):
+    for step in range(13):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
             providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
@@ -165,7 +165,7 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
-            if step in (1, 3, 4, 5, 6, 8, 10):
+            if step in (1, 3, 4, 5, 6, 8, 10, 11):
                 if step == 1:
                     assert not state['messages'] and not state['assistant']
                     saved, = request('bunny/schedules', dict(op='list'))['items']
@@ -209,6 +209,58 @@ with tempfile.TemporaryDirectory() as work:
                     assert current.get('terminal') == status, current.get('terminal')
                     return current
 
+            if step == 11:
+                def board(op='list', **args):
+                    return request('bunny/spaces',dict(op=op,**args))
+                first=board()
+                assert first['slots']==2 and not first['autoReview']
+                created=board('create',revision=first['revision'],name='Project A',goal='Public sources only')
+                project=created['selected']
+                changed=board('edit',revision=created['revision'],id=project,name='Alpha',goal='Check evidence')
+                assert any(t['id']==project and t['name']=='Alpha' for t in changed['spaces'])
+                request('bunny/spaces',dict(op='select',revision=first['revision'],id=None),expect=409)
+                for i in range(2):
+                    action('background_task',dict(prompt='Research '+str(i),doneWhen=['show the source']))
+                    response('Assigned '+str(i))
+                    request('bunny/send',dict(text='Please delegate research '+str(i)))
+                    wait_for('completed')
+                def projects():
+                    return [t for t in board()['tasks'] if t.get('spaceId')==project]
+                pair=projects()
+                assert len(pair)==2 and all(t['state']=='running' for t in pair),pair
+                # Two pipes remain open. Finish the second while the first is blocked.
+                raw(providers[-5],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Second answer'))])
+                for _ in range(20):
+                    time.sleep(.05)
+                    if any(t['state']=='completed' for t in projects()): break
+                pair=projects()
+                assert sorted(t['state'] for t in pair)==['completed','running'],pair
+                done=next(t['id'] for t in pair if t['state']=='completed')
+                def detail():
+                    return request('bunny/task',dict(sessionId=done))['task']
+                result=detail()
+                assert result['doneWhen']==['show the source'] and result['space']['name']=='Alpha'
+                response(json.dumps(dict(verdict='revise',reason='Missing source')))
+                request('bunny/review',dict(sessionId=done,turnId=result['turnId']))
+                for _ in range(20):
+                    time.sleep(.05)
+                    if detail()['review']['verdict']!='checking': break
+                assert detail()['review']['verdict']=='revise',detail()
+                board('settings',slots=3,autoReview=True,revision=changed['revision'])
+                response(json.dumps(dict(verdict='pass',reason='Source present')))
+                raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Source: example.org'))])
+                other=next(t['id'] for t in pair if t['id']!=done)
+                for _ in range(20):
+                    time.sleep(.05)
+                    v=request('bunny/task',dict(sessionId=other))['task'].get('review')
+                    if v and v['verdict']=='pass': break
+                assert v and v['verdict']=='pass',v
+            if step == 12:
+                restored=request('bunny/spaces',dict(op='list'))
+                assert restored['selected']==project and restored['slots']==3 and restored['autoReview']
+                assert request('bunny/task',dict(sessionId=done))['task']['review']['verdict']=='revise'
+                cleared=request('bunny/spaces',dict(op='select',id=None,revision=restored['revision']))
+                assert cleared['selected'] is None
             if step == 10:
                 # Hold a real worker stream open, queue another message and
                 # interrupt only the old turn. Keep the original session ID.

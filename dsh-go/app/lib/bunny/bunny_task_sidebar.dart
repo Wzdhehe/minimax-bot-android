@@ -23,6 +23,7 @@ class BunnyTaskSidebar extends StatefulWidget {
     this.onHome,
     this.onSchedules,
     this.onNotes,
+    this.onSpaces,
   });
 
   final BunnyTaskCall call;
@@ -32,6 +33,7 @@ class BunnyTaskSidebar extends StatefulWidget {
   final VoidCallback? onHome;
   final VoidCallback? onSchedules;
   final VoidCallback? onNotes;
+  final VoidCallback? onSpaces;
 
   @override
   State<BunnyTaskSidebar> createState() => BunnyTaskSidebarState();
@@ -242,6 +244,13 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   leading: const BunnyArt(avatar: true),
                   title: const Text('Bunny', style: TextStyle(fontWeight: FontWeight.w600)),
+                  trailing: widget.onSpaces == null ? null : TextButton.icon(
+                    key: const Key('bunny.drawer.spaces'),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                    icon: const Icon(Icons.folder_special_outlined, size: 18),
+                    label: Text(lookupL10n(Localizations.localeOf(context)).bunnySpaces),
+                    onPressed: widget.onSpaces,
+                  ),
                   onTap: widget.onHome,
                 ),
                 ListTile(

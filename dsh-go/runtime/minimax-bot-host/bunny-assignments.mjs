@@ -424,7 +424,7 @@ export function createBunnyAssignments({
     let rows;
     try { rows = await listSpaces(); } catch { return { id: spaceId, name: spaceId }; }
     const row = rows.find(item => item?.id === spaceId);
-    return row ? { id: row.id, name: row.name ?? row.id } : { id: spaceId, name: spaceId };
+    return row ? { id: row.id, name: row.name ?? row.id, ...(row.goal ? {goal:row.goal} : {}) } : { id: spaceId, name: spaceId };
   }
 
   async function acceptedFor(session, assignment, reused, spaceIdHint) {

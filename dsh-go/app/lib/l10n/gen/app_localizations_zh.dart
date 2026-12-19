@@ -3164,6 +3164,90 @@ class L10nZh extends L10n {
   String get bunnyNoticesDetail => '通知详情';
 
   @override
+  String get bunnySpaces => '事项空间';
+
+  @override
+  String get bunnyNewSpace => '新建事项';
+
+  @override
+  String get bunnyEditSpace => '编辑事项';
+
+  @override
+  String get bunnySpaceName => '事项名称';
+
+  @override
+  String get bunnySpaceGoal => '目标、约束与交付要求';
+
+  @override
+  String get bunnySpaceHelp => '切换后，新的主聊消息和派出的任务使用所选事项的目标与对话上下文。历史时间线、资料库和个人记忆仍然共享。';
+
+  @override
+  String get bunnySpaceClear => '不指定事项';
+
+  @override
+  String get bunnySpaceGeneral => '未分类任务';
+
+  @override
+  String get bunnySpaceChoose => '切换到此事项';
+
+  @override
+  String get bunnySpaceActive => '当前事项';
+
+  @override
+  String get bunnySpaceEmpty => '还没有关联任务';
+
+  @override
+  String get bunnySpaceFailure => '操作未完成。请刷新后重试，或等主聊回复结束。';
+
+  @override
+  String get bunnySpaceSlots => '并行任务上限';
+
+  @override
+  String get bunnySpaceSlotsHint => '同一任务中的消息仍按顺序处理。调低上限不会中断运行中的任务。';
+
+  @override
+  String get bunnySpaceAuto => '完成后自动复核';
+
+  @override
+  String get bunnySpaceCost => '每次复核会额外调用一次主聊模型。只读核对任务说明、近期要求、结果及该任务的交付文本，可能产生费用。';
+
+  @override
+  String get bunnySpaceReview => '独立复核';
+
+  @override
+  String get bunnySpaceCheck => '开始复核';
+
+  @override
+  String get bunnySpaceAgain => '重新复核';
+
+  @override
+  String get bunnySpaceChecking => '正在独立复核…';
+
+  @override
+  String get bunnySpacePass => '复核通过';
+
+  @override
+  String get bunnySpaceRevise => '需要修改';
+
+  @override
+  String get bunnySpaceUncertain => '证据不足';
+
+  @override
+  String get bunnySpacePartial => '仅核对了部分内容，未能完整验收';
+
+  @override
+  String get bunnySpaceError => '复核失败，请检查主聊模型后重试';
+
+  @override
+  String get bunnySpaceSave => '保存';
+
+  @override
+  String get bunnySpaceCancel => '取消';
+
+  @override
+  String get bunnySpaceRefresh => '刷新';
+
+  @override
   String get bunnyTrashTitle => '回收站';
 
   @override

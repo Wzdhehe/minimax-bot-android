@@ -82,11 +82,13 @@ export function delta(format, event) {
 }
 
 export function createBunnyTextExecutor({
-  binding, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, onFailure, wake, usage, context,
+  binding, streamPool = client => client, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, onFailure, wake, usage, context,
 }) {
-  const client = createNativeProbeClient(binding, 600_000);
+  const client = streamPool(createNativeProbeClient(binding, 600_000));
   const pending = new Map();
-  let active, closed = false;
+  const active = new Map();
+  const admitting = new Set();
+  let closed = false;
   function allowed() {
     try { return !closed && enabled() === true; } catch { return false; }
   }
@@ -263,24 +265,34 @@ export function createBunnyTextExecutor({
     async execute(delivery) {
       const { sessionId, ingress, requestedTurnId: turnId, candidateCreatedAtMs } = delivery;
       const entry = pending.get(ingress.clientRequestId);
-      if (active || !allowed() || !entry) return { accepted: false, reason: 'active-turn', queueDisposition: 'defer' };
+      if (active.has(sessionId) || admitting.has(sessionId) || !allowed() || !entry) return { accepted: false, reason: 'active-turn', queueDisposition: 'defer' };
       if (entry.sessionId !== sessionId || entry.text !== delivery.input.text || !turnId ||
           ingress.provenance.source !== 'api' || delivery.input.attachments?.length) {
         return { accepted: false, reason: 'invalid-input' };
       }
-      await delivery.beforeSubmit(turnId);
-      if (!allowed() || pending.get(ingress.clientRequestId) !== entry) return { accepted: false, reason: 'invalid-input' };
-      const result = await acceptance.admit({ sessionId, turnId, candidateCreatedAtMs, queueIngress: ingress,
-        clientRequestId: ingress.clientRequestId, receiptAliases: ingress.receiptAliases, busyReason: 'turn',
-        priority: { kind: 'fifo', queueClaimId: ingress.claimId, candidateCreatedAtMs },
-        inputDigest: createHash('sha256').update(entry.text).digest('hex'),
-        inputMetadata: { attachmentCount: 0, hasContent: true, source: 'api' } });
-      if (result.status === 'rejected') return { accepted: false, reason: result.reason };
-      if (result.status === 'duplicate') return { accepted: false, reason: 'duplicate', turnId: result.turnId };
+      admitting.add(sessionId);
+      let result;
+      try {
+        await delivery.beforeSubmit(turnId);
+        if (!allowed() || pending.get(ingress.clientRequestId) !== entry) return { accepted: false, reason: 'invalid-input' };
+        result = await acceptance.admit({ sessionId, turnId, candidateCreatedAtMs, queueIngress: ingress,
+          clientRequestId: ingress.clientRequestId, receiptAliases: ingress.receiptAliases, busyReason: 'turn',
+          priority: { kind: 'fifo', queueClaimId: ingress.claimId, candidateCreatedAtMs },
+          inputDigest: createHash('sha256').update(entry.text).digest('hex'),
+          inputMetadata: { attachmentCount: 0, hasContent: true, source: 'api' } });
+        if (result.status === 'rejected') return { accepted: false, reason: result.reason };
+        if (result.status === 'duplicate') return { accepted: false, reason: 'duplicate', turnId: result.turnId };
+      } finally {
+        admitting.delete(sessionId);
+      }
+      if (!allowed()) {
+        await acceptance.settle({ sessionId, turnId, leaseId: result.leaseId, outcome: 'failed' });
+        return { accepted: false, reason: 'invalid-input' };
+      }
       const controller = new AbortController();
       const gate = Promise.withResolvers();
       const accepted = { accepted: true, turnId, acceptedAtMs: result.acceptedAtMs, completion: gate.promise };
-      active = { sessionId, turnId, controller, completion: gate.promise };
+      active.set(sessionId, { sessionId, turnId, controller, completion: gate.promise });
       gate.promise.catch(() => {});
       try {
         delivery.onAccepted(accepted);
@@ -291,19 +303,19 @@ export function createBunnyTextExecutor({
           if (settled.status !== 'settled') throw Error();
           gate.resolve({ status: 'failed' });
         } catch { gate.reject(Error('bunny_settlement_unknown')); }
-        active = undefined;
+        active.delete(sessionId);
         throw Error('bunny_ack_unknown');
       }
       run(entry, delivery, turnId, result.leaseId, controller).then(result => {
-        active = undefined;
+        active.delete(sessionId);
         gate.resolve(result);
         if (allowed()) Promise.resolve().then(() => wake(sessionId)).catch(() => {});
-      }, () => { active = undefined; gate.reject(Error('bunny_settlement_unknown')); });
+      }, () => { active.delete(sessionId); gate.reject(Error('bunny_settlement_unknown')); });
       return accepted;
     },
     async abort({ sessionId, turnId }) {
-      const current = active;
-      if (!current) return { status: 'not-running' };
+      const current = active.get(sessionId);
+      if (!current) return { status: active.size ? 'turn-mismatch' : 'not-running' };
       if (current.sessionId !== sessionId || current.turnId !== turnId) return { status: 'turn-mismatch' };
       current.controller.abort();
       try { context?.abort?.(current.sessionId); } catch {}
@@ -313,8 +325,9 @@ export function createBunnyTextExecutor({
     async close() {
       closed = true;
       pending.clear();
-      active?.controller.abort();
-      await active?.completion;
+      const running = [...active.values()];
+      for (const turn of running) turn.controller.abort();
+      await Promise.allSettled(running.map(turn => turn.completion));
       try { await context?.close?.(); } catch {}
     },
   });

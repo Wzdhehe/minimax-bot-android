@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createIndependentReview,createWorkbench,createStreamPool} from './bunny-workbench.mjs';
+
+const flush = () => new Promise(resolve=>setImmediate(resolve));
+test('settings validate limits, keep current space and reject stale writes',async()=>{
+  const db=new DatabaseSync(':memory:');
+  let kicks=0,resets=0;
+  const session={listSpaces:async()=>[{name:'A',id:'a'}]};
+  const board=createWorkbench({db,session,kick:()=>kicks++,invalidate:()=>resets++});
+  await board.change({op:'select',revision:0,id:'a'});
+  const config={op:'settings',autoReview:true,revision:1};
+  for (const slots of [0,1.2,5,'2']) await assert.rejects(board.change({...config,slots}),/invalid/);
+  await board.change({...config,slots:4});
+  await assert.rejects(board.change({op:'select',revision:1,id:null}),/version_conflict/);
+  assert.deepEqual([board.read().selected,kicks,resets],['a',1,1]);
+  db.close();
+});
+
+function fixture(ask,extra={}) {
+  const db=new DatabaseSync(':memory:');
+  const task={sessionId:'a',turnId:'turn',state:'completed',latestSeq:4,goal:'g',userWords:'request',doneWhen:['criteria']};
+  const file={name:'output',id:'x',text:'content',version:'v1'};
+  const events={list:()=>({events:[
+    {type:'message.user',payload:{text:'new requirement',...extra}},
+    {type:'thinking.summary',payload:{text:'hidden'}},
+    {type:'tool.finished',payload:{text:'unrelated'}},
+    {type:'message.assistant',payload:{turnId:'turn',text:'answer'}},
+  ]})};
+  const review=createIndependentReview({db,ask,getTask:async id=>id==='a'?{...task}:null,files:()=>[file],events});
+  return {review,task,file,db,status:()=>review.status(task,[file])};
+}
+const verdict=JSON.stringify({verdict:'pass',reason:'ok'});
+test('review scopes evidence, deduplicates in flight and invalidates on file change',async()=>{
+  let captured,count=0;
+  const gate=Promise.withResolvers();
+  const f=fixture(async(system,input)=>{captured=input;count++;return gate.promise;});
+  await Promise.all([f.review.start('a','turn'),f.review.start('a','turn')]);
+  assert.equal(count,1);
+  assert.equal(f.status().verdict,'checking');
+  assert.match(captured,/criteria.*new requirement.*answer.*content/);
+  assert.doesNotMatch(captured,/hidden|unrelated/);
+  gate.resolve(verdict);
+  await flush();
+  assert.equal(f.status().verdict,'pass');
+  f.file.version='v2';
+  assert.equal(f.status(),null);
+  f.db.close();
+});
+
+test('an old review cannot approve a newer result or a cleared conversation',async()=>{
+  const gate=Promise.withResolvers();
+  const f=fixture(()=>gate.promise);
+  await assert.rejects(f.review.start('a','other'),/version_conflict/);
+  await f.review.start('a','turn');
+  f.task.turnId='later';
+  gate.resolve(verdict);
+  await flush();
+  assert.equal(f.status(),null);
+  assert.equal(f.db.prepare('SELECT count(*) AS n FROM bunny_reviews').get().n,0);
+  f.task.latestSeq=0;
+  await assert.rejects(f.review.start('a','later'),/version_conflict/);
+  f.db.close();
+});
+
+test('partial evidence, malformed answers and errors never produce a pass',async()=>{
+  for(const [ask,expected] of [[()=>verdict,'partial'],
+    [()=>'{bad','error'],[()=>{throw Error('private diagnostics');},'error'],
+    [()=>JSON.stringify({verdict:'pass',reason:''}),'error']]) {
+    const f=fixture(ask);
+    f.file.text='x'.repeat(1900);
+    await f.review.start('a','turn');
+    await flush();
+    assert.equal(f.status().verdict,expected);
+    assert.doesNotMatch(f.status().reason,/private/);
+    f.db.close();
+  }
+});
+
+test('only four native streams run across clients and a waiting abort never opens a channel',async()=>{
+  const pool=createStreamPool(), gates=[],started=[];
+  const create=()=>pool({stream:async({i})=>{
+    started.push(i);
+    return (gates[i]=Promise.withResolvers()).promise;
+  }});
+  const clients=[create(),create()];
+  const ctrl=new AbortController();
+  const runs=Array.from({length:6},(_,i)=>clients[i%2].stream({i,signal:i===4?ctrl.signal:undefined}));
+  await flush();
+  assert.deepEqual(started,[0,1,2,3]);
+  ctrl.abort();
+  await assert.rejects(runs[4],/broker_cancelled/);
+  gates[1].resolve();
+  await flush();
+  assert.deepEqual(started,[0,1,2,3,5]);
+  gates.forEach(g=>g.resolve());
+  await Promise.allSettled(runs);
+});
+
+test('omitted attachments and quotes prevent full approval',async()=>{
+  for (const extra of [{file:'notes.pdf'},{quote:{text:'requirements'}}]) {
+    const f=fixture(()=>verdict,extra);
+    await f.review.start('a','turn');
+    await flush();
+    assert.equal(f.status().verdict,'partial');
+    f.db.close();
+  }
+});

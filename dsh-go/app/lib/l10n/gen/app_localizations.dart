@@ -5852,6 +5852,174 @@ abstract class L10n {
   /// **'通知详情'**
   String get bunnyNoticesDetail;
 
+  /// No description provided for @bunnySpaces.
+  ///
+  /// In zh, this message translates to:
+  /// **'事项空间'**
+  String get bunnySpaces;
+
+  /// No description provided for @bunnyNewSpace.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建事项'**
+  String get bunnyNewSpace;
+
+  /// No description provided for @bunnyEditSpace.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑事项'**
+  String get bunnyEditSpace;
+
+  /// No description provided for @bunnySpaceName.
+  ///
+  /// In zh, this message translates to:
+  /// **'事项名称'**
+  String get bunnySpaceName;
+
+  /// No description provided for @bunnySpaceGoal.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标、约束与交付要求'**
+  String get bunnySpaceGoal;
+
+  /// No description provided for @bunnySpaceHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换后，新的主聊消息和派出的任务使用所选事项的目标与对话上下文。历史时间线、资料库和个人记忆仍然共享。'**
+  String get bunnySpaceHelp;
+
+  /// No description provided for @bunnySpaceClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'不指定事项'**
+  String get bunnySpaceClear;
+
+  /// No description provided for @bunnySpaceGeneral.
+  ///
+  /// In zh, this message translates to:
+  /// **'未分类任务'**
+  String get bunnySpaceGeneral;
+
+  /// No description provided for @bunnySpaceChoose.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到此事项'**
+  String get bunnySpaceChoose;
+
+  /// No description provided for @bunnySpaceActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前事项'**
+  String get bunnySpaceActive;
+
+  /// No description provided for @bunnySpaceEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有关联任务'**
+  String get bunnySpaceEmpty;
+
+  /// No description provided for @bunnySpaceFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作未完成。请刷新后重试，或等主聊回复结束。'**
+  String get bunnySpaceFailure;
+
+  /// No description provided for @bunnySpaceSlots.
+  ///
+  /// In zh, this message translates to:
+  /// **'并行任务上限'**
+  String get bunnySpaceSlots;
+
+  /// No description provided for @bunnySpaceSlotsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'同一任务中的消息仍按顺序处理。调低上限不会中断运行中的任务。'**
+  String get bunnySpaceSlotsHint;
+
+  /// No description provided for @bunnySpaceAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成后自动复核'**
+  String get bunnySpaceAuto;
+
+  /// No description provided for @bunnySpaceCost.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次复核会额外调用一次主聊模型。只读核对任务说明、近期要求、结果及该任务的交付文本，可能产生费用。'**
+  String get bunnySpaceCost;
+
+  /// No description provided for @bunnySpaceReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立复核'**
+  String get bunnySpaceReview;
+
+  /// No description provided for @bunnySpaceCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始复核'**
+  String get bunnySpaceCheck;
+
+  /// No description provided for @bunnySpaceAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新复核'**
+  String get bunnySpaceAgain;
+
+  /// No description provided for @bunnySpaceChecking.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在独立复核…'**
+  String get bunnySpaceChecking;
+
+  /// No description provided for @bunnySpacePass.
+  ///
+  /// In zh, this message translates to:
+  /// **'复核通过'**
+  String get bunnySpacePass;
+
+  /// No description provided for @bunnySpaceRevise.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要修改'**
+  String get bunnySpaceRevise;
+
+  /// No description provided for @bunnySpaceUncertain.
+  ///
+  /// In zh, this message translates to:
+  /// **'证据不足'**
+  String get bunnySpaceUncertain;
+
+  /// No description provided for @bunnySpacePartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅核对了部分内容，未能完整验收'**
+  String get bunnySpacePartial;
+
+  /// No description provided for @bunnySpaceError.
+  ///
+  /// In zh, this message translates to:
+  /// **'复核失败，请检查主聊模型后重试'**
+  String get bunnySpaceError;
+
+  /// No description provided for @bunnySpaceSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get bunnySpaceSave;
+
+  /// No description provided for @bunnySpaceCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get bunnySpaceCancel;
+
+  /// No description provided for @bunnySpaceRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get bunnySpaceRefresh;
+
   /// No description provided for @bunnyTrashTitle.
   ///
   /// In zh, this message translates to:

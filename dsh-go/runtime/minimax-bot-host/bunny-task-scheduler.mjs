@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Independent task scheduling for the mobile Bunny runtime. The official
 // Assignment repository stays the source of task identity and round facts;
-// this module owns the mobile execution state, serial task slot and durable
+// this module owns the mobile execution state, bounded session slots and durable
 // wait requests; completion reports are delivered through an injected callback
 // so task state transitions never depend on main-chat message writes.
 import { createHash, randomUUID } from 'node:crypto';
@@ -395,6 +395,7 @@ export function createBunnyTaskScheduler({
   turnStatus,
   events,
   onTaskEnded,
+  concurrency = () => 1,
   releaseInput,
   now = Date.now,
   createId = () => randomUUID().replaceAll('-', ''),
@@ -415,7 +416,15 @@ export function createBunnyTaskScheduler({
   const store = createStore(rawDb, now);
   let closed = false;
   let closePromise;
-  let activeRound;
+  // Admission and settlement stay serialized. Model calls overlap only across sessions.
+  const rounds = new Map();
+  const capacity = () => {
+    const count = concurrency();
+    return Number.isInteger(count) && count >= 1 && count <= 4 ? count : 1;
+  };
+  function releaseSlot(round) {
+    if (rounds.get(round.sessionId) === round) rounds.delete(round.sessionId);
+  }
   let controlChain = Promise.resolve();
 
   // Track only handles leased in this process. An epoch change invalidates
@@ -630,10 +639,10 @@ export function createBunnyTaskScheduler({
     const timestamp = now();
     const candidates = [];
     for (const view of views) {
-      if (!view || !identifier(view.sessionId)) continue;
+      if (!view || !identifier(view.sessionId) || rounds.has(view.sessionId)) continue;
       let runtime = ensureRuntime(view, timestamp);
       if (runtime.state === TASK_STATES.cancelled) continue;
-      if (runtime.state === TASK_STATES.running && !activeRound) {
+      if (runtime.state === TASK_STATES.running) {
         // A running row without an in-memory round is an interrupted turn; never replay it.
         const interruptedKey = runtime.turnId ?? runtime.updatedAtMs;
         runtime = saveRuntime(view.sessionId, {
@@ -665,7 +674,8 @@ export function createBunnyTaskScheduler({
       const { view } = candidate;
       const freshRuntime = store.runtime(view.sessionId);
       if (!freshRuntime || freshRuntime.state === TASK_STATES.cancelled || WAITING_STATES.has(freshRuntime.state)) continue;
-      if (activeRound) return false;
+      if (closed || rounds.size >= capacity()) return false;
+      if (rounds.has(view.sessionId)) continue;
       const pendingStart = view.assignment?.pendingStart;
       const pendingInputs = store.pendingInputs(view.sessionId);
       let model;
@@ -764,7 +774,7 @@ export function createBunnyTaskScheduler({
         continue;
       }
       round.release = release;
-      activeRound = round;
+      rounds.set(round.sessionId, round);
       const startedAt = now();
       if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.submitting, { nowMs: startedAt });
       saveRuntime(view.sessionId, {
@@ -788,7 +798,7 @@ export function createBunnyTaskScheduler({
           throw Error('bunny_task_unavailable');
         }
       } catch (error) {
-        activeRound = undefined;
+        releaseSlot(round);
         try { release(); } catch {}
         const code = typeof error?.message === 'string' && /^bunny_[a-z_]+$/.test(error.message)
           ? error.message : 'bunny_task_unavailable';
@@ -841,9 +851,9 @@ export function createBunnyTaskScheduler({
   }
 
   async function pumpLocked() {
-    if (closed || activeRound) return;
+    if (closed || rounds.size >= capacity()) return;
     expireRequestsLocked();
-    while (!closed && !activeRound) {
+    while (!closed && rounds.size < capacity()) {
       const started = await startNextTaskLocked();
       if (!started) break;
     }
@@ -902,7 +912,7 @@ export function createBunnyTaskScheduler({
             dedupeKey: 'task:ended:cancelled', extra: { reason: 'cancelled' },
           });
           finalized = true;
-          if (activeRound === round) activeRound = undefined;
+          releaseSlot(round);
           try { round.release?.(); } catch {}
           await pumpLocked();
           return;
@@ -998,7 +1008,7 @@ export function createBunnyTaskScheduler({
           });
         }
         finalized = true;
-        if (activeRound === round) activeRound = undefined;
+        releaseSlot(round);
         try { round.release?.(); } catch {}
         await pumpLocked();
       } catch {
@@ -1012,7 +1022,7 @@ export function createBunnyTaskScheduler({
             dedupeKey: 'task:ended:round:' + round.id,
           });
         }
-        if (activeRound === round) activeRound = undefined;
+        releaseSlot(round);
         try { round.release?.(); } catch {}
         try {
           if (!finalized && store.runtime(round.sessionId)) {
@@ -1130,7 +1140,7 @@ export function createBunnyTaskScheduler({
       if (version !== snapshot.interruptVersion) throw failure('version_conflict');
       const timestamp = now();
       if (runtime.state === TASK_STATES.running) {
-        const round = activeRound;
+        const round = rounds.get(sessionId);
         if (!round || round.sessionId !== sessionId || round.turnId !== runtime.turnId ||
             !round.turnId || round.finished || round.interrupting ||
             (advance && !snapshot.queuedMessages.length)) throw failure('version_conflict');
@@ -1239,7 +1249,7 @@ export function createBunnyTaskScheduler({
       }
       if (store.pendingInputCount(sessionId) >= TASK_LIMITS.pendingInputs) throw failure('bunny_task_busy');
       const timestamp = now();
-      const activeHere = activeRound?.sessionId === sessionId;
+      const activeHere = rounds.has(sessionId);
       const immediate = interruptVersion && activeHere && runtime.state === TASK_STATES.running &&
         controlSnapshot(view, runtime).interruptVersion === interruptVersion;
       let inserted;
@@ -1429,7 +1439,7 @@ export function createBunnyTaskScheduler({
           requestId: request.requestId, kind: request.kind, status: TASK_REQUEST_STATUSES.cancelled,
         }, { dedupeKey: 'request:' + request.requestId + ':status:' + TASK_REQUEST_STATUSES.cancelled });
       }
-      const round = activeRound?.sessionId === sessionId ? activeRound : undefined;
+      const round = rounds.get(sessionId);
       if (round) {
         round.cancelRequested = true;
         stoppedRound = round;
@@ -1473,6 +1483,7 @@ export function createBunnyTaskScheduler({
       const timestamp = now();
       store.resetSubmittingInputs(timestamp);
       for (const row of store.runningRuntimes()) {
+        if (rounds.has(row.sessionId)) continue;
         let view;
         try { view = await requireTaskView(row.sessionId); }
         catch { continue; }
@@ -1570,31 +1581,27 @@ export function createBunnyTaskScheduler({
   async function close() {
     if (closePromise) return closePromise;
     closed = true;
-    const round = activeRound;
     closePromise = (async () => {
-      if (round) {
+      // Wait for in-flight admission to publish its receipt, but never hold
+      // the control lock while awaiting finishRound.
+      await controlChain;
+      await Promise.all([...rounds.values()].map(async round => {
         try {
           if (round.turnId) await ingress.abort(round.sessionId, 'user_stop', round.turnId);
         } catch { /* shutdown continues */ }
         try {
           if (round.itemId) await ingress.cancelQueued(round.sessionId, round.itemId);
         } catch { /* shutdown continues */ }
-        if (round.settled) await round.settled.catch(() => {});
-      }
-      await controlChain.catch(() => {});
+        await round.settled?.catch(() => {});
+      }));
+      await controlChain;
       await sweepGrants();
-      const current = activeRound;
-      if (current && current !== round) {
-        try {
-          if (current.turnId) await ingress.abort(current.sessionId, 'user_stop', current.turnId);
-        } catch { /* shutdown continues */ }
-        if (current.settled) await current.settled.catch(() => {});
-      }
     })();
     return closePromise;
   }
 
   function noteRun(sessionId, run) {
+    const activeRound = rounds.get(sessionId);
     if (!activeRound || activeRound.sessionId !== sessionId || activeRound.finished) return;
     activeRound.ask = run?.ask;
     activeRound.fileIds = Array.isArray(run?.fileIds) ? [...run.fileIds] : [];
@@ -1606,13 +1613,14 @@ export function createBunnyTaskScheduler({
   }
 
   function noteReply(sessionId, turnId, ids) {
+    const activeRound = rounds.get(sessionId);
     if (!activeRound || activeRound.sessionId !== sessionId) return;
     if (activeRound.turnId && turnId && activeRound.turnId !== turnId) return;
     if (Array.isArray(ids)) activeRound.replyIds = ids.filter(id => typeof id === 'string' && id);
   }
 
   function roundFor(sessionId) {
-    const round = activeRound;
+    const round = rounds.get(sessionId);
     if (!round || round.sessionId !== sessionId || round.finished) throw failure('bunny_task_unavailable');
     return {
       runId: round.id,
@@ -1626,6 +1634,7 @@ export function createBunnyTaskScheduler({
   }
 
   function dispatchReady(item) {
+    const activeRound = rounds.get(item?.sessionId);
     if (!activeRound || activeRound.finished) return false;
     return item?.sessionId === activeRound.sessionId && item?.clientRequestId === activeRound.queueRequestId;
   }

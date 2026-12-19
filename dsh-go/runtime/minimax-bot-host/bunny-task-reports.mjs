@@ -275,7 +275,7 @@ export function createBunnyTaskReports({
       WHERE main_session_id = ? AND delivered_at_ms IS NULL ORDER BY created_at_ms ASC, report_key ASC`);
     listUndelivered = rawDb.prepare(`SELECT * FROM ${TASK_REPORT_TABLE}
       WHERE main_session_id = ? AND delivered_at_ms IS NOT NULL AND model_delivered = 0
-      ORDER BY created_at_ms ASC, report_key ASC LIMIT ?`);
+      ORDER BY created_at_ms ASC, report_key ASC LIMIT ? OFFSET ?`);
     statsStmt = rawDb.prepare(`SELECT COUNT(*) AS total, COALESCE(MAX(delivered_at_ms), 0) AS latest_at_ms
       FROM ${TASK_REPORT_TABLE} WHERE main_session_id = ? AND delivered_at_ms IS NOT NULL`);
   } catch {
@@ -426,11 +426,21 @@ export function createBunnyTaskReports({
     return { delivered, failed };
   }
 
-  function undelivered(limit = TASK_REPORT_LIMITS.undelivered) {
+  function undelivered(limit = TASK_REPORT_LIMITS.undelivered, include) {
     const safeLimit = Number.isSafeInteger(limit) && limit >= 1 && limit <= 20
       ? limit : TASK_REPORT_LIMITS.undelivered;
     let rows;
-    try { rows = listUndelivered.all(mainSessionId, safeLimit); } catch { throw failure('bunny_task_unavailable'); }
+    try {
+      rows = [];
+      for (let offset=0; rows.length < safeLimit; offset+=safeLimit) {
+        const page = listUndelivered.all(mainSessionId,safeLimit,offset);
+        for (const item of page) {
+          if (!include || include({taskId:item.session_id})) rows.push(item);
+          if (rows.length===safeLimit) break;
+        }
+        if (page.length < safeLimit) break;
+      }
+    } catch { throw failure('bunny_task_unavailable'); }
     return (rows ?? []).map(rowToRecord).filter(Boolean).map(row => ({
       reportKey: row.reportKey,
       taskId: row.sessionId,

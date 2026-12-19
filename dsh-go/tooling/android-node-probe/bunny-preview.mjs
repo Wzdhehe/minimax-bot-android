@@ -17,6 +17,7 @@ import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-st
 import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
+import { createWorkbench, createIndependentReview, createStreamPool } from '../../runtime/minimax-bot-host/bunny-workbench.mjs';
 import { createBunnyAssignments, criterionText } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
 import { createBunnyHistory } from '../../runtime/minimax-bot-host/bunny-history.mjs';
 import { createBunnyNotes } from '../../runtime/minimax-bot-host/bunny-notes.mjs';
@@ -81,7 +82,8 @@ const PREVIEW_ERROR_CODES = new Set([
   'bunny_task_invalid', 'bunny_task_not_found', 'bunny_task_unavailable', 'bunny_task_closed',
   'bunny_task_cancelled', 'bunny_task_busy', 'bunny_task_decision_invalid', 'bunny_task_event_invalid',
   'bunny_task_request_closed', 'bunny_task_request_expired', 'bunny_task_request_mismatch',
-  'bunny_task_request_unavailable',
+  'bunny_task_request_unavailable', 'bunny_space_invalid', 'bunny_space_missing',
+  'bunny_space_busy', 'bunny_space_conflict', 'bunny_space_outcome_unknown', 'version_conflict',
 ]);
 const ASK_STATE_ERRORS = new Set([
   'permission_closed', 'permission_changed', 'permission_missing', 'permission_source_mismatch',
@@ -396,7 +398,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const sessionRow = main.rawDb.prepare('SELECT 1 AS present FROM local_runtime_sessions WHERE session_id=?');
   const contextStore = createContextStore({ db: main.rawDb, now,
     sessionExists: sessionId => Boolean(sessionRow.get(sessionId)) });
-  const summaryClient = createNativeProbeClient(models, 300_000);
+  const streamPool = createStreamPool();
+  const summaryClient = streamPool(createNativeProbeClient(models, 300_000));
   async function requestSummary({ model, system, messages, maxOutputTokens, signal }) {
     const summaryModel = { ...model, effort: 'none' };
     const budget = computeContextBudget({
@@ -445,7 +448,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     write: (id, json) => write.run(id, json),
     now,
   });
-  const executor = createBunnyTextExecutor({ binding: models, acceptance, messages, enabled,
+  const executor = createBunnyTextExecutor({ binding: models, streamPool, acceptance, messages, enabled,
     usage: usageAnchors, context,
     onFailure: ({ userMessageId, error }) => {
       if (typeof userMessageId === 'string' && userMessageId) patch(userMessageId, { failure: error });
@@ -466,10 +469,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         filePath: run.file?.path,
       });
       record();
+      const defaultSpace = !run.spaceId ? (await session.listSpaces()).find(s=>s.name==='内部空间')?.id : null;
       const previousSystem = run.system;
       let deliveredKeys = [];
       try {
-        const pendingReports = taskReports?.undelivered?.() ?? [];
+        const pendingReports = taskReports.undelivered(20, report => {
+          const id = worklines.sessionSpace(report.taskId);
+          return run.spaceId ? id === run.spaceId : !id || id === defaultSpace;
+        });
         const context = buildBunnyTaskReportContext(pendingReports);
         if (context) {
           const base = typeof previousSystem === 'string' ? previousSystem : systemPromptFor('assistant');
@@ -528,7 +535,15 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const ports = probeIngress(api, sessions, messages, { turns, queue, abort: executor.abort }, main.rawDb);
   const session = createBunnyStoreSession({ store, worklines, coordinator, ...ports, enabled,
     readWorklines: api.readBunnyWorklines, textExecutor: executor, resolveModel: () => current.model });
-  const mainView = await session.enterMain(null);
+  const board = createWorkbench({
+    db:main.rawDb,session,kick:()=>tasks.kick(),
+    invalidate() {
+      context.abort(mainSessionId);
+      contextStore.invalidateHistory(mainSessionId,contextStore.generation(mainSessionId),true);
+      usageAnchors.invalidate(mainSessionId);
+    },
+  });
+  const mainView = await session.enterMain(board.read().selected);
   if (typeof mainView?.sessionId !== 'string' || !mainView.sessionId) throw Error('preview_main_unavailable');
   mainSessionId = mainView.sessionId;
   const available = projectNativeCatalog(descriptor.catalog ?? { providers: [] }).upserts.flatMap(row =>
@@ -551,7 +566,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return {...model, effort:model.efforts.includes(saved?.effort) ? saved.effort : undefined,
       contextWindow:override ?? model.contextWindow};
   }
-  const probe = createProviderBroker({ modelBroker: createNativeProbeClient(models) });
+  const probe = createProviderBroker({ modelBroker: streamPool(createNativeProbeClient(models)) });
   const key = 'preview.coordinator';
   const assignmentRepo = api.createAssignmentTaskRepository({ db: store.db, sessions: main.db,
     storeHasData: () => store.hasData(), nowMs: now });
@@ -646,7 +661,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { items, file: fileOf(input, entry) };
   }
   const taskExecutor = createBunnyTextExecutor({
-    binding: models, acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
+    binding: models, streamPool, acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
     async coordinate(ctx) {
       const round = tasks.roundFor(ctx.sessionId);
       const media = taskMedia(round.extras, ctx.model);
@@ -727,7 +742,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const taskPorts = probeIngress(api, sessions, messages, { turns: taskTurns, queue, abort: taskExecutor.abort }, main.rawDb);
   tasks = createBunnyTaskScheduler({
     mainSessionId, rawDb: main.rawDb, tasks: assignments, repo: assignmentRepo,
-    ingress: taskPorts.ingress, executor: taskExecutor,
+    ingress: taskPorts.ingress, executor: taskExecutor, concurrency: () => board.read().slots,
     resolveModel(session) {
       const effective = typeof session?.effectiveModel === 'string' ? session.effectiveModel : '';
       const slash = effective.indexOf('/');
@@ -829,6 +844,21 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   });
   const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId,
     scheduleOrigin: request => schedules.origin(request) });
+  // Read only deliverables still attributed to the target task. Never
+  // fetch a file by a model-provided path, URL or arbitrary attachment id.
+  main.rawDb.exec('CREATE INDEX IF NOT EXISTS bunny_file_owner ON preview_files(source,id)');
+  const owned = main.rawDb.prepare('SELECT id FROM preview_files WHERE source=? ORDER BY id');
+  const taskFiles = id => files.filesMeta(owned.all('task:'+id).map(row=>row.id));
+  const reviews = createIndependentReview({
+    db:main.rawDb,events:taskEvents,now,
+    getTask:async sessionId=>(await taskQuery.getTask({sessionId,limit:1})).task,
+    files:id=>taskFiles(id).map((f,i)=>i<8 ? files.read(f.id) : f),
+    async ask(system,content,signal) {
+      const model = await selection('assistant');
+      if (!model || !enabled()) throw Error('bunny_model_unavailable');
+      return requestSummary({model,system,messages:[{role:'user',content}],maxOutputTokens:800,signal});
+    },
+  });
   async function readTaskForReport(sessionId) {
     let afterSeq = 0;
     let task;
@@ -849,6 +879,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   ).all().map(row => row.id));
   taskReports = createBunnyTaskReports({
     onDelivered(report) {
+      if (report.state === 'completed' && board.read().auto_review) {
+        const task = tasks.getTask(report.sessionId);
+        task.then(t=>{
+          const last = taskEvents.list(report.sessionId,{afterSeq:Math.max(0,taskEvents.latestSeq(report.sessionId)-1)}).events.at(-1);
+          if (t?.turnId && last?.type==='task.ended' && report.dedupeKey === 'task:ended:round:'+last.roundId)
+            return reviews.start(report.sessionId,t.turnId,{automatic:true});
+        }).catch(()=>{});
+      }
       if (['completed','failed'].includes(report.state)) {
         notice({id:report.reportKey, kind:report.state, sessionId:report.sessionId});
       }
@@ -898,7 +936,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     invalidate:(id=mainSessionId)=>usageAnchors.invalidate(id),
     filesMeta:ids=>files.filesMeta(ids),
   });
-  async function createTaskForRun({ prompt, callId, run: mainRun, latestUserText }) {
+  async function createTaskForRun({ prompt, callId, run: mainRun, latestUserText, doneWhen }) {
     const workerRun = mainRun?.worker;
     if (!workerRun || typeof workerRun.providerId !== 'string' || !workerRun.providerId ||
         typeof workerRun.modelId !== 'string' || !workerRun.modelId) throw Error('bunny_model_unavailable');
@@ -909,7 +947,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const title = (prompt.split('\n').map(line => line.trim()).find(Boolean) || '后台任务').slice(0, 80);
     const created = await assignments.create({
       callerSessionId: mainSessionId, title, content: prompt,
-      doneWhen: ['完成任务并清晰报告结果'],
+      ...(mainRun.spaceId ? {space:mainRun.spaceId} : {}),
+      doneWhen: doneWhen ?? ['对照用户原始要求逐项核实交付内容，列明未完成或无法验证的部分。'],
       userWords: (typeof latestUserText === 'string' && latestUserText.trim() ? latestUserText : prompt).slice(0, 16000),
       requestId: backgroundRequestId(mainRun.id, callId),
       model,
@@ -935,8 +974,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     now, meta, patch, selection,
     permissionMode: permission,
     attachments, localProvider, quoteOf, fileOf, permissions, source,
-    submitText: (text, id) => session.submitText(null, text, id),
-    onStart(run) { current = run; terminal = undefined; },
+    submitText: (text, id) => session.submitText(current.spaceId, text, id),
+    onStart(run) { run.spaceId = board.read().selected; current = run; terminal = undefined; },
     onFinish(run, status) {
       if (current === run) { terminal = status; current = undefined; }
       if (status === 'completed' && !run.ask && run.replyId) notice({id:run.replyId, kind:'chat', sessionId:mainSessionId});
@@ -946,7 +985,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   async function state() {
     const assistant = await selection('assistant');
     const task = await selection('task');
+    const selected = board.read().selected;
+    const activeSpace = selected ? (await session.listSpaces()).find(s=>s.id===selected) : null;
     return { preview:true, models:available, assistant, task,
+      activeSpace:activeSpace ? {id:selected,name:activeSpace.name} : null,
       permission: permission(),
       tools: toolCatalog({ recall:true, notes: notes.context(), assistantSelected: Boolean(assistant), workerSelected: Boolean(task),
         hasAttachments: Boolean(current?.attachments?.length) }),
@@ -958,6 +1000,26 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { mainSessionId, requests, reports: taskReports.stats() };
   }
   async function mutate(path, body) {
+    if (path === '/spaces') {
+      if (body?.op === 'list') {
+        const snapshot = await board.list();
+        const views = await tasks.listTasks();
+        const entries = main.rawDb.prepare("SELECT id,name,source FROM preview_files WHERE source LIKE 'task:%' ORDER BY updated_at DESC").all();
+        const byOwner = Map.groupBy(entries, item => item.source.slice(5));
+        return {...snapshot,tasks:views.map(t=>({
+          id:t.sessionId,title:t.title,state:t.state,spaceId:t.worklineId,
+          files:(byOwner.get(t.sessionId)??[]).map(({id,name})=>({id,name})),
+        }))};
+      }
+      if (current || saving || closed) throw Error('bunny_space_busy');
+      saving = true;
+      try { return await board.change(body); } finally { saving = false; }
+    }
+    if (path === '/review') {
+      if (!onlyKeys(body,['sessionId','turnId'])) throw Error('bunny_task_invalid');
+      await reviews.start(body.sessionId, body.turnId);
+      return {accepted:true};
+    }
     if (path === '/recall') return recall.handle(body);
     if (path === '/history') return history(body.before);
     if (path === '/files') return files.handle(body);
@@ -988,6 +1050,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (path === '/tasks') return taskQuery.listTasks(body ?? {});
     if (path === '/task') {
       const page = await taskQuery.getTask(body ?? {});
+      if (page.task.state === 'completed') {
+        page.task.review = reviews.status(page.task,taskFiles(page.task.sessionId));
+      }
       if (!page.hasMore && page.task.state === 'running') {
         const live = taskRecorder.liveThinking(page.task.sessionId);
         if (live) page.liveThinking = live;
@@ -1111,7 +1176,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|schedules|tasks|task|task\/append|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;
@@ -1139,6 +1204,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     connections.cancel();
     await pump.close().catch(() => {});
     transport.close();
+    await reviews.close();
     await schedules.close();
     await tasks.close();
     await taskExecutor.close();

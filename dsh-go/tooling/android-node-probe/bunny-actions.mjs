@@ -45,8 +45,8 @@ export const TOOL_REGISTRY = [
   },
   {
     name: 'background_task',
-    description: 'Delegate complex writing or analysis to an independent work task. Supply a self-contained prompt. The task runs in the background and reports its result back later. You must call this tool to dispatch a task; never claim a task was dispatched or write a taskId unless this tool returned ok:true and taskId.',
-    parameters: object({ prompt: string }, ['prompt']),
+    description: 'Delegate complex writing or analysis to an independent work task. Supply a self-contained prompt and concrete, testable acceptance criteria in doneWhen. Delegate independent tasks separately. The task runs in the background and reports its result back later. You must call this tool to dispatch a task; never claim a task was dispatched or write a taskId unless this tool returned ok:true and taskId.',
+    parameters: object({ prompt: string, doneWhen: { type: 'array', items: string, maxItems: 8 } }, ['prompt']),
     category: 'delegation', roles: ['assistant'], risk: 'none',
     requires: { assistant: ['model', 'worker-model'] },
     resultFormat: 'json: {ok, taskId, title, status}',
@@ -1514,7 +1514,12 @@ export async function coordinate(run, { client, input, signal, check, files, onP
         if (typeof createTask === 'function') {
           let result;
           try {
-            const created = await createTask({ prompt, callId: action.id, run, latestUserText });
+            const checks = action.params.doneWhen;
+            if (checks !== undefined && (!Array.isArray(checks) || checks.length > 8 ||
+                checks.some(item=>typeof item !== 'string' || !item.trim() || item.length > 500 || item.includes('⟦check:'))))
+              throw Error('bunny_task_invalid');
+            const created = await createTask({ prompt, callId: action.id, run, latestUserText,
+              ...(checks?.length ? {doneWhen:checks} : {}) });
             result = created && created.status === 'accepted' && typeof created.sessionId === 'string' && created.sessionId
               ? JSON.stringify({ ok: true, taskId: created.sessionId,
                   title: typeof created.title === 'string' ? created.title : '', status: 'queued' })

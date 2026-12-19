@@ -27,6 +27,7 @@ import 'bunny_model_sheet.dart';
 import 'bunny_schedules.dart';
 import 'bunny_notifications.dart';
 import 'bunny_notes.dart';
+import 'bunny_spaces.dart';
 import 'bunny_history.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
@@ -1739,6 +1740,20 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (mounted) unawaited(_refreshTaskInbox());
   }
 
+  Future<void> _openSpaces() async {
+    _closeSidebar();
+    await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnySpacesPage(
+      call: _taskCall,
+      openTask: (id) => _openTaskFromLink(id),
+      openFile: (id) async {
+        await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) =>
+          BunnyFileViewerPage(call: _filesCall, fileId: id, mirror: mirror,
+            onChanged: _reloadMessages, onOpenTask: (taskId) => _openTaskFromLink(taskId))));
+      },
+    )));
+    if (mounted) await _reloadMessages();
+  }
+
   Future<void> _openNotes() async {
     _closeSidebar();
     await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnyNotesPage(call: _taskCall)));
@@ -2626,7 +2641,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               border: Border.all(color: bunnyGlassHairline(context), width: .5),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('Bunny', style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6)),
+              if (data?['activeSpace'] is Map)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 84),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('Bunny', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text('${data!['activeSpace']['name']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: colors.primary, fontSize: 11)),
+                  ]),
+                )
+              else
+                Text('Bunny', style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6)),
               Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
             ]),
           )),
@@ -2715,6 +2740,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       onOpenLibrary: _openLibraryFromSidebar,
                       onSchedules: _openSchedules,
                       onNotes: _openNotes,
+                      onSpaces: _openSpaces,
                       onHome: _closeSidebar,
                     ),
                   ),
@@ -2741,6 +2767,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                           onOpenLibrary: _openLibraryFromSidebar,
                           onSchedules: _openSchedules,
                           onNotes: _openNotes,
+                          onSpaces: _openSpaces,
                         ),
                       ),
                     ),

@@ -3325,6 +3325,93 @@ class L10nEn extends L10n {
   String get bunnyNoticesDetail => 'Notification details';
 
   @override
+  String get bunnySpaces => 'Spaces';
+
+  @override
+  String get bunnyNewSpace => 'New space';
+
+  @override
+  String get bunnyEditSpace => 'Edit space';
+
+  @override
+  String get bunnySpaceName => 'Name';
+
+  @override
+  String get bunnySpaceGoal => 'Goal, constraints and deliverables';
+
+  @override
+  String get bunnySpaceHelp =>
+      'New messages and delegated tasks use the selected goal and conversation context. The timeline, library and personal memory remain shared.';
+
+  @override
+  String get bunnySpaceClear => 'No active space';
+
+  @override
+  String get bunnySpaceGeneral => 'Unfiled tasks';
+
+  @override
+  String get bunnySpaceChoose => 'Use this space';
+
+  @override
+  String get bunnySpaceActive => 'Active space';
+
+  @override
+  String get bunnySpaceEmpty => 'No linked tasks yet';
+
+  @override
+  String get bunnySpaceFailure => 'Could not apply this change. Refresh or wait for the current reply.';
+
+  @override
+  String get bunnySpaceSlots => 'Parallel task limit';
+
+  @override
+  String get bunnySpaceSlotsHint =>
+      'Messages within a task stay in order. Lowering the limit lets current tasks finish.';
+
+  @override
+  String get bunnySpaceAuto => 'Review completed tasks automatically';
+
+  @override
+  String get bunnySpaceCost =>
+      'Each review makes an extra call to the chat model and may incur charges. It checks the brief, recent requests, answer and this task’s delivered text without tools.';
+
+  @override
+  String get bunnySpaceReview => 'Independent review';
+
+  @override
+  String get bunnySpaceCheck => 'Start review';
+
+  @override
+  String get bunnySpaceAgain => 'Review again';
+
+  @override
+  String get bunnySpaceChecking => 'Reviewing…';
+
+  @override
+  String get bunnySpacePass => 'Review passed';
+
+  @override
+  String get bunnySpaceRevise => 'Changes needed';
+
+  @override
+  String get bunnySpaceUncertain => 'Insufficient evidence';
+
+  @override
+  String get bunnySpacePartial => 'Partial evidence only. Full verification is pending.';
+
+  @override
+  String get bunnySpaceError => 'Review failed. Check the chat model and retry.';
+
+  @override
+  String get bunnySpaceSave => 'Save';
+
+  @override
+  String get bunnySpaceCancel => 'Cancel';
+
+  @override
+  String get bunnySpaceRefresh => 'Refresh';
+
+  @override
   String get bunnyTrashTitle => 'Trash';
 
   @override

@@ -13,6 +13,7 @@ import 'bunny_attachments.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
 import 'bunny_tasks.dart';
+import 'bunny_spaces.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
@@ -441,7 +442,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   void _schedulePoll() {
     _pollTimer?.cancel();
     final task = _task;
-    if (!mounted || task == null || !_isActive(task.state)) return;
+    if (!mounted || task == null || (!_isActive(task.state) && task.review?['verdict'] != 'checking')) return;
     final delay = task.state == 'running'
         ? Duration(milliseconds: _live == null ? 650 : 280)
         : const Duration(seconds: 3);
@@ -770,6 +771,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                     _timelineItem(context, item, zh, nowMs, bubble),
                 ],
           ],
+          if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)
+            BunnyReviewPanel(task: task, call: widget.call, refresh: _load),
           if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(agent: true),
           if (_hasMore || _moreError != null)
             Padding(
