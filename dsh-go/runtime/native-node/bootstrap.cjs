@@ -14,19 +14,29 @@ let phase = 'bootstrap';
   const stopped = product.waitForStop().then(() => { stopping = true; controller.abort(); });
   phase = 'assets';
   progress('assets_loading');
-  const source = Buffer.from(product.read('runtime'));
-  const filesystemSource = Buffer.from(product.read('filesystem'));
-  const resources = JSON.parse(Buffer.from(product.read('resources')).toString('utf8'));
+  // JNI returns a fresh, verified Uint8Array for each immutable APK asset.
+  // View exactly its range instead of copying it again in JavaScript.
+  const asset = (key) => {
+    const bytes = product.read(key);
+    if (!require('node:util').types.isUint8Array(bytes)) throw Error('invalid_asset');
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  };
+  let source = asset('runtime');
+  let filesystemSource = asset('filesystem');
+  const resources = JSON.parse(asset('resources').toString('utf8'));
   const runtimeUrl = 'file:///mbot-code/runtime.mjs', filesystemUrl = 'file:///mbot-code/filesystem.mjs';
-  const modules = new Map([[runtimeUrl, source], [filesystemUrl, filesystemSource]]);
+  // Loader hooks live for the VM lifetime. Do not retain the boot buffers
+  // there after import. A cache miss must use the same verified JNI path.
+  const modules = new Map([[runtimeUrl, 'runtime'], [filesystemUrl, 'filesystem']]);
+  const initial = new Map([[runtimeUrl, source], [filesystemUrl, filesystemSource]]);
   registerHooks({
     resolve(specifier, context, next) { return modules.has(specifier) ? { url: specifier, shortCircuit: true } : next(specifier, context); },
-    load(url, context, next) { return modules.has(url) ? { source: modules.get(url), format: 'module', shortCircuit: true } : next(url, context); },
+    load(url, context, next) { return modules.has(url) ? { source: initial.get(url) ?? asset(modules.get(url)), format: 'module', shortCircuit: true } : next(url, context); },
   });
   const files = process._linkedBinding('mbot_files_bridge');
   const addon = { exports: {} }, wrapper = { exports: {} };
   process.dlopen(addon, libraries + '/libmbot_sqlite_probe.so');
-  new Function('require', 'module', 'exports', Buffer.from(product.read('sqlite-wrapper')).toString('utf8'))(require, wrapper, wrapper.exports);
+  new Function('require', 'module', 'exports', asset('sqlite-wrapper').toString('utf8'))(require, wrapper, wrapper.exports);
   progress('assets_loaded');
   phase = 'filesystem';
   progress('filesystem_loading');
@@ -37,6 +47,8 @@ let phase = 'bootstrap';
   phase = 'runtime_import';
   progress('runtime_importing');
   const { startMobileBotRuntime } = await import(runtimeUrl);
+  initial.clear();
+  source = filesystemSource = null;
   progress('runtime_imported');
   phase = 'runtime_start';
   if (stopping) { filesystem.close(); return; }
