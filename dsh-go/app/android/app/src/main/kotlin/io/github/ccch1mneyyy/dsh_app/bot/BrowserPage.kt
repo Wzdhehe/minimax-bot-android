@@ -6,48 +6,135 @@ import android.graphics.*
 import android.view.*
 import android.webkit.*
 import android.widget.FrameLayout
-import io.github.ccch1mneyyy.dsh_app.model.PublicWeb
 import io.github.ccch1mneyyy.dsh_app.model.publicWebClient
 import okhttp3.Request
 import java.io.ByteArrayInputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** No WebView network fallback, cookies, POST, redirects or cross-origin resources.
- * The document cannot run scripts. Only fixed inspect/action code runs via evaluateJavascript. */
+/** WebView never follows HTTP redirects. Fetch the main resource on a worker
+ * and deliver one checked response under its final URL, preserving relative links. */
 internal class BrowserPage(context:Context, val origin:String, private val onStatus: (String)->Unit) : FrameLayout(context) {
     val web = WebView(context)
-    private val network = publicWebClient()
+    private val network = publicWebClient().newBuilder().callTimeout(8,TimeUnit.SECONDS).build()
+    private val worker = Executors.newSingleThreadExecutor()
+    private val history = BrowserHistory()
     private val pointer = BrowserPointer(context)
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private data class Document(val url:String,val response:WebResourceResponse)
+    private val pending = AtomicReference<Document?>()
+    private var current:String? = null
+    private var retry:Pair<String,String>? = null
+    private var deadline:Runnable? = null
+    private var touched=false
     var manual = false
-        set(value) { field=value; pointer.visibility=if (value) GONE else VISIBLE }
+        set(value) {
+            field=value
+            if(value) touched=true
+            pointer.visibility=if (value) GONE else VISIBLE
+            pointer.cancel()
+            web.isFocusableInTouchMode=value
+        }
     @Volatile private var closed = false
     private fun changed(status:String) { if (!closed) onStatus(status) }
     var ready = false
-    var failed = false
-    var document = 0
+    @Volatile var failed = false
+    var progress = 0
+    @Volatile var document = 0
     val script = context.assets.open("bunny-browser.js").bufferedReader().use { it.readText() }
+    fun can(action:String) = history.target(action)!=null
+    fun history(action:String) = open(requireNotNull(history.target(action)),action)
+    fun retry() {
+        require(failed)
+        val (url,action)=requireNotNull(retry)
+        open(url,action)
+    }
+    private fun clearDeadline() {
+        deadline?.let { handler.removeCallbacks(it) }
+        deadline=null
+    }
+    private fun fail(reason:String) {
+        if (closed || failed) return
+        clearDeadline()
+        failed=true
+        ready=false
+        pending.set(null)
+        network.dispatcher.cancelAll()
+        web.stopLoading()
+        changed(reason)
+    }
+    fun interrupt() {
+        pointer.cancel()
+        if (!failed && !ready) fail("interrupted")
+    }
+    fun open(raw:String, action:String="navigate") {
+        check(!closed)
+        val url=BrowserUrls.check(raw,origin).toHttpUrl().toString()
+        clearDeadline()
+        network.dispatcher.cancelAll()
+        pending.set(null)
+        current=null
+        val serial=++document
+        ready=false
+        failed=false
+        progress=0
+        retry=url to action
+        web.stopLoading()
+        changed("loading")
+        deadline=Runnable { if(document==serial && !ready) fail("timeout") }
+        handler.postDelayed(requireNotNull(deadline),10000)
+        worker.execute {
+            try {
+                val doc=fetch(url,true,serial)
+                handler.post {
+                    if (!closed && serial==document && !failed) {
+                        current=doc.url
+                        pending.set(doc)
+                        web.loadUrl(doc.url)
+                    }
+                }
+            } catch (ex:Exception) {
+                val reason=when(ex) {
+                    is java.io.InterruptedIOException -> "timeout"
+                    is java.io.IOException -> "network"
+                    else -> "blocked"
+                }
+                handler.post { if (!closed && serial==document) fail(reason) }
+            }
+        }
+    }
 
-    private fun allowed(url:String) = runCatching {
-        PublicWeb.host(url.substringBefore('#')) == origin
-    }.getOrDefault(false)
-
-    private fun resource(request:WebResourceRequest): WebResourceResponse {
-        val url=request.url.toString().substringBefore('#')
-        require(!closed && request.method == "GET" && allowed(url))
-        val get = Request.Builder().url(url).build()
-        require(get.url.host == origin)
-        return network.newCall(get).execute().use { response ->
-            require(response.isSuccessful && !closed)
-            val body=requireNotNull(response.body)
-            val type=body.contentType()
-            val mime=type?.let { it.type+"/"+it.subtype } ?: "text/plain"
-            require(if (request.isForMainFrame) mime in setOf("text/html","text/plain") else
-                mime in setOf("text/css","image/png","image/jpeg","image/webp","image/gif","image/avif","font/woff2"))
-            val limit=2L*1024*1024
-            require(!body.source().request(limit+1))
-            val bytes=body.bytes()
-            val headers=mapOf("Cache-Control" to "no-store","X-Content-Type-Options" to "nosniff",
-                "Content-Security-Policy" to "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'none'; frame-src 'none'; base-uri 'none'; script-src 'none'")
-            WebResourceResponse(mime,type?.charset()?.name() ?: "UTF-8",200,"OK",headers,ByteArrayInputStream(bytes))
+    private fun fetch(raw:String, main:Boolean, serial:Int):Document {
+        var url=raw
+        val visited=mutableSetOf<String>()
+        while(true) {
+            check(!closed && serial==document && !failed)
+            val checked=BrowserUrls.check(url,origin)
+            val request=Request.Builder().url(checked.substringBefore('#')).build()
+            require(request.url.host==origin && visited.add(request.url.toString()))
+            network.newCall(request).execute().use { response ->
+                if(response.code in setOf(301,302,303,307,308)) {
+                    url=BrowserUrls.redirect(origin,checked,requireNotNull(response.header("Location")),visited.size-1)
+                } else {
+                    require(response.isSuccessful && !closed && serial==document && !failed)
+                    require(response.header("Content-Disposition")?.contains("attachment",true)!=true)
+                    val body=requireNotNull(response.body)
+                    val type=body.contentType()
+                    val mime=type?.let { it.type+"/"+it.subtype } ?: "text/plain"
+                    require(if(main) mime in setOf("text/html","text/plain") else
+                        mime in setOf("text/css","image/png","image/jpeg","image/webp","image/gif","image/avif","font/woff2"))
+                    val limit=2L*1024*1024
+                    require(!body.source().request(limit+1))
+                    val bytes=body.bytes()
+                    val headers=mapOf("Cache-Control" to "no-store","X-Content-Type-Options" to "nosniff",
+                        "Referrer-Policy" to "no-referrer","X-DNS-Prefetch-Control" to "off",
+                        "Content-Security-Policy" to "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'none'; frame-src 'none'; base-uri 'none'; script-src 'none'; connect-src 'none'; worker-src 'none'; object-src 'none'")
+                    return Document(checked.toHttpUrl().toString(),WebResourceResponse(mime,type?.charset()?.name() ?: "UTF-8",
+                        200,"OK",headers,ByteArrayInputStream(bytes)))
+                }
+            }
         }
     }
 
@@ -68,38 +155,101 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         }
         web.importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         web.setDownloadListener { _,_,_,_,_-> }
+        web.isFocusableInTouchMode=false
+        web.setOnLongClickListener { true }
+        web.webChromeClient=object:WebChromeClient() {
+            override fun onProgressChanged(view:WebView,newProgress:Int) {
+                if(!closed && !ready && !failed && current!=null && newProgress>progress) {
+                    progress=newProgress.coerceIn(0,99)
+                    changed("progress")
+                }
+            }
+        }
         web.webViewClient=object:WebViewClient() {
-            override fun shouldOverrideUrlLoading(view:WebView,r:WebResourceRequest) =
-                !r.isForMainFrame || r.method!="GET" || !allowed(r.url.toString())
+            override fun shouldOverrideUrlLoading(view:WebView,r:WebResourceRequest):Boolean {
+                if (!closed && manual && ready && r.isForMainFrame && r.method=="GET" && r.hasGesture()) {
+                    val next=r.url.toString()
+                    val serial=document
+                    handler.post {
+                        if (!closed && manual && serial==document) runCatching { open(next) }
+                    }
+                }
+                return true
+            }
             override fun shouldInterceptRequest(view:WebView,r:WebResourceRequest):WebResourceResponse =
-                try { resource(r) } catch (_:Exception) {
+                try {
+                    require(!closed && !failed && r.method=="GET")
+                    val url=r.url.toString()
+                    if(r.isForMainFrame) {
+                        val doc=requireNotNull(pending.get())
+                        require(doc.url.substringBefore('#')==url.substringBefore('#') && pending.compareAndSet(doc,null))
+                        doc.response
+                    } else fetch(url,false,document).response
+                } catch (_:Exception) {
                     WebResourceResponse("text/plain","UTF-8",403,"Blocked",mapOf("Cache-Control" to "no-store"),
                         ByteArrayInputStream("Page unavailable".toByteArray()))
                 }
             override fun onPageStarted(view:WebView,url:String,icon:Bitmap?) {
-                document++; ready=false; failed=false
-                changed("loading")
+                if(closed || current==null) return
+                if(url.substringBefore('#')!=current?.substringBefore('#')) {
+                    document++
+                    fail("blocked")
+                }
             }
             override fun onReceivedHttpError(view:WebView,r:WebResourceRequest,response:WebResourceResponse) {
-                if (r.isForMainFrame) { failed=true; changed("failed") }
+                if (r.isForMainFrame && current?.substringBefore('#')==r.url.toString().substringBefore('#')) fail("blocked")
             }
             override fun onReceivedError(view:WebView,r:WebResourceRequest,error:WebResourceError) {
-                if (r.isForMainFrame) { failed=true; changed("failed") }
+                if (r.isForMainFrame && current?.substringBefore('#')==r.url.toString().substringBefore('#')) fail("network")
             }
             override fun onPageFinished(view:WebView,url:String) {
-                ready=!failed && allowed(url)
-                changed(if (ready) "ready" else "failed")
+                val target=current ?: return
+                if(closed || failed || ready || pending.get()!=null || target.substringBefore('#')!=url.substringBefore('#')) return
+                val action=retry?.second ?: return
+                clearDeadline()
+                history.commit(target,action)
+                retry=target to "reload"
+                ready=true
+                progress=100
+                changed("ready")
             }
             override fun onRenderProcessGone(view:WebView,detail:RenderProcessGoneDetail):Boolean {
+                failed=true
+                ready=false
                 changed("gone")
                 return true
             }
         }
     }
-    override fun onInterceptTouchEvent(ev:MotionEvent) = !manual
+    override fun onInterceptTouchEvent(ev:MotionEvent) = !manual || !ready
+    // No PixelCopy of the app window, no sharing with Phone Use, disk or model.
+    fun visualHints(boxes:org.json.JSONArray):org.json.JSONArray? {
+        if(closed || touched || manual || !ready || !web.isShown || web.width<3 || web.height<3) return null
+        val scale=320f/maxOf(web.width,web.height)
+        val w=(web.width*scale).toInt().coerceIn(3,320)
+        val h=(web.height*scale).toInt().coerceIn(3,320)
+        val image=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+        val pixels=IntArray(w*h)
+        try {
+            val canvas=Canvas(image)
+            canvas.scale(w.toFloat()/web.width,h.toFloat()/web.height)
+            web.draw(canvas)
+            image.getPixels(pixels,0,w,0,0,w,h)
+            return BrowserPixels.hints(pixels,w,h,boxes)
+        } finally {
+            pixels.fill(0)
+            image.eraseColor(Color.TRANSPARENT)
+            image.recycle()
+        }
+    }
     fun point(x:Float,y:Float) = pointer.move(x,y)
     fun destroy() {
+        if(closed) return
         closed=true
+        clearDeadline()
+        pending.set(null)
+        worker.shutdownNow()
+        pointer.cancel()
         network.dispatcher.cancelAll()
         network.connectionPool.evictAll()
         (parent as? ViewGroup)?.removeView(this)
@@ -107,7 +257,6 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         web.destroy()
     }
 }
-
 private class BrowserPointer(context:Context):View(context) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     private val arrow=Path().apply {
@@ -117,6 +266,7 @@ private class BrowserPointer(context:Context):View(context) {
     private var y0=.3f
     private var phase=1f
     private var animator:android.animation.ValueAnimator?=null
+    fun cancel() { animator?.cancel(); phase=1f; invalidate() }
     fun move(x:Float,y:Float) {
         animator?.cancel()
         val fromX=x0; val fromY=y0

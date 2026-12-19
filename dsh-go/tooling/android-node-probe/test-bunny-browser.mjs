@@ -50,3 +50,48 @@ test('missing approval fails before transport and manual takeover is not retried
   assert.equal(JSON.parse(await browserResult(task(),client,null,{action:'inspect'})).error,'user_control');
   assert.equal(count,1);
 });
+
+test('mobile query and select use closed schemas and one-shot permission cards',async()=>{
+  assert.equal(browserQuestion({action:'query',input:{kind:'text'}}),'');
+  for(const action of ['select','select_option','back','forward','reload']) {
+    const params=action.startsWith('select') ? {action,input:{ref:'e2_1',values:['English']}} : {action};
+    const run=task();
+    await coordinate(run,{input:input(),check(){},client:{stream({onEvent}){onEvent(tool(params));}}},()=>{});
+    validatePermissionCard(run.ask.permission);
+    assert.equal(run.ask.steps[0].question,browserQuestion(params));
+    assert.ok(browserQuestion(params).startsWith('Browser · '));
+  }
+});
+test('reject non-public and ambiguous browser arguments before transport',()=>{
+  for (const url of ['javascript:void(0)','content://files','file:///tmp','intent://open','https://127.0.0.1',
+      'https://example.org/?access_token=private','https://example.org/?%74oken=value','https://user@example.org']) {
+    assert.equal(browserQuestion({action:'navigate',input:{url}}),null);
+  }
+  for (const values of [[],['a','b'],[1],['password'],[' x'],['a\nb'],['a'.repeat(81)]])
+    assert.equal(browserQuestion({action:'select',input:{ref:'e4_1',values}}),null);
+  for(const p of [{action:'back',input:{url:'x'}},{action:'query',input:{kind:'network'}},
+      {action:'inspect',input:{'':1}},{action:'fill',input:{'ref,text':true}},
+      {action:'select_option',input:{ref:'e1_2',values:['A'],code:'x'}}]) assert.equal(browserQuestion(p),null);
+});
+
+test('one read-only flow takes one transport call, cannot smuggle writes or scripts',async()=>{
+  const steps=[{op:'inspect'},{op:'scroll',target:'down'},{op:'wait',target:'More'},{op:'expect',target:'Docs'}];
+  const params={action:'flow',input:{steps}};
+  assert.equal(browserQuestion(params),'');
+  let n=0;
+  const output=JSON.parse(await browserResult(task(),{stream({web,onEvent}) {
+    n++;
+    assert.deepEqual(web.input.steps,steps);
+    onEvent({web:{browser:true,ok:true,completed:steps.length}});
+  }},null,params));
+  assert.equal(n,1);
+  assert.deepEqual([output.completed,output.untrusted],[4,true]);
+  for(const invalid of [[],Array(7).fill({op:'inspect'}),[{op:'click',target:'e1_1'}],
+      [{op:'wait',target:'password'}],[{op:'inspect',script:'x'}],[{op:'scroll',target:'left'}]])
+    assert.equal(browserQuestion({action:'flow',input:{steps:invalid}}),null);
+});
+test('bounded wait and text query reject network and script variants',()=>{
+  assert.equal(browserQuestion({action:'wait',input:{kind:'timeout',timeout:500}}),'');
+  for(const timeout of [-1,3001,'500',0.5]) assert.equal(browserQuestion({action:'wait',input:{kind:'timeout',timeout}}),null);
+  assert.equal(browserQuestion({action:'query',input:{kind:'text',selector:'input'}}),null);
+});

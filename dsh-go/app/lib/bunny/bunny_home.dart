@@ -1225,6 +1225,20 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _sendComposer() async {
     final text = draft.text.trim();
     if (text.isEmpty || !ready || waiting || sending || uploading || transcribing) return;
+    final browserTask = _browserTask;
+    if (widget.taskChat == null && attachment == null && replyQuote == null &&
+        BunnyBrowser.isResume(text, browserTask)) {
+      setState(() => sending = true);
+      try {
+        await BunnyBrowser.resume(browserTask!, _taskCall, Localizations.localeOf(context).languageCode == 'zh');
+        if (mounted && draft.text.trim() == text) draft.clear();
+      } catch (_) {
+        if (mounted) _showError(lookupL10n(Localizations.localeOf(context)).bunnyBrowserResumeError);
+      } finally {
+        if (mounted) setState(() => sending = false);
+      }
+      return;
+    }
     final payload = <String, dynamic>{'text': text};
     if (replyQuote != null) payload['quote'] = replyQuote;
     if (attachment != null) {

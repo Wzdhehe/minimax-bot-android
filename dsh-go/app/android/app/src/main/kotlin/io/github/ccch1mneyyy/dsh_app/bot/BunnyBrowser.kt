@@ -27,6 +27,17 @@ internal object BunnyBrowser {
     private var activity = WeakReference<Activity>(null)
     private var page:BrowserPage? = null
     private var events:MethodChannel? = null
+    private var running:CompletableFuture<JSONObject>? = null
+    private var step:String? = null
+    private var action:String? = null
+    private fun interrupt(code:String) {
+        running?.complete(failure(code))
+        running=null
+        step=null
+        action=null
+        seenRefs.clear()
+        page?.interrupt()
+    }
     private var phase = "loading"
     private var epoch = 0L
     private var revision = 0L
@@ -63,22 +74,26 @@ internal object BunnyBrowser {
         (view.parent as? ViewGroup)?.removeView(view)
         target?.addView(view,FrameLayout.LayoutParams(-1,-1))
     }
-    fun attach(host:Activity) { activity=WeakReference(host); page?.web?.onResume() }
+    fun attach(host:Activity) { activity=WeakReference(host); page?.web?.onResume(); publish() }
     fun detach(host:Activity) {
         if (activity.get() !== host) return
         activity.clear()
         if (host.isFinishing || host.isChangingConfigurations) close()
         else {
             lease.invalidate()
+            interrupt("browser_paused")
             page?.web?.onPause()
             publish()
         }
     }
     fun retire() { main.post { close() } }
     private fun state() = mapOf("task" to lease.owner, "host" to page?.origin,
-        "manual" to lease.manual,"phase" to phase,"revision" to revision)
+        "manual" to lease.manual,"phase" to if(activity.get()==null) "paused" else phase,"revision" to revision,
+        "step" to step,"progress" to page?.progress,"action" to action,"failed" to page?.failed,
+        "back" to page?.can("back"),"forward" to page?.can("forward"),"interactive" to true)
     private fun publish() { revision++; events?.invokeMethod("state",state()) }
     private fun close() {
+        interrupt("browser_stopped")
         lease.clear()
         seenRefs.clear()
         val old=page
@@ -102,6 +117,9 @@ internal object BunnyBrowser {
                     val ref=question.substringBefore('「').substringAfterLast(' ')
                     require(lease.owner==task && seenRefs.containsKey(ref))
                 }
+                if (question.endsWith("\n仅限当前网站的公开页面")) {
+                    require(lease.owner==task && page?.ready==true)
+                }
                 lease.approve(requireNotNull(task),args["id"] as String,question)
             }
             "browserRevoke" -> lease.revoke(args["id"] as String)
@@ -112,14 +130,23 @@ internal object BunnyBrowser {
                     "browserClose" -> close()
                     "browserTake","browserReturn" -> {
                         val manual=method=="browserTake"
+                        if(!manual) require(view.ready && !view.failed)
                         lease.handoff(manual)
-                        seenRefs.clear()
+                        interrupt(if(manual) "user_control" else "browser_stopped")
                         view.manual=manual
                         view.web.clearFocus()
                         publish()
                     }
-                    "browserBack" -> { require(lease.manual && view.web.canGoBack()); view.web.goBack() }
-                    "browserReload" -> { require(lease.manual); view.web.reload() }
+                    "browserBack","browserForward","browserReload" -> {
+                        require(lease.manual)
+                        view.history(method.removePrefix("browser").lowercase())
+                    }
+                    "browserRetry" -> {
+                        require(view.failed)
+                        lease.invalidate()
+                        interrupt("browser_stopped")
+                        view.retry()
+                    }
                     else -> error("unknown_method")
                 }
             }
@@ -138,28 +165,39 @@ internal object BunnyBrowser {
                 val id=if (web.has("approval")) web.get("approval") as String else null
                 require(web.length()==if(id==null) 3 else 4)
                 val host=requireNotNull(activity.get())
-                if (cancelled() || result.isDone) return@post
+                if (cancelled() || result.isDone) { result.complete(failure("browser_stopped")); return@post }
                 if (lease.manual) { result.complete(failure("user_control")); return@post }
+                if (running?.isDone==false) { result.complete(failure("browser_busy")); return@post }
                 val ticket=lease.claim(cmd,id)
+                running=result
+                action=cmd.action
+                result.whenComplete { _,_ -> main.post {
+                    if(running===result) {
+                        running=null
+                        step=null
+                        action=null
+                        publish()
+                    }
+                } }
                 if (cmd.action=="navigate") {
                     val url=cmd.input.getString("url")
                     val origin=PublicWeb.host(url)
-                    val view=BrowserPage(host,origin) { status ->
+                    val previous=page
+                    val view=previous?.takeIf { it.origin==origin } ?: BrowserPage(host,origin) { status ->
                         if (status=="gone") close() else {
-                            phase=status
+                            if (status!="progress") phase=status
                             if (status=="loading") seenRefs.clear()
                             publish()
                         }
                     }
-                    val previous=page
-                    page=view
-                    previous?.destroy()
-                    phase="loading"
-                    seenRefs.clear()
-                    mount()
-                    publish()
-                    view.web.loadUrl(url)
+                    if(view!==previous) {
+                        page=view
+                        previous?.destroy()
+                        mount()
+                    }
+                    view.open(url)
                 }
+                publish()
                 Operation(cmd,ticket,requireNotNull(page),result,cancelled).start()
             } catch (_:Exception) {
                 if (page==null && lease.owner!=null) close()
@@ -167,7 +205,12 @@ internal object BunnyBrowser {
             }
         }
         return try { result.get(12,TimeUnit.SECONDS) }
-        catch (_:Exception) { failure("browser_timeout").also { result.complete(it) } }
+        catch (_:Exception) {
+            return failure("browser_timeout").also {
+                main.post { if(running===result) interrupt("browser_timeout") }
+                result.complete(it)
+            }
+        }
     }
 
     private class Operation(val cmd:BrowserCommand,val ticket:Long,val view:BrowserPage,
@@ -175,6 +218,7 @@ internal object BunnyBrowser {
         private fun live():Boolean {
             if (reply.isDone) return false
             if (!lease.controls(ticket) || cancelled() || page!==view || activity.get()==null) {
+                if (running===reply) interrupt(if(lease.manual) "user_control" else "browser_stopped")
                 reply.complete(failure(if(lease.manual) "user_control" else "browser_stopped"))
                 return false
             }
@@ -185,21 +229,35 @@ internal object BunnyBrowser {
                 if (live()) try { block() } catch (_:Exception) { reply.complete(failure("browser_unavailable")) }
             },ms)
         }
-        private fun eval(action:String,commit:Boolean=false,next:(JSONObject)->Unit) {
+        private fun eval(action:String,commit:Boolean=false,input:JSONObject=cmd.input,hints:org.json.JSONArray?=null,next:(JSONObject)->Unit) {
             if (!live()) return
-            require(view.isAttachedToWindow && view.isShown && view.ready)
+            require(view.isAttachedToWindow && view.isShown && view.ready &&
+                view.web.url?.substringBefore('#')?.let { PublicWeb.host(it) }==view.origin)
             val doc=view.document
-            val params=JSONObject().put("action",action).put("input",cmd.input).put("commit",commit).put("epoch",++epoch)
+            val params=JSONObject().put("action",action).put("input",input).put("commit",commit).put("epoch",++epoch)
+            if(hints!=null) params.put("hints",hints)
             view.web.evaluateJavascript(view.script+"("+params+")") { raw ->
                 if (live()) try {
                     require(doc==view.document && view.ready)
                     val data=JSONObject(raw)
-                    if (data.has("error")) reply.complete(failure("page_changed_or_protected")) else next(data)
+                    if (data.has("error")) {
+                        seenRefs.clear()
+                        val code=data.optString("error")
+                        reply.complete(failure(if(code in setOf("protected_page","stale_ref","invalid_option")) code else "page_changed_or_protected"))
+                    } else {
+                        val boxes=data.optJSONArray("probe")
+                        if(action=="inspect" && hints==null && boxes!=null && boxes.length()>0 && live()) {
+                            val points=try { view.visualHints(boxes) } catch (_:Exception) { null }
+                            if(points!=null && points.length()>0 && live()) {
+                                eval(action,false,input,points,next)
+                            } else next(data)
+                        } else next(data)
+                    }
                 } catch (_:Exception) { reply.complete(failure("page_changed_or_protected")) }
             }
         }
         private fun whenReady(block:()->Unit) {
-            if (view.failed) { reply.complete(failure("page_unavailable")); return }
+            if (view.failed) { reply.complete(failure("page_"+phase)); return }
             if (!view.ready || !view.isAttachedToWindow || view.width<=0 || view.height<=0) {
                 later(100) { whenReady(block) }
             } else block()
@@ -207,35 +265,92 @@ internal object BunnyBrowser {
         private fun inspect() {
             whenReady {
                 eval("inspect") { data ->
-                    val elements=data.getJSONArray("elements")
+                    finish(data)
+                }
+            }
+        }
+        private fun finish(data:JSONObject) {
+            val elements=data.getJSONArray("elements")
+            seenRefs.clear()
+            for(i in 0 until elements.length()) {
+                val el=elements.getJSONObject(i)
+                seenRefs[el.getString("ref")]=el.getString("label")
+            }
+            if(cmd.action=="inspect") lease.inspected(ticket)
+            val output=JSONObject().put("browser",true).put("ok",true).put("host",view.origin)
+                .put("text",data.getString("text")).put("title",data.getString("title"))
+                .put("canGoBack",view.can("back")).put("canGoForward",view.can("forward"))
+            if(cmd.action!="query") output.put("elements",elements)
+            cmd.flow?.let { output.put("completed",it.completed).put("excerpts",excerpts) }
+            reply.complete(output)
+        }
+        private val excerpts=org.json.JSONArray()
+        private fun flow(plan:BrowserFlow) {
+            if(!live()) return
+            val item=plan.next ?: return inspect()
+            step="${plan.completed+1}/${plan.steps.size}"
+            action=item.op
+            publish()
+            val doc=view.document
+            fun observe(remaining:Int) {
+                require(view.document==doc)
+                eval("inspect") { snapshot ->
                     seenRefs.clear()
-                    for(i in 0 until elements.length()) {
-                        val el=elements.getJSONObject(i)
-                        seenRefs[el.getString("ref")]=el.getString("label")
-                    }
-                    reply.complete(data.put("browser",true).put("ok",true).put("host",view.origin))
+                    val list=snapshot.getJSONArray("elements")
+                    val text=snapshot.getString("text")
+                    val labels=List(list.length()) { list.getJSONObject(it).getString("label") }
+                    if(plan.observe(text,labels)) {
+                        if(item.op=="inspect") excerpts.put(text.take(600))
+                        if(plan.next==null) finish(snapshot) else later(20) { require(view.document==doc); flow(plan) }
+                    } else if(remaining>0) later(250) { observe(remaining-1) }
+                    else reply.complete(failure(if(item.op=="wait") "wait_timeout" else "expect_failed")
+                        .put("completed",plan.completed).put("stoppedAt",plan.completed+1))
+                }
+            }
+            if(item.op=="scroll") scroll(JSONObject().put("direction",item.target)) { observe(0) }
+            else observe(if(item.op=="wait") 6 else 0)
+        }
+        private fun scroll(input:JSONObject, next:()->Unit) {
+            val doc=view.document
+            eval("scroll",false,input) { point ->
+                view.point(point.getDouble("x").toFloat(),point.getDouble("y").toFloat())
+                later(420) {
+                    require(view.document==doc)
+                    eval("scroll",true,input) { later(650) { require(view.document==doc); next() } }
                 }
             }
         }
         fun start() {
             whenReady {
                 when(cmd.action) {
-                    "click","fill" -> {
-                        require(seenRefs.containsKey(cmd.ref))
+                    "back","forward","reload" -> {
+                        if(!view.can(cmd.action)) reply.complete(failure("history_unavailable"))
+                        else { view.history(cmd.action); inspect() }
+                    }
+                    "click","fill","select","select_option" -> {
+                        if(!seenRefs.containsKey(cmd.ref)) {
+                            reply.complete(failure("stale_ref"))
+                            return@whenReady
+                        }
                         val doc=view.document
                         eval(cmd.action) { point ->
                             view.point(point.getDouble("x").toFloat(),point.getDouble("y").toFloat())
                             later(430) {
                                 require(view.document==doc && view.ready)
-                                eval(cmd.action,true) { later(450) { inspect() } }
+                                eval(cmd.action,true) { applied ->
+                                    seenRefs.clear()
+                                    if (applied.has("destination")) {
+                                        require(cmd.action=="click")
+                                        view.open(applied.getString("destination"))
+                                    }
+                                    later(450) { inspect() }
+                                }
                             }
                         }
                     }
-                    "scroll" -> {
-                        view.point(.74f,if(cmd.input.getString("direction")=="up") .26f else .74f)
-                        later(420) { eval("scroll") { later(650) { inspect() } } }
-                    }
-                    "wait" -> later(800) { inspect() }
+                    "flow" -> flow(requireNotNull(cmd.flow))
+                    "scroll" -> scroll(cmd.input) { inspect() }
+                    "wait" -> later(cmd.input.optLong("timeout",800L)) { inspect() }
                     else -> inspect()
                 }
             }

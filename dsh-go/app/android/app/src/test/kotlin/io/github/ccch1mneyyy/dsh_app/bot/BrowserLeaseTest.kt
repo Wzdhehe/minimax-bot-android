@@ -68,4 +68,102 @@ class BrowserLeaseTest {
         blocked { BrowserCommand("a","navigate",JSONObject().put("url","https://127.0.0.1/")) }
         assertThrows(IllegalStateException::class.java) { BrowserCommand("a","navigate",JSONObject().put("url","file:///example")) }
     }
+
+    @Test fun returnNeedsSuccessfulFreshInspection() {
+        start()
+        lease.handoff(true)
+        lease.handoff(false)
+        val reload=BrowserCommand("a","reload",JSONObject())
+        blocked { lease.approve("a","perm_23456789",reload.question!!) }
+        blocked { lease.claim(BrowserCommand("a","wait",JSONObject()),null) }
+        val old=lease.claim(inspect,null)
+        lease.handoff(true)
+        lease.handoff(false)
+        blocked { lease.inspected(old) }
+        lease.inspected(lease.claim(inspect,null))
+        lease.approve("a","perm_23456789",reload.question!!)
+        assertTrue(lease.controls(lease.claim(reload,"perm_23456789")))
+    }
+
+    @Test fun boundedRedirectsStayOnTheOriginalPublicOrigin() {
+        val url="https://example.org/path/page"
+        assertEquals("https://example.org/docs",BrowserUrls.redirect("example.org",url,"../docs",0))
+        for (to in listOf("//other.org", "http://example.org/", "https://127.0.0.1/", "file:///x",
+                "https://user@example.org/", "https://example.org:444/", "/?token=abc","/x?%61uth=a","/x\\y")) {
+            assertTrue(runCatching { BrowserUrls.redirect("example.org",url,to,1) }.isFailure)
+        }
+        blocked { BrowserUrls.redirect("example.org",url,"/end",5) }
+    }
+
+    @Test fun historyBranchTruncatesForwardAndBoundsRetention() {
+        val h=BrowserHistory()
+        repeat(40) { h.commit("p$it","navigate") }
+        assertNull(h.target("forward"))
+        repeat(31) { h.commit(h.target("back")!!,"back") }
+        assertNull(h.target("back"))
+        assertEquals("p8",h.target("reload"))
+        h.commit("new","navigate")
+        assertNull(h.target("forward"))
+        assertEquals("p8",h.target("back"))
+    }
+
+    @Test fun onlyOnePublicSelectionOrTextQuery() {
+        fun select(vararg choices:String)=BrowserCommand("a","select_option",
+            JSONObject().put("ref","e1_1").put("values",org.json.JSONArray(choices.toList())))
+        assertEquals("Browser · 选择选项 e1_1「English」",select("English").question)
+        blocked { select("x","y") }
+        blocked { select("password") }
+        blocked { BrowserCommand("a","query",JSONObject().put("kind","network")) }
+        assertNull(BrowserCommand("a","query",JSONObject().put("kind","text")).question)
+    }
+
+    @Test fun orderedReadOnlyPlanStopsOnMismatchOrTakeover() {
+        val steps=org.json.JSONArray().put(JSONObject().put("op","scroll").put("target","down"))
+            .put(JSONObject().put("op","wait").put("target","Ready"))
+            .put(JSONObject().put("op","expect").put("target","Docs"))
+        val cmd=BrowserCommand("a","flow",JSONObject().put("steps",steps))
+        blocked { lease.claim(cmd,null) }
+        start()
+        val ticket=lease.claim(cmd,null)
+        val flow=cmd.flow!!
+        assertTrue(flow.observe("",emptyList()))
+        assertFalse(flow.observe("Loading",emptyList()))
+        assertEquals(1,flow.completed)
+        assertTrue(flow.observe("",listOf("Ready")))
+        assertFalse(flow.observe("Wrong page",emptyList()))
+        lease.handoff(true)
+        assertFalse(lease.controls(ticket))
+        assertEquals(2,flow.completed)
+        for (bad in listOf("fill","click","eval","navigate","phone_flow")) {
+            val row=JSONObject().put("op",bad).put("target","Docs")
+            blocked { BrowserFlow(JSONObject().put("steps",org.json.JSONArray().put(row))) }
+        }
+    }
+
+    @Test fun visualHintsStayLocalAndFlatPixelsGiveNoGuess() {
+        val pixels=IntArray(40*20)
+        val boxes=org.json.JSONArray("[[0.0,0.0,0.5,1.0]]")
+        assertEquals(0,BrowserPixels.hints(pixels,40,20,boxes).length())
+        for(y in 1..18) pixels[y*40+4]=0xffffff
+        val points=BrowserPixels.hints(pixels,40,20,boxes)
+        assertTrue(points.length() in 1..16)
+        for(i in 0 until points.length()) {
+            val point=points.getJSONArray(i)
+            assertTrue(point.getDouble(0) in 0.07..0.16)
+            assertTrue(point.getDouble(1) in 0.0..1.0)
+        }
+    }
+
+    @Test fun publicTransportDoesNotDelegateRedirectsOrAcceptPrivateAnswers() {
+        val client=io.github.ccch1mneyyy.dsh_app.model.publicWebClient()
+        assertFalse(client.followRedirects)
+        assertFalse(client.followSslRedirects)
+        assertEquals(java.net.Proxy.NO_PROXY,client.proxy)
+        for(ip in listOf("127.0.0.1","10.0.0.1","169.254.169.254","192.168.1.1","::1","fc00::1","fe80::1")) {
+            assertFalse(io.github.ccch1mneyyy.dsh_app.model.PublicWeb.allowed(java.net.InetAddress.getByName(ip)))
+        }
+        for(path in listOf("/delete","/docs?token=a","/user/confirm","/foo?access_token=a")) {
+            blocked { BrowserUrls.redirect("example.org","https://example.org/",path,0) }
+        }
+    }
 }

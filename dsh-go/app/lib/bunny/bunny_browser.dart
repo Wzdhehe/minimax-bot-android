@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
 import 'bunny_tasks.dart';
 
 class BunnyBrowser {
@@ -34,6 +35,57 @@ class BunnyBrowser {
       _started = false;
     } on MissingPluginException {
       _started = false;
+    }
+  }
+
+  static bool isResume(String text, String? task) =>
+      task != null &&
+      state.value?['task'] == task &&
+      state.value?['manual'] == true &&
+      const {'继续操作', '继续浏览', '交还浏览器', 'resume browsing'}.contains(text.trim().toLowerCase());
+
+  static Future<void> cancelPending(String task, BunnyTaskCall call) async {
+    if (state.value?['interactive'] != true || state.value?['task'] != task) return;
+    final result = await call('task', {'sessionId': task});
+    final raw = result['task'];
+    if (raw is! Map || raw['sessionId'] != task) throw StateError('task_changed');
+    final request = BunnyTaskModel.fromMap(Map<String, dynamic>.from(raw)).pendingRequest;
+    if (request == null ||
+        request.kind != 'permission' ||
+        request.status != 'pending' ||
+        request.permissionAction != 'browser') {
+      return;
+    }
+    await call('task/permission', {'requestId': request.requestId, 'decision': 'deny'});
+  }
+
+  static final _returning = <String>{};
+  static Future<void> resume(String task, BunnyTaskCall call, bool zh) async {
+    if (!_returning.add(task)) throw StateError('busy');
+    final args = {'task': task};
+    try {
+      await cancelPending(task, call);
+      await channel.invokeMethod('browserReturn', args);
+      try {
+        await call('task/append', {
+          'sessionId': task,
+          'text': zh
+              ? '我已交还浏览器，请先用 browser inspect 读取当前页面，再继续原任务，不要重复之前的操作。'
+              : 'I handed the browser back. Use browser inspect before continuing. Do not repeat previous actions.',
+          'requestId': 'ui-browser-${DateTime.now().microsecondsSinceEpoch}',
+        });
+      } catch (_) {
+        await channel.invokeMethod('browserTake', args);
+        rethrow;
+      }
+    } finally {
+      _returning.remove(task);
+    }
+  }
+
+  static Future<void> closeTask(String task) async {
+    if (state.value?['task'] == task) {
+      await channel.invokeMethod('browserClose', {'task': task});
     }
   }
 
@@ -75,17 +127,47 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
     final args = {'task': task};
     final call = widget.call;
     try {
-      if (name != 'Open') await BunnyBrowser.channel.invokeMethod('browser$name', args);
       if (name == 'Return') {
-        try {
-          await call('task/append', {
-            'sessionId': task,
-            'text': zh ? '我已交还浏览器，请先用 browser inspect 读取当前页面，再继续原任务，不要重复之前的操作。' : 'I handed the browser back. Inspect the current page with browser inspect before continuing the task. Do not repeat previous actions.',
-            'requestId': 'ui-browser-${DateTime.now().microsecondsSinceEpoch}',
-          });
-        } catch (_) {
+        await BunnyBrowser.resume(task, call, zh);
+      } else if (name == 'Stop') {
+        final l = lookupL10n(Localizations.localeOf(context));
+        final yes = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(l.bunnyBrowserStopConfirm),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.bunnyBrowserCancel)),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l.bunnyBrowserStop)),
+            ],
+          ),
+        );
+        if (yes != true || !mounted) return;
+        await BunnyBrowser.closeTask(task);
+        await call('task/stop', {'sessionId': task});
+      } else if (name != 'Open') {
+        if (name == 'Close' && BunnyBrowser.state.value?['manual'] != true) {
           await BunnyBrowser.channel.invokeMethod('browserTake', args);
-          rethrow;
+        }
+        if (name == 'Close') {
+          try {
+            await BunnyBrowser.cancelPending(task, call).timeout(const Duration(seconds: 3));
+          } finally {
+            await BunnyBrowser.closeTask(task);
+          }
+        } else {
+          await BunnyBrowser.channel.invokeMethod('browser$name', args);
+        }
+        if (name == 'Take') {
+          // Control is already revoked. A failed denial can be retried on return.
+          try {
+            await BunnyBrowser.cancelPending(task, call);
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(lookupL10n(Localizations.localeOf(context)).bunnyBrowserResumeError)),
+              );
+            }
+          }
         }
       }
       if (!mounted) return;
@@ -93,14 +175,16 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
         await Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text('Bunny')),
+              appBar: MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 340
+                  ? null
+                  : AppBar(title: const Text('Bunny')),
               body: SafeArea(
                 child: BunnyBrowserCard(task: task, call: call, full: true),
               ),
             ),
           ),
         );
-      } else if (widget.full && (name == 'Return' || name == 'Close')) {
+      } else if (widget.full && (name == 'Return' || name == 'Close' || name == 'Stop')) {
         Navigator.of(context).pop();
       }
     } catch (_) {
@@ -123,8 +207,30 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
       final manual = state['manual'] == true;
       final full = widget.full;
       final colors = Theme.of(context).colorScheme;
+      final l = lookupL10n(Localizations.localeOf(context));
+      final phase = state['phase'];
+      final detail = switch (phase) {
+        'timeout' => l.bunnyBrowserTimeout,
+        'network' => l.bunnyBrowserNetwork,
+        'blocked' => l.bunnyBrowserBlocked,
+        'paused' || 'interrupted' => l.bunnyBrowserPaused,
+        'loading' => l.bunnyBrowserLoading,
+        _ => switch (state['action']) {
+          'navigate' => l.bunnyBrowserNavigate,
+          'inspect' || 'query' => l.bunnyBrowserInspect,
+          'fill' => l.bunnyBrowserFill,
+          'select' || 'select_option' => l.bunnyBrowserSelect,
+          'click' => l.bunnyBrowserClick,
+          'scroll' => l.bunnyBrowserScroll,
+          'wait' => l.bunnyBrowserWait,
+          'back' => l.bunnyBrowserBack,
+          'forward' => l.bunnyBrowserHistoryForward,
+          'reload' => l.bunnyBrowserReload,
+          _ => '',
+        },
+      };
       final label = manual ? (zh ? '由你控制' : 'You control') : (zh ? 'Bunny 浏览中' : 'Bunny browsing');
-      final failed = state['phase'] == 'failed';
+      final failed = state['failed'] == true || phase == 'failed';
       final active = ModalRoute.isCurrentOf(context) != false;
       final page = IgnorePointer(
         ignoring: !full || !manual,
@@ -162,7 +268,13 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          failed ? (zh ? '网页加载受限' : 'Page unavailable') : label,
+                          [
+                            label,
+                            if (detail.isNotEmpty) detail,
+                            if (state['step'] is String) state['step'],
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         Text(
@@ -174,18 +286,18 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
                       ],
                     ),
                   ),
-                  if (full) ...[
+                  if (!full)
                     IconButton(
-                      tooltip: zh ? '网页后退' : 'Back a page',
-                      onPressed: busy ? null : () => command('Back'),
-                      icon: const Icon(Icons.arrow_back),
-                    ),
+                      tooltip: l.bunnyBrowserExpand,
+                      onPressed: busy ? null : () => command('Open'),
+                      icon: const Icon(Icons.fullscreen),
+                    )
+                  else
                     IconButton(
-                      tooltip: zh ? '刷新' : 'Reload',
-                      onPressed: busy ? null : () => command('Reload'),
-                      icon: const Icon(Icons.refresh),
+                      tooltip: l.bunnyBrowserMinimize,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.fullscreen_exit),
                     ),
-                  ],
                   IconButton(
                     tooltip: zh ? '关闭浏览器' : 'Close browser',
                     onPressed: busy ? null : () => command('Close'),
@@ -194,13 +306,45 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
                 ],
               ),
             ),
-            if (state['phase'] == 'loading') const LinearProgressIndicator(minHeight: 2),
+            if (phase == 'loading')
+              LinearProgressIndicator(
+                minHeight: 2,
+                value: state['progress'] is int && state['progress'] > 0 ? state['progress'] / 100.0 : null,
+              ),
             if (full) Expanded(child: page) else SizedBox(height: 220, child: page),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Wrap(
-                spacing: 8,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Row(
                 children: [
+                  if (failed)
+                    IconButton(
+                      tooltip: l.bunnyBrowserRetry,
+                      onPressed: busy ? null : () => command('Retry'),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  if (full && manual) ...[
+                    IconButton(
+                      tooltip: zh ? '网页后退' : 'Back a page',
+                      onPressed: busy || state['back'] != true ? null : () => command('Back'),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    IconButton(
+                      tooltip: l.bunnyBrowserForward,
+                      onPressed: busy || state['forward'] != true ? null : () => command('Forward'),
+                      icon: const Icon(Icons.arrow_forward),
+                    ),
+                    IconButton(
+                      tooltip: zh ? '刷新' : 'Reload',
+                      onPressed: busy || failed ? null : () => command('Reload'),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                  IconButton(
+                    tooltip: l.bunnyBrowserStop,
+                    onPressed: busy ? null : () => command('Stop'),
+                    icon: Icon(Icons.stop_circle_outlined, color: colors.error),
+                  ),
                   if (manual && !full)
                     TextButton(onPressed: busy ? null : () => command('Open'), child: Text(zh ? '继续操作' : 'Open')),
                   FilledButton.tonalIcon(
@@ -225,7 +369,7 @@ class BunnyBrowserTarget extends StatelessWidget {
   final String question;
   @override
   Widget build(BuildContext context) {
-    final ref = RegExp(r'^Browser · (?:点击同站链接|填写搜索框) (e[0-9]+_[0-9]+)').firstMatch(question)?.group(1);
+    final ref = RegExp(r'^Browser · (?:点击同站链接|填写搜索框|选择选项) (e[0-9]+_[0-9]+)').firstMatch(question)?.group(1);
     if (ref == null) return const SizedBox.shrink();
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     return ValueListenableBuilder<Map?>(
@@ -246,5 +390,125 @@ class BunnyBrowserTarget extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+/// Only structured, current task requests can enter the automatic path.
+/// A web label, screenshot or assistant message never enters this parser.
+bool bunnyBrowserAutomatic(String mode, BunnyTaskRequest r, String question) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  if (!const {'auto', 'bypassPermissions'}.contains(mode) ||
+      r.kind != 'permission' ||
+      r.permissionAction != 'browser' ||
+      r.status != 'pending' ||
+      r.permissionRisk != 'high' ||
+      r.permissionExpiresAtMs <= now ||
+      r.expiresAtMs <= now ||
+      r.requestId.isEmpty ||
+      r.steps.length > 1 ||
+      question != r.question ||
+      (r.steps.isNotEmpty && r.steps.single.question != question)) {
+    return false;
+  }
+  if (RegExp(r'^Browser · (?:后退|前进|重新加载)\n仅限当前网站的公开页面$').hasMatch(question)) return true;
+  if (RegExp(r'^Browser · (?:点击同站链接 e\d{1,10}_\d{1,4}|(?:填写搜索框|选择选项) e\d{1,10}_\d{1,4}「[^「」\r\n]{1,100}」)$')
+      .hasMatch(question)) {
+    return true;
+  }
+  final url = RegExp(r'^Browser · (https://[a-zA-Z0-9.-]+(?:[/?][!-~]*)?)\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。$')
+      .firstMatch(question)
+      ?.group(1);
+  if (url == null || url.length > 320) return false;
+  try {
+    final uri = Uri.parse(url);
+    return uri.userInfo.isEmpty &&
+        !uri.hasFragment &&
+        uri.host.contains('.') &&
+        !RegExp(
+          r'login|captcha|password|token|auth|checkout|pay|bank|logout|delete|submit|send|unsubscribe|confirm|purchase|支付|银行|登录|删除|提交|发送|购买',
+          caseSensitive: false,
+        ).hasMatch(Uri.decodeFull(url));
+  } on FormatException {
+    return false;
+  }
+}
+
+class BunnyBrowserDispatch extends StatefulWidget {
+  const BunnyBrowserDispatch({
+    super.key,
+    required this.request,
+    required this.question,
+    required this.mode,
+    required this.valid,
+    required this.resolve,
+    required this.fallback,
+  });
+  final BunnyTaskRequest request;
+  final String question, mode;
+  final bool Function() valid;
+  final Future<void> Function() resolve;
+  final Widget fallback;
+  @override
+  State<BunnyBrowserDispatch> createState() => _BrowserDispatchState();
+}
+
+class _BrowserDispatchState extends State<BunnyBrowserDispatch> with WidgetsBindingObserver {
+  static final _attempted = <String>{};
+  bool scheduled = false, failed = false, dispatched = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
+
+  bool get foreground =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed && ModalRoute.of(context)?.isCurrent == true;
+  Future<void> dispatch(Duration _) async {
+    scheduled = false;
+    if (!mounted || !foreground) return;
+    final item = widget;
+    final r = item.request;
+    bool valid() =>
+        mounted &&
+        foreground &&
+        widget.request.requestId == r.requestId &&
+        widget.request.sessionId == r.sessionId &&
+        widget.question == item.question &&
+        widget.mode == item.mode &&
+        BunnyBrowser.state.value?['manual'] != true &&
+        item.valid() &&
+        bunnyBrowserAutomatic(item.mode, widget.request, item.question);
+    if (!valid() || !_attempted.add(r.requestId)) {
+      if (mounted) setState(() => failed = true);
+      return;
+    }
+    dispatched = true;
+    if (_attempted.length > 512) _attempted.remove(_attempted.first);
+    try {
+      await BunnyBrowser.approve(r.sessionId, r.requestId, item.question, valid, item.resolve);
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (failed || !bunnyBrowserAutomatic(widget.mode, widget.request, widget.question)) return widget.fallback;
+    if (!dispatched && !scheduled && ModalRoute.isCurrentOf(context) == true) {
+      scheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback(dispatch);
+    }
+    return const LinearProgressIndicator(minHeight: 2);
   }
 }

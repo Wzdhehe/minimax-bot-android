@@ -2885,6 +2885,78 @@ class L10nZh extends L10n {
   String get brandZhihu => '知乎';
 
   @override
+  String get bunnyBrowserExpand => '全屏';
+
+  @override
+  String get bunnyBrowserMinimize => '收回小窗';
+
+  @override
+  String get bunnyBrowserStop => '停止任务';
+
+  @override
+  String get bunnyBrowserStopConfirm => '停止当前浏览任务并关闭网页？';
+
+  @override
+  String get bunnyBrowserCancel => '取消';
+
+  @override
+  String get bunnyBrowserForward => '网页前进';
+
+  @override
+  String get bunnyBrowserRetry => '重试';
+
+  @override
+  String get bunnyBrowserPaused => '已暂停';
+
+  @override
+  String get bunnyBrowserTimeout => '网页加载超时';
+
+  @override
+  String get bunnyBrowserNetwork => '网络连接失败';
+
+  @override
+  String get bunnyBrowserBlocked => '网页受限';
+
+  @override
+  String get bunnyBrowserLoading => '正在加载';
+
+  @override
+  String get bunnyBrowserInspect => '读取可见内容';
+
+  @override
+  String get bunnyBrowserClick => '点击';
+
+  @override
+  String get bunnyBrowserFill => '输入中';
+
+  @override
+  String get bunnyBrowserSelect => '选择选项';
+
+  @override
+  String get bunnyBrowserScroll => '滚动中';
+
+  @override
+  String get bunnyBrowserWait => '等待网页';
+
+  @override
+  String get bunnyBrowserNavigate => '打开网页';
+
+  @override
+  String get bunnyBrowserBack => '后退';
+
+  @override
+  String get bunnyBrowserHistoryForward => '前进';
+
+  @override
+  String get bunnyBrowserReload => '刷新';
+
+  @override
+  String get bunnyBrowserClosed => '浏览已结束';
+
+  @override
+  String get bunnyBrowserResumeError => '未能交还浏览器，请检查任务状态';
+
+  @override
   String get bunnyExecExecution => '任务与执行';
 
   @override

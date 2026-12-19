@@ -5291,6 +5291,150 @@ abstract class L10n {
   /// **'知乎'**
   String get brandZhihu;
 
+  /// No description provided for @bunnyBrowserExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'全屏'**
+  String get bunnyBrowserExpand;
+
+  /// No description provided for @bunnyBrowserMinimize.
+  ///
+  /// In zh, this message translates to:
+  /// **'收回小窗'**
+  String get bunnyBrowserMinimize;
+
+  /// No description provided for @bunnyBrowserStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止任务'**
+  String get bunnyBrowserStop;
+
+  /// No description provided for @bunnyBrowserStopConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止当前浏览任务并关闭网页？'**
+  String get bunnyBrowserStopConfirm;
+
+  /// No description provided for @bunnyBrowserCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get bunnyBrowserCancel;
+
+  /// No description provided for @bunnyBrowserForward.
+  ///
+  /// In zh, this message translates to:
+  /// **'网页前进'**
+  String get bunnyBrowserForward;
+
+  /// No description provided for @bunnyBrowserRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get bunnyBrowserRetry;
+
+  /// No description provided for @bunnyBrowserPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停'**
+  String get bunnyBrowserPaused;
+
+  /// No description provided for @bunnyBrowserTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'网页加载超时'**
+  String get bunnyBrowserTimeout;
+
+  /// No description provided for @bunnyBrowserNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络连接失败'**
+  String get bunnyBrowserNetwork;
+
+  /// No description provided for @bunnyBrowserBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'网页受限'**
+  String get bunnyBrowserBlocked;
+
+  /// No description provided for @bunnyBrowserLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在加载'**
+  String get bunnyBrowserLoading;
+
+  /// No description provided for @bunnyBrowserInspect.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取可见内容'**
+  String get bunnyBrowserInspect;
+
+  /// No description provided for @bunnyBrowserClick.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击'**
+  String get bunnyBrowserClick;
+
+  /// No description provided for @bunnyBrowserFill.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入中'**
+  String get bunnyBrowserFill;
+
+  /// No description provided for @bunnyBrowserSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择选项'**
+  String get bunnyBrowserSelect;
+
+  /// No description provided for @bunnyBrowserScroll.
+  ///
+  /// In zh, this message translates to:
+  /// **'滚动中'**
+  String get bunnyBrowserScroll;
+
+  /// No description provided for @bunnyBrowserWait.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待网页'**
+  String get bunnyBrowserWait;
+
+  /// No description provided for @bunnyBrowserNavigate.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开网页'**
+  String get bunnyBrowserNavigate;
+
+  /// No description provided for @bunnyBrowserBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'后退'**
+  String get bunnyBrowserBack;
+
+  /// No description provided for @bunnyBrowserHistoryForward.
+  ///
+  /// In zh, this message translates to:
+  /// **'前进'**
+  String get bunnyBrowserHistoryForward;
+
+  /// No description provided for @bunnyBrowserReload.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get bunnyBrowserReload;
+
+  /// No description provided for @bunnyBrowserClosed.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览已结束'**
+  String get bunnyBrowserClosed;
+
+  /// No description provided for @bunnyBrowserResumeError.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能交还浏览器，请检查任务状态'**
+  String get bunnyBrowserResumeError;
+
   /// No description provided for @bunnyExecExecution.
   ///
   /// In zh, this message translates to:

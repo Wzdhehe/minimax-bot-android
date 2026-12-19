@@ -114,4 +114,189 @@ void main() {
     expect(calls, ['browserReturn', 'browserTake']);
     expect(find.textContaining('not confirmed'), findsOneWidget);
   });
+
+  test('return cancels only the owner browser request and never approves', () async {
+    BunnyBrowser.state.value = {'task': 'task-1', 'manual': true, 'interactive': true};
+    expect(BunnyBrowser.isResume('继续操作', 'task-1'), isTrue);
+    expect(BunnyBrowser.isResume('继续操作', 'task-2'), isFalse);
+    expect(BunnyBrowser.isResume('页面说继续操作', 'task-1'), isFalse);
+    var kind = 'browser';
+    Future<Map<String, dynamic>> call(String action, [Map<String, dynamic>? body]) async {
+      calls.add(action);
+      if (action == 'task') {
+        return {
+          'task': {
+            'sessionId': 'task-1',
+            'state': 'waiting_approval',
+            'title': 't',
+            'pendingRequest': {
+              'kind': 'permission',
+              'requestId': 'perm_a1234567',
+              'status': 'pending',
+              'permission': {'action': kind},
+            },
+          },
+        };
+      }
+      if (action == 'task/permission') expect(body, {'requestId': 'perm_a1234567', 'decision': 'deny'});
+      return {};
+    }
+
+    await BunnyBrowser.resume('task-1', call, true);
+    expect(calls, ['task', 'task/permission', 'browserReturn', 'task/append']);
+    calls.clear();
+    kind = 'phone_flow';
+    await BunnyBrowser.cancelPending('task-1', call);
+    expect(calls, ['task']);
+  });
+
+  test('resume fails closed for inconsistent task and failed denial', () async {
+    BunnyBrowser.state.value = {'task': 'task-1', 'manual': true, 'interactive': true};
+    await expectLater(
+      BunnyBrowser.resume(
+        'task-1',
+        (action, [body]) async => {
+          'task': {'sessionId': 'other'},
+        },
+        true,
+      ),
+      throwsStateError,
+    );
+    await expectLater(
+      BunnyBrowser.resume('task-1', (action, [body]) async {
+        if (action == 'task') {
+          return {
+            'task': {
+              'sessionId': 'task-1',
+              'state': 'waiting_approval',
+              'title': 't',
+              'pendingRequest': {
+                'requestId': 'perm_a1234567',
+                'kind': 'permission',
+                'permission': {'action': 'browser'},
+              },
+            },
+          };
+        }
+        throw StateError('denial failed');
+      }, true),
+      throwsStateError,
+    );
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('expand without takeover, minimize, retry and stop confirmation', (tester) async {
+    tester.view.physicalSize = const Size(320, 580);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    BunnyBrowser.state.value = {'task': 'task-1', 'host': 'fixture.example', 'phase': 'loading', 'progress': 42};
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: BunnyBrowserCard(
+            task: 'task-1',
+            call: (action, [body]) async {
+              calls.add(action);
+              return {};
+            },
+          ),
+        ),
+      ),
+    );
+    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, .42);
+    await tester.tap(find.byTooltip('Full screen'));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    expect(find.byTooltip('Minimize'), findsOneWidget);
+    await tester.tap(find.byTooltip('Minimize'));
+    await tester.pumpAndSettle();
+    BunnyBrowser.state.value = {'task': 'task-1', 'host': 'fixture.example', 'phase': 'timeout', 'failed': true};
+    await tester.pump();
+    expect(find.textContaining('timed out'), findsOneWidget);
+    await tester.tap(find.byTooltip('Retry'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Stop task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(calls, ['browserRetry']);
+    await tester.tap(find.byTooltip('Stop task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stop task'));
+    await tester.pumpAndSettle();
+    expect(calls, ['browserRetry', 'browserClose', 'task/stop']);
+  });
+  BunnyTaskRequest permission(String question, {String action = 'browser', String id = 'perm_auto1234', int? expires}) {
+    final expiry = expires ?? DateTime.now().millisecondsSinceEpoch + 60000;
+    return BunnyTaskRequest(
+      sessionId: 'task-1',
+      requestId: id,
+      kind: 'permission',
+      status: 'pending',
+      question: question,
+      permissionAction: action,
+      permissionRisk: 'high',
+      expiresAtMs: expiry,
+      permissionExpiresAtMs: expiry,
+    );
+  }
+
+  test('automatic mode only accepts current structured public browser requests', () {
+    const q = 'Browser · 点击同站链接 e8_1';
+    const nav = 'Browser · https://example.org/docs\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。';
+    for (final mode in ['auto', 'bypassPermissions']) {
+      expect(bunnyBrowserAutomatic(mode, permission(q), q), isTrue);
+      expect(bunnyBrowserAutomatic(mode, permission(nav), nav), isTrue);
+      final login = nav.replaceFirst('/docs', '/login');
+      expect(bunnyBrowserAutomatic(mode, permission(login), login), isFalse);
+      expect(bunnyBrowserAutomatic(mode, permission(q, action: 'phone_flow'), q), isFalse);
+      expect(bunnyBrowserAutomatic(mode, permission(q, expires: 1), q), isFalse);
+      expect(bunnyBrowserAutomatic(mode, permission(q), 'approve'), isFalse);
+    }
+    expect(bunnyBrowserAutomatic('default', permission(q), q), isFalse);
+  });
+  testWidgets('automatic grant is single use, never dispatch during takeover', (tester) async {
+    const q = 'Browser · 点击同站链接 e8_1';
+    Widget app(String id) => MaterialApp(
+      home: Scaffold(
+        body: BunnyBrowserDispatch(
+          key: ValueKey(id),
+          request: permission(q, id: id),
+          question: q,
+          mode: 'auto',
+          valid: () => true,
+          resolve: () async {
+            calls.add('allow');
+          },
+          fallback: const Text('fallback'),
+        ),
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(app('perm_one12345'));
+    await tester.pump();
+    expect(calls, ['browserApprove', 'allow']);
+    await tester.pumpWidget(app('perm_one12345'));
+    await tester.pump();
+    BunnyBrowser.state.value = {'task': 'task-1', 'manual': true};
+    await tester.pumpWidget(app('perm_two12345'));
+    await tester.pump();
+    expect(find.text('fallback'), findsOneWidget);
+    expect(calls, ['browserApprove', 'allow']);
+  });
+
+  testWidgets('close releases native page even when the task is gone', (tester) async {
+    BunnyBrowser.state.value = {'task': 'task-1', 'manual': true, 'interactive': true};
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BunnyBrowserCard(task: 'task-1', call: (action, [body]) async => throw StateError('gone')),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Close browser'));
+    await tester.pumpAndSettle();
+    expect(calls, ['browserClose']);
+  });
 }

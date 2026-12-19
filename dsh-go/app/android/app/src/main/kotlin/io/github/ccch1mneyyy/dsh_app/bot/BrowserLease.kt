@@ -5,18 +5,19 @@ import io.github.ccch1mneyyy.dsh_app.model.PublicWeb
 import org.json.JSONObject
 
 internal class BrowserCommand(val session: String, val action: String, val input: JSONObject) {
+    val flow=if(action=="flow") BrowserFlow(input) else null
     val question: String?
     val ref get() = input.optString("ref")
     init {
         require(session.matches(Regex("[A-Za-z0-9_-]{1,128}")))
         val keys = input.keys().asSequence().toSet()
-        if (action in setOf("click","fill")) require(ref.matches(Regex("e[0-9]{1,10}_[0-9]{1,4}")))
+        if (action in setOf("click","fill","select","select_option")) require(ref.matches(Regex("e[0-9]{1,10}_[0-9]{1,4}")))
         question = when (action) {
             "navigate" -> {
                 require(keys == setOf("url"))
                 val url = input.get("url") as String
                 require(url.length <= 320 && url.all { it.code in 33..126 })
-                PublicWeb.host(url)
+                BrowserUrls.check(url,PublicWeb.host(url))
                 "Browser · $url\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。"
             }
             "click" -> {
@@ -30,8 +31,31 @@ internal class BrowserCommand(val session: String, val action: String, val input
                     !Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}「」]").containsMatchIn(text))
                 "Browser · 填写搜索框 $ref「$text」"
             }
+            "select","select_option" -> {
+                require(keys == setOf("ref","values"))
+                val values = input.getJSONArray("values")
+                require(values.length()==1)
+                val value = values.get(0) as String
+                require(value.length in 1..80 && value.trim()==value && !PhoneSafety.sensitiveValue(value) &&
+                    !Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}「」]").containsMatchIn(value))
+                "Browser · 选择选项 $ref「$value」"
+            }
+            "query" -> { require(keys==setOf("kind") && input.get("kind")=="text"); null }
+            "back","forward","reload" -> {
+                require(keys.isEmpty())
+                val name = when(action) { "back" -> "后退"; "forward" -> "前进"; else -> "重新加载" }
+                "Browser · $name\n仅限当前网站的公开页面"
+            }
             "scroll" -> { require(keys == setOf("direction") && input.get("direction") in setOf("up","down")); null }
-            "inspect","wait" -> { require(keys.isEmpty()); null }
+            "flow" -> null // BrowserFlow already checked the entire plan.
+            "wait" -> {
+                if(keys.isNotEmpty()) {
+                    require(keys==setOf("kind","timeout") && input.get("kind")=="timeout")
+                    require((input.get("timeout") as? Int ?: -1) in 0..3000)
+                }
+                null
+            }
+            "inspect" -> { require(keys.isEmpty()); null }
             else -> error("unknown_browser_action")
         }
     }
@@ -41,6 +65,7 @@ internal class BrowserCommand(val session: String, val action: String, val input
 internal class BrowserLease(private val clock: () -> Long) {
     private data class Grant(val task:String, val id:String, val question:String, val until:Long)
     private var grant: Grant? = null
+    private var needsInspect = false
     private val used = mutableSetOf<String>()
     var owner: String? = null
         private set
@@ -50,7 +75,7 @@ internal class BrowserLease(private val clock: () -> Long) {
         private set
 
     fun approve(task:String, id:String, question:String) {
-        require(!manual && (owner == null || owner == task))
+        require(!needsInspect && !manual && (owner == null || owner == task))
         require(task.matches(Regex("[A-Za-z0-9_-]{1,128}")) && id.matches(Regex("perm_[a-zA-Z0-9-]{8,64}")))
         require(question.startsWith("Browser · ") && question.length <= 490 && id !in used)
         require((grant?.until ?: -1) <= clock())
@@ -59,6 +84,7 @@ internal class BrowserLease(private val clock: () -> Long) {
     fun revoke(id:String) { if (grant?.id == id) grant = null }
     fun claim(cmd: BrowserCommand, id:String?): Long {
         require(!manual && (cmd.session == owner || (owner == null && cmd.action == "navigate")))
+        require(!needsInspect || cmd.action=="inspect")
         if (cmd.question != null) {
             val g = requireNotNull(grant)
             require(g.task == cmd.session && g.id == id && g.question == cmd.question && clock() < g.until)
@@ -69,11 +95,16 @@ internal class BrowserLease(private val clock: () -> Long) {
         return ++generation
     }
     fun controls(ticket: Long) = !manual && owner != null && generation == ticket
+    fun inspected(ticket:Long) {
+        require(controls(ticket))
+        needsInspect=false
+    }
     fun handoff(toUser:Boolean) {
         require(owner != null && manual != toUser)
+        needsInspect = true
         manual = toUser
         invalidate()
     }
     fun invalidate() { generation++; grant = null }
-    fun clear() { invalidate(); owner = null; manual = false }
+    fun clear() { invalidate(); owner = null; manual = false; needsInspect = false }
 }

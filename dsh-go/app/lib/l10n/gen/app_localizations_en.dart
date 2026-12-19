@@ -3038,6 +3038,78 @@ class L10nEn extends L10n {
   String get brandZhihu => 'Zhihu';
 
   @override
+  String get bunnyBrowserExpand => 'Full screen';
+
+  @override
+  String get bunnyBrowserMinimize => 'Minimize';
+
+  @override
+  String get bunnyBrowserStop => 'Stop task';
+
+  @override
+  String get bunnyBrowserStopConfirm => 'Stop this task and close the browser?';
+
+  @override
+  String get bunnyBrowserCancel => 'Cancel';
+
+  @override
+  String get bunnyBrowserForward => 'Forward a page';
+
+  @override
+  String get bunnyBrowserRetry => 'Retry';
+
+  @override
+  String get bunnyBrowserPaused => 'Paused';
+
+  @override
+  String get bunnyBrowserTimeout => 'Page timed out';
+
+  @override
+  String get bunnyBrowserNetwork => 'Network unavailable';
+
+  @override
+  String get bunnyBrowserBlocked => 'Page blocked';
+
+  @override
+  String get bunnyBrowserLoading => 'Loading';
+
+  @override
+  String get bunnyBrowserInspect => 'Reading';
+
+  @override
+  String get bunnyBrowserClick => 'Clicking';
+
+  @override
+  String get bunnyBrowserFill => 'Typing';
+
+  @override
+  String get bunnyBrowserSelect => 'Selecting';
+
+  @override
+  String get bunnyBrowserScroll => 'Scrolling';
+
+  @override
+  String get bunnyBrowserWait => 'Waiting';
+
+  @override
+  String get bunnyBrowserNavigate => 'Opening';
+
+  @override
+  String get bunnyBrowserBack => 'Back';
+
+  @override
+  String get bunnyBrowserHistoryForward => 'Forward';
+
+  @override
+  String get bunnyBrowserReload => 'Reload';
+
+  @override
+  String get bunnyBrowserClosed => 'Browser closed';
+
+  @override
+  String get bunnyBrowserResumeError => 'Could not resume. Check the task.';
+
+  @override
   String get bunnyExecExecution => 'Tasks and execution';
 
   @override
