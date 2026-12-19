@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'bunny_poll_policy.dart';
 import 'bunny_mmx.dart';
 import 'bunny_phone.dart';
 import 'package:flutter/services.dart';
@@ -308,6 +309,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   int generation = 0;
   int _localSeq = 0;
   Timer? pollTimer;
+  final _progressPace = BunnyPollPace();
   Timer? _taskInboxTimer;
   StreamSubscription<NotifyTap>? _noticeTaps;
   final _pendingNotices = <NotifyTap>[];
@@ -472,6 +474,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _browserTask = BunnyBrowser.state.value?['task'] as String?;
     BunnyBrowser.watch();
     BunnyBrowser.state.addListener(_browserChanged);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _backgrounded = lifecycle == AppLifecycleState.hidden || lifecycle == AppLifecycleState.paused;
     if (Platform.isAndroid || widget.notifications != null) unawaited(_listenNotices());
     scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -485,6 +489,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _backgrounded = true;
+      // Authorized turns rely on terminal detection to release local files.
+      if (!_localTurnAuthorized) pollTimer?.cancel();
       _taskInboxTimer?.cancel();
       _taskInboxTimer = null;
       return;
@@ -771,6 +777,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         });
       }
       _openNoticeWhenReady();
+      _progressPace.observe(changed: true);
       if (activeId != null) _poll(id, activeId);
       _scheduleTaskInbox();
       unawaited(_refreshTaskInbox());
@@ -816,8 +823,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   void _poll(int id, String? turnId) {
     pollTimer?.cancel();
-  
-    pollTimer = Timer(const Duration(milliseconds: 350), () async {
+    if (_backgrounded && !_localTurnAuthorized) return;
+    final delay = _localTurnAuthorized ? const Duration(milliseconds: 350) : _progressPace.delay(350, 700);
+    pollTimer = Timer(delay, () async {
       if (!mounted || id != generation) return;
       try {
         final progress = await client.call('progress');
@@ -836,6 +844,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           return;
         }
         final read = active is Map && active['read'] == true;
+        _progressPace.observe(changed: read != activeRead);
         if (read != activeRead) setState(() => activeRead = read);
         _poll(id, turnId);
       } catch (_) {
@@ -877,13 +886,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         for (final entry in inbox.requests)
           if (!_handledTaskRequests.contains(entry.request.requestId)) entry,
       ];
-      if (baseline != null) {
+      if (requests.isNotEmpty && baseline != null) {
         final known = _taskRequests.map((entry) => entry.request.requestId).toSet();
         for (final entry in requests) {
           if (!known.contains(entry.request.requestId)) _arrivals.mark('__task_request__${entry.request.requestId}');
         }
       }
-      setState(() => _taskRequests = requests);
+      // Pending cards use build for time-sensitive prompts. Skip only empty -> empty.
+      if (requests.isNotEmpty || _taskRequests.isNotEmpty) {
+        setState(() => _taskRequests = requests);
+      }
       if (baseline == null) {
         _taskReportBaseline = signature;
       } else if (changed && !sending && !busy) {
@@ -1313,6 +1325,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       optimistic['_pending'] = true;
       setState(() => sending = false);
       final token = ++generation;
+      _progressPace.observe(changed: true);
       _poll(token, turnId);
     } catch (error) {
       if (_localTurnAuthorized) {
