@@ -18,7 +18,7 @@
 
 ## 本项目目前的决策和差距
 
-> **历史原型路径（已弃用）：** 下文「首版采用 Android 原生 UI…」描述的是根目录 `app/` Java 原型的早期决策，**不是**当前目标实现。
+> **历史原型路径（R2 已移除，旧代码见 `3e37e04`）：** 下文「首版采用 Android 原生 UI…」描述的是根目录 `app/` Java 原型的早期决策，**不是**当前目标实现。
 >
 > **当前已拍板方向：** 接受 AGPL 开源，保留 DSH Go 外壳（`dsh-go/`）、只换核心，可直接改 `dsh-go/`，根下 `packages/` 已有模块可继续用，分发 APK 须提供源码；runtime 跟 mcode-webui/minimax-code fork（MIT，`97818b2`），插件管理复用其插件市场、plugin-management 与 plugin-system；官方 MiniMax-AI/minimax-code 为上游，更新自行合并。插件 Android 安装策略与 F.7 档位仍未定。官方 MiniMax Bot 尚未接入产品路径。工作计划见 [architecture.md](architecture.md)；交接见根 README 与 [DEVELOPMENT.md](DEVELOPMENT.md)。
 

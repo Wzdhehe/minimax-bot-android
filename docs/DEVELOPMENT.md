@@ -21,7 +21,7 @@ python dsh-go/tooling/android-node-probe/run-bunny-device.py --preview
 排障时只回报 HEAD、失败阶段、有限错误码和测试结果。下载失败可以用 --source 指向官方 787f87af8420e55fb7f3c51e254db696e6eb3ab2 的 LF 原始文件树，勿用旧 97818b2，勿关闭 TLS 或改摘要。可先用 --preview --bundle-only 单测 JS 打包。不带 --preview 会走旧 instrumentation 工程。若脚本停在 bunny_ready_not_observed，核对实际 Activity 与启动阶段，勿清库。若已发送但连接中断，先重连核对历史，避免重复扣费。
 
 
-更新：2026-11-10。现状与证据以 [HANDOFF](HANDOFF.md) 为准，后续工作以 [NEXT-AGENT](handoff/NEXT-AGENT.md) 为准。**正式入口已是官方Bot，API35/x86_64已有真实MiniMax文本产品验收**；根目录app是废弃Java原型，旧DSH rootfs不是本产品构建前提。[整理前的开发记录](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/DEVELOPMENT.md)保留在Git历史。
+更新：2026-11-10。现状与证据以 [HANDOFF](HANDOFF.md) 为准，后续工作以 [NEXT-AGENT](handoff/NEXT-AGENT.md) 为准。**正式入口已是官方Bot，API35/x86_64已有真实MiniMax文本产品验收**；R2 已移除根目录的 Java 原型，开发入口在 `dsh-go/app/`，旧DSH rootfs不是本产品构建前提。[整理前的开发记录](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/DEVELOPMENT.md)保留在Git历史。
 
 ## Bunny 在 Windows 模拟器上的整链验收
 

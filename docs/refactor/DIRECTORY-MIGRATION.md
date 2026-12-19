@@ -175,7 +175,7 @@
 | 旧路径 | 新路径 | 说明 |
 |---|---|---|
 | `dsh-go/app/lib/` | `app/lib/` | 813 个 Dart 文件；包内相对 import 不变；`package:dsh_app` 重命名属 R4 B 类 |
-| `dsh-go/app/test/` | `app/test/` | 2,008 文件 333,036,954 B（含 1,176 PNG golden）；路径与测试相对引用不变 |
+| `dsh-go/app/test/` | `app/test/` | 2,008 文件 333,036,954 B（含 1,007 个 PNG，其中 1,005 张为 golden 基准图）；路径与测试相对引用不变 |
 | `dsh-go/app/android/` | `app/android/` | `app/android/app/build.gradle.kts`、Manifest、Kotlin、CMake、ProGuard、Gradle wrapper 等随 app 平移 |
 | `dsh-go/app/assets/` | `app/assets/` | Flutter 资源保持 `app/assets`，pubspec 引用不变；`sync_mbot_artwork.py` 的 `VENDOR=APP.parent/runtime/vendor/minimax-bot` 平移后仍成立 |
 | `dsh-go/app/tool/` | `app/tool/` | `l10n_merge.py`/`guide_sync.py`/`sync_mbot_artwork.py`/`make_pet_pack.py`/`make_brand_mark.py`/`make_icon_font.py`/`make_feature_tiles.py` 等随 app 平移，内部 `APP` 计算不变 |

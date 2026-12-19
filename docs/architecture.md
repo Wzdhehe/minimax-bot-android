@@ -37,7 +37,7 @@
 | `dsh-go/runtime/minimax-bot-host/` | 保留并扩展 |
 | 根 `packages/mbot_settings/`（分支 `feat/settings-skeleton`） | 设置骨架，待接入壳 |
 | 根 `packages/mbot-workspace-guard/`（分支 `feat/mbot-workspace-guard`） | 路径守卫，待接入宿主 |
-| 根 `app/` Java 原型 | 待决归档/删除 |
+| 根 `app/` Java 原型 | R2 已移除，旧代码见提交 `3e37e04` |
 
 ```mermaid
 flowchart TB

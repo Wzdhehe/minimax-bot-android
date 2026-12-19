@@ -9,7 +9,7 @@
 ## 1. 结论摘要
 
 - 当前唯一可安全清理项是 **GREEN-1：根 Java 原型 18 个跟踪文件、100,131 字节（约 97.8 KiB）**。除此之外本轮没有任何有充分证据可直接删除的模块；不得把 YELLOW/GRAY/BLUE 计入“可安全清理”。
-- 仓库跟踪文件共 5,289 个、384,397,056 字节，测试类占 87.99%（338,240,574 字节），源码仅占 4.69%（18,010,275 字节）；测试体积（尤其 `app/test` 的 1,176 个 PNG golden）是仓库体量的主体，不是可随意清理的“产物”。
+- 仓库跟踪文件共 5,289 个、384,397,056 字节，测试类占 87.99%（338,240,574 字节），源码仅占 4.69%（18,010,275 字节）；测试体积（尤其 `dsh-go/app/test` 的 1,005 张 golden 基准图）是仓库体量的主体，不是可随意清理的“产物”。
 - 产品真实运行链为 `BotEntry()` 默认入口 + `runtime/minimax-bot-host` + `runtime/vendor/minimax-bot` + `native-node`/`native-sqlite` + Android isolatedProcess；旧 DSH/PRoot/Ubuntu rootfs、旧 UI/state、手机操控等仍有 Kotlin/Manifest/Dart 接线或后续复用/许可义务，不能按“未接 BotEntry”直接判死。
 - 重构须严格分轮：R2 只删 GREEN-1 并同步文档；R3 才做目录迁移与路径修复；R4 做品牌 A/B/E；R5 重建文档/许可说明/开发规范；R6 完整回归与仓库改名准备。`applicationId`、`namespace`、JNI 与旧数据迁移必须单独设计，不与目录迁移混合。
 - 最高风险不在“文件删除”，而在**跨 `dsh-go` 边界相对导入、仓库根计算、ARM64 候选记录完整性、旧 runtime/手机操控接线、以及 Android 身份/数据升级兼容性与品牌许可合规**。
@@ -205,7 +205,7 @@
 ### 2.6 分类处理边界提醒
 
 - 尚未接通 ≠ 废弃：官方插件市场/SDK、OAuth、Sub-Agent、DSH Remote 远程控制基础设施均按 YELLOW 保留，不得因当前 `BotEntry` 未接通而删除。
-- 源码体积小、测试体积大：`app/test` 333,036,954 B（含 1,176 个 PNG golden）属于 RED 测试资产，清理前必须先证明测试被替代且视觉回归覆盖不丢失；不得为了“减小仓库”直接删 golden 或 `test/phone`。
+- 源码体积小、测试体积大：`app/test` 333,036,954 B（含 1,007 个 PNG，其中 1,005 张为 golden 基准图）属于 RED 测试资产，清理前必须先证明测试被替代且视觉回归覆盖不丢失；不得为了“减小仓库”直接删 golden 或 `test/phone`。
 - 文档中的历史/pin 说明属于 YELLOW-9/BLUE 交叉项：修文档不得改 pin 值；R1 只审计，不修改。
 
 ## 3. 分阶段执行方案
