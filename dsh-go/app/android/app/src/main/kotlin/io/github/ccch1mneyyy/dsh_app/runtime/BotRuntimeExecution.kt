@@ -131,6 +131,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                 val selected = permitted.firstOrNull() ?: ("unconfigured" to "unconfigured")
                 val preview = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
                 val network = NativeModelBroker(store::resolveForModelBroker,
+                    browser = if (preview) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser::command else null,
                     phone = if (preview) { body, cancelled -> BunnyPhoneHost.command(context,body,cancelled) } else null,
                     web = if (preview) BunnyWeb() else null, mmx = if (preview) BunnyMmx.gate else null,
                     searchProvider = { BunnyMmx.search(context,it) }
@@ -225,6 +226,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
     fun closeAsync(): CompletableFuture<Unit> {
         closing.set(true)
         BunnyPhoneHost.stop()
+        io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser.retire()
         healthGate?.close()
         identity.completeExceptionally(IOException("bot_runtime_closed"))
         offers.values.forEach { it.completeExceptionally(IOException("bot_runtime_closed")) }; offers.clear()

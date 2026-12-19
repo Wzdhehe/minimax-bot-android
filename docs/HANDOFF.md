@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · 会话内浏览器
+
+- 参照 minimax-code 787f87af 的 builtin-browser-defs.ts。主聊委派后任务使用 browser，支持 navigate、inspect、scroll、click、fill 和短暂 wait。只开放前台单任务公开 HTTPS 静态页，同站 GET，不支持网页脚本、跳转重定向、登录和提交表单。网页内容视作不可信数据。打开网址、点击链接和填搜索框逐次审批。
+- 主聊和原任务共享一个 WebView。接管清空引用并中断待执行操作，返回聊天仍由用户控制。交还按钮追加到原任务，要求重新 inspect。已有待审批卡不会自动通过，需手动拒绝失效卡才能继续。关闭或重启不保留页面。
+- Node 252 项、Linux Preview 模拟集成、Flutter Bunny 199 项、Kotlin 手机与浏览器专项 31 项通过。Flutter 定向分析仅 Material 弃用提示。Chromium 本地 HTML 验证了可见元素、旧引用、点击、填写、滚动与密码页拦截。未构建 APK。需 Android 验证平台视图挂载、接管中断鼠标动画、前后台切换、实际网页加载及模型续跑。
+
 ## Bunny Chief · 第三、四阶段（本地增量）
 
 接续 `0320d71`。依照 MiniMax-AI/minimax-code@83d6ef8 的 Bunny system-prompt.md 和 verdict-discipline.md 适配移动端，沿用原锁定的 787f87af 运行时。合并时需要前两阶段及本轮所有 Node、Flutter、本地化和测试文件。重新编译 Preview JS、按 ABI 重建 staging 与应用，不能仅替换页面。

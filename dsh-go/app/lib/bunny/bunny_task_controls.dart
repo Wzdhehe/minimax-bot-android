@@ -4,6 +4,7 @@ import 'bunny_mmx.dart';
 import 'bunny_phone.dart';
 
 import 'bunny_tasks.dart';
+import 'bunny_browser.dart';
 import 'bunny_timeline.dart';
 
 /// Shared task request card used by the task detail timeline and the main-chat
@@ -151,6 +152,16 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     });
     try {
       final request = widget.request;
+      if (request.permissionAction == 'browser' && decision == 'allow') {
+        final question = _steps.first.question;
+        await BunnyBrowser.approve(request.sessionId, request.requestId, question,
+          () => mounted && _canAct && widget.request.requestId == request.requestId &&
+              request.permissionExpiresAtMs > DateTime.now().millisecondsSinceEpoch &&
+              widget.request.sessionId == request.sessionId && _steps.first.question == question,
+          () => widget.onPermission(decision));
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       if (request.permissionAction == 'phone_flow' && decision == 'allow') {
         if (!BunnyPhonePrompts.eligible(request)) throw StateError('expired');
         final visible = BunnyPhonePrompts.question(request);
@@ -400,6 +411,8 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
       ],
       if (isPermission) ...[
         const SizedBox(height: 8),
+        if (showActions && request.permissionAction == 'browser' && steps.isNotEmpty)
+          BunnyBrowserTarget(task: request.sessionId, question: steps.first.question),
         _infoLine(context, zh ? '操作' : 'Action', request.permissionAction ?? '—'),
         if (request.permissionRisk != null)
           _infoLine(
@@ -451,7 +464,7 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
               FilledButton(
                 key: Key('bunny.task.request.allow.${request.requestId}'),
                 onPressed: _busy ? null : () => _submitPermission('allow'),
-                child: Text(request.permissionAction == 'phone_flow' ? (zh ? '仅允许这一次' : 'Allow once') : (zh ? '允许' : 'Allow')),
+                child: Text(const {'phone_flow', 'browser'}.contains(request.permissionAction) ? (zh ? '仅允许这一次' : 'Allow once') : (zh ? '允许' : 'Allow')),
               ),
             ],
           ),

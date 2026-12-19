@@ -12,7 +12,7 @@ function protectedLabel(text) {
   return privateWords.test(joined) || /(?<![a-z0-9])(pin|otp|cvv|cvc|2fa|mfa|pwd|iban|upi)(?![a-z0-9])/.test(normalized) ||
     /^(pin|otp|pwd|cvv|cvc|2fa|mfa)$|^(pinentry|otpinput)/.test(joined);
 }
-function sensitiveValue(text) {
+export function sensitiveValue(text) {
   return protectedLabel(text) ||
     /\b(?:bearer|token|secret|api[_ -]?key)\b|sk-[a-z0-9]|\p{Nd}{4,}|\S+@\S+|^[\p{Nd} .-]+$/iu.test(text.normalize('NFKC'));
 }

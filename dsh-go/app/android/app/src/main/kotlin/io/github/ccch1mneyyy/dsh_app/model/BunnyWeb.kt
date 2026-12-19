@@ -46,8 +46,7 @@ internal object PublicWeb {
 }
 
 internal fun interface MmxTransport { fun media(request: Request): ProviderCall }
-internal class BunnyWeb : Closeable, MmxTransport {
-    private val client = OkHttpClient.Builder()
+internal fun publicWebClient() = OkHttpClient.Builder()
         .proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(30, TimeUnit.SECONDS)
         .dns(object : Dns {
@@ -58,6 +57,8 @@ internal class BunnyWeb : Closeable, MmxTransport {
             }
         }).build()
 
+internal class BunnyWeb : Closeable, MmxTransport {
+    private val client = publicWebClient()
     fun prepare(provider: NativeProvider, web: JSONObject): Request {
         val keys = web.keys().asSequence().toSet()
         val builder = Request.Builder()

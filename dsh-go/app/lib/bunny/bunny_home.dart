@@ -36,6 +36,7 @@ import 'bunny_task_controls.dart';
 import 'bunny_task_detail.dart';
 import 'bunny_task_sidebar.dart';
 import 'bunny_tasks.dart';
+import 'bunny_browser.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
@@ -468,6 +469,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       return;
     }
     WidgetsBinding.instance.addObserver(this);
+    _browserTask = BunnyBrowser.state.value?['task'] as String?;
+    BunnyBrowser.watch();
+    BunnyBrowser.state.addListener(_browserChanged);
     if (Platform.isAndroid || widget.notifications != null) unawaited(_listenNotices());
     scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -496,8 +500,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
   }
 
+  String? _browserTask;
+  void _browserChanged() {
+    final task = BunnyBrowser.state.value?['task'] as String?;
+    if (!mounted || _browserTask == task) return;
+    setState(() => _browserTask = task);
+
+  }
+
   @override
   void dispose() {
+    BunnyBrowser.state.removeListener(_browserChanged);
     WidgetsBinding.instance.removeObserver(this);
     _noticeTaps?.cancel();
     pollTimer?.cancel();
@@ -2883,15 +2896,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final hasModel = model is Map && '${model['modelId'] ?? ''}'.isNotEmpty;
     final compact = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 420;
     final wide = MediaQuery.sizeOf(context).width >= bunnyTaskSidebarBreakpoint;
+    final browserTask = BunnyBrowser.state.value?['task'] as String?;
     final rows = <BunnyData>[
       ...messages,
+      if (browserTask != null) {'id': '__browser__$browserTask', '_browser': true, 'role': 'assistant'},
       if (!failed)
         for (final entry in _taskRequests)
           {'id': '__task_request__${entry.request.requestId}', '_taskRequest': entry, 'role': 'assistant'},
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
     ];
     final timeMarks = bunnyTimelineMarks(messages);
-    final empty = messages.isEmpty && !waiting && _taskRequests.isEmpty;
+    final empty = browserTask == null && messages.isEmpty && !waiting && _taskRequests.isEmpty;
     final media = MediaQuery.of(context);
     final topInset = media.padding.top + kToolbarHeight;
     final topPad = topInset + 12;
@@ -3053,7 +3068,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                             final id = '${row['id']}';
                                             final requestEntry = row['_taskRequest'];
                                             final Widget child;
-                                            if (requestEntry is BunnyTaskInboxEntry) {
+                                            if (row['_browser'] == true) {
+                                              child = BunnyBrowserCard(task: browserTask!, call: _taskCall);
+                                            } else if (requestEntry is BunnyTaskInboxEntry) {
                                               child = _taskRequestBubble(requestEntry);
                                             } else if (row['_thinking'] == true) {
                                               child = const BunnyThinkingBubble();

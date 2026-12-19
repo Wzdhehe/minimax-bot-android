@@ -14,6 +14,7 @@ import 'bunny_attachments.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
 import 'bunny_tasks.dart';
+import 'bunny_browser.dart';
 import 'bunny_spaces.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';
@@ -119,12 +120,24 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
   @override
   void initState() {
     super.initState();
+    _browserTask = BunnyBrowser.state.value?['task'] as String?;
+    BunnyBrowser.watch();
+    BunnyBrowser.state.addListener(_browserChanged);
     _task = widget.initialSummary;
     unawaited(_load());
   }
 
+  String? _browserTask;
+  void _browserChanged() {
+    final task = BunnyBrowser.state.value?['task'] as String?;
+    if (!mounted || _browserTask == task) return;
+    setState(() => _browserTask = task);
+    if (task == widget.sessionId) _followLatest();
+  }
+
   @override
   void dispose() {
+    BunnyBrowser.state.removeListener(_browserChanged);
     _generation++;
     _pollTimer?.cancel();
     _timeline.dispose();
@@ -777,6 +790,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> {
                     _timelineItem(context, item, zh, nowMs, bubble),
                 ],
           ],
+          if (BunnyBrowser.state.value?['task'] == widget.sessionId)
+            BunnyBrowserCard(task: widget.sessionId, call: widget.call),
           if (task.children.isNotEmpty && !_hasMore)
             BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),
           if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)

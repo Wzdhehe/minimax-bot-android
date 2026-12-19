@@ -41,6 +41,7 @@ internal class NativeModelBroker(
     private val streamTimeoutMs: Long = 10 * 60_000,
     private val web: BunnyWeb? = null,
     private val mmx: MmxGate? = null,
+    private val browser: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val phone: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val searchProvider: (NativeProvider) -> NativeProvider = { it },
     private val logger: (ModelBrokerCode) -> Unit = {},
@@ -138,8 +139,9 @@ internal class NativeModelBroker(
             if (cancellation.cancelled.get()) return
             val current = resolveProvider(request.providerId, request.modelId)
             val provider = if (request.web?.has("query") == true) searchProvider(current) else current
-            if (request.web?.has("phone") == true) {
-                val result = requireNotNull(phone)(request.web) { cancellation.cancelled.get() }
+            if (request.web?.has("phone") == true || request.web?.has("browser") == true) {
+                val handler = if (request.web.has("browser")) browser else phone
+                val result = requireNotNull(handler)(request.web) { cancellation.cancelled.get() }
                 socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
                 event(socket,JSONObject().put("web",result).toString())
                 event(socket,"[DONE]")

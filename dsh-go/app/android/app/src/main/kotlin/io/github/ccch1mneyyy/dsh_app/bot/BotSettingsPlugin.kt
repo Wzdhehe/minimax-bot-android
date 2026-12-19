@@ -10,10 +10,18 @@ class BotSettingsPlugin : FlutterPlugin {
     private val mmx = java.util.concurrent.Executors.newFixedThreadPool(2)
     private var channel: MethodChannel? = null
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        val preview = binding.applicationContext.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
+        if (preview) BunnyBrowser.register(binding)
         val store = BotSettingsStore(binding.applicationContext)
         val providers = BotProviderStore(binding.applicationContext)
         channel = MethodChannel(binding.binaryMessenger, "minimax/bot-settings").also { channel ->
             channel.setMethodCallHandler { call, result ->
+                if (preview && call.method.startsWith("browser")) {
+                    try {
+                        result.success(BunnyBrowser.ui(call.method, call.arguments as? Map<*,*> ?: emptyMap<String,Any>()))
+                    } catch (_: Exception) { result.error("browser_unavailable","Browser state changed",null) }
+                    return@setMethodCallHandler
+                }
                 if (call.method.startsWith("phone")) {
                     val handle = Runnable {
                         try {
@@ -75,6 +83,7 @@ class BotSettingsPlugin : FlutterPlugin {
         }
     }
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        if (binding.applicationContext.packageName.endsWith(".bunny.preview")) BunnyBrowser.unregister()
         mmx.shutdownNow()
         channel?.setMethodCallHandler(null)
         channel = null

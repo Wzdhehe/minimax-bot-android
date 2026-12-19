@@ -129,6 +129,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (packageName.endsWith(".bunny.preview")) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser.attach(this)
         inForeground = true
         // Coming back counts as activity: the first frames may not be scheduled yet.
         framesActive = true
@@ -167,6 +168,7 @@ class MainActivity : FlutterActivity() {
         inForeground = false
         framesActive = false
         applyRefreshRate()
+        if (packageName.endsWith(".bunny.preview")) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser.detach(this)
         super.onPause()
     }
 
