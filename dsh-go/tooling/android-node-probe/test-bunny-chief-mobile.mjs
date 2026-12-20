@@ -36,7 +36,7 @@ test('verifier must return the agreed envelope, no assistant uses ordinary revie
     assert.equal(
       await checkEvidence({
         helpers: mock,
-        content: evidence('1999元 ' + source),
+        content: JSON.stringify({...JSON.parse(evidence('1999元 ' + source)), sources:[{url:source,amounts:['1999'],matched:['1999']}]}),
         signal: new AbortController().signal,
         fallback: async () => {
           count++;
@@ -187,7 +187,11 @@ test('phones A supported, B asks original session for price source, C failed, X 
       doneWhen: ['注明价格来源'],
     };
     sessions.set(id, task);
+    const url = id === 'B' ? 'https://shop.example/b' : source;
     logs.set(id, [
+      ...(text.includes(url) ? [{type:'tool.finished',roundId:key,payload:{
+        name:'web_fetch',status:'completed',result:{ok:true,untrusted:true,source:url,content:text}
+      }}] : []),
       { type: 'message.assistant', roundId: key, payload: { turnId: key, text } },
       { type: 'task.ended', roundId: key },
     ]);
@@ -541,4 +545,14 @@ test('cancelling a review aborts its verifier without starting a fallback', asyn
   controller.abort();
   await assert.rejects(result, /review_cancelled/);
   assert.equal(received.aborted, true);
+});
+
+test('a price or citation without observed evidence cannot pass', async () => {
+  for (const text of ['2299元 https://shop.example/b','来源：商店页面']) {
+    const result = await checkEvidence({
+      content: JSON.stringify({...JSON.parse(evidence(text)), sources: []}),
+      valid, signal: new AbortController().signal, fallback: async () => pass,
+    });
+    assert.equal(JSON.parse(result).verdict, 'uncertain');
+  }
 });

@@ -6,6 +6,7 @@
 基于 feat/t-plugins，按 [68898b0 审查](qa/code-review-68898b0.md) 排重。仅验证 Linux Node 24.22.3，未构建 APK 或实测 Android、真实模型。未合入外部 Tool Runtime 和派工浏览器包，旧对话派工和设备浏览器仍需单独验收。
 
 - P2-5：已上传的 picked 文件在工作区过期后要求重新选择，避免持续误报 input_budget。Ubuntu tools 与 broker/session 测试 11/11。未验证设备初次启动。
+- P2-1、P2-4、P2-8：价格和引用缺少本轮抓取证据时降为不确定，大组分页复核并核对跨页依赖，创建失败保留计划供后续同组唤醒重试。autonomy 与 chief-mobile 23/23。
 
 ## Bunny · 68898b0 后续合并与排障
 

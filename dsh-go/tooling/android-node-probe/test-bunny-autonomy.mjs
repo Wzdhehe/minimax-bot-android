@@ -295,3 +295,33 @@ test('four native stream formats constrain recovery to offered IDs and reject ex
     assert.throws(() => bad.finish(''), /invalid_wake_call/);
   }
 });
+
+test('failed dependency creation survives reopen with the same request id', async (t) => {
+  const f = setup(t);
+  const {planId} = f.chief.defer(pending);
+  const rows = [passed('A'), passed('B')];
+  const unavailable = autonomy({...f.config, create: async () => { throw Error('bunny_model_unavailable'); }});
+  assert.equal(await unavailable.release(rows, 'g', 'p', valid), false);
+  assert.equal(f.db.prepare('SELECT status FROM bunny_chief_plan').get().status, 'waiting');
+  const reopened = autonomy(f.config);
+  assert.equal(await reopened.release(rows, 'g', 'p', valid), true);
+  assert.equal(f.created[0].callId, planId);
+  assert.equal(await reopened.release(rows, 'g', 'p', valid), false);
+});
+
+test('large cohort inspects every claimed report and releases a last-page dependency', async (t) => {
+  const f = setup(t);
+  for (let i=0; i<23; i++) {
+    const id = 'peer'+i;
+    f.projects[id]='p';
+    f.wake.track(id, 'large');
+    f.deliver(id, 'completed');
+  }
+  f.chief.defer({...pending, group:'large', parents:['peer0','peer22']});
+  await f.wake.drain();
+  assert.equal(f.assessed[0].length, 20);
+  assert.equal(f.assessed[0][0].incompleteGroup, true);
+  await f.wake.drain();
+  assert.equal(f.created.length, 1);
+  assert.match(f.created[0].prompt, /peer22/);
+});

@@ -63,7 +63,10 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,art
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(45000)]);
     let silent=false;
     try {
-      const snapshot=()=>groups.snapshot(batch[0].id);
+      // Keep this page in the bounded snapshot even for very large cohorts.
+      // Never attach an earlier page's assessment to a later report key.
+      const priority=batch.map(r=>r.id);
+      const snapshot=()=>groups.snapshot(batch[0].id,priority);
       const peers=snapshot();
       const keys=peers.map(r=>r.key);
       const original=peers.map(r=>[r.id,r.key]);
@@ -73,8 +76,12 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,art
           latest.slice(original.length).every(r=>!r.key);
       };
       // A later queue page owns the combined reply if it contains a newer peer.
-      if (peers.some(r=>r.pending)) { silent=true; return; }
-      const rows=group ? peers.filter(r=>r.key).slice(0,20) : batch;
+      const paged=peers.length>20;
+      if (!paged && peers.some(r=>r.pending)) { silent=true; return; }
+      const rows=!group ? batch : paged
+        ? batch.filter(b=>peers.some(p=>p.key===b.key))
+        : peers.filter(r=>r.key);
+      if (paged && !rows.some(r=>r.key===key)) { silent=true; return; }
       const versions=new Map();
       const valid=()=>!signal.aborted && !closed && group!==false &&
         rows.every(r=>scope(r.id)===space && groups.group(r.id)===group && (!versions.has(r.id) || versions.get(r.id)===autonomy.sequence(r.id))) &&
@@ -98,11 +105,18 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,art
         return;
       }
       let pendingCount=data.filter(r=>r.review?.superseded).length;
-      for (const peer of peers.filter(r=>!r.key)) {
+      for (const peer of peers.filter(r=>!paged && !r.key)) {
         if (!inspect || (await inspect(peer,signal))?.pending) pendingCount++;
       }
       if (!valid()) return;
-      if(group && autonomy && await autonomy.release(data,group,space??null,valid)) {
+      const prior = async id => {
+        if (!inspect || scope(id)!==space || groups.group(id)!==group) return;
+        const row=groups.snapshot(id,[id]).find(r=>r.id===id);
+        if (!row?.key || row.pending || row.state!=='completed') return;
+        const review=await inspect(row,signal);
+        return {id,state:row.state,report:row.text.slice(0,1200),review};
+      };
+      if(group && autonomy && await autonomy.release(data,group,space??null,valid,paged ? prior : undefined)) {
         silent=true;
         return;
       }

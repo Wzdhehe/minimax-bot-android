@@ -72,6 +72,9 @@ export function autonomy({
     db
       .prepare('SELECT 1 FROM bunny_chief_groups WHERE owner=? AND session=? AND dispatch=? AND project IS ?')
       .get(main, id, group, project);
+  // Keep the durable plan until creation succeeds. The stable callId
+  // deduplicates a retry after interruption in the task scheduler.
+  const releasing = new Set();
   const plans = () => db.prepare("SELECT * FROM bunny_chief_plan WHERE owner=? AND status='waiting'").all(main);
   const retire = (key, status) =>
     db
@@ -213,13 +216,27 @@ export function autonomy({
       );
       return { status: 'waiting_for_dependencies', planId: key };
     },
-    async release(rows, group, project, valid) {
+    async release(rows, group, project, valid, prior) {
       const byId = new Map(rows.map((r) => [r.id, r]));
       const before = new Map(rows.map((r) => [r.id, events.latestSeq(r.id)]));
       let started = false;
       for (const p of plans()) {
         if (p.dispatch !== group || p.project !== project) continue;
         const ids = JSON.parse(p.parents);
+        // A later page may complete a plan whose other parents were already
+        // assessed. Read only those parents, never expand the model summary.
+        if (prior && ids.some((id) => byId.has(id))) {
+          for (const id of ids) {
+            if (byId.has(id) || !same(id, group, project)) continue;
+            const seq = events.latestSeq(id);
+            const row = await prior(id);
+            if (!valid()) return started;
+            if (row && seq === events.latestSeq(id)) {
+              before.set(id, seq);
+              byId.set(id, row);
+            }
+          }
+        }
         const checks = ids.map((id) => byId.get(id));
         if (
           !checks.every((r) => r?.state === 'completed' && r.review?.verdict === 'pass' && !r.review.superseded)
@@ -231,6 +248,8 @@ export function autonomy({
         const check = () =>
           valid() &&
           idle() &&
+          db.prepare("SELECT 1 FROM bunny_chief_plan WHERE owner=? AND key=? AND status='waiting' AND parents=?")
+            .get(main, p.key, p.parents) !== undefined &&
           settings().auto_wake &&
           settings().auto_review &&
           ids.every((id, i) => same(id, group, project) && events.latestSeq(id) === seq[i]);
@@ -243,8 +262,9 @@ export function autonomy({
           rows[0].dependencyError = '依赖资料超过任务容量，请拆分任务';
           continue;
         }
+        if (releasing.has(p.key)) continue;
+        releasing.add(p.key);
         try {
-          if (!retire(p.key, 'claimed')) continue;
           await create({
             ...payload,
             group,
@@ -253,9 +273,12 @@ export function autonomy({
             prompt: payload.prompt + suffix,
             valid: check,
           });
+          retire(p.key, 'claimed');
           started = true;
         } catch {
           rows[0].dependencyError = '后续任务未确认启动，请检查任务列表';
+        } finally {
+          releasing.delete(p.key);
         }
       }
       return started;

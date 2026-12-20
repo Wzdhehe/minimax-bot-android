@@ -13,6 +13,8 @@ function sourceGap(e) {
   if (e.sources?.length && e.sources[0].amounts.some((n) => !e.sources.some((s) => s.matched.includes(n))))
     return true;
   if (!price.test(goal + ' ' + answer) && !citation.test(goal)) return false;
+  // observedSources admits only a matching, successful fetch from this round.
+  if (!e.sources?.length) return true;
   if (
     /(?:价格|报价|售价)?(?:来源|出处)(?:缺失|不明|未知|待补)|(?:缺少|未提供)(?:价格|报价|售价)?(?:来源|出处)|missing (?:price )?source/i.test(
       answer,
@@ -145,14 +147,14 @@ export function reportGroups(db, main, scope) {
     CREATE INDEX IF NOT EXISTS bunny_chief_dispatch ON bunny_chief_groups(owner,dispatch);`);
   const add = db.prepare('INSERT OR IGNORE INTO bunny_chief_groups VALUES(?,?,?,?)');
   const get = db.prepare('SELECT * FROM bunny_chief_groups WHERE owner=? AND session=?');
-  const peers = db.prepare(`SELECT g.session AS id,r.report_key AS key,r.state,r.title,r.text,r.error,
+  const peers = db.prepare(`SELECT * FROM (SELECT g.rowid AS ordinal,g.session AS id,r.report_key AS key,r.state,r.title,r.text,r.error,
       EXISTS(SELECT 1 FROM bunny_chief_queue WHERE key=r.report_key AND claimed IS NULL) AS pending
     FROM bunny_chief_groups g LEFT JOIN bunny_task_reports r ON r.rowid=(
       SELECT x.rowid FROM bunny_task_reports x JOIN preview_messages p ON p.id=x.message_id
       JOIN bunny_chief_queue q ON q.key=x.report_key
       WHERE x.session_id=g.session AND x.main_session_id=g.owner
       ORDER BY x.delivered_at_ms DESC,x.rowid DESC LIMIT 1)
-    WHERE g.owner=? AND g.dispatch=? AND g.project IS ? ORDER BY g.rowid LIMIT 21`);
+    WHERE g.owner=? AND g.dispatch=? AND g.project IS ? ORDER BY g.session IN (SELECT value FROM json_each(?)) DESC, g.rowid LIMIT 21) ORDER BY ordinal`);
   return {
     track(id, dispatch) {
       if (id && dispatch && dispatch !== 'scheduled') add.run(main, id, dispatch, scope(id) ?? null);
@@ -162,10 +164,10 @@ export function reportGroups(db, main, scope) {
       if (!row) return null;
       return row.project === (scope(id) ?? null) ? row.dispatch : false;
     },
-    snapshot(id) {
+    snapshot(id, priority = []) {
       const group = this.group(id);
       if (!group) return [];
-      return peers.all(main, group, scope(id) ?? null).filter((r) => this.group(r.id) === group);
+      return peers.all(main, group, scope(id) ?? null, JSON.stringify(priority)).filter((r) => this.group(r.id) === group);
     },
   };
 }
