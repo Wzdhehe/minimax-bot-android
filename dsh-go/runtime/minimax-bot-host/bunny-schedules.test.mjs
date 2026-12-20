@@ -419,3 +419,28 @@ test('a repeated completion on a reused chat cannot interrupt the next report',a
   restarted.completeSession('shared','second');
   assert.notEqual(f.runForReport('shared','first').runId,f.runForReport('shared','second').runId);
 });
+
+test('unresolved schedule notices survive restart until explicit review, without a second dispatch',async()=>{
+  const retired=[];
+  let calls=0;
+  const f=fixture(async()=>{
+    calls++;
+    throw Error('bunny_assignment_outcome_unknown');
+  },100,{retire:id=>retired.push(id)});
+  const job=f.add();
+  await f.handle({...job,op:'runNow'});
+  assert.equal(f.events[0].kind,'scheduleUnknown');
+  await f.close();
+  const restarted=f.start();
+  assert.deepEqual(f.events,[f.events[0],f.events[0]]);
+  const uncertain=f.list()[0];
+  assert.throws(()=>restarted.handle({...job,op:'acknowledge'}),/version_conflict/);
+  assert.deepEqual(retired,[]);
+  restarted.handle({...uncertain,op:'acknowledge'});
+  assert.deepEqual(retired,[f.events[0].id]);
+  await restarted.close();
+  const again=f.start();
+  await again.tick();
+  assert.equal(f.events.length,2);
+  assert.equal(calls,1);
+});

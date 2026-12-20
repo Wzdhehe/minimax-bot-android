@@ -138,9 +138,15 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   }
   // A crash between claim and assignment leaves an uncertain result. Never
   // repeat a potentially billable action when the runtime comes back.
-  for (const job of list()) if (job.status === 'dispatching') {
-    save({...job, status:'unknown', reason:'runtime_interrupted', disabled:true, nextAtMs:null});
-    notify({kind:'scheduleUnknown', id:job.id + ':' + job.version, sessionId:job.id});
+  const unknownNoticeId = job => job.id + ':' + (job.reason === 'runtime_interrupted'
+    ? job.version - 1 : job.manualSlot ?? job.lastSlotMs);
+  for (const job of list()) {
+    const current = job.status === 'dispatching'
+      ? save({...job, status:'unknown', reason:'runtime_interrupted', disabled:true, nextAtMs:null})
+      : job;
+    // Rebuild pending decisions only. A delivered reminder must not ring again.
+    if (current.status === 'unknown')
+      notify({kind:'scheduleUnknown', id:unknownNoticeId(current), sessionId:current.id});
   }
 
   const pendingFollowup=session=>list().find(j=>j.followup?.session===session && ['ready','dispatching'].includes(j.status));
@@ -179,6 +185,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       }
       if(previous?.followup && op==='delete' && previous.version===version){
         remove.run(id);
+        if (previous.status === 'unknown') retire(unknownNoticeId(previous));
         running.get(id)?.abort();
         return {};
       }
@@ -186,7 +193,9 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       if (!previous || previous.version !== version || previous.status === 'dispatching') throw Error('version_conflict');
       if (previous.status === 'unknown') {
         if (op !== 'acknowledge') throw Error('schedule_uncertain');
-        return save({...previous, status:'reviewed'});
+        const reviewed = save({...previous, status:'reviewed'});
+        retire(unknownNoticeId(previous));
+        return reviewed;
       }
       if (op === 'runNow') {
         check(!closed && !previous.disabled && previous.nextAtMs != null);
@@ -311,7 +320,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     // A verified assignment does not grant permission to resume future runs.
     if(current.session?.mode==='dedicated') current.session.sessionId=sessionId;
     save({...current, sessionId, status:'submitted'});
-    retire(job.reason === 'runtime_interrupted' ? job.id + ':' + (job.version - 1) : source);
+    retire(unknownNoticeId(job));
   }
 
   async function submit(claim, source) {
