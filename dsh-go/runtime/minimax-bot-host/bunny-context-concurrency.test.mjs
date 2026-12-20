@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { pathToFileURL } from 'node:url';
 import {
   MAX_HARD_CAP_COMPACTIONS, SEGMENT_SUMMARY_HEADINGS, SUMMARY_REQUEST_TIMEOUT_MS,
   createContextCompactor,
@@ -459,8 +458,8 @@ test('concurrent new messages during compaction stay queued as raw suffix after 
 test('unexpected process exit leaves no partial summary and restart reuses committed state', async () => {
   const dir = fs.mkdtempSync(join(tmpdir(), 'bunny-ctx-'));
   const dbPath = join(dir, 'main.sqlite');
-  const storeHref = pathToFileURL(join(process.cwd(), 'dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs')).href;
-  const compactionHref = pathToFileURL(join(process.cwd(), 'dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs')).href;
+  const storeHref = new URL('./bunny-context-store.mjs', import.meta.url).href;
+  const compactionHref = new URL('./bunny-context-compaction.mjs', import.meta.url).href;
   const rawHash = () => {
     const db = new DatabaseSync(dbPath);
     try {

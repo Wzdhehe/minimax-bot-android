@@ -4,7 +4,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mbot_settings/mbot_settings.dart';
 
-class _Providers implements MbotProviderPort {
+class _Providers extends MbotProviderPort {
   _Providers(this.catalog);
   final MbotProviderCatalog catalog;
   @override

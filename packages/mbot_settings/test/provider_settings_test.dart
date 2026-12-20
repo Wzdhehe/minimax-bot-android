@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mbot_settings/mbot_settings.dart';
 import 'package:mbot_settings/src/ui/provider_model_page.dart';
 
-class _Port implements MbotProviderPort {
+class _Port extends MbotProviderPort {
   MbotProviderCatalog catalog = MbotProviderCatalog(providers: []);
   String? submittedKey;
   MbotProviderDraft? savedDraft;
