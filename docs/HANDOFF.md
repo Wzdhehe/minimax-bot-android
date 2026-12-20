@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny · 定时任务链路（基线 65c2cb3）
+
+- S1 列表与主聊入口。侧栏定时任务显示标题、两行预览与待执行或暂停标记。新建返回主聊并聚焦，保留草稿，用户发送后依照 cron 工具审批。保留既有编辑与回访改期。刷新在途不再堆积（P3-2）。Flutter 3.47.9 的 schedules、followup、home_state 三文件 22/22。未构建 APK。外部 Tool Runtime 包涉及相同文件，合入时需按功能对照。
+
 ## Bunny · 360e06f 后续独立排障
 
 基于 feat/t-plugins，按 [68898b0 审查](qa/code-review-68898b0.md) 排重。仅验证 Linux Node 24.22.3，未构建 APK 或实测 Android、真实模型。未合入外部 Tool Runtime 和派工浏览器包，旧对话派工和设备浏览器仍需单独验收。

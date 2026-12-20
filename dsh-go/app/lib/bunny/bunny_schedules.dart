@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,7 +63,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
   final _notify = NotifyChannel();
   List<_Data>? jobs;
   bool busy = false, failed = false;
-  Future<void> _tail = Future.value();
+  bool _leaving = false;
   Timer? timer;
   String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
 
@@ -86,14 +85,9 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
     super.dispose();
   }
 
-  Future<void> refresh([_Data? change]) {
-    return _tail = _tail.then((_) => _refresh(change));
-  }
-
-  Future<void> _refresh(_Data? change) async {
-    if (!mounted) return;
-    busy = true;
-    if (change != null) setState(() {});
+  Future<void> refresh([_Data? change]) async {
+    if (!mounted || busy) return;
+    setState(() => busy = true);
     try {
       if (change != null) await widget.call('schedules', change);
       final data = await widget.call('schedules', {'op': 'list'});
@@ -108,13 +102,12 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
     } catch (_) {
       if (mounted) setState(() => failed = true);
     } finally {
-      busy = false;
-      if (mounted && change != null) setState(() {});
+      if (mounted) setState(() => busy = false);
     }
   }
 
   bool _editing = false;
-  Future<void> edit([_Data? job]) async {
+  Future<void> edit(_Data job) async {
     if (_editing) return;
     _editing = true;
     try {
@@ -208,6 +201,12 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
     final status = job['status'];
     final next = job['nextAtMs'];
     final String? session = job['sessionId'];
+    final prompt = (job['prompt'] as String).trim();
+    final name = (job['title'] as String?)?.trim();
+    final title = name != null && name.isNotEmpty && name != prompt
+        ? name
+        : prompt.characters.take(18).toString();
+    final pending = next != null && status != 'dispatching' && status != 'paused';
     final state = switch (status) {
       'dispatching' when followup => t('正在回访', 'Checking'),
       'silent' => t('没有新结果', 'No update'),
@@ -253,10 +252,25 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    '${task ? t("工作任务", "Work") : t("提醒", "Reminder")} · ${daily ? t("每天", "Daily") : t("一次", "Once")}',
-                  ),
+                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium),
                 ),
+                if (pending || status == 'paused') ...[
+                  const SizedBox(width: 8),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: pending ? colors.primaryContainer : colors.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      child: Text(pending ? t('待执行', 'Pending') : t('暂停', 'Paused'),
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: pending ? colors.onPrimaryContainer : colors.onSurfaceVariant)),
+                    ),
+                  ),
+                ],
+
                 PopupMenuButton<String>(
                   enabled: !busy && (followup || status != 'dispatching'),
                   onSelected: (op) => act(job, op),
@@ -273,18 +287,19 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                 ),
               ],
             ),
-            if (job['title'] is String && job['title'] != job['prompt'])
-              Text(job['title'], style: Theme.of(context).textTheme.titleSmall),
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: Text(job['prompt'], style: Theme.of(context).textTheme.titleMedium),
-            ),
-            const SizedBox(height: 8),
+            if (title != prompt)
+              Padding(
+                padding: const EdgeInsets.only(right: 10, bottom: 8),
+                child: Text(prompt, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.onSurfaceVariant)),
+              ),
+            Text('${task ? t("工作任务", "Work") : t("提醒", "Reminder")} · ${daily ? t("每天", "Daily") : t("一次", "Once")}'),
             if (next is int) Text('${t("下次", "Next")}  ${stamp(next)}'),
-            Text(
-              '$state${job["lastAtMs"] is int ? " · ${stamp(job["lastAtMs"])}" : ""}',
-              style: TextStyle(color: colors.onSurfaceVariant),
-            ),
+            if (status != 'ready' && status != 'paused')
+              Text(
+                '$state${job["lastAtMs"] is int ? " · ${stamp(job["lastAtMs"])}" : ""}',
+                style: TextStyle(color: colors.onSurfaceVariant),
+              ),
             Text('${t("计划时区", "Schedule zone")} · ${job["timezone"]}', style: Theme.of(context).textTheme.bodySmall),
             if (session != null)
               TextButton.icon(
@@ -312,9 +327,13 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
     ),
     floatingActionButton: FloatingActionButton.extended(
       key: const Key('bunny.schedule.add'),
-      onPressed: busy || failed ? null : () => edit(),
+      onPressed: () {
+        if (_leaving) return;
+        _leaving = true;
+        Navigator.of(context).pop(true);
+      },
       icon: const Icon(Icons.add),
-      label: Text(t('新建计划', 'New schedule')),
+      label: Text(t('新建', 'New')),
     ),
     body: SafeArea(
       child: Center(
@@ -397,34 +416,32 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
 
 class _Editor extends StatefulWidget {
   const _Editor({required this.job, required this.call});
-  final _Data? job;
+  final _Data job;
   final BunnyTaskCall call;
   @override
   State<_Editor> createState() => _EditorState();
 }
 
 class _EditorState extends State<_Editor> {
-  late final text = TextEditingController(text: widget.job?['prompt']);
-  late bool task = widget.job?['kind'] == 'task', daily = widget.job?['scheduleType'] == 'cron';
-  String? get dailyZone => daily && widget.job?['scheduleType'] == 'cron' ? (widget.job?['timezone'] as String?) : null;
+  late final text = TextEditingController(text: widget.job['prompt']);
+  late bool task = widget.job['kind'] == 'task', daily = widget.job['scheduleType'] == 'cron';
+  String? get dailyZone => daily && widget.job['scheduleType'] == 'cron' ? (widget.job['timezone'] as String?) : null;
   late DateTime date;
   late TimeOfDay time;
   bool saving = false, failed = false;
   String? validation;
-  final _random = Random.secure();
-  late final _requestId = List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
   @override
   void initState() {
     super.initState();
-    final ms = widget.job?['nextAtMs'] ?? widget.job?['runAtMs'];
+    final ms = widget.job['nextAtMs'] ?? widget.job['runAtMs'];
     final now = DateTime.now();
     date = ms is int && ms > now.millisecondsSinceEpoch
         ? DateTime.fromMillisecondsSinceEpoch(ms)
         : now.add(const Duration(hours: 1));
     time = TimeOfDay.fromDateTime(date);
     if (daily) {
-      final parts = (widget.job!['schedule'] as String).split(' ');
+      final parts = (widget.job['schedule'] as String).split(' ');
       time = TimeOfDay(hour: int.parse(parts[1]), minute: int.parse(parts[0]));
     }
   }
@@ -447,9 +464,8 @@ class _EditorState extends State<_Editor> {
       if (zone == null || zone.isEmpty || !mounted) throw StateError('timezone');
       final job = widget.job;
       await widget.call('schedules', {
-        'op': job == null ? 'create' : 'edit',
-        if (job == null) 'requestId': _requestId,
-        if (job != null) ...{'id': job['id'], 'version': job['version']},
+        'op': 'edit',
+        'id': job['id'], 'version': job['version'],
         'prompt': text.text.trim(),
         'kind': task ? 'task' : 'reminder',
         'timezone': zone,
@@ -480,7 +496,7 @@ class _EditorState extends State<_Editor> {
     final invalid =
         !daily && (!target.isAfter(DateTime.now()) || target.hour != time.hour || target.minute != time.minute);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.job == null ? t('新建计划', 'New schedule') : t('编辑与改期', 'Edit or reschedule'))),
+      appBar: AppBar(title: Text(t('编辑与改期', 'Edit or reschedule'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),

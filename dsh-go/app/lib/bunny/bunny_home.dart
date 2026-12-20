@@ -1897,10 +1897,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<void> _openSchedules([String? focusId]) async {
     _closeSidebar();
-    await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnySchedulesPage(
+    final create = await Navigator.of(context).push(BunnySlideRoute<bool>(builder: (_) => BunnySchedulesPage(
       call: _taskCall, openTask: (id) => _openTaskFromLink(id), focusId: focusId,
     )));
-    if (mounted) unawaited(_refreshTaskInbox());
+    if (!mounted) return;
+    if (create == true) {
+      _draftFocus.requestFocus();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(label(
+        '告诉 Bunny 何时做什么，例如「每天早上九点整理科技新闻并向我汇报」',
+        'Tell Bunny what to do and when, e.g. “Summarize tech news every day at 9 AM.”',
+      ))));
+    }
+    unawaited(_refreshTaskInbox());
   }
 
   Future<void> _openLibraryFromSidebar() async {

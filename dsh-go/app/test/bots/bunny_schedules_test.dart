@@ -52,6 +52,7 @@ void main() {
       };
     await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
     await tester.pumpAndSettle();
+    expect(find.text('待执行'), findsOneWidget);
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('编辑与改期'));
@@ -107,7 +108,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('drawer reuses the conversation avatar and confirms a daily reminder without a model', (tester) async {
+  testWidgets('new schedule returns to Bunny without sending or overwriting the draft', (tester) async {
     const channel = MethodChannel('dsh/app');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(
@@ -118,6 +119,7 @@ void main() {
     final api = ScheduleClient();
     await tester.pumpWidget(bunnyApp(BunnyHome(client: api, settings: await memorySettings())));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.draft')), '已有草稿');
     await tester.tap(find.byKey(const Key('bunny.files')));
     await tester.pumpAndSettle();
     final home = find.byKey(const Key('bunny.drawer.home'));
@@ -130,22 +132,43 @@ void main() {
     add.onPressed!();
     add.onPressed!();
     await tester.pumpAndSettle();
-    final save = find.byKey(const Key('bunny.schedule.save'));
-    expect(tester.widget<FilledButton>(save).onPressed, isNull);
-    await tester.enterText(find.byKey(const Key('bunny.schedule.prompt')), '查看实验结果');
-    await tester.tap(find.text('每天重复'));
-    await tester.pumpAndSettle();
+    expect(find.byType(BunnySchedulesPage), findsNothing);
     expect(api.changes, isEmpty);
-    await tester.ensureVisible(save);
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-    expect(api.changes.single['requestId'], matches(RegExp(r'^[a-f0-9]{32}$')));
-    expect(api.changes.single, containsPair('timezone', 'Asia/Shanghai'));
-    expect(api.changes.single, containsPair('kind', 'reminder'));
-    expect(api.changes.single, containsPair('scheduleType', 'cron'));
-    expect(find.text('查看实验结果'), findsOneWidget);
+    final draft = tester.widget<TextField>(find.byKey(const Key('bunny.draft')));
+    expect(draft.focusNode!.hasFocus, isTrue);
+    expect(draft.controller!.text, '已有草稿');
+    expect(find.textContaining('告诉 Bunny'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('paused plan shows a compact title and a two-line preview', (tester) async {
+    final detail = '按来源整理新闻并附上链接。' * 20;
+    final api = ScheduleClient()
+      ..job = {
+        'id': 'digest', 'kind': 'task', 'status': 'paused', 'title': '科技日报',
+        'prompt': detail, 'scheduleType': 'cron', 'timezone': 'Asia/Shanghai',
+      };
+    await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
+    await tester.pumpAndSettle();
+    expect(find.text('暂停'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('科技日报')).maxLines, 1);
+    expect(tester.widget<Text>(find.text(detail)).maxLines, 2);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a stalled list request does not queue more timer refreshes', (tester) async {
+    final pending = Completer<BunnyData>();
+    var calls = 0;
+    await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: (action, [body]) {
+      calls++;
+      return pending.future;
+    }, openTask: (_) async {})));
+    await tester.pump(const Duration(seconds: 48));
+    pending.complete({'items': []});
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('task history opens the assigned session without dispatching again', (tester) async {
     final api = ScheduleClient()
       ..job = {
