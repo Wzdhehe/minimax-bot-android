@@ -155,6 +155,7 @@ export async function mobilePlugins(db) {
         source: state.kind,
         enabled: state.enabled && !state.disabled.includes(s.name),
         parentEnabled: state.enabled,
+        scripts: s.scripts,
         read: s.read,
         epoch: state,
       })),
@@ -189,6 +190,11 @@ export async function mobilePlugins(db) {
           required: ["name"],
         },
       },
+      script(name, file) {
+        const item=selected.find(s=>s.name===name);
+        if (!item || !skills().some(s=>s.enabled && s.epoch===item.epoch && s.read===item.read)) return;
+        return item.scripts?.get(file);
+      },
       read(args) {
         const item = selected.find((s) => s.name === args?.name);
         if (
@@ -204,6 +210,7 @@ export async function mobilePlugins(db) {
           name: item.name,
           untrusted: true,
           content: item.read(),
+          ...(item.scripts?.size ? {ubuntu_scripts:[...item.scripts.keys()]} : {}),
         });
       },
     };
@@ -247,7 +254,7 @@ export async function mobilePlugins(db) {
       };
     if (op === "skills")
       return {
-        items: skills().map(({ read, epoch, ...s }) => s),
+        items: skills().map(({ read, epoch, scripts, ...s }) => s),
         broken: [...broken],
       };
     if (op === "view") {

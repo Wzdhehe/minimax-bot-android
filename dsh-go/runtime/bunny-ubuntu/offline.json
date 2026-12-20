@@ -2,5 +2,13 @@
   "xlrd-2.0.2-py2.py3-none-any.whl": {
     "bytes": 96555,
     "sha256": "ea762c3d29f4cca48d82df517b6d89fbce4db3107f9d78713e48cd321d5c9aa9"
+  },
+  "pypdf-6.4.2-py3-none-any.whl": {
+    "bytes": 328212,
+    "sha256": "014dcff867fd99fc0b6fc90ed1f7e1347ef2317ae038a489c2caa64106d268f4"
+  },
+  "xlsxwriter-3.2.9-py3-none-any.whl": {
+    "bytes": 175315,
+    "sha256": "9a5db42bc5dff014806c58a20b9eae7322a134abb6fce3c92c181bfb275ec5b3"
   }
 }

@@ -728,7 +728,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const run = {
         id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
-        ubuntu: await ubuntuSessions.connect({client:ctx.client,model:ctx.model,session:ctx.sessionId,
+        ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.script,client:ctx.client,model:ctx.model,session:ctx.sessionId,
           signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
         browser: true,
         ...(round.permission?.action === 'phone_flow' && round.permission.allow
@@ -1157,6 +1157,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     }
     if (path === '/recall') return recall.handle(body);
     if (path === '/history') return history(body.before);
+    if(path==='/files' && body?.op==='ubuntuStage'){
+      if(typeof body.sessionId!=='string'||!body.sessionId)throw Error('invalid_session');
+      return ubuntuSessions.stage(body.sessionId,body);
+    }
+    if(path==='/files' && body?.op==='ubuntuInputs'){
+      if(typeof body.sessionId!=='string'||!(await tasks.getTask(body.sessionId)))throw Error('invalid_session');
+      return ubuntuSessions.select(body.sessionId,body.items,files);
+    }
     if (path === '/files') return files.handle(body);
     if (path === '/notes') {
       if (body?.op !== 'source') return notes.handle(body);

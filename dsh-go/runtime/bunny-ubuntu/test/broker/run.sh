@@ -9,7 +9,8 @@ compile=(javac --release 17)
 if [[ -n "${ECJ:-}" ]]; then compile=(java -jar "$ECJ" -17 -proc:none); fi
 mkdir -p "$work/classes"
 "${compile[@]}" -cp "$json" -d "$work/classes" java/bunny/ubuntu/*.java \
-    client/bunny/ubuntu/TaskBroker.java test/*.java test/broker/Host.java
+    client/bunny/ubuntu/TaskBroker.java test/*.java test/broker/Host.java test/broker/Grants.java
+java -cp "$work/classes:$json" bunny.ubuntu.Grants
 unset TEST_BROKER_CP
 if [[ -n "${KOTLIN_CP:-}" ]]; then
     : "${ANDROID_JAR:?set to public Android API jar}" "${FLUTTER_JAR:?set to Flutter embedding jar}"

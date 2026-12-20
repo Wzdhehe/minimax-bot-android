@@ -156,11 +156,12 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     try {
       final request = widget.request;
       if (isUbuntuTool(request.permissionAction) && decision == 'allow') {
+        final mode = BunnyHome.mediaMode(context);
         await approveUbuntu(context, request.sessionId, request.requestId,
           () => mounted && _canAct && widget.request.requestId == request.requestId &&
               request.permissionExpiresAtMs > DateTime.now().millisecondsSinceEpoch &&
-              widget.request.sessionId == request.sessionId,
-          () => widget.onPermission(decision));
+              widget.request.sessionId == request.sessionId && BunnyHome.mediaMode(context) == mode,
+          () => widget.onPermission(decision),mode:mode);
         if (mounted) setState(() => _busy = false);
         return;
       }
@@ -319,6 +320,17 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     final request = widget.request;
     final mode = BunnyHome.mediaMode(context);
     final question = request.question ?? _steps.firstOrNull?.question ?? '';
+    if (_canAct && widget.pending && !_busy && isUbuntuTool(request.permissionAction) &&
+        request.kind == 'permission' && mode != 'default') {
+      return UbuntuDispatch(
+        key: ValueKey((request.requestId, mode)),session:request.sessionId,id:request.requestId,mode:mode,
+        valid:()=>mounted && _canAct && widget.pending && !_busy && widget.request.requestId==request.requestId &&
+          request.permissionExpiresAtMs>DateTime.now().millisecondsSinceEpoch && widget.request.sessionId==request.sessionId &&
+          BunnyHome.mediaMode(context)==mode,
+        submit:()=>widget.onPermission('allow'),
+        fallback:_manual(context,theme,colors,zh,request),
+      );
+    }
     if (_canAct && widget.pending && !_busy && bunnyBrowserAutomatic(mode, request, question)) {
       return BunnyBrowserDispatch(
         key: ValueKey(request.requestId), request: request, question: question, mode: mode,

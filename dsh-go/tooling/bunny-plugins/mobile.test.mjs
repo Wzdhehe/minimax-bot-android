@@ -221,3 +221,22 @@ test("local upgrade cannot replace a different plugin or replay an old version",
   assert.equal(m.turn(), null);
   await assert.rejects(m.request(update), /CONFLICT/);
 });
+
+test("only enabled skill scripts with a bounded source are readable", async () => {
+  const db = new DatabaseSync(":memory:");
+  const m = await mobilePlugins(db);
+  await m.request(install("local", plugin("1.0.0",{
+    "skills/review/scripts/sum.py":strToU8("print(42)"),
+    "skills/review/scripts/no.js":strToU8("ignored"),
+    "skills/review/scripts/long.sh":strToU8("x".repeat(65537)),
+  })));
+  await m.request(enabled("plugin:demo"));
+  assert.ok((await m.request({op:"skills"})).items.every(s=>!("scripts" in s)));
+  const t=m.turn();
+  assert.deepEqual(JSON.parse(t.read({name:"demo:review"})).ubuntu_scripts,["sum.py"]);
+  assert.equal(t.script("demo:review","sum.py"),"print(42)");
+  assert.equal(t.script("demo:review","../sum.py"),undefined);
+  await m.request(enabled("plugin:demo",false));
+  assert.equal(t.script("demo:review","sum.py"),undefined);
+  db.close();
+});

@@ -41,7 +41,9 @@ final class Boot {
         }
         if(total>192L<<20) throw new IOException("input_budget");
         if(file.getParent().toFile().getUsableSpace()<total+root.bytes+(32L<<20)) throw new IOException("insufficient_space");
-        Path ramdisk=cache.verified(root,stop);
+        // Cache.copy validates the root SHA before engine.start. Do not read it twice.
+        Cache.check(stop);
+        Path ramdisk=cache.sourceForCheckedCopy(root);
         try(OutputStream out=new BufferedOutputStream(Files.newOutputStream(file, StandardOpenOption.CREATE_NEW));
             InputStream in=Files.newInputStream(ramdisk,LinkOption.NOFOLLOW_LINKS)){
             Cache.copy(in,out,root.bytes,root.sha256,stop);

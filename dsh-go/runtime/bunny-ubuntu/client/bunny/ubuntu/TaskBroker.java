@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 /** Main-process lease owner. The Node channel cannot invoke review() or approve().
  * Its only input writer is the bounded attachment copier. No caller-supplied host path. */
@@ -19,7 +20,7 @@ public final class TaskBroker implements AutoCloseable {
     private static final int CHUNK = 49152;
     private static final long IDLE = 120000;
     private static final Set<String> OPERATIONS = new HashSet<>(Arrays.asList(
-        "bash","python","pip_install","read","write","edit","glob","grep","unzip","export"));
+        "bash","python","pip_install","read","write","edit","glob","grep","unzip","export","skill"));
     private final Factory factory;
     private final Path staging;
     private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -28,9 +29,29 @@ public final class TaskBroker implements AutoCloseable {
     private Slot active;
     private boolean closed;
     private static long now() { return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()); }
+    private static final class Part {
+        final String alias, title;
+        final long size;
+        final Path file;
+        final MessageDigest hash=MessageDigest.getInstance("SHA-256");
+        long received;
+        String digest;
+        Part(JSONObject row,Path file) throws Exception {
+            this.file=file;
+            alias=row.getString("alias"); title=row.getString("title"); size=row.getLong("size");
+            require(size>0 && size<=192L<<20 && title.length()<=240 &&
+                alias.matches("[A-Za-z0-9_][A-Za-z0-9_.+-]{0,199}"),"input_budget");
+        }
+        Guest.Input snapshot() {
+            return new Guest.Input(alias,size,digest,()->Files.newInputStream(file,LinkOption.NOFOLLOW_LINKS));
+        }
+    }
     private static final class Slot {
-        final String task, key = UUID.randomUUID().toString(), alias, title;
-        final Path input, output;
+        final String task, key = UUID.randomUUID().toString();
+        final List<Part> parts=new ArrayList<>();
+        int next;
+        String mode="",operation="",policy="default";
+        final Path output;
         final long size;
         long offset, used = now(), expires, deadline;
         final MessageDigest hash;
@@ -39,9 +60,20 @@ public final class TaskBroker implements AutoCloseable {
         boolean granted, running;
         volatile String stopped;
         volatile Guest guest;
-        Slot(String task, String alias, String title, long size, Path dir) throws Exception {
-            this.task=task; this.alias=alias; this.title=title; this.size=size;
-            input=dir.resolve(key+".in"); output=dir.resolve(key+".out");
+        Slot(String task, JSONArray rows, Path dir) throws Exception {
+            this.task=task;
+            require(rows.length()<=16,"input_budget");
+            Set<String> names=new HashSet<>();
+            long total=0;
+            for(int i=0;i<rows.length();i++){
+                Part part=new Part(rows.getJSONObject(i),dir.resolve(UUID.randomUUID()+".in"));
+                require(names.add(part.alias.toLowerCase(Locale.ROOT)),"duplicate_alias");
+                parts.add(part);
+                total+=part.size;
+            }
+            require(total<=192L<<20,"input_budget");
+            size=total;
+            output=dir.resolve(key+".out");
             hash=MessageDigest.getInstance("SHA-256");
         }
     }
@@ -85,7 +117,7 @@ public final class TaskBroker implements AutoCloseable {
         if(active!=s)return;
         s.stopped=why;
         if(s.guest!=null)s.guest.close();
-        discard(s.input); discard(s.output);
+        for(Part part:s.parts) discard(part.file); discard(s.output);
         if(!s.running)active=null;
     }
     public synchronized void release() { if(active!=null)retire(active,"cancelled"); }
@@ -111,15 +143,40 @@ public final class TaskBroker implements AutoCloseable {
     public synchronized Map<String,String> review(String task,String id) throws IOException {
         Slot s=pending(task,id);
         Map<String,String> m=new HashMap<>();
-        m.put("text",s.review);m.put("proof",s.proof);return m;
+        m.put("policy",s.policy);m.put("operation",s.operation);m.put("text",s.review);m.put("proof",s.proof);return m;
     }
     public synchronized void approve(String task,String id,String proof) throws IOException {
         Slot s=pending(task,id);
         require(!s.granted && s.proof.equals(proof),"approval_changed");
         s.granted=true;
     }
+    // Flutter foreground only. Skills and publishing always need a fresh review.
+    private static boolean eligible(String mode,String op) {
+        if(!"auto".equals(mode) && !"bypassPermissions".equals(mode))return false;
+        switch(op){
+            case "read": case "glob": case "grep": case "python": return true;
+            case "write": case "edit": case "unzip": case "bash": case "pip_install":
+                return "bypassPermissions".equals(mode);
+            default: return false;
+        }
+    }
+    public synchronized void grantTask(String task,String id,String proof,String mode) throws IOException {
+        Slot s=pending(task,id);
+        require(mode.equals(s.policy) && eligible(mode,s.operation),"manual_only");
+        approve(task,id,proof);
+        s.mode=mode;
+    }
+    public synchronized boolean automatic(String task,String id,String mode) throws IOException {
+        Slot s=pending(task,id);
+        if(!s.mode.equals(mode))s.mode="";
+        if(s.granted || !s.mode.equals(mode) || !eligible(mode,s.operation))return false;
+        s.granted=true;
+        return true;
+    }
     public synchronized void revoke(String task,String id) {
-        if(active!=null && active.task.equals(task) && id.equals(active.approval))active.approval=null;
+        if(active!=null && active.task.equals(task) && id.equals(active.approval)){
+            active.mode="";active.granted=false;
+        }
     }
     private static JSONObject result() throws Exception {
         return new JSONObject().put("ubuntu",true).put("ok",true);
@@ -143,15 +200,12 @@ public final class TaskBroker implements AutoCloseable {
             if(op.equals("status"))return result().put("available",true)
                 .put("occupied",s!=null && !s.task.equals(task))
                 .put("lease",s!=null && s.task.equals(task)?s.key:"")
-                .put("alias",s!=null && s.task.equals(task)?s.alias:"");
+                .put("inputs",s!=null && s.task.equals(task)?s.parts.size():0);
             if(op.equals("open")) {
                 require(s==null,"busy");
-                long n=q.getLong("size");
-                String alias=q.getString("alias"),title=q.getString("title");
-                require(n>=0 && n<=192L<<20 && title.length()<=240 && (n==0?alias.isEmpty():
-                    alias.matches("[A-Za-z0-9_][A-Za-z0-9_.+-]{0,199}")),"input_budget");
-                require(staging.toFile().getUsableSpace()>2*n+(256L<<20),"insufficient_space");
-                active=new Slot(task,alias,title,n,staging);
+                Slot fresh=new Slot(task,q.getJSONArray("inputs"),staging);
+                require(staging.toFile().getUsableSpace()>2*fresh.size+(256L<<20),"insufficient_space");
+                active=fresh;
                 return result().put("lease",active.key);
             }
             require(s!=null && s.task.equals(task) && s.key.equals(q.getString("lease")) && s.stopped==null,"workspace_lost");
@@ -164,7 +218,13 @@ public final class TaskBroker implements AutoCloseable {
                 require(data.length()<=65536,"input_limit");
                 byte[] raw=Base64.getDecoder().decode(data);
                 require(raw.length>0 && s.offset+raw.length<=s.size,"input_limit");
-                Files.write(s.input,raw,StandardOpenOption.CREATE,StandardOpenOption.APPEND,LinkOption.NOFOLLOW_LINKS);
+                require(s.next<s.parts.size(),"input_limit");
+                Part part=s.parts.get(s.next);
+                require(part.received+raw.length<=part.size,"input_limit");
+                Files.write(part.file,raw,part.received==0?StandardOpenOption.CREATE_NEW:StandardOpenOption.WRITE,
+                    StandardOpenOption.APPEND,LinkOption.NOFOLLOW_LINKS);
+                part.hash.update(raw);part.received+=raw.length;
+                if(part.received==part.size){part.digest=hex(part.hash.digest());s.next++;}
                 s.hash.update(raw);s.offset+=raw.length;s.used=now();
                 return result().put("offset",s.offset);
             }
@@ -190,8 +250,15 @@ public final class TaskBroker implements AutoCloseable {
                 s.approval=id;s.text=text;s.timeout=timeout;s.artifact=artifact;
                 s.granted=false;s.used=now();s.expires=now()+60000;
                 s.proof=UUID.randomUUID().toString();
+                s.operation=name;
+                s.policy=q.optString("mode","default");
+                if(!s.mode.equals(s.policy))s.mode="";
+                StringBuilder inputs=new StringBuilder();
+                for(Part part:s.parts)inputs.append(visible(JSONObject.quote(part.title)))
+                    .append(" → /work/input/").append(part.alias).append(" (").append(part.size)
+                    .append(" B)\nSHA-256 ").append(part.digest).append("\n");
                 s.review="Ubuntu · "+name+" · "+timeout+" ms\n"+
-                    (s.size>0 ? visible(JSONObject.quote(s.title))+" → /work/input/"+s.alias+" ("+s.size+" B)\nSHA-256 "+s.digest+"\n" : "")+
+                    inputs.toString()+
                     (artifact!=null?"→ "+artifact+"\n":"")+visible(text);
                 return result();
             }
@@ -203,6 +270,7 @@ public final class TaskBroker implements AutoCloseable {
                     in.seek(pos);
                     byte[] part=new byte[(int)Math.min(CHUNK,in.length()-pos)];
                     in.readFully(part);
+                    s.used=now();
                     if(in.getFilePointer()==in.length()){s.resultId=null;discard(s.output);}
                     return result().put("data",Base64.getEncoder().encodeToString(part));
                 }
@@ -221,8 +289,8 @@ public final class TaskBroker implements AutoCloseable {
         },50,50,TimeUnit.MILLISECONDS);
         try {
             if(s.guest==null){
-                List<Guest.Input> files=s.size==0?Collections.emptyList():Collections.singletonList(
-                    new Guest.Input(s.alias,s.size,s.digest,()->Files.newInputStream(s.input,LinkOption.NOFOLLOW_LINKS)));
+                List<Guest.Input> files=new ArrayList<>();
+                for(Part part:s.parts)files.add(part.snapshot());
                 s.guest=factory.open(files,()->s.stopped!=null || cancelled.getAsBoolean());
             }
             require(s.stopped==null && !cancelled.getAsBoolean(),"cancelled");
@@ -234,7 +302,7 @@ public final class TaskBroker implements AutoCloseable {
                 if(s.artifact!=null)s.guest.export(s.artifact,out,remaining);
                 else out.write(s.guest.call(s.text.getBytes(StandardCharsets.UTF_8),remaining));
             }
-            discard(s.input);
+            for(Part part:s.parts) discard(part.file);
             long size=Files.size(s.output);
             if(size==0 && s.artifact!=null)throw new Guest.ArtifactFailure();
             require(size>0 && size<=(s.artifact==null?524288:32L<<20),"output_limit");

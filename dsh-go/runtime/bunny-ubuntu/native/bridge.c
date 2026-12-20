@@ -76,7 +76,7 @@ JNIEXPORT void JNICALL Java_bunny_ubuntu_WorkerService_boot(
     if (sink<0 || dup2(sink,2)<0) goto done;
     close(sink);
     char *args[]={
-        "qemu-system-aarch64","-machine","virt","-cpu","cortex-a72","-accel","tcg",
+        "qemu-system-aarch64","-machine","virt","-cpu","cortex-a72","-accel","tcg,tb-size=32",
         "-m","1024","-smp","1","-nodefaults","-no-user-config","-display","none",
         "-monitor","none","-nic","none","-no-reboot","-serial","stdio",
         "-kernel",image,"-initrd",disk,"-append",

@@ -23,6 +23,9 @@ def prepare(root, offline):
             download(root/name,url,digest)
         check(root/name,digest)
     pins = json.loads((here/'wheels.json').read_text())
+    from catalog import obtain
+    for key in json.loads((here/'catalog.json').read_text()):
+        obtain(wheels if key.endswith('.whl') else root, key, offline)
     pins.update(json.loads((here/"offline.json").read_text()))
     if not offline and any(not (wheels/name).exists() for name in pins):
         deps = ['=='.join(name.split('-')[:2]) for name in pins]

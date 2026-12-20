@@ -13,7 +13,7 @@ final class LinuxEngine implements Guest.Engine {
     public synchronized void start(Path image,Path initrd)throws IOException{
         if(closed || !Files.isExecutable(exe) || !exe.isAbsolute())throw new IOException("engine_missing");
         ProcessBuilder pb=new ProcessBuilder(exe.toString(),"-machine","virt","-cpu","cortex-a72",
-            "-accel","tcg","-m","1024","-smp","1","-nodefaults","-no-user-config",
+            "-accel","tcg,tb-size=32","-m","1024","-smp","1","-nodefaults","-no-user-config",
             "-display","none","-monitor","none","-nic","none","-no-reboot","-serial","stdio",
             "-kernel",image.toString(),"-initrd",initrd.toString(),
             "-append","console=ttyAMA0 rdinit=/init panic=1 quiet loglevel=0");

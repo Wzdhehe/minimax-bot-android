@@ -18,18 +18,19 @@ class UbuntuChannel(private val activity: Activity, messenger: BinaryMessenger) 
             val session = call.argument<String>("session") ?: ""
             val id = call.argument<String>("id") ?: ""
             val proof = call.argument<String>("proof") ?: ""
-            if (op == "review" || op == "approve" || op == "revoke") {
+            val mode = call.argument<String>("mode") ?: "default"
+            if (op == "grantTask" || op == "automatic" || op == "review" || op == "approve" || op == "revoke") {
                 if (closed || (op != "revoke" && (!activity.hasWindowFocus() || activity.isFinishing))) {
                     reply.error("not_foreground", null, null)
                 } else {
                     // These operations touch only the immutable in-memory pending plan.
                     try {
-                        reply.success(UbuntuHost.control(activity, op, session, id, proof))
+                        reply.success(UbuntuHost.control(activity, op, session, id, proof, mode))
                     } catch (_: Exception) { reply.error("approval_expired", null, null) }
                 }
             } else if (op in setOf("status", "release", "clear")) {
                 io.execute {
-                    val status = runCatching { UbuntuHost.control(activity.applicationContext, op, "", "", "") }
+                    val status = runCatching { UbuntuHost.control(activity.applicationContext, op, "", "", "", "") }
                     activity.runOnUiThread {
                         if (!closed) status.fold({ reply.success(it) }, { reply.error("busy", null, null) })
                     }

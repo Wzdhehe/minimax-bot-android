@@ -60,10 +60,15 @@ public final class Cache {
         if(!hex.toString().equals(expected)) throw new IOException("digest_mismatch");
         check(stop);
     }
-    public Path verified(Spec s, BooleanSupplier stop) throws IOException {
+    // Only for callers that hash every byte during a copy into a private staging file.
+    Path sourceForCheckedCopy(Spec s) throws IOException {
         Path p=root.resolve(s.sha256);
         if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS) || Files.size(p)!=s.bytes)
             throw new IOException("not_installed");
+        return p;
+    }
+    public Path verified(Spec s, BooleanSupplier stop) throws IOException {
+        Path p=sourceForCheckedCopy(s);
         try(InputStream in=Files.newInputStream(p, LinkOption.NOFOLLOW_LINKS)){
             copy(in,null,s.bytes,s.sha256,stop);
         }

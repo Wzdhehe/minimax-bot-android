@@ -15,3 +15,7 @@ with fitz.open(d/'report.pdf') as pdf:
     assert len(pdf)==1 and 'Mean sales: 75.0' in pdf[0].get_text()
     assert pdf[0].get_images()
 print('PASS independent Excel values, chart pixels and PDF text/image')
+with fitz.open(d/'chinese.pdf') as pdf:
+    assert len(pdf) >= 2 and '销售汇总' in pdf[0].get_text() and '中文测试' in pdf[-1].get_text()
+assert load_workbook(d/'literal.xlsx').active['B2'].data_type == 's'
+print('PASS embedded Chinese PDF pagination and literal CSV import')

@@ -31700,7 +31700,7 @@ abstract class L10n {
   /// No description provided for @ubuntuLimits.
   ///
   /// In zh, this message translates to:
-  /// **'无网络，每次执行需确认。一次只运行一个任务环境，空闲 120 秒后释放。工作区为临时存储，初始附件固定，单次运行最长 5 分钟。'**
+  /// **'无网络。询问模式逐次确认，其他模式可为当前任务授权。一次运行一个环境，其他任务最多等候 60 秒。空闲 120 秒释放，单次执行最长 5 分钟。'**
   String get ubuntuLimits;
 
   /// No description provided for @ubuntuCache.
@@ -31714,6 +31714,60 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'请用外部应用打开或分享此文件。'**
   String get ubuntuBinary;
+
+  /// No description provided for @ubuntuInputs.
+  ///
+  /// In zh, this message translates to:
+  /// **'Ubuntu 任务文件'**
+  String get ubuntuInputs;
+
+  /// No description provided for @ubuntuInputsHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本任务可读取的文件，保存后再发送指令。首次运行后不可追加。最多 16 个文件，共 192 MiB。多选的手机文件暂存 10 分钟，共享 64 MiB 限额。'**
+  String get ubuntuInputsHelp;
+
+  /// No description provided for @ubuntuInputsError.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查工作区是否已启动、文件版本与大小，必要时清空重选。'**
+  String get ubuntuInputsError;
+
+  /// No description provided for @ubuntuLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'从资料空间选择'**
+  String get ubuntuLibrary;
+
+  /// No description provided for @ubuntuChoose.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择手机文件'**
+  String get ubuntuChoose;
+
+  /// No description provided for @ubuntuSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get ubuntuSave;
+
+  /// No description provided for @ubuntuGrant.
+  ///
+  /// In zh, this message translates to:
+  /// **'本任务允许'**
+  String get ubuntuGrant;
+
+  /// No description provided for @ubuntuGrantAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'本任务允许后，前台可自动执行 Python、读取和搜索。Python 可改写工作区和运行其他程序。导出与技能脚本工具仍逐次确认。'**
+  String get ubuntuGrantAuto;
+
+  /// No description provided for @ubuntuGrantFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'本任务允许后，前台可自动执行 Python、Shell、读写、解压及离线安装。导出与技能脚本工具仍逐次确认。'**
+  String get ubuntuGrantFull;
 
   /// No description provided for @updateCheck.
   ///

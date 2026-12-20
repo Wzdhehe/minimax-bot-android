@@ -30,8 +30,19 @@ val mobileProducts = File(mobileTooling, if (bunnyPreview) "build/bunny-preview"
 
 // Optional, pre-reviewed local staging only. No network work in Gradle.
 val ubuntuModule = rootProject.file("../../runtime/bunny-ubuntu")
-val ubuntuBundle = providers.gradleProperty("bunnyUbuntuBundle").orNull
-    ?.takeIf { bunnyPreview && it.isNotBlank() }?.let { rootProject.file(it) }
+// A fully staged standard bundle is picked up without per-machine Gradle flags.
+// Required builds wire the standard path even when absent, so preflight fails closed.
+val ubuntuStandard = File(mobileTooling, "build/bunny-ubuntu/arm64-v8a")
+val ubuntuMode = providers.gradleProperty("bunnyUbuntuMode").orElse("auto").get()
+val ubuntuExplicit = providers.gradleProperty("bunnyUbuntuBundle").orNull
+    ?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
+val ubuntuBundle: File? = when {
+    !bunnyPreview || ubuntuMode == "off" -> null
+    ubuntuMode !in setOf("auto", "required") -> error("Unknown bunnyUbuntuMode")
+    ubuntuExplicit != null -> ubuntuExplicit
+    ubuntuMode == "required" || ubuntuStandard.exists() -> ubuntuStandard
+    else -> null
+}
 
 // versionCode is the build minute, same encoding as tooling/build_number.py:
 // (year - 2026) * 10^8 + MMDDhhmm at UTC+8. tooling/build-apk.sh passes it as

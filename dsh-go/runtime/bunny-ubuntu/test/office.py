@@ -22,3 +22,11 @@ pdf.drawString(60, 750, "Mean sales: %.1f" % avg)
 pdf.drawImage("chart.png", 60, 560)
 pdf.save()
 print("OFFICE_OK")
+from bunny_office import chinese_pdf, csv_to_xlsx
+from pathlib import Path
+assert chinese_pdf('chinese.pdf','销售汇总',['中文测试，合计 42。']*55) >= 2
+Path('literal.csv').write_text('编号,公式\n001,=2+2\n',encoding='utf-8-sig')
+assert csv_to_xlsx('literal.csv','literal.xlsx') == 2
+wb = load_workbook('literal.xlsx')
+assert wb.active['A2'].value == '001' and wb.active['B2'].data_type == 's'
+print('CJK_OK')

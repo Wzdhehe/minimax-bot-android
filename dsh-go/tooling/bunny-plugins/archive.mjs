@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { mkdtemp, mkdir, writeFile, rm, readdir } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fromBufferPromise } from "yauzl";
 import {
@@ -88,11 +88,31 @@ export async function parsePackage(data, store, digest) {
       },
     ]);
     const entries = pkg.skills.length ? (await registry.refresh()).entries : [];
-    const skills = pkg.skills.map((skill) => {
+    // Keep only bounded literal script sources. No imports or host execution.
+    const skills = await Promise.all(pkg.skills.map(async (skill) => {
       const entry = entries.find((e) => e.skillDir === skill.skillRoot);
       check(entry && skill.content.length <= 131072, "INVALID_SKILL");
       const name = buildPluginSkillRuntimeName(pkg.name, skill.name);
+      const scripts = new Map();
+      const dir = path.join(skill.skillRoot, "scripts");
+      let files = [];
+      try {
+        files = await readdir(dir, { withFileTypes: true });
+      } catch (e) {
+        if (!["ENOTDIR", "ENOENT"].includes(e.code)) throw e;
+      }
+      for (const f of files.sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+        if (scripts.size === 16) break;
+        if (!f.isFile() || !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,90}\.(py|sh)$/.test(f.name)) continue;
+        const raw = await readFile(path.join(dir, f.name));
+        if (!raw.length || raw.length > 65536 || raw.includes(0)) continue;
+        let text;
+        try { text = new TextDecoder("utf8", {fatal:true}).decode(raw); }
+        catch { continue; }
+        scripts.set(f.name, text);
+      }
       return {
+        scripts,
         name,
         read: () => registry.readByLocationUri(entry.locationUri),
         firstDescriptionLine: skill.description
@@ -106,7 +126,7 @@ export async function parsePackage(data, store, digest) {
           encodeURIComponent(skill.name),
         sourceExternal: true,
       };
-    });
+    }));
     const servers = pkg.mcpServers.filter(
       (s) => s.resolvedServer.transport.type !== "stdio",
     );

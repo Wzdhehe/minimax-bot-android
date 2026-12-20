@@ -75,11 +75,11 @@ public class Smoke {
             call(g,python("print(84//2)"),"42");
             call(g,"{\"name\":\"glob\",\"args\":{\"pattern\":\"*.txt\"}}","a.txt");
             call(g,"{\"name\":\"grep\",\"args\":{\"pattern\":\"price\"}}","a.txt");
-            call(g,"{\"name\":\"pip_install\",\"args\":{\"packages\":[\"xlrd==2.0.2\"]}}","Successfully installed");
+            call(g,"{\"name\":\"pip_install\",\"args\":{\"packages\":[\"xlrd==2.0.2\",\"pypdf==6.4.2\",\"xlsxwriter==3.2.9\"]}}","Successfully installed");
             call(g,python("import xlrd;print(xlrd.__version__)"),"2.0.2");
-            call(g,python(Files.readString(Paths.get("test/office.py"))),"OFFICE_OK");
+            call(g,python(Files.readString(Paths.get("test/office.py"))),"CJK_OK");
             call(g,"{\"name\":\"pip_install\",\"args\":{\"packages\":[\"openpyxl==3.1.5\",\"reportlab==4.4.5\",\"pillow==11.3.0\",\"numpy==2.2.6\"]}}","Already installed");
-            for(String name:List.of("sales.xlsx","chart.png","report.pdf")){
+            for(String name:List.of("sales.xlsx","chart.png","report.pdf","chinese.pdf","literal.xlsx")){
                 try(OutputStream out=Files.newOutputStream(dir.resolve(name))){g.export(name,out,60000);}
                 System.out.println(name+" bytes="+Files.size(dir.resolve(name)));
             }

@@ -12,6 +12,7 @@ import 'bunny_history.dart';
 import '../l10n/l10n.dart';
 import 'bunny_local_files.dart';
 import 'bunny_attachments.dart';
+import 'ubuntu/inputs.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
 import 'bunny_tasks.dart';
@@ -634,6 +635,14 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                     onPressed: _stopping || _appending || _task!.interruptVersion == null ? null : () => _stopTask(),
                     icon: const Icon(Icons.stop_circle_outlined),
                   ),
+                IconButton(
+                  key: const Key('bunny.task.ubuntuInputs'),
+                  tooltip: labels.ubuntuInputs,
+                  icon: const Icon(Icons.folder_open_outlined),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(
+                    builder: (_) => UbuntuInputs(call: widget.call, session: widget.sessionId),
+                  )),
+                ),
                 IconButton(
                   key: const Key('bunny.task.history'),
                   tooltip: lookupL10n(Localizations.localeOf(context)).bunnyHistorySearch,

@@ -48,10 +48,10 @@ public final class UbuntuHost {
         }
     }
     /** Only called via the UI platform channel. Never route these names through command. */
-    public static synchronized Map<String,Object> control(Context c,String op,String session,String id,String proof) throws Exception {
+    public static synchronized Map<String,Object> control(Context c,String op,String session,String id,String proof,String mode) throws Exception {
         Map<String,Object> m=new HashMap<>();
         TaskBroker b;
-        if(current==null && (op.equals("review") || op.equals("approve") || op.equals("revoke")))
+        if(current==null && (op.equals("automatic") || op.equals("grantTask") || op.equals("review") || op.equals("approve") || op.equals("revoke")))
             throw new IOException("approval_expired");
         try { b=broker(c); }
         catch(Exception e){
@@ -60,6 +60,8 @@ public final class UbuntuHost {
         }
         switch(op){
             case "review": m.putAll(b.review(session,id));return m;
+            case "automatic": m.put("approved",b.automatic(session,id,mode));return m;
+            case "grantTask": b.grantTask(session,id,proof,mode);return m;
             case "approve": b.approve(session,id,proof);return m;
             case "revoke": b.revoke(session,id);return m;
             case "release": b.release();break;

@@ -28,8 +28,13 @@ public final class Host {
                     String task=q.getString("session"),id=q.getString("approval");
                     try{
                         var preview=b.review(task,id);
-                        b.approve(task,id,preview.get("proof"));
-                        reply=new JSONObject().put("review",preview.get("text"));
+                        String mode=q.optString("mode","default");
+                        boolean automatic=b.automatic(task,id,mode);
+                        if(!automatic){
+                            if(q.optBoolean("remember"))b.grantTask(task,id,preview.get("proof"),mode);
+                            else b.approve(task,id,preview.get("proof"));
+                        }
+                        reply=new JSONObject().put("review",preview.get("text")).put("automatic",automatic);
                     }catch(IOException e){reply=new JSONObject().put("error",e.getMessage());}
                 }else if(q.has("testCrash")){
                     engine.stop();

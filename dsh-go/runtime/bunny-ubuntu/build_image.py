@@ -116,6 +116,18 @@ def build(a):
         c.put('opt/python', stat.S_IFDIR | 0o755)
         c.add_tar(a.python, True)
         packages=embed_office(c, a.wheels or a.ubuntu.parent/'wheels')
+        from catalog import obtain
+        from fontTools.ttLib import TTFont
+        from fontTools.varLib.instancer import instantiateVariableFont
+        import io
+        font = TTFont(obtain(a.ubuntu.parent, 'NotoSansSC[wght].ttf', True), recalcTimestamp=False)
+        instantiateVariableFont(font, {'wght':400}, inplace=True)
+        binary = io.BytesIO()
+        font.save(binary)
+        c.put('opt/bunny', stat.S_IFDIR | 0o755)
+        c.put('opt/bunny/NotoSansSC.ttf', stat.S_IFREG | 0o444, binary.getvalue())
+        c.put('opt/bunny/OFL.txt', stat.S_IFREG | 0o444, obtain(a.ubuntu.parent,'OFL.txt',True).read_bytes())
+        c.put('opt/bunny/bunny_office.py', stat.S_IFREG | 0o444, (HERE/'guest/bunny_office.py').read_bytes())
         c.put('work', stat.S_IFDIR | 0o755)
         c.put('work/input', stat.S_IFDIR | 0o755)
         c.put('wheels', stat.S_IFDIR | 0o755)
@@ -138,7 +150,7 @@ def build(a):
     shutil.copyfile(a.out/'root.gz',assets/'root.dat')
     manifest=json.dumps({
         'abi':'arm64-v8a', 'format':2, 'guest_sha256':sha(HERE/'guest/init.py'),
-        'build_inputs':{n:sha(HERE/n) for n in ('wheels.json','offline.json','build_image.py')},
+        'build_inputs':{n:sha(HERE/n) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','catalog.json','catalog.py')},
         'files':lock, 'preinstalled':packages,
     },indent=2)+'\n'
     (assets/'boot.json').write_text(manifest)

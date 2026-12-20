@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/ubuntu/ubuntu.dart';
+import 'package:dsh_app/bunny/ubuntu/inputs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,5 +74,73 @@ void main() {
     await tester.tap(find.text('允许一次'));
     await tester.pumpAndSettle();
     expect(calls, ['review', 'approve', 'submit']);
+  });
+
+  test('mode scope never auto-approves skill or publish', () {
+    for (final mode in ['default', 'auto', 'bypassPermissions']) {
+      expect(ubuntuCanRemember(mode, 'export'), isFalse);
+      expect(ubuntuCanRemember(mode, 'skill'), isFalse);
+      expect(ubuntuCanRemember(mode, 'python'), mode != 'default');
+      expect(ubuntuCanRemember(mode, 'bash'), mode == 'bypassPermissions');
+    }
+  });
+  testWidgets('task consent is separate from approve once', (tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'grantTask') expect(call.arguments['mode'], 'auto');
+      return {'policy': 'auto', 'operation': 'python', 'text': 'print(42)', 'proof': 'once'};
+    });
+    await tester.pumpWidget(
+      bunnyApp(
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => approveUbuntu(context, 's', 'id', () => true, () async {
+                calls.add('submit');
+              }, mode: 'auto'),
+              child: const Text('review'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('review'));
+    await tester.pumpAndSettle();
+    expect(find.text('允许一次'), findsOneWidget);
+    await tester.tap(find.text('本任务允许'));
+    await tester.pumpAndSettle();
+    expect(calls, ['review', 'grantTask', 'submit']);
+  });
+  testWidgets('library selection sends version and id only', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => {'available': true});
+    Map<String, dynamic>? saved;
+    await tester.pumpWidget(
+      bunnyApp(
+        UbuntuInputs(
+          session: 'one',
+          call: (path, [body]) async {
+            if (body?['op'] == 'list') {
+              return {
+                'files': [
+                  {'id': 'f', 'path': 'a.csv', 'size': 3, 'version': 'v1'},
+                ],
+              };
+            }
+            if (body?['items'] != null) saved = body;
+            return {'items': []};
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('a.csv'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(saved?['items'], [
+      {'kind': 'library', 'id': 'f', 'version': 'v1'},
+    ]);
+    expect(saved?['sessionId'], 'one');
   });
 }

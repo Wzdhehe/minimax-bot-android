@@ -10,6 +10,7 @@ bool isUbuntuTool(String? name) => const {
   'bash',
   'python',
   'pip_install',
+  'ubuntu_skill',
   'ubuntu_read',
   'ubuntu_write',
   'ubuntu_edit',
@@ -26,15 +27,18 @@ Future<void> approveUbuntu(
   String session,
   String id,
   bool Function() valid,
-  Future<void> Function() submit,
-) async {
+  Future<void> Function() submit, {
+  String mode = "default",
+}) async {
   final args = {'session': session, 'id': id};
   final review = await _channel.invokeMapMethod<String, dynamic>('review', args);
   if (!context.mounted || !valid() || review?['proof'] is! String || review?['text'] is! String) {
     throw StateError('expired');
   }
   final l = context.l10n;
-  final ok = await showDialog<bool>(
+  final operation = review?['operation'];
+  final grant = review?['policy'] == mode && ubuntuCanRemember(mode, operation);
+  final ok = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(l.ubuntuReview),
@@ -43,6 +47,7 @@ Future<void> approveUbuntu(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l.ubuntuNotice),
+            if (grant) Text(mode == 'auto' ? l.ubuntuGrantAuto : l.ubuntuGrantFull),
             const SizedBox(height: 16),
             Directionality(
               textDirection: TextDirection.ltr,
@@ -56,17 +61,18 @@ Future<void> approveUbuntu(
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context, false),
+          onPressed: () => Navigator.pop(context),
           child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
         ),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.ubuntuOnce)),
+        if (grant) TextButton(onPressed: () => Navigator.pop(context, 'grantTask'), child: Text(l.ubuntuGrant)),
+        FilledButton(onPressed: () => Navigator.pop(context, 'approve'), child: Text(l.ubuntuOnce)),
       ],
     ),
   );
-  if (ok != true) return;
+  if (ok == null) return;
   if (!context.mounted || !valid() || ModalRoute.of(context)?.isCurrent != true) throw StateError('expired');
   try {
-    await _channel.invokeMethod<void>('approve', {...args, 'proof': review!['proof']});
+    await _channel.invokeMethod<void>(ok, {...args, 'mode': mode, 'proof': review!['proof']});
     if (!valid()) throw StateError('expired');
     await submit();
   } catch (_) {
@@ -200,4 +206,68 @@ class _UbuntuPageState extends State<UbuntuPage> {
       ),
     );
   }
+}
+
+bool ubuntuCanRemember(String mode, Object? op) {
+  if (!const {'auto', 'bypassPermissions'}.contains(mode)) return false;
+  if (const {'read', 'glob', 'grep', 'python'}.contains(op)) return true;
+  return mode == 'bypassPermissions' && const {'write', 'edit', 'unzip', 'bash', 'pip_install'}.contains(op);
+}
+
+class UbuntuDispatch extends StatefulWidget {
+  const UbuntuDispatch({
+    super.key,
+    required this.session,
+    required this.id,
+    required this.mode,
+    required this.valid,
+    required this.submit,
+    required this.fallback,
+  });
+  final String session, id, mode;
+  final bool Function() valid;
+  final Future<void> Function() submit;
+  final Widget fallback;
+  @override
+  State<UbuntuDispatch> createState() => _DispatchState();
+}
+
+class _DispatchState extends State<UbuntuDispatch> {
+  bool waiting = true;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => run());
+  }
+
+  bool get visible =>
+      mounted &&
+      widget.valid() &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  Future<void> run() async {
+    if (!mounted) return;
+    final args = {'session': widget.session, 'id': widget.id, 'mode': widget.mode};
+    bool granted = false;
+    try {
+      if (!visible) return;
+      final result = await _channel.invokeMapMethod<String, dynamic>('automatic', args);
+      granted = result?['approved'] == true;
+      if (!granted || !visible) return;
+      await widget.submit();
+      granted = false;
+    } catch (_) {
+      // A missing or expired grant always returns to the manual card.
+    } finally {
+      if (granted) {
+        try {
+          await _channel.invokeMethod<void>('revoke', args);
+        } catch (_) {}
+      }
+      if (mounted) setState(() => waiting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => waiting ? const LinearProgressIndicator() : widget.fallback;
 }

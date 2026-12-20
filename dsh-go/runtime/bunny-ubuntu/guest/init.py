@@ -180,6 +180,17 @@ def execute(op, a):
         argv = ['/bin/bash', '--noprofile', '--norc', '-c', a['command']]
     elif op == 'python':
         argv = [sys.executable, '-B', '-c', a['code']]
+    elif op == 'skill':
+        import hashlib
+        source = a['source']
+        require(len(source.encode()) <= 65536 and hashlib.sha256(source.encode()).hexdigest() == a['sha256'])
+        require(a['engine'] in ('python','bash') and len(a['arguments']) <= 32)
+        with tempfile.TemporaryDirectory(dir='/tmp') as scratch:
+            script = Path(scratch)/a['script']
+            require(script.parent == Path(scratch) and not script.exists())
+            script.write_text(source, encoding='utf8')
+            argv = [sys.executable, '-B'] if a['engine']=='python' else ['/bin/bash','--noprofile','--norc']
+            return run_process([*argv,str(script),*a['arguments']])
     elif op == 'pip_install':
         import re
         import importlib.metadata as metadata
@@ -190,12 +201,18 @@ def execute(op, a):
         if all(versions.get(pkg.lower().replace('_','-'))==version for pkg,version in
                (item.split('==') for item in packages)):
             return dict(exit_code=0,output='Already installed',stdout='Already installed',stderr='',truncated=False)
-        require(packages==['xlrd==2.0.2'], 'package_not_allowed')
+        allowed = {'xlrd==2.0.2', 'pypdf==6.4.2', 'xlsxwriter==3.2.9'}
+        packages = list(dict.fromkeys(p for p in packages if versions.get(
+            p.split('==')[0].lower().replace('_','-')) != p.split('==')[1]))
+        require(all(p in allowed for p in packages), 'package_not_allowed')
         argv = [sys.executable, '-I', '-m', 'pip', '--isolated', '--disable-pip-version-check',
                 'install','--no-index','--no-cache-dir','--only-binary=:all:', '--no-compile',
                 '--find-links=/wheels','--target=/work/site','--upgrade',*packages]
     else:
         raise ValueError('unknown_tool')
+    return run_process(argv)
+
+def run_process(argv):
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         p = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
         out.seek(0)
@@ -221,7 +238,7 @@ def worker(request, result):
     os.chdir(ROOT)
     os.environ.clear()
     os.environ.update(PATH='/work/site/bin:/usr/local/bin:/usr/bin:/bin',
-                      HOME='/work', PYTHONPATH='/work/site', LANG='C.UTF-8',
+                      HOME='/work', PYTHONPATH='/opt/bunny:/work/site', LANG='C.UTF-8',
                       OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', TMPDIR='/tmp')
     try:
         op, a = request['name'], request['args']

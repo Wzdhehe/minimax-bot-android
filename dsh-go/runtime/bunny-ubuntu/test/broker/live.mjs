@@ -32,7 +32,28 @@ const file=attachments.begin({name:'价格.csv',mime:'text/csv',size:bytes.lengt
 attachments.chunk({id:file.id,data:bytes.toString('base64')});
 const item=attachments.finish({id:file.id});
 const sessions=createUbuntuSessions();
+const extra=store.publishUbuntu('second.csv',Buffer.from('n\n8\n'),'task:other');
+let skills;
+if(process.env.TEST_SKILLS){
+  const {mobilePlugins}=await import('../../../../tooling/bunny-plugins/mobile.generated.mjs');
+  const {createRequire}=await import('node:module');
+  const {zipSync,strToU8}=createRequire(new URL('../../../../tooling/bunny-plugins/package.json',import.meta.url))('fflate');
+  const manager=await mobilePlugins(db);
+  const manifest={schemaVersion:1,name:'demo',version:'1.0.0',author:'Fixture',description:'Inspect files',icon:'icon.png',category:'Other',exampleQueries:[],apps:[],mcpServers:[],skills:['skills/demo/SKILL.md']};
+  const raw=zipSync({
+    '.minimax-plugin/plugin.json':strToU8(JSON.stringify(manifest)), 'icon.png':strToU8('icon'),
+    'skills/demo/SKILL.md':strToU8('---\nname: demo\ndescription: Inspect files\n---\nSample'),
+    'skills/demo/scripts/demo.py':strToU8('import sys;print(sys.argv[1],6*7)'),
+    'skills/demo/scripts/demo.sh':strToU8('echo "$1"'),
+  });
+  await manager.request({op:'install',kind:'local',bytes:Buffer.from(raw).toString('base64')});
+  await manager.request({op:'enable',id:'plugin:demo',enabled:true});
+  skills=manager.turn();
+}
 const session='session1';
+const chosen=sessions.stage(session,{action:'start',name:'extra.txt',size:2});
+sessions.stage(session,{action:'chunk',id:chosen.id,offset:0,data:'NDI='});
+sessions.select(session,[{kind:'library',id:extra.id,version:extra.version},{kind:'picked',id:chosen.id}],store);
 const model={providerId:'p',modelId:'m',apiFormat:'openai-completions',contextWindow:200000,maxTokens:1000};
 let op,seen,plan,started,finished,round=0;
 const events=createBunnyTaskEventStore({rawDb:db});
@@ -53,8 +74,8 @@ const client={async stream({web,request,onEvent}){
 }};
 async function turn(permission,items=[]){
   const a={items,store:attachments};
-  const ubuntu=await sessions.connect({client,model,session,attachments:a,store});
-  const run={role:'task',permissionMode:'bypassPermissions',ubuntu,permission,model,source:{kind:'task',sessionId:session}};
+  const ubuntu=await sessions.connect({client,model,session,attachments:a,store,mode:'auto',resolveSkill:skills?.script});
+  const run={role:'task',permissionMode:'auto',ubuntu,permission,model,source:{kind:'task',sessionId:session}};
   const id='r'+(++round);
   await coordinate(run,{client,input:[{role:'user',content:'Process the file'}],check(){},
     files:{store,attachments:a,taskSource:'task:'+session},onToolCall(e){
@@ -71,7 +92,9 @@ async function execute(name,args,items=[]){
   assert.equal(plan.approval,card.requestId);
   const unapproved=await send({...plan,ubuntu:'run'});
   assert(!unapproved.ok);
-  const ui=await send({testUi:true,session,approval:card.requestId});
+  const ui=await send({testUi:true,session,mode:'auto',remember:round===1,approval:card.requestId});
+  assert.equal(ui.automatic,name==='python' && round>1 && !restarted);
+  if(!restarted)assert(ui.review.includes('second.csv') && ui.review.includes('attachment.csv') && ui.review.includes('extra.txt'));
   assert(ui.review.includes(plan.text));
   assert.equal((await send({...plan,ubuntu:'run',text:'{}'})).error,'approval_changed');
   op=null;
@@ -81,14 +104,23 @@ async function execute(name,args,items=[]){
   assert(!(await send({...plan,ubuntu:'run'})).ok);
   return JSON.parse(finished.result);
 }
+let restarted=false;
 try{
   const fail=await execute('python',{code:'print(1/0)'},[item]);
   assert.equal(fail.exit_code,1);assert(seen.includes('ZeroDivisionError'));
-  const result=await execute('python',{code:"import csv; n=sum(int(r['price']) for r in csv.DictReader(open('input/attachment.csv'))); print(n);open('sum.csv','w').write(str(n))"});
+  const result=await execute('python',{code:"import csv; assert open('input/extra.txt').read()=='42' and open('input/second.csv').read().strip().endswith('8'); n=sum(int(r['price']) for r in csv.DictReader(open('input/attachment.csv'))); print(n);open('sum.csv','w').write(str(n))"});
   assert.equal(result.stdout,'42\n');assert.equal(result.stderr,'');
   const another=await send({...plan,session:'another',ubuntu:'take',offset:0});
   assert(!another.ok);
   assert.equal((await send({...plan,ubuntu:'append',offset:bytes.length,data:'eA=='})).error,'input_fixed');
+  if(skills){
+    for(const script of ['demo.py','demo.sh']){
+      const literal='ARG with spaces';
+      const r=await execute('ubuntu_skill',{skill:'demo:demo',script,arguments:[literal]});
+      assert.equal(r.stdout,script.endsWith('.py')?literal+' 42\n':literal+'\n', JSON.stringify(r));
+    }
+    console.log('PASS enabled plugin to real guest Python and shell');
+  }
   const missing=await execute('ubuntu_export',{path:'missing.csv'});
   assert.equal(missing.error,'artifact_unavailable');
   const file=await execute('ubuntu_export',{path:'sum.csv'});
@@ -116,6 +148,7 @@ try{
   const after=await execute('bash',{command:'pwd'});
   assert(!after.ok);
   await sessions.release(session);
+  restarted=true;
   const fresh=await execute('python',{code:"import os;print(os.listdir('input'),os.path.exists('sum.csv'))"});
   assert.equal(fresh.stdout,'[] False\n');
   console.log('PASS real coordinator → TaskBroker → QEMU: approval, CSV, repair, text and PNG delivery, process death and restart');

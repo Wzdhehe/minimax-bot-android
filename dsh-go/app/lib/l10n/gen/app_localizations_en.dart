@@ -18170,7 +18170,7 @@ class L10nEn extends L10n {
 
   @override
   String get ubuntuLimits =>
-      'Offline. Each action needs approval. One temporary workspace at a time, released after 120 seconds idle. Inputs are fixed at startup. Commands run for up to five minutes.';
+      'Offline. Ask mode requires confirmation each time. Other modes offer task consent. One environment runs at a time. Queue limit 60 seconds, idle release 120 seconds, command timeout up to 5 minutes.';
 
   @override
   String get ubuntuCache =>
@@ -18178,6 +18178,37 @@ class L10nEn extends L10n {
 
   @override
   String get ubuntuBinary => 'Open this file in another app or share it.';
+
+  @override
+  String get ubuntuInputs => 'Ubuntu task files';
+
+  @override
+  String get ubuntuInputsHelp =>
+      'Save before sending instructions. Inputs freeze on first use. Up to 16 files and 192 MiB total. Picked device files share a 64 MiB buffer and expire in 10 minutes.';
+
+  @override
+  String get ubuntuInputsError =>
+      'Check whether the workspace has started, file versions and sizes. Clear the selection and try again.';
+
+  @override
+  String get ubuntuLibrary => 'Choose from library';
+
+  @override
+  String get ubuntuChoose => 'Select device files';
+
+  @override
+  String get ubuntuSave => 'Save';
+
+  @override
+  String get ubuntuGrant => 'Allow for task';
+
+  @override
+  String get ubuntuGrantAuto =>
+      'Task approval covers foreground Python, reads and searches. Python can modify files and run programs. Publishing and skill tools require separate confirmation.';
+
+  @override
+  String get ubuntuGrantFull =>
+      'Task approval covers foreground Python, shell, file tools, unzip and offline installs. Publishing and skill tools require separate confirmation.';
 
   @override
   String get updateCheck => 'Check for updates';

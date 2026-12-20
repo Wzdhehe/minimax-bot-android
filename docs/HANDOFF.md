@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · Ubuntu 二期
+
+- 在 b1267fa 独立复现目标树 25303efd565472c42cd43869d801e5df3fdebb98，合入 642a41e，49 个路径与交付源码一致。保留后续浏览器和订阅账号改动。
+- 首次启动合并最多 16 份输入、合计 192 MiB。新增离线办公辅助与受限技能脚本。自动和完全允许均需用户先明确选择本任务授权才可在前台按模式续批。脚本和导出逐次确认。授权 Python 可以执行客体内程序。
+- 重新生成插件 JS、Preview 与 Ubuntu 镜像。ARM64 Preview 默认 auto 检测标准资源目录，bunnyUbuntuMode=off 排除，required 要求备齐。构建与设备边界见 dsh-go/runtime/bunny-ubuntu/BUILD.md 和 DEVICE.md。
+- 本轮复跑 Node Ubuntu 15 项、移动插件 8 项、Python 5 项、Flutter Ubuntu 6 项、ECJ 编译及 Java Grants、无镜像 Linux Preview 模拟集成通过。未重建镜像或复跑交付者 QEMU 验证，未构建 APK 或验收真机。
+
 ## Bunny Preview · 多账号与订阅路由
 
 - Accounts 增量基于 b1267fa，三方合并到 be9cd72，保留浏览器裁片与 Phone Use 两种独立来源。支持至多八份本地授权档案，旧单账号迁移。中国区订阅模型入口默认关闭，开启会重启运行时。自定义供应商保留原 Key。
