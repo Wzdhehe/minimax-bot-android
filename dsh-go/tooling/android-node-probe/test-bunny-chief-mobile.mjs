@@ -524,3 +524,21 @@ test('one cohort spanning multiple pages produces only one combined conclusion',
   );
   db.close();
 });
+
+test('cancelling a review aborts its verifier without starting a fallback', async () => {
+  const controller = new AbortController();
+  let received;
+  const result = checkEvidence({
+    system: 'Verify', content: evidence('1999元 ' + source), valid,
+    signal: controller.signal,
+    helpers(args, deadline) {
+      assert.equal(args.subagent_type, 'verifier');
+      received = deadline;
+      return new Promise((_, reject) => deadline.addEventListener('abort', () => reject(deadline.reason), { once: true }));
+    },
+    fallback: () => assert.fail('cancelled reviews must not retry'),
+  });
+  controller.abort();
+  await assert.rejects(result, /review_cancelled/);
+  assert.equal(received.aborted, true);
+});

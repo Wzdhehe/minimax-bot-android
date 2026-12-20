@@ -41,7 +41,7 @@ export async function checkEvidence({ helpers, system, content, signal, fallback
           subagent_type: 'verifier',
           prompt,
           done_when: evidence.criteria || 'Check claims against cited evidence.',
-        }),
+        }, timeout),
         new Promise((_, reject) =>
           timeout.addEventListener('abort', () => reject(Error('verifier_timeout')), { once: true }),
         ),

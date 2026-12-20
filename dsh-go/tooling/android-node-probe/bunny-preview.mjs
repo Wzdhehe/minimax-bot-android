@@ -1040,9 +1040,29 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
     async ask(system,content,signal,automatic,valid) {
       if (automatic && board.read().auto_wake) return checkEvidence({
-        helpers,system,content,signal,valid,fallback:()=>reviewModel(),
+        helpers:helpers ?? verifyEvidence,system,content,signal,valid,fallback:()=>reviewModel(),
       });
       return reviewModel();
+
+      // Use the selected review model. Keep automated verification tool-free;
+      // never grant a report access to task files, web, or nested assistants.
+      async function verifyEvidence(args, deadline) {
+        const model = override('review',await selection('assistant'));
+        const check = () => {
+          if (!enabled() || deadline.aborted || !valid() || !board.read().auto_wake ||
+              !board.read().auto_review || !board.read().child_limit) throw Error('review_cancelled');
+        };
+        const verify = mainHelpers({
+          model, limit:board.read().child_limit,
+          ctx:{check,signal:deadline,client:summaryClient},
+          execute:({prompt}) => requestSummary({
+            model,system,messages:[{role:'user',content:prompt}],maxOutputTokens:800,
+            signal:deadline,reviewing:true,chiefKind:'autoReview',
+          }),
+        });
+        if (!verify || args.subagent_type !== 'verifier') return {ok:false,error:'helper_unavailable'};
+        return verify({...args,prompt:args.prompt.startsWith(system) ? args.prompt.slice(system.length) : args.prompt});
+      }
       async function reviewModel() {
         const model = override('review',await selection('assistant'));
         if (!model || !enabled()) throw Error('bunny_model_unavailable');

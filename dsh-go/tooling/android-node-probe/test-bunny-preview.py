@@ -336,26 +336,32 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/send',decision)
                 wait_for('completed')
                 request('bunny/send',decision,expect=409)
+                # Completed tasks refresh the brief before the model proposes an edit.
+                before=board('brief',id=project)
+                assert before['revision']>1 and before['sections']['进展'].splitlines()[0]=='Brief marker'
                 action('bunny_task_space_context_read',dict(space_id=project))
-                action('bunny_task_space_context_write',dict(space_id=project,revision=1,end_turn=True,
+                action('bunny_task_space_context_write',dict(space_id=project,revision=before['revision'],end_turn=True,
                     sections=[dict(heading='约定',content='Keep source links')]))
                 request('bunny/send',dict(text='Keep source links in this matter'))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
                 assert card['action']=='bunny_task_space_context_write'
-                assert board('brief',id=project)['revision']==1
+                assert board('brief',id=project)==before
                 decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
                 request('bunny/send',decision)
                 wait_for('completed')
-                assert board('brief',id=project)['sections']['约定']=='Keep source links'
+                after=board('brief',id=project)
+                assert after['revision']==before['revision']+1 and after['sections']['约定']=='Keep source links'
             if step == 12:
                 restored=request('bunny/spaces',dict(op='list'))
                 assert request('bunny/state')['subagent']['contextWindow']==64000
                 request('bunny/model',dict(role='subagent',inherit=True))
                 assert request('bunny/state')['subagent'] is None
                 assert restored['usage']['wake']==1 and restored['usage']['autoReview']>=1, restored['usage']
-                assert request('bunny/spaces',dict(op='brief',id=project))['sections']['进展']=='Brief marker'
+                saved=request('bunny/spaces',dict(op='brief',id=project))
+                assert saved['sections']==after['sections']
+                assert saved['sections']['进展'].splitlines()[0]=='Brief marker'
                 hit=request('bunny/recall',dict(op='list',space=project,query='delegate research'))
                 assert hit['items'] and all(i['space']==project for i in hit['items'])
                 assert request('bunny/spaces',dict(op='fresh',id=None,revision=restored['revision']))['boundary']>0
