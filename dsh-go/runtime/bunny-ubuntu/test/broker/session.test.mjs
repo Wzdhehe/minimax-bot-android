@@ -15,7 +15,7 @@ function fixture(){
     const offset=web.ubuntu==='append'?web.offset+Buffer.from(web.data,'base64').length:0;
     onEvent({web:{ok:true,ubuntu:true,available:true,offset,lease}});
   }};
-  return {sends,expire:()=>{lease='';},
+  return {sessions,sends,expire:()=>{lease='';},
     connect:(attachments={items:[]})=>sessions.connect({client,model:{},session:'t',attachments})};
 }
 test('no native bundle means no registration',async()=>{
@@ -56,4 +56,22 @@ test('oversize and ambiguous inputs are denied before opening a workspace',async
     await assert.rejects(grant.plan(card),/input_budget/);
   }
   assert.deepEqual(f.sends,['status','status','status']);
+});
+
+test('expired picker lease requests reselection and accepts a fresh file',async()=>{
+  const f=fixture();
+  const select=()=>{
+    const {id}=f.sessions.stage('t',{action:'start',name:'input.txt',size:1});
+    f.sessions.stage('t',{action:'chunk',offset:0,data:'YQ==',id});
+    f.sessions.select('t',[{kind:'picked',id}]);
+  };
+  select();
+  await (await f.connect()).plan(card);
+  f.expire();
+  const next=await f.connect();
+  await assert.rejects(next.plan(card),/workspace_lost/);
+  assert.deepEqual(f.sessions.select('t').items,[]);
+  select();
+  await (await f.connect()).plan(card);
+  assert.equal(f.sends.filter(op=>op==='append').length,2);
 });

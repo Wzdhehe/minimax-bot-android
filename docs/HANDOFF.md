@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny · 360e06f 后续独立排障
+
+基于 feat/t-plugins，按 [68898b0 审查](qa/code-review-68898b0.md) 排重。仅验证 Linux Node 24.22.3，未构建 APK 或实测 Android、真实模型。未合入外部 Tool Runtime 和派工浏览器包，旧对话派工和设备浏览器仍需单独验收。
+
+- P2-5：已上传的 picked 文件在工作区过期后要求重新选择，避免持续误报 input_budget。Ubuntu tools 与 broker/session 测试 11/11。未验证设备初次启动。
+
 ## Bunny · 68898b0 后续合并与排障
 
 合入宿主可靠性用例、Browser Input、Harness V2 和 History UI。浏览器工具兼容扁平输入和嵌套说明，冲突目标仍拒绝。Harness 仅从可验证的安全只读边界恢复，未确认的写操作不得自动重放。任务标题可调整，归档清理默认关闭，启用后由收件箱轮询触发。主聊清理界面只接受已明确退出上下文的记录。
