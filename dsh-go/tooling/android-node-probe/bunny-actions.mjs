@@ -4,7 +4,7 @@
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
 import { isUbuntu, ubuntuNames, ubuntuQuestion } from './bunny-ubuntu-runtime.mjs';
-import { browserTool, textBrowserTool, browserQuestion, browserResult } from './bunny-browser.mjs';
+import { browserArgs, browserFailure, browserTool, textBrowserTool, browserQuestion, browserResult } from './bunny-browser.mjs';
 import { phoneStatus, phoneQuestion, phoneTool, runPhone, visionTarget } from './bunny-phone.mjs';
 import { mmxTool, mmxQuestion, mmxValue, runMmx } from './bunny-mmx.mjs';
 import { webTools, isWeb, webInput, webResult } from './bunny-web-tools.mjs';
@@ -1470,6 +1470,7 @@ async function coordinateTurn(run, { mobileSkills, client, input, signal, check,
         if (typeof description === 'string') entry.description = description.trim().slice(0, 240);
         params = inputs;
       }
+      if (agent==='task' && entry.name==='browser') params=browserArgs(params);
       if (entry.name === 'browser' && params.action === 'locate' && agent === 'task' && run.browserVision !== false &&
           (params.input === undefined || (params.input && typeof params.input === 'object' &&
           !Array.isArray(params.input) && !Object.keys(params.input).length))) {
@@ -1496,7 +1497,15 @@ async function coordinateTurn(run, { mobileSkills, client, input, signal, check,
       check();
       const stop=execution?.before(messages);
       if(stop && agent==='task') {
-        const why=stop==='time'?'本轮已到执行时间上限':'工具多次返回相同结果，任务没有进展';
+        const last=messages.at(-1);
+        let invalid=false;
+        if(last?.role==='tool' && last.name==='browser') {
+          try { invalid=JSON.parse(last.content)?.error==='invalid_browser_action'; }
+          catch { /* Plain text results use the generic stop message. */ }
+        }
+        const why=stop==='time'?'本轮已到执行时间上限':invalid?
+          '浏览器参数连续校验失败（invalid_browser_action），本次操作未执行。导航地址应填写在 input.url':
+          '工具多次返回相同结果，任务没有进展';
         run.ask=card({steps:[{question:why+'。是否继续剩余工作？',options:[{label:'继续并调整方法'},{label:'只总结已有结果'}]}]});
         segments.push(run.ask.steps[0].question);
         return;
@@ -1870,7 +1879,12 @@ async function coordinateTurn(run, { mobileSkills, client, input, signal, check,
       }
       if (action.name === 'browser' && (agent !== 'task' || !run.browser || browserQuestion(action.params) === null)) {
         messages.push({role:'assistant',content:assistantText(),toolCall:{id:action.id,name:action.name,args:{}}});
-        messages.push({role:'tool',toolCallId:action.id,name:action.name,content:'{"ok":false,"error":"invalid_browser_action"}'});
+        const failure=browserFailure(action.params);
+        const sequence=++toolSequence;
+        const result=JSON.stringify(failure);
+        emitToolCall({phase:'started',sequence,name:'browser',args:{action:failure.action,shape:failure.shape}});
+        emitToolCall({phase:'finished',sequence,name:'browser',status:'failed',error:failure.error,result});
+        messages.push({role:'tool',toolCallId:action.id,name:action.name,content:result});
         continue;
       }
       if (action.name === 'phone_flow' && (agent !== 'task' || !run.phoneApp ||

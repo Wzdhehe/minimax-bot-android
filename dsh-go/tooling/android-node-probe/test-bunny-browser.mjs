@@ -178,3 +178,58 @@ test('semantic lookup, visible rows and text waits accept no unrestricted select
     assert.equal(ask({timeout:500}),action==='wait'?'':null);
   }
 });
+
+test('Flash flat navigation and nested display metadata reach canonical approval',async()=>{
+  for(const params of [{action:'navigate',url:'https://example.com'},
+      {action:'navigate',input:{url:'https://example.com',description:'display only'}}]){
+    const run={...task(),permissionMode:'default'};
+    await coordinate(run,{input:input(),check(){},client:{stream({onEvent}){onEvent(tool(params));}}},()=>{});
+    validatePermissionCard(run.ask.permission);
+    assert.deepEqual(run.ask.permission.params,{action:'navigate',input:{url:'https://example.com'}});
+    assert.match(run.ask.steps[0].question,/https:\/\/example\.com/);
+  }
+});
+test('invalid browser arguments emit redacted failures and a specific stall',async()=>{
+  for(const bad of [{action:'navigate'}, {...navigate,url:'https://other.example'},
+      {action:'navigate',input:{url:'https://example.com/?token=PRIVATE'}},
+      {action:'navigate',url:'https://example.com',approval:'PRIVATE'}]){
+    const run=task(),events=[];
+    let turns=0;
+    await coordinate(run,{input:input(),check(){},onToolCall:e=>events.push(e),client:{stream({web,onEvent}){
+      assert.equal(web,undefined);
+      assert.ok(++turns<8);
+      onEvent(tool(bad));
+    }}},()=>{});
+    assert.match(run.ask.steps[0].question,/invalid_browser_action/);
+    assert.equal(events.length,turns*2);
+    assert.equal(events[1].error,'invalid_browser_action');
+    assert.match(events[1].result,/input/);
+    assert.doesNotMatch(JSON.stringify(events),/PRIVATE|other\.example/);
+  }
+});
+
+test('missing URL can be corrected before approval; only approved target reaches broker, then inspect',async()=>{
+  const run={...task(),permissionMode:'default'};
+  let turns=0;
+  await coordinate(run,{input:input(),check(){},client:{stream({web,request,onEvent}){
+    assert.equal(web,undefined);
+    if(!turns++)return onEvent(tool({action:'navigate'}));
+    assert.match(JSON.stringify(request.messages),/invalid_browser_action/);
+    onEvent(tool({action:'navigate',url:'https://example.com'}));
+  }}},()=>{});
+  const permission=run.ask.permission;
+  validatePermissionCard(permission);
+  const calls=[];
+  await coordinate({...task(),permissionMode:'default',permission:{...permission,allow:true}},
+    {input:input(),check(){},client:{stream({web,request,onEvent}){
+      if(web){
+        calls.push(web);
+        return onEvent({web:{browser:true,ok:true,text:web.browser==='inspect'?'Example Domain':'ready'}});
+      }
+      if(calls.length===1)return onEvent(tool({action:'inspect'}));
+      assert.match(JSON.stringify(request.messages),/Example Domain/);
+      onEvent({choices:[{delta:{content:'Example Domain'}}]});
+    }}},()=>{});
+  assert.deepEqual(calls,[{browser:'navigate',input:{url:'https://example.com'},session:'session1',approval:permission.requestId},
+    {browser:'inspect',session:'session1',input:{}}]);
+});
