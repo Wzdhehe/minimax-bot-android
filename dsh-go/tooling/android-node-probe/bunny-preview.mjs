@@ -1015,6 +1015,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     events: taskEvents,
     releaseInput: extras => taskGrant('finish', extras),
     onTaskEnded: payload => {
+      upkeep.touch();
       releaseBrowser(payload.sessionId);
       schedules.completeSession(payload.sessionId,taskReportKey(payload.sessionId,payload.dedupeKey,payload.state));
       void ubuntuSessions.release(payload.sessionId);
@@ -1555,6 +1556,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (!body.sourceId || !item) throw Error('invalid_note');
       const lookup=main.rawDb.prepare("SELECT data_json FROM local_runtime_message_rows WHERE session_id=? AND msg_id=? AND role='user'");
       const texts=(item.sourceIds??[body.sourceId]).slice(0,24).map(id=>{
+        const followup=upkeep.taskSource(id);
+        if (followup) return followup;
         const row=lookup.get(mainSessionId,id);
         return row && JSON.parse(row.data_json).msg_content;
       }).filter(text=>typeof text==='string');
@@ -1671,6 +1674,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if (Number.isSafeInteger(file.size)) extras.fileSize = file.size;
       }
       const result=await tasks.append({
+        onUserAppend:upkeep.capture,
         ...(Object.keys(extras).length ? { extras } : {}),
         sessionId: body.sessionId, text: body.text, interruptVersion:body.interruptVersion,
         ...(body.requestId !== undefined ? { requestId: body.requestId } : {}),

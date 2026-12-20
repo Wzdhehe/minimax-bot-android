@@ -1258,7 +1258,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion, scheduled } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion, scheduled, onUserAppend } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1310,6 +1310,7 @@ export function createBunnyTaskScheduler({
           sessionId, kind: TASK_INPUT_KINDS.append, content, queueRequestId, extras,
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
+        if (!scheduled && !rework && !extras) onUserAppend?.(inserted);
         const nextState = WAITING_STATES.has(runtime.state)
           ? runtime.state
           : activeHere ? TASK_STATES.running : TASK_STATES.queued;

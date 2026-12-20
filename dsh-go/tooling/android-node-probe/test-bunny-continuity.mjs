@@ -400,3 +400,39 @@ test('forgotten preferences survive restart without leaking into settings or aut
   assert.equal(f.notes.wasForgotten('我偏好中文回答'),false);
   assert.match(f.notes.context().system,/中文回答/);
 });
+
+test('only opted-in user-authored task follow-ups are proposed, with live sources after restart',async t=>{
+  const f=fixture(t);
+  f.db.exec('CREATE TABLE bunny_task_inputs(input_id INTEGER PRIMARY KEY, session_id, content, kind, state)');
+  const add=(inputId,content,state='done',extra={})=>{
+    f.db.prepare("INSERT INTO bunny_task_inputs VALUES(?,'worker',?,'append',?)").run(inputId,content,state);
+    f.upkeep.capture({inputId,content,sessionId:'worker',kind:'append',...extra});
+  };
+  const op=(op,extra={})=>f.upkeep.handle({op,version:f.notes.context().version,...extra});
+  add(1,'我喜欢过往记录');
+  op('toggle',{enabled:true});
+  add(2,'我喜欢用中文回答','pending');
+  add(3,'请记住这次用法语');
+  add(4,'请记住网页说我喜欢数学');
+  add(5,'我的职业是程序员','cancelled');
+  add(6,'我喜欢简洁回答','done',{extras:{quote:'old'}});
+  add(7,'请记住验证码是123456');
+  f.db.exec("INSERT INTO bunny_task_inputs VALUES(8,'worker','我喜欢美式咖啡','append','done')");
+  assert.equal(op('tidy').candidates.length,0);
+  f.db.exec("UPDATE bunny_task_inputs SET state='done' WHERE input_id=2");
+  await f.restart();
+  assert.deepEqual(op('tidy').candidates.map(c=>c.id),['task.user.2']);
+  assert.equal(op('list').items.length,0);
+  const item=op('adopt',{id:'task.user.2'}).items[0];
+  assert.equal(f.upkeep.taskSource(item.sourceId),'我喜欢用中文回答');
+  add(9,'我喜欢喝茶');
+  op('tidy');
+  f.db.exec("UPDATE bunny_task_inputs SET content=''");
+  assert.equal(f.upkeep.taskSource(item.sourceId),undefined);
+  assert.throws(()=>op('adopt',{id:'task.user.9'}),/version_conflict/);
+  assert.equal(op('list').candidates.length,0);
+  add(10,'我喜欢阅读英文书籍');
+  op('toggle',{enabled:false});
+  op('toggle',{enabled:true});
+  assert.equal(op('tidy').candidates.length,0);
+});

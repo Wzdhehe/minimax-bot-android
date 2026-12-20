@@ -472,10 +472,15 @@ test('append is idempotent, queues behind the active round and reopens a complet
   const scheduler = world.scheduler();
   await scheduler.kick();
   const first = world.submissions[0];
-  const one = await scheduler.append({ sessionId: 'task-a', text: '补充一', requestId: 'req-1' });
+  const sources=[];
+  const onUserAppend=input=>sources.push(input);
+  const one = await scheduler.append({ sessionId: 'task-a', text: '补充一', requestId: 'req-1',onUserAppend });
   assert.deepEqual(one, { sessionId: 'task-a', requestId: 'req-1', kind: 'append', reused: false });
   assert.equal((await scheduler.getTask('task-a')).state, 'running');
-  const again = await scheduler.append({ sessionId: 'task-a', text: '补充一', requestId: 'req-1' });
+  const again = await scheduler.append({ sessionId: 'task-a', text: '补充一', requestId: 'req-1',onUserAppend });
+  assert.equal(sources.length,1);
+  assert.equal(sources[0].content,'补充一');
+  assert.ok(sources[0].inputId>0);
   assert.equal(again.reused, true);
   await assert.rejects(
     () => scheduler.append({ sessionId: 'task-a', text: '不同的文字', requestId: 'req-1' }),

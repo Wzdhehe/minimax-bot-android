@@ -8,6 +8,10 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_candidates(id TEXT PRIMARY KEY,digest TEXT);
     CREATE TABLE IF NOT EXISTS bunny_upkeep(singleton INTEGER PRIMARY KEY, cursor INTEGER,last INTEGER);
     INSERT OR IGNORE INTO bunny_upkeep VALUES(1,0,0)`);
+  // Only the direct UI append path registers provenance. Task instructions,
+  // scheduled inputs, approvals, model rework and peer messages never enter it.
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_user_followups(
+    input_id INTEGER PRIMARY KEY, session_id TEXT NOT NULL, digest TEXT NOT NULL, scanned INTEGER NOT NULL DEFAULT 0)`);
   const state = () => db.prepare('SELECT * FROM bunny_upkeep').get();
   const select = `SELECT m.id,m.msg_id,m.data_json,p.meta FROM local_runtime_message_rows m
     JOIN preview_messages p ON p.id=m.msg_id WHERE m.session_id=? AND m.role='user'`;
@@ -28,11 +32,41 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       return;
     return preference(message.msg_content);
   }
+  const sourcePrefix='task.user.';
+  function taskText(row) {
+    if (!row || row.kind!=='append' || row.state!=='done' || hash(row.content)!==row.digest) return;
+    return preference(row.content);
+  }
+  const taskSelect=`SELECT f.input_id,f.digest,i.content,i.kind,i.state FROM bunny_user_followups f
+    JOIN bunny_task_inputs i ON i.input_id=f.input_id AND i.session_id=f.session_id`;
+  function capture(input) {
+    if (!notes.handle({op:'list'}).enabled || input.kind!=='append' || input.extras ||
+        input.requestRef || !preference(input.content)) return;
+    db.prepare('INSERT OR IGNORE INTO bunny_user_followups(input_id,session_id,digest) VALUES(?,?,?)')
+      .run(input.inputId,input.sessionId,hash(input.content));
+    touch();
+  }
+  function sourceText(id) {
+    if (!id.startsWith(sourcePrefix)) return extract(db.prepare(select+' AND m.msg_id=?').get(session,id));
+    const number=Number(id.slice(sourcePrefix.length));
+    if (!Number.isSafeInteger(number) || number<1) return;
+    return taskText(db.prepare(taskSelect+' WHERE f.input_id=?').get(number));
+  }
+  function scanTasks() {
+    if (!db.prepare('SELECT 1 FROM bunny_user_followups WHERE scanned=0 LIMIT 1').get()) return false;
+    const rows=db.prepare(taskSelect+" WHERE f.scanned=0 AND i.state IN ('done','failed','cancelled') ORDER BY f.input_id LIMIT 100").all();
+    for (const row of rows) {
+      const text=taskText(row);
+      if(text) db.prepare('INSERT OR IGNORE INTO bunny_candidates VALUES(?,?)').run(sourcePrefix+row.input_id,hash(text));
+      db.prepare('UPDATE bunny_user_followups SET scanned=1 WHERE input_id=?').run(row.input_id);
+    }
+    return rows.length===100;
+  }
   function candidates(items) {
     const seen = new Set();
     const result = [];
     for (const { id, digest } of db.prepare('SELECT * FROM bunny_candidates ORDER BY rowid DESC').all()) {
-      const text = extract(db.prepare(select + ' AND m.msg_id=?').get(session, id));
+      const text = sourceText(id);
       if (!text || notes.wasForgotten?.(text) || (items.some(i=>i.kind!=='memory' && norm(i.text)===norm(text)) && !matches(items,text).length) || hash(text) !== digest || seen.has(topic(text) ?? norm(text))) {
         db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
         continue;
@@ -72,6 +106,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     }
     const saved = notes.handle({ op: 'list' });
     if (!saved.enabled) return;
+    const moreTasks=scanTasks();
     const rows = db.prepare(select + ' AND m.id>? ORDER BY m.id ASC LIMIT 100').all(session, cursor);
     for (const row of rows) {
       const text = extract(row);
@@ -82,7 +117,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       'DELETE FROM bunny_candidates WHERE rowid NOT IN (SELECT rowid FROM bunny_candidates ORDER BY rowid DESC LIMIT 12)',
     );
     candidates(saved.items);
-    if (rows.length === 100) touch(1000);
+    if (rows.length === 100 || moreTasks) touch(1000);
   }
   function handle(body) {
     const current = notes.handle({ op: 'list' });
@@ -113,7 +148,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     } else {
       notes.handle(body);
       if (body.op === 'toggle') {
-        db.exec('DELETE FROM bunny_candidates');
+        db.exec('DELETE FROM bunny_candidates; UPDATE bunny_user_followups SET scanned=1');
         db.prepare(
           'UPDATE bunny_upkeep SET cursor=(SELECT coalesce(max(id),0) FROM local_runtime_message_rows WHERE session_id=?)',
         ).run(session);
@@ -128,5 +163,5 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     return { ...saved, duplicates, candidates: saved.enabled ? candidates(saved.items).map(({id,text,key})=>({id,text,key})) : [] };
   }
   touch();
-  return { handle, touch, sweep, close: () => clearTimeout(timer) };
+  return { handle, touch, sweep, capture, taskSource:id=>id.startsWith(sourcePrefix) ? sourceText(id) : undefined, close: () => clearTimeout(timer) };
 }
