@@ -28,6 +28,11 @@ require(bunnyDefines.size <= 1 && bunnyDefines.all { it in setOf("BUNNY_PREVIEW=
 val bunnyPreview = bunnyDefines.singleOrNull() == "BUNNY_PREVIEW=true"
 val mobileProducts = File(mobileTooling, if (bunnyPreview) "build/bunny-preview" else "build/product")
 
+// Optional, pre-reviewed local staging only. No network work in Gradle.
+val ubuntuModule = rootProject.file("../../runtime/bunny-ubuntu")
+val ubuntuBundle = providers.gradleProperty("bunnyUbuntuBundle").orNull
+    ?.takeIf { bunnyPreview && it.isNotBlank() }?.let { rootProject.file(it) }
+
 // versionCode is the build minute, same encoding as tooling/build_number.py:
 // (year - 2026) * 10^8 + MMDDhhmm at UTC+8. tooling/build-apk.sh passes it as
 // --build-number; this covers builds that skip the script (flutter run, the
@@ -55,6 +60,8 @@ android {
         manifestPlaceholders["runtimeAppLabel"] = if (bunnyPreview) "Bunny Preview" else "MiniMax Bot"
         // java.nio.file (symlinks while unpacking the rootfs) needs API 26.
         minSdk = 26
+        manifestPlaceholders["ubuntuEnabled"] = "false"
+        proguardFiles(File(ubuntuModule, "android/consumer-rules.pro"))
         // Bot-only fork: comply with the current Play target API requirement.
         // Do not bypass Android's exec restrictions with the legacy DSH target.
         targetSdk = 36
@@ -76,6 +83,8 @@ android {
         create("arm64") {
             dimension = "abi"
             ndk { abiFilters += "arm64-v8a" }
+            manifestPlaceholders["ubuntuEnabled"] = (ubuntuBundle != null).toString()
+            externalNativeBuild.cmake.arguments += "-DBUNNY_UBUNTU=" + if (ubuntuBundle != null) "ON" else "OFF"
         }
         create("x64") {
             dimension = "abi"
@@ -84,6 +93,8 @@ android {
     }
 
     sourceSets {
+        getByName("main").java.srcDirs(File(ubuntuModule, "java"), File(ubuntuModule, "client"),
+            File(ubuntuModule, "android"))
         // Overlay all launcher aliases and system splash resources only for the preview.
         if (bunnyPreview) getByName("debug").apply {
             res.srcDir("src/bunny/res")
@@ -91,6 +102,10 @@ android {
             assets.srcDir("src/bunny/assets")
         }
         getByName("arm64") {
+            ubuntuBundle?.let {
+                assets.srcDir(File(it, "boot/assets"))
+                jniLibs.srcDir(File(it, "engine/jniLibs"))
+            }
             assets.srcDir(File(mobileProducts, "arm64-v8a/assets"))
             jniLibs.srcDir(File(mobileProducts, "arm64-v8a/jniLibs"))
         }
@@ -105,6 +120,7 @@ android {
         // directory. Map uncompressed libraries directly from the signed APK.
         jniLibs {
             useLegacyPackaging = false
+            if (ubuntuBundle != null) keepDebugSymbols += listOf("**/libbunny-qemu.so", "**/libbunny_vm_bridge.so", "**/libu??.so")
             keepDebugSymbols += listOf("**/libnode.so", "**/libmbot_node_runtime.so", "**/libmbot_sqlite_probe.so", "**/libmbot_sqlite_backup.so", "**/libc++_shared.so")
         }
     }
@@ -138,6 +154,15 @@ android {
             proguardFiles("proguard-rules.pro")
         }
     }
+}
+
+ubuntuBundle?.let { bundle ->
+    val checkUbuntu = tasks.register<Exec>("verifyUbuntuBundle") {
+        workingDir(ubuntuModule)
+        commandLine(providers.gradleProperty("mbotPython").orElse("python3").get(),
+            "-B", "verify_bundle.py", File(bundle,"boot").absolutePath, File(bundle,"engine").absolutePath)
+    }
+    tasks.configureEach { if (name == "preArm64DebugBuild") dependsOn(checkUbuntu) }
 }
 
 // A missing or stale product assembly is a build failure, not an apparently

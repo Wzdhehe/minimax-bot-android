@@ -30,6 +30,7 @@ import java.lang.ref.WeakReference
 import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
+    private var ubuntuChannel: io.github.ccch1mneyyy.dsh_app.ubuntu.UbuntuChannel? = null
     private var appChannel: MethodChannel? = null
 
     /**
@@ -175,6 +176,8 @@ class MainActivity : FlutterActivity() {
     /** Per activity: the handler acts on this activity, so it goes with it (see [cleanUpFlutterEngine]). */
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (packageName.endsWith(".bunny.preview")) ubuntuChannel =
+            io.github.ccch1mneyyy.dsh_app.ubuntu.UbuntuChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         appChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dsh/app")
         appChannel!!.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -207,6 +210,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        ubuntuChannel?.close()
+        ubuntuChannel = null
         appChannel?.setMethodCallHandler(null)
         appChannel = null
         super.cleanUpFlutterEngine(flutterEngine)

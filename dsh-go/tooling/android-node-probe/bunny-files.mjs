@@ -2,6 +2,7 @@
 // Preview-only deliverables library. Text files live in the preview main
 // database so the library survives a reopen and stays searchable; no shell or
 // arbitrary host path is ever touched.
+import { ubuntuFiles } from './bunny-ubuntu-files.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 
 const MAX_NAME = 200;
@@ -120,6 +121,10 @@ export function createDeliverableStore({ db }) {
   const moveFolderFiles = db.prepare('UPDATE preview_files SET folder=?, updated_at=? WHERE folder=?');
   const moveFolderSubfolders = db.prepare('UPDATE preview_folders SET path=?, updated_at=? WHERE path=?');
 
+  const {binary,binaryPart,publishUbuntu}=ubuntuFiles({
+    db,insertFile,selectTarget,selectFile,selectFolders,rowMeta,cleanName,publishNew,
+  });
+
   function rowMeta(row) {
     return {
       id: row.id, name: row.name, folder: row.folder,
@@ -223,6 +228,7 @@ export function createDeliverableStore({ db }) {
       if (baseVersion !== undefined && baseVersion !== current) throw Error('version_conflict');
       const now = Date.now();
       if (existing) {
+        if (binary(existing.id)) throw Error('name_conflict');
         updateFileContent.run(mime, size, now, source, content, existing.id);
         return { ...rowMeta(selectFile.get(existing.id)), created: false };
       }
@@ -292,7 +298,7 @@ export function createDeliverableStore({ db }) {
   function read(id) {
     const row = selectFile.get(id);
     if (!row) throw Error('file_missing');
-    return { ...rowMeta(row), text: row.content };
+    return { ...rowMeta(row), text: row.content, ...(binary(id)?{binary:true}:{}) };
   }
 
   function editFile({ id, oldText, newText, version, replaceAll = false, source } = {}) {
@@ -491,6 +497,7 @@ export function createDeliverableStore({ db }) {
   }
 
   function discard(entry) {
+    db.prepare('DELETE FROM ubuntu_binary WHERE id IN (SELECT id FROM preview_trash_files WHERE entry=?) AND id NOT IN (SELECT id FROM preview_files)').run(entry);
     db.prepare('DELETE FROM preview_trash_files WHERE entry=?').run(entry);
     db.prepare('DELETE FROM preview_trash_folders WHERE entry=?').run(entry);
     db.prepare('DELETE FROM preview_trash WHERE id=?').run(entry);
@@ -586,7 +593,7 @@ export function createDeliverableStore({ db }) {
   function exportAll() {
     return {
       folders: selectFolders.all().map(row => row.path),
-      files: selectAllFiles.all().map(row => ({ ...rowMeta(row), text: row.content })),
+      files: selectAllFiles.all().map(row => ({ ...rowMeta(row), text: row.content, ...(binary(row.id)?{binary:true}:{}) })),
     };
   }
 
@@ -634,6 +641,7 @@ export function createDeliverableStore({ db }) {
       case 'purgeTrash':
       case 'emptyTrash':
       case 'restoreTrash': return changeTrash(body);
+      case 'binaryPart': return binaryPart(body);
       case 'export': return exportAll();
       case 'read': return read(body.id);
       case 'mkdir': return mkdir(body);
@@ -649,5 +657,5 @@ export function createDeliverableStore({ db }) {
     }
   }
 
-  return { get, scanPaths, filesMeta, list, exportAll, deliver, publishNew, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
+  return { get, scanPaths, filesMeta, list, exportAll, deliver, publishNew, publishUbuntu, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
 }

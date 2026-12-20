@@ -8,6 +8,7 @@ import {
 import {createChiefMeter,needsReview,reportFiles} from './bunny-chief-policy.mjs';
 import { createChiefWake } from './bunny-chief-wake.mjs';
 import { createChief } from './bunny-chief.mjs';
+import { createUbuntuSessions } from './bunny-ubuntu-runtime.mjs';
 import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
@@ -708,6 +709,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       return parts.join('\n');
     },
   });
+  const ubuntuSessions = createUbuntuSessions();
   const taskExecutor = createBunnyTextExecutor({
     binding: models, streamPool:client=>streamPool(client,"task"), acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
     async coordinate(ctx) {
@@ -726,6 +728,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const run = {
         id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
+        ubuntu: await ubuntuSessions.connect({client:ctx.client,model:ctx.model,session:ctx.sessionId,
+          signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
         browser: true,
         ...(round.permission?.action === 'phone_flow' && round.permission.allow
           ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),
@@ -854,7 +858,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
     events: taskEvents,
     releaseInput: extras => taskGrant('finish', extras),
-    onTaskEnded: payload => taskReports ? taskReports.deliver(payload) : false,
+    onTaskEnded: payload => {
+      void ubuntuSessions.release(payload.sessionId);
+      return taskReports ? taskReports.deliver(payload) : false;
+    },
     now,
   });
   // Resolve taps from saved, visible messages even after the service restarts.

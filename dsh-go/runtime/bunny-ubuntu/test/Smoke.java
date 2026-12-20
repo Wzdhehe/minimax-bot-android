@@ -66,14 +66,24 @@ public class Smoke {
             call(g,"{\"name\":\"read\",\"args\":{\"path\":\"/etc/passwd\"}}","outside_workspace");
             call(g,python("import os;os.symlink('/etc/passwd','linked.txt')"),"\"exit_code\": 0");
             call(g,"{\"name\":\"write\",\"args\":{\"path\":\"linked.txt\",\"content\":\"x\"}}","outside_workspace");
+            call(g,python("import os;os.symlink('a.txt','alias.txt')"),"\"exit_code\": 0");
+            try {g.export("alias.txt",new ByteArrayOutputStream(),60000);throw new AssertionError();}
+            catch(Guest.ArtifactFailure e){ok(!g.isClosed());}
             call(g,python("print('q'*70000)"),"\"truncated\": true");
+            call(g,python("import csv,io;print(sum(int(x['value']) for x in csv.DictReader(io.StringIO('value\\n7\\n35\\n'))))"),"42");
+            call(g,python("print(1/0)"),"ZeroDivisionError");
+            call(g,python("print(84//2)"),"42");
+            call(g,"{\"name\":\"glob\",\"args\":{\"pattern\":\"*.txt\"}}","a.txt");
+            call(g,"{\"name\":\"grep\",\"args\":{\"pattern\":\"price\"}}","a.txt");
+            call(g,"{\"name\":\"pip_install\",\"args\":{\"packages\":[\"xlrd==2.0.2\"]}}","Successfully installed");
+            call(g,python("import xlrd;print(xlrd.__version__)"),"2.0.2");
             call(g,python(Files.readString(Paths.get("test/office.py"))),"OFFICE_OK");
             call(g,"{\"name\":\"pip_install\",\"args\":{\"packages\":[\"openpyxl==3.1.5\",\"reportlab==4.4.5\",\"pillow==11.3.0\",\"numpy==2.2.6\"]}}","Already installed");
             for(String name:List.of("sales.xlsx","chart.png","report.pdf")){
                 try(OutputStream out=Files.newOutputStream(dir.resolve(name))){g.export(name,out,60000);}
                 System.out.println(name+" bytes="+Files.size(dir.resolve(name)));
             }
-            try {g.call(python("import time;time.sleep(30)").getBytes(),600);throw new AssertionError();}
+            try {g.call(python("while True: pass").getBytes(),600);throw new AssertionError();}
             catch(IOException e){ok(e.getMessage().equals("timeout"));ok(g.isClosed());}
         }
         inputs.clear();wheels.clear();
@@ -81,7 +91,7 @@ public class Smoke {
             call(g,python("import os;assert not os.listdir('input');assert not os.path.exists('a.txt');print('FRESH')"),"FRESH");
             Thread t=new Thread(()->{try{Thread.sleep(500);}catch(Exception e){}g.close();});
             t.start();
-            try{g.call(python("import time;time.sleep(30)").getBytes(),30000);throw new AssertionError();}
+            try{g.call(python("while True: pass").getBytes(),30000);throw new AssertionError();}
             catch(IOException e){ok(e.getMessage().equals("cancelled"));ok(g.isClosed());}
             t.join();
         }

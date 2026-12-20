@@ -72,6 +72,7 @@ final class IsolatedEngine implements Guest.Engine,ServiceConnection {
     }
     public InputStream output(){return output;}
     public OutputStream input(){return input;}
+    public synchronized boolean dead(){return stopped;}
     public synchronized void stop(){
         if(stopped)return;
         stopped=true;connected.countDown();

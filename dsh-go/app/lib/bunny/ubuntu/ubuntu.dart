@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../l10n/l10n.dart';
+
+const _channel = MethodChannel('bunny/ubuntu');
+
+bool isUbuntuTool(String? name) => const {
+  'bash',
+  'python',
+  'pip_install',
+  'ubuntu_read',
+  'ubuntu_write',
+  'ubuntu_edit',
+  'ubuntu_glob',
+  'ubuntu_grep',
+  'ubuntu_export',
+  'ubuntu_unzip',
+}.contains(name);
+
+/// A projected card is capped at 500 characters. Review the entire native
+/// snapshot before granting it. A task action can never supply its own proof.
+Future<void> approveUbuntu(
+  BuildContext context,
+  String session,
+  String id,
+  bool Function() valid,
+  Future<void> Function() submit,
+) async {
+  final args = {'session': session, 'id': id};
+  final review = await _channel.invokeMapMethod<String, dynamic>('review', args);
+  if (!context.mounted || !valid() || review?['proof'] is! String || review?['text'] is! String) {
+    throw StateError('expired');
+  }
+  final l = context.l10n;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l.ubuntuReview),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.ubuntuNotice),
+            const SizedBox(height: 16),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: SelectableText(
+                review!['text'] as String,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.ubuntuOnce)),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  if (!context.mounted || !valid() || ModalRoute.of(context)?.isCurrent != true) throw StateError('expired');
+  try {
+    await _channel.invokeMethod<void>('approve', {...args, 'proof': review!['proof']});
+    if (!valid()) throw StateError('expired');
+    await submit();
+  } catch (_) {
+    try {
+      await _channel.invokeMethod<void>('revoke', args);
+    } catch (_) {}
+    rethrow;
+  }
+}
+
+class UbuntuSettingsTile extends StatelessWidget {
+  const UbuntuSettingsTile({super.key});
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(context.l10n.ubuntuTitle),
+    subtitle: Text(context.l10n.ubuntuOffline),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const UbuntuPage())),
+  );
+}
+
+class UbuntuPage extends StatefulWidget {
+  const UbuntuPage({super.key});
+  @override
+  State<UbuntuPage> createState() => _UbuntuPageState();
+}
+
+class _UbuntuPageState extends State<UbuntuPage> {
+  Map<String, dynamic>? state;
+  bool busy = false;
+  @override
+  void initState() {
+    super.initState();
+    _call('status');
+  }
+
+  Future<void> _call(String op) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final data = await _channel.invokeMapMethod<String, dynamic>(op);
+      if (mounted) setState(() => state = data);
+    } catch (_) {
+      if (mounted) setState(() => state = {...?state, 'error': op == 'status' ? 'unavailable' : 'busy'});
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _release() async {
+    final l = context.l10n;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.ubuntuRelease),
+        content: Text(l.ubuntuLose),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.ubuntuRelease)),
+        ],
+      ),
+    );
+    if (yes == true && mounted) await _call('release');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final data = state;
+    final available = data?['available'] == true;
+    final active = data?['occupied'] == true;
+    final reason = data?['error'];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.ubuntuTitle),
+        actions: [
+          IconButton(
+            onPressed: busy ? null : () => _call('status'),
+            icon: const Icon(Icons.refresh),
+            tooltip: l.ubuntuRefresh,
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            if (busy) const LinearProgressIndicator(),
+            if (data != null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(available ? Icons.terminal : Icons.info_outline),
+                title: Text(available ? l.ubuntuReady : l.ubuntuUnavailable),
+                subtitle: Text(
+                  available ? "Ubuntu ${data['ubuntu']} · Python ${data['python']}" : l.ubuntuRequirements,
+                ),
+              ),
+            if (reason is String && reason.isNotEmpty)
+              SelectableText(reason, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            if (available) ...[
+              const Divider(),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.ubuntuDisk),
+                trailing: Text("${((data?['bytes'] as num? ?? 0) / 1048576).toStringAsFixed(1)} MiB"),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.ubuntuRunning),
+                trailing: Text(
+                  data?['running'] == true
+                      ? '1 / 1'
+                      : active
+                      ? l.ubuntuPending
+                      : '0 / 1',
+                ),
+              ),
+              OutlinedButton(onPressed: active && !busy ? _release : null, child: Text(l.ubuntuRelease)),
+              TextButton(onPressed: active || busy ? null : () => _call('clear'), child: Text(l.ubuntuClear)),
+            ],
+            const SizedBox(height: 16),
+            Text(l.ubuntuLimits),
+            const SizedBox(height: 12),
+            Text(l.ubuntuCache),
+          ],
+        ),
+      ),
+    );
+  }
+}

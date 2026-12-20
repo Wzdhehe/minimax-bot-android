@@ -39,20 +39,35 @@ def verify_assets(names):
 
 def check(boot, engine, apk=None, bridge_file=None):
     assets = boot/'assets/ubuntu'
+    require(not assets.is_symlink() and list(assets.parent.iterdir()) == [assets],
+            'unexpected assets source root')
+    require(all(p.is_file() and not p.is_symlink() for p in assets.iterdir()), 'invalid asset file')
     manifest = json.loads((assets/'boot.json').read_text())
     wheels = json.loads((HERE/'wheels.json').read_text())
     expect = sorted('=='.join(name.split('-')[:2]) for name in wheels)
     require(manifest['abi']=='arm64-v8a' and manifest['format']==2, 'unknown image')
+    pins = {n:digest((HERE/n).open('rb')) for n in ('wheels.json','offline.json','build_image.py')}
+    require(manifest.get('build_inputs') == pins, 'stale image inputs')
+    require(manifest.get('guest_sha256')==digest((HERE/'guest/init.py').open('rb')), 'stale guest')
+    require(sorted(p.name for p in assets.iterdir())==['boot.json','kernel.dat','root.dat'],'unexpected assets')
     require(sorted(manifest['preinstalled'])==expect,'missing preinstalled package')
     require(digest(gzip.open(assets/'kernel.dat'))==manifest['files']['Image']['sha256'],'kernel mismatch')
     require(digest((assets/'root.dat').open('rb'))==manifest['files']['root.gz']['sha256'],'root mismatch')
     entries = {'assets/ubuntu/'+name:assets/name for name in ('kernel.dat','root.dat','boot.json')}
     libraries = json.loads((engine/'engine.json').read_text())
     require('libbunny-qemu.so' in libraries,'missing QEMU')
+    libs=engine/'jniLibs/arm64-v8a'
+    require(sorted(p.name for p in libs.iterdir())==sorted(libraries),'unexpected native files')
+    require([p.name for p in libs.parent.iterdir()]==['arm64-v8a'],'unexpected ABI')
+    from stage_engine import Elf, PLATFORM
     for name,row in libraries.items():
         p=engine/'jniLibs/arm64-v8a'/name
-        require(name=='libbunny-qemu.so' or name.startswith('libu'),'unscoped name')
+        require(name=='libbunny-qemu.so' or re.fullmatch(r'libu[0-9a-f]{2}[.]so',name),'unscoped name')
+        require(p.is_file() and not p.is_symlink(), 'invalid library file')
         require(digest(p.open('rb'))==row['sha256'],'library mismatch: '+name)
+        elf=Elf(p.read_bytes())
+        require(elf.machine==183 and elf.bits==64 and elf.type==3 and (elf.min_load_align() or 0)>=16384,'wrong ELF')
+        require(not (set(elf.dyn_strings()['needed'])-PLATFORM-set(libraries)), 'missing dependency')
         entries['lib/arm64-v8a/'+name]=p
     print(len(libraries),'native binaries plus 3 assets, bytes',sum(p.stat().st_size for p in entries.values()))
     if apk is None:

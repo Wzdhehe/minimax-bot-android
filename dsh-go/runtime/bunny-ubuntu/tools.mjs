@@ -23,15 +23,23 @@ export const ubuntuTools = [
     {path,content:str},['path','content']),
   definition('ubuntu_edit','Exact text replacement. The match must be unique unless replace_all is true.',
     {file_path:path,old_string:str,new_string:str,replace_all:{type:'boolean'}},['file_path','old_string','new_string']),
-  definition('pip_install','Install pinned packages from the approved offline ARM64 wheel catalog only. Use package==version.',
+  definition('pip_install','Install pinned packages from the approved offline ARM64 wheel catalog only. Use package==version. xlrd==2.0.2 is bundled for offline installation.',
     {packages:{type:'array',items:str,minItems:1,maxItems:16},description,timeout_ms},['packages']),
+  definition('ubuntu_glob','Find regular files under /work. Glob, zero-based offset, limit <= 200.',
+    {pattern:str,path,limit:{type:'integer',minimum:1,maximum:200},offset:{type:'integer',minimum:0,maximum:100000}},['pattern']),
+  definition('ubuntu_grep','Search small text files under /work using Python regex, literal or glob filters.',
+    {pattern:str,path,glob:str,literal:{type:'boolean'},ignore_case:{type:'boolean'},
+      output_mode:{type:'string',enum:['files_with_matches','content','count']},
+      limit:{type:'integer',minimum:1,maximum:200},offset:{type:'integer',minimum:0,maximum:100000}},['pattern']),
+  definition('ubuntu_export','Publish one new /work file after independent approval. Top-level ASCII filename, no overwrite. Text up to 256 KiB, PDF, PNG, JPG, XLSX and ZIP up to 32 MiB.',
+    {path},['path']),
   definition('ubuntu_unzip','Extract a ZIP into a new guest directory. Up to 256 MiB expanded.',
     {path,destination:path,timeout_ms},['path','destination']),
 ];
 const byName=new Map(ubuntuTools.map(d=>[d.name,d]));
 function check(ok){if(!ok)throw Error('invalid_request');}
 
-function normalize(name, raw) {
+export function normalize(name, raw) {
   const spec=byName.get(name)?.parameters;
   check(spec && raw && Object.getPrototypeOf(raw)===Object.prototype);
   const args={};
@@ -44,6 +52,11 @@ function normalize(name, raw) {
         Array.from(value).every(x=>typeof x==='string'&&/^[A-Za-z0-9][\w.-]{0,79}==[a-zA-Z0-9.]+$/.test(x)));
     } else if(rule.type==='boolean') check(typeof value==='boolean'&&(!rule.enum||rule.enum.includes(value)));
     else check(typeof value==='string' && !value.includes('\0'));
+    if(rule.enum) check(rule.enum.includes(value));
+    if(key==='path' && ['ubuntu_glob','ubuntu_grep'].includes(name) && ['.','/work'].includes(value)) {
+      args.path=value;
+      continue;
+    }
     if(['file_path','path','destination'].includes(key)){
       const relative=value.startsWith('/work/')?value.slice(6):value;
       check(!relative.includes('\\') && relative.split('/').every(x=>x&&x!=='.'&&x!=='..'));
@@ -55,6 +68,7 @@ function normalize(name, raw) {
   for(const k of ['code','command','old_string']) if(Object.hasOwn(args,k)) check(args[k].length>0);
   if(name==='python'||name==='bash') check(Buffer.byteLength(args.code??args.command)<=120000);
   if(name==='ubuntu_edit') check(args.new_string!==args.old_string);
+  if(name==='ubuntu_export') check(/^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,190}\.(txt|csv|tsv|json|md|py|xlsx|pdf|png|jpg|jpeg|zip)$/i.test(args.path));
   const ms=args.timeout_ms??(name==='pip_install'?300000:120000);
   const text=JSON.stringify({name:name.replace(/^ubuntu_/,''),args});
   check(Buffer.byteLength(text)<=262144);
@@ -98,19 +112,28 @@ export function createUbuntuAdapter({taskId,role,depth,approve,invoke,cancel}) {
       if(typeof data?.ok!=='boolean')return {ok:false,error:'invalid_result'};
       if(data.ok){
         const size=n=>Number.isSafeInteger(n)&&n>=0;
-        const valid=name==='ubuntu_read'
+        const valid=name==='ubuntu_export'
+          ? typeof data.id==='string' && data.id.startsWith('file_') && data.name===request.args.path && size(data.size)
+          : ['ubuntu_read','ubuntu_glob','ubuntu_grep'].includes(name)
           ? typeof data.content==='string'&&(data.next_offset===null||size(data.next_offset)&&data.next_offset>0)
           : name==='ubuntu_write'||name==='ubuntu_edit'
           ? size(data.bytes_written)&&typeof data.overwritten==='boolean'
           : name==='ubuntu_unzip'
           ? size(data.entries)&&size(data.bytes)
-          : Number.isSafeInteger(data.exit_code)&&typeof data.output==='string'&&typeof data.truncated==='boolean';
+          : Number.isSafeInteger(data.exit_code)&&(typeof data.output==='string'||(typeof data.stdout==='string'&&typeof data.stderr==='string'))&&typeof data.truncated==='boolean';
         if(!valid)return {ok:false,error:'invalid_result'};
       }
       // Deliberately never forward guest-supplied card, approval or tool metadata.
       const result={ok:data.ok};
       if(!data.ok)result.error=typeof data.error==='string'?data.error.slice(0,128):'guest_error';
-      for(const k of ['content','output'])if(typeof data[k]==='string')result[k]=data[k];
+      if(name==='ubuntu_export' && data.ok)Object.assign(result,{id:data.id,name:data.name,size:data.size,created:true});
+      for(const k of ['content','output','stdout','stderr'])if(typeof data[k]==='string'){
+        if(Buffer.byteLength(data[k])>65536)return {ok:false,error:'invalid_result'};
+        result[k]=data[k];
+      }
+      if(typeof result.stdout==='string'&&typeof result.stderr==='string')
+        Object.defineProperty(result,'output',{value:result.stdout+result.stderr}); // legacy non-wire alias
+      if(data.ok && ['ubuntu_read','ubuntu_glob','ubuntu_grep'].includes(name) && data.next_offset===null)result.next_offset=null;
       for(const k of ['bytes_written','entries','bytes','exit_code','next_offset'])
         if(Number.isSafeInteger(data[k]))result[k]=data[k];
       for(const k of ['overwritten','truncated'])if(typeof data[k]==='boolean')result[k]=data[k];

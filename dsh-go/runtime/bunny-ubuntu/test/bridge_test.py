@@ -34,7 +34,7 @@ with (work/'boot/Image').open('rb') as k, (work/'boot/root.gz').open('rb') as r:
             p.stdin.write(b'!\n')
             p.stdin.flush()
             result=json.loads(base64.b64decode(p.stdout.readline()[1:]))
-            assert result['output']=='aarch64 42\n' and p.stdout.readline()==b'END\n'
+            assert result['stdout']=='aarch64 42\n' and p.stdout.readline()==b'END\n'
         finally:
             p.kill()
             p.wait()

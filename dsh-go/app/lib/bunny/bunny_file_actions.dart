@@ -31,7 +31,25 @@ Future<void> _exportFiles(BuildContext context, BunnyFilesCall call, List<BunnyF
         throw const BunnyConflictException();
       }
       final path = '${dir.path}/${file.name}';
-      await File(path).writeAsString(data['text'] as String, flush: true);
+      if (data['binary'] == true) {
+        if (file.size <= 0 || file.size > 32 * 1024 * 1024) throw const BunnyConflictException();
+        final sink = await File(path).open(mode: FileMode.write);
+        try {
+          for (var offset = 0; offset < file.size;) {
+            final part = await call('files', {'op':'binaryPart','id':file.id,'version':file.version,'offset':offset});
+            final bytes = base64Decode(part['data'] as String);
+            if (bytes.isEmpty || bytes.length > 49152 || offset + bytes.length > file.size) {
+              throw const BunnyConflictException();
+            }
+            await sink.writeFrom(bytes);
+            offset += bytes.length;
+          }
+        } finally {
+          await sink.close();
+        }
+      } else {
+        await File(path).writeAsString(data['text'] as String, flush: true);
+      }
       output.add(XFile(path, mimeType: file.mime, name: file.name));
     }
     if (!context.mounted) return;

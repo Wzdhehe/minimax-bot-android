@@ -1,0 +1,20 @@
+{
+  "ubuntuTitle": "Ubuntu runtime",
+  "ubuntuOffline": "Run Python and shell commands offline",
+  "ubuntuReview": "Review this operation",
+  "ubuntuNotice": "Commands can read all inputs approved for this task. Output goes to the task model. Export creates a new file in the library.",
+  "ubuntuOnce": "Allow once",
+  "ubuntuRelease": "Release environment",
+  "ubuntuLose": "This stops running commands and discards the workspace. Published files are kept.",
+  "ubuntuRefresh": "Refresh",
+  "ubuntuReady": "Bundled · starts on first use",
+  "ubuntuUnavailable": "Runtime unavailable",
+  "ubuntuRequirements": "Requires an ARM64 Preview with Ubuntu and Android 10 or later.",
+  "ubuntuDisk": "Cache and staging",
+  "ubuntuRunning": "Running environments",
+  "ubuntuPending": "Reserved",
+  "ubuntuClear": "Clear image cache",
+  "ubuntuLimits": "Offline. Each action needs approval. One temporary workspace at a time, released after 120 seconds idle. Inputs are fixed at startup. Commands run for up to five minutes.",
+  "ubuntuCache": "After clearing the cache, the next run extracts the image from the app without downloading.",
+  "ubuntuBinary": "Open this file in another app or share it."
+}

@@ -26,6 +26,7 @@ public final class Guest implements AutoCloseable {
         InputStream output() throws IOException;
         OutputStream input() throws IOException;
         void stop();
+        default boolean dead(){return false;}
     }
     private final Path jobs;
     private final Engine engine;
@@ -75,7 +76,11 @@ public final class Guest implements AutoCloseable {
         }
         throw new IOException("frame_limit");
     }
-    private void exchange(byte[] request, OutputStream dest, long max) throws IOException {
+    static final class ArtifactFailure extends IOException {
+        private static final long serialVersionUID=1L;
+        ArtifactFailure(){super("artifact_unavailable");}
+    }
+    private boolean exchange(byte[] request, OutputStream dest, long max) throws IOException {
         for(int pos=0;pos<request.length;pos+=768){
             tx.write('+');
             tx.write(Base64.getEncoder().encode(Arrays.copyOfRange(request,pos,Math.min(request.length,pos+768))));
@@ -86,7 +91,9 @@ public final class Guest implements AutoCloseable {
         long n=0;
         for(;;) {
             String s=line();
-            if(s.equals("END")) return;
+            if(s.equals("END")) return true;
+            // PID 1 has fully reaped the failed worker and is ready for a new request.
+            if(s.equals("ERROR") && n==0 && max==(32L<<20)) return false;
             if(!s.startsWith("=")) throw new IOException("output_protocol");
             byte[] b;
             try {b=Base64.getDecoder().decode(s.substring(1));}
@@ -124,19 +131,22 @@ public final class Guest implements AutoCloseable {
         }
         try {
             boot();
-            exchange(request,dest,max);
+            boolean success=exchange(request,dest,max);
             synchronized(this){
                 if(closed) throw new IOException(reason);
                 running=false;
                 arm(120000,"idle");
             }
+            if(!success)throw new ArtifactFailure();
+        } catch(ArtifactFailure e) {
+            throw e;
         } catch(IOException | RuntimeException e) {
             if(closed) throw new IOException(reason,e);
             close();
             throw e;
         }
     }
-    public synchronized boolean isClosed(){return closed;}
+    public synchronized boolean isClosed(){return closed || engine.dead();}
     private synchronized void stop(String why) {
         if(closed)return;
         reason=why;closed=true;generation++;

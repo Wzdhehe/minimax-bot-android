@@ -41,6 +41,7 @@ internal class NativeModelBroker(
     private val streamTimeoutMs: Long = 10 * 60_000,
     private val web: BunnyWeb? = null,
     private val mmx: MmxGate? = null,
+    private val ubuntu: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val browser: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val phone: ((JSONObject, String?, () -> Boolean) -> JSONObject)? = null,
     private val phoneFrame: ((String, String, () -> Boolean) -> ByteArray?)? = null,
@@ -138,6 +139,13 @@ internal class NativeModelBroker(
                 cancellation.cancel()
             }, "mbot-native-model-peer").apply { isDaemon = true; start() }
             if (cancellation.cancelled.get()) return
+            if (request.web?.has("ubuntu") == true) {
+                val result = requireNotNull(ubuntu)(request.web) { cancellation.cancelled.get() }
+                socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
+                event(socket, JSONObject().put("web", result).toString())
+                event(socket, "[DONE]")
+                return
+            }
             val current = resolveProvider(request.providerId, request.modelId)
             val provider = if (request.web?.has("query") == true) searchProvider(current) else current
             val vision = if (current.supportsImageInput && phoneFrame != null)

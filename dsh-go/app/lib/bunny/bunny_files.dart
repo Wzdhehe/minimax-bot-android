@@ -158,7 +158,7 @@ class DeviceBunnyDeliverablesMirror implements BunnyDeliverablesMirror {
     }
     final files = <String, String>{};
     for (final raw in (export['files'] as List? ?? const [])) {
-      if (raw is! Map) continue;
+      if (raw is! Map || raw['binary'] == true) continue;
       final map = Map<String, dynamic>.from(raw);
       final folder = '${map['folder'] ?? ''}';
       final name = '${map['name'] ?? ''}';
@@ -762,6 +762,7 @@ class BunnyFileViewerPage extends StatefulWidget {
 class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
   BunnyFileEntry? _file;
   String? _text;
+  bool _binary = false;
   String? _localRoot;
   bool _loading = true, _failed = false;
 
@@ -792,9 +793,10 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
       setState(() {
         _file = file;
         _text = text;
+        _binary = result['binary'] == true;
         _loading = false;
       });
-      await _syncMirror(file, text);
+      if (!_binary) await _syncMirror(file, text);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -840,6 +842,7 @@ class _BunnyFileViewerPageState extends State<BunnyFileViewerPage> {
   }
 
   Widget _previewBody(BuildContext context, BunnyFileEntry file, String text) {
+    if (_binary) return Text(context.l10n.ubuntuBinary);
     final colors = Theme.of(context).colorScheme;
     final zh = _zh(context);
     if (text.isEmpty) {

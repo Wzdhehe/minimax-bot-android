@@ -163,6 +163,15 @@ export function createAttachmentStore({ db }) {
     size INTEGER NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL)`);
   const insert = db.prepare('INSERT INTO preview_attachments (id,name,mime,size,data,created_at) VALUES (?,?,?,?,?,?)');
   const select = db.prepare('SELECT id,name,mime,size,data FROM preview_attachments WHERE id=?');
+  const info = db.prepare('SELECT id,name,mime,size FROM preview_attachments WHERE id=?');
+  const part = db.prepare('SELECT substr(data,?,?) AS data FROM preview_attachments WHERE id=?');
+  function range(id,offset,length) {
+    if (!Number.isSafeInteger(offset)||offset<0||!Number.isInteger(length)||length<1||length>65536)
+      throw Error('invalid_request');
+    const row=part.get(offset+1,length,id);
+    if (!row) throw Error('attachment_not_found');
+    return Buffer.from(row.data);
+  }
   const uploads = new Map();
 
   function metaOf(row) {
@@ -214,7 +223,7 @@ export function createAttachmentStore({ db }) {
 
   function get(id) {
     if (typeof id !== 'string' || !id) return undefined;
-    const row = select.get(id);
+    const row = info.get(id);
     return row ? metaOf(row) : undefined;
   }
 
@@ -225,5 +234,5 @@ export function createAttachmentStore({ db }) {
     return { ...metaOf(row), data: Buffer.from(row.data) };
   }
 
-  return { begin, chunk, finish, cancel, get, read, metaOf };
+  return { begin, chunk, finish, cancel, get, read, range, metaOf };
 }

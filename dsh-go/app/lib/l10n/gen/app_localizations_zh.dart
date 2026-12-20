@@ -17204,6 +17204,60 @@ class L10nZh extends L10n {
   String get appSlogan => '随时随刻，想go就Go！';
 
   @override
+  String get ubuntuTitle => 'Ubuntu 执行环境';
+
+  @override
+  String get ubuntuOffline => '本机离线运行 Python 和 Shell';
+
+  @override
+  String get ubuntuReview => '核对本次操作';
+
+  @override
+  String get ubuntuNotice => '命令可读取本任务已授权的全部输入，输出将发送给工作模型。导出会在资料空间新建文件。';
+
+  @override
+  String get ubuntuOnce => '允许一次';
+
+  @override
+  String get ubuntuRelease => '释放环境';
+
+  @override
+  String get ubuntuLose => '将停止运行中的命令并丢弃工作区。已交付的文件会保留。';
+
+  @override
+  String get ubuntuRefresh => '刷新';
+
+  @override
+  String get ubuntuReady => '已内置，首次执行时启动';
+
+  @override
+  String get ubuntuUnavailable => '环境不可用';
+
+  @override
+  String get ubuntuRequirements => '需要内置 Ubuntu 的 ARM64 Preview 和 Android 10 或更高版本。';
+
+  @override
+  String get ubuntuDisk => '缓存及暂存文件';
+
+  @override
+  String get ubuntuRunning => '运行中的环境';
+
+  @override
+  String get ubuntuPending => '已预留';
+
+  @override
+  String get ubuntuClear => '清理镜像缓存';
+
+  @override
+  String get ubuntuLimits => '无网络，每次执行需确认。一次只运行一个任务环境，空闲 120 秒后释放。工作区为临时存储，初始附件固定，单次运行最长 5 分钟。';
+
+  @override
+  String get ubuntuCache => '清理后下次运行会从安装包重新解压，无需下载。';
+
+  @override
+  String get ubuntuBinary => '请用外部应用打开或分享此文件。';
+
+  @override
   String get updateCheck => '检查更新';
 
   @override

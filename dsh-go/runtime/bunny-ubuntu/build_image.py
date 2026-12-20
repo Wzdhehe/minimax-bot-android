@@ -119,6 +119,12 @@ def build(a):
         c.put('work', stat.S_IFDIR | 0o755)
         c.put('work/input', stat.S_IFDIR | 0o755)
         c.put('wheels', stat.S_IFDIR | 0o755)
+        for wheel, pin in json.loads((HERE/'offline.json').read_text()).items():
+            src=(a.wheels or a.ubuntu.parent/'wheels')/wheel
+            check(src,pin['sha256'])
+            if src.stat().st_size!=pin['bytes']:
+                raise ValueError(wheel)
+            c.put('wheels/'+wheel,stat.S_IFREG|0o444,src.read_bytes())
         c.put('dev/console', stat.S_IFCHR | 0o600, device=(5, 1))
         c.put('init', stat.S_IFREG | 0o755, (HERE/'guest/init.py').read_bytes())
         for name in ['python3','python','pip3','pip']:
@@ -130,7 +136,11 @@ def build(a):
     assets.mkdir(parents=True,exist_ok=True)
     (assets/'kernel.dat').write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
     shutil.copyfile(a.out/'root.gz',assets/'root.dat')
-    manifest=json.dumps({'abi':'arm64-v8a','format':2,'files':lock,'preinstalled':packages},indent=2)+'\n'
+    manifest=json.dumps({
+        'abi':'arm64-v8a', 'format':2, 'guest_sha256':sha(HERE/'guest/init.py'),
+        'build_inputs':{n:sha(HERE/n) for n in ('wheels.json','offline.json','build_image.py')},
+        'files':lock, 'preinstalled':packages,
+    },indent=2)+'\n'
     (assets/'boot.json').write_text(manifest)
     print('Bundled Ubuntu assets:',sum((assets/n).stat().st_size for n in ('boot.json','root.dat','kernel.dat')),'bytes')
 

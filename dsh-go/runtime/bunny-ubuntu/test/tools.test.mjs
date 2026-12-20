@@ -17,6 +17,8 @@ test('deny invalid or ungranted calls before dispatch',async()=>{
   for(const [name,params] of [['ubuntu_read',{path:'../db'}],['ubuntu_write',{path:'/work/input/a',content:''}],
     ['bash',{command:'pwd',timeout:1}],['bash',{command:'pwd',run_in_background:true}],
     ['python',{code:'x',timeout_ms:300001}],['pip_install',{packages:['--index-url']}],
+    ['ubuntu_export',{path:'input/report.csv'}],['ubuntu_export',{path:'../db.zip'}],
+    ['ubuntu_glob',{pattern:'*',path:'/data'}],['ubuntu_grep',{pattern:'.',limit:201}],
     ['python',{code:'a'.repeat(262144)}],['export',{}],['run_code',{code:'x'}]]){
     assert.equal((await a.call({name,params,callId:name})).error,'invalid_request');
   }
@@ -27,8 +29,12 @@ test('deny invalid or ungranted calls before dispatch',async()=>{
 test('every supported call keeps its own payload and bounded deadline',async()=>{
   const pairs={bash:{command:'pwd'},python:{code:'print(42)'},ubuntu_read:{path:'a',offset:1},
     ubuntu_write:{path:'a',content:''},ubuntu_edit:{file_path:'/work/a',old_string:'a',new_string:'b'},
+    ubuntu_grep:{pattern:'hi',output_mode:'count'},ubuntu_glob:{pattern:'*'},
+    ubuntu_export:{path:'report.csv'},
     pip_install:{packages:['numpy==2.2.6']},ubuntu_unzip:{path:'input/test.zip',destination:'unpacked'}};
   const fields={ubuntu_read:{content:'text',next_offset:2},ubuntu_write:{bytes_written:0,overwritten:false},
+    ubuntu_grep:{content:'a:1',next_offset:null},ubuntu_glob:{content:'a',next_offset:null},
+    ubuntu_export:{id:'file_export',name:'report.csv',size:2,created:true},
     ubuntu_edit:{bytes_written:1,overwritten:true},ubuntu_unzip:{entries:1,bytes:1}};
   const expected=name=>({ok:true,...(fields[name]??{exit_code:0,output:'',truncated:false})});
   let approved;
@@ -57,4 +63,8 @@ test('approval race cannot dispatch canceled or concurrent work',async()=>{
 test('nonzero exit, bad result and transport failure do not report success',async()=>{
   for(const [invoke,error] of [[()=>'{','invalid_result'],[()=>'{"ok":true,"exit_code":1,"output":"failed","truncated":false}','nonzero_exit'],
     [()=>{throw Error('timeout');},'timeout']])assert.equal((await adapter({invoke}).call(command)).error,error);
+});
+test('oversized tool output is rejected, including forged successful executions',async()=>{
+  const invoke=()=>JSON.stringify({ok:true,exit_code:0,stdout:'z'.repeat(65537),stderr:'',truncated:false});
+  assert.equal((await adapter({invoke}).call(command)).error,'invalid_result');
 });

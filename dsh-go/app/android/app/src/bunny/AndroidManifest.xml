@@ -8,6 +8,9 @@
         </intent>
     </queries>
     <application>
+        <service android:name="bunny.ubuntu.WorkerService" android:exported="false"
+            android:process=":ubuntu_guest" android:isolatedProcess="true"
+            android:enabled="${ubuntuEnabled}" android:stopWithTask="true"/>
         <service android:name=".bot.BunnyPhoneService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:label="Bunny · Phone Use" android:enabled="false" android:exported="true">

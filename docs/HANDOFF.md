@@ -1,6 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · 交互浏览器和可选 Ubuntu 环境
+
+- Browser-Interactive、Ubuntu-Runtime 均基于 5eb521a。Ubuntu 原补丁独立索引树 28e71e4cb2b6f1adc6dde57975537ef157cb41d8。合并时重新生成两套文案，在 run_code 同时限制 skill 和 Ubuntu 子调用，保留插件入口和 MMX。
+- 按用户指定，浏览器默认询问，自动及完全允许模式在前台自动处理符合条件的公开浏览请求。仍有单次原生授权，接管中暂停，交还时拒绝旧浏览器请求后再追加。支持同站重定向、历史、选择、连续只读操作及设备内候选点定位。网页第三方脚本、跨站重定向、登录和提交未开放，Chromium 动态夹具不代表实际 SPA 支持。
+- Ubuntu 接线限 ARM64 Preview 显式设置 bunnyUbuntuBundle，详见 dsh-go/runtime/bunny-ubuntu/BUILD.md 和 DEVICE.md。无镜像保持关闭。全局一个 Guest，每任务最多一个初始本地附件，断网，逐次确认，任务结束或空闲 120 秒释放，临时文件应先发布。
+- 合并后 Node 定向 35 项、Chromium 本地夹具 6 组、Flutter 浏览器和 Ubuntu 13 项通过。Linux Preview 无 Ubuntu 镜像的模拟集成通过，含插件技能持久化。未复跑外部开发者的 QEMU 实验。未构建 APK，未验证真机 WebView、Binder、TCG、前后台接管和真实模型。
+- ECJ 首次使用完整 android-all 与 java.base 重名，改用现有 Android API 类库编译 Ubuntu Java 通过。Kotlin 联合编译含 Ubuntu 通道、模型、浏览器与手机模块，JVM 浏览器和手机专项 52 项通过。
+
 ## Bunny Preview · 插件市场、账号和 Skills 接线
 
 - 基于 5eb521a 依次合并 Plugins-Integration 的 main 和 wiring，22 个文件与包内副本一致。中国区设备码登录与刷新由 Main 处理，令牌限插件下载，保留原 BYOK、MMX 和 ASR。插件和 Skills 支持导入与启停，主聊和任务按需读取。未开放脚本、MCP 或 Hooks。

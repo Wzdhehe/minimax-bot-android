@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
+import 'ubuntu/ubuntu.dart';
 import 'bunny_home.dart' show BunnyHome;
 import 'plugin_compat/mmx_dispatch.dart';
 import 'bunny_phone.dart';
@@ -154,6 +155,15 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     });
     try {
       final request = widget.request;
+      if (isUbuntuTool(request.permissionAction) && decision == 'allow') {
+        await approveUbuntu(context, request.sessionId, request.requestId,
+          () => mounted && _canAct && widget.request.requestId == request.requestId &&
+              request.permissionExpiresAtMs > DateTime.now().millisecondsSinceEpoch &&
+              widget.request.sessionId == request.sessionId,
+          () => widget.onPermission(decision));
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       if (request.permissionAction == 'browser' && decision == 'allow') {
         final question = _steps.first.question;
         await BunnyBrowser.approve(request.sessionId, request.requestId, question,
@@ -309,6 +319,15 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     final request = widget.request;
     final mode = BunnyHome.mediaMode(context);
     final question = request.question ?? _steps.firstOrNull?.question ?? '';
+    if (_canAct && widget.pending && !_busy && bunnyBrowserAutomatic(mode, request, question)) {
+      return BunnyBrowserDispatch(
+        key: ValueKey(request.requestId), request: request, question: question, mode: mode,
+        valid: () => mounted && _canAct && widget.pending && !_busy && widget.request.requestId == request.requestId &&
+            widget.request.sessionId == request.sessionId && BunnyHome.mediaMode(context) == mode,
+        resolve: () => widget.onPermission('allow'),
+        fallback: _manual(context, theme, colors, zh, request),
+      );
+    }
     if (_canAct && !_busy && request.expiresAtMs > DateTime.now().millisecondsSinceEpoch && request.kind == 'permission' &&
         automaticMmx(mode, request.permissionAction ?? '', question)) {
       return MmxDispatch(

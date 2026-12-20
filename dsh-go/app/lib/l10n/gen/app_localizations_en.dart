@@ -18123,6 +18123,63 @@ class L10nEn extends L10n {
   String get appSlogan => 'Anytime, anywhere. Just Go!';
 
   @override
+  String get ubuntuTitle => 'Ubuntu runtime';
+
+  @override
+  String get ubuntuOffline => 'Run Python and shell commands offline';
+
+  @override
+  String get ubuntuReview => 'Review this operation';
+
+  @override
+  String get ubuntuNotice =>
+      'Commands can read all inputs approved for this task. Output goes to the task model. Export creates a new file in the library.';
+
+  @override
+  String get ubuntuOnce => 'Allow once';
+
+  @override
+  String get ubuntuRelease => 'Release environment';
+
+  @override
+  String get ubuntuLose => 'This stops running commands and discards the workspace. Published files are kept.';
+
+  @override
+  String get ubuntuRefresh => 'Refresh';
+
+  @override
+  String get ubuntuReady => 'Bundled · starts on first use';
+
+  @override
+  String get ubuntuUnavailable => 'Runtime unavailable';
+
+  @override
+  String get ubuntuRequirements => 'Requires an ARM64 Preview with Ubuntu and Android 10 or later.';
+
+  @override
+  String get ubuntuDisk => 'Cache and staging';
+
+  @override
+  String get ubuntuRunning => 'Running environments';
+
+  @override
+  String get ubuntuPending => 'Reserved';
+
+  @override
+  String get ubuntuClear => 'Clear image cache';
+
+  @override
+  String get ubuntuLimits =>
+      'Offline. Each action needs approval. One temporary workspace at a time, released after 120 seconds idle. Inputs are fixed at startup. Commands run for up to five minutes.';
+
+  @override
+  String get ubuntuCache =>
+      'After clearing the cache, the next run extracts the image from the app without downloading.';
+
+  @override
+  String get ubuntuBinary => 'Open this file in another app or share it.';
+
+  @override
   String get updateCheck => 'Check for updates';
 
   @override

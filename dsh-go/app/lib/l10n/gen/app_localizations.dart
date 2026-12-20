@@ -31607,6 +31607,114 @@ abstract class L10n {
   /// **'随时随刻，想go就Go！'**
   String get appSlogan;
 
+  /// No description provided for @ubuntuTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Ubuntu 执行环境'**
+  String get ubuntuTitle;
+
+  /// No description provided for @ubuntuOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机离线运行 Python 和 Shell'**
+  String get ubuntuOffline;
+
+  /// No description provided for @ubuntuReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'核对本次操作'**
+  String get ubuntuReview;
+
+  /// No description provided for @ubuntuNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令可读取本任务已授权的全部输入，输出将发送给工作模型。导出会在资料空间新建文件。'**
+  String get ubuntuNotice;
+
+  /// No description provided for @ubuntuOnce.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许一次'**
+  String get ubuntuOnce;
+
+  /// No description provided for @ubuntuRelease.
+  ///
+  /// In zh, this message translates to:
+  /// **'释放环境'**
+  String get ubuntuRelease;
+
+  /// No description provided for @ubuntuLose.
+  ///
+  /// In zh, this message translates to:
+  /// **'将停止运行中的命令并丢弃工作区。已交付的文件会保留。'**
+  String get ubuntuLose;
+
+  /// No description provided for @ubuntuRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get ubuntuRefresh;
+
+  /// No description provided for @ubuntuReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'已内置，首次执行时启动'**
+  String get ubuntuReady;
+
+  /// No description provided for @ubuntuUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'环境不可用'**
+  String get ubuntuUnavailable;
+
+  /// No description provided for @ubuntuRequirements.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要内置 Ubuntu 的 ARM64 Preview 和 Android 10 或更高版本。'**
+  String get ubuntuRequirements;
+
+  /// No description provided for @ubuntuDisk.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存及暂存文件'**
+  String get ubuntuDisk;
+
+  /// No description provided for @ubuntuRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行中的环境'**
+  String get ubuntuRunning;
+
+  /// No description provided for @ubuntuPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'已预留'**
+  String get ubuntuPending;
+
+  /// No description provided for @ubuntuClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理镜像缓存'**
+  String get ubuntuClear;
+
+  /// No description provided for @ubuntuLimits.
+  ///
+  /// In zh, this message translates to:
+  /// **'无网络，每次执行需确认。一次只运行一个任务环境，空闲 120 秒后释放。工作区为临时存储，初始附件固定，单次运行最长 5 分钟。'**
+  String get ubuntuLimits;
+
+  /// No description provided for @ubuntuCache.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理后下次运行会从安装包重新解压，无需下载。'**
+  String get ubuntuCache;
+
+  /// No description provided for @ubuntuBinary.
+  ///
+  /// In zh, this message translates to:
+  /// **'请用外部应用打开或分享此文件。'**
+  String get ubuntuBinary;
+
   /// No description provided for @updateCheck.
   ///
   /// In zh, this message translates to:

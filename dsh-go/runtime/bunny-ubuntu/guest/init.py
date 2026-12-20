@@ -98,7 +98,79 @@ def unzip(a):
         os.rename(d, out)
     return dict(entries=len(members), bytes=total)
 
+def search(op, a):
+    import fnmatch
+    import re
+    base = ROOT if a.get('path','.') in ('.','/work') else path(a['path'])
+    require(base.is_file() or base.is_dir(), 'not_found')
+    pattern = a['pattern']
+    require(0 < len(pattern) <= 512)
+    limit, offset = a.get('limit',100), a.get('offset',0)
+    require(1 <= limit <= 200 and 0 <= offset <= 100000)
+    mode = a.get('output_mode','files_with_matches')
+    glob = pattern if op == 'glob' else a.get('glob','*')
+    require(not glob.startswith('/') and '..' not in glob.split('/'))
+    if op == 'grep':
+        regex = re.compile(re.escape(pattern) if a.get('literal') else pattern,
+                           re.I if a.get('ignore_case') else 0)
+
+    def files():
+        if base.is_file():
+            yield base
+            return
+        for folder, dirs, names in os.walk(base,followlinks=False):
+            dirs.sort()
+            for name in sorted(names):
+                p = Path(folder)/name
+                if not p.is_symlink() and p.is_file():
+                    yield p
+
+    def matches():
+        scanned = 0
+        for index,p in enumerate(files()):
+            require(index < 20000, 'search_limit')
+            rel = p.relative_to(ROOT).as_posix()
+            key = p.relative_to(base).as_posix() if p != base else p.name
+            if not (fnmatch.fnmatchcase(key,glob) or
+                    glob.startswith('**/') and fnmatch.fnmatchcase(key,glob[3:])):
+                continue
+            if op == 'glob':
+                yield rel
+                continue
+            if p.stat().st_size > MAX_TEXT:
+                continue
+            scanned += p.stat().st_size
+            require(scanned <= 16*MIB, 'search_limit')
+            try:
+                text = read_text(p)
+            except ValueError:
+                continue
+            count = 0
+            for number,line in enumerate(text.splitlines(),1):
+                if regex.search(line):
+                    count += 1
+                    if mode == 'content':
+                        yield f'{rel}:{number}:{line[:512]}'
+                    elif mode == 'files_with_matches':
+                        yield rel
+                        break
+            if mode == 'count' and count:
+                yield f'{rel}:{count}'
+
+    rows, size = [], 0
+    for i,row in enumerate(matches()):
+        if i < offset:
+            continue
+        size += len(row.encode()) + 1
+        if len(rows) == limit or size > 24576:
+            return dict(content='\n'.join(rows),next_offset=i)
+        rows.append(row)
+    return dict(content='\n'.join(rows),next_offset=None)
+
+
 def execute(op, a):
+    if op in ('grep','glob'):
+        return search(op,a)
     if op in ('read','write','edit'):
         return file_tool(op, a)
     if op == 'unzip':
@@ -117,18 +189,21 @@ def execute(op, a):
         versions = {d.metadata['Name'].lower().replace('_','-'):d.version for d in metadata.distributions()}
         if all(versions.get(pkg.lower().replace('_','-'))==version for pkg,version in
                (item.split('==') for item in packages)):
-            return dict(exit_code=0,output='Already installed',truncated=False)
+            return dict(exit_code=0,output='Already installed',stdout='Already installed',stderr='',truncated=False)
+        require(packages==['xlrd==2.0.2'], 'package_not_allowed')
         argv = [sys.executable, '-I', '-m', 'pip', '--isolated', '--disable-pip-version-check',
                 'install','--no-index','--no-cache-dir','--only-binary=:all:', '--no-compile',
                 '--find-links=/wheels','--target=/work/site','--upgrade',*packages]
     else:
         raise ValueError('unknown_tool')
-    with tempfile.TemporaryFile() as f:
-        p = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
-        f.seek(0)
-        data = f.read(65537)
-        return dict(exit_code=p.returncode, output=data[:65536].decode(errors='replace'),
-                    truncated=len(data)>65536)
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        p = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+        out.seek(0)
+        err.seek(0)
+        stdout,stderr = out.read(49153),err.read(16385)
+        return dict(exit_code=p.returncode, stdout=stdout[:49152].decode(errors='replace'),
+                    stderr=stderr[:16384].decode(errors='replace'),
+                    truncated=len(stdout)>49152 or len(stderr)>16384)
 
 def worker(request, result):
     # Only PID 1 owns the UART. Processes do not inherit a terminal or host environment.
@@ -138,6 +213,7 @@ def worker(request, result):
         os.dup2(devnull,n)
     for name, val in [('CORE',0),('NOFILE',128),('NPROC',48),('FSIZE',256*MIB),('CPU',270)]:
         resource.setrlimit(getattr(resource, 'RLIMIT_'+name),(val,val))
+    require(ctypes.CDLL(None).prctl(38,1,0,0,0)==0)  # no_new_privs
     os.setgroups([])
     os.setgid(1000)
     os.setuid(1000)
@@ -151,6 +227,7 @@ def worker(request, result):
         op, a = request['name'], request['args']
         if op == 'export':
             p = path(a['path'])
+            require(p.parent == ROOT and p.name == a['path'] and not p.is_symlink(), 'invalid_artifact')
             require(p.is_file() and p.stat().st_size <= 32*MIB, 'artifact_limit')
             with p.open('rb') as src:
                 while buf := src.read(65536):
@@ -197,14 +274,14 @@ def main():
         require(libc.mount(name, target, name, 0, None)==0)
     # Linux rootfs is tmpfs, normally limited to half of RAM. Allow the
     # reviewed image, staged inputs and up to 256 MiB extracted data to coexist.
-    require(libc.mount(None,b'/',None,32,b'size=800m')==0, 'rootfs_limit')
+    require(libc.mount(None,b'/',None,32,b'size=800m,nr_inodes=48000')==0, 'rootfs_limit')
     os.chmod('/',0o755)
     os.makedirs('/work/input',exist_ok=True)
     os.chmod('/work',0o1777)
     os.chmod('/tmp',0o1777)
     # A small tmpfs for native libraries using POSIX shared memory.
     os.makedirs('/dev/shm',exist_ok=True)
-    require(libc.mount(b'tmpfs',b'/dev/shm',b'tmpfs',6,b'size=32m')==0)
+    require(libc.mount(b'tmpfs',b'/dev/shm',b'tmpfs',6,b'size=32m,nr_inodes=1024')==0)
     fd = os.open('/dev/ttyAMA0',os.O_RDWR|os.O_NOCTTY)
     tty.setraw(fd)
     def send(buf):

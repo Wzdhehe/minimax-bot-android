@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
 import 'bunny_mmx.dart';
+import 'ubuntu/ubuntu.dart';
 import 'bunny_theme.dart';
 
 const bunnyPermissionModes = ['default', 'auto', 'bypassPermissions'];
@@ -31,8 +32,8 @@ String bunnyPermissionTitle(BuildContext context, String mode) {
 String bunnyPermissionDescription(BuildContext context, String mode) {
   final zh = Localizations.localeOf(context).languageCode == 'zh';
   return switch (mode) {
-    'auto' => zh ? '生图、语音合成可自动调用并计费，视频需确认' : 'Images and speech may incur charges automatically. Video requires confirmation.',
-    'bypassPermissions' => zh ? '生图、语音、视频可自动计费。浏览器操作、手机操控、记忆与账本写入、计划变更和部分任务操作仍需确认' : 'Media may incur charges automatically. Browser actions, phone control, memory and ledger writes, schedule changes and some task actions still require confirmation',
+    'auto' => zh ? '前台可自动浏览公开网页。生图、语音合成可自动计费，视频和 Ubuntu 操作需确认' : 'Public browsing can run automatically in the foreground. Images and speech may incur charges automatically. Video and Ubuntu require confirmation.',
+    'bypassPermissions' => zh ? '生图、语音、视频可自动计费。前台可自动浏览公开网页。Ubuntu 操作、手机操控、记忆与账本写入、计划变更和部分任务操作仍需确认' : 'Media may incur charges automatically. Public browsing can run automatically in the foreground. Ubuntu, phone control, memory and ledger writes, schedule changes and some task actions still require confirmation',
     _ => zh ? '敏感操作需确认' : 'Confirm sensitive actions',
   };
 }
@@ -290,6 +291,7 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
+                const UbuntuSettingsTile(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l.bunnyExecMmxTitle),
