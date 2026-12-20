@@ -58,6 +58,17 @@ test('verifier must return the agreed envelope, no assistant uses ordinary revie
   );
 });
 
+test('a source label without an observed fetch cannot close a citation task', async () => {
+  const content = JSON.stringify({
+    request: 'Research 0', criteria: 'show the source', answer: 'Source: example.org', files: [], sources: [],
+  });
+  const review = JSON.parse(await checkEvidence({
+    helpers: () => answer(pass), signal: new AbortController().signal, content, valid,
+  }));
+  assert.equal(review.verdict, 'uncertain');
+  assert.match(review.reason, /缺少可核查的来源/);
+});
+
 test('only same-round successful source observations corroborate prices, mismatches block pass', async () => {
   const text = '1999元 ' + source;
   const fetch = {
