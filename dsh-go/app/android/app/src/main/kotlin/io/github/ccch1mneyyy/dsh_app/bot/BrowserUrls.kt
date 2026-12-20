@@ -22,6 +22,13 @@ internal object BrowserUrls {
         require(!Regex("""(?i)(?:^|[/&?=._-])(delete|logout|unsubscribe|purchase|submit|transfer|approve|confirm|send|remove)(?:$|[/&?=._-])|提交|购买|转账|删除|发送""").containsMatchIn(decoded))
         return url
     }
+    fun fragment(url:String,origin:String) {
+        check(url,origin)
+        val path=url.removePrefix("https://$origin")
+        require(path.matches(Regex("""/(?:docs|guide|help|wiki|about|news|articles|posts|feed|pages|results|more|list)(?:/[a-zA-Z0-9_.-]+)*/?(?:\?page=\d{1,5})?""")))
+        require("//" !in path && ".." !in path &&
+            !Regex("(?i)login|auth|captcha|password|checkout|payment|account|bank|token|secret|session|download|sign[-_]?in").containsMatchIn(path))
+    }
     fun redirect(origin:String, from:String, location:String, hops:Int):String {
         require(hops in 0..4 && location.isNotBlank() && location.length<=2048 && '\\' !in location)
         val next=URI(check(from,origin)).resolve(location).toASCIIString()

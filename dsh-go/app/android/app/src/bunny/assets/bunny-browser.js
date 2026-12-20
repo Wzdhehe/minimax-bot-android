@@ -10,7 +10,7 @@
   if (!state || !(state.refs instanceof Map)) {
     state = {refs:new Map()};
     Object.defineProperty(window,'__bunnyPage',{value:state});
-    const invalidate = () => state.refs.clear();
+    const invalidate = () => { state.refs.clear(); state.pending=null; };
     state.observer = new MutationObserver(invalidate);
     state.observer.observe(document,{subtree:true,attributes:true,characterData:true,childList:true});
     for (const name of ['popstate','hashchange','pagehide','resize','input','change'])
@@ -40,6 +40,15 @@
     state.refs.clear();
     return reject('protected_page');
   }
+  if(command.handback) {
+    state.refs.clear();
+    state.pending=null;
+    // Never resume a private/editor session or retain manually entered search text.
+    if(document.querySelector('[contenteditable],iframe,input:not([type=search]):not([type=hidden]),textarea') ||
+        privatePage.test(document.body.innerText)) return reject('protected_page');
+    for(const field of document.querySelectorAll('input[type=search]')) field.value='';
+    for(const select of document.querySelectorAll('select')) select.selectedIndex=-1;
+  }
   const painted = el => {
     if (!el || el.closest('[hidden],[inert],[aria-hidden=true]')) return false;
     for(let p=el;p;p=p.parentElement) {
@@ -49,10 +58,16 @@
     return true;
   };
   const probe=[];
-  const mayProbe=action==='inspect' && !command.hints &&
+  const visual=action==='locate' || (action==='click' && state.refs.get(input.ref)?.info.kind==='icon');
+  const publicSurface=(visual || action==='inspect' && !command.hints) &&
     !document.querySelector('input,textarea,[contenteditable],iframe,form,select,canvas,video') &&
     !privatePage.test(document.body.innerText.slice(0,32000)) &&
     !secret.test(document.body.innerText.slice(0,32000));
+  const mayProbe=action==='inspect' && !command.hints && publicSurface;
+  if(visual && (!publicSurface || scrollX || scrollY ||
+     (window.visualViewport && (visualViewport.scale!==1 || visualViewport.offsetLeft || visualViewport.offsetTop)) || document.body.innerText.length>32000 ||
+     document.querySelector('object,embed,audio,svg text,[role=textbox]') ||
+     privatePage.test(location.href) || secret.test(location.href))) return reject('protected_page');
   function point(el,rects,interactive=false,pinned=null) {
     if (!painted(el)) return null;
     for(const r of rects) {
@@ -72,17 +87,86 @@
     }
     return null;
   }
+  const safeId = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+  function panel(tab) {
+    const id=tab.getAttribute('aria-controls');
+    const dest=id && safeId.test(id) && document.getElementById(id);
+    return dest && dest.matches('[role=tabpanel]') && !dest.contains(tab) ? dest : null;
+  }
+  function section(id) {
+    const dest=document.getElementById(id);
+    return dest && dest.matches('div,section,article') && !dest.closest('form,[contenteditable]') &&
+      !dest.querySelector('input,textarea,iframe,select,form,[contenteditable]') ? dest : null;
+  }
+  // Only a declarative same-site GET with an explicit, local, inert target.
+  // Never evaluate trigger expressions or forward form data or site headers.
+  function fragment(el,label,pos) {
+    const target=el.getAttribute('hx-target')||'';
+    const swap=el.getAttribute('hx-swap')||'innerHTML';
+    const path=el.getAttribute('hx-get')||'';
+    if(!label || !/^\/(?:docs|guide|help|wiki|about|news|articles|posts|feed|pages|results|more|list)(?:\/[a-z0-9_.-]+)*\/?(?:\?page=\d{1,5})?$/i.test(path) ||
+       path.includes('//') || path.includes('..') || privatePage.test(path) || dangerous.test(path) ||
+       secret.test(path) || !target.startsWith('#') || !safeId.test(target.slice(1)) ||
+       !section(target.slice(1)) || !['innerHTML','beforeend'].includes(swap) ||
+       el.closest('form,[hx-post],[hx-put],[hx-patch],[hx-delete],[hx-include],[hx-vals],[hx-headers],[contenteditable]')) return null;
+    return {kind:'fragment',label,pos,href:new URL(path,location.href).href,id:target.slice(1),swap};
+  }
+  function render(info,html) {
+    const dest=section(info.id);
+    if(!dest || (state.loads||0)>=12 || html.length>65536) return reject('fragment_blocked');
+    const tpl=document.createElement('template');
+    tpl.innerHTML=html;
+    const root=tpl.content;
+    if(root.querySelector('form,input,textarea,select,iframe,[contenteditable]') ||
+       privatePage.test(root.textContent) || secret.test(root.textContent)) return reject('protected_page');
+    // Never adopt a node or attribute from the remote response.
+    const output=document.createDocumentFragment();
+    const blocks=root.querySelectorAll('p,h1,h2,h3,h4,li,pre,td');
+    if(!blocks.length || blocks.length>128) return reject('fragment_blocked');
+    for(const item of blocks) {
+      if(item.closest('[hidden],[inert],[aria-hidden=true],noscript,svg,math') ||
+         item.querySelector('script,style,noscript,template,[hidden],[inert],[aria-hidden=true],svg,math,p,li,td')) continue;
+      const line=clean(item.textContent);
+      if(!line) continue;
+      const block=document.createElement('p');
+      block.textContent=line.slice(0,1000);
+      output.append(block);
+    }
+    if(!output.childNodes.length) return reject('fragment_blocked');
+    if(info.swap==='beforeend') dest.append(output);
+    else dest.replaceChildren(output);
+    state.loads=(state.loads||0)+1;
+    return {updated:true};
+  }
   function describe(el,pinned=null) {
     if (!el.isConnected || el.closest('[aria-disabled=true],:disabled') || getComputedStyle(el).pointerEvents==='none') return null;
     const pos=point(el,el.getClientRects(),true,pinned);
     if(!pos) return null;
     const label=clean(el.getAttribute('aria-label') || el.placeholder || el.innerText || '').slice(0,90);
     if (dangerous.test(label)) return null;
-    if(el.matches('a[href]') && label) {
+    if(el.matches('button[hx-get],a[hx-get]')) return fragment(el,label,pos);
+    if(el.matches('button[role=tab]') && label && el.closest('[role=tablist]') && panel(el))
+      return {kind:'tab',label,pos,id:panel(el).id};
+    if(el.matches('a[href]') && (label || visual)) {
       const url=new URL(el.href,location.href);
       const target=decodeURIComponent(url.href);
       if(url.protocol!=='https:'||url.origin!==location.origin||url.username||url.password||
          el.matches('[download],[ping]')||privatePage.test(target)||dangerous.test(target)||secret.test(target)) return null;
+      if(!label) {
+        const icon=el.firstElementChild;
+        if(!visual || el.children.length!==1 || el.textContent.trim() || el.hasAttribute('aria-label') ||
+           !icon?.matches('svg,img') || icon.querySelector('foreignObject,image,use,animate,script') ||
+           !/^\/(docs|guide|help|wiki|about|news|articles)(\/[a-z0-9_-]+)*\/?$/i.test(url.pathname) ||
+           url.search || url.hash || !painted(icon)) return null;
+        const r=icon.getBoundingClientRect();
+        if(r.width<10||r.height<10||r.width>80||r.height>80||r.top<0||r.left<0||
+           r.bottom>innerHeight||r.right>innerWidth) return null;
+        for(const u of [.1,.5,.9]) for(const v of [.1,.5,.9]) {
+          if(!el.contains(document.elementFromPoint(r.left+r.width*u,r.top+r.height*v))) return null;
+        }
+        return {kind:'icon',label:url.pathname,href:url.href,pos,
+          box:[r.left/innerWidth,r.top/innerHeight,r.right/innerWidth,r.bottom/innerHeight]};
+      }
       return {kind:'link',label,href:url.href,pos};
     }
     if(el.matches('details > summary:first-of-type') && label) return {kind:'disclosure',label,pos};
@@ -95,20 +179,42 @@
     }
     return null;
   }
-  if (['click','fill','select','select_option'].includes(action)) {
+  if (['click','fragment','fill','select','select_option'].includes(action)) {
     const old=state.refs.get(input.ref);
     if(!old) return stale();
     const {el,info}=old;
     let fresh;
     try { fresh=describe(el,info.pos); } catch { return stale(); }
     if(JSON.stringify(fresh)!==JSON.stringify(info)) return stale();
-    if(action==='click' ? !['link','disclosure'].includes(info.kind) :
+    if(action==='fragment') {
+      state.refs.clear();
+      if(info.kind!=='fragment' || state.pending!==old || !command.commit) return stale();
+      state.pending=null;
+      return render(info,input.html);
+    }
+    if(action==='click' ? !['link','disclosure','tab','fragment','icon'].includes(info.kind) :
        info.kind!==(action==='fill'?'search':'select')) return stale();
     const choice=input.values?.[0];
     if(info.kind==='select'&&!info.options.includes(choice)) return reject('invalid_option');
     if(command.commit) {
       state.refs.clear();
-      if(info.kind==='link') {
+      if(info.kind==='fragment') {
+        state.pending=old;
+        state.refs.set(input.ref,old);
+        return {fragment:info.href};
+      }
+      if(info.kind==='tab') {
+        const group=el.closest('[role=tablist]');
+        const tabs=group.querySelectorAll('button[role=tab]');
+        if(tabs.length>32 || [...tabs].some(other=>!panel(other))) return stale();
+        for(const other of tabs) {
+          other.setAttribute('aria-selected',String(other===el));
+          panel(other).hidden=other!==el;
+          panel(other).setAttribute('aria-hidden',String(other!==el));
+        }
+        return info.pos;
+      }
+      if(info.kind==='link'||info.kind==='icon') {
         // The host fetches the checked GET. Never dispatch link pings or target windows.
         return {destination:info.href};
       } else if(info.kind==='disclosure') el.click();
@@ -134,20 +240,23 @@
       state.refs.clear();
       target.scrollBy({top:target.clientHeight*(up?-.75:.75),behavior:'smooth'});
     }
-    return {x,y};
+    return {x,y,edge:up?target.scrollTop<=0:target.scrollTop+target.clientHeight>=target.scrollHeight-1};
   }
-  if(action!=='inspect') return reject('invalid_action');
+  if(action!=='inspect' && action!=='locate') return reject('invalid_action');
   state.refs.clear();
-  const elements=[];
-  for(const el of [...document.querySelectorAll('a[href],input[type=search],select,summary')].slice(0,1200)) {
+  state.pending=null;
+  const elements=[],icons=[];
+  for(const el of [...document.querySelectorAll('a[href],input[type=search],select,summary,button[role=tab],button[hx-get],a[hx-get]')].slice(0,1200)) {
     let info;
     try { info=describe(el); } catch { continue; }
-    if(!info) continue;
+    if(!info || (action==='locate' && info.kind!=='icon')) continue;
+    if(info.kind==='icon') icons.push(info.box);
     const ref='e'+epoch+'_'+(elements.length+1);
     state.refs.set(ref,{el,info});
     elements.push({ref,kind:info.kind,label:info.label,options:info.options});
-    if(elements.length===32) break;
+    if(elements.length===32 || icons.length===6) break;
   }
+  if(action==='locate') return {icons,elements,title:'',text:'',aspect:innerWidth/innerHeight};
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),range=document.createRange();
   let text='';
   for(let i=0;i<6000 && walker.nextNode() && text.length<2600;i++) {

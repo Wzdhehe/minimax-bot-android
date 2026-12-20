@@ -123,4 +123,78 @@ with sync_playwright() as pw:
     page.set_content('<p><span>Authorization:</span><span>private-content</span></p><p>Public</p>')
     assert run()['text'].strip()=='Public'
     print('PASS sensitive fields and split credential label suppression')
+    page.set_content("""<div role=tablist><button role=tab aria-controls=one>Intro</button>
+      <button role=tab aria-controls=two>Updates</button></div>
+      <section role=tabpanel id=one>A page</section><section role=tabpanel id=two hidden>B page</section>
+      <button hx-get="/docs?page=2" hx-target="#feed" hx-swap="beforeend">More</button>
+      <button hx-get="//private.example/" hx-target="#feed">Outside</button>
+      <button hx-get="/submit" hx-target="#feed">Bad</button>
+      <section id=feed><p>First</p></section>""")
+    tabs=run()['elements']
+    assert [e['label'] for e in tabs]==['Intro','Updates','More'],tabs
+    run('click',True,ref=tabs[1]['ref'])
+    assert run('click',True,ref=tabs[0]['ref'])=={'error':'stale_ref'}
+    assert 'B page' in run()['text'] and 'A page' not in run()['text']
+    def begin():
+        key=ref('fragment')
+        assert run('click',True,ref=key)=={'fragment':'https://fixture.example/docs?page=2'}
+        return key
+    key=begin()
+    page.evaluate("document.querySelector('#feed').append(' updated')")
+    assert run('fragment',True,ref=key,html='<p>stale</p>')=={'error':'stale_ref'}
+    assert run('fragment',True,ref=begin(),html='<input type=password>')=={'error':'protected_page'}
+    outside=[]
+    page.on('request',lambda req:outside.append(req.url))
+    html="""<p onclick="alert(1)">Second<img src="https://outside.example/pixel"></p>
+      <script>window.bad=1</script><p hidden>Private</p><a href="/send">no</a>"""
+    key=begin()
+    assert run('fragment',True,ref=key,html=html)=={'updated':True}
+    assert run('fragment',True,ref=key,html=html)=={'error':'stale_ref'}
+    page.wait_for_timeout(60)
+    assert not outside and not page.evaluate('!!window.bad')
+    assert page.locator('#feed p').all_text_contents()==['First','Second']
+    assert not page.locator('#feed [onclick],#feed img').count()
+    print('PASS tab navigation, late fragment rejection and inert append')
+    page.evaluate("document.querySelector('[hx-get]').removeAttribute('hx-swap')")
+    assert run('fragment',True,ref=begin(),html='<p>Replacement</p>')=={'updated':True}
+    assert page.locator('#feed p').all_text_contents()==['Replacement']
+    print('PASS in-place text replacement')
+    page.set_content("""<a href="/docs"><svg width="40" height="40"><circle cx="20" cy="20" r="20"/></svg></a>
+      <a href="/buy"><svg width="32" height="32"></svg></a>""")
+    assert not run()['elements']
+    icons=run('locate')
+    assert len(icons['icons'])==1 and icons['elements'][0]['label']=='/docs',icons
+    key=icons['elements'][0]['ref']
+    assert run('click',ref=key)['x']>0
+    page.evaluate("document.querySelector('a').href='/other'")
+    assert run('click',True,ref=key)=={'error':'stale_ref'}
+    page.evaluate("document.body.append(document.createElement('textarea'))")
+    assert run('locate')=={'error':'protected_page'}
+    print('PASS icon candidate geometry, changed link and form exclusion')
+    page.set_content('<input type=search value="not-for-model"><p>Public page</p>')
+    def handback():
+        return page.evaluate(script,dict(action='inspect',input={},epoch=800,handback=True))
+    assert handback()['text'].strip()=='Public page' and page.locator('input').input_value()==''
+    page.set_content('<textarea>private</textarea>')
+    assert handback()=={'error':'protected_page'}
+    print('PASS handback resets public search and blocks private editors')
+    # Reuse production CSP, including for the initial response body.
+    import re
+    kt=next((asset.parents[2]/'main/kotlin').rglob('BrowserPage.kt')).read_text()
+    policy=re.search(r'"Content-Security-Policy" to "([^"]+)"',kt)[1]
+    guarded=browser.new_page(service_workers='block')
+    requests=[]
+    def serve(route):
+        requests.append(route.request.url)
+        route.fulfill(content_type='text/html',headers={'Content-Security-Policy':policy},body="""
+          <script>window.ran=true</script><script src="/script.js"></script>
+          <iframe src="https://outside.example/frame"></iframe><img src="https://outside.example/pixel">
+          <button onclick="window.ran=true">Test</button>""")
+    guarded.route('**/*',serve)
+    guarded.goto('https://guard.example/')
+    guarded.locator('button').click()
+    assert not guarded.evaluate('!!window.ran')
+    assert requests==['https://guard.example/'],requests
+    assert guarded.evaluate(script,dict(action='scroll',input={'direction':'up'},epoch=900))['edge']
+    print('PASS production CSP blocks page scripts, handlers, frames and cross-site pixels')
     browser.close()

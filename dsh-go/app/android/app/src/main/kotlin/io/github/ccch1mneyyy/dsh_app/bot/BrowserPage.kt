@@ -29,6 +29,17 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     private var retry:Pair<String,String>? = null
     private var deadline:Runnable? = null
     private var touched=false
+    val canShareIcons get() = !closed && !touched && !manual && ready && web.isShown
+    @Volatile private var paused=false
+    fun pause() {
+        paused=true
+        network.dispatcher.cancelAll()
+        web.onPause()
+    }
+    fun resume() {
+        paused=false
+        web.onResume()
+    }
     var manual = false
         set(value) {
             field=value
@@ -67,6 +78,12 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     }
     fun interrupt() {
         pointer.cancel()
+        fragmentEpoch++
+        if(loadingFragment) {
+            loadingFragment=false
+            network.dispatcher.cancelAll()
+            changed("ready")
+        }
         if (!failed && !ready) fail("interrupted")
     }
     fun open(raw:String, action:String="navigate") {
@@ -76,6 +93,8 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         network.dispatcher.cancelAll()
         pending.set(null)
         current=null
+        fragmentEpoch++
+        loadingFragment=false
         val serial=++document
         ready=false
         failed=false
@@ -106,13 +125,42 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         }
     }
 
-    private fun fetch(raw:String, main:Boolean, serial:Int):Document {
+    @Volatile private var fragmentEpoch=0L
+    private var loadingFragment=false
+    fun fragment(url:String, callback:(String?)->Unit) {
+        check(!closed && !manual && ready && !loadingFragment)
+        val serial=document
+        val token=++fragmentEpoch
+        loadingFragment=true
+        changed("loading")
+        worker.execute {
+            val html=runCatching {
+                val response=fetch(url,true,serial,token).response
+                response.data.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }.getOrNull()
+            handler.post {
+                if(!closed && serial==document && fragmentEpoch==token && !manual && ready) {
+                    loadingFragment=false
+                    changed("ready")
+                    callback(html)
+                }
+            }
+        }
+    }
+
+    private fun fetch(raw:String, main:Boolean, serial:Int, token:Long?=null):Document {
         var url=raw
         val visited=mutableSetOf<String>()
         while(true) {
-            check(!closed && serial==document && !failed)
+            check(!closed && !paused && serial==document && !failed)
             val checked=BrowserUrls.check(url,origin)
-            val request=Request.Builder().url(checked.substringBefore('#')).build()
+            val request=Request.Builder().url(checked.substringBefore('#')).apply {
+                if(token!=null) {
+                    check(token==fragmentEpoch)
+                    BrowserUrls.fragment(checked,origin)
+                    header("HX-Request","true")
+                }
+            }.build()
             require(request.url.host==origin && visited.add(request.url.toString()))
             network.newCall(request).execute().use { response ->
                 if(response.code in setOf(301,302,303,307,308)) {
@@ -125,7 +173,10 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                     val mime=type?.let { it.type+"/"+it.subtype } ?: "text/plain"
                     require(if(main) mime in setOf("text/html","text/plain") else
                         mime in setOf("text/css","image/png","image/jpeg","image/webp","image/gif","image/avif","font/woff2"))
-                    val limit=2L*1024*1024
+                    val limit=if(token==null) 2L*1024*1024 else {
+                        require(mime=="text/html" && type?.charset(Charsets.UTF_8)==Charsets.UTF_8)
+                        65536L
+                    }
                     require(!body.source().request(limit+1))
                     val bytes=body.bytes()
                     val headers=mapOf("Cache-Control" to "no-store","X-Content-Type-Options" to "nosniff",
@@ -178,7 +229,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             }
             override fun shouldInterceptRequest(view:WebView,r:WebResourceRequest):WebResourceResponse =
                 try {
-                    require(!closed && !failed && r.method=="GET")
+                    require(!closed && !paused && !failed && r.method=="GET")
                     val url=r.url.toString()
                     if(r.isForMainFrame) {
                         val doc=requireNotNull(pending.get())
@@ -208,6 +259,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                 val action=retry?.second ?: return
                 clearDeadline()
                 history.commit(target,action)
+                view.clearHistory() // Navigation uses checked GETs from BrowserHistory only.
                 retry=target to "reload"
                 ready=true
                 progress=100
@@ -238,6 +290,42 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             return BrowserPixels.hints(pixels,w,h,boxes)
         } finally {
             pixels.fill(0)
+            image.eraseColor(Color.TRANSPARENT)
+            image.recycle()
+        }
+    }
+    // Only after explicit approval. Render the WebView into clipped 80px tiles.
+    // No window capture, document-sized intermediate bitmap, file or Phone Use path.
+    fun iconStrip(boxes:org.json.JSONArray,aspect:Double):ByteArray {
+        require(canShareIcons && web.width>0 && web.height>0)
+        require(web.scrollX==0 && web.scrollY==0 && kotlin.math.abs(web.width.toDouble()/web.height/aspect-1)<0.01)
+        require(boxes.length() in 1..6)
+        val image=Bitmap.createBitmap(80*boxes.length(),80,Bitmap.Config.ARGB_8888)
+        try {
+            image.eraseColor(Color.WHITE)
+            val canvas=Canvas(image)
+            for(i in 0 until boxes.length()) {
+                val box=boxes.getJSONArray(i)
+                val edges=List(4) { box.getDouble(it).also { v -> require(v in 0.0..1.0) }.toFloat() }
+                val x=edges[0]*web.width
+                val y=edges[1]*web.height
+                val w=edges[2]*web.width-x
+                val h=edges[3]*web.height-y
+                require(w in 1f..320f && h in 1f..320f)
+                val scale=72f/maxOf(w,h)
+                canvas.save()
+                canvas.translate(i*80f+40f-w*scale/2,40f-h*scale/2)
+                canvas.scale(scale,scale)
+                canvas.clipRect(0f,0f,w,h)
+                canvas.translate(-x,-y)
+                web.draw(canvas)
+                canvas.restore()
+            }
+            return java.io.ByteArrayOutputStream().use { stream ->
+                check(image.compress(Bitmap.CompressFormat.JPEG,85,stream))
+                stream.toByteArray()
+            }
+        } finally {
             image.eraseColor(Color.TRANSPARENT)
             image.recycle()
         }

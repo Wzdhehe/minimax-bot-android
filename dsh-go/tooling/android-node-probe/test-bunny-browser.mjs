@@ -95,3 +95,39 @@ test('bounded wait and text query reject network and script variants',()=>{
   for(const timeout of [-1,3001,'500',0.5]) assert.equal(browserQuestion({action:'wait',input:{kind:'timeout',timeout}}),null);
   assert.equal(browserQuestion({action:'query',input:{kind:'text',selector:'input'}}),null);
 });
+
+test('seek branches are bounded read-only steps',()=>{
+  for (const op of ['seek','seek_up']) {
+    const ask=target=>browserQuestion({action:'flow',input:{steps:[{op,target}]}});
+    assert.equal(ask('Guide'),'');
+    for(const bad of ['password','',12,'a\nB']) assert.equal(ask(bad),null);
+    assert.equal(browserQuestion({action:'flow',input:{steps:[{op,target:'X',then:'click'}]}}),null);
+  }
+});
+test('locate pins the image model, asks once and never logs the frame handle',async()=>{
+  const run={...task(),model:{...model,inputs:['text','image']}};
+  const locate={action:'locate',input:{}};
+  await coordinate(run,{input:input(),check(){},client:{stream({onEvent}){onEvent(tool(locate))}}},()=>{});
+  const permission=run.ask.permission;
+  validatePermissionCard(permission);
+  assert.equal(run.ask.steps[0].question,'Browser · 图标定位\n允许发送当前公开网页的图标截图给 p / m 识别一次？');
+  const frame='12345678-1234-1234-1234-123456789abc';
+  const requests=[],events=[];
+  const resumed={...run,permission:{...permission,allow:true}};
+  await coordinate(resumed,{input:input(),check(){},onToolCall:e=>events.push(e),client:{stream({web,onEvent,request}){
+    if(web) {
+      if(web.browser==='inspect') return onEvent({web:{browser:true,ok:true}});
+      assert.equal(web.approval,permission.requestId);
+      return onEvent({web:{browser:true,ok:true,browserFrame:frame,elements:[{ref:'e1_1'}]}});
+    }
+    requests.push(request);
+    if(requests.length===1) onEvent(tool({action:'inspect'}));
+    else onEvent(tool(navigate));
+  }}},()=>{});
+  assert.equal(requests[0].mbot_browser_frame,frame);
+  assert.equal(requests[0].mbot_phone_frame,undefined);
+  assert.equal(requests[1].mbot_browser_frame,undefined);
+  assert.ok(!JSON.stringify([events,requests[0].messages,resumed.permissionOutcome]).includes(frame));
+  const bad=await browserResult(task(),null,null,permission.params,permission.requestId,{});
+  assert.equal(JSON.parse(bad).error,'vision_unavailable');
+});

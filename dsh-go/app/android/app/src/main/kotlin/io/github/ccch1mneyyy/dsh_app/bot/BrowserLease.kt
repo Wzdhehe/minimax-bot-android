@@ -20,6 +20,12 @@ internal class BrowserCommand(val session: String, val action: String, val input
                 BrowserUrls.check(url,PublicWeb.host(url))
                 "Browser · $url\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。"
             }
+            "locate" -> {
+                require(keys==setOf("vision"))
+                val model=input.get("vision") as String
+                require(model.matches(Regex("[a-zA-Z0-9_.:-]{1,80} / [a-zA-Z0-9_./:-]{1,120}")))
+                "Browser · 图标定位\n允许发送当前公开网页的图标截图给 $model 识别一次？"
+            }
             "click" -> {
                 require(keys == setOf("ref"))
                 "Browser · 点击同站链接 $ref"

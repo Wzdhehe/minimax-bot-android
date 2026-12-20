@@ -8,6 +8,7 @@ import org.json.JSONObject
  * this boundary: never caller headers, endpoint overrides or credentials.
  * This preserves tool messages/schemas; it never executes a tool natively. */
 internal fun NativeProvider.preparePayload(modelId: String, payload: JSONObject,
+                                  browserCapture: ((String) -> ByteArray?)? = null,
                                   capture: ((String) -> ByteArray?)? = null): NativeModelRequest {
     val fields = when (apiFormat) {
         "openai-completions" -> setOf("model", "messages", "stream", "tools", "tool_choice", "parallel_tool_calls",
@@ -25,7 +26,8 @@ internal fun NativeProvider.preparePayload(modelId: String, payload: JSONObject,
         else -> throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)
     }
     try {
-        require(payload.keys().asSequence().all { it in fields || it == "mbot_phone_frame" })
+        require(payload.keys().asSequence().all { it in fields || it == "mbot_phone_frame" || it == "mbot_browser_frame" })
+        require(!payload.has("mbot_phone_frame") || !payload.has("mbot_browser_frame"))
         if (payload.has("model")) require(payload.get("model") == modelId)
         if (payload.has("stream")) require(payload.get("stream") == true)
         if (payload.has("tools")) require(payload.get("tools") is JSONArray)
@@ -56,13 +58,22 @@ internal fun NativeProvider.preparePayload(modelId: String, payload: JSONObject,
         val configured = prepare(modelId, JSONArray())
         val body = JSONObject(payload.toString())
         materializeBunnyMediaRefs(body, apiFormat)
+        if (body.has("mbot_browser_frame")) {
+            val ref = body.remove("mbot_browser_frame") as String
+            require(supportsImageInput && ref.length == 36 && browserCapture != null)
+            val bytes = requireNotNull(browserCapture(ref))
+            try {
+                require(bytes.size in 1..524288)
+                appendFrameImage(body,apiFormat,java.util.Base64.getEncoder().encodeToString(bytes))
+            } finally { bytes.fill(0) }
+        }
         if (body.has("mbot_phone_frame")) {
             val ref = body.remove("mbot_phone_frame") as String
             require(supportsImageInput && ref.length == 36 && capture != null)
             val bytes = capture(ref)
             if (bytes != null) try {
                 require(bytes.size in 1..524288)
-                appendPhoneImage(body,apiFormat,java.util.Base64.getEncoder().encodeToString(bytes))
+                appendFrameImage(body,apiFormat,java.util.Base64.getEncoder().encodeToString(bytes))
             } finally { bytes.fill(0) }
         }
         if (apiFormat != "google-generative-ai") body.put("model", modelId).put("stream", true)
@@ -75,7 +86,7 @@ internal fun NativeProvider.preparePayload(modelId: String, payload: JSONObject,
 }
 
 // Attach only to the current user turn. Preserve existing attachment parts.
-private fun appendPhoneImage(body: JSONObject, format: String, data: String) {
+private fun appendFrameImage(body: JSONObject, format: String, data: String) {
     val google = format == "google-generative-ai"
     val responses = format == "openai-responses"
     val rows = body.getJSONArray(if (google) "contents" else if (responses) "input" else "messages")

@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · 受限动态浏览和图标定位
+
+- Browser-Dynamic 按 b1267fa 依次应用 browser.patch、wiring.patch，17 个文件与交付副本一致，补丁树 aa6b71e248688f223f2656e0d149e83dfdd02630。主聊、插件、Ubuntu 和手机操控权限模式不变。
+- 支持 ARIA 标签、受限同站 hx-get 纯文本片段和 seek / seek_up。普通浏览保留前台自动审批。locate 即使完全允许也须单独确认，仅在符合要求的公开页将最多六个图标裁片用于下一次任务模型请求，引用绑定模型、页面与租约，15 秒失效。未开放任意第三方脚本、通用 SPA、登录态和表单提交。
+- 未构建 APK、未调用真实模型。真机需用受控页面和模拟图像提供方验证图标裁剪不带邻近内容、拒绝和接管不会发送、延迟片段不会写入旧页面，以及前后台恢复。
+- 合并工作树复跑 Node 44 项、Chromium 11 组、Flutter 浏览器 10 项、Kotlin/JVM 35 项均通过。未做完整 Android 工程编译。
+
 ## Bunny Preview · 交互浏览器和可选 Ubuntu 环境
 
 - Browser-Interactive、Ubuntu-Runtime 均基于 5eb521a。Ubuntu 原补丁独立索引树 28e71e4cb2b6f1adc6dde57975537ef157cb41d8。合并时重新生成两套文案，在 run_code 同时限制 skill 和 Ubuntu 子调用，保留插件入口和 MMX。

@@ -250,6 +250,8 @@ void main() {
       expect(bunnyBrowserAutomatic(mode, permission(nav), nav), isTrue);
       final login = nav.replaceFirst('/docs', '/login');
       expect(bunnyBrowserAutomatic(mode, permission(login), login), isFalse);
+      const vision = "Browser · 图标定位\n允许发送当前公开网页的图标截图给 p / m 识别一次？";
+      expect(bunnyBrowserAutomatic(mode, permission(vision), vision), isFalse);
       expect(bunnyBrowserAutomatic(mode, permission(q, action: 'phone_flow'), q), isFalse);
       expect(bunnyBrowserAutomatic(mode, permission(q, expires: 1), q), isFalse);
       expect(bunnyBrowserAutomatic(mode, permission(q), 'approve'), isFalse);

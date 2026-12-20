@@ -46,6 +46,7 @@ internal class NativeModelBroker(
     private val phone: ((JSONObject, String?, () -> Boolean) -> JSONObject)? = null,
     private val phoneFrame: ((String, String, () -> Boolean) -> ByteArray?)? = null,
     private val searchProvider: (NativeProvider) -> NativeProvider = { it },
+    private val browserFrame: ((String, String, () -> Boolean) -> ByteArray?)? = null,
     private val logger: (ModelBrokerCode) -> Unit = {},
 ) : Closeable {
     init { require(headerTimeoutMs in 1..60_000 && streamTimeoutMs in 1..10 * 60_000) }
@@ -169,7 +170,12 @@ internal class NativeModelBroker(
             val webRequest = request.web?.let { web!!.prepare(provider, it) }
             val call = if (webRequest != null) web!!.open(webRequest) else {
                 val upstream = if (request.payload != null) {
-                    provider.preparePayload(request.modelId, request.payload) { ref ->
+                    provider.preparePayload(request.modelId, request.payload, browserCapture = { ref ->
+                        require(current.supportsImageInput && request.web == null)
+                        requireNotNull(browserFrame)(ref, "${request.providerId} / ${request.modelId}") {
+                            cancellation.cancelled.get()
+                        }
+                    }) { ref ->
                         requireNotNull(phoneFrame)(ref,requireNotNull(vision)) { cancellation.cancelled.get() }
                     }
                 } else provider.prepare(request.modelId, request.messages!!)
