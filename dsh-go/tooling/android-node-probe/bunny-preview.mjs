@@ -1042,10 +1042,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     db: main.rawDb, now, notify: notice,
     retire: id => notices.delete(id),
     lookup: requestId => assignments.findCreated({callerSessionId:mainSessionId, requestId}),
-    async dispatch(prompt, source, deadline) {
+    async dispatch(prompt, source, deadline, cron) {
       const worker = await selection('task');
       if (deadline.aborted || !worker || !enabled()) throw Error('bunny_model_unavailable');
-      return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker} });
+      return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker, cron} });
     },
   });
   const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId,
@@ -1232,16 +1232,18 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       ...(typeof workerRun.effort === 'string' && workerRun.effort ? { effort: workerRun.effort } : {}),
       ...(Number.isSafeInteger(workerRun.contextWindow) ? { contextWindow: workerRun.contextWindow } : {}),
       ...(Number.isSafeInteger(workerRun.maxTokens) ? { maxTokens: workerRun.maxTokens } : {}) };
-    const title = shortTitle(prompt,mainRun.dispatchWords??latestUserText,prompt.split('\nPurpose: ').at(1)) || '后台任务';
+    const title = mainRun.cron?.cronName || shortTitle(prompt,mainRun.dispatchWords??latestUserText,prompt.split('\nPurpose: ').at(1)) || '后台任务';
     const created = await assignments.create({
       callerSessionId: mainSessionId, title, content: prompt,
       ...(mainRun.spaceId ? {space:mainRun.spaceId} : {}),
       doneWhen: doneWhen ?? ['对照用户原始要求逐项核实交付内容，列明未完成或无法验证的部分。'],
       userWords: mainRun.dispatchWords ?? (typeof latestUserText === 'string' && latestUserText.trim() ? latestUserText : prompt).slice(0, 16000),
-      requestId: backgroundRequestId(mainRun.id, mainRun.id==='scheduled' || mainRun.autonomous
+      requestId: mainRun.cron?.runId ?? backgroundRequestId(mainRun.id, mainRun.id==='scheduled' || mainRun.autonomous
         ? callId : dispatchKey(mainRun.spaceId,prompt,doneWhen)),
       model,
     });
+    // Bind before kick: even a fast worker can report before dispatch resolves.
+    if (mainRun.cron && created?.sessionId) schedules.bindSession(mainRun.cron.runId, created.sessionId);
     if (created?.sessionId && !created.reused) chiefWake.track(created.sessionId,mainRun.id);
     taskRecorder.taskCreated(created?.sessionId, {
       title: typeof created?.title === 'string' ? created.title : title,

@@ -215,3 +215,77 @@ test('boot recovers a completed assignment from a legacy interrupted claim witho
   assert.equal(dispatches, 0);
   await restarted.close();
 });
+
+test('each daily cron delivery owns one session, with no stale links after failure or a miss', async t => {
+  const calls=[];
+  const f=fixture(async (prompt, source, signal, run) => {
+    calls.push(run);
+    if(calls.length===3) throw Error('bunny_model_unavailable');
+    return {sessionId:'cron-'+calls.length};
+  });
+  t.after(()=>f.close());
+  const job=f.add({title:'Daily news',scheduleType:'cron',hour:8,minutes:1});
+  f.advance(60000);
+  await Promise.all([f.tick(), f.tick()]);
+  f.advance(86400000);
+  await f.tick();
+  assert.equal(f.list()[0].sessionId, 'cron-2');
+  assert.equal(calls.length,2);
+  assert.notEqual(calls[0].runId,calls[1].runId);
+  assert.equal(calls[0].cronId,job.id);
+  assert.equal(calls[0].cronName,job.title);
+  assert.equal(f.runForSession('cron-1').scheduledFor,job.nextAtMs);
+  f.advance(86400000);
+  await f.tick();
+  assert.equal(f.list()[0].status,'failed');
+  assert.equal(f.list()[0].sessionId,undefined);
+  f.advance(86460000);
+  await f.tick();
+  assert.equal(f.list()[0].status,'missed');
+  assert.equal(f.list()[0].sessionId,undefined);
+  assert.equal(f.list()[0].lastAtMs,undefined);
+  const history=f.handle({op:'runs',id:job.id}).items;
+  assert.deepEqual(history.map(r=>r.status),['missed','failed','delivered','delivered']);
+  assert.equal(history[2].sessionId,'cron-2');
+  assert.equal(calls.length,3);
+  f.handle({...f.list()[0],op:'delete'});
+  assert.equal(f.start().runForSession('cron-1').cronId,job.id);
+});
+
+test('changing a work schedule to a reminder detaches the old work link', async () => {
+  const f=fixture();
+  f.add({scheduleType:'cron',hour:8,minutes:1});
+  f.advance(60000);
+  await f.tick();
+  f.handle({...f.list()[0],op:'edit',kind:'reminder',hour:9,minutes:0});
+  assert.equal(f.list()[0].sessionId,undefined);
+  await f.close();
+});
+
+test('cron provenance is bound before kick, without exposing prompts or mixing ordinary work', async t => {
+  const {createBunnyTaskQuery}=await import('./bunny-task-events.mjs');
+  let bound;
+  const f=fixture(async (text,source,signal,run)=>{
+    f.bindSession(run.runId,'worker');
+    bound=f.runForSession('worker');
+    return {sessionId:'worker'};
+  });
+  t.after(()=>f.close());
+  const job=f.add();
+  f.advance(60000);
+  await f.tick();
+  assert.equal(bound.status,'pending');
+  assert.equal(f.runForSession('worker').status,'delivered');
+  const query=createBunnyTaskQuery({
+    mainSessionId:'root', scheduleOrigin:f.origin,
+    tasks:{listTasks:async()=>[],getTask:async sessionId=>({
+      sessionId,title:'Job',state:'completed',assignment:{requestId:sessionId==='worker'?bound.runId:'ordinary'},
+    })},
+    events:{latestSeq:()=>0,list:()=>({events:[],hasMore:false})},
+  });
+  const {task}=await query.getTask({sessionId:'worker'});
+  assert.equal(task.scheduledAtMs,job.runAtMs);
+  assert.deepEqual(task.provenance,{source:'cron',producerId:'cron:'+job.id,
+    routingFingerprint:'cron:'+job.id+':'+bound.runId,sourceContext:{cronId:job.id,runId:bound.runId}});
+  assert.equal((await query.getTask({sessionId:'other'})).task.provenance,undefined);
+});

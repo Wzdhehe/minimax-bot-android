@@ -660,7 +660,11 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
       : [];
     if (typeof assignment.requestId === 'string') {
       const origin = scheduleOrigin?.(assignment.requestId);
-      if (Number.isSafeInteger(origin?.slot)) task.scheduledAtMs = origin.slot;
+      if (Number.isSafeInteger(origin?.slot)) {
+        task.scheduledAtMs = origin.slot;
+        task.provenance = {source:'cron', producerId:'cron:'+origin.job,
+          routingFingerprint:'cron:'+origin.job+':'+assignment.requestId, sourceContext:{cronId:origin.job,runId:assignment.requestId}};
+      }
     }
     if (Number.isSafeInteger(assignment.assignedAt) && assignment.assignedAt > 0) task.assignedAtMs = assignment.assignedAt;
     const completion = projectCompletion(assignment.completion);

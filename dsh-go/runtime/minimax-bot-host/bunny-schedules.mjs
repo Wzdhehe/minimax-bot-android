@@ -74,9 +74,38 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   const read = id => JSON.parse(get.get(id)?.data ?? 'null');
   const list = () => all.all().map(row => JSON.parse(row.data))
     .sort((a, b) => (a.nextAtMs ?? Infinity) - (b.nextAtMs ?? Infinity));
+  // Mirror the official cron definition/run split. A delivery is not the
+  // worker's terminal result. Store routing data only, never a second prompt.
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_cron_runs(
+    runId TEXT PRIMARY KEY, cronId TEXT NOT NULL, scheduledFor INTEGER NOT NULL,
+    status TEXT NOT NULL, sessionId TEXT UNIQUE, reason TEXT);
+    CREATE INDEX IF NOT EXISTS bunny_cron_history ON bunny_cron_runs(cronId,scheduledFor DESC)`);
+  const history = db.prepare('SELECT * FROM bunny_cron_runs WHERE cronId=? ORDER BY scheduledFor DESC LIMIT 50');
+  const bySession = db.prepare('SELECT * FROM bunny_cron_runs WHERE sessionId=?');
+  const recordRun = db.prepare(`INSERT INTO bunny_cron_runs VALUES(?,?,?,?,?,?)
+    ON CONFLICT(runId) DO UPDATE SET status=excluded.status,reason=excluded.reason,
+      sessionId=coalesce(excluded.sessionId,bunny_cron_runs.sessionId)
+    WHERE bunny_cron_runs.status IN ('pending','unknown')`);
+  const bind = db.prepare(`UPDATE bunny_cron_runs SET sessionId=?
+    WHERE runId=? AND status IN ('pending','unknown') AND (sessionId IS NULL OR sessionId=?)`);
   function save(job) {
     job.version++;
-    put.run(job.id, JSON.stringify(job));
+    const status = {dispatching:'pending',submitted:'delivered',missed:'missed',failed:'failed',unknown:'unknown'}[job.status];
+    if (job.kind !== 'task' || !status || !Number.isSafeInteger(job.lastSlotMs)) {
+      put.run(job.id, JSON.stringify(job));
+      return job;
+    }
+    const request=backgroundRequestId('scheduled',job.id+':'+job.lastSlotMs);
+    db.exec('SAVEPOINT cron_delivery');
+    try {
+      if (status!=='missed') recordOrigin.run(request,job.id,job.lastSlotMs);
+      check(recordRun.run(request,job.id,job.lastSlotMs,status,job.sessionId??null,job.reason??null).changes);
+      put.run(job.id,JSON.stringify(job));
+      db.exec('RELEASE cron_delivery');
+    } catch (error) {
+      db.exec('ROLLBACK TO cron_delivery; RELEASE cron_delivery');
+      throw error;
+    }
     return job;
   }
   // A crash between claim and assignment leaves an uncertain result. Never
@@ -92,6 +121,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   function change(body,approved) {
     check(body && typeof body === 'object');
     const {op, id, version} = body;
+    if (op === 'runs') {
+      check(typeof id === 'string' && read(id)?.kind === 'task');
+      return {items:history.all(id)};
+    }
     if (op === 'list') return {items:list().map(({followup,...job})=>followup?{...job,selfReminder:true}:job)};
     check(!body.followup || (approved && op==='create' && body.kind==='reminder' && body.scheduleType==='once' &&
       followup?.valid(body)));
@@ -154,7 +187,6 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     } else if (previous?.title) job.title = previous.title;
     if (previous) {
       job.nextAtMs = next(job, now());
-      if (previous.sessionId) job.sessionId = previous.sessionId;
       return save(job);
     }
     const digest = createHash('sha256').update(JSON.stringify([kind, job.prompt, timezone,
@@ -198,7 +230,6 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     const current = read(job.id);
     if (current?.status !== 'unknown' || current.version !== job.version ||
         current.lastSlotMs !== job.lastSlotMs) return;
-    recordOrigin.run(request, job.id, job.lastSlotMs);
     delete current.reason;
     // A verified assignment does not grant permission to resume future runs.
     save({...current, sessionId, status:'submitted'});
@@ -215,7 +246,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       }, timeoutMs);
     });
     const work = Promise.resolve().then(async () => {
-      const result = await dispatch(claim.prompt, source, controller.signal);
+      const result = await dispatch(claim.prompt, source, controller.signal, {
+        cronId:claim.id, cronName:claim.title, runId:backgroundRequestId('scheduled',source),
+        scheduledFor:claim.lastSlotMs,
+      });
       check(result?.sessionId);
       if (result.kickFailed) return {sessionId:result.sessionId, status:'failed', reason:'queue_start_unconfirmed'};
       return {sessionId:result.sessionId, status:'submitted'};
@@ -270,6 +304,8 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       job.nextAtMs = job.disabled ? null : next(job, time);
       job.lastSlotMs = slot;
       delete job.reason;
+      delete job.sessionId;
+      delete job.lastAtMs;
       if (job.kind === 'task' && time - slot >= minute) {
         save({...job, status:'missed'});
         notify({kind:'missed', id:source, sessionId:job.id});
@@ -292,7 +328,6 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
         notify({kind:'reminder', id:source, sessionId:job.id});
         continue;
       }
-      recordOrigin.run(backgroundRequestId('scheduled', source), job.id, slot);
       save({...job, status:'dispatching'});
       claimed.push(track(submit(read(job.id), source)));
     }
@@ -305,6 +340,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       return change(body,true);
     },
     origin: request => origin.get(request),
+    runForSession: id => bySession.get(id),
+    bindSession(runId, sessionId) {
+      check(typeof sessionId==='string' && sessionId && bind.run(sessionId,runId,sessionId).changes===1);
+    },
     start() {
       if (timer || closed) return;
       for (const job of list()) if (job.status === 'unknown') track(reconcile(job));
