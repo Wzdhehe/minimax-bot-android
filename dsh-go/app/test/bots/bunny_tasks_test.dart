@@ -113,6 +113,12 @@ Widget sidebarHarness(Widget child, {bool dark = false, double width = 320, doub
 );
 
 void main() {
+  test('late answers remain distinct from expired approvals', () {
+    const ask = BunnyTaskRequest(sessionId:'t', requestId:'a', kind:'ask', status:'skipped');
+    expect(bunnyTaskRequestStatusLabel(ask,true),'仍可回答');
+    const approval = BunnyTaskRequest(sessionId:'t', requestId:'p', kind:'permission', status:'expired');
+    expect(bunnyTaskRequestStatusLabel(approval,true),'已过期');
+  });
   testWidgets('old finished tasks fold into archive and active tasks remain visible', (tester) async {
     final settings = await memorySettings();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -680,8 +686,8 @@ void main() {
     expect(find.byKey(const Key('bunny.task.title')), findsOneWidget);
     expect(find.text('汇总 CSV 并生成报告'), findsWidgets);
     expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已完成')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('bunny.task.title'))).data, '默认空间');
-    expect(find.text('默认空间'), findsNWidgets(2));
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.task.title'))).data, '汇总 CSV 并生成报告');
+    expect(find.text('默认空间'), findsOneWidget);
     expect(find.byKey(const Key('bunny.fading.glass.fade')),findsOneWidget);
     expect(find.text('report.md 包含每月汇总'), findsOneWidget);
     Navigator.of(tester.element(find.byKey(const Key('bunny.task.title')))).pop();

@@ -1901,7 +1901,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _openHistory(String scope) async {
-    await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnyHistoryPage(
+    await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => scope == 'all'
+      ? BunnyHistoryHub(call: _taskCall, settings: settings, onDeleted: _afterCleanup, openNotes: _openNotes)
+      : BunnyHistoryPage(
+      outsideOnly: true,
       call: _taskCall,
       initialScope: scope,
       openNotes: _openNotes,
@@ -2313,10 +2316,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   final _expandedOutgoing = <String>{};
 
   Widget _outgoingText(String id, String text, Color color) {
-    final style = DefaultTextStyle.of(context).style.merge(
-      TextStyle(fontSize: 16, height: 1.5, color: color),
-    );
     return LayoutBuilder(builder: (ctx, box) {
+      final style = Theme.of(ctx).textTheme.bodyLarge!.copyWith(
+        inherit: false, fontSize: 16, height: 1.5, color: color, decoration: TextDecoration.none,
+      );
       const lines = 8;
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),

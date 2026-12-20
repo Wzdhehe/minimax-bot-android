@@ -6,6 +6,7 @@ import {
   PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES, MODEL_REQUEST_MAX_BYTES,
 } from './bunny-actions.mjs';
 import {progressStore} from './bunny-harness-v2.mjs';
+import {shortTitle} from '../../runtime/minimax-bot-host/bunny-history-directory.mjs';
 import {taskCheckpoints} from './bunny-harness.mjs';
 import {childInstructions,mainHelpers} from './bunny-evidence.mjs';
 import {webResult} from './bunny-web-tools.mjs';
@@ -1186,7 +1187,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   await tasks.recover();
   chiefWake.schedule();
   const recall = createBunnyHistory({
-    db:main.rawDb, main:mainSessionId, tasks:()=>tasks.listTasks(), segmentWindow:briefs.window, listSpaces:()=>session.listSpaces(), contextStore, now,
+    db:main.rawDb, main:mainSessionId, tasks:()=>tasks.listTasks({includePreview:true}), reviewing:reviews.reviewing, segmentWindow:briefs.window, listSpaces:()=>session.listSpaces(), contextStore, now,
     getModels:async()=>({assistant:await selection('assistant'),task:await selection('task')}),
     budget(model,task) {
       const role=task?'task':'assistant';
@@ -1213,7 +1214,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       ...(typeof workerRun.effort === 'string' && workerRun.effort ? { effort: workerRun.effort } : {}),
       ...(Number.isSafeInteger(workerRun.contextWindow) ? { contextWindow: workerRun.contextWindow } : {}),
       ...(Number.isSafeInteger(workerRun.maxTokens) ? { maxTokens: workerRun.maxTokens } : {}) };
-    const title = (prompt.split('\n').map(line => line.trim()).find(Boolean) || '后台任务').slice(0, 80);
+    const title = shortTitle(prompt,mainRun.dispatchWords??latestUserText,prompt.split('\nPurpose: ').at(1)) || '后台任务';
     const created = await assignments.create({
       callerSessionId: mainSessionId, title, content: prompt,
       ...(mainRun.spaceId ? {space:mainRun.spaceId} : {}),
@@ -1277,6 +1278,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   }
   async function taskInbox() {
     try { await taskReports.flushPending(); } catch { /* pending reports retry on the next poll */ }
+    await recall.sweep().catch(()=>{});
     const requests = await taskQuery.listPendingRequests();
     return { mainSessionId, requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
@@ -1296,7 +1298,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const entries = main.rawDb.prepare("SELECT id,name,source FROM preview_files WHERE source LIKE 'task:%' ORDER BY updated_at DESC").all();
         const byOwner = Map.groupBy(entries, item => item.source.slice(5));
         return {...snapshot,usage:meter.stats(),tasks:views.map(t=>({
-          id:t.sessionId,title:t.title,state:t.state,spaceId:t.worklineId,updatedAtMs:t.updatedAtMs,
+          id:t.sessionId,title:recall.title(t.sessionId,t.title,t.preview),state:t.state,spaceId:t.worklineId,updatedAtMs:t.updatedAtMs,
           preview:t.preview,
           files:(byOwner.get(t.sessionId)??[]).map(({id,name})=>({id,name})),
         }))};
@@ -1414,6 +1416,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         throw Error('bunny_task_invalid');
       const {spaces}=await board.list();
       return taskQuery.listTasks({}, rows=>{
+        for(const task of rows)task.title=recall.title(task.sessionId,task.title);
         if (body.search===true) {
           return {tasks:rows.slice(offset,offset+100),hasMore:rows.length>offset+100};
         }
@@ -1432,9 +1435,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           moreProjects:projects.size>projectLimit,tasks:unfiled.slice(0,taskLimit),hasMore:unfiled.length>taskLimit};
       });
     }
-    if (path === '/tasks') return taskQuery.listTasks(body ?? {});
+    if (path === '/tasks') {
+      const page=await taskQuery.listTasks(body ?? {});
+      for(const task of page.tasks)task.title=recall.title(task.sessionId,task.title);
+      return page;
+    }
     if (path === '/task') {
       const page = await taskQuery.getTask(body ?? {});
+      page.task.title=recall.title(page.task.sessionId,page.task.title,page.task.userWords);
       page.task.children = agents.list(page.task.sessionId);
       page.task.harnessUsage = progress.totals(page.task.sessionId);
       if (page.task.state === 'completed') {

@@ -76,6 +76,9 @@ void main() {
       final settings = await memorySettings();
       await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings), dark: dark));
       await tester.pumpAndSettle();
+      final outgoing = tester.widget<Text>(find.text('你好')).style!;
+      expect(outgoing.decoration, TextDecoration.none);
+      expect(outgoing.inherit, isFalse);
       expect(find.text('Bunny'), findsWidgets);
       expect(find.text('交办'), findsNothing);
       expect(find.text('空间'), findsNothing);

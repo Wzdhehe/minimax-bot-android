@@ -352,47 +352,15 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
   }
 }
 
-class BunnyReviewPanel extends StatefulWidget {
-  const BunnyReviewPanel({super.key, required this.task, required this.call, required this.refresh});
+class BunnyReviewPanel extends StatelessWidget {
+  const BunnyReviewPanel({super.key, required this.task});
   final BunnyTaskModel task;
-  final BunnyTaskCall call;
-  final Future<void> Function() refresh;
-  @override
-  State<BunnyReviewPanel> createState() => _BunnyReviewPanelState();
-}
-
-class _BunnyReviewPanelState extends State<BunnyReviewPanel> {
-  bool busy = false;
-  Future<void> review(L10n l) async {
-    final task = widget.task;
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l.bunnySpaceReview),
-        content: Text(l.bunnySpaceCost),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.bunnySpaceCancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.bunnySpaceCheck)),
-        ],
-      ),
-    );
-    if (!mounted || approved != true || widget.task.turnId != task.turnId) return;
-    setState(() => busy = true);
-    try {
-      await widget.call('review', {'sessionId': task.sessionId, 'turnId': task.turnId});
-      if (mounted) await widget.refresh();
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnySpaceError)));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = lookupL10n(Localizations.localeOf(context));
-    final result = widget.task.review;
-    final status = result?['verdict'];
+    final result = task.review;
+    if (result == null) return const SizedBox.shrink();
+    final status = result['verdict'];
     final title = switch (status) {
       'pass' => l.bunnySpacePass,
       'revise' => l.bunnySpaceRevise,
@@ -408,16 +376,8 @@ class _BunnyReviewPanelState extends State<BunnyReviewPanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (status != null) Text(title, style: Theme.of(context).textTheme.titleSmall),
-          if (result?['reason'] is String && result!['reason'] != '') SelectableText(result['reason']),
-          if (status == 'checking' || busy)
-            const LinearProgressIndicator()
-          else
-            OutlinedButton.icon(
-              key: const Key('bunny.review'),
-              onPressed: () => review(l),
-              icon: const Icon(Icons.fact_check_outlined),
-              label: Text(status == null ? l.bunnySpaceReview : l.bunnySpaceAgain),
-            ),
+          if (result['reason'] is String && result['reason'] != '') SelectableText(result['reason']),
+          if (status == 'checking') const LinearProgressIndicator(),
         ],
       ),
     );

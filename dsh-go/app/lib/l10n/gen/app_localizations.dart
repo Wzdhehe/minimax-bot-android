@@ -6071,6 +6071,84 @@ abstract class L10n {
   /// **'其中缩略图缓存'**
   String get bunnyHistoryThumbs;
 
+  /// No description provided for @bunnyHistoryOutsideHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只清理新对话之前、已退出上下文的普通消息。保留当前对话、摘要、引用和附件。每次最多 100 条。'**
+  String get bunnyHistoryOutsideHint;
+
+  /// No description provided for @bunnyHistoryOutsideClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理上下文外的消息'**
+  String get bunnyHistoryOutsideClear;
+
+  /// No description provided for @bunnyHistoryNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无可清理的记录'**
+  String get bunnyHistoryNone;
+
+  /// No description provided for @bunnyHistoryTasksHeading.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务会话'**
+  String get bunnyHistoryTasksHeading;
+
+  /// No description provided for @bunnyHistoryRename.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改任务名称'**
+  String get bunnyHistoryRename;
+
+  /// No description provided for @bunnyHistoryExpiry.
+  ///
+  /// In zh, this message translates to:
+  /// **'归档后自动删除记录'**
+  String get bunnyHistoryExpiry;
+
+  /// No description provided for @bunnyHistoryExpiryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅清理已完成或已取消任务的对话和执行记录，保留任务名称、汇报与交付文件。开启或更改期限后，已归档任务重新计时。'**
+  String get bunnyHistoryExpiryHint;
+
+  /// No description provided for @bunnyHistoryArchiveFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先在设置中开启任务自动归档'**
+  String get bunnyHistoryArchiveFirst;
+
+  /// No description provided for @bunnyHistoryArchivedLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'已归档'**
+  String get bunnyHistoryArchivedLabel;
+
+  /// No description provided for @bunnyHistoryDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'预计清理'**
+  String get bunnyHistoryDue;
+
+  /// No description provided for @bunnyHistoryAllSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索全部记录'**
+  String get bunnyHistoryAllSearch;
+
+  /// No description provided for @bunnyHistoryClearOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理此任务会话记录'**
+  String get bunnyHistoryClearOne;
+
+  /// No description provided for @bunnyHistoryLive.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务结束后可清理'**
+  String get bunnyHistoryLive;
+
   /// No description provided for @bunnyNavProjects.
   ///
   /// In zh, this message translates to:

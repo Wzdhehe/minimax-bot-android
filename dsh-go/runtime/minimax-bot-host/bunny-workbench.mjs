@@ -173,7 +173,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     for (const job of active.values()) job.controller.abort();
     await Promise.all([...active.values()].map(job=>job.done));
   }
-  return {start,status,close};
+  return {start,status,close,reviewing:id=>active.has(id)};
 }
 
 // NativeModelChannel admits four concurrent streams per owner. Coordinate all

@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import 'bunny_tasks.dart';
+import 'bunny_settings.dart';
+
+part 'bunny_history_hub.dart';
 
 typedef _Row = Map<String, dynamic>;
 L10n _labels(BuildContext context) => lookupL10n(Localizations.localeOf(context));
@@ -127,12 +130,14 @@ class BunnyHistoryPage extends StatefulWidget {
     super.key,
     required this.call,
     this.initialScope = 'all',
+    this.outsideOnly = false,
     this.task,
     this.onDeleted,
     this.openNotes,
   });
   final BunnyTaskCall call;
   final String initialScope;
+  final bool outsideOnly;
   final String? task;
   final Future<void> Function()? onDeleted;
   final Future<void> Function()? openNotes;
@@ -199,7 +204,9 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
         _spaces = (data['spaces'] as List? ?? []).cast<_Row>();
         _tasks = (data['tasks'] as List).cast<_Row>();
         _stats = Map<String, dynamic>.from(data['stats'] as Map);
-        _rows.addAll((data['items'] as List).cast<_Row>());
+        for (final item in (data['items'] as List).cast<_Row>()) {
+          _rows.add(widget.outsideOnly && item['state'] != 'outside' ? {...item,'lock':item['state'] ?? 'unknown'} : item);
+        }
         _cursor = data['next_cursor'];
       });
     } catch (_) {
@@ -231,7 +238,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
     final l = _labels(context);
     setState(() => _deleting = true);
     try {
-      final p = await widget.call('recall', {'op': 'preview', 'ids': _ids.toList()});
+      final p = await widget.call('recall', {'op': 'preview', 'ids': _ids.toList(),if(widget.outsideOnly)'outsideOnly':true});
       if (!mounted) return;
       var removeCopies = false;
       final copies = (p['copies'] as int?) ?? 0;
@@ -258,7 +265,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
                     ].join('\n'),
                   ),
                   if (reset) Padding(padding: const EdgeInsets.only(top: 10), child: Text(l.bunnyHistoryRebuild)),
-                  if (copies > 0)
+                  if (!widget.outsideOnly && copies > 0)
                     CheckboxListTile(
                       key: const Key('history.copies'),
                       contentPadding: EdgeInsets.zero,
@@ -356,7 +363,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
                     '${l.bunnyHistoryMessages}  ${_size(_stats['messages'])}   ·   ${l.bunnyHistoryAttachments}  ${_size(_stats['attachments'])}   ·   ${l.bunnyHistoryMetadata}  ${_size(_stats['metadata'])}\n${l.bunnyHistoryThumbs}  ${_size(_stats['thumbnails'])}',
                   ),
                   const Divider(height: 28),
-                  if (widget.task == null) menu(scope, options, (v) => scope = v),
+                  if (widget.task == null && !widget.outsideOnly) menu(scope, options, (v) => scope = v),
                   menu(role, {
                     for (final k in ['', 'user', 'assistant', 'report']) k: _actor(l, k),
                   }, (v) => role = v),
@@ -470,7 +477,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
       canPop: !_deleting,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(l.bunnyHistoryTitle),
+          title: Text(widget.outsideOnly ? 'Bunny' : widget.task != null ? scope : l.bunnyHistoryTitle, maxLines:1,overflow:TextOverflow.ellipsis),
           actions: [
             if (widget.onDeleted != null)
               TextButton(

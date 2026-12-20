@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Preview H1–H3. Keep UI queries local. The two model tools below have
 // separate read-only dispatch and cannot call the management operations.
+import {historyDirectory} from './bunny-history-directory.mjs';
 import {createHash, randomUUID} from 'node:crypto';
 import {extractTurns} from './bunny-text-executor.mjs';
 import {buildContextBlock, splitTurnsBySummary} from './bunny-context-compaction.mjs';
@@ -61,7 +62,7 @@ function position(id) {
   return n;
 }
 
-export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=async()=>[], getModels, contextStore, budget, busy, invalidate, filesMeta, now=Date.now}) {
+export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()=>false, listSpaces=async()=>[], getModels, contextStore, budget, busy, invalidate, filesMeta, now=Date.now}) {
   // Scope is resolved afresh, never taken from an HTTP body or tool argument.
   const meta = db.prepare('SELECT meta FROM preview_messages WHERE id=?');
   const event = db.prepare("SELECT payload_json FROM bunny_task_events WHERE session_id=? AND dedupe_key=? AND type IN ('message.user','message.assistant')");
@@ -73,9 +74,10 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
   const cards = db.prepare("SELECT m.data_json FROM preview_messages p JOIN "+messageTable+
     " m ON m.msg_id=p.id WHERE m.session_id=? AND json_valid(p.meta) AND (json_extract(p.meta,'$.ask') IS NOT NULL"+
     " OR json_array_length(p.meta,'$.files')>0 OR json_extract(p.meta,'$.taskReport') IS NOT NULL)");
+  const directory=historyDirectory(db,now);
   const tokenCache = new Map();
   function scope(views) {
-    const allowed=new Map(views.map(t=>[t.sessionId,textOf(t.title).slice(0,160)]));
+    const allowed=new Map(views.map(t=>[t.sessionId,directory.title(t.sessionId,t.title,t.preview)]));
     allowed.spaces=new Map(views.map(t=>[t.sessionId,t.worklineId]));
     return allowed;
   }
@@ -249,7 +251,7 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
   const patch=db.prepare('UPDATE preview_messages SET meta=? WHERE id=?');
   function plan(ids,allowed,models,views) {
     check(Array.isArray(ids) && ids.length && ids.length<=100 && new Set(ids).size===ids.length);
-    check(!busy() && views.every(v=>['completed','failed','stopped','cancelled'].includes(v.state)), 'version_conflict');
+    check(!busy() && views.every(v=>!reviewing(v.sessionId) && ['completed','failed','stopped','cancelled','archived'].includes(v.state)), 'version_conflict');
     const states=sources(main,models.assistant);
     const rows=[],texts=new Set(),turns=new Set(),matches=[],attachments=new Set(),versions=[];
     const candidates=new Map(),shared=new Set();
@@ -297,9 +299,16 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
 
   // A settings cleanup always refers to a server-selected scope. Bind the
   // confirmation to the observed histories and never touch live work.
-  function cleanupPlan(scope,views) {
-    check(['main','tasks'].includes(scope));
-    check(!busy() && views.every(v => ['completed','failed','stopped','cancelled','archived'].includes(v.state)),
+  function cleanupPlan(scope,views,task) {
+    if(scope==='task'){
+      check(validId(task),'version_conflict');
+      views=views.filter(v=>v.sessionId===task && task!==main);
+      check(views.length===1,'version_conflict');
+      if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='bunny_chief_queue'").get())
+        check(!db.prepare('SELECT 1 FROM bunny_chief_queue q JOIN bunny_task_reports r ON r.report_key=q.key WHERE r.session_id=? LIMIT 1').get(task),'version_conflict');
+    }
+    check(['main','tasks','task'].includes(scope));
+    check(!busy() && views.every(v => !reviewing(v.sessionId) && ['completed','failed','stopped','cancelled','archived'].includes(v.state)),
       'version_conflict');
     const sessions = scope === 'main' ? [main] : views.map(v=>v.sessionId).filter(id=>id!==main);
     const rows=db.prepare('SELECT id,msg_id,data_json FROM '+messageTable+' WHERE session_id=? ORDER BY id');
@@ -317,25 +326,25 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
       }
       const tail=counts.get(session);
       events+=tail.count;
-      state.push({session,generation,tail,digest:digest.digest('hex')});
+      state.push({session,generation,tail,updated:views.find(v=>v.sessionId===session)?.updatedAtMs,digest:digest.digest('hex')});
     }
     return {state, messages, events, fingerprint:hash([scope,state])};
   }
 
   function clearHistory(body,views) {
     if (body.op==='clearPreview') {
-      const {messages,events,fingerprint}=cleanupPlan(body.scope,views);
+      const {messages,events,fingerprint}=cleanupPlan(body.scope,views,body.task);
       const token=randomUUID();
       if (tokenCache.size>=32) tokenCache.delete(tokenCache.keys().next().value);
-      tokenCache.set(token,{scope:body.scope,fingerprint,expires:now()+120000});
+      tokenCache.set(token,{scope:body.scope,task:body.task,fingerprint,expires:now()+120000});
       return {messages,events,token};
     }
     const p=tokenCache.get(body.token);
-    check(p?.scope && p.scope===body.scope, 'version_conflict');
+    check(p?.scope && p.scope===body.scope && p.task===body.task, 'version_conflict');
     if (p.receipt) return p.receipt;
     db.exec('BEGIN IMMEDIATE');
     try {
-      const {state,messages,events,fingerprint}=cleanupPlan(p.scope,views);
+      const {state,messages,events,fingerprint}=cleanupPlan(p.scope,views,p.task);
       check(fingerprint===p.fingerprint,'version_conflict');
       for (const {session,generation} of state) {
         contextStore.invalidateHistory(session,generation,true);
@@ -376,11 +385,63 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
     }
   }
 
+  function outsideIds(allowed,models){
+    const states=sources(main,models.assistant);
+    const boundary=db.prepare("SELECT 1 FROM sqlite_master WHERE name='bunny_mobile_segments'").get()?
+      db.prepare('SELECT boundary FROM bunny_mobile_segments WHERE session=? AND space=?'):null;
+    const ids=new Set();
+    const protectedTurns=new Set(cards.all(main).map(r=>parse(r.data_json)?.bunnyTurn));
+    const quotes=new Set();
+    for(const row of allMeta.iterate()){
+      const data=parse(row.meta);
+      if(data?.quote)quotes.add(data.quote.role+'\n'+textOf(data.quote.text).trim());
+    }
+    if(boundary)for(const row of db.prepare('SELECT * FROM '+messageTable+' WHERE session_id=? ORDER BY id LIMIT 10000').iterate(main)){
+      const item=project(row,allowed),m=parse(row.data_json);
+      if(!item||protectedTurns.has(item.turn)||states.get(row.msg_id)!=='outside'||
+        reason(item,row,'outside')||quotes.has(item.role+'\n'+item.text.trim()))continue;
+      if(row.id<=boundary.get(main,m.bunnySpace??'')?.boundary)ids.add(item.message_id);
+    }
+    return {ids:[...ids],everySafe:values=>values.every(id=>ids.has(id))};
+  }
+  let nextSweep=0;
+  async function sweep(){
+    if(now()<nextSweep || busy())return;
+    nextSweep=now()+3600000;
+    if(!directory.get().expiry)return;
+    const views=await tasks();
+    const rule=directory.get();
+    if(!rule.expiry||busy())return;
+    let cleared=0;
+    for(const view of views){
+      const item=directory.describe(view,rule);
+      if(!['completed','cancelled','archived'].includes(view.state) || !item.expires || item.expires>now() || view.sessionId===main)continue;
+      if(!head.get(item.id)?.count && !db.prepare('SELECT 1 FROM bunny_task_events WHERE session_id=? LIMIT 1').get(item.id))continue;
+      const spec={scope:'task',task:item.id};
+      let plan;
+      try{plan=clearHistory({...spec,op:'clearPreview'},views);}catch(e){if(e.message==='version_conflict')continue;throw e;}
+      clearHistory({...spec,op:'clearHistory',token:plan.token},views);
+      if(++cleared>=8)break;
+    }
+  }
   async function handle(body) {
     check(body && typeof body==='object');
     const views=await tasks();
     const allowed=scope(views);
+    if(body.op==='directory'){
+      const policy=directory.get();
+      return {policy,tasks:views.filter(v=>v.sessionId!==main).map(v=>directory.describe(v,policy))
+        .sort((a,b)=>b.updated-a.updated)};
+    }
+    if(body.op==='archiveDays'){nextSweep=0;return directory.policy({archive:body.archive,expiry:body.archive?directory.get().expiry:0});}
+    if(body.op==='historyPolicy'){nextSweep=0;return directory.policy(body);}
+    if(body.op==='renameTask'){
+      check(allowed.has(body.task)&&body.task!==main);
+      return directory.rename(body.task,body.title);
+    }
     if (body.op==='read') return read(body,allowed,false);
+    for (const [id,p] of tokenCache) if (now()>=p.expires) tokenCache.delete(id);
+    if (body.op==='clearPreview' || body.op==='clearHistory') return clearHistory(body,views);
     const models=await getModels();
     if (body.op==='list') {
       const taskById=new Map(views.map(v=>[v.sessionId,
@@ -389,17 +450,22 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
       return {...search(body,allowed,{...models,taskById},false),
       spaces:(await listSpaces()).map(({id,name})=>({id,name})),tasks:[...allowed].map(([id,title])=>({id,title})),stats:stats.get()};
     }
-    for (const [id,p] of tokenCache) if (now()>=p.expires) tokenCache.delete(id);
-    if (body.op==='clearPreview' || body.op==='clearHistory') return clearHistory(body,views);
+    if(body.op==='outsidePreview'){
+      const {ids}=outsideIds(allowed,models);
+      if(!ids.length)return {messages:0};
+      body={op:'preview',ids:ids.slice(0,100),outsideOnly:true};
+    }
     if (body.op==='preview') {
       const {counts,fingerprint}=plan(body.ids,allowed,models,views);
+      if(body.outsideOnly)check(!counts.raw && !counts.summaries && !counts.derivedNotes && !counts.quotes &&
+        outsideIds(allowed,models).everySafe(body.ids),'version_conflict');
       const ticket = removeCopies => {
         if (tokenCache.size>=32) tokenCache.delete(tokenCache.keys().next().value);
         const token=randomUUID();
-        tokenCache.set(token,{ids:[...body.ids],fingerprint,removeCopies,expires:now()+120000});
+        tokenCache.set(token,{ids:[...body.ids],outsideOnly:body.outsideOnly===true,fingerprint,removeCopies,expires:now()+120000});
         return token;
       };
-      return {...counts,token:ticket(false),...(counts.copies ? {copyToken:ticket(true)} : {})};
+      return {...counts,token:ticket(false),...(counts.copies && !body.outsideOnly ? {copyToken:ticket(true)} : {})};
     }
     check(body.op==='delete' && Object.keys(body).every(k=>k==='op'||k==='token'));
     const p=tokenCache.get(body.token);
@@ -409,6 +475,7 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
     try {
       const {rows,matches,fingerprint,generation,resetSummary,copies}=plan(p.ids,allowed,models,views);
       check(p.fingerprint===fingerprint,'version_conflict');
+      if(p.outsideOnly)check(outsideIds(allowed,models).everySafe(p.ids),'version_conflict');
       contextStore.invalidateHistory?.(main,generation,resetSummary);
       if (p.removeCopies) {
         for (const file of copies) check(removeCopy.run(file.id).changes===1,'version_conflict');
@@ -438,5 +505,5 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
       .map(({role,text,at})=>({role,at,text:text.slice(0,1200),truncated:text.length>1200})).reverse();
     return {ok:true,sessionId,items,...(rows.length>10?{nextBefore:rows[9].id}:{})};
   }
-  return {handle,invoke,taskPage};
+  return {handle,invoke,taskPage,sweep,title:directory.title};
 }

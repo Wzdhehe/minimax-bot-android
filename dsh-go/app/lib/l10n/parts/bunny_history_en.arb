@@ -51,5 +51,18 @@
   "bunnyHistoryDerived": "Derived context notes",
   "bunnyHistoryRebuild": "The main chat summary and automatically derived notes will be cleared. The next turn uses retained complete exchanges and rebuilds the summary as needed.",
   "bunnyHistoryCopies": "Also remove local copies unused by other messages or tasks",
-  "bunnyHistoryThumbs": "Including cached thumbnails"
+  "bunnyHistoryThumbs": "Including cached thumbnails",
+  "bunnyHistoryOutsideHint": "Only old messages outside the current conversation are removed. Current context, summaries, quotes and attachments are kept. Up to 100 per cleanup.",
+  "bunnyHistoryOutsideClear": "Clear messages outside context",
+  "bunnyHistoryNone": "Nothing eligible to clear",
+  "bunnyHistoryTasksHeading": "Task conversations",
+  "bunnyHistoryRename": "Rename task",
+  "bunnyHistoryExpiry": "Delete archived history automatically",
+  "bunnyHistoryExpiryHint": "Only completed or cancelled task history and execution logs are removed. Names, reports and files are kept. Existing archives get a full new period when the policy changes.",
+  "bunnyHistoryArchiveFirst": "Enable automatic archiving in Settings first",
+  "bunnyHistoryArchivedLabel": "Archived",
+  "bunnyHistoryDue": "Cleanup due",
+  "bunnyHistoryAllSearch": "Search all history",
+  "bunnyHistoryClearOne": "Clear this task history",
+  "bunnyHistoryLive": "Available after the task ends"
 }

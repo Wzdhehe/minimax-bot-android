@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {shortTitle} from './bunny-history-directory.mjs';
 import {createContextStore} from './bunny-context-store.mjs';
 import {createBunnyHistory} from './bunny-history.mjs';
 
@@ -14,7 +15,8 @@ function fixture(t,real=false) {
   const config={now:1,sessionId:'job',state:'completed',capacity:2000,model:'one',invalidations:0};
   const store=createContextStore({db});
   const api=createBunnyHistory({db,main:'chat',now:()=>config.now,
-    tasks:async()=>config.denied?[]:[{sessionId:'job',title:'Review',state:config.state}],
+    reviewing:()=>config.reviewing, segmentWindow:()=>config.filter,
+    tasks:async()=>config.denied?[]:config.views??[{sessionId:'job',title:'Review',state:config.state}],
     getModels:async()=>({assistant:config.model,task:'worker'}),budget:()=>config.capacity,
     contextStore:real?store:{getSummary:()=>config.summary,listNotes:()=>[]},busy:()=>config.busy,
     invalidate:()=>config.invalidations++,
@@ -203,4 +205,63 @@ test('default deletion preserves an exclusive copy and cannot be upgraded after 
   await remove(draft.token);
   await assert.rejects(remove(draft.copyToken));
   assert.equal((await list()).stats.attachments,1);
+});
+
+test('outside-only tickets cannot delete a current turn',async t=>{
+  const {api,db,config,add,list,remove}=fixture(t,true);
+  db.exec("CREATE TABLE bunny_mobile_segments(session,space,boundary); INSERT INTO bunny_mobile_segments VALUES('chat','',2)");
+  config.filter=rows=>rows.slice(2);
+  for(const turn of ['old','current']){
+    add(turn,turn);
+    add(turn+'a','response',{role:'assistant',turn});
+  }
+  const rows=(await list()).items;
+  await assert.rejects(api.handle({op:'preview',outsideOnly:true,ids:[rows[0].message_id]}));
+  const plan=await api.handle({op:'outsidePreview'});
+  assert.equal(plan.messages,2);
+  await remove(plan.token);
+  assert.equal((await list()).items.length,2);
+  assert.equal((await api.handle({op:'outsidePreview'})).messages,0);
+});
+
+test('archive opt-in, grace, pending review and single task isolation',async t=>{
+  const {api,db,config,add}=fixture(t,true);
+  db.exec(`ALTER TABLE bunny_task_events ADD COLUMN seq INTEGER;
+    ALTER TABLE bunny_task_input_extras ADD COLUMN input_id;
+    CREATE TABLE bunny_task_inputs(input_id,session_id,content,permission_json);
+    CREATE TABLE bunny_task_requests(session_id,payload_json,answer);
+    CREATE TABLE bunny_task_reports(session_id,model_delivered,main_session_id,report_key);
+    CREATE TABLE bunny_chief_queue(key,batch);`);
+  const day=86400000;
+  config.views=['job','live'].map(sessionId=>({sessionId,title:'Test',state:sessionId==='job'?'completed':'running',updatedAtMs:1}));
+  for(const session of ['job','live','chat'])add(session,'msg',{session});
+  config.now=day*100;
+  const count=()=>db.prepare('SELECT session_id FROM local_runtime_message_rows ORDER BY id').all().map(x=>x.session_id);
+  await api.sweep();
+  assert.equal(count().length,3);
+  await api.handle({op:'renameTask',task:'job',title:'Weekly review'});
+  await api.handle({op:'historyPolicy',archive:7,expiry:1});
+  await api.sweep();
+  const spec={op:'clearPreview',scope:'task'};
+  await assert.rejects(api.handle({...spec,task:'live'}));
+  const {token}=await api.handle({...spec,task:'job'});
+  await assert.rejects(api.handle({...spec,op:'clearHistory',token,task:'live'}));
+  assert.equal(count().length,3);
+  config.now+=day;
+  config.reviewing=true;
+  await api.sweep();
+  assert.equal(count().length,3);
+  config.reviewing=false;
+  config.now+=day;
+  await api.sweep();
+  assert.deepEqual(count(),['live','chat']);
+  assert.equal((await api.handle({op:'directory'})).tasks[0].title,'Weekly review');
+  assert.equal((await api.handle({op:'archiveDays',archive:0})).expiry,0);
+});
+
+test('task titles prefer purpose, shorten tool requests and preserve names',()=>{
+  assert.equal(shortTitle('Call the ask_user tool exactly once with a question'),'ask_user · a question');
+  assert.equal(shortTitle('Call the deliver_file tool exactly once','', '请帮我交付 report.md。保留格式'),'交付 report.md');
+  assert.equal(shortTitle('Please inspect example.com. Report details'),'inspect example.com');
+  assert.equal([...shortTitle('任务'.repeat(50))].length,38);
 });

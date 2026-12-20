@@ -83,26 +83,9 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
       ) ==
       true;
 
-  Future<void> _clean(String scope) async {
-    if (scope == 'cache') {
-      if (!await _confirm(l.bunnyPrefCache, l.bunnyPrefCacheInfo)) return;
-      await clearBunnyExportCache();
-    } else {
-      final plan = await home._taskCall('recall', {'op': 'clearPreview', 'scope': scope});
-      if (!mounted) return;
-      if (plan['token'] is! String) throw StateError('preview');
-      final task = scope == 'tasks';
-      final title = task ? l.bunnyPrefClearTasks : l.bunnyPrefClearMain;
-      if (!await _confirm('$title · ${plan['messages']}', task ? l.bunnyPrefClearTaskInfo : l.bunnyPrefClearInfo)) {
-        return;
-      }
-      await home._taskCall('recall', {'op': 'clearHistory', 'scope': scope, 'token': plan['token']});
-      if (task) {
-        await prefs.clearTaskSeen();
-      } else {
-        await home._afterCleanup();
-      }
-    }
+  Future<void> _cleanCache() async {
+    if (!await _confirm(l.bunnyPrefCache, l.bunnyPrefCacheInfo)) return;
+    await clearBunnyExportCache();
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnyPrefDone)));
   }
 
@@ -139,6 +122,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
       if (response['days'] != result) throw StateError('retention');
       retention = result;
     } else {
+      await home._taskCall('recall', {'op':'archiveDays','archive':result});
       await prefs.setArchiveDays(result);
       archive = result;
     }
@@ -334,21 +318,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                       value: retention == null ? '—' : _days(retention!),
                       action: () => _chooseDays(true),
                     ),
-                    tile('cache', Icons.cleaning_services_outlined, l.bunnyPrefCache, action: () => _clean('cache')),
-                    tile(
-                      'main',
-                      Icons.chat_bubble_outline_rounded,
-                      l.bunnyPrefClearMain,
-                      action: () => _clean('main'),
-                      destructive: true,
-                    ),
-                    tile(
-                      'tasks',
-                      Icons.work_outline_rounded,
-                      l.bunnyPrefClearTasks,
-                      action: () => _clean('tasks'),
-                      destructive: true,
-                    ),
+                    tile('cache', Icons.cleaning_services_outlined, l.bunnyPrefCache, action: _cleanCache),
                   ]),
                   section(l.bunnyNavAbout, [
                     tile(

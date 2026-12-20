@@ -3275,6 +3275,45 @@ class L10nZh extends L10n {
   String get bunnyHistoryThumbs => '其中缩略图缓存';
 
   @override
+  String get bunnyHistoryOutsideHint => '只清理新对话之前、已退出上下文的普通消息。保留当前对话、摘要、引用和附件。每次最多 100 条。';
+
+  @override
+  String get bunnyHistoryOutsideClear => '清理上下文外的消息';
+
+  @override
+  String get bunnyHistoryNone => '暂无可清理的记录';
+
+  @override
+  String get bunnyHistoryTasksHeading => '任务会话';
+
+  @override
+  String get bunnyHistoryRename => '修改任务名称';
+
+  @override
+  String get bunnyHistoryExpiry => '归档后自动删除记录';
+
+  @override
+  String get bunnyHistoryExpiryHint => '仅清理已完成或已取消任务的对话和执行记录，保留任务名称、汇报与交付文件。开启或更改期限后，已归档任务重新计时。';
+
+  @override
+  String get bunnyHistoryArchiveFirst => '请先在设置中开启任务自动归档';
+
+  @override
+  String get bunnyHistoryArchivedLabel => '已归档';
+
+  @override
+  String get bunnyHistoryDue => '预计清理';
+
+  @override
+  String get bunnyHistoryAllSearch => '搜索全部记录';
+
+  @override
+  String get bunnyHistoryClearOne => '清理此任务会话记录';
+
+  @override
+  String get bunnyHistoryLive => '任务结束后可清理';
+
+  @override
   String get bunnyNavProjects => '项目';
 
   @override

@@ -3441,6 +3441,47 @@ class L10nEn extends L10n {
   String get bunnyHistoryThumbs => 'Including cached thumbnails';
 
   @override
+  String get bunnyHistoryOutsideHint =>
+      'Only old messages outside the current conversation are removed. Current context, summaries, quotes and attachments are kept. Up to 100 per cleanup.';
+
+  @override
+  String get bunnyHistoryOutsideClear => 'Clear messages outside context';
+
+  @override
+  String get bunnyHistoryNone => 'Nothing eligible to clear';
+
+  @override
+  String get bunnyHistoryTasksHeading => 'Task conversations';
+
+  @override
+  String get bunnyHistoryRename => 'Rename task';
+
+  @override
+  String get bunnyHistoryExpiry => 'Delete archived history automatically';
+
+  @override
+  String get bunnyHistoryExpiryHint =>
+      'Only completed or cancelled task history and execution logs are removed. Names, reports and files are kept. Existing archives get a full new period when the policy changes.';
+
+  @override
+  String get bunnyHistoryArchiveFirst => 'Enable automatic archiving in Settings first';
+
+  @override
+  String get bunnyHistoryArchivedLabel => 'Archived';
+
+  @override
+  String get bunnyHistoryDue => 'Cleanup due';
+
+  @override
+  String get bunnyHistoryAllSearch => 'Search all history';
+
+  @override
+  String get bunnyHistoryClearOne => 'Clear this task history';
+
+  @override
+  String get bunnyHistoryLive => 'Available after the task ends';
+
+  @override
   String get bunnyNavProjects => 'Projects';
 
   @override

@@ -91,32 +91,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('manual review requires confirmation and identifies the exact turn', (tester) async {
-    int calls = 0, refreshes = 0;
-    await tester.pumpWidget(
-      bunnyApp(
-        Scaffold(
-          body: BunnyReviewPanel(
-            task: const BunnyTaskModel(sessionId: 'task', state: 'completed', title: 'Check', turnId: 'turn'),
-            call: (action, [data]) async {
-              expect(action, 'review');
-              expect(data, {'sessionId': 'task', 'turnId': 'turn'});
-              calls++;
-              return {'accepted': true};
-            },
-            refresh: () async {
-              refreshes++;
-            },
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.byKey(const Key('bunny.review')));
-    await tester.pumpAndSettle();
-    expect(calls, 0);
-    await tester.tap(find.text('开始复核'));
-    await tester.pumpAndSettle();
-    expect(calls, 1);
-    expect(refreshes, 1);
+  testWidgets('automatic review shows results without manual controls', (tester) async {
+    await tester.pumpWidget(bunnyApp(const Scaffold(body:BunnyReviewPanel(
+      task:BunnyTaskModel(sessionId:'task',state:'completed',title:'Check',turnId:'turn',
+        review:{'verdict':'pass','reason':'Evidence checked'}),
+    ))));
+    expect(find.text('Evidence checked'),findsOneWidget);
+    expect(find.byKey(const Key('bunny.review')),findsNothing);
+    expect(find.byType(OutlinedButton),findsNothing);
   });
 }

@@ -594,7 +594,6 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final zh = _zh;
     final labels = lookupL10n(Localizations.localeOf(context));
     final title = _task?.displayTitle(zh) ?? (zh ? '任务详情' : 'Task details');
-    final project = _task?.spaceName == '内部空间' ? null : _task?.spaceName;
     final pending = _task?.pendingRequest;
     if (pending != null) {
       _phonePrompts.offer(context, pending, title, () => _task?.pendingRequest, _resolveTaskPermission);
@@ -630,7 +629,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      project ?? title,
+                      title,
                       key: const Key('bunny.task.title'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -869,7 +868,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           if (task.children.isNotEmpty && !_hasMore)
             BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),
           if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)
-            BunnyReviewPanel(task: task, call: widget.call, refresh: _load),
+            BunnyReviewPanel(task: task),
           if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(agent: true),
           if (_hasMore || _moreError != null)
             Padding(
