@@ -2,7 +2,7 @@
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
 // assessment per batch. A claimed request must never replay after process death.
-export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cronFor=()=>null,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
+export function createChiefWake({db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS bunny_chief_queue(
       key TEXT PRIMARY KEY, batch TEXT, claimed INTEGER, reply TEXT);
@@ -114,6 +114,16 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
         if (!inspect || (await inspect(peer,signal))?.pending) pendingCount++;
       }
       if (!valid()) return;
+      const cross=group && compare && !pendingCount && !peers.some(r=>!r.key)
+        ? await compare(data,signal,valid):null;
+      if(!valid())return;
+      if(cross) data[0].crossReview=cross;
+      const blocked=cross && cross.verdict!=='pass';
+      if(blocked) data[0].incompleteGroup=true;
+      if(blocked && cross.recheck && supplement && await supplement(cross.recheck,valid)){
+        silent=true;
+        return;
+      }
       const prior = async id => {
         if (!inspect || scope(id)!==space || groups.group(id)!==group) return;
         const row=groups.snapshot(id,[id]).find(r=>r.id===id);
@@ -121,7 +131,7 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
         const review=await inspect(row,signal);
         return {id,state:row.state,report:row.text.slice(0,1200),review};
       };
-      if(group && autonomy && await autonomy.release(data,group,space??null,valid,paged ? prior : undefined)) {
+      if(!blocked && group && autonomy && await autonomy.release(data,group,space??null,valid,paged ? prior : undefined)) {
         silent=true;
         return;
       }
@@ -148,8 +158,10 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
       if(!valid())return;
       if(execute)reply=await execute(reply,id=>versions.delete(id));
       if (!valid()) return;
+      if (data[0].dependencyError)
+        reply=[reply?.trim()==='[SILENT]'?'':reply,data[0].dependencyError].filter(Boolean).join('\n');
       if (reply?.trim()==='[SILENT]') {
-        if (data.every(r=>r.state==='completed' && !r.files.length && (!r.review || r.review.verdict==='pass'))) { silent=true; return; }
+        if (!blocked && !data[0].incompleteGroup && data.every(r=>r.state==='completed' && !r.files.length && (!r.review || r.review.verdict==='pass'))) { silent=true; return; }
         reply=data.map(r=>r.title+' · '+r.state+(r.error?' · '+r.error:'')).join('\n');
       }
       if (!signal.aborted && !closed && typeof reply==='string' && reply.trim())
@@ -164,12 +176,19 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
     if (!running) running=processBatch().finally(()=>{ running=null; schedule(); });
     return running;
   }
+  function recheck(id) {
+    if (closed || !groups.group(id)) return;
+    const row=groups.snapshot(id,[id]).find(r=>r.id===id);
+    if (!row?.key || row.pending || row.state!=='completed') return;
+    db.prepare('UPDATE bunny_chief_queue SET claimed=NULL WHERE key=?').run(row.key);
+    schedule();
+  }
   function moved(id) {
     db.prepare('DELETE FROM bunny_chief_groups WHERE owner=? AND session=?').run(main,id);
     db.prepare(`DELETE FROM bunny_chief_queue WHERE claimed IS NULL AND key IN
       (SELECT report_key FROM bunny_task_reports WHERE session_id=? AND main_session_id=?)`).run(id,main);
   }
-  return {track:groups.track,moved,schedule,drain,handles:key=>Boolean(get.get(key)),reply:key=>get.get(key)?.reply,revision:()=>revision.get().n,
+  return {track:groups.track,recheck,moved,schedule,drain,handles:key=>Boolean(get.get(key)),reply:key=>get.get(key)?.reply,revision:()=>revision.get().n,
     disable(){ controller?.abort(); },
     async close(){ closed=true; clearTimeout(timer); controller?.abort(); await running; }};
 }

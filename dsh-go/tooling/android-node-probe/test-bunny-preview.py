@@ -128,11 +128,14 @@ with tempfile.TemporaryDirectory() as work:
         descriptor.chmod(0o600)
         db = [os.open(Path(work, str(i)), os.O_CREAT | os.O_RDWR, 0o600) for i in range(8)]
         desc = os.open(descriptor, os.O_RDONLY)
-        total_models = len(model_ids)
-        pairs = [socket.socketpair() for _ in range(100)]
+        # Three worker sockets are reserved for attachment assertions.
+        ids=model_ids+(['worker','worker'] if step in (11,12) else [])
+        fixture=program.replace(json.dumps(model_ids),json.dumps(ids))
+        total_models = len(ids)
+        pairs = [socket.socketpair() for _ in range(200 if step == 12 else 100)]
         fds = [b.fileno() for a, b in pairs]
         grant, receiver = socket.socketpair()
-        child = subprocess.Popen(['node','-e',program, *map(Path.resolve, (bundle,Path(work),wrapper)),
+        child = subprocess.Popen(['node','-e',fixture, *map(Path.resolve, (bundle,Path(work),wrapper)),
             json.dumps(db), str(desc), json.dumps(fds[:-total_models]), json.dumps(fds[-total_models:]), str(receiver.fileno())],
             cwd=work, env={'PATH':os.environ['PATH']}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             pass_fds=(*db,desc,*fds,receiver.fileno()))
@@ -279,7 +282,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert all('delegate research' in t['preview'] for t in pair), pair
                 assert len(pair)==2 and all(t['state']=='running' for t in pair),pair
                 # Two pipes remain open. Finish the second while the first is blocked.
-                action('subagents',dict(prompts=['left analysis','right analysis']),target=providers[-5])
+                action('subagents',dict(prompts=['left analysis','right analysis']),target=providers[-7])
                 def children():
                     return [c for t in pair for c in request('bunny/task',dict(sessionId=t['id']))['task']['children']]
                 for _ in range(12):
@@ -289,7 +292,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert len(group)==2 and all(c['status']=='running' and c['contextWindow']==64000 for c in group),group
                 response('left answer')
                 response('right answer')
-                raw(providers[-4],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Second answer'))])
+                raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Second answer'))])
                 for _ in range(20):
                     time.sleep(.05)
                     if any(t['state']=='completed' for t in projects()): break
@@ -310,7 +313,12 @@ with tempfile.TemporaryDirectory() as work:
                 assert first['autoWake'] is False
                 waking=board('settings',slots=3,autoReview=True,autoWake=True,revision=changed['revision'])
                 response(json.dumps(dict(verdict='pass',reason='Source present')))
-                raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Source: example.org'))])
+                action('web_fetch',dict(url='https://example.org/page'),target=providers[-8])
+                raw(providers[-5],[dict(web=dict(source='https://example.org/page',untrusted=True,
+                    content='Public page',contentType='text/plain',truncated=False))],False)
+                providers[-5].sendall(b'data: [DONE]\n\n')
+                providers[-5].shutdown(socket.SHUT_WR)
+                raw(providers[-4],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Source: https://example.org/page'))])
                 other=next(t['id'] for t in pair if t['id']!=done)
                 for _ in range(20):
                     time.sleep(.05)
@@ -421,7 +429,7 @@ with tempfile.TemporaryDirectory() as work:
                 sid, = [t['id'] for t in request('bunny/spaces',dict(op='list'))['tasks'] if t['state']=='running']
                 for index,reason in enumerate(['Check sources again','Check dates','Stop after this review']):
                     response(json.dumps(dict(verdict='pass' if index==2 else 'revise',reason=reason)))
-                    raw(providers[-6+index],[dict(type='content_block_delta',
+                    raw(providers[-8+index],[dict(type='content_block_delta',
                         delta=dict(type='text_delta',text='Revision '+str(index)))])
                 for _ in range(30):
                     time.sleep(.05)
@@ -433,6 +441,46 @@ with tempfile.TemporaryDirectory() as work:
                 assert final['task']['state']=='completed',final
                 assert sum(e['type']=='message.user' and 'Bunny 自动返工' in e['payload']['text']
                            for e in final['events'])==2, final
+                # Chief V2. Local SSE only. Exercise the original SQLite
+                # repository and scheduler through approval, stop and handoff.
+                board('settings',slots=2,autoReview=False,autoWake=False,revision=options['revision'])
+                action('assignment_create',dict(prompt='Check inventory',done_when=['state the result']))
+                response('Assigned')
+                request('bunny/send',dict(text='Delegate inventory',dispatchProject=project))
+                wait_for('completed')
+                def running_inventory():
+                    for _ in range(40):
+                        current=[r['id'] for r in projects() if r['state']=='running']
+                        if len(current)==1:return current[0]
+                        time.sleep(.05)
+                    raise AssertionError((projects(),request('bunny/state')['messages'][-1]))
+                old=running_inventory()
+                snapshot=request('bunny/task',dict(sessionId=old))['task']
+                request('bunny/task/stop',dict(sessionId=old,version=snapshot['interruptVersion'],advance=False))
+                assert request('bunny/task',dict(sessionId=old))['task']['state']=='stopped'
+                def confirm_chief(tool,args):
+                    action(tool,args)
+                    request('bunny/send',dict(text='Please continue inventory',dispatchProject=project))
+                    row=wait_for('completed')['messages'][-1]
+                    card=row['ask']['permission']
+                    assert card['action']==tool and card['risk']=='high'
+                    decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                        **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                    response('Acknowledged')
+                    request('bunny/send',decision)
+                    wait_for('completed')
+                    request('bunny/send',decision,expect=409)
+                confirm_chief('session_send',dict(session_id=old,content='Check count only'))
+                assert request('bunny/task',dict(sessionId=old))['task']['state']=='stopped'
+                confirm_chief('assignment_create',dict(takes_over=old,prompt='Check remaining inventory'))
+                successor=running_inventory()
+                assert successor!=old and request('bunny/task',dict(sessionId=old))['task']['state']=='cancelled'
+                assert request('bunny/task',dict(sessionId=successor))['task']['doneWhen']==['state the result']
+                raw(providers[-4],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Inventory verified'))])
+                for _ in range(30):
+                    time.sleep(.05)
+                    if request('bunny/task',dict(sessionId=successor))['task']['state']=='completed': break
+                else: raise AssertionError('successor did not finish')
             if step == 10:
                 # Hold a real worker stream open, queue another message and
                 # interrupt only the old turn. Keep the original session ID.
@@ -694,12 +742,14 @@ with tempfile.TemporaryDirectory() as work:
                     ('web_search',dict(query='fixture-weather-7321'),dict(organic=[dict(title='Public result',link='https://example.org/page')])),
                     ('web_fetch',dict(url='https://example.org/page'),dict(content='Public page',contentType='text/plain',truncated=False)),
                 ]:
-                    decision = propose(tool,args)
+                    action(tool,args)
                     target = providers.pop(0)
                     raw(target,[dict(web=dict(source='https://example.org/page',untrusted=True,**result))],False)
                     target.sendall(b'data: [DONE]\n\n')
                     target.shutdown(socket.SHUT_WR)
-                    approve(decision)
+                    response('Done')
+                    request('bunny/send',dict(text='Read a public web source'))
+                    wait_for('completed')
                     assert request('bunny/state')['messages'][-1]['text'] == 'Done'
                 decision = propose('mmx',dict(command='image generate',prompt='Draw a red tree'))
                 target = providers.pop(0)
@@ -900,4 +950,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Linux SIGKILL read-only recovery, Android bootstrap on Linux, task interrupt and resume, local search and model citations, protected cards, local copy cleanup, trash restore across restart and purge, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
+print('PASS: Linux SIGKILL read-only recovery, Android bootstrap on Linux, task interrupt and resume, local search and model citations, protected cards, local copy cleanup, trash restore across restart and purge, note approvals, source and restart, public web search and fetch without approval, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

@@ -51,13 +51,14 @@ export function autonomy({
   query,
   events,
   create,
-  append,
+  append, replace,
   charge,
   idle,
   reviewEligible = () => true,
 }) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_chief_fault(owner TEXT,session TEXT,round TEXT,kind TEXT,PRIMARY KEY(owner,session,round));
     CREATE TABLE IF NOT EXISTS bunny_chief_plan(owner TEXT,key TEXT,dispatch TEXT,project TEXT,parents TEXT,payload TEXT,status TEXT,PRIMARY KEY(owner,key));
+    CREATE TABLE IF NOT EXISTS bunny_chief_edges(owner TEXT,child TEXT,plan TEXT,parents TEXT,project TEXT,PRIMARY KEY(owner,child));
     CREATE TABLE IF NOT EXISTS bunny_chief_actions(owner TEXT,key TEXT,PRIMARY KEY(owner,key));
     CREATE TABLE IF NOT EXISTS bunny_chief_focus(owner TEXT PRIMARY KEY,project TEXT);`);
   const enabled = () => {
@@ -156,6 +157,11 @@ export function autonomy({
           'compact',
         );
         if (!claim(lineage) || !claim(key)) return;
+        if(replace){
+          const result=await replace({old:id,project,key,valid:check,userWords:task.userWords,
+            criteria:task.doneWhen,goal:'仅按原目标分步处理，控制上下文长度。不得扩大权限。\n'+task.goal});
+          return result?.ok?'已接手至 '+result.sessionId:undefined;
+        }
         const replacement = await create({
           group,
           project,
@@ -192,8 +198,34 @@ export function autonomy({
       const kind = failureKind(error);
       if (kind) db.prepare('INSERT OR IGNORE INTO bunny_chief_fault VALUES(?,?,?,?)').run(main, id, round, kind);
     },
+    needsVerdict(id) {
+      return plans().some(p=>same(id,p.dispatch,p.project) && JSON.parse(p.parents).includes(id));
+    },
     invalidate(id) {
       for (const p of plans()) if (!id || JSON.parse(p.parents).includes(id)) retire(p.key, 'cancelled');
+    },
+    parents(session,inScope){
+      const r=db.prepare('SELECT parents,project FROM bunny_chief_edges WHERE owner=? AND child=?').get(main,session);
+      return r && scope(session)===r.project ? JSON.parse(r.parents).filter(id=>scope(id)===r.project && inScope(id)):[];
+    },
+    waiting(inScope) {
+      return plans().filter(p=>JSON.parse(p.parents).every(id=>inScope(id)&&same(id,p.dispatch,p.project)))
+        .slice(0,20).map(p=>({plan_id:p.key,depends_on:JSON.parse(p.parents)}));
+    },
+    replan(args,grant,inScope,check){
+      const p=plans().find(x=>x.key===args.plan_id);
+      const ids=args.depends_on;
+      if(!p || !Array.isArray(ids) || !ids.length || ids.length>20 || new Set(ids).size!==ids.length ||
+        ![...ids,...JSON.parse(p.parents)].every(id=>typeof id==='string' && inScope(id) && same(id,p.dispatch,p.project)))
+        throw Error('bunny_task_invalid');
+      const version=digest(p.key,p.parents,ids,p.project,ids.map(id=>events.latestSeq(id)));
+      check();
+      if(!grant) return {body:{...args,version},question:'调整待派发任务依赖？\n'+p.key+'\n'+p.parents+' → '+JSON.stringify(ids)};
+      if(grant.action!=='assignment_replan'||grant.allow!==true||grant.source?.kind!=='main'||grant.source.sessionId!==main||
+        version!==args.version||version!==grant.targetVersion||
+        !db.prepare("UPDATE bunny_chief_plan SET parents=? WHERE owner=? AND key=? AND parents=? AND status='waiting'")
+          .run(JSON.stringify(ids),main,p.key,p.parents).changes) throw Error('version_conflict');
+      return {ok:true,status:'waiting_for_dependencies',plan_id:p.key};
     },
     defer({ group, project, parents, prompt, latestUserText, doneWhen }) {
       if (
@@ -214,6 +246,9 @@ export function autonomy({
         JSON.stringify(ids),
         JSON.stringify({ prompt, latestUserText, doneWhen }),
       );
+      const existing = db.prepare('SELECT status,parents FROM bunny_chief_plan WHERE owner=? AND key=?').get(main,key);
+      if (existing.status !== 'waiting') throw Error('bunny_plan_' + existing.status);
+      if (existing.parents !== JSON.stringify(ids)) throw Error('bunny_plan_replanned');
       return { status: 'waiting_for_dependencies', planId: key };
     },
     async release(rows, group, project, valid, prior) {
@@ -241,7 +276,11 @@ export function autonomy({
         if (
           !checks.every((r) => r?.state === 'completed' && r.review?.verdict === 'pass' && !r.review.superseded)
         ) {
-          if (rows.length) rows[0].waitingFor = ids;
+          if (rows.length) {
+            rows[0].waitingFor = ids;
+            if (checks.some(r=>r?.review?.verdict==='not_reviewed'))
+              rows[0].dependencyError='前置任务尚未复核，请在对应任务中手动复核，通过后继续。';
+          }
           continue;
         }
         const seq = ids.map((id) => before.get(id));
@@ -265,7 +304,7 @@ export function autonomy({
         if (releasing.has(p.key)) continue;
         releasing.add(p.key);
         try {
-          await create({
+          const child=await create({
             ...payload,
             group,
             project,
@@ -274,6 +313,8 @@ export function autonomy({
             valid: check,
           });
           retire(p.key, 'claimed');
+          if(child?.sessionId)
+            db.prepare('INSERT OR IGNORE INTO bunny_chief_edges VALUES(?,?,?,?,?)').run(main,child.sessionId,p.key,p.parents,project);
           started = true;
         } catch {
           rows[0].dependencyError = '后续任务未确认启动，请检查任务列表';

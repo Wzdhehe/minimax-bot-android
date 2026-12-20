@@ -131,6 +131,8 @@ export function followupLedger(db) {
 }
 
 export function failureAdvice(error = '') {
+  if (/model_unavailable|model_not_found/i.test(error))
+    return '任务模型不可用。通过 bunny_task_model_list 展示选项，等待用户选择。不得自动切换。';
   if (/auth|permission|denied|forbidden|grant|login|key/i.test(error))
     return '权限或账号问题，需用户处理。禁止自动重试。';
   if (/timeout|network|unavailable|busy/i.test(error))

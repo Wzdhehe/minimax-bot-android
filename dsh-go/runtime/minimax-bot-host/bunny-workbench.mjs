@@ -111,7 +111,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     const row = saved.get(task.sessionId);
     return row?.fingerprint === fingerprint ? {verdict:row.verdict,reason:row.reason,at:row.at_ms} : null;
   }
-  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources}={}) {
+  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources,onPass}={}) {
     if (closed || !turnId || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw Error('bunny_task_invalid');
     const task = await getTask(id);
     if (closed || !task || task.state !== 'completed' || task.turnId !== turnId || !task.latestSeq)
@@ -161,6 +161,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       const latest = await getTask(id);
       if (!closed && active.get(id)===entry && !controller.signal.aborted && valid() && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
         save.run(id,fingerprint,verdict,reason,now());
+        if (!automatic && verdict==='pass') onPass?.(id);
         if (automatic && allowRework && (verdict==='revise' || missing(verdict,reason)) && !incomplete && rework) {
           // Retire this review before the next turn can publish its own result.
           active.delete(id);

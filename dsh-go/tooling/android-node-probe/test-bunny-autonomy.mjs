@@ -325,3 +325,33 @@ test('large cohort inspects every claimed report and releases a last-page depend
   assert.equal(f.created.length, 1);
   assert.match(f.created[0].prompt, /peer22/);
 });
+
+test('cancelled and admitted plans never report waiting on replay', async t => {
+  for (const cancel of [true,false]) {
+    const f=setup(t);
+    f.chief.defer(pending);
+    assert.equal(f.chief.needsVerdict('A'),true);
+    assert.equal(f.chief.needsVerdict('X'),false);
+    if(cancel) f.chief.invalidate('B');
+    else await f.chief.release([passed('A'),passed('B')],'g','p',valid);
+    assert.equal(f.chief.needsVerdict('A'),false);
+    assert.throws(()=>autonomy(f.config).defer(pending),cancel?/bunny_plan_cancelled/:/bunny_plan_claimed/);
+    assert.equal(f.created.length,cancel?0:1);
+  }
+});
+
+test('a missing verdict is explicit and a manual pass reopens the same cohort once', async t=>{
+  const f=setup(t);
+  f.chief.defer(pending);
+  const rows=[passed('A'),{...passed('B'),review:{verdict:'not_reviewed'}}];
+  assert.equal(await f.chief.release(rows,'g','p',valid),false);
+  assert.match(rows[0].dependencyError,/手动复核/);
+  f.deliver('A','completed');
+  f.deliver('B','completed');
+  f.db.exec('UPDATE bunny_chief_queue SET claimed=1');
+  f.wake.recheck('B');
+  f.wake.recheck('B');
+  await f.wake.drain();
+  assert.equal(f.created.length,1);
+  assert.equal(f.chief.needsVerdict('B'),false);
+});

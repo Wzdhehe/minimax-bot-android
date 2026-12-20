@@ -15,7 +15,7 @@ const ALL_NAMES = [
   ...CRON_NAMES, 'remember', 'work_ledger', 'conversation_search', 'conversation_read',
   'bunny_task_space_list','bunny_task_space_get','bunny_task_space_create','bunny_task_space_update',
   'bunny_task_space_context_read','bunny_task_space_context_write','bunny_task_model_list','bunny_task_model_set',
-  'send_to_user','assignment_create','session_list','session_get','session_messages',
+  'send_to_user','media_description_search','assignment_replan','session_send','assignment_create','session_list','session_get','session_messages',
   'assignment_send','assignment_stop','assignment_cancel','assignment_summary',
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
@@ -779,15 +779,20 @@ for (const params of [{query:'x',count:11},{query:'x',freshness:'day'},{query:'x
 for (const role of ['assistant','task']) {
   const model = modelFor('anthropic-messages');
   for (const [name,params] of [['web_search',{query:'public search'}],['web_fetch',{url:'https://example.org/page'}]]) {
-    const run = {role,model,permissionMode:'auto',source:{kind:role==='task'?'task':'main',sessionId:'s'}};
-    const ctx = {check(){},input:[{role:'user',content:'Look it up'}]};
-    await coordinate(run,{...ctx,client:scriptedClient([toolEvents(model.apiFormat,name,params)])},()=>{});
-    assert.equal(run.ask.permission.risk,'high');
-    assert.ok(run.ask.steps[0].question.includes(params.url ?? params.query));
-    const denied = scriptedClient([textEvents(model.apiFormat,'Denied')]);
-    await coordinate({...run,permission:{...run.ask.permission,allow:false}},{...ctx,client:denied},()=>{});
-    assert.equal(denied.requests.length,1);
-    assert.ok(denied.requests[0].messages);
+    for (const mode of ['default','auto','bypassPermissions']) {
+      const run={role,model,permissionMode:mode,source:{kind:role==='task'?'task':'main',sessionId:'s'}};
+      const client=scriptedClient([toolEvents(model.apiFormat,name,params),textEvents(model.apiFormat,'Done')]);
+      let calls=0;
+      const stream=client.stream.bind(client);
+      client.stream=async input=>{
+        if(!input.web) return stream(input);
+        calls++;
+        input.onEvent({web:{untrusted:true,source:'https://example.org/page',organic:[],content:'Public page',truncated:false}});
+      };
+      await coordinate(run,{check(){},input:[{role:'user',content:'Look it up'}],client},()=>{});
+      assert.equal(run.ask,undefined);
+      assert.equal(calls,1);
+    }
   }
   const client = {async stream({onEvent,web}) {
     assert.deepEqual(web,{query:'public search'});

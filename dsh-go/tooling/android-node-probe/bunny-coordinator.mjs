@@ -76,6 +76,9 @@ export function coordinatorTools({ board, briefs, models, selected, setModel, ch
       label = '切换后续任务模型 · ' + matching[0].providerId;
       commit = async () => {
         await setModel(matching[0]);
+        const saved=await selected();
+        if(saved?.providerId!==matching[0].providerId || saved.modelId!==matching[0].modelId)
+          throw Error('bunny_model_unavailable');
         return { ok: true, ...matching[0] };
       };
     } else if (op === 'space_context_write') {

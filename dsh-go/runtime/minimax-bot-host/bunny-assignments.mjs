@@ -326,7 +326,7 @@ function createCreationLog(rawDb) {
 }
 
 export function createBunnyAssignments({
-  repo, records, sessions, worklines, rawDb, now = Date.now, createId,
+  repo, records, sessions, worklines, rawDb, now = Date.now, createId, held = () => false,
   createPurpose, parsePurpose, renderTaskFirstMessage, checkModel,
   defaultSpaceName = DEFAULT_INTERNAL_SPACE_NAME,
   mkdir = path => fsMkdir(path, { recursive: true }),
@@ -797,7 +797,7 @@ export function createBunnyAssignments({
     let assignment;
     try { assignment = await repo.get(sessionId); }
     catch { throw failure('bunny_assignment_unavailable'); }
-    if (!assignment || assignment.assignerSessionId !== callerSessionId) return undefined;
+    if (!assignment || held(assignment.requestId) || assignment.assignerSessionId !== callerSessionId) return undefined;
     let session;
     try { session = await sessions.get(sessionId); }
     catch { throw failure('bunny_assignment_unavailable'); }
@@ -822,7 +822,7 @@ export function createBunnyAssignments({
     } catch { throw failure('bunny_assignment_unavailable'); }
     const tasks = [];
     for (const row of rows) {
-      if (!row?.sessionId || row.assignment?.assignerSessionId !== callerSessionId) continue;
+      if (!row?.sessionId || held(row.assignment?.requestId) || row.assignment?.assignerSessionId !== callerSessionId) continue;
       let session;
       try { session = await sessions.get(row.sessionId); }
       catch { throw failure('bunny_assignment_unavailable'); }
