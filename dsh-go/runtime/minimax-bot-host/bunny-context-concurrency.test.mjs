@@ -584,6 +584,7 @@ test('unexpected process exit leaves no partial summary and restart reuses commi
     assert.ok(crashExit.signal !== null || crashExit.code !== 0, 'crash child must be terminated mid-flight');
     const inspect = new DatabaseSync(dbPath);
     try {
+      assert.equal(inspect.prepare('SELECT count(*) AS n FROM bunny_context_checkpoints').get().n, 0);
       assert.equal(inspect.prepare('SELECT count(*) AS n FROM bunny_context_summaries').get().n, 0);
       assert.equal(inspect.prepare('SELECT count(*) AS n FROM bunny_context_notes').get().n, 0);
       assert.equal(inspect.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
@@ -603,6 +604,14 @@ test('unexpected process exit leaves no partial summary and restart reuses commi
     assert.ok(Number.isSafeInteger(cutoffIndex) && cutoffIndex > 0 && cutoffIndex < 99);
     assert.equal(recovered.cutoff, 'a' + cutoffIndex);
     assert.equal(rawHash(), beforeHash, 'summary commit never rewrites raw message rows');
+
+    // Damage the derived projection only. A new process must restore both
+    // the summary and ledger without a second model call.
+    const damaged = new DatabaseSync(dbPath);
+    try {
+      assert.equal(damaged.prepare('SELECT count(*) AS n FROM bunny_context_checkpoints').get().n, 1);
+      damaged.exec("UPDATE bunny_context_summaries SET covered_turns_json='invalid'");
+    } finally { damaged.close(); }
 
     // Phase 3: another fresh process reuses the committed summary without a
     // duplicate summary request or replay of covered raw turns.

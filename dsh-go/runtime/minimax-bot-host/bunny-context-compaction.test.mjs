@@ -542,3 +542,47 @@ test('a smaller model compacts before sending and a single oversized prompt neve
   await compactor.close();
   db.close();
 });
+
+test('reopen recovers the last committed checkpoint and its matching ledger without replaying retired notes', () => {
+  const db = new DatabaseSync(':memory:');
+  const store = createContextStore({db});
+  const first = {sessionId:'main', expectedVersion:0, cutoffMsgId:'a1', coveredTurns:['u1'],
+    summaryText:'build next', sourceFingerprint:'f1', summaryModel:'p/m', summaryBudgetTokens:500,
+    notes:[{op:'add', id:'q1', kind:'open_question', text:'which target?'}]};
+  store.commitCompaction(first);
+  store.commitCompaction({...first, expectedVersion:1, expectedCutoffMsgId:'a1', cutoffMsgId:'a2',
+    coveredTurns:['u1','u2'], summaryText:'build done, test next', sourceFingerprint:'f2',
+    notes:[{op:'close',id:'q1',reason:'answered',note:'Android'},
+      {op:'add',id:'d2',kind:'decision',text:'Android only'}]});
+  db.exec("UPDATE bunny_context_summaries SET covered_turns_json='['; DELETE FROM bunny_context_notes WHERE id='d2'");
+  const restored = createContextStore({db});
+  assert.equal(restored.getSummary('main').summaryText,'build done, test next');
+  assert.deepEqual(restored.listNotes('main').map(n=>n.id),['d2']);
+  assert.equal(restored.listNotes('main',{includeClosed:true}).length,2);
+  assert.equal(restored.commitCompaction({...first,notes:[]}).status,'conflict');
+  db.exec("UPDATE bunny_context_summaries SET summary_text='stale'");
+  assert.equal(restored.getSummary('main').summaryText,'build done, test next');
+  restored.invalidateHistory('main',0,true);
+  assert.equal(createContextStore({db}).getSummary('main'),null);
+  assert.deepEqual(restored.listNotes('main'),[]);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM bunny_context_checkpoints').get().n,0);
+  db.close();
+});
+
+test('a corrupt checkpoint cannot overwrite another session, and failed compaction cannot advance the backup', () => {
+  const db = new DatabaseSync(':memory:');
+  const store = createContextStore({db});
+  const first = {sessionId:'main',expectedVersion:0,cutoffMsgId:'a1',coveredTurns:['u1'],
+    summaryText:'original',sourceFingerprint:'f',summaryModel:'m',summaryBudgetTokens:500};
+  store.commitCompaction(first);
+  store.commitCompaction({...first,sessionId:'worker',summaryText:'private'});
+  assert.throws(()=>store.commitCompaction({...first,expectedVersion:1,expectedCutoffMsgId:'a1',
+    summaryText:'failed',notes:[{op:'update',id:'absent',text:'bad'}]}));
+  db.exec("UPDATE bunny_context_summaries SET summary_text='' WHERE session_id='main'");
+  assert.equal(store.getSummary('main').summaryText,'original');
+  db.exec("UPDATE bunny_context_checkpoints SET payload=(SELECT payload FROM bunny_context_checkpoints WHERE session_id='worker') WHERE session_id='main'");
+  db.exec("UPDATE bunny_context_summaries SET summary_text='' WHERE session_id='main'");
+  assert.throws(()=>store.getSummary('main'),/context_state_invalid/);
+  assert.equal(store.getSummary('worker').summaryText,'private');
+  db.close();
+});

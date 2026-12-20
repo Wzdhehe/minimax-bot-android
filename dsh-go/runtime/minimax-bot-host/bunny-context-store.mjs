@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Persistent Bunny context state (compaction summaries and the minimal ledger).
-// Only this file touches the two tables; chat history stays in the official
+// Only this file touches the derived tables; chat history stays in the official
 // message repository and is never rewritten by compaction.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 export const NOTE_KINDS = Object.freeze(['constraint', 'correction', 'open_question', 'decision', 'artifact_ref']);
 export const NOTE_CLOSE_REASONS = Object.freeze(['done', 'answered', 'withdrawn']);
@@ -88,6 +88,16 @@ export function createContextStore({
   // The summary version can restart at one after history deletion. Keep a
   // separate revision so even a delayed first summary cannot resurrect text.
   db.exec('CREATE TABLE IF NOT EXISTS bunny_context_generations (session_id TEXT PRIMARY KEY, generation INTEGER NOT NULL)');
+  // One redundant, same-generation copy per session. Never restore an
+  // earlier ledger after a correction, note closure or history deletion.
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_context_checkpoints(
+    session_id TEXT PRIMARY KEY, generation INTEGER NOT NULL, version INTEGER NOT NULL,
+    digest TEXT NOT NULL, payload TEXT NOT NULL)`);
+  const readSeal = db.prepare('SELECT generation,digest FROM bunny_context_checkpoints WHERE session_id=?');
+  const readBackup = db.prepare('SELECT * FROM bunny_context_checkpoints WHERE session_id=?');
+  const writeBackup = db.prepare('INSERT OR REPLACE INTO bunny_context_checkpoints VALUES(?,?,?,?,?)');
+  const readActive = db.prepare("SELECT * FROM bunny_context_notes WHERE session_id=? AND status='active' ORDER BY id");
+  const digest = text => createHash('sha256').update(text).digest('hex');
   const readGeneration = db.prepare('SELECT generation FROM bunny_context_generations WHERE session_id=?');
   function generation(sessionId) {
     return readGeneration.get(sessionId)?.generation ?? 0;
@@ -101,6 +111,7 @@ export function createContextStore({
     db.exec('SAVEPOINT bunny_reset_context');
     try {
       db.prepare('INSERT OR REPLACE INTO bunny_context_generations VALUES(?,?)').run(sessionId, expectedGeneration + 1);
+      db.prepare('DELETE FROM bunny_context_checkpoints WHERE session_id=?').run(sessionId);
       if (resetSummary) {
         db.prepare('DELETE FROM bunny_context_notes WHERE session_id=?').run(sessionId);
         db.prepare('DELETE FROM bunny_context_summaries WHERE session_id=?').run(sessionId);
@@ -186,9 +197,50 @@ export function createContextStore({
     });
   }
 
+  function snapshot(sessionId, row, epoch) {
+    return JSON.stringify({epoch, summary:row, active:readActive.all(sessionId)});
+  }
+
+  function recover(sessionId) {
+    // History cleanup may already own a transaction on this connection.
+    db.exec('SAVEPOINT bunny_repair_context');
+    try {
+      const copy = readBackup.get(sessionId);
+      const current = selectSummary.get(sessionId);
+      if (!copy || copy.generation !== generation(sessionId) || (sessionExists && !sessionExists(sessionId)) ||
+          (current && current.version !== copy.version) || digest(copy.payload) !== copy.digest) {
+        fail('context_state_invalid');
+      }
+      const {epoch,summary,active} = JSON.parse(copy.payload);
+      if (epoch !== copy.generation || summary?.session_id !== sessionId || summary.version !== copy.version ||
+          !Array.isArray(active)) fail('context_state_invalid');
+      const valid = rowToSummary(summary);
+      db.prepare('DELETE FROM bunny_context_summaries WHERE session_id=?').run(sessionId);
+      insertSummary.run(sessionId,valid.version,valid.cutoffMsgId,valid.cutoffTurnId,summary.covered_turns_json,
+        valid.summaryText,valid.sourceFingerprint,valid.summaryModel,valid.summaryBudgetTokens,valid.createdAtMs,valid.updatedAtMs);
+      db.prepare("DELETE FROM bunny_context_notes WHERE session_id=? AND status='active'").run(sessionId);
+      for (const row of active) {
+        const note = rowToNote(row);
+        if (note.sessionId !== sessionId || note.status !== 'active' || selectNote.get(note.id)) fail('context_state_invalid');
+        insertNote.run(note.id,sessionId,note.kind,note.text,note.status,row.source_msg_ids_json,
+          note.createdAtMs,note.updatedAtMs,null,null,null);
+      }
+      db.exec('RELEASE bunny_repair_context');
+      return valid;
+    } catch (error) {
+      db.exec('ROLLBACK TO bunny_repair_context; RELEASE bunny_repair_context');
+      throw error;
+    }
+  }
+
   function getSummary(sessionId) {
     if (!validSessionId(sessionId)) return null;
-    return rowToSummary(selectSummary.get(sessionId));
+    const row = selectSummary.get(sessionId);
+    const backup = readSeal.get(sessionId);
+    if (backup && digest(snapshot(sessionId,row,backup.generation)) !== backup.digest) {
+      return recover(sessionId);
+    }
+    return rowToSummary(row);
   }
 
   function listNotes(sessionId, { includeClosed = false } = {}) {
@@ -299,7 +351,11 @@ export function createContextStore({
           summaryText, sourceFingerprint, summaryModel, summaryBudgetTokens, nowMs, sessionId, expectedVersion);
         if (changed.changes !== 1) return { status: 'conflict' };
       }
-      return { status: 'committed', summary: rowToSummary(selectSummary.get(sessionId)), applied };
+      const committed = selectSummary.get(sessionId);
+      const epoch = generation(sessionId);
+      const payload = snapshot(sessionId,committed,epoch);
+      writeBackup.run(sessionId,epoch,version,digest(payload),payload);
+      return { status: 'committed', summary: rowToSummary(committed), applied };
     });
   }
 
