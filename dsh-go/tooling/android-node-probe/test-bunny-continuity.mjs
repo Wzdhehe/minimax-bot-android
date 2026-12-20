@@ -505,3 +505,33 @@ test('late model memory suggestions cannot cross opt-out, source deletion or fai
     assert.deepEqual(op('list').candidates,[]);
   }
 });
+
+test('project brief traces user constraints, current next step and reported files without granting access',async t=>{
+  const f=fixture(t);
+  f.db.exec('CREATE TABLE bunny_task_reports(session_id,report_key,meta_json,created_at_ms,dedupe_key)');
+  f.db.prepare('INSERT INTO bunny_task_reports VALUES(?,?,?,?,?)').run('t','r',JSON.stringify({
+    state:'completed',finalReply:'下一步：实机验证。',artifacts:[{name:'demo.apk',folder:'/private'},{name:'../x'},{name:'密码.txt'}],
+  }),1,'task.ended:completed:t');
+  f.event('t',1,'task.created',{title:'发布'});
+  f.event('t',2,'message.user',{text:'项目约束：不能改接口'});
+  f.event('t',3,'message.assistant',{text:'约束：猜测\n下一步：打包'});
+  f.event('t',4,'task.ended',{state:'completed'});
+  const a=f.briefs.read('alpha');
+  assert.match(a.sections['约定'],/不能改接口/);
+  assert.match(a.sections['下一步'],/实机验证/);
+  assert.match(a.sections['进展'],/demo\.apk/);
+  assert.equal(a.sources['下一步'][0].report,'r');
+  assert.doesNotMatch(a.summary,/private|密码|\.\.\/x|猜测|打包/);
+  await f.restart();
+  assert.equal(f.briefs.read('alpha').revision,a.revision);
+  f.event('t',5,'round.started',{});
+  assert.equal(f.briefs.read('alpha').sections['下一步'],'');
+  f.event('t',6,'message.user',{text:'下一步：补文档'});
+  const b=f.briefs.read('alpha');
+  assert.match(b.sections['下一步'],/补文档/);
+  f.briefs.write('alpha',{revision:b.revision,sections:[{heading:'下一步',content:'手动保留'}]});
+  f.event('t',7,'message.assistant',{text:'下一步：发布'});
+  assert.equal(f.briefs.read('alpha').sections['下一步'],'手动保留');
+  f.space='beta';
+  assert.doesNotMatch(f.briefs.read('alpha').summary,/不能改接口/);
+});

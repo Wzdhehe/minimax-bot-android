@@ -6,7 +6,7 @@ const safe = value => typeof value==='string' && !sensitive(value) &&
   ? Array.from(value.replace(/\s+/gu,' ').trim()).slice(0,145).join('') : '';
 const states={stopped:'已停止',completed:'已完成',failed:'失败，待核查',aborted:'已停止',cancelled:'已取消'};
 export function digestEvents(db,space,scope) {
-  const bins={'约定':[], '最新进展':[], '进展':[], '已定事项':[], '待定问题':[]};
+  const bins={'约定':[], '最新进展':[], '进展':[], '已定事项':[], '待定问题':[], '下一步':[]};
   const reports=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_task_reports'").get()
     ? db.prepare('SELECT report_key,meta_json FROM bunny_task_reports WHERE session_id=? AND dedupe_key=? LIMIT 1') : null;
   const recent=db.prepare(`SELECT session_id,max(created_at_ms) stamp FROM bunny_task_events
@@ -36,7 +36,8 @@ export function digestEvents(db,space,scope) {
       continue;
     }
     const resolved=new Set();
-    let goal=false;
+    let goal=false, nextStep=false, constraint=false;
+    const isNext=value=>/^(?:下一步(?:计划)?|next steps?)[：:]\s*\S/iu.test(value);
     // Rank literal report sentences. Prefer test results, numbers and
     // evidence over boilerplate. Keep negative qualifiers and exact wording.
     function summarize(row,event){
@@ -47,10 +48,23 @@ export function digestEvents(db,space,scope) {
       let meta;
       try { meta=JSON.parse(report.meta_json); } catch { return; }
       if(typeof meta?.finalReply!=='string' || meta.state!==row.state) return;
+      // These names describe a past report. Never infer live file access from them.
+      if (Array.isArray(meta.artifacts)) {
+        for (const artifact of meta.artifacts.slice(0,3)) {
+          const name=artifact?.name;
+          if (!safe(name) || /[\\/:?#\r\n]/u.test(name)) continue;
+          add('进展','报告交付物 · '+name,undefined,report.report_key);
+        }
+      }
       const units=meta.finalReply.slice(0,600).split(/[\n。；]|(?<=\.)\s+/u).map(x=>x.trim()).filter(Boolean);
       const ranked=[];
       for(const unit of units){
         if(!safe(unit) || /https?:\/\/\S*[?#]|^\s*[`>]/iu.test(unit)) continue;
+        if (isNext(unit)) {
+          if (!nextStep) add('下一步',unit,undefined,report.report_key);
+          nextStep=true;
+          continue;
+        }
         const kind=/^(?:最终决定|决定|决策|已决定|我们决定|最终采用|decision|we decided)/iu.test(unit)?'已定事项':
           /^(?:仍需|尚待|待确认|阻塞|未解决|blocked|open question)/iu.test(unit)?'待定问题':
           /^(?:项目目标|目标|goal)[：:]/iu.test(unit)?'约定':'最新进展';
@@ -78,6 +92,7 @@ export function digestEvents(db,space,scope) {
       if(row.type==='task.ended' || row.type==='round.started'){
         if(status) { questionsDone=true; continue; }
         status=true;
+        if(row.type==='round.started') nextStep=true;
         closed=row.type==='task.ended';
         if(closed) summarize(data,row);
         const state=closed?states[data.state]:'进行中';
@@ -88,7 +103,17 @@ export function digestEvents(db,space,scope) {
       if(typeof data.text!=='string' || data.quote || data.file) continue;
       for(const raw of data.text.slice(-5000).split('\n').reverse()){
         const line=raw.replace(/^\s*[-*#\s]*/,'').trim();
-        if(/^(?:项目目标|目标|goal)[：:]/iu.test(line)){
+        if(!safe(line) || /https?:\/\/\S*[?#]/iu.test(line)) continue;
+        if(isNext(line)){
+          if(!nextStep && !questionsDone) add('下一步',line,row.seq);
+          nextStep=true;
+        }
+        else if(/^(?:项目约束|用户约束|约束|constraints?)[：:]\s*\S/iu.test(line)){
+          if(row.type!=='message.user') continue;
+          if(!constraint) add('约定',line,row.seq);
+          constraint=true;
+        }
+        else if(/^(?:项目目标|目标|goal)[：:]/iu.test(line)){
           if(!goal) add('约定',line,row.seq);
           goal=true;
         }
