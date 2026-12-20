@@ -83,6 +83,9 @@ internal object AccountBroker {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         },{ disableSubscription(ctx.applicationContext) }).also {session=it}
 
+    // Installed by the application host. The standalone broker has no runtime or MMX cache.
+    @Volatile internal var onSubscriptionDisabled: ((Context) -> Unit)? = null
+
     private fun disableSubscription(context:Context) {
         val prefs=context.getSharedPreferences("minimax_bot_provider",Context.MODE_PRIVATE)
         val update=prefs.edit().putBoolean("subscription_enabled",false)
@@ -91,8 +94,7 @@ internal object AccountBroker {
         check(update.commit())
         // Do not acquire runtime or model locks while holding the profile lock.
         android.os.Handler(context.mainLooper).post {
-            io.github.ccch1mneyyy.dsh_app.bot.BunnyMmx.gate.clear()
-            io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.catalogChanged(context)
+            onSubscriptionDisabled?.invoke(context)
         }
     }
 

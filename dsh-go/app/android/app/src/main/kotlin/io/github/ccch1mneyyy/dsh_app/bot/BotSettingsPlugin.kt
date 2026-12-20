@@ -12,7 +12,10 @@ class BotSettingsPlugin : FlutterPlugin {
     private var channel: MethodChannel? = null
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val preview = binding.applicationContext.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
-        if (preview) BunnyBrowser.register(binding)
+        if (preview) {
+            io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.attach(binding.applicationContext)
+            BunnyBrowser.register(binding)
+        }
         val store = BotSettingsStore(binding.applicationContext)
         val providers = BotProviderStore(binding.applicationContext)
         channel = MethodChannel(binding.binaryMessenger, "minimax/bot-settings").also { channel ->

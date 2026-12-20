@@ -109,7 +109,13 @@ internal object BotRuntimeManager {
         changed()
     }
     @Volatile private var activeContext: Context? = null
-    fun attach(context: Context) { activeContext = context.applicationContext }
+    fun attach(context: Context) {
+        activeContext = context.applicationContext
+        io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.onSubscriptionDisabled = { app ->
+            io.github.ccch1mneyyy.dsh_app.bot.BunnyMmx.gate.clear()
+            catalogChanged(app)
+        }
+    }
     fun stop() {
         val execution = synchronized(lock) { restart = false; launchRequested = false; current }
         gate?.cancel()
