@@ -14,9 +14,9 @@ export function createSubagents({ db, execute }) {
   const insert = db.prepare("INSERT INTO bunny_children VALUES(?,?,?,'queued',?)");
   const update = db.prepare('UPDATE bunny_children SET status=?,detail=? WHERE id=?');
   const rows = db.prepare('SELECT * FROM bunny_children WHERE session_id=? ORDER BY rowid DESC LIMIT 8');
-  // Interrupted children never replay prompts or grants. Allow the parent to
-  // delegate fresh work within the existing limit after an actual restart.
-  const count = db.prepare("SELECT COUNT(*) AS n FROM bunny_children WHERE session_id=? AND status!='interrupted'");
+  // Slots belong to a parent session. Completed and interrupted rows are
+  // diagnostic records only and cannot consume future concurrency.
+  const count = db.prepare("SELECT COUNT(*) AS n FROM bunny_children WHERE session_id=? AND status IN ('queued','running')");
   const active = new Map();
   const list = sessionId => rows.all(sessionId).reverse().map(row => ({
     ...JSON.parse(row.detail), id:row.id, turnId:row.turn_id, status:row.status,
@@ -104,9 +104,9 @@ export function createSubagents({ db, execute }) {
     }
     return {id, status, ...output, error:detail.error};
   }
-  function forTurn(ctx, limit, model) {
+  function forTurn(ctx, limit, model, currentLimit=()=>limit) {
     if (!limit) return null;
-    const budget = () => Math.max(0,limit-count.get(ctx.sessionId).n);
+    const budget = () => Math.max(0,Math.min(limit,currentLimit())-count.get(ctx.sessionId).n);
     if (!budget()) return null;
     return {limit:budget(), async delegate(prompts,grant) {
       ctx.check();

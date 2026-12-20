@@ -3014,10 +3014,10 @@ class L10nZh extends L10n {
   String get bunnyExecChildHint => '子 Agent 仅接收分配的子问题，可离线计算，不能再派发。每次调用可能产生额外费用。';
 
   @override
-  String get bunnyExecChildLimit => '单任务子 Agent 上限';
+  String get bunnyExecChildLimit => '每个会话的子 Agent 并发上限';
 
   @override
-  String get bunnyExecChildLimitInfo => '同一任务会话跨轮累计，调整后从下一轮生效。';
+  String get bunnyExecChildLimitInfo => '子 Agent 结束后释放名额。长任务可多次派发，每次都可能产生费用。';
 
   @override
   String get bunnyExecChildModel => '子 Agent 模型';

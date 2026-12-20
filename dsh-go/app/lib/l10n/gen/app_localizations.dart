@@ -5552,13 +5552,13 @@ abstract class L10n {
   /// No description provided for @bunnyExecChildLimit.
   ///
   /// In zh, this message translates to:
-  /// **'单任务子 Agent 上限'**
+  /// **'每个会话的子 Agent 并发上限'**
   String get bunnyExecChildLimit;
 
   /// No description provided for @bunnyExecChildLimitInfo.
   ///
   /// In zh, this message translates to:
-  /// **'同一任务会话跨轮累计，调整后从下一轮生效。'**
+  /// **'子 Agent 结束后释放名额。长任务可多次派发，每次都可能产生费用。'**
   String get bunnyExecChildLimitInfo;
 
   /// No description provided for @bunnyExecChildModel.

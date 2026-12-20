@@ -15,7 +15,7 @@ function fixture(execute) {
   return {agents,owner,ctx,db};
 }
 
-test('budget reserves a batch at once, survives recreation and applies across turns',async()=>{
+test('reserve concurrent slots atomically; completion and restart release slots',async()=>{
   const {agents,ctx,db}=fixture(async({client,onThinking,onToolCall,prompt})=>{
     await client.stream({});
     onThinking({text:'public summary'});
@@ -28,12 +28,12 @@ test('budget reserves a batch at once, survives recreation and applies across tu
   assert.equal((await parent.delegate(['extra'])).error,'child_limit');
   assert.equal((await active).ok,true);
   const again=createSubagents({db,execute:async()=> 'next'});
-  assert.equal(again.forTurn(ctx,2,model),null);
+  assert.equal(again.forTurn(ctx,2,model).limit,2);
   const first=again.list('a')[0];
   assert.equal(first.result,'left result');
   assert.equal(first.tools[0].script,'return 3');
   assert.deepEqual(first.summaries,['public summary']);
-  assert.equal(again.forTurn({...ctx,turnId:'u'},2,model),null);
+  assert.equal(again.forTurn({...ctx,turnId:'u'},2,model).limit,2);
   assert.equal((await again.forTurn({...ctx,turnId:'u'},3,model).delegate(['question'])).ok,true);
   db.close();
 });
@@ -92,7 +92,7 @@ test('restart reclaims only interrupted child slots without inheriting grants an
   assert.equal(next.list('a')[0].status,'interrupted');
   assert.equal((await next.forTurn({...ctx,turnId:'next'},1,model).delegate(['fresh'])).ok,true);
   assert.deepEqual(next.list('a')[1].usage,{calls:1,input:120,output:3,cached:80,retries:1});
-  assert.equal(next.forTurn(ctx,1,model),null);
+  assert.equal(next.forTurn(ctx,1,model).limit,1);
   db.close();
 });
 
@@ -108,4 +108,16 @@ test('parent gets the verdict beyond UI preview, with redaction before truncatio
     assert.equal(agents.list('a')[0].result.length,4000);
     assert.equal(agents.list('a')[0].truncated,true);
   }
+});
+
+test('new work observes lower concurrency and a disabled child setting immediately',async t=>{
+  const {agents,ctx,db}=fixture(async()=> 'done');
+  t.after(()=>db.close());
+  let limit=3;
+  const parent=agents.forTurn(ctx,limit,model,()=>limit);
+  limit=1;
+  assert.equal((await parent.delegate(['x','y'])).error,'child_limit');
+  for(let i=0;i<5;i++)assert.equal((await parent.delegate(['z'])).ok,true);
+  limit=0;
+  assert.equal((await parent.delegate(['z'])).error,'child_limit');
 });

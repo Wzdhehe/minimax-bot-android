@@ -544,7 +544,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
           createTask: createTaskForRun, schedules, notes, recall,
-          helpers:mainHelpers({ctx,limit:board.read().child_limit,model:override('subagent',run.worker??run.model),
+          helpers:mainHelpers({ctx,limit:board.read().child_limit,currentLimit:()=>board.read().child_limit,model:override('subagent',run.worker??run.model),
             execute:executeLeaf,web:run.permissionMode==='bypassPermissions' ? async (name,params)=>{
               ctx.check();
               if(permission()!=='bypassPermissions' || permissionRequired(run.permissionMode,name,params))
@@ -841,7 +841,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           !checkpoint.hint && !round.recovery && !round.extras && !round.permission && !media.file && !media.items.length &&
           Boolean(board.read().auto_wake)),
         checkpoint,
-        children:round.recovery ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model)),
+        children:round.recovery ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model),()=>board.read().child_limit),
         files: { store: files, taskSource: 'task:' + ctx.sessionId, attachments: { store: attachments, items: media.items,
           ...(localProvider ? { provider: localProvider } : {}) } },
         onPermissionOutcome(requestId, outcome, outcomeResult) {

@@ -3171,10 +3171,11 @@ class L10nEn extends L10n {
       'Sub-agents receive only assigned prompts, can calculate offline and cannot delegate. Extra calls may incur charges.';
 
   @override
-  String get bunnyExecChildLimit => 'Sub-agents per task';
+  String get bunnyExecChildLimit => 'Concurrent sub-agents per session';
 
   @override
-  String get bunnyExecChildLimitInfo => 'Total across turns in one task session. Changes apply from the next turn.';
+  String get bunnyExecChildLimitInfo =>
+      'Finished sub-agents free their slots. Long tasks can delegate repeatedly and each call may cost extra.';
 
   @override
   String get bunnyExecChildModel => 'Sub-agent model';

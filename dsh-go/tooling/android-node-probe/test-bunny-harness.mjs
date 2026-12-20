@@ -223,7 +223,10 @@ test('ephemeral main helper uses no assignment, no persistent child, no recursiv
     });
     await f.start();
     assert.match(JSON.stringify(f.requests[1].messages), /answer/);
+    const active=f.options.helpers(params);
     assert.equal((await f.options.helpers(params)).error, 'child_limit');
+    assert.equal((await active).ok,true);
+    assert.equal((await f.options.helpers(params)).ok,true);
     f.db.close();
   }
   const leaf = setup([call('task', {})], 'child');

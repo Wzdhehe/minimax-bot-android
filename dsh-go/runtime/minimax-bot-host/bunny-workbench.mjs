@@ -10,7 +10,7 @@ export function createWorkbench({db, session, invalidate, kick}) {
     INSERT OR IGNORE INTO bunny_workbench(singleton,selected,slots,auto_review,revision) VALUES(1,NULL,2,0,0)`);
   // 0 = no *session* cap. Physical broker stream capacity is independent.
   if (!db.prepare('PRAGMA table_info(bunny_workbench)').all().some(c=>c.name==='child_limit')) {
-    db.exec(`ALTER TABLE bunny_workbench ADD COLUMN child_limit INTEGER NOT NULL DEFAULT 3`);
+    db.exec(`ALTER TABLE bunny_workbench ADD COLUMN child_limit INTEGER NOT NULL DEFAULT 4`);
   }
   if (!db.prepare('PRAGMA table_info(bunny_workbench)').all().some(c=>c.name==='auto_rework')) {
     db.exec(`ALTER TABLE bunny_workbench ADD COLUMN auto_rework INTEGER NOT NULL DEFAULT 0`);
