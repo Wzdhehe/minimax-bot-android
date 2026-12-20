@@ -22,7 +22,12 @@ const topics=[
 ];
 export function topic(text) {
   if (/电影|电视剧|歌曲|书籍|小说|课程|文章|翻译|movie|music|novel/iu.test(text)) return;
-  const found=topics.filter(([,pattern])=>pattern.test(text));
+  const found=topics.filter(([name,pattern])=>{
+    if (!pattern.test(text)) return false;
+    // A reading/listening preference is not a request to change reply language.
+    if (name==='回复语言' && /阅读|报纸|新闻|播客|杂志|文献|资料|书刊|读书|看书|听书|阅读器|\b(?:read(?:ing)?|listen(?:ing)?|newspapers?|podcasts?|books?|magazines?|news)\b/iu.test(text)) return false;
+    return true;
+  });
   if(found.length && ['母语','职业','资料去向'].includes(found[0][0])) return found[0][0];
   return found.length===1 ? found[0][0] : undefined;
 }

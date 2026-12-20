@@ -116,7 +116,7 @@ test('upgrade preserves selection and review choice, resets retired slots and va
       auto_review INTEGER,revision INTEGER); INSERT INTO bunny_workbench VALUES(1,'current',${old},1,7)`);
     const board=createWorkbench({db,session:{listSpaces:async()=>[]},invalidate(){},kick(){}});
     const s=await board.list();
-    assert.deepEqual([s.slots,s.childLimit,s.autoReview,s.autoRework,s.selected,s.revision],[2,3,true,false,'current',7]);
+    assert.deepEqual([s.slots,s.childLimit,s.autoReview,s.autoRework,s.selected,s.revision],[2,4,true,false,'current',7]);
     const opts={op:'settings',slots:3,revision:7,autoReview:true,autoRework:true};
     for(const childLimit of [-1,9,1.5,'3'])await assert.rejects(board.change({...opts,childLimit}),/invalid/);
     await board.change({...opts,childLimit:0});

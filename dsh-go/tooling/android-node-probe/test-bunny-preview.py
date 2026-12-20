@@ -89,7 +89,7 @@ const bindings = {
       throw Error('child_scope');
     if (modelId==='worker' && payload.includes('left analysis') &&
         (!payload.includes('left answer') || !payload.includes('right answer'))) throw Error('missing_join');
-    if (payload.includes('Verified source') && payload.includes('already executed') && !payload.includes('closed'))
+    if (payload.includes('Verified ALPHA') && payload.includes('already executed') && !payload.includes('closed'))
       throw Error('closure_missing');
     if (payload.includes('Task operation not confirmed')) throw Error('closure_failed');
     const slot = modelIds.indexOf(modelId);
@@ -268,7 +268,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert any(t['id']==project and t['name']=='Alpha' for t in changed['spaces'])
                 request('bunny/spaces',dict(op='select',revision=first['revision'],id=None),expect=409)
                 for i in range(2):
-                    action('assignment_create' if i else 'background_task',dict(prompt='Research '+str(i),doneWhen=['show the source' if i else 'include findings']))
+                    action('assignment_create' if i else 'background_task',dict(prompt='Research '+str(i),doneWhen=['show the source' if i else 'Return the supplied label ALPHA verbatim']))
                     response('Assigned '+str(i))
                     request('bunny/send',dict(text='Please delegate research '+str(i),dispatchProject=project))
                     wait_for('completed')
@@ -308,23 +308,23 @@ with tempfile.TemporaryDirectory() as work:
                 assert detail()['review']['verdict']=='revise',detail()
                 assert first['autoWake'] is False
                 waking=board('settings',slots=3,autoReview=True,autoWake=True,revision=changed['revision'])
-                response(json.dumps(dict(verdict='pass',reason='Source present')))
-                raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Source: example.org'))])
+                response(json.dumps(dict(verdict='pass',reason='Exact label returned')))
+                raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='ALPHA'))])
                 other=next(t['id'] for t in pair if t['id']!=done)
                 for _ in range(20):
                     time.sleep(.05)
                     v=request('bunny/task',dict(sessionId=other))['task'].get('review')
                     if v and v['verdict']=='pass': break
                 assert v and v['verdict']=='pass',v
-                response('Chief assessed the source')
+                response('Chief checked ALPHA')
                 time.sleep(2.5)
                 assert request('bunny/task/inbox')['reports']['replies']==1
-                assert any(m.get('chiefReply')=='Chief assessed the source' for m in request('bunny/state')['messages'])
+                assert any(m.get('chiefReply')=='Chief checked ALPHA' for m in request('bunny/state')['messages'])
                 board('settings',slots=3,autoReview=True,autoWake=False,revision=waking['revision'])
                 action('session_list',{})
                 action('session_get',dict(sessionId=other))
                 action('session_messages',dict(sessionId=other))
-                action('assignment_summary',dict(sessionId=other,summary='Verified source'))
+                action('assignment_summary',dict(sessionId=other,summary='Verified ALPHA'))
                 request('bunny/send',dict(text='Check the completed work and close it',dispatchProject=project))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']

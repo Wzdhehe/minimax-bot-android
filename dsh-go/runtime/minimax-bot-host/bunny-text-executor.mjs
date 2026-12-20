@@ -23,6 +23,18 @@ export function extractTurns(rows, spaceId) {
   if (!Array.isArray(rows)) return turns;
   for (let i = 0; i < rows.length;) {
     const user = rows[i];
+    // A scheduled public follow-up is a standalone host-authored assistant
+    // turn. Never invent a user request or accept an arbitrary orphan reply.
+    if (user?.role==='assistant' && !user.kind && user.bunnySpace===spaceId &&
+        typeof user.msg_id==='string' && user.bunnyTurn===user.msg_id &&
+        /^followup-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(user.msg_id) &&
+        typeof user.msg_content==='string' && user.msg_content.trim()) {
+      turns.push({turnId:user.bunnyTurn,spaceId,assistantMsgIds:[user.msg_id],
+        assistantContent:user.msg_content,lastMsgId:user.msg_id,
+        messages:[{role:'assistant',content:user.msg_content}]});
+      i++;
+      continue;
+    }
     const owned = user?.role === 'user' && !user.kind &&
       typeof user.bunnyTurn === 'string' && user.bunnySpace === spaceId &&
       typeof user.msg_content === 'string';

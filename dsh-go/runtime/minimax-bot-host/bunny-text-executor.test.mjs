@@ -518,3 +518,12 @@ test('one executor streams two sessions and aborts only the matching turn', asyn
   assert.equal((await b.completion).status,'completed');
   await f.textExecutor.close();
 });
+
+test('published follow-up is recalled as assistant only, never an arbitrary orphan or another space',async()=>{
+  const id='followup-12345678-abcd-4000-9000-123456789abc';
+  const row={role:'assistant',bunnyTurn:id,msg_id:id,bunnySpace:'a',msg_content:'build passed'};
+  const f=setup({list:async()=>({messages:[{...row,bunnySpace:'b'},{...row,msg_id:'other'},{...row,kind:'internal'},row]})});
+  f.textExecutor.stage(f.entry);
+  await (await f.textExecutor.execute(f.delivery)).completion;
+  assert.deepEqual(f.requests[0].messages.slice(1),[{role:'assistant',content:'build passed'},{role:'user',content:'question'}]);
+});

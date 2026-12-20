@@ -106,9 +106,9 @@ export const helperTool = {
   },
 };
 
-export function mainHelpers({ model, limit, execute, ctx, web }) {
+export function mainHelpers({ model, limit, execute, ctx, web, currentLimit=()=>limit }) {
   if (!model || !Number.isInteger(limit) || limit < 1) return null;
-  let remaining = limit;
+  let running = 0;
   return async (args) => {
     ctx.check();
     // Official task schema on the model side. Also accept the injected coordinator adapter.
@@ -132,8 +132,8 @@ export function mainHelpers({ model, limit, execute, ctx, web }) {
       args.done_when.length > 500
     )
       return { ok: false, error: 'invalid_request' };
-    if (remaining <= 0) return { ok: false, error: 'child_limit' };
-    remaining--;
+    if (running >= Math.min(limit,currentLimit())) return { ok: false, error: 'child_limit' };
+    running++;
     const role = args.subagent_type;
     try {
       const result = await execute({
@@ -156,6 +156,8 @@ export function mainHelpers({ model, limit, execute, ctx, web }) {
     } catch {
       ctx.check();
       return { ok: false, error: 'helper_unavailable' };
+    } finally {
+      running--;
     }
   };
 }

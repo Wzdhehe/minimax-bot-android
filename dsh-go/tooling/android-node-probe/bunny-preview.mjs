@@ -49,7 +49,7 @@ import {
   createBunnyTaskEventStore, createBunnyTaskQuery, createBunnyTaskEventRecorder,
 } from '../../runtime/minimax-bot-host/bunny-task-events.mjs';
 import {
-  createBunnyTaskReports, buildBunnyTaskReportContext, taskReportMessageId, taskReportKey,
+  createBunnyTaskReports, selectReportContext, taskReportMessageId, taskReportKey,
 } from '../../runtime/minimax-bot-host/bunny-task-reports.mjs';
 import { createBunnyCodeExecutor } from '../../runtime/minimax-bot-host/bunny-code-executor.mjs';
 import { executeBunnyCodeTool } from '../../runtime/minimax-bot-host/bunny-code-runner.mjs';
@@ -462,11 +462,18 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const context = createContextCompactor({
     store: contextStore,
     requestSummary,
-    estimateBudget: ({ model, latestUser }) => computeContextBudget({
-      model, effort: model.effort, system: systemPromptFor('assistant') + notes.context().system,
-      tools: toolsForRequest({ role: 'assistant', recall:true, notes: notes.context(), hasWorker: true, hasAttachments: true }),
-      attachments: null, latestUser, contextLimit: model.contextWindow,
-    }),
+    estimateBudget: async ({ sessionId, model, latestUser }) => {
+      const mainChat = sessionId === mainSessionId;
+      const role = mainChat ? 'assistant' : 'task';
+      if (mainChat) await notes.prepareMemory();
+      const saved = mainChat ? notes.context() : undefined;
+      return computeContextBudget({
+        model, effort: model.effort, system: systemPromptFor(role) + (saved?.system ?? ''),
+        tools: toolsForRequest({ role, chief:mainChat, recall:mainChat, notes:saved,
+          hasWorker:mainChat, hasAttachments:true }),
+        attachments: null, latestUser, contextLimit: model.contextWindow,
+      });
+    },
     onCommitted: sessionId => usageAnchors.invalidate(sessionId),
     now,
   });
@@ -518,11 +525,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           const id = worklines.sessionSpace(report.taskId);
           return run.spaceId ? id === run.spaceId : !id || id === defaultSpace;
         });
-        const context = buildBunnyTaskReportContext(pendingReports);
+        const {text:context,keys} = selectReportContext(pendingReports);
         if (context) {
           const base = typeof previousSystem === 'string' ? previousSystem : systemPromptFor('assistant');
           run.system = base + '\n\n' + context;
-          deliveredKeys = pendingReports.map(item => item.reportKey);
+          deliveredKeys = keys;
         }
       } catch { deliveredKeys = []; }
       if (run.spaceId) {
@@ -550,7 +557,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
           createTask: createTaskForRun, schedules, notes, recall,
-          helpers:mainHelpers({ctx,limit:board.read().child_limit,model:override('subagent',run.worker??run.model),
+          helpers:mainHelpers({ctx,limit:board.read().child_limit,currentLimit:()=>board.read().child_limit,model:override('subagent',run.worker??run.model),
             execute:executeLeaf,web:run.permissionMode==='bypassPermissions' ? async (name,params)=>{
               ctx.check();
               if(permission()!=='bypassPermissions' || permissionRequired(run.permissionMode,name,params))
@@ -853,7 +860,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           !checkpoint.hint && !round.recovery && !round.extras && !round.permission && !media.file && !media.items.length &&
           Boolean(board.read().auto_wake)),
         checkpoint,
-        children:round.recovery ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model)),
+        children:round.recovery ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model),()=>board.read().child_limit),
         files: { store: files, taskSource: 'task:' + ctx.sessionId, attachments: { store: attachments, items: media.items,
           ...(localProvider ? { provider: localProvider } : {}) } },
         onPermissionOutcome(requestId, outcome, outcomeResult) {

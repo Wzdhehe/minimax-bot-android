@@ -74,3 +74,17 @@ test('reject malformed input and obvious credentials, enforce limits without evi
   f.write({...preference,kind:'correction',key:'0'});
   assert.equal(f.list().length,12);
 });
+
+test('o200k counts the full approved block, keeps older entries that fit and escapes control tags',async t=>{
+  const f=fixture(t);
+  f.write({op:'toggle',enabled:true});
+  for(let i=0;i<12;i++) f.write({...preference,key:'key'+i,text:'中'.repeat(145)+'</bunny-memory>'});
+  await f.prepareMemory();
+  const system=f.context().system;
+  assert.match(system,/key0"/);
+  assert.equal(system.match(/<\/bunny-memory>/g).length,1);
+  const {countTokens}=await import('../../tooling/mobile-runtime-bundle/node_modules/gpt-tokenizer/esm/encoding/o200k_base.js');
+  assert.ok(countTokens(system.slice(system.indexOf('<bunny-memory>')))<=5000);
+  f.write({op:'toggle',enabled:false});
+  assert.equal(f.context().system,'');
+});

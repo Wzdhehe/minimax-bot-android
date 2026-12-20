@@ -33,7 +33,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     const result = [];
     for (const { id, digest } of db.prepare('SELECT * FROM bunny_candidates ORDER BY rowid DESC').all()) {
       const text = extract(db.prepare(select + ' AND m.msg_id=?').get(session, id));
-      if (!text || (items.some(i=>i.kind!=='memory' && norm(i.text)===norm(text)) && !matches(items,text).length) || hash(text) !== digest || seen.has(topic(text) ?? norm(text))) {
+      if (!text || notes.wasForgotten?.(text) || (items.some(i=>i.kind!=='memory' && norm(i.text)===norm(text)) && !matches(items,text).length) || hash(text) !== digest || seen.has(topic(text) ?? norm(text))) {
         db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
         continue;
       }

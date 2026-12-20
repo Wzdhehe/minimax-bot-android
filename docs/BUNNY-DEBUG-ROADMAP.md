@@ -1,16 +1,21 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Preview 故障排查路线图
 
-## Bunny · 五路协作
+## T-Bunny-Context-V2 · 集成记录
 
-[五路任务单](qa/bunny-five-lanes.md) 已按 B、D 实际汇报调整。C、E 接单情况未确认。
+- 合入 feat/bunny-context-memory 的 4 个提交至 b8c7461。保留按实际注入报告确认、Cron 每轮归属、并发名额释放及 5000 token 记忆预算。解决预览导入与 ALPHA 测试目标冲突。Node 24 联合测试 382/382，含 SQLite 子进程恢复。未重跑 Linux Preview、Flutter、Android 或真实模型。
+当前由 A 独立接手，以下五路分工仅保留历史。没有新增外部工具或自动唤醒、复核、返工的每日上限。所有验收按实际执行环境记录。
+
+## Bunny · 历史分工
+
+[五路任务单](qa/bunny-five-lanes.md) 保留原分工，其他实例额度耗尽，A 接手。
 
 | 负责人 | 分支 | 范围 |
 | --- | --- | --- |
 | A 满额 | feat/t-plugins | 集成、Cron、收件箱后端，接回 Android 编译探针、系统唤醒和 Ubuntu P3-1。 |
-| B 满额 · 在做 | fix/bunny-main-browser | T-Bunny-Browser-Fix，基于 b1b5917。主聊浏览、模型路由、真实派工回执、Phone Use 权限及预览。尚未验证。 |
-| C 50 | work/bunny-chat-state | 旧分页和时间线独立逻辑、收件箱性能测量。暂避 bunny_home.dart。 |
-| D 30 · 在做 | feat/chief-v2-reliability | Peer 即时唤醒、统一 Wake Runtime、Chief P1。保留已有提交，新增工作避开浏览器和审批链。 |
+| B 满额 · 暂停 | fix/bunny-main-browser | T-Bunny-Browser-Fix，基于 b1b5917。主聊浏览、模型路由、真实派工回执、Phone Use 权限及预览。尚未验证。 |
+| C 50 | feat/bunny-context-memory | 上轮成果与本轮 Context V2 规划已交 A。 |
+| D 30 · 暂停 | feat/chief-v2-reliability | Peer 即时唤醒、统一 Wake Runtime、Chief P1。保留已有提交，新增工作避开浏览器和审批链。 |
 | E 30 | work/bunny-node-input | Node full ICU 验证产物恢复。 |
 
 B 报告的文件清单和 D 的 f76c0eb 在 bunny-actions.mjs、bunny-preview.mjs 重叠。B 使用独立接线补丁，A 对照双方基线分段集成，保留接手确认、远端工具审批和用户明确禁止派发的约束。C 的主聊调用点待 B 接线后集成。未收到 B 的代码或验证结果。

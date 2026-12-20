@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import {
-  buildBunnyTaskReport, buildBunnyTaskReportContext, createBunnyTaskReports,
+  buildBunnyTaskReport, buildBunnyTaskReportContext, selectReportContext, createBunnyTaskReports,
   TASK_REPORT_LIMITS, TASK_REPORT_TABLE, taskReportKey, taskReportMessageId, taskReportTurnId,
 } from './bunny-task-reports.mjs';
 
@@ -289,4 +289,24 @@ test('assistant wakes once after delivery, waits for an idle main chat and never
   assert.equal(reopened.revision(), 1);
   await reopened.close();
   db.close();
+});
+
+test('acknowledge only ordinary reports admitted to the current prompt',async t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const reports=createBunnyTaskReports({rawDb:db,mainSessionId:'main',postMessage:async()=>{},readTask:async()=>({})});
+  for(let i=0;i<20;i++)await reports.deliver({sessionId:'job-'+i,state:'completed'});
+  const delivered=new Set();
+  for(let batch=0;batch<4;batch++){
+    const pending=reports.undelivered(20);
+    const {text,keys}=selectReportContext(pending);
+    assert.equal(keys.length,5);
+    assert.deepEqual(keys,pending.filter(r=>text.includes('['+r.taskId+' · ')).map(r=>r.reportKey));
+    for(const key of keys)delivered.add(key);
+    reports.markModelDelivered(keys);
+    assert.equal(reports.undelivered(20).length,15-5*batch);
+  }
+  assert.equal(delivered.size,20);
+  const long=Array.from({length:5},(_,i)=>({taskId:'job-'+i,reportKey:'key-'+i,text:'x'.repeat(4000)}));
+  assert.deepEqual(selectReportContext(long).keys,['key-0','key-1','key-2']);
 });
