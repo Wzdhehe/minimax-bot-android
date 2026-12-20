@@ -39,6 +39,7 @@ import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-st
 import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
 import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
+import { createChildSessions } from '../../runtime/minimax-bot-host/bunny-child-sessions.mjs';
 import { createSubagents } from '../../runtime/minimax-bot-host/bunny-subagents.mjs';
 import { createWorkbench, createIndependentReview, createStreamPool } from '../../runtime/minimax-bot-host/bunny-workbench.mjs';
 import { createBunnyAssignments, criterionText } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
@@ -432,6 +433,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const sessionRow = main.rawDb.prepare('SELECT 1 AS present FROM local_runtime_sessions WHERE session_id=?');
   const contextStore = createContextStore({ db: main.rawDb, now,
     sessionExists: sessionId => Boolean(sessionRow.get(sessionId)) });
+  const childScope = createChildSessions(main.rawDb,contextStore.generation);
   const meter=createChiefMeter(main.rawDb,()=>board.read(),now);
   const controls=helperControls();
   const streamPool = createStreamPool(meter);
@@ -547,6 +549,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
             ...(brief.summary.length>3200 ? {excerpt:briefs.excerpt(brief.sections),truncated:true,
               retrieve:'bunny_task_space_context_read'} : {sections:brief.sections})});
       }
+      const childProject=run.spaceId;
       const hints=[];
       const seen=api.readBunnySetting(store.db,'preview.chiefHints')??{};
       if (!seen.welcome) hints.push(['welcome','When helpful, briefly explain how to delegate a first task.']);
@@ -561,10 +564,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
           createTask: createTaskForRun, schedules, notes, recall,
-          helpers:mainHelpers({ctx,limit:board.read().child_limit,currentLimit:()=>board.read().child_limit,model:override('subagent',run.worker??run.model),
+          helpers:mainHelpers({ctx,
+            sessions:childScope(mainSessionId,childProject,()=>board.read().child_limit>0 && run.spaceId===childProject),
+            limit:board.read().child_limit,currentLimit:()=>board.read().child_limit,model:override('subagent',run.worker??run.model),
             execute:executeLeaf,controls,onUsage:meter.helperUsage,web:run.permissionMode==='bypassPermissions' ? async (name,params,signal)=>{
               ctx.check();
-              if (!board.read().child_limit) throw Error('helper_disabled');
+              if (!board.read().child_limit || permission()!=='bypassPermissions') throw Error('helper_disabled');
               return webResult(ctx.client,run.model,signal,name,params);
             } : undefined}),
           async publish(parts) {
@@ -816,20 +821,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const receipts=taskCheckpoints(main.rawDb);
   const progress=progressStore(main.rawDb,now);
   const resumeReadOnly=(session,turn,model)=>Boolean(board.read().auto_wake) && progress.eligible(session,turn,model);
-  async function executeLeaf({model,prompt,grant,client,check,signal,onThinking,onToolCall,onUsage}) {
-      // Task helpers with private file evidence remain offline. Automatic
-      // report review uses its own tool-free requestSummary path.
-      if (!grant?.count && !grant?.web && ['explore','verifier'].includes(grant?.role)) {
-        grant={...grant,web:(name,params)=>{
-          check();
-          if(!board.read().child_limit) throw Error('helper_disabled');
-          return webResult(client,model,signal,name,params);
-        }};
-      }
+  async function executeLeaf({model,prompt,grant,history=[],client,check,signal,onThinking,onToolCall,onUsage}) {
+      // Only the parent may issue a capability. A missing web grant means offline.
       const parts = await coordinate({
         role:'child',model,grant,system:childInstructions(grant),
       }, {
-        client,signal,check,onThinking,onToolCall,onUsage,input:[{role:'user',content:prompt}],
+        client,signal,check,onThinking,onToolCall,onUsage,input:[...history,{role:'user',content:prompt}],
         code:{run:(params)=>executeBunnyCodeTool({executor:codeExecutor,signal,params})},
       },()=>{});
       return parts.join('\n');
@@ -894,7 +891,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           !checkpoint.hint && !round.recovery && !round.extras && !round.permission && !media.file && !media.items.length &&
           Boolean(board.read().auto_wake)),
         checkpoint,
-        children:round.recovery ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model),()=>board.read().child_limit),
+        children:round.recovery ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model),()=>board.read().child_limit,
+          childScope(ctx.sessionId,null,()=>board.read().child_limit>0)),
         files: { store: files, taskSource: 'task:' + ctx.sessionId, attachments: { store: attachments, items: media.items,
           ...(localProvider ? { provider: localProvider } : {}) } },
         onPermissionOutcome(requestId, outcome, outcomeResult) {

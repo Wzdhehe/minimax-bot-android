@@ -126,10 +126,10 @@ export function helperControls() {
   };
 }
 
-export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls, currentLimit=()=>limit }) {
+export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls, sessions, currentLimit=()=>limit }) {
   if (!model || !Number.isInteger(limit) || limit < 1) return null;
   let running = 0;
-  return async (args) => {
+  const helper = async (args, continuation) => {
     ctx.check();
     // Official task schema on the model side. Also accept the injected coordinator adapter.
     if (
@@ -160,10 +160,12 @@ export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls
     const check=()=>{ctx.check(); signal.throwIfAborted();};
     const release=controls?.register(role,controller);
     try {
+      const allowedWeb=web && (!continuation || continuation.previous.web);
       const result = await execute({
+        history:continuation?.history,
         model,
         prompt: args.prompt + '\nCompletion criterion: ' + args.done_when,
-        grant: { role, web:web && ((name,params)=>{check();return web(name,params,signal);}) },
+        grant: { role, web:allowedWeb && ((name,params)=>{check();return web(name,params,signal);}) },
         check,
         onUsage: onUsage && ((usage,cached,retries)=>onUsage(role,usage,cached,retries)),
         client: ctx.client,
@@ -175,6 +177,8 @@ export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls
         ok: true,
         role,
         untrusted: true,
+        ...sessions?.record({role,prompt:args.prompt+'\nCompletion criterion: '+args.done_when,
+          text:result,web:!!allowedWeb,previous:continuation?.previous}),
         result: result.slice(0, 6000),
         truncated: result.length > 6000,
       };
@@ -187,4 +191,6 @@ export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls
       running--;
     }
   };
+  helper.sessions=sessions;
+  return helper;
 }

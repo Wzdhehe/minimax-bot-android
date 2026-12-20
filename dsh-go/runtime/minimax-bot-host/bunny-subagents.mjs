@@ -26,7 +26,7 @@ export function createSubagents({ db, execute }) {
     if (!child || child.sessionId !== sessionId) throw Error('version_conflict');
     child.controller.abort();
   }
-  async function run(ctx, prompt, model, grant) {
+  async function run(ctx, prompt, model, grant, sessions, continuation) {
     const { sessionId, turnId, signal } = ctx;
     const controller = new AbortController();
     const cancel = () => controller.abort();
@@ -47,7 +47,7 @@ export function createSubagents({ db, execute }) {
     try {
       check();
       const text = await execute({
-        model, prompt, grant, signal:controller.signal, check,
+        model, prompt, grant, history:continuation?.history, signal:controller.signal, check,
         onUsage(usage,cached,retries) {
           check();
           const totals=detail.usage??={calls:0,input:0,output:0,cached:0,retries:0};
@@ -82,16 +82,17 @@ export function createSubagents({ db, execute }) {
       });
       check();
       if (typeof text !== 'string' || !text.trim()) throw Error('empty_child');
-      status = 'completed';
       // Persist only the UI preview. Give the parent a bounded, sanitized
       // turn-local result, never the raw transcript or the child's grant.
       const cleaned = safeText(text, Number.MAX_SAFE_INTEGER);
       detail.result = safeText(cleaned, 4000);
       detail.truncated = cleaned.length > 4000;
       const limit = 32768;
-      output = {result:cleaned.length <= limit ? cleaned :
+      output = {...sessions?.record({role:detail.role,prompt,text:cleaned,previous:continuation?.previous}),
+        result:cleaned.length <= limit ? cleaned :
         cleaned.slice(0,limit-4096).replace(/[\uD800-\uDBFF]$/u,'')+'\n[… omitted …]\n'+cleaned.slice(-4000).replace(/^[\uDC00-\uDFFF]/u,''),
         truncated:cleaned.length > limit};
+      status = 'completed';
     } catch (error) {
       status = controller.signal.aborted || signal.aborted ? 'stopped' : 'failed';
       if (status === 'failed') detail.error = ['unexpected_action','context_window_too_small',
@@ -104,11 +105,11 @@ export function createSubagents({ db, execute }) {
     }
     return {id, status, ...output, error:detail.error};
   }
-  function forTurn(ctx, limit, model, currentLimit=()=>limit) {
+  function forTurn(ctx, limit, model, currentLimit=()=>limit,sessions) {
     if (!limit) return null;
     const budget = () => Math.max(0,Math.min(limit,currentLimit())-count.get(ctx.sessionId).n);
     if (!budget()) return null;
-    return {limit:budget(), async delegate(prompts,grant) {
+    return {sessions,limit:budget(), async delegate(prompts,grant,continuation) {
       ctx.check();
       if (!model) return {ok:false,error:'bunny_model_unavailable'};
       if (!Array.isArray(prompts) || !prompts.length || prompts.length > limit ||
@@ -118,7 +119,7 @@ export function createSubagents({ db, execute }) {
       const remaining = budget();
       if (prompts.length > remaining) return {ok:false,error:'child_limit',remaining};
       // Reserve the entire batch synchronously before yielding the event loop.
-      const results = await Promise.all(prompts.map(p=>run(ctx,p.trim(),model,grant)));
+      const results = await Promise.all(prompts.map(p=>run(ctx,p.trim(),model,grant,sessions,continuation)));
       ctx.check();
       return {ok:results.every(r=>r.status==='completed'),results};
     }};
