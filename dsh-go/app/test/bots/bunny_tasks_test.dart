@@ -113,9 +113,9 @@ Widget sidebarHarness(Widget child, {bool dark = false, double width = 320, doub
 );
 
 void main() {
-  test('late answers remain distinct from expired approvals', () {
+  test('legacy timed out asks are closed like expired approvals', () {
     const ask = BunnyTaskRequest(sessionId:'t', requestId:'a', kind:'ask', status:'skipped');
-    expect(bunnyTaskRequestStatusLabel(ask,true),'仍可回答');
+    expect(bunnyTaskRequestStatusLabel(ask,true),'已过期');
     const approval = BunnyTaskRequest(sessionId:'t', requestId:'p', kind:'permission', status:'expired');
     expect(bunnyTaskRequestStatusLabel(approval,true),'已过期');
   });
@@ -1305,7 +1305,7 @@ void main() {
       'requestId': 'p1',
       'kind': 'permission',
       'status': 'pending',
-      'permission': {'requestId': 'p1', 'action': 'write_file', 'risk': 'high', 'expiresAt': 1700000600000},
+      'permission': {'requestId': 'p1', 'action': 'write_file', 'risk': 'high', 'expiresAt': DateTime.now().millisecondsSinceEpoch + 60000},
       'createdAtMs': 1700000000000,
     };
     var resolved = false;
@@ -1712,7 +1712,7 @@ void main() {
               ],
             },
           ],
-          'permission': {'action': 'overwrite_deliverable', 'risk': 'high', 'expiresAt': 1700001060000},
+          'permission': {'action': 'overwrite_deliverable', 'risk': 'high', 'expiresAt': DateTime.now().millisecondsSinceEpoch + 60000},
           'createdAtMs': 1700001000000,
         },
       },
@@ -1831,7 +1831,7 @@ void main() {
           ],
         },
       ],
-      'permission': {'action': 'overwrite_deliverable', 'risk': 'high', 'expiresAt': 1700000600000},
+      'permission': {'action': 'overwrite_deliverable', 'risk': 'high', 'expiresAt': DateTime.now().millisecondsSinceEpoch + 60000},
       'createdAtMs': 1700000000000,
     }, sessionId: 'task-1');
     String? decision;

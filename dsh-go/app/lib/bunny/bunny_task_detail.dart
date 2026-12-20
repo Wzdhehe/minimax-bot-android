@@ -573,8 +573,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   bool _isActionableRequest(BunnyTaskRequest request) {
     final pending = _task?.pendingRequest;
     if (pending == null || pending.requestId != request.requestId) return false;
-    if (request.status == 'pending') return true;
-    return request.kind == 'ask' && request.status == 'skipped';
+    return request.status == 'pending' && (request.expiresAtMs <= 0 || request.expiresAtMs > DateTime.now().millisecondsSinceEpoch);
   }
 
   bool _matchesRequest(BunnyData event, BunnyTaskRequest request) {

@@ -6,7 +6,8 @@ import java.util.UUID
 
 // One encrypted AtomicFile. Always mutate a copy, including on token rotation.
 internal class Profiles(private val disk:Vault,
-    private val post:(String,Map<String,String>)->JSONObject, private val open:(String)->Unit) {
+    private val post:(String,Map<String,String>)->JSONObject, private val open:(String)->Unit,
+    private val clearSubscription:()->Unit = {}) {
     private var root=disk.read()?.let {
         if(it.has("access")) JSONObject().put("active","legacy").put("rows",JSONObject()
             .put("legacy",JSONObject().put("login",it).put("name","账号 1"))) else it
@@ -29,6 +30,7 @@ internal class Profiles(private val disk:Vault,
         pending?.cancel()
         pending=null
     }
+    fun signedIn() = rows.optJSONObject(active)?.optJSONObject("login") != null
     private fun slot(id:String,media:Boolean=false):DeviceSession {
         val field=if(media) "media" else "login"
         return DeviceSession(object:Vault {
@@ -36,7 +38,10 @@ internal class Profiles(private val disk:Vault,
             override fun write(record:JSONObject?){
                 persist { r,list ->
                     if(!list.has(id)){
-                        require(!media && record!=null && list.length()<8)
+                        require(!media && record!=null)
+                        // Replace only an invalid active row, and only after a successful login.
+                        if(list.has(active) && !signedIn()) list.remove(active)
+                        require(list.length()<8)
                         val number=r.optInt("counter",list.length())+1
                         r.put("counter",number)
                         list.put(id,JSONObject().put("name","账号 $number"))
@@ -50,6 +55,10 @@ internal class Profiles(private val disk:Vault,
                         if(media && !row.has(field)) row.put("linkId", UUID.randomUUID().toString())
                         row.put(field,record)
                     }
+                }
+                if(record==null && !media && id==active) {
+                    invalidate()
+                    clearSubscription()
                 }
             }
         },{path,data->post(if(media) "media/$path" else path,data)},open,media=media)
@@ -68,7 +77,7 @@ internal class Profiles(private val disk:Vault,
             if(prompt["pending"]==true) return prompt+mapOf("linking" to linking,"epoch" to epoch)
             pending=null
         }
-        return mapOf("activeName" to (rows.optJSONObject(active)?.getString("name") ?: ""),"active" to active,"epoch" to epoch,"authenticated" to rows.has(active),
+        return mapOf("activeName" to (rows.optJSONObject(active)?.getString("name") ?: ""),"active" to active,"epoch" to epoch,"authenticated" to signedIn(),
             "auto" to root.optBoolean("auto"),"media" to (mediaId()!=null),
             "profiles" to ids().map {id->mapOf("id" to id,"name" to rows.getJSONObject(id).getString("name"),
                 "valid" to rows.getJSONObject(id).has("login"))})
@@ -91,7 +100,7 @@ internal class Profiles(private val disk:Vault,
                 require(pending==null)
                 linking=op=="link"
                 if(linking) require(rows.getJSONObject(active).has("login") && mediaId()==null)
-                else require(rows.length()<8)
+                else require(rows.length()<8 || (rows.has(active) && !signedIn()))
                 val s=slot(if(linking) active else UUID.randomUUID().toString(),linking)
                 s.begin()
                 pending=s
@@ -105,6 +114,7 @@ internal class Profiles(private val disk:Vault,
             "switch" -> {
                 val id=a["id"] as String
                 require(rows.has(id))
+                if(!rows.getJSONObject(id).has("login")) clearSubscription()
                 persist {r,_->r.put("active",id)}
                 invalidate()
             }
@@ -122,9 +132,10 @@ internal class Profiles(private val disk:Vault,
                 val refresh=rows.getJSONObject(id).optJSONObject("login")?.getString("refresh")
                 persist {r,list->
                     list.remove(id)
-                    r.put("active",ids().firstOrNull {it!=id} ?: "").put("auto",false)
+                    r.put("active",ids().firstOrNull {it!=id && list.getJSONObject(it).has("login")} ?: ids().firstOrNull {it!=id} ?: "").put("auto",false)
                 }
                 invalidate()
+                clearSubscription()
                 if(refresh!=null) revoked=runCatching { !post("revoke",mapOf("client_id" to "mcode-public",
                     "token_type_hint" to "refresh_token","token" to refresh)).has("error") }.getOrDefault(false)
             }

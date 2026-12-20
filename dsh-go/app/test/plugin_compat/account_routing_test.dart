@@ -5,6 +5,28 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('invalid login hides subscription and offers immediate reauthentication', (tester) async {
+    const channel = MethodChannel('minimax/bot-settings');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final ops = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final op = call.arguments['op'] as String;
+      ops.add(op);
+      if (op == 'login') expect(call.arguments['epoch'], 'fresh');
+      return {'authenticated': false, 'active': 'expired', 'epoch': 'fresh', 'models': false};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Future<void> nop() async {}
+    await tester.pumpWidget(MaterialApp(home: MobileAccountPage(providers: nop, media: nop, asr: nop)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('可使用插件市场'), findsNothing);
+    expect(find.text('在模型选择器中显示订阅模型'), findsNothing);
+    expect(find.text('移除失效记录'), findsOneWidget);
+    await tester.tap(find.text('重新登录'));
+    await tester.pumpAndSettle();
+    expect(ops, ['status','login']);
+  });
+
   testWidgets(
     'Switch, explicit routing, single claim and refresh use active epoch',
     (tester) async {

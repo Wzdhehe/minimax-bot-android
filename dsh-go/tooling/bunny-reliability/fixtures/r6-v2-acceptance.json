@@ -41,6 +41,8 @@
     },
     "tool_runtime": {
       "label": "Tool Runtime",
+      "adapter": "dsh-go/tooling/android-node-probe/bunny-tool-runtime-v2.mjs",
+      "factory": "createToolRuntime",
       "status": "BLOCKED",
       "presentInBaseline": false,
       "baselineEvidence": [

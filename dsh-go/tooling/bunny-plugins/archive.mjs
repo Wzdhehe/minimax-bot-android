@@ -143,6 +143,7 @@ export async function parsePackage(data, store, digest) {
     return {
       skills,
       servers,
+      hooks: (pkg.hooks??[]).map(h=>({event:h.event,order:h.declarationOrder})),
       info: {
         name: pkg.name,
         title: pkg.displayName || pkg.name,

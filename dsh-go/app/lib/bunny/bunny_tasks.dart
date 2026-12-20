@@ -708,7 +708,7 @@ String bunnyTaskRequestStatusLabel(BunnyTaskRequest request, bool zh) => switch 
   'answered' => request.kind == 'permission'
       ? (request.decision == 'deny' ? (zh ? '已拒绝' : 'Denied') : (zh ? '已允许' : 'Allowed'))
       : (zh ? '已回答' : 'Answered'),
-  'skipped' when request.kind == 'ask' => zh ? '仍可回答' : 'Still open',
+  'skipped' when request.kind == 'ask' => zh ? '已过期' : 'Expired',
   'skipped' => zh ? '已跳过' : 'Skipped',
   'expired' => zh ? '已过期' : 'Expired',
   'cancelled' || 'canceled' => zh ? '已取消' : 'Cancelled',

@@ -2,6 +2,7 @@
 // Persistent structured permission requests for Bunny preview. The host owns
 // the action, canonical params digest, target version, source and expiry; a
 // UI decision can only reference them by request ID and exact version fields.
+import {isRemote} from './bunny-mcp-catalog.mjs';
 import { APPROVAL_ACTIONS, PERMISSION_TTL_MS, permissionDigest } from './bunny-actions.mjs';
 
 const REQUEST_ID = /^perm_[A-Za-z0-9-]{8,64}$/;
@@ -32,7 +33,7 @@ export function validatePermissionCard(permission) {
   if (permission.risk !== 'high' && permission.risk !== 'normal') throw Error('permission_card_invalid');
   // An overwrite card must bind the host-captured existing file version and
   // carry the high-risk label. New-file writes never produce a card.
-  if (['deliver_file','write','edit'].includes(permission.action) &&
+  if ((isRemote(permission.action) || ['deliver_file','write','edit'].includes(permission.action)) &&
       (permission.risk !== 'high' || typeof permission.targetVersion !== 'string' ||
         !FILE_VERSION.test(permission.targetVersion))) throw Error('permission_card_invalid');
   return permission;

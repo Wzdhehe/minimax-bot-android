@@ -17,7 +17,8 @@ private fun profiles(){
     fun row(name:String)=JSONObject().put("name",name).put("login",JSONObject().put("access","test-$name")
         .put("expires",Long.MAX_VALUE).put("refresh","placeholder"))
     disk.item=JSONObject().put("active","one").put("rows",JSONObject().put("one",row("a")).put("two",row("b")))
-    val p=Profiles(disk,{_,_->JSONObject()},{})
+    var clears=0
+    val p=Profiles(disk,{_,_->JSONObject()},{},{clears++})
     val before=p.status()
     check(!before.toString().contains("test-"))
     check(p.modelRoute().ids==listOf("one"))
@@ -38,6 +39,17 @@ private fun profiles(){
     p.action("logout",p.status())
     check(p.active=="two" && p.status()["auto"]==false)
     p.action("logout",p.status())
+    check(disk.item==null && clears==2)
+    val bad=row("expired")
+    bad.getJSONObject("login").put("expires",0)
+    disk.item=JSONObject().put("active","old").put("rows",JSONObject().put("old",bad))
+    val broken=Profiles(disk,{_,_->JSONObject().put("error","invalid_grant")},{},{clears++})
+    val stale=broken.modelRoute()
+    check(runCatching { stale.token("old") }.exceptionOrNull() is AccountError)
+    check(broken.status()["authenticated"]==false && clears==3)
+    check(runCatching { stale.accept("old") }.isFailure)
+    check(Profiles(disk,{_,_->error("")},{}).status()["authenticated"]==false)
+    broken.action("logout",broken.status())
     check(disk.item==null)
 }
 private fun media(){

@@ -721,9 +721,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       // A reversed list follows the newest item at offset zero. Anchoring
       // the previous row here would hide incoming replies and approval cards.
+      final previousPending = {
+        for (final row in messages)
+          if (row['ask'] is Map && row['ask']['status'] == 'pending') row['id'],
+      };
       final newAsk = incoming.any((row) {
         final ask = row['ask'];
-        return !currentIds.contains('${row['id']}') && ask is Map && ask['status'] == 'pending';
+        return !previousPending.contains(row['id']) && ask is Map && ask['status'] == 'pending';
       });
       final followLatest = newAsk || (scroll.hasClients && scroll.offset <= 1);
       final anchor = followLatest ? null : _captureScrollAnchor();
@@ -3083,13 +3087,21 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final compact = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 420;
     final wide = MediaQuery.sizeOf(context).width >= bunnyTaskSidebarBreakpoint;
     final browserTask = BunnyBrowser.state.value?['task'] as String?;
+    // Keep pending approvals at the reachable end even if progress or task
+    // notices arrive later. Persisted history remains chronological.
+    bool approval(BunnyData row) {
+      final ask = row['ask'];
+      return ask is Map && ask['permission'] is Map && ask['status'] == 'pending';
+    }
+    final approvals = messages.where(approval).toList();
     final rows = <BunnyData>[
-      ...messages,
+      ...messages.where((row) => !approval(row)),
       if (browserTask != null) {'id': '__browser__$browserTask', '_browser': true, 'role': 'assistant'},
       if (!failed)
         for (final entry in _taskRequests)
           {'id': '__task_request__${entry.request.requestId}', '_taskRequest': entry, 'role': 'assistant'},
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
+      ...approvals,
     ];
     final timeMarks = bunnyTimelineMarks(messages);
     final empty = browserTask == null && messages.isEmpty && !waiting && _taskRequests.isEmpty;
@@ -3097,7 +3109,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final topInset = media.padding.top + kToolbarHeight;
     final topPad = topInset + 12;
     final bottomPad = _composerHeight + 8;
-    final listPadding = EdgeInsets.fromLTRB(16, topPad, 16, bottomPad);
+    final reserveHeader = approvals.isNotEmpty || _taskRequests.isNotEmpty;
+    final listPadding = EdgeInsets.fromLTRB(16, reserveHeader ? 0 : topPad, 16, bottomPad);
     return ScrollConfiguration(
       behavior: bunnyNoStretchScrollBehavior,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -3176,6 +3189,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         child: const LinearProgressIndicator(minHeight: 2),
                       ),
                     Positioned.fill(
+                      top: reserveHeader ? topPad : 0,
                       child: data == null && !failed
                           ? Padding(
                               padding: EdgeInsets.only(top: topPad, bottom: bottomPad),

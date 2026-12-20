@@ -7,6 +7,8 @@ import {
 } from './bunny-actions.mjs';
 import {progressStore} from './bunny-harness-v2.mjs';
 import {shortTitle} from '../../runtime/minimax-bot-host/bunny-history-directory.mjs';
+import {createToolRuntime} from './bunny-tool-runtime-v2.mjs';
+import {serviceStore} from './bunny-tool-runtime-storage.mjs';
 import {taskCheckpoints} from './bunny-harness.mjs';
 import {childInstructions,mainHelpers} from './bunny-evidence.mjs';
 import {webResult} from './bunny-web-tools.mjs';
@@ -164,6 +166,8 @@ export function classifyAskSend(ask, nowMs, timeoutMs = ASK_TIMEOUT_MS) {
     if (nowMs >= deadline) throw Error('permission_expired');
     return { kind, permission: ask.permission };
   }
+  const deadline = askDeadline(ask, timeoutMs);
+  if (deadline === null || !Number.isFinite(nowMs) || nowMs >= deadline) throw Error('ask_closed');
   if (ask.status !== 'pending' && ask.status !== 'skipped') throw Error('ask_closed');
   return { kind };
 }
@@ -371,7 +375,7 @@ export function createPreviewSendController({
 }
 
 export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon, Database, filesystem, files: nativeFiles,
-  connections, models, signal, onReady, helpers, now = Date.now }) {
+  connections, models, signal, onReady, helpers, toolRuntime, toolHost, now = Date.now }) {
   const descriptor = readRuntimeDescriptorFd({ fd: descriptorFd, expectedOwnerUid: ownerUid });
   if (descriptor.pinCommit !== pin || dataFds.length !== 8 || new Set(dataFds).size !== 8 ||
       dataFds.some(fd => !Number.isSafeInteger(fd) || fd < 3 || fd === descriptorFd)) throw Error('preview_invalid');
@@ -390,7 +394,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   })();
   else if (version !== 1) throw Error('preview_schema_unknown');
   const { mobilePlugins } = await import('../bunny-plugins/mobile.generated.mjs');
-  const plugins = await mobilePlugins(main.rawDb);
+  if(!toolRuntime && toolHost) toolRuntime=createToolRuntime({...toolHost,
+    storage:serviceStore(main.rawDb),testLoopback:false});
+  const plugins = await mobilePlugins(main.rawDb,Boolean(toolRuntime));
   const notes = createBunnyNotes({ db: main.rawDb, now });
   const briefs=createBriefs(main.rawDb,now,id=>worklines.sessionSpace(id));
   const files = createDeliverableStore({ db: main.rawDb });
@@ -539,7 +545,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       let succeeded = false;
       try {
         const result = await coordinate(run, {
-          mobileSkills: plugins.turn(),
+          mobileSkills: plugins.turn(), toolRuntime,
           ...ctx,
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
@@ -643,6 +649,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const mainView = await session.enterMain(null);
   if (typeof mainView?.sessionId !== 'string' || !mainView.sessionId) throw Error('preview_main_unavailable');
   mainSessionId = mainView.sessionId;
+  const runtimeCtx={sessionId:mainSessionId,signal,check:()=>enabled()};
+  const syncRemote=()=>toolRuntime?.syncPlugins?.(plugins.runtimeSnapshot(),runtimeCtx);
+  if(toolRuntime){
+    await syncRemote();
+    await toolRuntime.lifecycle?.('SessionStart',runtimeCtx);
+  }
   // Previous builds persisted a chat-wide choice. Retire it once, without deleting history.
   if (board.read().selected) await board.change({op:'select',id:null,revision:board.read().revision});
   const upkeep=createMaintenance({db:main.rawDb,notes,briefs,session:mainSessionId,now,busy:()=>!!current||saving||closed});
@@ -835,7 +847,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         providerId:ctx.model.providerId,modelId:ctx.model.modelId,lease:run.browserLease,
       });
       const result = await coordinate(run, {
-          mobileSkills: plugins.turn(),
+          mobileSkills: plugins.turn(), toolRuntime,
         ...ctx,
         progress:progress.open(ctx.sessionId,ctx.turnId,ctx.model,
           !checkpoint.hint && !round.recovery && !round.extras && !round.permission && !media.file && !media.items.length &&
@@ -1321,7 +1333,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   }
   async function mutate(path, body) {
     if (path === '/plugins') {
-      try { return await plugins.request(body); }
+      try {
+        if(body?.op==='mcp' && toolRuntime)return await toolRuntime.manage(body.request,runtimeCtx);
+        const result=await plugins.request(body);
+        if(['install','enable','delete'].includes(body?.op))await syncRemote();
+        return result;
+      }
       catch (e) {
         return {pluginError: ['INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
           'PLUGIN_DISABLED','TREE_MISMATCH','ARCHIVE_MISMATCH','SKILL_CONFLICT'].includes(e.message)
@@ -1433,7 +1450,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }).filter(text=>typeof text==='string');
       return {text:texts.length?texts.join('\n\n────────\n\n'):null};
     }
-    if (path === '/schedules') return schedules.handle(body);
+    if (path === '/schedules') {
+      // Creation and editing are proposals from main chat, committed via cron tools.
+      if (!['list','runNow','pause','resume','delete','acknowledge'].includes(body?.op)) throw Error('invalid_schedule');
+      return schedules.handle(body);
+    }
     if (path === '/notifications') {
       if (body?.op === 'locate') return {message:await locateNotice(body)};
       const requests = await taskQuery.listPendingRequests();
@@ -1654,6 +1675,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   schedules.start();
   onReady();
   return { done: pump.done, async close() {
+    if(toolRuntime){
+      try { await toolRuntime.lifecycle?.('SessionEnd',runtimeCtx); } catch {}
+      toolRuntime.close?.();
+    }
     closed = true;
     connections.cancel();
     await pump.close().catch(() => {});

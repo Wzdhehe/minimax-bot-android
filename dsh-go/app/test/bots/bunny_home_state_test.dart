@@ -75,6 +75,24 @@ void main() {
     });
   }
 
+  testWidgets('approval remains tappable above long history and later reports', (tester) async {
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      for (int i = 0; i < 35; i++) {'id':'history-$i','role':'assistant','text':'History $i'},
+      _permissionMessage(DateTime.now().millisecondsSinceEpoch),
+      {'id':'report','role':'assistant','text':'Long report\n' * 60},
+    ];
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: await memorySettings())));
+    await tester.pumpAndSettle();
+    final allow = find.byKey(const Key('bunny.ask.option.p1.0.allow'));
+    expect(allow.hitTestable(), findsOneWidget);
+    expect(tester.getCenter(allow).dy, greaterThan(kToolbarHeight));
+    await tester.tap(allow);
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.ask.submit.p1')).hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('history pagination loads older messages above the current page', (tester) async {
     final client = FakeBunnyClient();
     client.state['messages'] = [

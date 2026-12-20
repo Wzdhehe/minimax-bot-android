@@ -43,6 +43,25 @@ class _Notices extends NotifyChannel {
 }
 
 void main() {
+  testWidgets('run now targets the existing schedule by version', (tester) async {
+    final api = ScheduleClient()
+      ..job = {
+        'id': 'one', 'version': 2, 'kind': 'reminder', 'prompt': 'Check mail', 'status': 'ready',
+        'scheduleType': 'cron', 'schedule': '5 9 * * *', 'timezone': 'America/New_York',
+        'nextAtMs': DateTime(2030, 4, 6, 21).millisecondsSinceEpoch,
+      };
+    await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    expect(find.text('编辑与改期'), findsOneWidget);
+    await tester.tap(find.text('立即执行'));
+    await tester.pumpAndSettle();
+    expect(api.changes.single, {'op':'runNow','id':'one','version':2});
+    await tester.pumpWidget(const SizedBox());
+  });
+
+
   testWidgets('editing a daily plan retains its wall time and named zone', (tester) async {
     final api = ScheduleClient()
       ..job = {

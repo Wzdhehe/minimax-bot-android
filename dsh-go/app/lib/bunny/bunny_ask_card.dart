@@ -58,7 +58,8 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   String get _status => widget.ask['status'] as String? ?? 'pending';
   int get _createdAt => (widget.ask['createdAt'] as num?)?.toInt() ?? _now.millisecondsSinceEpoch;
   int get _remaining {
-    final end = _createdAt + widget.timeoutSeconds * 1000;
+    final deadline = _isPermission ? widget.ask['expiresAt'] : null;
+    final end = deadline is num && deadline > 0 ? deadline.toInt() : _createdAt + widget.timeoutSeconds * 1000;
     final left = end - _now.millisecondsSinceEpoch;
     return left < 0 ? 0 : (left / 1000).ceil();
   }
@@ -152,7 +153,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   void _syncTimer() {
     _timer?.cancel();
     _timer = null;
-    if (_status == 'pending') {
+    if (_status == 'pending' || (_status == 'skipped' && !_isPermission && _remaining > 0)) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     }
   }
@@ -160,6 +161,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   void _tick() {
     if (!mounted) return;
     setState(() {});
+    if (_remaining <= 0) _timer?.cancel();
     if (_status == 'pending' && _remaining <= 0 && !_autoSkipped) {
       _autoSkipped = true;
       _timer?.cancel();
@@ -225,7 +227,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
       return;
     }
     final answer = _buildAnswer().trim();
-    if (answer.isEmpty || widget.busy) return;
+    if (answer.isEmpty || widget.busy || _remaining <= 0) return;
     await widget.onAnswer(widget.messageId, answer);
   }
 
@@ -273,7 +275,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
       );
     } else if (effective == 'skipped') {
       final skippedAt = (widget.ask['skippedAt'] as num?)?.toInt() ?? (_createdAt + widget.timeoutSeconds * 1000);
-      final statusLabel = _isPermission
+      final statusLabel = !_isPermission && _remaining <= 0 ? _label('已过期', 'Expired') : _isPermission
           ? (skippedAt >= _createdAt + widget.timeoutSeconds * 1000
               ? _label('已过期', 'Expired')
               : _label('已跳过', 'Skipped'))
@@ -433,7 +435,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
     final answer = widget.ask['answer'] as String?;
     final canEdit = _isPermission
         ? (effective == 'pending' && _isStructuredPermission)
-        : (effective == 'pending' || effective == 'skipped');
+        : _remaining > 0 && (effective == 'pending' || effective == 'skipped');
     final permissionDecision = _isPermission ? _selectedPermissionDecision : null;
     final canSubmit = _isPermission
         ? (_isStructuredPermission && permissionDecision != null)
@@ -477,7 +479,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
               padding: const EdgeInsets.fromLTRB(28, 8, 0, 0),
               child: Text(answer, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant, height: 1.4)),
             ),
-          if (!_isPermission && effective == 'skipped' && !_expanded)
+          if (canEdit && !_isPermission && effective == 'skipped' && !_expanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(28, 8, 0, 0),
               child: FilledButton.tonal(

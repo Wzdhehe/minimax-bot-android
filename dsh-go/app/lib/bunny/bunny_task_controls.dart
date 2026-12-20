@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
 import 'ubuntu/ubuntu.dart';
@@ -58,16 +59,31 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     return [BunnyTaskAskStep(question: question, multiple: false, options: const [])];
   }
 
-  bool get _canAct {
-    if (!widget.interactive) return false;
-    final status = widget.request.status;
-    if (status == 'pending') return true;
-    return widget.request.kind == 'ask' && status == 'skipped';
+  Timer? _deadline;
+  bool get _expired => widget.request.expiresAtMs > 0 &&
+      widget.request.expiresAtMs <= DateTime.now().millisecondsSinceEpoch;
+  bool get _canAct => widget.interactive && widget.request.status == 'pending' && !_expired;
+
+  void _scheduleExpiry() {
+    _deadline?.cancel();
+    final left = widget.request.expiresAtMs - DateTime.now().millisecondsSinceEpoch;
+    if (_canAct && left > 0) {
+      _deadline = Timer(Duration(milliseconds: left), () {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleExpiry();
   }
 
   @override
   void didUpdateWidget(covariant BunnyTaskRequestCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _scheduleExpiry();
     if (oldWidget.request.requestId != widget.request.requestId) {
       for (final controller in _custom.values) {
         controller.clear();
@@ -83,6 +99,7 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
 
   @override
   void dispose() {
+    _deadline?.cancel();
     for (final controller in _custom.values) {
       controller.dispose();
     }
@@ -364,7 +381,8 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
         : status == 'answered'
             ? colors.primary
             : colors.onSurfaceVariant;
-    final statusLabel = bunnyTaskRequestStatusLabel(request, zh);
+    final statusLabel = _expired && request.status == 'pending'
+        ? _label('已过期', 'Expired') : bunnyTaskRequestStatusLabel(request, zh);
     final time = request.createdAtMs;
     final steps = _steps;
     final question = request.question;

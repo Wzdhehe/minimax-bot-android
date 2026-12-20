@@ -72,15 +72,16 @@ test('R6 manifest freezes the 12-step joint scenario with explicit wiring and ac
   assert.doesNotThrow(() => JSON.parse(text));
 });
 
-test('R6 only the wired Harness V2 module is present beyond the baseline', () => {
+test('R6 Harness and Tool Runtime adapters are present beyond the baseline', () => {
   const pattern = /(?:harness[-_]?v2|tool[-_]?runtime|chief[-_]?v2)/i;
   const found = [];
   for (const dir of productDirs) {
     for (const entry of readdirSync(join(REPO_ROOT, dir), { withFileTypes: true })) {
-      if (entry.isFile() && pattern.test(entry.name)) found.push(dir + '/' + entry.name);
+      if (entry.isFile() && !entry.name.startsWith("test-") && pattern.test(entry.name)) found.push(dir + '/' + entry.name);
     }
   }
-  assert.deepEqual(found, ['dsh-go/tooling/android-node-probe/bunny-harness-v2.mjs'],
+  assert.deepEqual(found.sort(), ['dsh-go/tooling/android-node-probe/bunny-harness-v2.mjs',
+    'dsh-go/tooling/android-node-probe/bunny-tool-runtime-storage.mjs', manifest.modules.tool_runtime.adapter],
     'V2-like modules detected; bind real exports in fixtures/r6-v2-acceptance.json and replace BLOCKED steps with executable acceptance tests');
   const manifestText = JSON.stringify(manifest);
   assert.doesNotMatch(manifestText, /"exports"\s*:\s*\[/, 'manifest must not fabricate concrete export lists');
@@ -100,7 +101,27 @@ test('R6 Harness V2 retries before the first event only', async () => {
   assert.deepEqual(events, ['partial']);
 });
 
-for (const key of moduleKeys.filter(key => key !== 'harness_v2')) {
+test('R6 Tool Runtime checks live approval before remote discovery', async t => {
+  const {adapter, factory} = manifest.modules.tool_runtime;
+  const create = (await import(join(REPO_ROOT,adapter)))[factory];
+  let allow = true, calls = 0;
+  const ctx = {sessionId:'chat', signal:new AbortController().signal, check() {}};
+  const runtime = create({account:()=> 'local', authorize:()=>allow,
+    request:async()=>{calls++; throw Error('offline');}});
+  t.after(()=>runtime.close());
+  assert.ok((await runtime.manage({op:'put',service:'demo',
+    config:{id:'demo',url:'https://example.org/mcp',enabled:true}},ctx)).ok);
+  assert.ok((await runtime.listTools(ctx)).some(t=>t.name==='tool_search'));
+  const search=()=>runtime.invokeTool({name:'tool_search',params:{service:'demo',query:'lookup'}},ctx);
+  allow=false;
+  assert.equal((await search()).error,'denied');
+  assert.equal(calls,0);
+  allow=true;
+  assert.equal((await search()).ok,false);
+  assert.ok(calls>0);
+});
+
+for (const key of moduleKeys.filter(key => key === 'chief_v2')) {
   const mod = manifest.modules[key];
   test('R6 BLOCKED - ' + mod.label + ' joint acceptance cannot run before merge',
     { skip: 'BLOCKED: ' + mod.gap }, () => {});

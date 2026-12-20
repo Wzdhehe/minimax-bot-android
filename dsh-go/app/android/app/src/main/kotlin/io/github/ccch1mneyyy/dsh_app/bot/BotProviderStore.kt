@@ -180,7 +180,8 @@ internal class BotProviderStore(private val context: Context) {
 
     private val subscriptionModels = listOf("MiniMax-M3.1-Flash","MiniMax-M4")
     private fun subscriptionEnabled() = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview" &&
-        prefs.getBoolean("subscription_enabled",false)
+        prefs.getBoolean("subscription_enabled",false) &&
+        io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.signedIn(context)
 
     /** Native-only authorization snapshot. URL, protocol and model permission
      * come from saved settings, never from a runtime request. The store lock is
@@ -188,12 +189,19 @@ internal class BotProviderStore(private val context: Context) {
     @Synchronized
     fun resolveForModelBroker(id: String, model: String): NativeProvider {
         if (id == "bunny-subscription") {
-            require(subscriptionEnabled() && model in subscriptionModels)
+            if (!subscriptionEnabled()) throw ModelBrokerFailure(ModelBrokerCode.MISSING_KEY)
+            if (model !in subscriptionModels) throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)
             val route=io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.route(context)
             fun candidate(index:Int):NativeProvider {
                 val account=route.ids[index]
+                val token=try { route.token(account) }
+                catch (e: io.github.ccch1mneyyy.dsh_app.accounts.AccountError) {
+                    if (e.code in setOf("invalid_grant","expired_token","LOGIN_REQUIRED","STALE"))
+                        throw ModelBrokerFailure(ModelBrokerCode.MISSING_KEY)
+                    throw e
+                }
                 return NativeProvider("anthropic-messages","https://agent.minimax.cn/mavis/api/v1/llm/v1",
-                    route.token(account),true, if(index+1<route.ids.size) ({ candidate(index+1) }) else null,
+                    token,true, if(index+1<route.ids.size) ({ candidate(index+1) }) else null,
                     { require(subscriptionEnabled()); route.accept(account) })
             }
             return candidate(0)

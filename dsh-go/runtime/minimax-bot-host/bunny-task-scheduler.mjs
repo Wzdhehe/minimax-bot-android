@@ -343,8 +343,8 @@ function createStore(rawDb, now) {
     requestOutcome(requestId, outcome) {
       updateRequestOutcome.run(outcome, requestId);
     },
-    expireRequest(requestId, status, resolvedAtMs) {
-      return expireRequest.run(status, resolvedAtMs, requestId, TASK_REQUEST_STATUSES.pending).changes === 1;
+    expireRequest(requestId, status, resolvedAtMs, statusBefore = TASK_REQUEST_STATUSES.pending) {
+      return expireRequest.run(status, resolvedAtMs, requestId, statusBefore).changes === 1;
     },
     expiredRequests(nowMs) {
       return listExpiredRequests.all(TASK_REQUEST_STATUSES.pending, TASK_REQUEST_STATUSES.skipped, nowMs).map(requestRow);
@@ -561,10 +561,14 @@ export function createBunnyTaskScheduler({
           changed.push({ ...request, status: TASK_REQUEST_STATUSES.expired });
           resolutions.push({ request, status: TASK_REQUEST_STATUSES.expired, failed });
         } else {
-          // An expired ask stays answerable: it folds to skipped and never approves anything by itself.
-          if (!store.expireRequest(request.requestId, TASK_REQUEST_STATUSES.skipped, request.expiresAtMs ?? timestamp)) continue;
-          changed.push({ ...request, status: TASK_REQUEST_STATUSES.skipped });
-          resolutions.push({ request, status: TASK_REQUEST_STATUSES.skipped, failed: false });
+          if (!store.expireRequest(request.requestId, TASK_REQUEST_STATUSES.expired, request.expiresAtMs ?? timestamp, request.status)) continue;
+          const runtime = store.runtime(request.sessionId);
+          const stopped = runtime?.state === TASK_STATES.waitingAnswer && runtime.requestId === request.requestId;
+          if (stopped) saveRuntime(request.sessionId, {
+            state: TASK_STATES.stopped, requestId: null, updatedAtMs: timestamp,
+          });
+          changed.push({ ...request, status: TASK_REQUEST_STATUSES.expired });
+          resolutions.push({ request, status: TASK_REQUEST_STATUSES.expired, stopped });
         }
       }
     });
@@ -574,6 +578,9 @@ export function createBunnyTaskScheduler({
         kind: item.request.kind,
         status: item.status,
       }, { dedupeKey: 'request:' + item.request.requestId + ':status:' + item.status });
+      if (item.stopped) recordTaskEnded(item.request.sessionId, TASK_STATES.stopped, {
+        dedupeKey: 'task:ended:request:' + item.request.requestId,
+      });
       if (item.failed) {
         recordTaskEnded(item.request.sessionId, TASK_STATES.failed, {
           error: 'permission_expired',
@@ -1326,7 +1333,8 @@ export function createBunnyTaskScheduler({
       const request = store.request(requestId);
       if (!request) throw failure('bunny_task_request_closed');
       if (request.kind !== TASK_REQUEST_KINDS.ask) throw failure('bunny_task_request_mismatch');
-      if (request.status !== TASK_REQUEST_STATUSES.pending && request.status !== TASK_REQUEST_STATUSES.skipped) {
+      if (request.status === TASK_REQUEST_STATUSES.expired) throw failure('bunny_task_request_expired');
+      if (request.status !== TASK_REQUEST_STATUSES.pending) {
         throw failure('bunny_task_request_closed');
       }
       const view = await requireTaskView(request.sessionId);
@@ -1336,6 +1344,10 @@ export function createBunnyTaskScheduler({
         throw failure('bunny_task_request_mismatch');
       }
       const timestamp = now();
+      if (timestamp >= request.expiresAtMs) {
+        expireRequestsLocked();
+        throw failure('bunny_task_request_expired');
+      }
       const queueRequestId = queueKey('task-answer', request.sessionId, requestId);
       store.atomic(() => {
         if (!store.resolveRequest(requestId, TASK_REQUEST_STATUSES.answered, timestamp, { answer })) {

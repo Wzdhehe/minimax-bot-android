@@ -48,7 +48,7 @@ Map<String, dynamic> _permissionAsk(DateTime base, Map<String, dynamic> permissi
 };
 
 void main() {
-  testWidgets('pending countdown can skip, reopen shows relative time and submits answer', (tester) async {
+  testWidgets('pending countdown can skip, expired question cannot reopen', (tester) async {
     final base = DateTime(2026, 12, 15, 10, 0);
     final now = DateTime(2026, 12, 15, 10, 0, 5);
     var skipped = 0;
@@ -99,19 +99,10 @@ void main() {
       ),
     )));
     await tester.pump();
-    expect(find.textContaining('已跳过 ·'), findsOneWidget);
-    expect(find.byKey(const Key('bunny.ask.countdown.ask-1')), findsNothing);
-    await tester.tap(find.byKey(const Key('bunny.ask.answer.ask-1')));
-    await tester.pump();
-    expect(find.text('4分钟前'), findsOneWidget);
-    expect(find.byKey(const Key('bunny.ask.countdown.ask-1')), findsNothing);
-    await tester.tap(find.byKey(const Key('bunny.ask.option.ask-1.0.One')));
-    await tester.pump();
-    await tester.enterText(find.byKey(const Key('bunny.ask.custom.ask-1.0')), '补充');
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('bunny.ask.submit.ask-1')));
-    await tester.pump();
-    expect(answer, 'One、补充');
+    expect(find.textContaining('已过期 ·'), findsOneWidget);
+    expect(find.byKey(const Key('bunny.ask.answer.ask-1')), findsNothing);
+    expect(find.byKey(const Key('bunny.ask.submit.ask-1')), findsNothing);
+    expect(answer, isNull);
   });
 
   testWidgets('multiple steps and multiple selection build a structured answer', (tester) async {

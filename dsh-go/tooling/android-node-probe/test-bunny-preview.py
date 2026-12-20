@@ -179,12 +179,10 @@ with tempfile.TemporaryDirectory() as work:
                 assert state['models'] == [] and not state['assistant'] and not state['task']
                 assert state['permission'] == 'default'
                 assert request('bunny/files', dict(op='list')) == dict(folders=[], files=[])
-                job = request('bunny/schedules', dict(op='create', requestId='daily-01', kind='reminder', prompt='check results',
-                              timezone='Asia/Shanghai', scheduleType='cron', hour=9, minutes=0))
-                assert job['schedule'] == '0 9 * * *'
+                for op in ('create','edit','reschedule'):
+                    assert request('bunny/schedules', dict(op=op, requestId='daily-01', kind='reminder', prompt='check results',
+                              timezone='Asia/Shanghai', scheduleType='cron', hour=9, minutes=0), expect=409)['error']=='invalid_schedule'
                 assert request('bunny/notifications', {}) == dict(events=[], pending=[])
-                assert request('bunny/schedules', dict(op='pause', id=job['id'], version=1))['disabled']
-                request('bunny/schedules', dict(op='delete', id=job['id'], version=1), expect=409)
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
@@ -196,9 +194,7 @@ with tempfile.TemporaryDirectory() as work:
                     request('bunny/spaces',dict(op='settings',slots=2,autoWake=False,
                         autoReview=False,revision=initial['revision']))
                     assert not state['messages'] and not state['assistant']
-                    saved, = request('bunny/schedules', dict(op='list'))['items']
-                    assert saved['disabled'] and saved['prompt'] == 'check results'
-                    request('bunny/schedules', dict(op='delete', id=saved['id'], version=saved['version']))
+                    assert not request('bunny/schedules', dict(op='list'))['items']
                 assert state['permission'] == 'auto'
                 for role, model in [('assistant','assistant'),('task','worker')]:
                     request('bunny/model', dict(role=role, providerId='native', modelId=model))
@@ -559,16 +555,28 @@ with tempfile.TemporaryDirectory() as work:
                     request('bunny/recall',dict(op='read',message_id=source_id),expect=409)
                     assert recall(scope='tasks',query='Task result')['items']
             if step == 4:
+                for kind in ('reminder','task'):
+                    action('cron_create',dict(cron_name='Run '+kind,kind=kind,prompt='Check results',after='10m'))
+                    request('bunny/send',dict(text='Schedule a '+kind+' in 10 minutes',timezone='UTC'))
+                    row=wait_for('completed')['messages'][-1]
+                    card=row['ask']['permission']
+                    assert card['action']=='cron_create'
+                    response('Scheduled')
+                    request('bunny/send', dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                        **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                    wait_for('completed')
                 action('ask_user', dict(steps=[dict(question='After restart?',options=[dict(label='Continue')])]))
                 request('bunny/send', dict(text='Ask before restarting'))
                 saved_ask = wait_for('completed')['messages'][-1]['id']
                 assert any(n['id']==saved_ask for n in request('bunny/notifications', {})['pending'])
                 raw(providers[-6], [dict(type='content_block_delta', delta=dict(type='text_delta', text='Task result'))])
                 before = len(request('bunny/tasks')['tasks'])
-                target = int(time.time()*1000) + 1000
-                for kind in ('reminder', 'task'):
-                    request('bunny/schedules', dict(op='create', requestId='run-'+kind, kind=kind, prompt='Check results',
-                            timezone='UTC', scheduleType='once', runAtMs=target))
+                jobs=request('bunny/schedules',dict(op='list'))['items']
+                assert len(jobs)==2
+                for job in jobs:
+                    result=request('bunny/schedules',dict(op='runNow',id=job['id'],version=job['version']))
+                    if job['kind']=='task': target=result['lastSlotMs']
+                    request('bunny/schedules',dict(op='runNow',id=job['id'],version=job['version']),expect=409)
                 for _ in range(18):
                     time.sleep(1)
                     jobs = request('bunny/schedules', dict(op='list'))['items']
@@ -628,6 +636,7 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/notes', dict(op='delete', kind='memory', key='format', version=state['version']))
                 request('bunny/notes', dict(op='save', kind='memory', key='format', text='stale', version=state['version']), expect=409)
             if step == 5:
+                assert sorted(j['status'] for j in request('bunny/schedules', dict(op='list'))['items'])==['reminded','submitted']
                 recovered = request('bunny/notifications', {})['pending']
                 assert any(n['kind']=='mainAsk' and n['id']==saved_ask for n in recovered), recovered
                 target=dict(next(n for n in recovered if n['id']==saved_ask),op='locate')

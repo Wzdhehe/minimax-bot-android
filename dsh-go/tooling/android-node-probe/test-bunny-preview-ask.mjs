@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // P2a/P2b server-side regression checks: expired, skipped or unstructured
 // permission cards cannot start a run or change deliverables; normal Ask can
-// still be answered late and permission cards require an exact structured
+// only be answered before expiry and permission cards require an exact structured
 // decision bound to the persisted request.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -316,17 +316,8 @@ for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
   const store = targetStore(initialTarget());
   h.seed('n1', normalAsk(base));
   h.time.now = base + ASK_TIMEOUT_MS;
-  await h.controller({ text: 'One', askId: 'n1' });
-  assert.equal(h.submissions.length, 1);
-  assert.equal(h.submissions[0].text, 'One');
-  assert.equal(h.runs.length, 1);
-  assert.equal(h.runs[0].permission, undefined);
-  const ask = h.readAsk('n1');
-  assert.equal(ask.status, 'answered');
-  assert.equal(ask.answer, 'One');
-  assert.equal(ask.skippedAt, base + ASK_TIMEOUT_MS);
-  assert.ok(Number.isFinite(ask.answeredAt));
-  await coordinate(h.runs[0], { client: scriptedClient([textEvents('answered')]), input: [{ role: 'user', content: 'One' }], check() {}, files: { store } }, () => {});
+  await assert.rejects(h.controller({text:'One',askId:'n1'}), /ask_closed/);
+  assert.equal(h.submissions.length, 0);
   assert.equal(store.calls.length, 0);
 
   const skipHarness = makeHarness();
@@ -337,7 +328,7 @@ for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
     now: () => skipHarness.time.now, timeoutMs: ASK_TIMEOUT_MS,
   });
   assert.equal(skipHarness.readAsk('n2').status, 'skipped');
-  skipHarness.time.now = base + 60000;
+  skipHarness.time.now = base + 59999;
   await skipHarness.controller({ text: 'One', askId: 'n2' });
   assert.equal(skipHarness.submissions.length, 1);
   assert.equal(skipHarness.runs[0].permission, undefined);
@@ -366,7 +357,7 @@ for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
   assert.equal(h.readAsk('n4').answer, 'One');
 }
 
-console.log('PASS: P2a/P2b expired/skipped permission rejected server-side; structured decision required; normal Ask late answer accepted');
+console.log('PASS: P2a/P2b expired/skipped permission rejected server-side; structured decision required; normal Ask late answer rejected');
 
 for (const restricted of [true,false,undefined]) {
   for (const permission of [true,false]) {

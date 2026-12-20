@@ -140,7 +140,7 @@ internal class DeviceSession(
         val record=vault.read() ?: throw AccountError("LOGIN_REQUIRED")
         if(record.getLong("expires")>now()+30000) return record.getString("access")
         val refresh=record.getString("refresh")
-        if(refresh.isBlank()) fail("expired_token")
+        if(refresh.isBlank()) { vault.write(null); fail("expired_token") }
         val response=post("token",common+mapOf("grant_type" to "refresh_token","refresh_token" to refresh))
         text(response,"error")?.let {
             if(it=="invalid_grant") vault.write(null)

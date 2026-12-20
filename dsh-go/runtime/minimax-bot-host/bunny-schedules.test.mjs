@@ -289,3 +289,26 @@ test('cron provenance is bound before kick, without exposing prompts or mixing o
     routingFingerprint:'cron:'+job.id+':'+bound.runId,sourceContext:{cronId:job.id,runId:bound.runId}});
   assert.equal((await query.getTask({sessionId:'other'})).task.provenance,undefined);
 });
+
+test('run now consumes a one-off and retains daily recurrence, rejecting stale taps', async () => {
+  const calls=[];
+  const f=fixture(async (prompt,source)=>{ calls.push(source); return {sessionId:'worker-'+calls.length}; });
+  const job=f.add({});
+  const run=()=>f.handle({op:'runNow',id:job.id,version:job.version});
+  const pending=run();
+  assert.throws(run,/version_conflict/);
+  await pending;
+  f.advance(60000);
+  await f.tick();
+  assert.equal(calls.length,1);
+  const daily=f.add({scheduleType:'cron',hour:10,minutes:0});
+  const result=await f.handle({...daily,op:'runNow'});
+  assert.equal(result.nextAtMs,daily.nextAtMs);
+  f.advance(daily.nextAtMs-f.now());
+  await f.tick();
+  assert.equal(new Set(calls).size,3);
+  const reminder=f.add({kind:'reminder'});
+  await f.handle({...reminder,op:'runNow'});
+  assert.equal(f.events.at(-1).kind,'reminder');
+  assert.equal(calls.length,3);
+});

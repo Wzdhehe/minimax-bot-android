@@ -312,6 +312,25 @@ test('tasks start serially, consume pendingStart and keep the next task queued',
   await scheduler.close();
 });
 
+test('deadline closes the original Ask but a fresh instruction can resume work', async () => {
+  const world = createWorld();
+  world.addTask('task-a', { queuedAt: 100 });
+  const scheduler = world.scheduler();
+  await scheduler.kick();
+  world.finish(scheduler, world.submissions[0], 'completed', { ask: askCard(world.now) });
+  await waitFor(async () => (await scheduler.getTask('task-a')).pendingRequest, 'ask ready');
+  const { requestId } = (await scheduler.getTask('task-a')).pendingRequest;
+  world.advance(TASK_LIMITS.askTimeoutMs);
+  await assert.rejects(scheduler.answerRequest({requestId,text:'late'}), /bunny_task_request_expired/);
+  const task = await scheduler.getTask('task-a');
+  assert.equal(task.state, 'stopped');
+  assert.ok(!task.pendingRequest);
+  assert.equal(world.submissions.length, 1);
+  await scheduler.append({sessionId:'task-a',text:'new',requestId:'fresh'});
+  await waitFor(() => world.submissions.length === 2, 'new instruction');
+  await scheduler.close();
+});
+
 test('an ask waits, releases the slot and resumes only after an atomic answer', async () => {
   const world = createWorld();
   world.addTask('task-a', { queuedAt: 100, content: '任务 A' });
@@ -332,9 +351,6 @@ test('an ask waits, releases the slot and resumes only after an atomic answer', 
   assert.match(requestId, /^ask_[a-f0-9]{32}$/);
   assert.equal(taskA.pendingRequest.messageId, 'assistant-' + first.turnId + '-0');
 
-  // The 60 second fold keeps the question answerable.
-  world.advance(TASK_LIMITS.askTimeoutMs + 1);
-  assert.equal((await scheduler.getTask('task-a')).pendingRequest.status, 'skipped');
   const answered = await scheduler.answerRequest({ requestId, text: '选甲' });
   assert.equal(answered.status, 'answered');
   taskA = await scheduler.getTask('task-a');

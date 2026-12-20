@@ -81,7 +81,22 @@ internal object AccountBroker {
         session ?: Profiles(AndroidVault(ctx.applicationContext),::form,{url->
             ctx.applicationContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }).also {session=it}
+        },{ disableSubscription(ctx.applicationContext) }).also {session=it}
+
+    private fun disableSubscription(context:Context) {
+        val prefs=context.getSharedPreferences("minimax_bot_provider",Context.MODE_PRIVATE)
+        val update=prefs.edit().putBoolean("subscription_enabled",false)
+        if(prefs.getString("default_provider_v2",null)=="bunny-subscription")
+            update.remove("default_provider_v2").remove("default_model_v2")
+        check(update.commit())
+        // Do not acquire runtime or model locks while holding the profile lock.
+        android.os.Handler(context.mainLooper).post {
+            io.github.ccch1mneyyy.dsh_app.bot.BunnyMmx.gate.clear()
+            io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.catalogChanged(context)
+        }
+    }
+
+    fun signedIn(ctx:Context)=account(ctx).let {s->synchronized(s){s.signedIn()}}
     private fun json(req:Request):JSONObject {
         val obj=JSONObject(String(fetch(req),Charsets.UTF_8))
         require((obj.optJSONObject("base_resp")?.optInt("status_code") ?: 0)==0)
@@ -110,7 +125,12 @@ internal object AccountBroker {
         val prefs=ctx.getSharedPreferences("minimax_bot_provider",Context.MODE_PRIVATE)
         return when(op){
             "status","login","link","unlink","open","poll","cancel","logout","auto","switch" ->
-                synchronized(s){ s.action(op,a)+("models" to prefs.getBoolean("subscription_enabled",false)) }
+                synchronized(s){
+                    val state=s.action(op,a)
+                    if(!s.signedIn() && prefs.getBoolean("subscription_enabled",false))
+                        disableSubscription(ctx.applicationContext)
+                    state+("models" to prefs.getBoolean("subscription_enabled",false))
+                }
             "models" -> synchronized(s) {
                 s.checkEpoch(a["epoch"] as String)
                 if(a["enabled"]==true) s.lease()

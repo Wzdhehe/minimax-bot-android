@@ -39,14 +39,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('编辑与改期'), findsNothing);
     expect(find.text('暂停'), findsNothing);
-    await tester.tap(find.text('回访改期'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    Navigator.of(tester.element(find.byType(DatePickerDialog))).pop();
-    await tester.pumpAndSettle();
-    expect(edits, isEmpty);
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
+    expect(find.text('回访改期'), findsNothing);
+    expect(find.text('立即执行'), findsNothing);
     await tester.tap(find.text('取消回访'));
     await tester.pumpAndSettle();
     expect(edits, isEmpty);

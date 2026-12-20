@@ -95,7 +95,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       put.run(job.id, JSON.stringify(job));
       return job;
     }
-    const request=backgroundRequestId('scheduled',job.id+':'+job.lastSlotMs);
+    const request=backgroundRequestId('scheduled',job.id+':'+(job.manualSlot ?? job.lastSlotMs));
     db.exec('SAVEPOINT cron_delivery');
     try {
       if (status!=='missed') recordOrigin.run(request,job.id,job.lastSlotMs);
@@ -160,6 +160,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
         if (op !== 'acknowledge') throw Error('schedule_uncertain');
         return save({...previous, status:'reviewed'});
       }
+      if (op === 'runNow') {
+        check(!closed && !previous.disabled && previous.nextAtMs != null);
+        return tick(previous).then(() => read(id));
+      }
       if (op === 'delete') { remove.run(id); return {}; }
       if (op === 'pause' || op === 'resume') {
         const disabled = op === 'pause';
@@ -223,7 +227,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   async function reconcile(job) {
     if (closed || !lookup || job.status !== 'unknown' || job.kind !== 'task' ||
         !Number.isSafeInteger(job.lastSlotMs)) return;
-    const source = job.id + ':' + job.lastSlotMs;
+    const source = job.id + ':' + (job.manualSlot ?? job.lastSlotMs);
     const request = backgroundRequestId('scheduled', source);
     const sessionId = await lookup(request);
     if (closed || typeof sessionId !== 'string' || !sessionId) return;
@@ -291,17 +295,20 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     } finally {running.delete(job.id);}
   }
 
-  async function tick() {
+  async function tick(manual = null) {
     if (closed) return;
     const time = now();
     const claimed = [];
     // Snapshot the clock and persist every claim before awaiting external work.
-    for (const job of list()) {
-      if (job.disabled || job.status === 'dispatching' || job.nextAtMs == null || job.nextAtMs > time) continue;
-      const slot = job.nextAtMs;
-      const source = job.id + ':' + slot;
+    for (const job of manual ? [manual] : list()) {
+      if (job.disabled || job.status === 'dispatching' || job.nextAtMs == null || (!manual && job.nextAtMs > time)) continue;
+      const early = manual && job.nextAtMs > time;
+      const slot = manual ? time : job.nextAtMs;
+      if (manual) job.manualSlot = 'manual-' + job.version;
+      else delete job.manualSlot;
+      const source = job.id + ':' + (job.manualSlot ?? slot);
       job.disabled = job.scheduleType === 'once';
-      job.nextAtMs = job.disabled ? null : next(job, time);
+      job.nextAtMs = job.disabled ? null : early ? job.nextAtMs : next(job, time);
       job.lastSlotMs = slot;
       delete job.reason;
       delete job.sessionId;

@@ -123,6 +123,22 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
   }
 
   Future<void> act(_Data job, String op) async {
+    if (busy) return;
+    if (op == 'runNow' && job['kind'] == 'task') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(t('立即执行？', 'Run now?')),
+          content: Text(t('将派发任务，可能产生费用。单次计划将提前执行，每日计划保留下次安排。',
+              'This may incur charges. One-off tasks run early. Daily tasks keep their next run.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('取消', 'Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('立即执行', 'Run now'))),
+          ],
+        ),
+      );
+      if (!mounted || ok != true) return;
+    }
     if (op == 'edit') return edit(job);
     if (op == 'reschedule') {
       final now = DateTime.now();
@@ -280,6 +296,8 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                           if (followup && ((status == 'ready' && next != null) || status == 'missed' || status == 'reviewed'))
                             PopupMenuItem(value: 'reschedule', child: Text(t('回访改期', 'Reschedule check'))),
                           if (!followup) PopupMenuItem(value: 'edit', child: Text(t('编辑与改期', 'Edit or reschedule'))),
+                          if (!followup && next != null)
+                            PopupMenuItem(value: 'runNow', child: Text(t('立即执行', 'Run now'))),
                           if (!followup && next != null) PopupMenuItem(value: 'pause', child: Text(t('暂停', 'Pause'))),
                           if (canResume) PopupMenuItem(value: 'resume', child: Text(t('恢复', 'Resume'))),
                           PopupMenuItem(value: 'delete', child: Text(followup && (next != null || status == 'dispatching') ? t('取消回访', 'Cancel check') : t('删除', 'Delete'))),

@@ -80,7 +80,7 @@ class _AccountPage extends State<MobileAccountPage> {
         'unsupported_grant_type' => '官方服务未接受此客户端的设备授权请求',
         _ => '无法确认账号状态，请检查网络后刷新。',
       };
-      if (op == 'poll' || op == 'open') {
+      if (op == 'poll' || op == 'open' || const ['invalid_grant','expired_token','LOGIN_REQUIRED','STALE'].contains(e.code)) {
         try {
           final next = await accountCall('status');
           if (mounted && round == generation && next is Map) state = next;
@@ -109,6 +109,7 @@ class _AccountPage extends State<MobileAccountPage> {
   Widget build(BuildContext context) {
     final pending = state['pending'] == true,
         signed = state['authenticated'] == true;
+    final expired = !signed && !pending && (state['active'] as String? ?? '').isNotEmpty;
     return Scaffold(
       appBar: AppBar(
         title: const Text('账号与凭据'),
@@ -176,7 +177,17 @@ class _AccountPage extends State<MobileAccountPage> {
                     onPressed: () => run('cancel'),
                     child: const Text('取消登录'),
                   ),
-                ] else if (signed || error != null) ...[
+                ] else if (expired) ...[
+                  const ListTile(title: Text('登录已失效，请重新登录')),
+                  FilledButton(onPressed: loading ? null : () => run('login'), child: const Text('重新登录')),
+                  for (final row in (state['profiles'] as List? ?? []).whereType<Map>())
+                    if (row['valid'] == true)
+                      TextButton(
+                        onPressed: loading ? null : () => run('switch', {'id': row['id']}),
+                        child: Text("切换到 ${row['name']}"),
+                      ),
+                  TextButton(onPressed: loading ? null : () => run('logout'), child: const Text('移除失效记录')),
+                ] else if (signed || (error != null && state['epoch'] == null)) ...[
                   if (!signed)
                     TextButton(
                       onPressed: loading ? null : () => run('status'),

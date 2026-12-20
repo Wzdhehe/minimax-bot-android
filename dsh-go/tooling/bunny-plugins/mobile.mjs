@@ -92,7 +92,7 @@ async function parse(kind, bytes, digest) {
 }
 
 // Read-only snapshot for synchronous model turns. Only one owner per SQLite handle.
-export async function mobilePlugins(db) {
+export async function mobilePlugins(db, remote = false) {
   await fs.mkdir("/scratch", { recursive: true });
   db.exec(
     "CREATE TABLE IF NOT EXISTS bunny_mobile_plugins_v1 (id TEXT PRIMARY KEY, body TEXT NOT NULL, checksum TEXT NOT NULL)",
@@ -257,7 +257,7 @@ export async function mobilePlugins(db) {
             mobile: true,
             unsupported: [
               ...r.pkg.info.unsupported,
-              ...(r.pkg.info.servers.length ? ["MCP"] : []),
+              ...(!remote && r.pkg.info.servers.length ? ["MCP"] : []),
             ],
           })),
         broken: [...broken],
@@ -291,7 +291,7 @@ export async function mobilePlugins(db) {
       );
       const key = idFor(kind, pkg),
         prev = records.get(key);
-      check(kind !== "market" || pkg.skills.length, "UNSUPPORTED");
+      check(kind !== "market" || pkg.skills.length || (remote && pkg.servers?.length), "UNSUPPORTED");
       if (a.previous != null)
         check(prev && pkg.info.name === name, "CONFLICT");
       if (kind === "market")
@@ -348,7 +348,7 @@ export async function mobilePlugins(db) {
       else disabled.add(name);
       state.disabled = [...disabled];
     } else {
-      check(!a.enabled || r.pkg.skills.length, "UNSUPPORTED");
+      check(!a.enabled || r.pkg.skills.length || (remote && r.pkg.servers?.length), "UNSUPPORTED");
       state.enabled = a.enabled;
     }
     commit(id, { state, pkg: r.pkg });
@@ -357,6 +357,18 @@ export async function mobilePlugins(db) {
   let queue = Promise.resolve();
   return {
     turn,
+    runtimeSnapshot() {
+      return [...records].filter(([k])=>k.startsWith("plugin:")).map(([, {pkg,state}])=>({
+        name:pkg.info.name, revision:state.digest || sha(state.bytes), enabled:state.enabled,
+        hooks:pkg.hooks,
+        skills:pkg.skills.filter(s=>!state.disabled.includes(s.name)).map(s=>s.name),
+        servers:pkg.servers.flatMap(s=>{
+          const t=s.resolvedServer.transport;
+          if(Object.keys(t.headers??{}).length)return [];
+          return [{name:s.name,url:t.url,transport:t.type,declared:s.declaredTools.map(tool=>tool.name)}];
+        }),
+      }));
+    },
     request(a) {
       const result = queue.then(() => request(a));
       queue = result.catch(() => {});
