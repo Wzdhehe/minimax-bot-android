@@ -21,8 +21,13 @@ class BotSettingsPlugin : FlutterPlugin {
                     val args = call.arguments as? Map<*,*> ?: emptyMap<String,Any>()
                     accounts.execute {
                         try {
-                            result.success(io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.handle(
-                                binding.applicationContext, args["op"] as String, args))
+                            val op=args["op"] as String
+                            val data=io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.handle(
+                                binding.applicationContext, op, args)
+                            if(op=="models") io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.catalogChanged(binding.applicationContext)
+                            if(op in setOf("logout","switch","unlink") || (op=="poll" && (data as? Map<*,*>)?.get("authenticated")==true))
+                                BunnyMmx.gate.clear()
+                            result.success(data)
                         } catch (e: io.github.ccch1mneyyy.dsh_app.accounts.AccountError) {
                             result.error(e.code, "Account request failed", null)
                         } catch (_: Exception) { result.error("account_unavailable", "Account unavailable", null) }

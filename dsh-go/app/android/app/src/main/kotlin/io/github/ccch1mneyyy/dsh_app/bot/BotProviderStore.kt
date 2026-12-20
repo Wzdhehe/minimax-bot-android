@@ -106,8 +106,13 @@ internal class BotProviderStore(private val context: Context) {
                 modelSettings = modelSettings(row),
             )
         }
+        val extra = if (subscriptionEnabled()) listOf(GuestProviderRow(
+            "bunny-subscription", "MiniMax · 订阅账号", "anthropic-messages", true, subscriptionModels,
+            GuestModelSettings.parse(subscriptionModels, subscriptionModels.map {
+                mapOf("modelId" to it, "enabled" to true, "modalities" to mapOf("input" to listOf("text","image"),"output" to listOf("text")))
+            }))) else emptyList()
         return GuestProviderCatalog.encode(
-            providers,
+            providers + extra,
             prefs.getString("default_provider_v2", null),
             prefs.getString("default_model_v2", null),
         )
@@ -173,11 +178,26 @@ internal class BotProviderStore(private val context: Context) {
         check(prefs.edit().putString("default_provider_v2", id).putString("default_model_v2", model).commit())
     }
 
+    private val subscriptionModels = listOf("MiniMax-M3.1-Flash","MiniMax-M4")
+    private fun subscriptionEnabled() = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview" &&
+        prefs.getBoolean("subscription_enabled",false)
+
     /** Native-only authorization snapshot. URL, protocol and model permission
      * come from saved settings, never from a runtime request. The store lock is
      * released before networking, so a long stream cannot freeze settings. */
     @Synchronized
     fun resolveForModelBroker(id: String, model: String): NativeProvider {
+        if (id == "bunny-subscription") {
+            require(subscriptionEnabled() && model in subscriptionModels)
+            val route=io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.route(context)
+            fun candidate(index:Int):NativeProvider {
+                val account=route.ids[index]
+                return NativeProvider("anthropic-messages","https://agent.minimax.cn/mavis/api/v1/llm/v1",
+                    route.token(account),true, if(index+1<route.ids.size) ({ candidate(index+1) }) else null,
+                    { require(subscriptionEnabled()); route.accept(account) })
+            }
+            return candidate(0)
+        }
         migrate()
         val provider = rowList(rows()).firstOrNull { it.getString("providerId") == id }
         if (provider == null || !provider.optBoolean("enabled", true)) {

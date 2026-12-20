@@ -37,7 +37,7 @@ private class AndroidVault(ctx:Context):Vault {
     }
     override fun read():JSONObject? {
         val bytes=try {file.readFully()} catch(_:java.io.FileNotFoundException){return null}
-        require(bytes.size in 29..65536)
+        require(bytes.size in 29..524288)
         return JSONObject(String(cipher(false,bytes.copyOf(12)).doFinal(bytes,12,bytes.size-12),Charsets.UTF_8))
     }
     override fun write(record:JSONObject?) {
@@ -48,7 +48,7 @@ private class AndroidVault(ctx:Context):Vault {
         }
         val c=cipher(true)
         val bytes=c.iv+c.doFinal(record.toString().toByteArray())
-        require(c.iv.size==12 && bytes.size<=65536)
+        require(c.iv.size==12 && bytes.size<=524288)
         val stream=file.startWrite()
         try {stream.write(bytes);file.finishWrite(stream)}
         catch(e:Exception){file.failWrite(stream);throw e}
@@ -59,7 +59,7 @@ internal object AccountBroker {
     private val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(20,TimeUnit.SECONDS).build()
     private const val api="https://agent.minimax.cn/minimax-cloud/api/v1"
-    private var session:DeviceSession?=null
+    private var session:Profiles?=null
     private fun fetch(req:Request, max:Long=2097152, oauth:Boolean=false):ByteArray =
         http.newCall(req).execute().use { response ->
             if(!response.isSuccessful && !(oauth && response.code in listOf(400,401,403))) {
@@ -73,12 +73,13 @@ internal object AccountBroker {
         }
     private fun form(path:String,values:Map<String,String>):JSONObject {
         val body=FormBody.Builder().apply {values.forEach { (k,v)->add(k,v) }}.build()
-        val bytes=fetch(Request.Builder().url("https://account.minimax.cn/oauth2/$path").post(body).build(),65536,true)
+        val base=if(path.startsWith("media/")) "account.minimaxi.com" else "account.minimax.cn"
+        val bytes=fetch(Request.Builder().url("https://$base/oauth2/"+path.removePrefix("media/")).post(body).build(),524288,true)
         return if(bytes.isEmpty() && path=="revoke") JSONObject() else JSONObject(String(bytes,Charsets.UTF_8))
     }
-    @Synchronized private fun account(ctx:Context):DeviceSession =
-        session ?: DeviceSession(AndroidVault(ctx),::form,{url->
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+    @Synchronized private fun account(ctx:Context):Profiles =
+        session ?: Profiles(AndroidVault(ctx.applicationContext),::form,{url->
+            ctx.applicationContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }).also {session=it}
     private fun json(req:Request):JSONObject {
@@ -89,15 +90,28 @@ internal object AccountBroker {
     private fun segment(a:Map<*,*>,key:String)= (a[key] as String).also {
         require(it.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,99}")))
     }
+    fun route(ctx:Context)=account(ctx).let {s-> synchronized(s){s.modelRoute()} }
+    fun mediaId(ctx:Context)=account(ctx).let {s-> synchronized(s){s.mediaId()} }
+    fun media(ctx:Context,id:String)=account(ctx).let {s-> synchronized(s){s.media(id)} }
     fun handle(ctx:Context,op:String,a:Map<*,*>):Any {
         val s=account(ctx)
+        val prefs=ctx.getSharedPreferences("minimax_bot_provider",Context.MODE_PRIVATE)
         return when(op){
-            "status" -> s.status()
-            "login" -> s.begin()
-            "open" -> {s.browser();true}
-            "poll" -> s.poll()
-            "cancel" -> {s.cancel();true}
-            "logout" -> s.logout()
+            "status","login","link","unlink","open","poll","cancel","logout","auto","switch" ->
+                synchronized(s){ s.action(op,a)+("models" to prefs.getBoolean("subscription_enabled",false)) }
+            "models" -> synchronized(s) {
+                s.checkEpoch(a["epoch"] as String)
+                if(a["enabled"]==true) s.lease()
+                check(prefs.edit().putBoolean("subscription_enabled",a["enabled"]==true).commit())
+                s.status()+("models" to prefs.getBoolean("subscription_enabled",false))
+            }
+            "usage","claim" -> {
+                val epoch=a["epoch"] as String
+                val token=synchronized(s){s.authorize(epoch,op=="claim")}
+                val result=AccountPanel(::json).load(token,op=="claim")
+                synchronized(s){s.checked(epoch,result["claimable"]==true)}
+                result
+            }
             "catalog" -> {
                 val cursor=(a["cursor"] as? String).orEmpty()
                 require(cursor.length<=2048)

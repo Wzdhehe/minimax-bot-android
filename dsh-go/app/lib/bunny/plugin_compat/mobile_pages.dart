@@ -6,10 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'mobile_bridge.dart';
+import 'subscription_usage.dart';
 import 'market_page.dart';
 
 class MobileAccountPage extends StatefulWidget {
-  const MobileAccountPage({super.key, required this.providers, required this.media, required this.asr});
+  const MobileAccountPage({
+    super.key,
+    required this.providers,
+    required this.media,
+    required this.asr,
+  });
   final Future<void> Function() providers, media, asr;
   @override
   State<MobileAccountPage> createState() => _AccountPage();
@@ -33,7 +39,7 @@ class _AccountPage extends State<MobileAccountPage> {
     super.dispose();
   }
 
-  Future<void> run(String op) async {
+  Future<void> run(String op, [Map<String, dynamic> args = const {}]) async {
     timer?.cancel();
     final round = ++generation;
     setState(() {
@@ -41,25 +47,39 @@ class _AccountPage extends State<MobileAccountPage> {
       error = null;
     });
     try {
-      final result = await accountCall(op);
+      final result = await accountCall(op, {
+        'epoch': state['epoch'],
+        'userCode': state['userCode'],
+        ...args,
+      });
       if (!mounted || round != generation) return;
       if (result is Map) {
         state = result;
+        if (result['revoked'] == false) error = '本机已退出，远端撤销未确认。';
       } else if (op == 'logout' || op == 'cancel') {
         state = {};
         if (result == false) error = '本机已退出，远端撤销未确认。';
       }
-      if (state['pending'] == true) timer = Timer(const Duration(seconds: 2), () => run('poll'));
+      if (state['pending'] == true)
+        timer = Timer(const Duration(seconds: 2), () => run('poll'));
     } on PlatformException catch (e) {
       if (!mounted || round != generation) return;
       error = switch (e.code) {
         'access_denied' => '授权已拒绝',
         'expired_token' => '授权码已过期，请重新登录',
+        'STALE' => '账号已变更，请刷新页面。',
         'invalid_grant' => '登录已过期，请重新登录',
-        'invalid_client' || 'unauthorized_client' || 'unsupported_grant_type' => '官方服务未接受此客户端的设备授权请求',
+        'invalid_client' ||
+        'unauthorized_client' ||
+        'unsupported_grant_type' => '官方服务未接受此客户端的设备授权请求',
         _ => '无法确认账号状态，请检查网络后刷新。',
       };
-      state = {};
+      if (op == 'poll' || op == 'open') {
+        try {
+          final next = await accountCall('status');
+          if (mounted && round == generation && next is Map) state = next;
+        } catch (_) {}
+      }
     } finally {
       if (mounted && round == generation) setState(() => loading = false);
     }
@@ -67,12 +87,17 @@ class _AccountPage extends State<MobileAccountPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pending = state['pending'] == true, signed = state['authenticated'] == true;
+    final pending = state['pending'] == true,
+        signed = state['authenticated'] == true;
     return Scaffold(
       appBar: AppBar(
         title: const Text('账号与凭据'),
         actions: [
-          IconButton(onPressed: loading ? null : () => run('status'), icon: const Icon(Icons.refresh), tooltip: '刷新状态'),
+          IconButton(
+            onPressed: loading ? null : () => run('status'),
+            icon: const Icon(Icons.refresh),
+            tooltip: '刷新状态',
+          ),
         ],
       ),
       body: ListView(
@@ -84,29 +109,130 @@ class _AccountPage extends State<MobileAccountPage> {
                 ListTile(
                   leading: const Icon(Icons.account_circle_outlined),
                   title: const Text('MiniMax 账号 · 中国区'),
-                  subtitle: Text(signed ? '已登录 · 仅用于插件市场授权' : '通过官方网页授权，Bunny 不收集密码'),
+                  subtitle: Text(
+                    signed
+                        ? "${state['activeName'] ?? '已登录'} · 可使用插件市场"
+                        : '通过官方网页授权，Bunny 不收集密码',
+                  ),
                 ),
                 if (error != null) ListTile(title: Text(error!)),
                 if (pending) ...[
-                  SelectableText(state['userCode'], style: Theme.of(context).textTheme.headlineSmall),
-                  const Text('请核对网页显示的授权码，完成后返回 Bunny。'),
-                  FilledButton(onPressed: () => run('open'), child: const Text('打开官方授权网页')),
-                  TextButton(onPressed: () => run('cancel'), child: const Text('取消登录')),
+                  SelectableText(
+                    state['userCode'],
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  Text(
+                    state['linking'] == true
+                        ? '正在授权 MMX CLI。请在网页核对账号，媒体可能单独计费。'
+                        : '请核对网页显示的授权码，完成后返回 Bunny。',
+                  ),
+                  FilledButton(
+                    onPressed: () => run('open'),
+                    child: const Text('打开官方授权网页'),
+                  ),
+                  TextButton(
+                    onPressed: () => run('cancel'),
+                    child: const Text('取消登录'),
+                  ),
                 ] else if (signed || error != null) ...[
-                  if (!signed) TextButton(onPressed: loading ? null : () => run('status'), child: const Text('重试')),
-                  TextButton(onPressed: loading ? null : () => run('logout'), child: const Text('退出并清除本机登录')),
+                  if (!signed)
+                    TextButton(
+                      onPressed: loading ? null : () => run('status'),
+                      child: const Text('重试'),
+                    ),
+                  if (signed)
+                    TextButton(
+                      onPressed: loading ? null : () => run('logout'),
+                      child: const Text('退出并清除本机登录'),
+                    ),
                 ] else
-                  FilledButton(onPressed: loading ? null : () => run('login'), child: const Text('登录 MiniMax')),
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Token Plan / M Plan 模型调用尚未接入。登录不会更改现有模型、Key 或计费来源。'),
-                ),
+                  FilledButton(
+                    onPressed: loading ? null : () => run('login'),
+                    child: const Text('登录 MiniMax'),
+                  ),
               ],
             ),
           ),
+          if (signed && !pending) ...[
+            for (final row
+                in (state['profiles'] as List? ?? []).whereType<Map>())
+              ListTile(
+                leading: Icon(
+                  row['id'] == state['active']
+                      ? Icons.check_circle
+                      : Icons.account_circle_outlined,
+                ),
+                title: Text(row['name']),
+                subtitle: Text(
+                  row['valid'] != true
+                      ? '授权过期，请移除后重新添加'
+                      : row['id'] == state['active']
+                      ? '当前账号'
+                      : '点按切换',
+                ),
+                onTap: loading || row['id'] == state['active']
+                    ? null
+                    : () => run('switch', {'id': row['id']}),
+              ),
+            if ((state['profiles'] as List? ?? []).length < 8)
+              ListTile(
+                leading: const Icon(Icons.person_add_alt),
+                title: const Text('添加 MiniMax 账号'),
+                onTap: loading ? null : () => run('login'),
+              ),
+            if (state['epoch'] != null)
+              ListTile(
+                leading: const Icon(Icons.pie_chart_outline),
+                title: const Text('余额、用量与签到'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: loading
+                    ? null
+                    : () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                SubscriptionUsage(epoch: state['epoch']),
+                          ),
+                        );
+                        if (mounted) await run('status');
+                      },
+              ),
+            SwitchListTile(
+              title: const Text('在模型选择器中显示订阅模型'),
+              subtitle: const Text(
+                'Token Plan / M Plan 按账号权益计费。变更会重启运行时，请先结束任务。随后在 Bunny 顶部选择订阅模型。',
+              ),
+              value: state['models'] == true,
+              onChanged: loading ? null : (v) => run('models', {'enabled': v}),
+            ),
+            if ((state['profiles'] as List? ?? []).length > 1)
+              SwitchListTile(
+                title: const Text('额度不足时自动切换'),
+                subtitle: const Text(
+                  '仅订阅模型明确拒绝时，按列表顺序将本次请求发往其他已登录账号。成功后更改当前账号，可能消耗其额度。',
+                ),
+                value: state['auto'] == true,
+                onChanged: loading ? null : (v) => run('auto', {'enabled': v}),
+              ),
+            ListTile(
+              leading: const Icon(Icons.mic_none),
+              title: Text(
+                state['media'] == true ? '解除本机 MMX 授权' : '授权 MMX 与语音识别',
+              ),
+              subtitle: Text(
+                state['media'] == true
+                    ? '请在 MMX CLI 中选择「当前账号」。切换账号后需重新选择。'
+                    : '使用独立网页授权，核对登录账号。无需手填 API Key。',
+              ),
+              onTap: loading
+                  ? null
+                  : () => run(state['media'] == true ? 'unlink' : 'link'),
+            ),
+          ],
           for (final item in [
             ('自定义供应商', '聊天模型 · 自备 API Key', widget.providers),
-            ('MMX CLI', '使用手动选择的供应商 Key', widget.media),
+            ('MMX CLI', '账号授权或自定义供应商 Key', widget.media),
             ('语音识别', '使用 MMX 供应商配置', widget.asr),
           ])
             ListTile(
@@ -156,7 +282,9 @@ class _Skills extends State<MobileSkills> {
       items = data['items'];
       broken = data['broken'];
     } catch (e) {
-      error = e.toString().contains('CONFLICT') ? '技能重名，请先删除旧版本。' : '操作失败，请检查 SKILL.md 格式、名称和大小。';
+      error = e.toString().contains('CONFLICT')
+          ? '技能重名，请先删除旧版本。'
+          : '操作失败，请检查 SKILL.md 格式、名称和大小。';
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -190,8 +318,14 @@ class _Skills extends State<MobileSkills> {
           builder: (c) => AlertDialog(
             title: Text('删除 $id？'),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除')),
+              TextButton(
+                onPressed: () => Navigator.pop(c),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('删除'),
+              ),
             ],
           ),
         ) ==
@@ -212,7 +346,11 @@ class _Skills extends State<MobileSkills> {
             ? null
             : () => load(() async {
                 final data = await widget.admin.pick(true);
-                if (data != null) await widget.admin.request('install', {'kind': 'user', 'bytes': base64Encode(data)});
+                if (data != null)
+                  await widget.admin.request('install', {
+                    'kind': 'user',
+                    'bytes': base64Encode(data),
+                  });
               }),
       ),
       if (busy) const LinearProgressIndicator(),
@@ -249,10 +387,17 @@ class _Skills extends State<MobileSkills> {
                 ),
               Switch(
                 value: s['enabled'],
-                onChanged: busy || s['id'].startsWith('plugin:') && s['parentEnabled'] != true
+                onChanged:
+                    busy ||
+                        s['id'].startsWith('plugin:') &&
+                            s['parentEnabled'] != true
                     ? null
                     : (v) => load(() async {
-                        await widget.admin.request('enable', {'id': s['id'], 'name': s['name'], 'enabled': v});
+                        await widget.admin.request('enable', {
+                          'id': s['id'],
+                          'name': s['name'],
+                          'enabled': v,
+                        });
                       }),
               ),
             ],

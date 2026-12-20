@@ -22,6 +22,8 @@ internal class NativeProvider(
     val baseUrl: String,
     private val apiKey: String,
     val supportsImageInput: Boolean = false,
+    val alternate: (() -> NativeProvider)? = null,
+    val acceptSubscription: (() -> Unit)? = null,
 ) {
     init {
         if (apiKey.isEmpty() || apiKey.length > 8192 || apiKey.any { it.code !in 33..126 }) {
@@ -51,7 +53,10 @@ internal class NativeProvider(
                 "/responses"
             }
             "anthropic-messages" -> {
-                headers["x-api-key"] = apiKey
+                if (acceptSubscription != null) {
+                    require(baseUrl == "https://agent.minimax.cn/mavis/api/v1/llm/v1")
+                    headers["Authorization"] = "Bearer $apiKey"
+                } else headers["x-api-key"] = apiKey
                 headers["anthropic-version"] = "2023-06-01"
                 val system = mutableListOf<String>()
                 val chat = JSONArray()

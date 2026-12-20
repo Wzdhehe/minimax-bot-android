@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · 多账号与订阅路由
+
+- Accounts 增量基于 b1267fa，三方合并到 be9cd72，保留浏览器裁片与 Phone Use 两种独立来源。支持至多八份本地授权档案，旧单账号迁移。中国区订阅模型入口默认关闭，开启会重启运行时。自定义供应商保留原 Key。
+- 额度切换须用户主动开启。仅显式额度错误且未输出正常事件时尝试下一档案，相同内容可能发送给另一授权并消耗其额度。媒体授权单独绑定，账号切换后需重新核对。余额指订阅积分。未验证真实账号授权、模型权益、签到、ASR 和媒体计费，未构建 APK 或进行设备测试。
+- 合并后 Flutter 插件专项 13 项、Kotlin/JVM 浏览器与手机图像和模型载荷 35 项、DeviceSessionTestKt 与 AccountRoutingTestKt 两组模拟均通过。未编译完整 BotSettingsPlugin。
+
 ## Bunny Preview · 受限动态浏览和图标定位
 
 - Browser-Dynamic 按 b1267fa 依次应用 browser.patch、wiring.patch，17 个文件与交付副本一致，补丁树 aa6b71e248688f223f2656e0d149e83dfdd02630。主聊、插件、Ubuntu 和手机操控权限模式不变。

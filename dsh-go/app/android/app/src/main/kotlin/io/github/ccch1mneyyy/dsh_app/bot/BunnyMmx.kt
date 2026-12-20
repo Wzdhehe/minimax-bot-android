@@ -2,6 +2,7 @@
 package io.github.ccch1mneyyy.dsh_app.bot
 
 import android.content.Context
+import io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker
 import io.github.ccch1mneyyy.dsh_app.model.*
 import java.io.File
 
@@ -21,19 +22,26 @@ internal object BunnyMmx {
                 runCatching { NativeProvider("",row["baseUrl"] as String,"probe").mmxHost() }.isSuccess
         }
     private fun resolve(ctx: Context, id: String? = selected(ctx)): NativeProvider {
+        if (id?.startsWith("mmx-")==true) {
+            val (host,token)=AccountBroker.media(ctx,id)
+            return NativeProvider("",host,token)
+        }
         val row = available(ctx).first { it["providerId"] == id }
         val key = requireNotNull(BotProviderStore(ctx).readKeyForBroker(requireNotNull(id)))
         return NativeProvider("",row["baseUrl"] as String,key)
     }
-    fun search(ctx: Context, fallback: NativeProvider) = if (selected(ctx) == null) fallback else resolve(ctx)
+    fun search(ctx: Context, fallback: NativeProvider) = if (selected(ctx) == null || selected(ctx)?.startsWith("mmx-")==true) fallback else resolve(ctx)
     private fun state(ctx: Context): Map<String,Any?> {
         val options = available(ctx).map { mapOf("id" to it["providerId"],"name" to it["name"],
             "host" to PublicWeb.host(it["baseUrl"] as String)) }
+        val choices=options + listOfNotNull(AccountBroker.mediaId(ctx)?.let {
+            mapOf("id" to it,"name" to "当前账号","host" to "MMX OAuth")
+        })
         val files = directory(ctx).listFiles().orEmpty().filter { it.isFile && it.name.matches(
             Regex("mmx-[a-f0-9-]{36}[.](mp4|mp3|png|jpg|webp)")) }.sortedByDescending { it.lastModified() }
         val jobs = prefs(ctx).all.filterKeys { it.startsWith("task:") && it.substringAfter(':') == selected(ctx) }
-        return mapOf("provider" to selected(ctx),"providers" to options,"voice" to voice(ctx),
-            "ready" to options.any { it["id"] == selected(ctx) },
+        return mapOf("provider" to selected(ctx),"providers" to choices,"voice" to voice(ctx),
+            "ready" to choices.any { it["id"] == selected(ctx) },
             "files" to files.map { mapOf("name" to it.name,"path" to it.absolutePath,"size" to it.length()) },
             "jobs" to jobs.values.filterIsInstance<Set<*>>().flatMap { it.toList() })
     }
@@ -74,6 +82,7 @@ internal object BunnyMmx {
                 val voice = voice(ctx)
                 gate.approve(a["id"] as String,a["question"] as String) { command,attach ->
                     check(selected(ctx) == id)
+                    if(id.startsWith("mmx-")) check(AccountBroker.mediaId(ctx)==id)
                     val output = BunnyWeb().use { MmxApi(provider,it,attach).generate(command,voice,input,directory(ctx)) }
                     if (output.has("task_id")) job(ctx,id,output.getString("task_id"),true)
                     output

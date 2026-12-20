@@ -148,7 +148,7 @@ internal class NativeModelBroker(
                 return
             }
             val current = resolveProvider(request.providerId, request.modelId)
-            val provider = if (request.web?.has("query") == true) searchProvider(current) else current
+            var provider = if (request.web?.has("query") == true) searchProvider(current) else current
             val vision = if (current.supportsImageInput && phoneFrame != null)
                 "${request.providerId} / ${request.modelId}" else null
             if (request.web?.has("phone") == true || request.web?.has("browser") == true) {
@@ -168,6 +168,7 @@ internal class NativeModelBroker(
                 return
             }
             val webRequest = request.web?.let { web!!.prepare(provider, it) }
+            var original: NativeModelRequest? = null
             val call = if (webRequest != null) web!!.open(webRequest) else {
                 val upstream = if (request.payload != null) {
                     provider.preparePayload(request.modelId, request.payload, browserCapture = { ref ->
@@ -180,6 +181,7 @@ internal class NativeModelBroker(
                     }
                 } else provider.prepare(request.modelId, request.messages!!)
                 if (cancellation.cancelled.get()) return
+                original = upstream
                 transport.open(upstream)
             }
             cancellation.attach(call)
@@ -189,25 +191,51 @@ internal class NativeModelBroker(
                 flush()
             }
             streaming = true
-            call.use {
-                val response = call.execute()
-                if (webRequest != null) {
-                    val result = web!!.result(provider, webRequest, response)
-                    event(socket, JSONObject().put("web", result).toString())
-                    event(socket, "[DONE]")
-                    return
-                }
-                if (response.status !in 200..299) throw ModelBrokerFailure(ModelBrokerCode.PROVIDER_REJECTED)
-                if (response.contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT) != "text/event-stream") {
-                    throw ModelBrokerFailure(ModelBrokerCode.INVALID_RESPONSE)
-                }
-                response.body.bufferedReader(UTF_8).use { reader ->
-                    ProviderSse.copy(reader, provider) { json ->
-                        if (cancellation.cancelled.get()) throw ModelBrokerFailure(ModelBrokerCode.CANCELLED)
-                        event(socket, json)
+            var attempt = call
+            while (true) {
+                val retry = attempt.use {
+                    val response = it.execute()
+                    if (webRequest != null) {
+                        val result = web!!.result(provider, webRequest, response)
+                        event(socket, JSONObject().put("web", result).toString())
+                        event(socket, "[DONE]")
+                        return
                     }
+                    val type=response.contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
+                    if (response.status !in 200..299 || type != "text/event-stream") {
+                        if (provider.alternate != null && response.status in setOf(200,400,402,403,429) &&
+                            explicitQuotaRejection(response)) return@use true
+                        throw ModelBrokerFailure(if(response.status in 200..299) ModelBrokerCode.INVALID_RESPONSE
+                            else ModelBrokerCode.PROVIDER_REJECTED)
+                    }
+                    if (cancellation.cancelled.get()) return
+                    var emitted=false
+                    try {
+                        response.body.bufferedReader(UTF_8).use { reader ->
+                            ProviderSse.copyChecked(reader,provider,{ error ->
+                                if(!emitted && provider.alternate!=null && quotaCode(error)) throw BeforeStreamQuota()
+                            }) { json ->
+                                if (cancellation.cancelled.get()) throw ModelBrokerFailure(ModelBrokerCode.CANCELLED)
+                                if(!emitted) provider.acceptSubscription?.invoke()
+                                emitted=true
+                                event(socket, json)
+                            }
+                        }
+                    } catch (_:BeforeStreamQuota) {
+                        return@use true
+                    }
+                    if (!cancellation.cancelled.get()) event(socket, "[DONE]")
+                    false
                 }
-                if (!cancellation.cancelled.get()) event(socket, "[DONE]")
+                if (!retry || cancellation.cancelled.get()) return
+                provider = requireNotNull(provider.alternate).invoke()
+                val next = provider.prepare(request.modelId, JSONArray())
+                val initial = requireNotNull(original)
+                require(next.url == initial.url)
+                if (cancellation.cancelled.get()) return
+                attempt = transport.open(NativeModelRequest(next.url,next.headers,initial.body))
+                cancellation.attach(attempt)
+                if (cancellation.cancelled.get()) { attempt.close(); return }
             }
         } catch (failure: Exception) {
             val code = if (cancellation.cancelled.get()) ModelBrokerCode.CANCELLED
@@ -307,4 +335,29 @@ internal class NativeModelBroker(
             write(body); flush()
         }
     }
+}
+
+// Inspect only bounded JSON errors before any SSE payload is delivered.
+internal fun explicitQuotaRejection(response:ProviderResponse):Boolean {
+    if (response.contentType?.substringBefore(';')?.trim() != "application/json") return false
+    return runCatching {
+        val bytes=ByteArray(16385)
+        var n=0
+        while(n<bytes.size) {
+            val count=response.body.read(bytes,n,bytes.size-n)
+            if(count<=0) break
+            n+=count
+        }
+        require(n<bytes.size)
+        val raw=String(bytes,0,n,Charsets.UTF_8)
+        requireNativeJsonBudget(raw, ModelBrokerCode.INVALID_RESPONSE)
+        quotaCode(JSONObject(raw))
+    }.getOrDefault(false)
+}
+
+private class BeforeStreamQuota:Exception()
+private fun quotaCode(body:JSONObject):Boolean {
+    val code=body.optJSONObject("base_resp")?.opt("status_code")
+        ?: body.optJSONObject("error")?.opt("code") ?: body.opt("code")
+    return code is Int && code in setOf(1400010161,50110,2056,2067,42212)
 }

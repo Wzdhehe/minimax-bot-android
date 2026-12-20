@@ -19,9 +19,11 @@ internal class DeviceSession(
     private val vault: Vault,
     private val post: (String, Map<String,String>) -> JSONObject,
     private val open: (String) -> Unit,
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = System::currentTimeMillis,
+    private val media:Boolean=false
 ) {
-    private val common = mapOf("client_id" to "mcode-public", "scope" to "agent.default", "audience" to "agent-backend")
+    private val client = if(media) "659cf4c1-615c-45f6-a5f6-4bf15eb476e5" else "mcode-public"
+    private val common = if(media) mapOf("client_id" to client) else mapOf("client_id" to "mcode-public", "scope" to "agent.default", "audience" to "agent-backend")
     private class Attempt(val verifier:String, val user:String, val url:String, val code:Pair<String,String>,
                           val deadline:Long, var interval:Long, var next:Long)
     private var attempt:Attempt? = null
@@ -43,12 +45,15 @@ internal class DeviceSession(
         check(vault.read()==null)
         val verifier=enc.encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
         val challenge=enc.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
-        val res=post("device/code",common + mapOf("code_challenge" to challenge,"code_challenge_method" to "S256"))
+        val state=enc.encodeToString(ByteArray(16).also { SecureRandom().nextBytes(it) })
+        val params=if(media) common+mapOf("state" to state,"scope" to "openid profile coding_plan") else common
+        val res=post("device/code",params + mapOf("code_challenge" to challenge,"code_challenge_method" to "S256"))
         text(res,"error")?.let { fail(it) }
+        if(media) require(res.optString("state")==state && !res.has("device_code"))
         val user=text(res,"user_code") ?: fail("")
         val url=text(res,"verification_uri_complete") ?: text(res,"verification_uri") ?: text(res,"verification_url") ?: fail("")
         val uri=URI(url)
-        require(uri.scheme=="https" && uri.host in setOf("account.minimax.cn","agent.minimax.cn","www.minimax.cn","www.minimaxi.com") &&
+        require(uri.scheme=="https" && uri.host in (if(media) setOf("account.minimaxi.com","www.minimaxi.com","platform.minimaxi.com","account.minimax.cn") else setOf("account.minimax.cn","agent.minimax.cn","www.minimax.cn","www.minimaxi.com")) &&
             uri.port in setOf(-1,443) && uri.rawUserInfo==null && user.length<=128)
         val device=text(res,"device_code")
         val deadline=expiry(res)
@@ -65,7 +70,14 @@ internal class DeviceSession(
 
     private fun save(body:JSONObject, previous:String?=null) {
         val access=text(body,"access_token") ?: fail("")
-        val refresh=text(body,"refresh_token") ?: previous ?: fail("")
+        val refresh=text(body,"refresh_token") ?: previous ?: if(media) "" else fail("")
+        if(media){
+            require(body.optString("status")=="success" && body.optLong("expired_in")>now())
+            val host=body.optString("resource_url").trimEnd('/').ifBlank { vault.read()?.optString("host") ?: "https://api.minimax.cn" }
+            require(host in setOf("https://api.minimax.cn","https://api.minimaxi.com"))
+            vault.write(JSONObject().put("access",access).put("refresh",refresh).put("expires",body.getLong("expired_in")).put("host",host))
+            return
+        }
         val claims=runCatching { JSONObject(String(Base64.getUrlDecoder().decode(access.split('.')[1]), Charsets.UTF_8)) }.getOrNull()
         val scopes=body.opt("scope") ?: claims?.opt("scope") ?: claims?.opt("scp")
         val allowed=when(scopes){
@@ -87,7 +99,7 @@ internal class DeviceSession(
             current
         }
         val body=try {
-            post("token",mapOf("client_id" to "mcode-public","grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
+            post("token",mapOf("client_id" to client,"grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
                 a.code,"code_verifier" to a.verifier))
         } catch(e:Exception){ synchronized(this){if(attempt===a) a.next=now()+a.interval}; throw e }
         synchronized(this) {
@@ -115,6 +127,7 @@ internal class DeviceSession(
         val record=vault.read() ?: throw AccountError("LOGIN_REQUIRED")
         if(record.getLong("expires")>now()+30000) return record.getString("access")
         val refresh=record.getString("refresh")
+        if(refresh.isBlank()) fail("expired_token")
         val response=post("token",common+mapOf("grant_type" to "refresh_token","refresh_token" to refresh))
         text(response,"error")?.let {
             if(it=="invalid_grant") vault.write(null)

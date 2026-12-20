@@ -68,7 +68,10 @@ internal class OkHttpProviderCall(private val call: Call) : ProviderCall {
  * the native boundary. Error bodies/headers/exceptions are never forwarded. */
 internal object ProviderSse {
     private const val MAX_EVENT_CHARS = 256 * 1024
-    fun copy(reader: Reader, provider: NativeProvider, emit: (String) -> Unit) {
+    fun copy(reader: Reader, provider: NativeProvider, emit: (String) -> Unit) =
+        copyChecked(reader,provider,{},emit)
+
+    fun copyChecked(reader: Reader, provider: NativeProvider, onError:(JSONObject)->Unit, emit: (String) -> Unit) {
         val data = StringBuilder()
         var terminal = false
         while (true) {
@@ -85,6 +88,7 @@ internal object ProviderSse {
                     provider.guardResponse(event)
                     val type = event.optString("type")
                     if (event.has("error") || type in setOf("error", "response.failed", "response.incomplete")) {
+                        onError(event)
                         throw ModelBrokerFailure(ModelBrokerCode.PROVIDER_REJECTED)
                     }
                     emit(event.toString())
