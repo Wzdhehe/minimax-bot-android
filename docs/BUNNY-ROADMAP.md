@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Android 开发计划
 
+> **当前排障入口**　[近期合并索引与设备排障路线图](BUNNY-DEBUG-ROADMAP.md)（源码基线 `68898b0`）。先复现纯文本派发，再从已有任务查浏览器。Ubuntu 按 ABI 与包内资源分流。此处仅整理源码与排查步骤，未构建 APK，三项用户反馈待设备复现。
+
 > **第一版的验收目标**　用户把一份 CSV 交给 Bunny，说「按月份汇总，生成报告，每天九点提醒我查看」。Bunny 自动派工，用户可以继续主聊。从左侧打开任务，能看到工作模型做了什么、实际运行了什么代码、结果如何。切到其他 App 后能收到完成通知，点开直达报告。到点的提醒也由手机本地发出。
 
 本文保留分卡规格与历史基线。原始调查见[逐项差异](research/bunny-gap-mobile-vs-official.md)，设备路线见[开发入口](DEVELOPMENT.md)，设计素材见[兔子和菜单图标](assets/bunny/README.md)。官方参考为 [MiniMax Code 787f87a](https://github.com/MiniMax-AI/minimax-code/tree/787f87af8420e55fb7f3c51e254db696e6eb3ab2)。桌面工具范围来自用户提供的实测记录，移动端以 `62fe924` 为功能基线，图标与开屏资源到 `9093eb4`。公开仓库提供运行时、工具与 TUI 语义，移动布局依据用户截图设计。
 
-**当前入口**　按[桌面体验对齐总计划](BUNNY-DESKTOP-PARITY.md)推进。第二阶段已提交至 `ef8a104`。Windows 先做 V1，Linux 并行 P0。
+**历史开发入口**　按[桌面体验对齐总计划](BUNNY-DESKTOP-PARITY.md)推进。第二阶段已提交至 `ef8a104`。Windows 先做 V1，Linux 并行 P0。
 
 ## 1. 产品边界
 

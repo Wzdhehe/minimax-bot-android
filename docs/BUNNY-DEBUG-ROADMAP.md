@@ -1,0 +1,97 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+# Bunny Preview 故障排查路线图
+
+适用分支 `feat/t-plugins`，源码基线 `68898b0bb605b4b540c357ca3786381be99f0ddd`。本页按这个版本的行为排查。若设备包更旧，先记录实际 SHA 和 APK 摘要，再用对应版本查行号。尚未合入的 V2 不计入验收。
+
+用户反馈任务派发失败、内置浏览器无法使用、Ubuntu 起不来。三项暂待设备复现。下面的条件和错误分支来自源码，均未认定为本次事故根因。先找第一个失败的环节，避免把一个上游故障重复记成三个 Bug。
+
+## 先做这四步
+
+| 顺序 | 本机动作 | 通过信号 | 不通过去哪里 |
+|---|---|---|---|
+| 0 | 核对包、ABI、启动、助手和工作模型 | 当前 Preview 就绪，主聊能回答 | 看环境检查，暂缓模型驱动测试 |
+| 1 | 派一个无附件、无联网、无代码的任务 | 有独立任务，工作模型回复，主聊收到结果 | 按 T1–T5 定位，先查派发 |
+| 2 | 在已能回话的任务详情直接请求浏览器，再从主聊委派 | 网页可见，可读取标题，可接管再交还 | 按 B1–B4 区分工具、页面和展示 |
+| 3 | 按 ABI 分流 Ubuntu | x64 明确显示不支持，ARM64 含资源包能按需启动 | 看 U1–U3。x64 不反复重装 |
+
+本机 QA 只上报问题，沿用 `docs/qa/android-smoke-<实际构建短SHA>.md`。不改源码，不清数据，不更改系统安全策略。仅在已授权的测试额度内调用模型。没有授权时保留静态、包内与界面证据，标记未运行的步骤。
+
+### 环境检查
+
+在 Windows 仓库根目录执行。只读核对已有安装，先记录现场再考虑重建。
+
+```powershell
+git rev-parse HEAD
+git status --short
+$pkg = 'io.github.ccch1mneyyy.dsh_app.bunny.preview'
+adb -s emulator-5554 shell getprop ro.product.cpu.abi
+adb -s emulator-5554 shell getprop ro.build.version.sdk
+adb -s emulator-5554 shell pm path $pkg
+adb -s emulator-5554 shell ps -A -o PID,UID,NAME | Select-String 'bunny.preview|mbot_runtime|ubuntu_guest'
+$apk = 'dsh-go/app/build/app/outputs/flutter-apk/app-x64-debug.apk'
+if (Test-Path $apk) { Get-FileHash $apk -Algorithm SHA256 }
+```
+
+本地 APK 摘要只标识该文件。结合安装记录确认和设备一致，缺记录就标未知。检查本次启动窗口的 `MiniMaxBotRuntime`、`bot_ready`、主进程和隔离 Node UID。不要把历史日志、旧 mbot 或探针包当证据。重建时优先使用 `python dsh-go/tooling/android-node-probe/run-bunny-device.py --preview`，该命令会安装并打开 x64 Preview。仅构建 Flutter 外壳不能证明新版 JS 已进包。
+
+下表路径均相对下列目录。行号固定于上面 SHA，版本变化时按函数名查。
+
+- P = `dsh-go/tooling/android-node-probe/`
+- H = `dsh-go/runtime/minimax-bot-host/`
+- K = `dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/`
+- F = `dsh-go/app/lib/bunny/`
+- U = `dsh-go/runtime/bunny-ubuntu/`
+
+## T · 任务派发优先排查
+
+先用「你好」作直接回答对照。再发「请派发一个独立后台任务，把 7、35、11 按降序排列并复核总和。不要联网，不用附件或代码。完成后向我汇报。」预期 35、11、7，总和 53。只发一次，观察侧栏、详情、主聊。主聊自行答对只能证明文本回合成功。若已有可用的专用测试任务，追加同一要求能单独测试工作模型。
+
+| 编号 | 首个异常 | 查什么 |
+|---|---|---|
+| T1 | 助手能聊，任务工具缺失 | P/bunny-preview.mjs 693–700 的 selection('task') 读取独立工作模型。核对供应商和模型启用、工作模型 ID、推理等级、上下文是否合法。解析异常可变成 null。P/bunny-chief-projects.mjs 的 directOnly 与 P/bunny-actions.mjs 1315 会过滤简单问答和明确禁止委派的请求。区分未提供工具、模型未选择工具、模型调用被拒。 |
+| T2 | 调用了工具却没生成会话 | P/bunny-actions.mjs 1742–1775 校验 assignment_create 参数、项目、完成标准与依赖。P/bunny-preview.mjs 1193–1231 的 createTaskForRun 调 H/bunny-assignments.mjs。查 bunny_model_unavailable、bunny_task_invalid、bunny_task_unavailable。最后一个可能是异常归并，不能直接判为模型故障。检查是否复用了旧会话或等待依赖。 |
+| T3 | 已有任务，长时间排队 | 对照任务创建事件、排队与等待状态、占用槽位及 H/bunny-task-scheduler.mjs。普通派发的 tasks.kick() 拒绝会被捕获且不向创建方报告，排队回执无法证明已开工。等待审批、等待输入与等待依赖分别处理。不要连点重派。 |
+| T4 | 已开工但无正文 | P/bunny-preview.mjs 796–800、877–892 核对任务模型解析和回合初始化。对照 H/bunny-text-executor.mjs、模型失败码与任务终态。若重启后报 bunny_task_interrupted，查调度器 647 附近的孤立运行记录处理。先确认已有副作用，再考虑重试。 |
+| T5 | 详情有结果，主聊无总结或侧栏不更新 | 分查 H/bunny-task-reports.mjs、P/bunny-chief-wake.mjs 和 P/bunny-preview.mjs 的 /tasks、/task/inbox，再看 F/bunny_task_sidebar.dart 与 bunny_task_detail.dart。按同一会话核对结束、报告、复核与主聊展示。区分报告未生成、已生成未唤醒、仅 UI 未刷新。 |
+
+若普通任务成功，仅带项目、依赖、附件或复核失败，每次只加一个条件。保留第一次出现差异的输入，避免综合任务掩盖故障。
+
+## B · 浏览器从已有任务单独测
+
+保持应用前台、只开一个任务。用「使用内置 browser 浏览器打开 https://example.com/ ，读取页面标题，保留页面让我接管」作静态 HTTPS 对照。先确认测试网络可达。只读网页，按现有权限设置处理审批。网页抓取返回正文不能代替实时页面验收。
+
+| 编号 | 观察结果 | 下一步 |
+|---|---|---|
+| B1 | 主聊失败，已存在的任务成功 | 先查 T1–T3。P/bunny-actions.mjs 1326、1993 将交互浏览交给任务。主聊没有直接浏览工具符合当前分工。 |
+| B2 | 工作模型也没有 browser | 核对浏览器设置，查 P/bunny-browser.mjs 112–123 的 browserStatus，经 K/model/NativeModelBroker.kt 154–156 到 K/bot/BunnyBrowser.kt 220–225。状态请求异常和开关关闭都会导致未注册。视觉开关关掉时仍应有文本工具。 |
+| B3 | 有调用但没有页面 | 对照 K/bot/BrowserLease.kt、BunnyBrowser.kt 225–277。user_control 表示用户持有控制权，browser_busy 表示已有操作，browser_unavailable 还要查前台 Activity、入参和授权。browser_timeout 记录耗时、网络和 WebView 版本。invalid_browser_action 先查 JS 角色与参数。 |
+| B4 | 加载了，但卡片不更新或无法操作 | 对照 K/bot/BrowserPage.kt、BrowserFrame.kt 和 F/bunny_browser.dart。分别记标题读取、内嵌画面、全屏接管、交还后再次读取。页面更新后 stale_ref 先重新 inspect。静态页通过后再比较目标网站，第三方脚本、登录提交、跨站跳转受限。不要关闭安全检查。 |
+
+若没有可用旧任务且派发失败，浏览器端到端标为被 T 阻塞，仍可检查开关、WebView 和包内注册。不要把缺少工具证据写成 WebView 崩溃。
+
+## U · Ubuntu 先查设备与包
+
+1. **U1 设备资格**。U/client/bunny/ubuntu/UbuntuHost.java 21–46 要求 Preview、API ≥29、64 位进程、首选 ABI 为 arm64-v8a、调用发生在应用 UID。x86_64 的 unsupported_device 符合预期。若界面显示可运行或反复加载，单列提示或状态同步缺陷。x64 缺 Ubuntu 不应影响普通任务和浏览器。
+2. **U2 ARM64 包内容**。检查 dsh-go/app/android/app/build.gradle.kts 32–44、94–120、170–176。auto 取标准目录或显式 bundle，off 排除，required 要求资源齐全。标准目录为 `dsh-go/tooling/mobile-runtime-bundle/build/bunny-ubuntu/arm64-v8a`。核对 APK 的 assets/ubuntu 下 boot.json、kernel.dat、root.dat 和 lib/arm64-v8a 下 libbunny_vm_bridge.so、libbunny-qemu.so。缺项可能返回 not_bundled。三期 boot.json 为 format 3，root.zst 装入 root.dat，二期 root.gz 不兼容。invalid_bundle 是归并错误，按[构建与验包](../dsh-go/runtime/bunny-ubuntu/BUILD.md)继续核对。
+3. **U3 任务启动**。P/bunny-ubuntu-runtime.mjs 105–111 在状态请求失败或不可用时返回 null。P/bunny-actions.mjs 1990 按任务能力加入工具。空闲时没有 Guest 进程正常。仅在合格 ARM64 包上按[设备步骤](../dsh-go/runtime/bunny-ubuntu/DEVICE.md)用顶层任务执行 Python print(6*7)，核对审批、服务绑定、独立 UID、JNI 加载、客体启动、输出 42 与释放。分开记录哪一步失败。禁止改同 UID 或放宽 SELinux。
+
+## 最近合并索引
+
+按旧到新排列。下列为定位候选，不能根据提交标题直接归责。可用 `git show --stat <SHA>` 查看改动范围，使用 `git diff <旧SHA> <新SHA> -- <路径>` 只比对首个失败环节。无需切换本机工作区。
+
+| 提交 | 影响及优先复查点 |
+|---|---|
+| 6c347a4、66f5711 | ARM64 Preview 准备和验收工具。区分 ARM64 主应用和额外 Ubuntu 资源。 |
+| 018e959、9dcc39d、29ae99a | Chief 早期接线、任务内浏览卡、前后台轮询。页面能打开但展示停滞时看这里。 |
+| 6ba520e、f5cc941 | Ubuntu 初始离线模块、APK 验包与残留目录处理。当时尚未启用。 |
+| 5b680b0、96c9cd3、b1267fa | 插件与账号、浏览器交互和接管、前台权限模式、Ubuntu 可选接入。 |
+| be9cd72、642a41e、49a52f6 | 浏览器局部更新与图标定位、订阅路由、Ubuntu 二期任务授权与多文件输入。 |
+| 57a5ff5、49593a5 | 项目派发、导航、Ubuntu 三期镜像与插件资源。升级旧包时优先查构建输入。 |
+| 68e7c09、20b46c5 | Harness 回执和工具编排、浏览器三期控件与等待。检查任务工具注册、页面刷新和预算。 |
+| ec00996、17a3e70、68898b0 | Chief 自主调度、记忆与项目简报、复核和重启回传。先查纯文本，再查项目与结果汇报。 |
+
+## 交接标准
+
+每个问题一行，至少写明实际构建 SHA、设备 ABI、步骤编号、脱敏输入、最后成功点、首个失败点、错误码、复现次数和下一处代码入口。不可观察的内部状态标未知，不导出数据库、鉴权头、原始对话和日志。将设备失败、依赖阻塞、按设计不支持、仅静态推断分开。主聊能回话、工作模型能执行、浏览器能操作、Ubuntu 能启动分别判定。
+
+优先上报第一个能稳定复现的 T 阶段失败。若 T 通过，独立上报 B。U1 不满足则留给 ARM64 设备验证。修复后按原样本复测，再做一条组合任务确认从派发、工具执行到主聊总结全程只完成一次。
