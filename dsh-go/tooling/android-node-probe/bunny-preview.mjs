@@ -5,6 +5,7 @@ import {
   permissionRequired, coordinate, quoteOf, fileOf, toolCatalog, payload, requestByteLength, systemPromptFor, toolsForRequest,
   PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES, MODEL_REQUEST_MAX_BYTES,
 } from './bunny-actions.mjs';
+import {progressStore} from './bunny-harness-v2.mjs';
 import {taskCheckpoints} from './bunny-harness.mjs';
 import {childInstructions,mainHelpers} from './bunny-evidence.mjs';
 import {webResult} from './bunny-web-tools.mjs';
@@ -396,7 +397,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     : (source?.kind === 'main' && typeof source.sessionId === 'string' && source.sessionId ? 'main:' + source.sessionId : 'code');
   const codeRunner = {
     run: (params, options) => executeBunnyCodeTool({
-      executor: codeExecutor, store: files, params,
+      executor: codeExecutor, store: options?.outputStore??files, params,
       signal: options?.signal, source: codeSource(options?.source),
       kind: options?.kind, callTool: options?.callTool,
     }),
@@ -765,11 +766,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { items, file: fileOf(input, entry) };
   }
   const receipts=taskCheckpoints(main.rawDb);
-  async function executeLeaf({model,prompt,grant,client,check,signal,onThinking,onToolCall}) {
+  const progress=progressStore(main.rawDb,now);
+  const resumeReadOnly=(session,turn,model)=>Boolean(board.read().auto_wake) && progress.eligible(session,turn,model);
+  async function executeLeaf({model,prompt,grant,client,check,signal,onThinking,onToolCall,onUsage}) {
       const parts = await coordinate({
         role:'child',model,grant,system:childInstructions(grant),
       }, {
-        client,signal,check,onThinking,onToolCall,input:[{role:'user',content:prompt}],
+        client,signal,check,onThinking,onToolCall,onUsage,input:[{role:'user',content:prompt}],
         code:{run:(params)=>executeBunnyCodeTool({executor:codeExecutor,signal,params})},
       },()=>{});
       return parts.join('\n');
@@ -780,6 +783,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     binding: models, streamPool:client=>streamPool(client,"task"), acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
     async coordinate(ctx) {
       const round = tasks.roundFor(ctx.sessionId);
+      if(round.recovery && !resumeReadOnly(ctx.sessionId,round.recovery,ctx.model))throw Error('bunny_task_interrupted');
+      const checkpoint=receipts(ctx.sessionId);
       const media = taskMedia(round.extras, ctx.model);
       if (media.file?.localFileId) {
         await taskGrant('start', round.extras);
@@ -793,13 +798,15 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ctx.check();
       }
       const run = {
-        id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
-        ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
-          signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
-        ...await browserStatus(ctx.client,ctx.model,ctx.signal),
-        refreshBrowser:()=>browserStatus(ctx.client,ctx.model,ctx.signal),
-        ...(round.permission?.action === 'phone_flow' && round.permission.allow
-          ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),
+        id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
+        ...(round.recovery ? {} : {
+          ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
+            signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
+          ...await browserStatus(ctx.client,ctx.model,ctx.signal),
+          refreshBrowser:()=>browserStatus(ctx.client,ctx.model,ctx.signal),
+          ...(round.permission?.action === 'phone_flow' && round.permission.allow
+            ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),
+        }),
         currentPermission:permission, permissionMode: round.permissionMode, file: media.file, quote: round.extras?.quote,
         source: { kind: 'task', sessionId: ctx.sessionId, runId: round.runId, userMessageId: ctx.userId },
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),
@@ -808,8 +815,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const result = await coordinate(run, {
           mobileSkills: plugins.turn(),
         ...ctx,
-        checkpoint:receipts(ctx.sessionId),
-        children:agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model)),
+        progress:progress.open(ctx.sessionId,ctx.turnId,ctx.model,
+          !checkpoint.hint && !round.recovery && !round.extras && !round.permission && !media.file && !media.items.length &&
+          Boolean(board.read().auto_wake)),
+        checkpoint,
+        children:round.recovery ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model)),
         files: { store: files, taskSource: 'task:' + ctx.sessionId, attachments: { store: attachments, items: media.items,
           ...(localProvider ? { provider: localProvider } : {}) } },
         onPermissionOutcome(requestId, outcome, outcomeResult) {
@@ -837,7 +847,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     onUserMessage({ sessionId, turnId, messageId, text }) {
       const round = taskRound(sessionId);
       taskRecorder.userMessage(sessionId, {
-        roundId: round?.runId, kind: round?.kind, turnId, messageId,
+        roundId: round?.runId, kind: round?.recovery ? 'system_recovery' : round?.kind, turnId, messageId,
         text, quote: round?.extras?.quote, file: round?.extras?.name,
         fileKind: round?.extras?.fileKind, fileSize: round?.extras?.fileSize,
       });
@@ -920,6 +930,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         digest: claimed.digest, targetVersion: claimed.targetVersion,
         allow: claimed.decision === 'allow' };
     },
+    resumeReadOnly,
     recoverDispatch: () => taskDispatcher.recoverPending({ processStartedAtMs }),
     turnStatus(sessionId, turnId) {
       try {
@@ -1425,6 +1436,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (path === '/task') {
       const page = await taskQuery.getTask(body ?? {});
       page.task.children = agents.list(page.task.sessionId);
+      page.task.harnessUsage = progress.totals(page.task.sessionId);
       if (page.task.state === 'completed') {
         page.task.review = reviews.status(page.task,taskFiles(page.task.sessionId));
       }

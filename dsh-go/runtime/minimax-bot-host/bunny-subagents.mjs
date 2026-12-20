@@ -14,7 +14,9 @@ export function createSubagents({ db, execute }) {
   const insert = db.prepare("INSERT INTO bunny_children VALUES(?,?,?,'queued',?)");
   const update = db.prepare('UPDATE bunny_children SET status=?,detail=? WHERE id=?');
   const rows = db.prepare('SELECT * FROM bunny_children WHERE session_id=? ORDER BY rowid DESC LIMIT 8');
-  const count = db.prepare('SELECT COUNT(*) AS n FROM bunny_children WHERE session_id=?');
+  // Interrupted children never replay prompts or grants. Allow the parent to
+  // delegate fresh work within the existing limit after an actual restart.
+  const count = db.prepare("SELECT COUNT(*) AS n FROM bunny_children WHERE session_id=? AND status!='interrupted'");
   const active = new Map();
   const list = sessionId => rows.all(sessionId).reverse().map(row => ({
     ...JSON.parse(row.detail), id:row.id, turnId:row.turn_id, status:row.status,
@@ -45,6 +47,16 @@ export function createSubagents({ db, execute }) {
       check();
       const text = await execute({
         model, prompt, grant, signal:controller.signal, check,
+        onUsage(usage,cached,retries) {
+          check();
+          const totals=detail.usage??={calls:0,input:0,output:0,cached:0,retries:0};
+          totals.calls++;
+          totals.input+=usage?.inputTokens??0;
+          totals.output+=usage?.outputTokens??0;
+          totals.cached+=Math.min(cached??0,usage?.inputTokens??0);
+          totals.retries+=retries;
+          save();
+        },
         client:{stream(input) {
           return ctx.client.stream({...input, onAdmitted() {
             check();

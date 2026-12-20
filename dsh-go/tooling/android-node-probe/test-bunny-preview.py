@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory() as work:
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
     inline_b64 = base64.b64encode(b'hello').decode()
-    for step in range(13):
+    for step in range(15):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
             providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
@@ -188,7 +188,7 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
-            if step in (1, 3, 4, 5, 6, 8, 10, 11, 12):
+            if step in (1, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14):
                 if step == 1:
                     # Foreground fixtures expect immediate task notifications.
                     initial=request('bunny/spaces',dict(op='list'))
@@ -353,6 +353,35 @@ with tempfile.TemporaryDirectory() as work:
                 wait_for('completed')
                 after=board('brief',id=project)
                 assert after['revision']==before['revision']+1 and after['sections']['约定']=='Keep source links'
+            if step == 13:
+                # Crash only after the next worker stream starts following a completed local read.
+                before=request('bunny/spaces',dict(op='list'))
+                request('bunny/spaces',dict(op='settings',slots=2,autoReview=False,autoWake=True,
+                        autoRework=False,revision=before['revision']))
+                action('list_deliverables',{},target=providers[-6])
+                raw(providers[-5],[dict(type='content_block_delta',
+                    delta=dict(type='thinking_delta',thinking='restart-boundary'))],False)
+                request('bunny/task/append',dict(sessionId=sid,text='Review available files only',requestId='checkpoint-test'))
+                for _ in range(80):
+                    time.sleep(.05)
+                    current=request('bunny/task',dict(sessionId=sid))
+                    if (current.get('liveThinking') or {}).get('text')=='restart-boundary': break
+                assert (current.get('liveThinking') or {}).get('text')=='restart-boundary',current['task']['state']
+                child.kill()
+                child.wait(timeout=5)
+                continue
+            if step == 14:
+                raw(providers[-6],[dict(type='content_block_delta',
+                    delta=dict(type='text_delta',text='Read-only recovery verified'))])
+                for _ in range(80):
+                    time.sleep(.05)
+                    current=request('bunny/task',dict(sessionId=sid))
+                    if current['task']['state']=='completed': break
+                assert current['task']['state']=='completed',current['task']['state']
+                assert any(e['payload'].get('text')=='Read-only recovery verified' for e in current['events'])
+                assert sum(e['payload'].get('text')=='Review available files only' for e in current['events'])==1
+                assert sum(e['payload'].get('kind')=='system_recovery' for e in current['events'])==1
+                assert current['task']['harnessUsage'][0]['calls']>=2
             if step == 12:
                 restored=request('bunny/spaces',dict(op='list'))
                 assert request('bunny/state')['subagent']['contextWindow']==64000
@@ -871,4 +900,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Android bootstrap on Linux, task interrupt and resume, local search and model citations, protected cards, local copy cleanup, trash restore across restart and purge, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
+print('PASS: Linux SIGKILL read-only recovery, Android bootstrap on Linux, task interrupt and resume, local search and model citations, protected cards, local copy cleanup, trash restore across restart and purge, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

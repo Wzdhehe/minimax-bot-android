@@ -235,6 +235,7 @@ function createWorld() {
       permissionMode: () => 'default',
       now: () => clock,
       recoverDispatch: options.recoverDispatch,
+      resumeReadOnly: options.resumeReadOnly,
       turnStatus: options.turnStatus,
       events: options.events,
       onTaskEnded: options.onTaskEnded,
@@ -1168,4 +1169,37 @@ test('automatic revision counts each completed turn once and permits further rou
     assert.equal(w.submissions.length,round+2);
   }
   assert.equal(charges,5);
+});
+
+test('orphaned model read continues once without replay or approval',async()=>{
+  const world=createWorld();
+  world.addTask('task-a',{queuedAt:100,content:'original user input'});
+  const first=world.scheduler();
+  await first.kick();
+  const original=world.submissions[0];
+  const second=world.scheduler({turnStatus:async()=>'failed',
+    resumeReadOnly:(id,turn)=>id==='task-a'&&turn===original.turnId});
+  assert.equal((await second.recover()).resumed,1);
+  assert.equal(world.submissions.length,2);
+  assert.equal(second.roundFor('task-a').recovery,original.turnId);
+  assert.equal(second.roundFor('task-a').permission,undefined);
+  assert.doesNotMatch(world.submissions[1].content,/original user input/);
+  await second.recover();
+  assert.equal(world.submissions.length,2);
+  world.finish(second,world.submissions[1]);
+  await waitFor(async()=>(await second.getTask('task-a')).state==='completed');
+  await second.close();
+});
+
+test('resume admission rechecks the current model and respects settled or aborted turns',async()=>{
+  for(const actual of ['failed','aborted','completed']){
+    const world=createWorld();
+    world.addTask('task-a',{queuedAt:100,content:'source'});
+    await world.scheduler().kick();
+    const next=world.scheduler({turnStatus:async()=>actual,resumeReadOnly:(_s,_t,current)=>!current});
+    await next.recover();
+    assert.equal(world.submissions.length,1);
+    assert.equal((await next.getTask('task-a')).state,actual==='aborted'?'stopped':actual);
+    await next.close();
+  }
 });

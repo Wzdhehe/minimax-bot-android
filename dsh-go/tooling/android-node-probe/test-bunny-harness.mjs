@@ -267,3 +267,410 @@ test('pending effects survive reopen without storing payloads and expire', () =>
   assert.equal(taskCheckpoints(db, () => 8 * 86400000)('A').hint, '');
   db.close();
 });
+
+import { progressStore, cacheTokens, streamSafely, resultPages } from './bunny-harness-v2.mjs';
+import {
+  createBunnyTaskEventStore,
+  createBunnyTaskEventRecorder,
+} from '../../runtime/minimax-bot-host/bunny-task-events.mjs';
+
+test('safe recovery binds an unclosed model boundary to one session, turn and model', () => {
+  const db = new DatabaseSync(':memory:');
+  let clock = 10;
+  const store = progressStore(db, () => clock);
+  const progress = store.open('s', 't', model, true);
+  const eligible = () => store.eligible('s', 't', model);
+  progress.before();
+  assert.equal(eligible(), false);
+  progress.received();
+  progress.event({ phase: 'started', name: 'read' });
+  assert.equal(eligible(), false);
+  progress.event({ phase: 'finished', name: 'read', status: 'completed' });
+  progress.before();
+  assert.ok(eligible());
+  assert.equal(store.eligible('s', 'other', model), false);
+  assert.equal(store.eligible('s', 't', { ...model, modelId: 'other' }), false);
+  clock += 3600000;
+  assert.equal(eligible(), false);
+  clock = 15;
+  progress.received();
+  progress.event({ phase: 'started', name: 'write' });
+  progress.event({ phase: 'finished', name: 'write', status: 'completed' });
+  progress.before();
+  assert.equal(eligible(), false);
+  const second = store.open('s', 'next', model, true);
+  second.event({ phase: 'finished', name: 'read', status: 'completed' });
+  second.before();
+  progress.close();
+  assert.ok(store.eligible('s', 'next', model));
+  second.close();
+  assert.equal(store.eligible('s', 'next', model), false);
+  db.close();
+});
+
+test('actual coordinator blocks extra tools during recovery even after browser refresh', async () => {
+  const f = setup([call('list_deliverables', {}), call('deliver_file', { name: 'x', content: 'no' })]);
+  f.run.recovery = true;
+  f.run.browser = true;
+  f.run.refreshBrowser = () => assert.fail();
+  await assert.rejects(f.start(), /unexpected_action/);
+  assert.equal(f.store.list({}).files.length, 0);
+  for (const req of f.requests)
+    assert.ok(
+      !req.tools.some((t) =>
+        ['phone_flow', 'browser', 'run_code', 'subagents', 'deliver_file'].includes(t.function.name),
+      ),
+    );
+  f.db.close();
+});
+
+test('write barrier survives receipt eviction and separate file lists stay attached to their own actions', () => {
+  const db = new DatabaseSync(':memory:');
+  const open = taskCheckpoints(db),
+    r = open('s');
+  const args = { name: 'a', content: 'fixture' };
+  const act = (name) => {
+    r.event({ name, phase: 'started', args });
+    r.event({ name, phase: 'finished', status: 'completed' });
+  };
+  act('deliver_file');
+  r.artifacts(['f1']);
+  act('read');
+  r.artifacts(['f1']);
+  assert.equal(open('s').hint.split('f1').length, 2);
+  for (let i = 0; i < 40; i++) act('read');
+  assert.ok(open('s').conflict('deliver_file', args));
+  assert.equal(open('other').conflict('deliver_file', args), false);
+  r.finish();
+  assert.equal(open('s').conflict('deliver_file', args), false);
+  db.close();
+});
+
+test('turn scoped paging preserves Unicode, excludes attachments and invalidates handles', () => {
+  const p = resultPages(),
+    text = JSON.stringify({ ok: true, text: '📦'.repeat(14000) });
+  const first = JSON.parse(p.store('read', text));
+  assert.equal(p.store('read_attachment', text), text);
+  assert.equal(JSON.parse(p.store('read', text)).handle, first.handle);
+  let part = first,
+    all = first.text;
+  while (part.nextOffset !== null) {
+    part = JSON.parse(p.page({ handle: first.handle, offset: part.nextOffset }));
+    all += part.text;
+  }
+  assert.equal(all, text);
+  assert.equal(JSON.parse(resultPages().page(first)).ok, false);
+  p.clear();
+  assert.equal(JSON.parse(p.page(first)).ok, false);
+});
+
+test('tool page becomes visible only after an actual large result', async () => {
+  const f = setup([done]);
+  const file = f.store.deliver({ name: 'big.txt', content: 'x'.repeat(20000), source: 'task:A' });
+  let n = 0;
+  f.options.client.stream = async ({ request, onEvent }) => {
+    const visible = request.tools.some((t) => t.function.name === 'read_tool_page');
+    assert.equal(visible, n > 0);
+    let delta;
+    if (n === 0) delta = call('read_deliverable', { id: file.id });
+    else if (n === 1) {
+      const p = JSON.parse(request.messages.at(-1).content);
+      assert.equal(p.nextOffset, 4096);
+      delta = call('read_tool_page', { handle: p.handle, offset: p.nextOffset });
+    } else {
+      assert.equal(JSON.parse(request.messages.at(-1).content).offset, 4096);
+      delta = done;
+    }
+    n++;
+    onEvent({ choices: [{ delta }] });
+  };
+  await f.start();
+  assert.equal(n, 3);
+  f.db.close();
+});
+
+test('PTC catalog, stable local sources and ordered new outputs use the production runner', async () => {
+  const steps = [
+    call('run_code', {
+      orchestrate: true,
+      script: "return JSON.parse(callTool('ptc_catalog',{})).tools.map(t=>t.name);",
+    }),
+    done,
+  ];
+  const f = setup(steps);
+  const a = f.store.deliver({ name: 'a.txt', content: 'a', source: 'task:A' });
+  const b = f.store.deliver({ name: 'b.txt', content: 'b', source: 'task:A' });
+  const sources = [b, a].map((row) => ({ name: 'read_deliverable', params: { id: row.id } }));
+  steps.splice(
+    1,
+    0,
+    call('run_code', {
+      sources,
+      script:
+        "const s=JSON.parse(inputs.source0).text+JSON.parse(inputs.source1).text;writeOutput('first.txt',s);writeOutput('second.txt',s);return s;",
+    }),
+  );
+  await f.start();
+  const rows = f.events
+    .filter((e) => e.name === 'run_code' && e.phase === 'finished')
+    .map((e) => JSON.parse(e.result));
+  assert.ok(rows[0].result.includes('read'));
+  assert.ok(!rows[0].result.includes('write'));
+  assert.equal(rows[1].result, 'ba');
+  assert.deepEqual(
+    rows[1].published.map((p) => p.name),
+    ['first.txt', 'second.txt'],
+  );
+  f.db.close();
+});
+
+test('mixed local and external batches are rejected before any read', async () => {
+  const f = setup([
+    call('run_code', {
+      sources: [
+        { name: 'read_deliverable', params: { id: 'x' } },
+        { name: 'web_fetch', params: { url: 'https://example.org/' } },
+      ],
+      script: 'return 1;',
+    }),
+    done,
+  ]);
+  f.run.permissionMode = 'bypassPermissions';
+  f.options.web = () => assert.fail();
+  await f.start();
+  assert.ok(!f.events.some((e) => e.parentSequence));
+  assert.equal(JSON.parse(f.events.at(-1).result).ok, false);
+  f.db.close();
+});
+
+test('only transient transport failures before the first event retry and cancellation interrupts backoff', async () => {
+  let n = 0;
+  const transient = Object.assign(Error('offline'), { code: 'ECONNRESET' });
+  const client = {
+    stream: async () => {
+      if (++n < 3) throw transient;
+    },
+  };
+  assert.equal(
+    await streamSafely(
+      client,
+      {},
+      true,
+      () => {},
+      async () => {},
+    ),
+    2,
+  );
+  n = 0;
+  await assert.rejects(
+    streamSafely(
+      {
+        stream: async (o) => {
+          n++;
+          o.onEvent({});
+          throw transient;
+        },
+      },
+      { onEvent() {} },
+      true,
+      () => {},
+    ),
+    /offline/,
+  );
+  assert.equal(n, 1);
+  const c = new AbortController();
+  n = 0;
+  const pending = streamSafely(client, { signal: c.signal }, true, () => c.signal.throwIfAborted());
+  c.abort();
+  await assert.rejects(pending, /abort/i);
+  assert.equal(n, 1);
+});
+test('reported tokens and cache counters remain scoped and do not persist event text', async () => {
+  const f = setup([done]);
+  const store = progressStore(f.db);
+  f.options.progress = store.open('s', 't', model, false);
+  f.options.client.stream = async ({ onEvent }) =>
+    onEvent({
+      choices: [{ delta: done }],
+      usage: { prompt_tokens: 123, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 43 } },
+    });
+  await f.start();
+  const [item] = store.totals('s');
+  assert.equal(item.input, 123);
+  assert.equal(item.output, 5);
+  assert.equal(item.cached, 43);
+  assert.equal(cacheTokens({ message: { usage: { cache_read_input_tokens: 101 } } }), 101);
+  assert.deepEqual(store.totals('other'), []);
+  f.db.close();
+});
+test('PTC child calls keep the parent on both persisted events', () => {
+  const db = new DatabaseSync(':memory:');
+  const events = createBunnyTaskEventStore({ rawDb: db });
+  const recorder = createBunnyTaskEventRecorder({ events });
+  for (const phase of ['started', 'finished'])
+    recorder.toolCall('task-a', 'round', { phase, name: 'read', parentSequence: 1, sequence: 2 });
+  const rows = events.list('task-a').events;
+  assert.deepEqual(
+    rows.map((e) => e.payload.parentToolCallId),
+    ['round:1', 'round:1'],
+  );
+  db.close();
+});
+
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+test(
+  'Linux SIGKILL leaves only the completed read boundary eligible in a reopened SQLite database',
+  { skip: process.platform !== 'linux' },
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bunny-v2-'));
+    const file = join(dir, 'db.sqlite');
+    try {
+      const source = `
+      import {DatabaseSync} from 'node:sqlite';
+      import {progressStore} from '${new URL('./bunny-harness-v2.mjs', import.meta.url).href}';
+      const db=new DatabaseSync(process.argv[1]);
+      const store=progressStore(db);
+      for(const name of ['read','deliver_file','browser']){
+        const p=store.open(name,'turn',${JSON.stringify(model)},true);
+        p.event({phase:'started',name});p.event({phase:'finished',name,status:'completed'});p.before();
+      }
+      process.kill(process.pid,'SIGKILL');`;
+      const run = spawnSync(process.execPath, ['--input-type=module', '-e', source, file], {
+        timeout: 10000,
+      });
+      assert.equal(run.signal, 'SIGKILL', String(run.stderr));
+      const db = new DatabaseSync(file);
+      const store = progressStore(db);
+      assert.ok(store.eligible('read', 'turn', model));
+      for (const id of ['deliver_file', 'browser']) assert.equal(store.eligible(id, 'turn', model), false);
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+test('cancelling after staging discards the run and does not publish any files', async () => {
+  const c = new AbortController();
+  let discarded = false,
+    published = false;
+  const result = await executeBunnyCodeTool({
+    signal: c.signal,
+    params: { script: 'return 1;' },
+    executor: {
+      execute: async () => ({ ok: true, runId: 'a', outputs: [{ name: 'file' }] }),
+      readOutput() {
+        c.abort();
+        return { content: 'data' };
+      },
+      discard() {
+        discarded = true;
+      },
+    },
+    store: {
+      publishNew() {
+        published = true;
+        return [];
+      },
+    },
+  });
+  assert.equal(JSON.parse(result).error.code, 'aborted');
+  assert.ok(discarded);
+  assert.ok(!published);
+});
+test('duplicate effects blocked within one model run', async () => {
+  const write = call('deliver_file', { name: 'new.txt', content: 'file' });
+  const f = setup([write, write, done]);
+  f.options.checkpoint = taskCheckpoints(f.db)('s');
+  await f.start();
+  assert.equal(f.store.list({}).files.length, 1);
+  const receipt = JSON.parse(f.requests[2].messages.at(-1).content);
+  assert.deepEqual(receipt, {
+    ok: true,
+    alreadyCommitted: true,
+    fileIds: [f.store.list({}).files[0].id],
+    replayed: false,
+  });
+  assert.equal(f.events.filter((e) => e.phase === 'started').length, 1);
+  f.db.close();
+});
+
+test(
+  'same transaction proof survives a process exit between publish and the finished event',
+  { skip: process.platform !== 'linux' },
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bunny-proof-'));
+    const file = join(dir, 'db.sqlite');
+    try {
+      const source = `
+      import {DatabaseSync} from 'node:sqlite';
+      import {taskCheckpoints} from '${new URL('./bunny-harness.mjs', import.meta.url).href}';
+      import {createDeliverableStore} from '${new URL('./bunny-files.mjs', import.meta.url).href}';
+      const db=new DatabaseSync(process.argv[1]);
+      db.transaction=fn=>()=>{db.exec('BEGIN');const out=fn();db.exec('COMMIT');return out};
+      const cp=taskCheckpoints(db)('task-a');
+      const store=cp.track(createDeliverableStore({db}));
+      const args={name:'result.txt',content:'private-content'};
+      cp.event({phase:'started',name:'deliver_file',args});
+      store.deliver({...args,source:'task:task-a'});
+      process.kill(process.pid,'SIGKILL');`;
+      const killed = spawnSync(process.execPath, ['--input-type=module', '-e', source, file], {
+        timeout: 10000,
+      });
+      assert.equal(killed.signal, 'SIGKILL', String(killed.stderr));
+      const db = new DatabaseSync(file);
+      db.transaction =
+        (fn) =>
+        (...args) =>
+          fn(...args);
+      const cp = taskCheckpoints(db),
+        store = createDeliverableStore({ db });
+      const args = { name: 'result.txt', content: 'private-content' };
+      const [row] = store.list({}).files;
+      assert.ok(cp('task-a').conflict('deliver_file', args));
+      assert.deepEqual(cp('task-a').verify(store, 'deliver_file', args), [row.id]);
+      assert.ok(cp('task-a').evidence(store).includes(row.id));
+      assert.deepEqual(cp('other').verify(store, 'deliver_file', args), []);
+      assert.doesNotMatch(
+        db.prepare('SELECT versions FROM bunny_commit_v2').get().versions,
+        /private-content|result.txt/,
+      );
+      store.deliver({ name: args.name, content: 'changed', source: 'user' });
+      assert.deepEqual(cp('task-a').verify(store, 'deliver_file', args), []);
+      assert.equal(cp('task-a').evidence(store), '');
+      assert.ok(cp('task-a').conflict('deliver_file', args));
+      cp('task-a').finish();
+      assert.equal(db.prepare('SELECT count(*) AS n FROM bunny_commit_v2').get().n, 0);
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+test('multi-output evidence requires every version, rollback leaves no partial results', () => {
+  const f = setup([]),
+    cp = taskCheckpoints(f.db)('s'),
+    store = cp.track(f.store);
+  const args = { script: 'writeOutput("a.txt","A");writeOutput("b.txt","B")' };
+  cp.event({ phase: 'started', name: 'run_code', args });
+  const outputs = [
+    { path: 'a.txt', content: 'A' },
+    { path: 'b.txt', content: 'B' },
+  ];
+  f.db.exec(
+    "CREATE TRIGGER fail_receipt BEFORE INSERT ON bunny_commit_v2 BEGIN SELECT RAISE(ABORT,'forced_failure'); END",
+  );
+  assert.throws(() => store.publishNew({ outputs }), /forced_failure/);
+  assert.equal(f.store.list({}).files.length, 0);
+  f.db.exec('DROP TRIGGER fail_receipt');
+  const rows = store.publishNew({ outputs });
+  assert.deepEqual(
+    cp.verify(store, 'run_code', args),
+    rows.map((row) => row.id),
+  );
+  f.store.editFile({ id: rows[1].id, version: rows[1].version, oldText: 'B', newText: 'C' });
+  assert.deepEqual(cp.verify(store, 'run_code', args), []);
+  f.db.close();
+});

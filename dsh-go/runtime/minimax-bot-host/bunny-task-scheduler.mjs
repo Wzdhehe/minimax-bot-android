@@ -392,6 +392,7 @@ export function createBunnyTaskScheduler({
   claimPermission,
   recordRoundEnded,
   recoverDispatch,
+  resumeReadOnly,
   turnStatus,
   events,
   onTaskEnded,
@@ -701,6 +702,14 @@ export function createBunnyTaskScheduler({
         content = selectedInput.content;
         kind = selectedInput.kind;
         requestRef = selectedInput.requestRef;
+        if(selectedInput.queueRequestId.startsWith('resume-read-') &&
+          (!resumeReadOnly?.(view.sessionId,requestRef,model) || pendingInputs.length!==1 ||
+           selectedInput.permissionJson || selectedInput.extras)){
+          store.inputState(selectedInput.inputId,TASK_INPUT_STATES.cancelled,{nowMs:now()});
+          if(pendingInputs.length===1)saveRuntime(view.sessionId,{state:TASK_STATES.failed,error:'bunny_task_interrupted',updatedAtMs:now()});
+          else return true;
+          continue;
+        }
         queueRequestId = selectedInput.queueRequestId;
         if (selectedInput.permissionJson) {
           try { permission = JSON.parse(selectedInput.permissionJson); } catch { permission = undefined; }
@@ -1530,6 +1539,25 @@ export function createBunnyTaskScheduler({
         if (input) {
           store.inputState(input.inputId, actual === 'completed' ? TASK_INPUT_STATES.done : TASK_INPUT_STATES.failed, { nowMs: timestamp });
         }
+        // A fresh, read-only continuation can only follow an orphaned model
+        // boundary. Never resubmit the original input or an approved action.
+        if(actual==='failed' && row.turnId && !row.requestId && !view.assignment?.pendingStart &&
+           !view.assignment?.completion && !input?.extras && !input?.permissionJson &&
+           (!input || input.kind===TASK_INPUT_KINDS.append) &&
+           !store.pendingInputCount(row.sessionId) && resumeReadOnly?.(row.sessionId,row.turnId)){
+          const queueRequestId=queueKey('resume-read',row.sessionId,row.turnId);
+          if(!store.inputByQueue(row.sessionId,queueRequestId)){
+            store.atomic(()=>{
+              store.inputInsert({sessionId:row.sessionId,kind:TASK_INPUT_KINDS.append,
+                content:'[系统恢复] 上轮在只读分析时中断。根据原任务核对已有结果并汇报。需要新操作时请询问用户。本条不是用户授权。',
+                requestRef:row.turnId,queueRequestId,state:TASK_INPUT_STATES.pending,
+                createdAtMs:timestamp,updatedAtMs:timestamp});
+              saveRuntime(row.sessionId,{state:TASK_STATES.queued,error:null,requestId:null,inputId:null,updatedAtMs:timestamp});
+            });
+            summary.resumed=(summary.resumed??0)+1;
+            continue;
+          }
+        }
         const next = actual === 'completed'
           ? { state: TASK_STATES.completed, error: null }
           : actual === 'aborted'
@@ -1653,6 +1681,7 @@ export function createBunnyTaskScheduler({
     if (!round || round.sessionId !== sessionId || round.finished) throw failure('bunny_task_unavailable');
     return {
       runId: round.id,
+      ...(round.queueRequestId.startsWith('resume-read-')?{recovery:round.requestRef}:{}),
       ...(round.extras ? { extras: cloneJson(round.extras) } : {}),
       kind: round.kind,
       role: 'task',

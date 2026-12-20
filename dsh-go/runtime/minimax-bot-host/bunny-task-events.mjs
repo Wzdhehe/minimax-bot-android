@@ -519,6 +519,8 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
       if (!identifier(sessionId) || !identifier(roundId) || !event || typeof event !== 'object' ||
           !Number.isSafeInteger(event.sequence) || event.sequence < 1) return undefined;
       const toolCallId = roundId + ':' + event.sequence;
+      const parent = Number.isSafeInteger(event.parentSequence) && event.parentSequence>0 &&
+        event.parentSequence<event.sequence ? {parentToolCallId:roundId+':'+event.parentSequence} : {};
       const name = typeof event.name === 'string' ? event.name : '';
       const permissionRequestId = typeof event.permissionRequestId === 'string' && identifier(event.permissionRequestId)
         ? event.permissionRequestId : undefined;
@@ -527,7 +529,7 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
         append(sessionId, {
           type: TASK_EVENT_TYPES.toolStarted,
           payload: {
-            toolCallId, name, sequence: event.sequence, args: event.args ?? {},
+            toolCallId, ...parent, name, sequence: event.sequence, args: event.args ?? {},
             ...(typeof event.description === 'string' && event.description ? { description: event.description.slice(0, 240) } : {}),
             ...(permissionRequestId ? { permissionRequestId } : {}),
           },
@@ -546,7 +548,7 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
       append(sessionId, {
         type: TASK_EVENT_TYPES.toolFinished,
         payload: {
-          toolCallId, name, sequence: event.sequence, status,
+          toolCallId, ...parent, name, sequence: event.sequence, status,
           ...(durationMs !== undefined ? { durationMs } : {}),
           ...(event.error !== undefined ? { error: event.error } : {}),
           ...(event.result !== undefined ? { result: event.result } : {}),

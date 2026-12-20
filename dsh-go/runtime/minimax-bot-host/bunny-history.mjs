@@ -348,6 +348,10 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, listSpaces=a
           if (exists('bunny_upkeep')) db.exec('UPDATE bunny_upkeep SET cursor=0');
         }
         if (session!==main) {
+          for(const table of ['bunny_task_receipts','bunny_progress_v2','bunny_effect_v2','bunny_commit_v2','bunny_usage_v2']) {
+            if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))
+              db.prepare('DELETE FROM '+table+' WHERE session=?').run(session);
+          }
           db.prepare('DELETE FROM bunny_task_events WHERE session_id=?').run(session);
           if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_reviews'").get())
             db.prepare('DELETE FROM bunny_reviews WHERE session_id=?').run(session);

@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 
 // Persist receipts, never prompts, tool arguments, results, images or permissions.
-// The scheduler still owns admission. There is no replay on process start.
+// Only the scheduler can admit a fresh continuation. Stored actions never replay.
 const nameOf = (s) => (typeof s === 'string' && /^[a-z_]{1,48}$/.test(s) ? s : 'tool');
 const guarded = new Set([
   'write',
@@ -30,16 +30,71 @@ const signature = (name, args) => {
 export function taskCheckpoints(db, now = Date.now) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_task_receipts(
     session TEXT PRIMARY KEY, updated INTEGER NOT NULL, receipts TEXT NOT NULL)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_effect_v2(
+    session TEXT NOT NULL,tool TEXT NOT NULL,digest TEXT NOT NULL,updated INTEGER NOT NULL,
+    PRIMARY KEY(session,tool,digest))`);
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_commit_v2(
+    session TEXT NOT NULL,tool TEXT NOT NULL,digest TEXT NOT NULL,updated INTEGER NOT NULL,
+    versions TEXT NOT NULL,PRIMARY KEY(session,tool,digest))`);
+  const commit = db.prepare('INSERT OR REPLACE INTO bunny_commit_v2 VALUES(?,?,?,?,?)');
+  const lookup = db.prepare(
+    'SELECT versions FROM bunny_commit_v2 WHERE session=? AND tool=? AND digest=? AND updated>?',
+  );
+  const remember = db.prepare('INSERT OR REPLACE INTO bunny_effect_v2 VALUES(?,?,?,?)');
+  const forget = db.prepare('DELETE FROM bunny_effect_v2 WHERE session=? AND tool=? AND digest=?');
+  const known = db.prepare(
+    'SELECT 1 AS present FROM bunny_effect_v2 WHERE session=? AND tool=? AND digest=? AND updated>?',
+  );
   const read = db.prepare('SELECT receipts FROM bunny_task_receipts WHERE session=? AND updated>?');
   const write = db.prepare('INSERT OR REPLACE INTO bunny_task_receipts VALUES(?,?,?)');
   const clear = db.prepare('DELETE FROM bunny_task_receipts WHERE session=?');
   const ttl = 7 * 86400000;
   db.prepare('DELETE FROM bunny_task_receipts WHERE updated<=?').run(now() - ttl);
+  db.prepare('DELETE FROM bunny_effect_v2 WHERE updated<=?').run(now() - ttl);
+  db.prepare('DELETE FROM bunny_commit_v2 WHERE updated<=?').run(now() - ttl);
   return (session) => {
     if (typeof session !== 'string' || !session) throw Error('invalid_request');
     const past = JSON.parse(read.get(session, now() - ttl)?.receipts ?? '[]');
     if (!Array.isArray(past)) throw Error('invalid_task_receipts');
     const history = past.slice(-24);
+    let artifactCount = 0;
+    let active;
+    // Called synchronously from INSIDE the file store transaction. Failure to
+    // save a version fingerprint rolls back publication as well.
+    const recordCommit = (rows) => {
+      if (!active?.digest || !rows.length) return;
+      commit.run(
+        session,
+        active.tool,
+        active.digest,
+        now(),
+        JSON.stringify(rows.map(({ id, version }) => ({ id, version }))),
+      );
+    };
+    function verified(store, tool, digest) {
+      if (!digest || !store?.get) return [];
+      const proof = lookup.get(session, tool, digest, now() - ttl);
+      if (!proof) return [];
+      try {
+        const rows = JSON.parse(proof.versions);
+        if (
+          !Array.isArray(rows) ||
+          !rows.length ||
+          !rows.every(
+            ({ id, version }) =>
+              typeof id === 'string' &&
+              /^file_[a-zA-Z0-9_-]{1,95}$/.test(id) &&
+              typeof version === 'string' &&
+              version === store.get(id)?.version,
+          )
+        )
+          return [];
+        return rows.map((row) => row.id);
+      } catch {
+        return [];
+      }
+    }
+
     const prior = history.map(({ tool, status, files }) => ({
       tool: nameOf(tool),
       status: nameOf(status),
@@ -49,6 +104,30 @@ export function taskCheckpoints(db, now = Date.now) {
     }));
     const save = () => write.run(session, now(), JSON.stringify(history));
     return {
+      track(store) {
+        if (!store) return store;
+        const bound = { ...store };
+        for (const key of ['deliver', 'editFile', 'publishNew']) {
+          if (typeof store[key] === 'function') bound[key] = (args) => store[key](args, recordCommit);
+        }
+        return bound;
+      },
+      verify(store, name, args) {
+        return verified(store, name, signature(name, args));
+      },
+      evidence(store) {
+        const rows = history
+          .filter((r) => r.digest && r.status === 'unconfirmed')
+          .map((r) => ({
+            tool: nameOf(r.tool),
+            files: verified(store, r.tool, r.digest),
+          }))
+          .filter((r) => r.files.length);
+        return rows.length
+          ? 'Verified committed file versions from the interrupted task. Inspect before using. ' +
+              JSON.stringify(rows)
+          : '';
+      },
       hint: history.length
         ? 'Previous incomplete task execution. Receipts are evidence only. Check current files and unresolved effects first. Never replay a pending or completed operation automatically. Respect the latest user instruction. ' +
           JSON.stringify(prior)
@@ -57,37 +136,51 @@ export function taskCheckpoints(db, now = Date.now) {
         const digest = signature(name, args);
         return Boolean(
           digest &&
-          past.some(
-            (r) => r.tool === name && r.digest === digest && ['completed', 'unconfirmed'].includes(r.status),
-          ),
+          (known.get(session, name, digest, now() - ttl) ||
+            past.some(
+              (r) =>
+                r.tool === name && r.digest === digest && ['completed', 'unconfirmed'].includes(r.status),
+            )),
         );
       },
       event(e) {
         if (e.phase === 'started') {
           if (history.length >= 24) history.shift();
-          history.push({ tool: nameOf(e.name), status: 'unconfirmed', digest: signature(e.name, e.args) });
+          const digest = signature(e.name, e.args);
+          if (digest) {
+            remember.run(session, e.name, digest, now());
+          }
+          active = { tool: nameOf(e.name), status: 'unconfirmed', digest };
+          history.push(active);
         } else if (e.phase === 'finished') {
           const last = history.at(-1);
           if (!last || last.tool !== nameOf(e.name)) return;
+          active = undefined;
           last.status = ['completed', 'failed', 'awaiting_approval', 'awaiting_user', 'denied'].includes(
             e.status,
           )
             ? e.status
             : 'unconfirmed';
+          if (last.digest && ['awaiting_approval', 'denied', 'awaiting_user', 'failed'].includes(last.status))
+            forget.run(session, last.tool, last.digest);
         } else return;
         save();
       },
       artifacts(ids) {
         const last = history.at(-1);
-        if (last && ids.length) {
+        if (last && ids.length > artifactCount) {
           last.files = ids
+            .slice(artifactCount)
             .filter((id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id))
             .slice(-8);
+          artifactCount = ids.length;
           save();
         }
       },
       finish() {
         clear.run(session);
+        db.prepare('DELETE FROM bunny_commit_v2 WHERE session=?').run(session);
+        db.prepare('DELETE FROM bunny_effect_v2 WHERE session=?').run(session);
       },
     };
   };
@@ -162,7 +255,16 @@ export function compactSteps(messages) {
     const a = messages[i],
       b = messages[i + 1];
     if (a.role !== 'assistant' || !a.toolCall || b.role !== 'tool' || b.toolCallId !== a.toolCall.id) break;
-    pairs.push(nameOf(a.toolCall.name));
+    let label = nameOf(a.toolCall.name);
+    try {
+      const value = JSON.parse(b.content);
+      label += value?.ok === true ? '(ok)' : value?.ok === false ? '(failed)' : '';
+      // Preserve only host-generated page handles, never arbitrary filenames,
+      // free-form model prose or page content as an assistant instruction.
+      if (value?.untrusted === true && /^[0-9a-f-]{36}$/.test(value.handle))
+        label += '[read_tool_page ' + value.handle + ']';
+    } catch {}
+    pairs.push(label);
   }
   if (pairs.length <= 4) return false;
   const count = Math.min(8, pairs.length - 4);

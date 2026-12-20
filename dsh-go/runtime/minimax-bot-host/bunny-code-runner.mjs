@@ -241,6 +241,12 @@ export async function executeBunnyCodeTool(options = {}) {
     }
     if (!failure) {
       try {
+        // Final cancellation barrier before the synchronous publication transaction.
+        if (signal?.aborted) {
+          try { executor.discard?.(record.runId); } catch {}
+          return result(kind, { ...base, ok:false, status:'aborted', outputs:[], published:[],
+            error:{code:'aborted',name:'AbortError',message:'Cancelled before publication'} });
+        }
         const rows = store.publishNew({
           baseFolder: folder,
           outputs: staged,

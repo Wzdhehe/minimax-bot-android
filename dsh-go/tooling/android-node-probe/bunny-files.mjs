@@ -215,7 +215,7 @@ export function createDeliverableStore({ db }) {
     };
   }
 
-  function deliver({ name, content, folder, source = 'agent', baseVersion } = {}) {
+  function deliver({ name, content, folder, source = 'agent', baseVersion } = {}, recordCommit) {
     const clean = cleanName(name);
     const dir = cleanFolder(folder ?? '');
     if (typeof content !== 'string' || content.length > MAX_CONTENT || !content.length) throw Error('invalid_content');
@@ -230,17 +230,21 @@ export function createDeliverableStore({ db }) {
       if (existing) {
         if (binary(existing.id)) throw Error('name_conflict');
         updateFileContent.run(mime, size, now, source, content, existing.id);
-        return { ...rowMeta(selectFile.get(existing.id)), created: false };
+        const row = { ...rowMeta(selectFile.get(existing.id)), created: false };
+        recordCommit?.([row]);
+        return row;
       }
       if (selectFolders.all().some(row => row.path === joinFolder(dir, clean))) throw Error('name_conflict');
       ensureFolder(dir);
       const id = 'file_' + randomUUID();
       insertFile.run(id, clean, dir, mime, size, now, now, source, content);
-      return { ...rowMeta(selectFile.get(id)), created: true };
+      const row = { ...rowMeta(selectFile.get(id)), created: true };
+      recordCommit?.([row]);
+      return row;
     })();
   }
 
-  function publishNew({ baseFolder = '', outputs = [], source = 'code' } = {}) {
+  function publishNew({ baseFolder = '', outputs = [], source = 'code' } = {}, recordCommit) {
     if (typeof baseFolder !== 'string') throw Error('invalid_folder');
     const base = cleanFolder(baseFolder);
     if (!Array.isArray(outputs) || !outputs.length || outputs.length > 64) throw Error('invalid_request');
@@ -286,12 +290,14 @@ export function createDeliverableStore({ db }) {
         if (existingPaths.has(prefix) || targets.has(prefix)) throw Error('name_conflict');
       }
       const now = Date.now();
-      return entries.map(entry => {
+      const rows = entries.map(entry => {
         ensureFolder(entry.folder);
         const id = 'file_' + randomUUID();
         insertFile.run(id, entry.name, entry.folder, entry.mime, entry.size, now, now, entry.source, entry.content);
         return { ...rowMeta(selectFile.get(id)), created: true };
       });
+      recordCommit?.(rows);
+      return rows;
     })();
   }
 
@@ -301,7 +307,7 @@ export function createDeliverableStore({ db }) {
     return { ...rowMeta(row), text: row.content, ...(binary(id)?{binary:true}:{}) };
   }
 
-  function editFile({ id, oldText, newText, version, replaceAll = false, source } = {}) {
+  function editFile({ id, oldText, newText, version, replaceAll = false, source } = {}, recordCommit) {
     if (typeof id !== 'string' || !id) throw Error('file_missing');
     if (typeof oldText !== 'string' || !oldText) throw Error('invalid_request');
     if (typeof newText !== 'string') throw Error('invalid_request');
@@ -326,7 +332,9 @@ export function createDeliverableStore({ db }) {
       const mime = fileMime(row.name);
       const size = Buffer.byteLength(next, 'utf8');
       updateFileContent.run(mime, size, now, source ?? row.source, next, id);
-      return rowMeta(selectFile.get(id));
+      const updated = rowMeta(selectFile.get(id));
+      recordCommit?.([updated]);
+      return updated;
     })();
   }
 

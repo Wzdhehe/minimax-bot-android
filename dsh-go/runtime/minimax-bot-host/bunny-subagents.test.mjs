@@ -79,3 +79,19 @@ test('diagnostics do not leak into the task and interrupted work is not replayed
   assert.equal(next.list('a')[0].status,'interrupted');
   db.close();
 });
+
+test('restart reclaims only interrupted child slots without inheriting grants and exposes usage',async()=>{
+  const {agents,ctx,db}=fixture(async()=> 'old');
+  await agents.forTurn(ctx,1,model).delegate(['test']);
+  db.exec("UPDATE bunny_children SET status='running'");
+  const next=createSubagents({db,execute:async({grant,onUsage})=>{
+    assert.equal(grant,undefined);
+    onUsage({inputTokens:120,outputTokens:3},80,1);
+    return 'fresh';
+  }});
+  assert.equal(next.list('a')[0].status,'interrupted');
+  assert.equal((await next.forTurn({...ctx,turnId:'next'},1,model).delegate(['fresh'])).ok,true);
+  assert.deepEqual(next.list('a')[1].usage,{calls:1,input:120,output:3,cached:80,retries:1});
+  assert.equal(next.forTurn(ctx,1,model),null);
+  db.close();
+});
