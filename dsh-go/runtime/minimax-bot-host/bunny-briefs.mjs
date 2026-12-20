@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Android projection of the Bunny context.md contract. No external file paths.
+import {digestEvents} from './bunny-event-digest.mjs';
 export const headings = ['最新进展', '推进建议', '约定', '已定事项', '进展', '待定问题', '下一步'];
 const editable = new Set(['已定事项', '进展', '下一步']);
 function check(ok) {
@@ -48,7 +49,25 @@ export function tidySections(sections) {
   return changes;
 }
 
-export function createBriefs(db, now = Date.now) {
+// The full editable document stays intact. Reserve room for every populated
+// heading, then distribute unused space so decisions and open issues survive.
+export function briefExcerpt(sections) {
+  const active=headings.filter(h=>sections[h]?.trim());
+  const fragments=new Map();
+  let left=3100;
+  for(const [index,h] of [...active].sort((a,b)=>sections[a].length-sections[b].length).entries()){
+    const budget=Math.floor(left/(active.length-index));
+    const text=sections[h].trim();
+    const front=Math.floor(budget*0.65);
+    const clipped=text.length<=budget ? text : text.slice(0,front).replace(/[\uD800-\uDBFF]$/u,'')+
+      '…'+text.slice(front+1-budget).replace(/^[\uDC00-\uDFFF]/u,'');
+    fragments.set(h,clipped);
+    left-=clipped.length;
+  }
+  return active.map(h=>'## '+h+'\n'+fragments.get(h)).join('\n\n');
+}
+
+export function createBriefs(db, now = Date.now, scope) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_mobile_briefs(
     space TEXT PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL, updated INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS bunny_mobile_segments(
@@ -57,10 +76,61 @@ export function createBriefs(db, now = Date.now) {
   const put = db.prepare(`INSERT INTO bunny_mobile_briefs VALUES(?,1,?,?)
     ON CONFLICT(space) DO UPDATE SET rev=rev+1,body=excluded.body,updated=excluded.updated
     WHERE rev=?`);
-  function read(id) {
+  db.exec('CREATE TABLE IF NOT EXISTS bunny_brief_auto(space TEXT PRIMARY KEY, rev INTEGER, data TEXT)');
+  const auto=db.prepare('SELECT rev,data FROM bunny_brief_auto WHERE space=?');
+  function store(id,rev,sections,state) {
+    db.exec('SAVEPOINT bunny_digest');
+    try {
+      if(!put.run(id,JSON.stringify(sections),now(),rev).changes) throw Error('version_conflict');
+      db.prepare('INSERT OR REPLACE INTO bunny_brief_auto VALUES(?,?,?)').run(id,rev+1,JSON.stringify(state));
+      db.exec('RELEASE bunny_digest');
+    } catch(error) {
+      db.exec('ROLLBACK TO bunny_digest; RELEASE bunny_digest');
+      throw error;
+    }
+  }
+  function tracking(id,rev) {
+    const saved=auto.get(id);
+    return saved?.rev===rev?JSON.parse(saved.data):{};
+  }
+  function read(id,refresh=true) {
     const row = get.get(id);
     const sections = row ? JSON.parse(row.body) : Object.fromEntries(headings.map((h) => [h, '']));
+    const revision=row?.rev??0;
+    const state=tracking(id,revision);
+    if(scope && id && refresh){
+      const priorState=JSON.stringify(state);
+      const bins=digestEvents(db,id,scope);
+      const next={...sections};
+      // Replace only our exact suffix. Explicit edits to a generated section
+      // freeze it instead of resurrecting deleted or corrected text.
+      for(const key of Object.keys(bins)){
+        if(state[key]?.locked) continue;
+        const suffix=state[key]?.suffix??'';
+        if(suffix && next[key].endsWith(suffix)) next[key]=next[key].slice(0,-suffix.length);
+        state[key]={suffix:'',sources:[]};
+      }
+      let left=15000-Object.values(next).join('').length;
+      for(const [key,items] of Object.entries(bins)){
+        if(state[key].locked) continue;
+        let budget=Math.min(980,left,4000-next[key].length);
+        for(const {line,task,seq,report} of items){
+          const entry=(next[key]?'\n':'')+line;
+          if(entry.length>budget) continue;
+          next[key]+=entry;
+          left-=entry.length;
+          budget-=entry.length;
+          state[key].suffix+=entry;
+          state[key].sources.push(report?{task,report}:{task,seq});
+        }
+      }
+      if(headings.some(k=>next[k]!==sections[k]) || (row && priorState!==JSON.stringify(state))){
+        store(id,revision,next,state);
+        return read(id,false);
+      }
+    }
     return {
+      ...(scope?{sources:Object.fromEntries(Object.entries(state).filter(([,v])=>v.sources?.length).map(([k,v])=>[k,v.sources]))}:{}),
       space_id: id,
       revision: row?.rev ?? 0,
       updated: row?.updated ?? 0,
@@ -72,13 +142,22 @@ export function createBriefs(db, now = Date.now) {
     const current = read(id);
     if (current.revision !== patch.revision) throw Error('version_conflict');
     const next = sectionsFor(current.sections, patch);
-    if (!put.run(id, JSON.stringify(next), now(), patch.revision).changes) throw Error('version_conflict');
-    return read(id);
+    const state=tracking(id,current.revision);
+    for(const key of headings) if(current.sections[key]!==next[key]){
+      const prior=state[key];
+      // Preserve user prefixes while retaining ownership of an unchanged
+      // generated suffix. Never re-add a suffix the editor deleted.
+      if(prior?.suffix && next[key].endsWith(prior.suffix)) continue;
+      state[key]={locked:Boolean(prior?.locked || prior?.suffix)};
+    }
+    store(id,current.revision,next,state);
+    return read(id,false);
   }
   function tidy() {
     for (const { space } of db.prepare('SELECT space FROM bunny_mobile_briefs').all()) {
       const { revision, sections } = read(space);
-      const changes = tidySections(sections);
+      const state=tracking(space,revision);
+      const changes = tidySections(sections).filter(({heading})=>!scope || !state[heading]);
       if (changes.length) write(space, { revision, sections: changes });
     }
   }
@@ -118,5 +197,5 @@ export function createBriefs(db, now = Date.now) {
       .get(session, cutoff.boundary, space ?? null);
     return next?.msg_id === id;
   }
-  return { read, write, tidy, reset, window, firstAfterReset };
+  return { read, write, tidy, reset, window, firstAfterReset, excerpt:briefExcerpt };
 }

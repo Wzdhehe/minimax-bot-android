@@ -131,14 +131,50 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
 
   Future<void> act(_Data job, String op) async {
     if (op == 'edit') return edit(job);
+    if (op == 'reschedule') {
+      final now = DateTime.now();
+      final original = DateTime.fromMillisecondsSinceEpoch(job['runAtMs'] as int);
+      final day = await showDatePicker(
+        context: context,
+        initialDate: original.isAfter(now) ? original : now,
+        firstDate: now,
+        lastDate: DateTime(original.year + 5, 12, 31),
+      );
+      if (!mounted || day == null) return;
+      final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(original));
+      if (!mounted || time == null) return;
+      final target = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+      if (!target.isAfter(DateTime.now()) || target.hour != time.hour || target.minute != time.minute) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('请选择未来的有效时间', 'Choose a valid future time'))));
+        return;
+      }
+      final ms = target.millisecondsSinceEpoch;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(t('确认回访改期', 'Reschedule check')),
+          scrollable: true,
+          content: Text('${job["prompt"]}\n${stamp(ms)}\n${t("仅更改时间。仍将按原授权联网并使用原模型一次，可能产生费用。", "Only the time changes. The approved web request and model check may incur charges.")}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('取消', 'Cancel'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('确认改期', 'Confirm'))),
+          ],
+        ),
+      );
+      if (mounted && ok == true) await refresh({'op': op, 'id': job['id'], 'version': job['version'], 'runAtMs': ms});
+      return;
+    }
     if (op == 'delete' || op == 'acknowledge') {
       final review = op == 'acknowledge';
+      final followup = job['selfReminder'] == true;
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(review ? t('已核对工作会话？', 'Reviewed task chats?') : t('删除这个计划？', 'Delete schedule?')),
           content: Text(
-            review
+            followup
+                ? t('后续不会重试。已发出的请求可能已经产生费用。', 'No retries. A request already sent may have incurred a charge.')
+                : review
                 ? t(
                     '旧任务可能仍会运行。核对后计划保持暂停，不会重试。',
                     'The task might still run. This leaves the schedule inactive without retrying.',
@@ -167,11 +203,15 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
 
   Widget tile(_Data job) {
     final task = job['kind'] == 'task';
+    final followup = job['selfReminder'] == true;
     final daily = job['scheduleType'] == 'cron';
     final status = job['status'];
     final next = job['nextAtMs'];
     final String? session = job['sessionId'];
     final state = switch (status) {
+      'dispatching' when followup => t('正在回访', 'Checking'),
+      'silent' => t('没有新结果', 'No update'),
+      'reminded' when followup => t('已回访', 'Checked'),
       'paused' => t('已暂停', 'Paused'),
       'reviewed' => t('已核对，可重新安排', 'Reviewed · ready to reschedule'),
       'missed' => daily ? t('本次错过，下次照常', 'Skipped this run only') : t('已错过，请重新安排', 'Missed · reschedule to run'),
@@ -218,15 +258,17 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                   ),
                 ),
                 PopupMenuButton<String>(
-                  enabled: !busy && status != 'dispatching',
+                  enabled: !busy && (followup || status != 'dispatching'),
                   onSelected: (op) => act(job, op),
                   itemBuilder: (_) => status == 'unknown'
                       ? [PopupMenuItem(value: 'acknowledge', child: Text(t('核对派发结果', 'Review dispatch')))]
                       : [
-                          PopupMenuItem(value: 'edit', child: Text(t('编辑与改期', 'Edit or reschedule'))),
-                          if (next != null) PopupMenuItem(value: 'pause', child: Text(t('暂停', 'Pause'))),
+                          if (followup && status == 'ready' && next != null)
+                            PopupMenuItem(value: 'reschedule', child: Text(t('回访改期', 'Reschedule check'))),
+                          if (!followup) PopupMenuItem(value: 'edit', child: Text(t('编辑与改期', 'Edit or reschedule'))),
+                          if (!followup && next != null) PopupMenuItem(value: 'pause', child: Text(t('暂停', 'Pause'))),
                           if (canResume) PopupMenuItem(value: 'resume', child: Text(t('恢复', 'Resume'))),
-                          PopupMenuItem(value: 'delete', child: Text(t('删除', 'Delete'))),
+                          PopupMenuItem(value: 'delete', child: Text(followup && (next != null || status == 'dispatching') ? t('取消回访', 'Cancel check') : t('删除', 'Delete'))),
                         ],
                 ),
               ],

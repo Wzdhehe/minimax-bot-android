@@ -9,7 +9,7 @@ import { createSchedules } from "../../runtime/minimax-bot-host/bunny-schedules.
 import { prepareCron, commitCron } from "./bunny-cron-tools.mjs";
 import { TOOL_REGISTRY, systemPromptFor, toolCatalog, toolsForRequest, payload, coordinate } from './bunny-actions.mjs';
 
-const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
+const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete','self_reminder'];
 const FILE_NAMES = ['read','write','edit','grep','glob','web_search','web_fetch','mmx'];
 const ALL_NAMES = [
   ...CRON_NAMES, 'remember', 'work_ledger', 'conversation_search', 'conversation_read',
@@ -76,7 +76,7 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
 
 {
   const empty = toolCatalog({});
-  assert.equal(empty.items.length, 28);
+  assert.equal(empty.items.length, 29);
   const byName = Object.fromEntries(empty.items.map(item => [item.name, item]));
   assert.equal(byName.ask_user.availability.assistant.reason, 'assistant-model-required');
   assert.equal(byName.background_task.availability.assistant.reason, 'assistant-model-required');
@@ -962,3 +962,27 @@ for (const apiFormat of formats) {
   assert.equal(run.ask,undefined);
 }
 console.log('PASS: staged send_to_user and immediate end_turn across four protocols');
+
+{
+  const model=modelFor('anthropic-messages');
+  const db=new DatabaseSync(':memory:');
+  const schedules=createSchedules({db,followup:{
+    plan:()=>({session:'root',space:null,model:['p','m'],url:'https://ci.example.org/build'}),
+    valid:()=>true,
+  }});
+  for(const mode of ['default','auto','bypassPermissions']){
+    const run={model,permissionMode:mode,timezone:'UTC',source:{kind:'main',sessionId:'root',userMessageId:'origin'}};
+    const ctx={schedules,check(){},input:[{role:'user',content:'Check CI'}]};
+    await coordinate(run,{...ctx,client:scriptedClient([toolEvents(model.apiFormat,'self_reminder',
+      {action:'set',delay_seconds:600,prompt:'Check CI'})])},()=>{});
+    const card=run.ask.permission;
+    assert.equal(card.risk,'high');
+    assert.match(run.ask.steps[0].question,/GET https:\/\/ci.example.org\/build/);
+    assert.equal(schedules.handle({op:'list'}).items.length,0);
+    await coordinate({...run,permission:{...card,allow:mode==='bypassPermissions'}},
+      {...ctx,client:scriptedClient([textEvents(model.apiFormat,'ok')])},()=>{});
+    assert.equal(schedules.handle({op:'list'}).items.length,mode==='bypassPermissions'?1:0);
+  }
+  await schedules.close();db.close();
+  console.log('PASS: self_reminder requires a high-risk card including the exact GET in all three modes');
+}

@@ -2,27 +2,8 @@
 // Offline only. Keep source IDs, never another copy of message contents.
 import { createHash } from 'node:crypto';
 const idle = 30 * 60_000;
-const norm = (text) =>
-  text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[\s。.!！]+$/u, '');
-export function preference(text) {
-  if (
-    typeof text !== 'string' ||
-    text.length > 160 ||
-    /[\p{C}\p{Zl}\p{Zp}]|密码|口令|密钥|令牌|验证码|bearer|cookie|token|api.?key|secret|password|https?:|@|\d{6}|今天|本次|这次|暂时|today|this time|[?？]/iu.test(
-      text,
-    )
-  )
-    return;
-  const match = text
-    .trim()
-    .match(
-      /^(?:请记住[，：,: ]*|我(?:更)?(?:喜欢|偏好|习惯)|以后请|I prefer |I always use |please remember (?:that )?)(.{3,150})$/iu,
-    );
-  return match && text.trim();
-}
+import { preference, normalized as norm, matches, topic } from './bunny-preferences.mjs';
+export { preference };
 export function createMaintenance({ db, session, notes, briefs, now = Date.now, busy }) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_candidates(id TEXT PRIMARY KEY,digest TEXT);
     CREATE TABLE IF NOT EXISTS bunny_upkeep(singleton INTEGER PRIMARY KEY, cursor INTEGER,last INTEGER);
@@ -37,6 +18,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       message = JSON.parse(row.data_json);
     if (
       info.quote ||
+      (info.dispatchProject && !/^(?:请记住|please remember )/iu.test(message.msg_content)) ||
       info.file ||
       info.failure ||
       (info.turn && info.turn !== 'completed') ||
@@ -47,16 +29,25 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     return preference(message.msg_content);
   }
   function candidates(items) {
-    const existing = new Set(items.map((i) => norm(i.text)));
+    const seen = new Set();
     const result = [];
     for (const { id, digest } of db.prepare('SELECT * FROM bunny_candidates ORDER BY rowid DESC').all()) {
       const text = extract(db.prepare(select + ' AND m.msg_id=?').get(session, id));
-      if (!text || hash(text) !== digest || existing.has(norm(text))) {
+      if (!text || (items.some(i=>i.kind!=='memory' && norm(i.text)===norm(text)) && !matches(items,text).length) || hash(text) !== digest || seen.has(topic(text) ?? norm(text))) {
         db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
         continue;
       }
-      existing.add(norm(text));
-      result.push({ id, text, key: Array.from(text).slice(0, 15).join('') });
+      seen.add(topic(text) ?? norm(text));
+      const old = matches(items,text);
+      if (old.length===1 && norm(old[0].text)===norm(text)) {
+        db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
+        continue;
+      }
+      const group=topic(text);
+      const key=group && !items.some(i=>i.kind==='memory' && i.key===group && !old.includes(i))
+        ? group : old[0]?.key ?? Array.from(text).slice(0, 15).join('');
+      const preview=old.length ? '替换「'+old.map(i=>i.key+' · '+i.text).join('」「')+'」为「'+text+'」' : text;
+      result.push({id,text:preview,key,value:text,merge:old.map(i=>i.key)});
     }
     return result;
   }
@@ -101,13 +92,13 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
         const item = candidates(current.items).find((c) => c.id === body.id);
         if (!item) throw Error('version_conflict');
         if (body.op === 'adopt') {
-          if (current.items.some((i) => i.kind === 'memory' && i.key === item.key))
+          if (!item.merge.length && current.items.some((i) => i.kind === 'memory' && i.key === item.key))
             throw Error('version_conflict');
           const draft = notes.propose(
             'remember',
-            { op: 'save', text: item.text, key: item.key },
+            { op: 'save', text: item.value, key: item.key },
             { kind: 'main', userMessageId: item.id },
-            current.version,
+            current.version, item.merge,
           );
           notes.commit({
             action: 'remember',
@@ -133,7 +124,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     const duplicates = memories
       .filter((m, i) => memories.slice(0, i).some((v) => norm(v.text) === norm(m.text)))
       .map((i) => i.key);
-    return { ...saved, duplicates, candidates: saved.enabled ? candidates(saved.items) : [] };
+    return { ...saved, duplicates, candidates: saved.enabled ? candidates(saved.items).map(({id,text,key})=>({id,text,key})) : [] };
   }
   touch();
   return { handle, touch, sweep, close: () => clearTimeout(timer) };

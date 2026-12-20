@@ -57,7 +57,7 @@ export function backgroundRequestId(run, call) {
   return 'mobile-bg-' + createHash('sha256').update(String(run) + ':' + String(call)).digest('hex').slice(0, 32);
 }
 
-export function createSchedules({db, now = Date.now, dispatch, lookup, retire = () => {}, notify = () => {}, timeoutMs = 30000}) {
+export function createSchedules({db, now = Date.now, dispatch, lookup, followup, retire = () => {}, notify = () => {}, timeoutMs = 30000}) {
   // A task survives schedule deletion. Keep only its opaque origin and due time.
   db.exec('CREATE TABLE IF NOT EXISTS bunny_mobile_origins (request TEXT PRIMARY KEY, job TEXT NOT NULL, slot INTEGER NOT NULL)');
   const recordOrigin = db.prepare('INSERT OR IGNORE INTO bunny_mobile_origins VALUES (?,?,?)');
@@ -86,14 +86,37 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
     notify({kind:'scheduleUnknown', id:job.id + ':' + job.version, sessionId:job.id});
   }
 
-  function handle(body) {
+  const pendingFollowup=session=>list().find(j=>j.followup?.session===session && ['ready','dispatching'].includes(j.status));
+  const running=new Map();
+  function handle(body) { return change(body,false); }
+  function change(body,approved) {
     check(body && typeof body === 'object');
     const {op, id, version} = body;
-    if (op === 'list') return {items: list()};
+    if (op === 'list') return {items:list().map(({followup,...job})=>followup?{...job,selfReminder:true}:job)};
+    check(!body.followup || (approved && op==='create' && body.kind==='reminder' && body.scheduleType==='once' &&
+      followup?.valid(body)));
     const previous = typeof id === 'string' ? read(id) : null;
     if (op === 'create') {
       check(id === undefined && typeof body.requestId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(body.requestId));
     } else {
+      // Direct user action from the schedule page. No model tool can edit
+      // the target, approved context, chargeable operation or recurrence.
+      if(previous?.followup && op==='reschedule'){
+        if(previous.version!==version || previous.status!=='ready') throw Error('version_conflict');
+        check(Object.keys(body).every(k=>['id','op','version','runAtMs'].includes(k)) &&
+          previous.nextAtMs>now() && followup?.valid(previous));
+        const runAtMs=next({...previous,runAtMs:body.runAtMs},now());
+        const updated={...previous,version:version+1,nextAtMs:runAtMs,runAtMs};
+        if(!db.prepare('UPDATE bunny_mobile_schedules SET data=? WHERE id=? AND data=?')
+          .run(JSON.stringify(updated),id,JSON.stringify(previous)).changes) throw Error('version_conflict');
+        return {id,version:updated.version};
+      }
+      if(previous?.followup && op==='delete' && previous.version===version){
+        remove.run(id);
+        running.get(id)?.abort();
+        return {};
+      }
+      if(previous?.followup && op!=='acknowledge') throw Error('invalid_schedule');
       if (!previous || previous.version !== version || previous.status === 'dispatching') throw Error('version_conflict');
       if (previous.status === 'unknown') {
         if (op !== 'acknowledge') throw Error('schedule_uncertain');
@@ -119,6 +142,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
       kind, prompt: body.prompt.trim(), timezone, scheduleType, disabled: false, status: 'ready',
       session: {mode:'new'}, ...(scheduleType === 'once' ? {runAtMs, schedule:'once'} :
         {schedule: minutes + ' ' + hour + ' * * *'})};
+    if (body.followup) job.followup=body.followup;
     if (body.title !== undefined) {
       check(typeof body.title === 'string' && body.title.trim() && body.title.length <= 100);
       job.title = body.title.trim();
@@ -129,7 +153,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
       return save(job);
     }
     const digest = createHash('sha256').update(JSON.stringify([kind, job.prompt, timezone,
-      scheduleType, job.runAtMs, job.schedule, ...(job.title ? [job.title] : [])])).digest('hex');
+      scheduleType, job.runAtMs, job.schedule, ...(job.title ? [job.title] : []), ...(job.followup ? [job.followup] : [])])).digest('hex');
     const prior = receipt.get(body.requestId);
     if (prior) {
       const existing = read(prior.job);
@@ -140,6 +164,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
     job.nextAtMs = next(job, now());
     db.exec('SAVEPOINT schedule_create');
     try {
+      if(job.followup && pendingFollowup(job.followup.session)) throw Error('SELF_REMINDER_EXISTS');
       remember.run(body.requestId, job.id, digest);
       save(job);
       db.exec('RELEASE schedule_create');
@@ -211,6 +236,22 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
     }
   }
 
+  async function visit(job) {
+    const controller=new AbortController();
+    running.set(job.id,controller);
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(timeoutMs)]);
+    try {
+      const update=await followup.inspect(job,signal);
+      if(closed || read(job.id)?.version!==job.version) return;
+      if(!signal.aborted && update && followup.valid(job)){
+        await followup.publish(job,update);
+        if(read(job.id)?.version===job.version) save({...job,status:'reminded'});
+      } else save({...job,status:signal.aborted?'missed':'silent'});
+    } catch {
+      if(!closed && read(job.id)?.version===job.version) save({...job,status:'missed'});
+    } finally {running.delete(job.id);}
+  }
+
   async function tick() {
     if (closed) return;
     const time = now();
@@ -230,6 +271,17 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
         continue;
       }
       job.lastAtMs = time;
+      if(job.followup) {
+        if(time-slot<10*minute && followup?.busy?.()) continue;
+        const prev=get.get(job.id)?.data;
+        if(!prev || JSON.parse(prev).version!==job.version) continue;
+        const expired=time-slot>=10*minute || !followup;
+        const claim={...job,version:job.version+1,status:expired?'missed':'dispatching'};
+        const taken=db.prepare('UPDATE bunny_mobile_schedules SET data=? WHERE id=? AND data=?')
+          .run(JSON.stringify(claim),job.id,prev).changes;
+        if(taken && !expired) claimed.push(track(visit(claim)));
+        continue;
+      }
       if (job.kind === 'reminder') {
         save({...job, status:'reminded'});
         notify({kind:'reminder', id:source, sessionId:job.id});
@@ -242,7 +294,11 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
     await Promise.allSettled(claimed);
   }
   return {
-    handle, tick,
+    handle, tick, now, followup, pendingFollowup,
+    commitFollowup(body) {
+      check(body.op==='create' ? Boolean(body.followup) : body.op==='delete' && read(body.id)?.followup);
+      return change(body,true);
+    },
     origin: request => origin.get(request),
     start() {
       if (timer || closed) return;
@@ -252,6 +308,6 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, retire = 
       timer.unref?.();
       poll();
     },
-    async close() { closed = true; clearInterval(timer); await Promise.allSettled([...pending]); },
+    async close() { closed = true; clearInterval(timer); for(const c of running.values()) c.abort(); await Promise.allSettled([...pending]); },
   };
 }

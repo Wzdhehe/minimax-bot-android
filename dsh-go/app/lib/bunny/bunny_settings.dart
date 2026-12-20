@@ -183,6 +183,7 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
     'bunny_task_space_context_write' => _label('更新事项简报', 'Update brief'),
     'bunny_task_model_list' => _label('列出工作模型', 'List task models'),
     'bunny_task_model_set' => _label('切换工作模型', 'Change task model'),
+    'self_reminder' => _label('单次回访', 'One-time check'),
     'cron_read' => _label('查看定时计划', 'View schedules'),
     'cron_create' => _label('新建定时计划', 'Create schedule'),
     'cron_update' => _label('调整定时计划', 'Update schedule'),
@@ -272,7 +273,7 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
               final status = roles.map((role) => '${_toolRole(role)}：${_toolStatus(item, role)}').join(' · ');
               final risk = name == 'remember' || name == 'work_ledger'
                   ? lookupL10n(Localizations.localeOf(context)).bunnyNotesApproval
-                  : name.startsWith('cron_') && name != 'cron_read'
+                  : name == 'self_reminder' || (name.startsWith('cron_') && name != 'cron_read')
                   ? _label('修改计划前始终确认', 'Always confirm schedule changes')
                   : _toolRisk('${item['risk'] ?? ''}');
               final detail =

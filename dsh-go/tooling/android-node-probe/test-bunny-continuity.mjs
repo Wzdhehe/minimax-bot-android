@@ -1,0 +1,310 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createBriefs} from '../../runtime/minimax-bot-host/bunny-briefs.mjs';
+import {createBunnyNotes} from '../../runtime/minimax-bot-host/bunny-notes.mjs';
+import {createMaintenance} from '../../runtime/minimax-bot-host/bunny-maintenance.mjs';
+import {createSchedules} from '../../runtime/minimax-bot-host/bunny-schedules.mjs';
+import {createFollowup} from './bunny-followup.mjs';
+import {prepareCron,commitCron} from './bunny-cron-tools.mjs';
+
+const url='https://ci.example.org/runs/3';
+function fixture(t){
+  const dir=mkdtempSync(join(tmpdir(),'bunny-continuity-'));
+  const f={clock:1_800_000_000_000,visits:0,answers:[],visible:true,space:'alpha',model:{providerId:'test',modelId:'stub'}};
+  const now=()=>f.clock;
+  const main='root';
+  f.open=()=>{
+    const db=f.db=new DatabaseSync(join(dir,'test.db'));
+    db.exec(`CREATE TABLE IF NOT EXISTS local_runtime_message_rows(id INTEGER PRIMARY KEY,msg_id,session_id,role,data_json);
+      CREATE TABLE IF NOT EXISTS preview_messages(id PRIMARY KEY,meta);
+      CREATE TABLE IF NOT EXISTS bunny_task_events(session_id,seq,type,payload_json,created_at_ms,PRIMARY KEY(session_id,seq))`);
+    f.add=(id,text,meta={},role='user')=>{
+      db.prepare("INSERT INTO local_runtime_message_rows VALUES(NULL,?,'root',?,?)").run(id,role,JSON.stringify({bunnyTurn:id,msg_content:text}));
+      db.prepare('INSERT INTO preview_messages VALUES(?,?)').run(id,JSON.stringify(meta));
+    };
+    f.event=(id,seq,type,data)=>db.prepare('INSERT INTO bunny_task_events VALUES(?,?,?,?,?)').run(id,seq,type,JSON.stringify(data),now()+seq);
+    f.briefs=createBriefs(db,now,id=>id==='t'?f.space:'beta');
+    f.notes=createBunnyNotes({db,now});
+    f.upkeep=createMaintenance({db,now,session:main,notes:f.notes,briefs:f.briefs,busy:()=>false});
+    const followup=createFollowup({db,main,
+      visible:()=>f.visible,meta:id=>JSON.parse(db.prepare('SELECT meta FROM preview_messages WHERE id=?').get(id).meta),
+      automatic:()=>f.automatic,ready:async()=>f.model,
+      client:{async stream(req){
+        f.visits++; assert.deepEqual(req.web,{url});
+        req.onEvent({web:{untrusted:true,source:url,content:'result: green'}});
+      }},
+      assess:async req=>{
+        f.observed=JSON.parse(req.messages[0].content);
+        return f.respond ? f.respond(req.signal):'{"reply":"测试通过","evidence":"green"}';
+      },
+      publish:async(job,text)=>f.answers.push([job.followup.space,text]),
+    });
+    f.s=createSchedules({db,now,followup});
+    f.prepare=(params={action:'set',prompt:'Check CI once',delay_seconds:600},space='alpha')=>
+      prepareCron(f.s,'self_reminder',params,{now:now(),model:f.model,space,source:{kind:'main',sessionId:main,userMessageId:'u'}});
+    f.commit=(proposal,allow=true)=>commitCron(f.s,{action:'self_reminder',params:proposal.body,
+      requestId:'test_'+(proposal.body.id??'set'),targetVersion:proposal.body.version?String(proposal.body.version):null,allow});
+    f.items=()=>f.s.handle({op:'list'}).items;
+    f.close=async()=>{f.upkeep.close();await f.s.close();db.close();};
+  };
+  f.open();
+  f.restart=async()=>{await f.close();f.open();};
+  f.add('u','Check pending CI '+url,{dispatchProject:'alpha'});
+  t.after(async()=>{await f.close();rmSync(dir,{recursive:true,force:true});});
+  return f;
+}
+
+test('opt in, quoted/temporary/secret exclusion, confirmed correction preserves source and stale adoption fails',async t=>{
+  const f=fixture(t);
+  const act=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+  f.add('old','我喜欢用英文回复');
+  act('toggle',{enabled:true});
+  f.add('first','我偏好中文回答');
+  f.add('quote','我喜欢用英文回复',{quote:'q'});
+  f.add('temp','我喜欢今天用英文');
+  f.add('secret','请记住密码是xyz');
+  f.add('bot','我偏好日语回答',{},'assistant');
+  f.upkeep.sweep();
+  assert.deepEqual(act('list').candidates.map(x=>x.id),['first']);
+  act('adopt',{id:'first'});
+  f.add('same','我喜欢中文回答。');
+  f.upkeep.sweep();
+  assert.deepEqual(act('list').candidates,[]);
+  f.add('fix','更正，以后用英文回复');
+  f.upkeep.sweep();
+  const before=act('list');
+  assert.match(before.candidates[0].text,/替换.*中文.*英文/);
+  assert.match(f.notes.context().system,/中文/);
+  await f.restart();
+  act('adopt',{id:'fix'});
+  const saved=act('list');
+  assert.deepEqual(saved.items[0].sourceIds,['fix','first']);
+  assert.equal(saved.items.length,1);
+  assert.doesNotMatch(f.notes.context().system,/中文/);
+  assert.throws(()=>act('adopt',{id:'fix',version:before.version}),/version_conflict/);
+  act('toggle',{enabled:false});
+  assert.equal(f.notes.context().system,'');
+});
+test('one explicit merge handles duplicate keys but never removes ledger entries',t=>{
+  const f=fixture(t), n=f.notes;
+  n.handle({op:'toggle',enabled:true,version:0});
+  for(const [version,key,kind] of [[1,'a','memory'],[2,'b','memory'],[3,'b','constraint']])
+    n.handle({version,op:'save',key,kind,text:'我偏好中文回复'});
+  f.add('merge','我喜欢中文回复。');
+  f.upkeep.sweep();
+  const view=f.upkeep.handle({op:'adopt',version:4,id:'merge'});
+  assert.equal(view.items.length,2);
+  assert.ok(view.items.some(i=>i.kind==='constraint'));
+});
+test('project digest filters tools, keeps manual sections, survives moves and revision conflicts',async t=>{
+  const f=fixture(t);
+  f.event('t',1,'task.created',{title:'Build'});
+  f.event('else',1,'message.assistant',{text:'决策：隔离内容'});
+  f.event('t',2,'message.user',{text:'决定：使用 SQLite'});
+  f.event('t',3,'message.assistant',{text:'通过两项测试\n待确认：版本号'});
+  f.event('t',4,'tool.finished',{text:'secret data'});
+  const a=f.briefs.read('alpha');
+  assert.match(a.sections['已定事项'],/SQLite/);
+  assert.match(a.sections['进展'],/通过两项/);
+  assert.match(a.sections['待定问题'],/版本号/);
+  assert.doesNotMatch(a.summary,/隔离内容|secret/);
+  assert.equal(f.briefs.read('alpha').revision,a.revision);
+  const manual='保留用户文字\n- 重要\n- 重要';
+  f.briefs.write('alpha',{revision:a.revision,sections:[{heading:'已定事项',content:manual}]});
+  const old=f.briefs.read('alpha');
+  for(let i=5;i<76;i++) f.event('t',i,'message.assistant',{text:'新进展 '+i+'x'.repeat(300)});
+  f.event('t',76,'task.ended',{state:'failed'});
+  assert.throws(()=>f.briefs.write('alpha',{revision:old.revision,summary:old.summary}),/version_conflict/);
+  await f.restart();
+  f.briefs.tidy();
+  const next=f.briefs.read('alpha');
+  assert.equal(next.sections['已定事项'],manual);
+  assert.match(next.sections['进展'],/75x/);
+  assert.match(next.sections['待定问题'],/失败/);
+  assert.ok(next.summary.length<3200);
+  f.space='beta';
+  assert.doesNotMatch(f.briefs.read('alpha').summary,/Build/);
+  assert.match(f.briefs.read('beta').summary,/Build/);
+});
+test('approval required, one pending slot, restart and simultaneous ticks run just once',async t=>{
+  const f=fixture(t);
+  const draft=f.prepare();
+  assert.ok(draft.question.includes(url));
+  assert.throws(()=>f.commit(draft,false));
+  assert.throws(()=>f.s.handle({...draft.body,requestId:'inject'}));
+  f.commit(draft);f.commit(draft);
+  assert.throws(()=>f.prepare(),/SELF_REMINDER_EXISTS/);
+  await f.restart();
+  f.clock+=599999;await f.s.tick();assert.equal(f.visits,0);
+  f.clock++;
+  await Promise.all([f.s.tick(),f.s.tick()]);
+  await f.restart();await f.s.tick();
+  assert.equal(f.visits,1);
+  assert.equal(f.observed.original,'Check pending CI '+url);
+  assert.deepEqual(f.answers,[['alpha','测试通过\n'+url]]);
+  assert.equal(f.items()[0].status,'reminded');
+});
+test('cancel before due is project bound, deleted receipt cannot recreate',async t=>{
+  const f=fixture(t),d=f.prepare();f.commit(d);
+  assert.throws(()=>f.prepare({action:'cancel'},'beta'));
+  f.commit(f.prepare({action:'cancel'}));
+  assert.throws(()=>f.commit(d),/version_conflict/);
+  await f.restart();f.clock+=600000;await f.s.tick();
+  assert.equal(f.visits,0);
+});
+test('no recursive/unknown URL, additional arguments or auto-report target',t=>{
+  const f=fixture(t);
+  for(const prompt of ['https://else.example.org/run','https://ci.example.org/runs/3?secret=x'])
+    assert.throws(()=>f.prepare({action:'set',prompt,delay_seconds:30}));
+  assert.throws(()=>f.prepare({action:'set',prompt:'x',every:3,delay_seconds:1}));
+  f.automatic=true;assert.throws(()=>f.prepare());
+});
+for(const mode of ['expired','changed model','reset','automatic','silent','unsupported evidence','cancel active','crash']){
+  test(mode+' prevents publication and retries',async t=>{
+    const f=fixture(t);
+    f.commit(f.prepare());
+    f.clock+=600000;
+    if(mode==='expired')f.clock+=600000;
+    if(mode==='changed model')f.model={providerId:'test',modelId:'new'};
+    if(mode==='reset')f.visible=false;
+    if(mode==='automatic')f.automatic=true;
+    if(mode==='silent')f.respond=()=>'[SILENT]';
+    if(mode==='unsupported evidence')f.respond=()=>'{"reply":"yes","evidence":"missing"}';
+    if(mode==='cancel active')f.respond=()=>{
+      f.commit(f.prepare({action:'cancel'}));
+      return '{"reply":"yes","evidence":"green"}';
+    };
+    if(mode==='crash'){
+      f.db.exec("UPDATE bunny_mobile_schedules SET data=json_set(data,'$.status','dispatching')");
+      await f.restart();
+      assert.equal(f.items()[0].status,'unknown');
+    }
+    await f.s.tick();await f.restart();await f.s.tick();
+    assert.equal(f.answers.length,0);
+    assert.equal(f.visits,['silent','unsupported evidence','cancel active'].includes(mode)?1:0);
+  });
+}
+test('recent linked user turn is pinned to its original project and omitted after reset',async t=>{
+  const f=fixture(t);
+  f.add('later','十分钟后再看一下',{dispatchProject:'alpha'});
+  const plan=space=>prepareCron(f.s,'self_reminder',{action:'set',prompt:'Check '+url,delay_seconds:600},{
+    now:f.clock,model:f.model,space,source:{kind:'main',sessionId:'root',userMessageId:'later'}});
+  assert.throws(()=>plan('beta'));
+  const d=plan('alpha');
+  assert.equal(d.body.followup.previous,'u');
+  f.commit(d);
+  f.add('ignored','newer user text',{dispatchProject:'alpha'});
+  f.clock+=600000;
+  await f.s.tick();
+  assert.match(f.observed.original,/pending CI.*\n十分钟/);
+  assert.doesNotMatch(f.observed.original,/newer/);
+});
+test('identical page, same check after restart does not bill twice for analysis',async t=>{
+  const f=fixture(t);
+  f.commit(f.prepare());f.clock+=600000;
+  await f.s.tick();await f.restart();
+  const second=f.prepare();
+  commitCron(f.s,{action:'self_reminder',params:second.body,requestId:'next',targetVersion:null,allow:true});
+  f.observed=null;
+  f.clock+=600000;await f.s.tick();
+  assert.equal(f.visits,2);
+  assert.equal(f.observed,null);
+  assert.equal(f.answers.length,1);
+});
+test('long manual prefix survives new task events, compact context reserves the final sections', t=>{
+  const f=fixture(t);
+  const text='重要约定'.repeat(900);
+  const b=f.briefs.write('alpha',{revision:0,sections:[
+    {heading:'最新进展',content:text},{heading:'进展',content:'手工备注'},
+    {heading:'下一步',content:'下周验收'}]});
+  f.event('t',1,'message.assistant',{text:'完成构建\n待确认：发布范围'});
+  const next=f.briefs.read('alpha');
+  assert.ok(next.revision>b.revision);
+  assert.equal(next.sections['最新进展'],text);
+  assert.match(next.sections['进展'],/^手工备注\n.*完成构建/);
+  const excerpt=f.briefs.excerpt(next.sections);
+  assert.ok(excerpt.length<=3200);
+  assert.match(excerpt,/发布范围/);
+  assert.match(excerpt,/下周验收/);
+});
+
+test('stable profile and habits survive review, scoped tasks and secrets are excluded',async t=>{
+  const f=fixture(t);
+  const act=(op,more={})=>f.upkeep.handle({op,version:f.notes.context().version,...more});
+  act('toggle',{enabled:true});
+  f.add('job','我是一名建筑师');
+  f.add('habit','我通常先看结论再看过程');
+  f.add('temporary','我通常先看原文，但这次直接用表格');
+  f.add('scoped','我喜欢蓝色',{dispatchProject:'alpha'});
+  f.add('pin','请记住 PIN １２３４');
+  f.add('otp','please remember verification code 32 14 98');
+  f.upkeep.sweep();
+  assert.deepEqual(act('list').candidates.map(c=>c.id),['habit','job']);
+  act('adopt',{id:'job'});
+  f.add('fixJob','更正，我的职业是结构工程师');
+  f.upkeep.sweep();
+  act('adopt',{id:'fixJob'});
+  const edited=act('save',{key:'职业',kind:'memory',text:'工程师'});
+  assert.deepEqual(edited.items[0].sourceIds,['fixJob','job']);
+  assert.throws(()=>f.notes.propose('remember',{op:'save',key:'test',text:'OTP 1234'},{kind:'main',userMessageId:'pin'},edited.version));
+  act('delete',{key:'职业',kind:'memory'});
+  assert.equal(act('list').items.length,0);
+});
+
+test('bounded retrieval prioritizes related memory and preserves ledger',t=>{
+  const f=fixture(t);
+  const act=(op,more={})=>f.notes.handle({op,version:f.notes.context().version,...more});
+  act('toggle',{enabled:true});
+  act('save',{kind:'memory',key:'绘画',text:'水彩工具'});
+  for(let i=0;i<9;i++) act('save',{kind:'memory',key:'旅行'+i,text:'旅行地点'+i});
+  act('save',{kind:'correction',key:'预算',text:'不要超支'});
+  const result=f.notes.context('绘画准备').system;
+  assert.match(result,/水彩工具/);
+  assert.match(result,/不要超支/);
+  assert.doesNotMatch(result,/旅行地点0/);
+});
+
+test('rank report evidence and decisions, maintain goal and source under project moves',t=>{
+  const f=fixture(t);
+  f.db.exec('CREATE TABLE bunny_task_reports(session_id,report_key,meta_json,created_at_ms)');
+  f.db.prepare('INSERT INTO bunny_task_reports VALUES(?,?,?,?)').run('t','r1',JSON.stringify({
+    state:'completed',finalReply:'已收到。我们决定采用双库。仍需核验真机。测试通过 42 项。来源 https://ci.example.org/run/3。验证码 123456。谢谢。'
+  }),1);
+  f.event('t',1,'task.created',{title:'迁移'});
+  f.event('t',2,'message.user',{text:'目标：保持可回滚'});
+  f.event('t',3,'task.ended',{state:'completed'});
+  const a=f.briefs.read('alpha');
+  assert.match(a.sections['约定'],/可回滚/);
+  assert.match(a.sections['已定事项'],/双库/);
+  assert.match(a.sections['最新进展'],/42/);
+  assert.match(a.sections['最新进展'],/ci.example/);
+  assert.match(a.sections['待定问题'],/核验真机/);
+  assert.doesNotMatch(a.summary,/谢谢|验证码/);
+  assert.equal(a.sources['最新进展'][0].report,'r1');
+  assert.equal(a.sources['约定'][0].seq,2);
+  f.space='beta';
+  assert.doesNotMatch(f.briefs.read('alpha').summary,/双库/);
+});
+
+test('user reschedule is time-only, bound to version and durable',async t=>{
+  const f=fixture(t);
+  f.commit(f.prepare());
+  const [{id,version}]=f.items();
+  const patch={id,version,op:'reschedule',runAtMs:f.clock+900000};
+  assert.throws(()=>f.s.handle({...patch,prompt:'new goal'}));
+  assert.throws(()=>f.s.handle({...patch,runAtMs:f.clock}));
+  f.s.handle(patch);
+  assert.throws(()=>f.s.handle(patch),/version_conflict/);
+  await f.restart();
+  f.clock+=600000;await f.s.tick();
+  assert.equal(f.visits,0);
+  f.clock+=300000;await f.s.tick();
+  assert.equal(f.visits,1);
+  assert.equal(f.observed.check,'Check CI once');
+  assert.throws(()=>f.s.handle({...patch,version:f.items()[0].version}));
+});
