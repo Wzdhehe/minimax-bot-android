@@ -3,12 +3,12 @@
 
 ## Bunny · 五路分工建议
 
-共同起点是包含本节的 feat/t-plugins 提交。以下为建议归属，尚未确认其他实例接单。每路先复现再改动，独立分支按验证阶段推送并记录测试和未验项。共享文件由 A 集成，其他路的交接和路线图记录放在各自分支的 docs/qa/lane-代号.md，回传提交号。保留其他人的提交，不强推，不直接改 main 或 dev/integration。
+共同起点是 feat/t-plugins 上的 1507981。详见[五路任务单](qa/bunny-five-lanes.md)。以下为建议归属，尚未确认其他实例接单。每路先复现再改动，独立分支按验证阶段推送并记录测试和未验项。共享文件由 A 集成，其他路的交接和路线图记录放在各自分支的 docs/qa/lane-代号.md，回传提交号。保留其他人的提交，不强推，不直接改 main 或 dev/integration。
 
 | 负责人 | 建议分支 | 范围及交付 |
 | --- | --- | --- |
 | A 满额，当前实例 | feat/t-plugins | 负责 Node 调度、bunny-preview.mjs、汇报、收件箱后端、共享桥接与集成验证。统一更新 HANDOFF 和路线图。 |
-| B 满额 | work/bunny-android-wake | Android 运行时与系统唤醒。先验证进程存活、休眠、进程死亡、用户停止的区别，再实现最近到期计划的登记、取消与核对。只触发调度检查，不在 Android 重复派发。 |
+| B 满额 | work/bunny-android-wake | 先修复探针编译缺失 BunnyMmx 和 BotRuntimeManager（任务 156321390112），再做系统唤醒。验证进程存活、休眠、进程死亡、用户停止的区别，再实现最近到期计划的登记、取消与核对。只触发调度检查，不在 Android 重复派发。 |
 | C 50 | work/bunny-chat-state | Flutter 主聊与时间线。复现 P2-3 旧分页表情及说明刷新，再做 P2-9 前台轮询优化。保留审批、未读提醒和回前台立即刷新。 |
 | D 30 | work/bunny-ubuntu-finish | TaskBroker.java 与对应测试。用可控时序验证 P3-1，覆盖成功、取消、超时和结果可读性。 |
 | E 30 | work/bunny-node-input | Node full ICU 构建输入恢复。验证来源、过期处理与 API 26/35 验收路径，保留输入校验。 |
