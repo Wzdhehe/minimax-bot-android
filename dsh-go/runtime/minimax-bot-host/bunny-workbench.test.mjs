@@ -148,3 +148,18 @@ test('a new turn supersedes a pending review without waiting for its stale answe
   await f.review.close();
   f.db.close();
 });
+
+test('approval revisions change on identical re-review and on file replacement',async()=>{
+  const f=fixture(async()=>verdict);
+  const stamp=()=>f.review.revision(f.task,[f.file]);
+  try {
+    await f.review.start('a','turn',{wait:true});
+    const first=stamp();
+    await f.review.start('a','turn',{wait:true});
+    const second=stamp();
+    assert.equal(f.status().verdict,'pass');
+    assert.notEqual(first,second);
+    f.file.version='new';
+    assert.notEqual(second,stamp());
+  } finally {await f.review.close();f.db.close();}
+});

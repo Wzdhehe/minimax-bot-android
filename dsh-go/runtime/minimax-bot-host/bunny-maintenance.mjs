@@ -17,7 +17,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     const info = JSON.parse(row.meta),
       message = JSON.parse(row.data_json);
     if (
-      info.quote ||
+      info.quote || info.taskReport || info.peer || info.permission || info.ask ||
       (info.dispatchProject && !/^(?:请记住|please remember )/iu.test(message.msg_content)) ||
       info.file ||
       info.failure ||

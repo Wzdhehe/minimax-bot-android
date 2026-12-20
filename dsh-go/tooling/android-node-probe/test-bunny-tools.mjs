@@ -15,7 +15,7 @@ const ALL_NAMES = [
   ...CRON_NAMES, 'remember', 'work_ledger', 'conversation_search', 'conversation_read',
   'bunny_task_space_list','bunny_task_space_get','bunny_task_space_create','bunny_task_space_update',
   'bunny_task_space_context_read','bunny_task_space_context_write','bunny_task_model_list','bunny_task_model_set',
-  'send_to_user','assignment_create','session_list','session_get','session_messages',
+  'send_to_user','media_description_search','assignment_replan','session_send','assignment_create','session_list','session_get','session_messages',
   'assignment_send','assignment_stop','assignment_cancel','assignment_summary',
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
@@ -915,6 +915,17 @@ for (const apiFormat of formats) {
     append:async a=>sent.push(a),
   },inScope:id=>id==='job',check(){},review:async()=>null});
   const run={model,worker:model,id:'main',source:{sessionId:'root',kind:'main'}};
+  for (const name of ['assignment_create','background_task','bunny_task_space_create']) {
+    const denied=scriptedClient([toolEvents(apiFormat,name,{prompt:'Research'})]);
+    let created=0;
+    const reply=await coordinate({...run,directOnly:true},{
+      client:denied,chief,check(){},input:[{role:'user',content:'不要派发任务'}],
+      async createTask(){created++;},
+    },()=>{});
+    assert.equal(created,0);
+    assert.equal(requestToolNames(denied.requests[0],apiFormat).includes(name),false);
+    assert.deepEqual(reply,['这条消息无需派发任务。']);
+  }
   const input=()=>[{role:'user',content:'Please check my task and follow up'}];
   const client=scriptedClient([
     toolEvents(apiFormat,'assignment_create',{prompt:'Research'}),

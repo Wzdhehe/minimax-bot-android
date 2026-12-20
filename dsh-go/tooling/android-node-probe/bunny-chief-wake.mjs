@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {deliveryJournal} from './bunny-chief-delivery.mjs';
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
 // assessment per batch. A claimed request must never replay after process death.
-export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cronFor=()=>null,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
+export function createChiefWake({db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS bunny_chief_queue(
       key TEXT PRIMARY KEY, batch TEXT, claimed INTEGER, reply TEXT);
@@ -36,6 +37,30 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
   const queued=db.prepare(`SELECT 1 FROM bunny_chief_queue q JOIN bunny_task_reports r ON q.key=r.report_key
     JOIN preview_messages p ON p.id=r.message_id
     WHERE r.main_session_id=? AND q.claimed IS NULL LIMIT 1`);
+  const journal=deliveryJournal(db,main);
+  const members=db.prepare(`SELECT r.state FROM bunny_chief_queue q
+    JOIN bunny_task_reports r ON q.key=r.report_key JOIN preview_messages p ON p.id=r.message_id
+    WHERE q.batch=? AND r.main_session_id=? AND q.claimed IS NOT NULL`);
+  const fallback=db.prepare(`UPDATE bunny_chief_queue SET reply=? WHERE key=? AND batch=?
+    AND claimed IS NOT NULL AND reply IS NULL AND
+    (SELECT auto_wake FROM bunny_workbench WHERE singleton=1)=1`);
+  function interrupted(key) {
+    const rows=members.all(key,main);
+    if(!rows.length) return;
+    const done=rows.filter(r=>r.state==='completed').length;
+    fallback.run('已收到 '+rows.length+' 份任务报告，完成 '+done+' 项，失败 '+(rows.length-done)+
+      ' 项。综合核验中断，尚无最终结论。请查看原报告或重新核验。',key,key);
+  }
+  // A preflight can resume. Beyond it, model admission or a coordinator write
+  // may already have happened. Recover a local status, never replay that work.
+  journal.atomic(()=>{
+    for(const {item,proof} of journal.entries('report')) {
+      if(proof==='prepared') db.prepare(`UPDATE bunny_chief_queue SET claimed=NULL,batch=NULL
+        WHERE batch=? AND reply IS NULL AND (SELECT auto_wake FROM bunny_workbench WHERE singleton=1)=1`).run(item);
+      else interrupted(item);
+      journal.finish('report',item,proof);
+    }
+  });
   let timer,running,controller,closed=false;
   function schedule() {
     if (closed || timer || running || !queued.get(main)) return;
@@ -61,11 +86,16 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
       for (const row of batch) {
         if (!claim.run(now(),key,row.key).changes) throw Error('version_conflict');
       }
+      journal.begin('report',key,main,'prepared');
       db.exec('COMMIT');
     } catch(e) { db.exec('ROLLBACK'); throw e; }
     controller=new AbortController();
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(45000)]);
-    let silent=false;
+    let silent=false,phase='prepared';
+    const enterExecution=()=>{
+      phase='executing';
+      journal.begin('report',key,main,phase);
+    };
     try {
       // Keep this page in the bounded snapshot even for very large cohorts.
       // Never attach an earlier page's assessment to a later report key.
@@ -114,6 +144,33 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
         if (!inspect || (await inspect(peer,signal))?.pending) pendingCount++;
       }
       if (!valid()) return;
+      // A batch can contain several plans with the same parents. One verdict
+      // per evidence set per drain, never a blanket pass for a different set.
+      enterExecution();
+      const comparisons=new Map();
+      const verify=async (items,live)=>{
+        if (!compare || !live()) return;
+        const ids=JSON.stringify(items.map(item=>item.id).sort());
+        if (!comparisons.has(ids)) comparisons.set(ids,await compare(items,signal,live));
+        return comparisons.get(ids);
+      };
+      let supplemented=false;
+      const allowParents=async (parents,live)=>{
+        const result=await verify(parents,live);
+        if (!live()) {
+          if (valid() && parents.some(r=>r.review.stillValid && !r.review.stillValid())) {
+            data[0].dependencyError='前置任务的文件或复核结果已变更，请重新复核。';
+            data[0].crossReview={verdict:'uncertain',reason:data[0].dependencyError};
+          }
+          return false;
+        }
+        if (!result || result.verdict==='pass') return true;
+        data[0].crossReview=result;
+        data[0].dependencyError='前置任务交叉核验未通过，后续任务尚未启动。';
+        if (!supplemented && result.recheck && parents.some(p=>p.id===result.recheck) && supplement)
+          supplemented=await supplement(result.recheck,live);
+        return false;
+      };
       const prior = async id => {
         if (!inspect || scope(id)!==space || groups.group(id)!==group) return;
         const row=groups.snapshot(id,[id]).find(r=>r.id===id);
@@ -121,13 +178,22 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
         const review=await inspect(row,signal);
         return {id,state:row.state,report:row.text.slice(0,1200),review};
       };
-      if(group && autonomy && await autonomy.release(data,group,space??null,valid,paged ? prior : undefined)) {
+      const started=group && autonomy && await autonomy.release(data,group,space??null,valid,
+        paged ? prior : undefined,allowParents);
+      if(!valid())return;
+      if(supplemented || (started && !data[0].dependencyError)) { silent=true; return; }
+      const cross=data[0].crossReview ?? (group && !pendingCount && !peers.some(r=>!r.key)
+        ? await verify(data,valid):null);
+      if(!valid())return;
+      if(cross) data[0].crossReview=cross;
+      const blocked=cross && cross.verdict!=='pass';
+      if(blocked) data[0].incompleteGroup=true;
+      if(blocked && !data[0].dependencyError && cross.recheck && supplement && await supplement(cross.recheck,valid)){
         silent=true;
         return;
       }
-      if(!valid())return;
       if (pendingCount || data[0].waitingFor || peers.length>20 || peers.some(r=>!r.key)) data[0].incompleteGroup=true;
-      if (pendingCount && data.every(r=>r.state==='completed' && !r.files.length)) {
+      if (pendingCount && !data[0].dependencyError && data.every(r=>r.state==='completed' && !r.files.length)) {
         silent=true;
         return;
       }
@@ -148,14 +214,22 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
       if(!valid())return;
       if(execute)reply=await execute(reply,id=>versions.delete(id));
       if (!valid()) return;
+      if (data[0].dependencyError)
+        reply=[reply?.trim()==='[SILENT]'?'':reply,data[0].dependencyError].filter(Boolean).join('\n');
       if (reply?.trim()==='[SILENT]') {
-        if (data.every(r=>r.state==='completed' && !r.files.length && (!r.review || r.review.verdict==='pass'))) { silent=true; return; }
+        if (!blocked && !data[0].incompleteGroup && data.every(r=>r.state==='completed' && !r.files.length && (!r.review || r.review.verdict==='pass'))) { silent=true; return; }
         reply=data.map(r=>r.title+' · '+r.state+(r.error?' · '+r.error:'')).join('\n');
       }
       if (!signal.aborted && !closed && typeof reply==='string' && reply.trim())
         save.run(reply.trim().slice(0,2000),key,key);
-    } catch { /* Keep the original cards. No paid retry on an ambiguous error. */ }
-    finally {
+      else if (!signal.aborted && !closed) interrupted(key);
+    } catch {
+      if (!closed && !controller.signal.aborted) interrupted(key);
+    } finally {
+      if (!closed) {
+        if (signal.aborted && !controller.signal.aborted) interrupted(key);
+        journal.finish('report',key,phase);
+      }
       controller=null;
       if (!closed) onResult(batch,silent);
     }
@@ -164,12 +238,19 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
     if (!running) running=processBatch().finally(()=>{ running=null; schedule(); });
     return running;
   }
+  function recheck(id) {
+    if (closed || !groups.group(id)) return;
+    const row=groups.snapshot(id,[id]).find(r=>r.id===id);
+    if (!row?.key || row.pending || row.state!=='completed') return;
+    db.prepare('UPDATE bunny_chief_queue SET claimed=NULL,batch=NULL,reply=NULL WHERE key=?').run(row.key);
+    schedule();
+  }
   function moved(id) {
     db.prepare('DELETE FROM bunny_chief_groups WHERE owner=? AND session=?').run(main,id);
     db.prepare(`DELETE FROM bunny_chief_queue WHERE claimed IS NULL AND key IN
       (SELECT report_key FROM bunny_task_reports WHERE session_id=? AND main_session_id=?)`).run(id,main);
   }
-  return {track:groups.track,moved,schedule,drain,handles:key=>Boolean(get.get(key)),reply:key=>get.get(key)?.reply,revision:()=>revision.get().n,
+  return {track:groups.track,recheck,moved,schedule,drain,handles:key=>Boolean(get.get(key)),reply:key=>get.get(key)?.reply,revision:()=>revision.get().n,
     disable(){ controller?.abort(); },
     async close(){ closed=true; clearTimeout(timer); controller?.abort(); await running; }};
 }

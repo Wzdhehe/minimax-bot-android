@@ -72,7 +72,7 @@ export async function checkEvidence({ helpers, system, content, signal, fallback
   answer ??= await fallback();
   if (!valid() || signal.aborted) throw Error('review_cancelled');
   if (gap) {
-    // Never let a pass hide missing evidence, or turn malformed output into work.
+    // Missing evidence vetoes acceptance. Preserve explicit revision requests.
     const parsed = JSON.parse(
       answer
         .trim()
@@ -80,7 +80,7 @@ export async function checkEvidence({ helpers, system, content, signal, fallback
         .replace(/\s*```$/, ''),
     );
     if (
-      ['pass', 'uncertain', 'revise'].includes(parsed?.verdict) &&
+      parsed?.verdict==='pass' &&
       typeof parsed.reason === 'string' &&
       parsed.reason.trim()
     )
@@ -131,6 +131,8 @@ export function followupLedger(db) {
 }
 
 export function failureAdvice(error = '') {
+  if (/model_unavailable|model_not_found/i.test(error))
+    return '任务模型不可用。通过 bunny_task_model_list 展示选项，等待用户选择。不得自动切换。';
   if (/auth|permission|denied|forbidden|grant|login|key/i.test(error))
     return '权限或账号问题，需用户处理。禁止自动重试。';
   if (/timeout|network|unavailable|busy/i.test(error))
@@ -215,8 +217,16 @@ export function reviewBridge({ db, query, events, files, settings, scope, review
       if (task.state !== state || (state === 'completed' && !current(id, key)))
         return { superseded: true, verdict: 'not_current' };
       if (state === 'failed') return { verdict: 'failed', current: current(id, key) };
-      const saved = reviews.status(task, files(id));
-      return saved ? { verdict: saved.verdict, reason: saved.reason } : { verdict: 'not_reviewed' };
+      const items=files(id);
+      const saved=reviews.status(task,items);
+      if (!saved) return {verdict:'not_reviewed'};
+      const result={verdict:saved.verdict,reason:saved.reason};
+      // Local admission guard only. Never serialize file metadata to the model.
+      if (saved.verdict==='pass' && reviews.revision) {
+        const stamp=reviews.revision(task,items);
+        Object.defineProperty(result,'stillValid',{value:()=>stamp===reviews.revision(task,files(id))});
+      }
+      return result;
     },
   };
 }

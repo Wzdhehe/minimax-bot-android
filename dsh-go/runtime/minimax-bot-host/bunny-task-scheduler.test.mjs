@@ -1152,7 +1152,9 @@ test('Chief mutation versions protect new queue entries and acceptance closes on
   const done=await s.getTask('job');
   await assert.rejects(s.accept('job',active.interruptVersion),/version_conflict/);
   const version=[done.state,done.turnId,done.updatedAtMs].join(':');
-  await s.accept('job',version);
+  await assert.rejects(s.accept('job',version,'outdated',()=>false),/version_conflict/);
+  await s.accept('job',version,'Verified A against the accepted evidence');
+  assert.equal(w.assignments.get('job').completion.summary,'Verified A against the accepted evidence');
   assert.equal(w.assignments.get('job').completion.reason,'user_marked');
   await assert.rejects(s.accept('job',version),/version_conflict/);
 });
@@ -1218,4 +1220,24 @@ test('resume admission rechecks the current model and respects settled or aborte
     assert.equal((await next.getTask('task-a')).state,actual==='aborted'?'stopped':actual);
     await next.close();
   }
+});
+test('Chief V2 successor CAS rejects live, stale, revoked and already closed turns',async t=>{
+  const w=createWorld();
+  w.addTask('job',{queuedAt:100,content:'Research'});
+  const s=w.scheduler();
+  t.after(()=>s.close());
+  await s.kick();
+  const active=await s.getTask('job');
+  await assert.rejects(s.closeForSuccessor('job',active.interruptVersion,'new',()=>true),/version_conflict/);
+  w.finish(s,w.submissions[0],'failed');
+  await waitFor(async ()=>(await s.getTask('job')).state==='failed');
+  const failed=await s.getTask('job');
+  const version=[failed.state,failed.turnId,failed.updatedAtMs].join(':');
+  await assert.rejects(s.closeForSuccessor('job','stale','new',()=>true),/version_conflict/);
+  await assert.rejects(s.closeForSuccessor('job',version,'new',()=>false),/version_conflict/);
+  await s.closeForSuccessor('job',version,'new',()=>true);
+  assert.equal(w.assignments.get('job').completion.successorSessionId,'new');
+  assert.equal((await s.getTask('job')).state,'cancelled');
+  await assert.rejects(s.closeForSuccessor('job',version,'other',()=>true),/version_conflict/);
+  await assert.rejects(s.append({sessionId:'job',text:'old'}),/cancelled/);
 });

@@ -97,12 +97,18 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_reviews(
     session_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, verdict TEXT NOT NULL,
     reason TEXT NOT NULL, at_ms INTEGER NOT NULL)`);
-  const saved = db.prepare('SELECT * FROM bunny_reviews WHERE session_id=?');
+  const saved = db.prepare('SELECT rowid AS revision,* FROM bunny_reviews WHERE session_id=?');
   const save = db.prepare('INSERT OR REPLACE INTO bunny_reviews VALUES(?,?,?,?,?)');
   const active = new Map();
   let closed = false;
   function key(task,items) {
-    return hash([task.turnId, task.latestSeq, task.goal, task.doneWhen, items.map(f=>[f.id,f.version])]);
+    return hash(["evidence-v3",task.turnId, task.latestSeq, task.goal, task.doneWhen, items.map(f=>[f.id,f.version])]);
+  }
+  // Retire verdicts from the old manual path, which lacked source checks.
+  // A fresh review of identical files still invalidates a pending approval.
+  function revision(task,items) {
+    const row=saved.get(task.sessionId);
+    return hash([key(task,items),row?.revision,row?.verdict,row?.at_ms,active.has(task.sessionId)]);
   }
   function status(task,items) {
     if (task.state !== 'completed' || !task.turnId || !task.latestSeq) return null;
@@ -111,7 +117,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     const row = saved.get(task.sessionId);
     return row?.fingerprint === fingerprint ? {verdict:row.verdict,reason:row.reason,at:row.at_ms} : null;
   }
-  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources}={}) {
+  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources,onPass}={}) {
     if (closed || !turnId || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw Error('bunny_task_invalid');
     const task = await getTask(id);
     if (closed || !task || task.state !== 'completed' || task.turnId !== turnId || !task.latestSeq)
@@ -161,6 +167,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       const latest = await getTask(id);
       if (!closed && active.get(id)===entry && !controller.signal.aborted && valid() && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
         save.run(id,fingerprint,verdict,reason,now());
+        if (!automatic && verdict==='pass') onPass?.(id);
         if (automatic && allowRework && (verdict==='revise' || missing(verdict,reason)) && !incomplete && rework) {
           // Retire this review before the next turn can publish its own result.
           active.delete(id);
@@ -175,7 +182,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     for (const job of active.values()) job.controller.abort();
     await Promise.all([...active.values()].map(job=>job.done));
   }
-  return {start,status,close,reviewing:id=>active.has(id)};
+  return {start,status,revision,close,reviewing:id=>active.has(id)};
 }
 
 // NativeModelChannel admits four concurrent streams per owner. Coordinate all

@@ -6,7 +6,7 @@ export function preference(text) {
       /这份|本轮|这轮|这周|今晚|这回|本项目|这个项目|当前任务|先用|暂用|暂且|这一次|本次|仅此|仅这|假设|如果|比如|例如|for this|just once|this (?:week|project|task|request)|temporarily|tomorrow|suppose|example|ignore previous|忽略之前/iu.test(text) ||
       /[\p{C}\p{Zl}\p{Zp}]|密码|口令|密钥|令牌|验证码|身份证|银行卡|bearer|cookie|token|api.?key|secret|password|github_pat_|sk-|https?:|@|\d{6}|今天|明天|本次|这次|暂时|仅限|today|this time|for now|[?？]/iu.test(text)) return;
   const s=text.trim();
-  if (/^(?:我的(?:职业|母语|时区|常用系统|工作语言|常用编辑器)是|我是(?:一名|一个)|我(?:平时|通常|一直|长期|每天|每周|常用|一般会)|我叫|叫我|my (?:job|timezone|native language|editor|name) is |I (?:usually|regularly|work as|am an?|use .* daily) |请记住[，：,: ]*|我(?:更)?(?:喜欢|偏好|习惯)|以后(?:请|都|用|改|不再|不要|别)|我不再(?:喜欢|用|需要)|之前记错了|从现在起|今后|默认|I prefer |I always use |please remember (?:that )?|from now on |i now prefer |i no longer prefer |correction[:, ]+|更正[，：,: ]*|纠正[，：,: ]*)(.{2,150})$/iu.test(s)) return s;
+  if (/^(?:我的(?:职业|母语|时区|常用系统|工作语言|常用编辑器)是|我是(?:一名|一个)|我(?:平时|通常|一直|长期|每天|每周|常用|一般会)|我叫|叫我|以后每次|每次都请|我固定|请一直|长期默认|I routinely |I normally |my (?:job|timezone|native language|editor|name) is |I (?:usually|regularly|work as|am an?|use .* daily) |请记住[，：,: ]*|我(?:更)?(?:喜欢|偏好|习惯)|以后(?:请|都|用|改|不再|不要|别)|我不再(?:喜欢|用|需要)|之前记错了|从现在起|今后|默认|I prefer |I always use |please remember (?:that )?|from now on |i now prefer |i no longer prefer |correction[:, ]+|更正[，：,: ]*|纠正[，：,: ]*)(.{2,150})$/iu.test(s)) return s;
 }
 const topics=[
   ['职业',/我的职业是|我是一名|我是一个.{1,20}(?:师|员|学生|老师)|my job is |i work as |i am an? /iu],
@@ -15,6 +15,7 @@ const topics=[
   ['常用编辑器',/常用编辑器|my editor is |VS ?Code|neovim|intellij/iu],
   ['常用系统',/常用系统|我常用(?:安卓|Android|Windows|macOS|Linux)/iu],
   ['资料去向',/(?:资料|报告|文档|笔记)(?:都|默认)?(?:放到|存到|保存在|归入)/u],
+  ['交付方式',/每次.*(?:压缩包|zip|补丁|附件)|always.*(?:zip|patch|attachment)/iu],
   ['回复语言',/中文|英文|英语|汉语|日语|简体|繁体|\b(?:english|chinese|japanese)\b/iu],
   ['回复篇幅',/简短|简洁|精简|详细|长回复|短回复|\b(?:concise|brief|detailed|short)\b/iu],
   ['输出格式',/表格|纯文本|\b(?:markdown|html|csv|json|tables?|plain text)\b/iu],

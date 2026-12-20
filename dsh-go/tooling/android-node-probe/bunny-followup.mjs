@@ -6,7 +6,7 @@ const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).
 function check(ok) { if(!ok) throw Error('invalid_schedule'); }
 function links(text) {
   return [...new Set((text.match(/https:\/\/[^\s<>"'，。；！？、）】]+/giu)??[])
-    .map(s=>s.replace(/[),.;]+$/u,'')).map(url=>webInput('web_fetch',{url})?.url).filter(Boolean))];
+    .map(s=>s.replace(/[),.;]+$/u,'')).map(url=>{const input=webInput('web_fetch',{url});check(input);return input.url;}))];
 }
 const unsafe=/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]|(?:bearer|password|cookie|token|api.?key|密钥|密码)\s*[:= ]|github_pat_|sk-[\w-]{8}/iu;
 const target = model => [model?.providerId,model?.modelId];

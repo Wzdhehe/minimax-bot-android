@@ -79,7 +79,9 @@ test('failed inference is never replayed, disable drops backlog and aborts in-fl
   }});
   deliver('b2');
   await pending.drain();
-  assert.equal(pending.revision(),0);
+  assert.match(wake.reply('a1'),/综合核验中断/);
+  assert.equal(pending.revision(),1);
+  assert.ok(!pending.reply('b2'));
 });
 
 test('limit five per batch and no rate cap across restarts',async t=>{
@@ -279,4 +281,34 @@ test('scheduled completion is not silently dropped on empty, silent or failed su
     await wake.drain();
     assert.match(wake.reply('cron'),/未能生成摘要/);
   }
+});
+
+test('restart resumes prepared reports but never repeats ambiguous model execution',async t=>{
+  const {db,start,calls,deliver,toggle}=await fixture(t);
+  const first=start();
+  await toggle(true);
+  deliver('a1');deliver('b1');
+  await first.close();
+  db.exec(`UPDATE bunny_chief_queue SET claimed=1,batch=key;
+    INSERT INTO bunny_chief_delivery VALUES('main','report','a1','main','prepared'),
+    ('main','report','b1','main','executing')`);
+  const second=start();
+  await second.drain();
+  assert.equal(second.reply('a1'),'assessment');
+  assert.match(second.reply('b1'),/综合核验中断/);
+  await second.close();
+  const third=start();
+  await third.drain();
+  assert.equal(third.revision(),2);
+  assert.deepEqual(calls.map(rows=>rows[0].id),['a1']);
+});
+
+test('a pending summary cannot reuse an invalidated review',async()=>{
+  let verdict='pass';
+  const chief=createChief({tasks:{getTask:async()=>({sessionId:'job',state:'completed',turnId:'r',title:'job'}),
+    accept(){throw Error('unexpected close');}},inScope:()=>true,review:async()=>verdict,check(){}});
+  const action='assignment_summary';
+  const {body}=await chief.invoke(action,{sessionId:'job',summary:'ok'});
+  verdict=null;
+  assert.equal((await chief.invoke(action,body,{action,allow:true,targetVersion:body.version})).error,'version_conflict');
 });

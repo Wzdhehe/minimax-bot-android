@@ -1204,15 +1204,17 @@ export function createBunnyTaskScheduler({
       [runtime.state,runtime.turnId,runtime.updatedAtMs].join(':');
   }
 
-  async function accept(sessionId,version) {
+  async function accept(sessionId,version,summary,stillValid=()=>true) {
+    if (summary!==undefined && (typeof summary!=='string'||!summary.trim()||summary.length>1000))
+      throw failure('bunny_task_invalid');
     return withControl(async () => {
       requireOpen();
       const view=await requireTaskView(sessionId);
       const runtime=ensureRuntime(view);
       if (runtime.state!==TASK_STATES.completed || !runtime.turnId || view.assignment?.completion ||
-          rounds.has(sessionId) || store.pendingInputCount(sessionId) || chiefVersion(view,runtime)!==version)
+          rounds.has(sessionId) || store.pendingInputCount(sessionId) || chiefVersion(view,runtime)!==version || !stillValid())
         throw failure('version_conflict');
-      const closed=await repo.close(sessionId,{state:'completed',by:'user',at:now(),reason:'user_marked'});
+      const closed=await repo.close(sessionId,{state:'completed',by:'user',at:now(),reason:'user_marked',...(summary?{summary:summary.trim()}:{})});
       if (closed?.completion?.state!=='completed') throw failure('bunny_task_unavailable');
     });
   }
@@ -1719,6 +1721,21 @@ export function createBunnyTaskScheduler({
     append,
     answerRequest,
     interrupt, changeQueue, accept,
+    // Admission is already durable but fenced. Serialize the final CAS with
+    // user append, cancellation and restart without taking over a live round.
+    closeForSuccessor(id,version,child,valid) {
+      return withControl(async()=>{
+        requireOpen();
+        const view=await requireTaskView(id);
+        const runtime=ensureRuntime(view);
+        if(![TASK_STATES.failed,TASK_STATES.stopped].includes(runtime.state) ||
+          runtime.requestId || rounds.has(id) || store.pendingInputCount(id) || view.assignment?.completion ||
+          chiefVersion(view,runtime)!==version || !valid()) throw failure('version_conflict');
+        const result=await repo.close(id,{state:'taken_over',reason:'taken_over',by:'assigner',at:now(),successorSessionId:child});
+        if(result?.completion?.successorSessionId!==child) throw failure('bunny_task_unavailable');
+        saveRuntime(id,{state:TASK_STATES.cancelled,requestId:null,updatedAtMs:now()});
+      });
+    },
     cancelTask,
     close,
     dispatchReady,

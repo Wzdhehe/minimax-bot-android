@@ -22,6 +22,13 @@ export function webInput(name,p) {
   if (typeof value !== 'string' || !value.trim() || value.length > 450 ||
       /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test(value) ||
       Object.keys(p).some(k => !Object.hasOwn(webTools[search ? 0 : 1].parameters.properties,k))) return null;
+  // Reject common credential fields even when escaped. The native broker
+  // still checks public DNS, TLS, redirect policy and response size.
+  let decoded=value;
+  for (let i=0;i<2 && /%[0-9a-f]{2}/i.test(decoded);i++) {
+    try { decoded=decodeURIComponent(decoded); } catch { return null; }
+  }
+  if (/[\x00-\x1f\x7f-\x9f]|(?:authorization|password|passwd|api[-_ ]?key|token|secret|cookie|验证码|密码)\s*[:=：]|bearer\s+\S+|\bsk-[a-z0-9_-]{12,}/i.test(decoded)) return null;
   if (search) {
     if ((p.count !== undefined && (!Number.isSafeInteger(p.count) || p.count < 1 || p.count > 10)) ||
         (p.freshness !== undefined && p.freshness !== 'noLimit') ||
@@ -32,7 +39,7 @@ export function webInput(name,p) {
       /[\\#\s]/.test(value)) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || /(?:^|\.)(?:localhost|local|internal|lan|home|arpa)$/i.test(url.hostname)) return null;
     return url.href.length <= 450 ? {url:url.href} : null;
   } catch { return null; }
 }

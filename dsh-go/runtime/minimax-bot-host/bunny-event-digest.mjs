@@ -4,7 +4,7 @@ import {sensitive} from './bunny-preferences.mjs';
 const safe = value => typeof value==='string' && !sensitive(value) &&
   !/[\p{Cf}\0]|bearer\s|password|api.?key|cookie|secret|token\s*[:=]|密码|密钥|验证码|sk-|github_pat_/iu.test(value)
   ? Array.from(value.replace(/\s+/gu,' ').trim()).slice(0,145).join('') : '';
-const states={completed:'已完成',failed:'失败，待核查',aborted:'已停止',cancelled:'已取消'};
+const states={stopped:'已停止',completed:'已完成',failed:'失败，待核查',aborted:'已停止',cancelled:'已取消'};
 export function digestEvents(db,space,scope) {
   const bins={'约定':[], '最新进展':[], '进展':[], '已定事项':[], '待定问题':[]};
   const reports=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_task_reports'").get()
@@ -15,6 +15,8 @@ export function digestEvents(db,space,scope) {
     AND type IN ('message.assistant','message.user','request.created','request.resolved','task.ended','round.started')
     ORDER BY seq DESC LIMIT 64`);
   const title=db.prepare("SELECT seq,payload_json FROM bunny_task_events WHERE session_id=? AND type='task.created' ORDER BY seq LIMIT 1");
+  const link=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_chief_links'").get()
+    ?db.prepare("SELECT child FROM bunny_chief_links WHERE old=? AND project=? AND status='done'"):null;
   let count=0;
   for(const {session_id:id} of recent){
     if(scope(id)!==space) continue;
@@ -28,6 +30,11 @@ export function digestEvents(db,space,scope) {
       seen.add(heading+line);
       bins[heading].push({line:'- '+label+' · '+line,task:id,seq,report});
     };
+    const successor=link?.get(id,space)?.child;
+    if(successor && scope(successor)===space){
+      add('进展','已由 '+successor+' 接手',created?.seq);
+      continue;
+    }
     const resolved=new Set();
     let goal=false;
     // Rank literal report sentences. Prefer test results, numbers and

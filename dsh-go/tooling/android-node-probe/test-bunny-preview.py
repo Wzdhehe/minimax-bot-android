@@ -128,11 +128,14 @@ with tempfile.TemporaryDirectory() as work:
         descriptor.chmod(0o600)
         db = [os.open(Path(work, str(i)), os.O_CREAT | os.O_RDWR, 0o600) for i in range(8)]
         desc = os.open(descriptor, os.O_RDONLY)
-        total_models = len(model_ids)
-        pairs = [socket.socketpair() for _ in range(100)]
+        # Three worker sockets are reserved for attachment assertions.
+        ids=model_ids+(['worker','worker'] if step == 12 else [])
+        fixture=program.replace(json.dumps(model_ids),json.dumps(ids))
+        total_models = len(ids)
+        pairs = [socket.socketpair() for _ in range(200 if step == 12 else 100)]
         fds = [b.fileno() for a, b in pairs]
         grant, receiver = socket.socketpair()
-        child = subprocess.Popen(['node','-e',program, *map(Path.resolve, (bundle,Path(work),wrapper)),
+        child = subprocess.Popen(['node','-e',fixture, *map(Path.resolve, (bundle,Path(work),wrapper)),
             json.dumps(db), str(desc), json.dumps(fds[:-total_models]), json.dumps(fds[-total_models:]), str(receiver.fileno())],
             cwd=work, env={'PATH':os.environ['PATH']}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             pass_fds=(*db,desc,*fds,receiver.fileno()))
@@ -300,6 +303,13 @@ with tempfile.TemporaryDirectory() as work:
                 result=detail()
                 assert [c['result'] for c in result['children']]==['left answer','right answer']
                 assert result['doneWhen']==['show the source'] and result['space']['name']=='Alpha'
+                # Manual review must reject a model pass without observed sources.
+                response(json.dumps(dict(verdict='pass',reason='Source present')))
+                request('bunny/review',dict(sessionId=done,turnId=result['turnId']))
+                for _ in range(20):
+                    time.sleep(.05)
+                    if detail()['review']['verdict']!='checking': break
+                assert detail()['review']['verdict']=='uncertain',detail()
                 response(json.dumps(dict(verdict='revise',reason='Missing source')))
                 request('bunny/review',dict(sessionId=done,turnId=result['turnId']))
                 for _ in range(20):
@@ -413,14 +423,14 @@ with tempfile.TemporaryDirectory() as work:
                 options=request('bunny/spaces',dict(op='settings',slots=0,autoReview=True,
                     autoRework=True,childLimit=1,revision=cleared['revision']))
                 assert options['slots']==0 and options['childLimit']==1 and options['autoRework']
-                action('background_task',dict(prompt='Review corrections',doneWhen=['check arithmetic']))
+                action('background_task',dict(prompt='Review corrections',doneWhen=['provide corrections']))
                 response('Assigned review corrections')
                 request('bunny/send',dict(text='Please delegate corrections to a new task'))
                 wait_for('completed')
                 sid, = [t['id'] for t in request('bunny/spaces',dict(op='list'))['tasks'] if t['state']=='running']
                 for index,reason in enumerate(['Check arithmetic again','Check dates','Stop after this review']):
                     response(json.dumps(dict(verdict='pass' if index==2 else 'revise',reason=reason)))
-                    raw(providers[-6+index],[dict(type='content_block_delta',
+                    raw(providers[-8+index],[dict(type='content_block_delta',
                         delta=dict(type='text_delta',text='Revision '+str(index)))])
                 for _ in range(30):
                     time.sleep(.05)
@@ -432,6 +442,46 @@ with tempfile.TemporaryDirectory() as work:
                 assert final['task']['state']=='completed',final
                 assert sum(e['type']=='message.user' and 'Bunny 自动返工' in e['payload']['text']
                            for e in final['events'])==2, final
+                # Chief V2. Local SSE only. Exercise the original SQLite
+                # repository and scheduler through approval, stop and handoff.
+                board('settings',slots=2,autoReview=False,autoWake=False,revision=options['revision'])
+                action('assignment_create',dict(prompt='Check inventory',done_when=['state the result']))
+                response('Assigned')
+                request('bunny/send',dict(text='Delegate inventory',dispatchProject=project))
+                wait_for('completed')
+                def running_inventory():
+                    for _ in range(40):
+                        current=[r['id'] for r in projects() if r['state']=='running']
+                        if len(current)==1:return current[0]
+                        time.sleep(.05)
+                    raise AssertionError((projects(),request('bunny/state')['messages'][-1]))
+                old=running_inventory()
+                snapshot=request('bunny/task',dict(sessionId=old))['task']
+                request('bunny/task/stop',dict(sessionId=old,version=snapshot['interruptVersion'],advance=False))
+                assert request('bunny/task',dict(sessionId=old))['task']['state']=='stopped'
+                def confirm_chief(tool,args):
+                    action(tool,args)
+                    request('bunny/send',dict(text='Please continue inventory',dispatchProject=project))
+                    row=wait_for('completed')['messages'][-1]
+                    card=row['ask']['permission']
+                    assert card['action']==tool and card['risk']=='high'
+                    decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                        **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                    response('Acknowledged')
+                    request('bunny/send',decision)
+                    wait_for('completed')
+                    request('bunny/send',decision,expect=409)
+                confirm_chief('session_send',dict(session_id=old,content='Check count only'))
+                assert request('bunny/task',dict(sessionId=old))['task']['state']=='stopped'
+                confirm_chief('assignment_create',dict(takes_over=old,prompt='Check remaining inventory'))
+                successor=running_inventory()
+                assert successor!=old and request('bunny/task',dict(sessionId=old))['task']['state']=='cancelled'
+                assert request('bunny/task',dict(sessionId=successor))['task']['doneWhen']==['state the result']
+                raw(providers[-4],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Inventory verified'))])
+                for _ in range(30):
+                    time.sleep(.05)
+                    if request('bunny/task',dict(sessionId=successor))['task']['state']=='completed': break
+                else: raise AssertionError('successor did not finish')
             if step == 10:
                 # Hold a real worker stream open, queue another message and
                 # interrupt only the old turn. Keep the original session ID.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from 'node:crypto';
 // Parent grants specific, versioned, same-task text artifacts, never a file store.
 export const childRoles = ['worker', 'explore', 'verifier'];
 export const evidenceTool = {
@@ -106,7 +107,26 @@ export const helperTool = {
   },
 };
 
-export function mainHelpers({ model, limit, execute, ctx, web, currentLimit=()=>limit }) {
+// Opaque handles live only while a main-chat helper is active. Never expose
+// prompts or model output in the progress API.
+export function helperControls() {
+  const active=new Map();
+  return {
+    register(role, controller) {
+      const id=randomUUID();
+      active.set(id,{role,controller});
+      return ()=>active.delete(id);
+    },
+    list:()=>Array.from(active,([id,{role}])=>({id,role})),
+    stop(id) {
+      const entry=active.get(id);
+      if (!entry || entry.controller.signal.aborted) throw Error('version_conflict');
+      entry.controller.abort();
+    },
+  };
+}
+
+export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls, currentLimit=()=>limit }) {
   if (!model || !Number.isInteger(limit) || limit < 1) return null;
   let running = 0;
   return async (args) => {
@@ -135,16 +155,21 @@ export function mainHelpers({ model, limit, execute, ctx, web, currentLimit=()=>
     if (running >= Math.min(limit,currentLimit())) return { ok: false, error: 'child_limit' };
     running++;
     const role = args.subagent_type;
+    const controller=new AbortController();
+    const signal=ctx.signal ? AbortSignal.any([ctx.signal,controller.signal]) : controller.signal;
+    const check=()=>{ctx.check(); signal.throwIfAborted();};
+    const release=controls?.register(role,controller);
     try {
       const result = await execute({
         model,
         prompt: args.prompt + '\nCompletion criterion: ' + args.done_when,
-        grant: { role, web },
-        check: ctx.check,
+        grant: { role, web:web && ((name,params)=>{check();return web(name,params,signal);}) },
+        check,
+        onUsage: onUsage && ((usage,cached,retries)=>onUsage(role,usage,cached,retries)),
         client: ctx.client,
-        signal: ctx.signal,
+        signal,
       });
-      ctx.check();
+      check();
       if (typeof result !== 'string' || !result.trim()) throw Error();
       return {
         ok: true,
@@ -155,8 +180,10 @@ export function mainHelpers({ model, limit, execute, ctx, web, currentLimit=()=>
       };
     } catch {
       ctx.check();
-      return { ok: false, error: 'helper_unavailable' };
+      ctx.signal?.throwIfAborted();
+      return { ok: false, error: controller.signal.aborted?'helper_stopped':'helper_unavailable' };
     } finally {
+      release?.();
       running--;
     }
   };
