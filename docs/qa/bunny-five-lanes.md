@@ -1,33 +1,32 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny 五台 Codex 并行任务单
 
-仓库 Wzdhehe/minimax-bot-android。分工起点为 feat/t-plugins 上的 1507981ad0d9a9f7427debcc1ef0f40039eea30a。5 台含主控 A。以下是交接稿，用户已确认 D 正在开发 Chief V2，其余 B、C、E 的接单情况未确认。
+仓库 Wzdhehe/minimax-bot-android。五台含主控 A。B、D 已由用户确认在开发，C、E 为建议分工。B 基于 b1b5917，D 保留原有历史，C、E 如未开工可从 feat/t-plugins 最新提交建立独立工作树。
 
 ## 各台共用说明
 
-先读仓库 AGENTS.md、dsh-go/AGENTS.md、docs/HANDOFF.md 和 docs/BUNNY-DEBUG-ROADMAP.md，检查远端最新提交是否已解决本任务。D 继续原有分支和提交历史，其他路使用独立工作树，从以上提交切自己的分支。若已有同名分支，先检查归属，保留已有提交。按阶段推送到自己的分支，交接与 roadmap 增量写在 docs/qa/lane-代号.md，代号换成自己的字母。请勿同时编辑共享文档、压入其他人的补丁或推送 feat/t-plugins、main、dev/integration。不强推，不发 PR、APK 或 ZIP。每个阶段交回分支、提交 SHA、修改文件、复现步骤、测试结果、未验项和跨模块需求。A 收到一阶段就验证并合入，同步共享 roadmap 和 HANDOFF。全组不用互等。
+先读 AGENTS.md、dsh-go/AGENTS.md、docs/HANDOFF.md 和 docs/BUNNY-DEBUG-ROADMAP.md。保留各自现有分支和他人提交。B 按已有独立交付方式提交给 A，其余各路分阶段推到各自分支。回传基线、提交号或增量、修改文件、复现步骤、测试结果和未验项。仅 A 更新共享文档和 feat/t-plugins。各路不强推、不改 main 或 dev/integration。按阶段验收，不等全组完工。
 
-## A · 满额主控 · 当前会话
+## A · 满额主控 · feat/t-plugins
 
-负责 feat/t-plugins 的集成。负责共享文档与集成。D 开发期间，A 避免并行改动 bunny-preview.mjs、bunny-actions.mjs、bunny-chief-wake.mjs 和 bunny-task-scheduler.mjs，由 D 在独立分支实现 Chief，A 负责试合并和回归。维护定时派发、报告归属、通知恢复，做 P2-9 收件箱后端性能基线。B 的调度接口和 C 的客户端需求在这里对接。检查每路合入前后的代码差异与 CI，保留已有改动。
+A 负责集成、定时派发、报告归属、通知恢复、收件箱后端和共享文档。接回 Android 编译检查、系统唤醒及 Ubuntu P3-1。先查 [Android 探针编译失败](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/50660315168/job/156321390112) 中 AccountBroker 缺少的 BunnyMmx 与 BotRuntimeManager，保留订阅清理与模型刷新。系统唤醒只触发调度检查，不重复派发。Ubuntu 竞态先复现再修改。这些事项仍待处理。
 
-A 接回原 D 的 Ubuntu P3-1，排在集成阻塞之后。仅在可控时序下复现 TaskBroker 成功返回与 watchdog 清理竞态后修改，覆盖取消、超时、成功结果可读取。
+## B · 满额 · T-Bunny-Browser-Fix · fix/bunny-main-browser
 
-## B · 满额 · work/bunny-android-wake
+按 B 的开发汇报登记，尚无已验证交付。主聊直接使用内置浏览器，模型决定普通请求是否派发。删除问候语裁剪和关键词项目路由。真实派工回执约束对用户的成功报告。预览沿用长方形、接管、交还、停止，点击放大暂缓。
 
-第一阶段先恢复 Android 编译。查看 [失败日志](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/50660315168/job/156321390112)。AccountBroker.kt 第 94、95 行在 android-broker-probe 中找不到 BunnyMmx 和 BotRuntimeManager。核对实际产品与探针源码范围，隔离宿主回调依赖，保留账号失效后订阅关闭、默认模型清空、媒体授权失效和模型目录刷新。不删检查、不用空实现掩盖产品问题。编译并复测账号专项，先交这一阶段。
-
-第二阶段仅负责 Android 的 BotRuntimeService、系统调度、启动恢复和相关测试。先列出常驻、休眠、进程回收、重启、手动停止和系统强停的行为，给 A 最近到期时间、计划版本与唤醒检查接口草案。Android 只发检查信号，由 Node 认领，不能另建执行队列。测试改期、暂停、删除后旧唤醒、重复信号和跨重启。遵循 Android 后台限制，保留现有错过策略与用户停止意图。不要直接改 JS 或 Flutter。源码编译、模拟器和真机结果分开写。
+- B 负责 bunny-actions.mjs、bunny-browser.mjs、bunny-chief-projects.mjs、bunny-dispatch-receipts.mjs 和 bunny-preview.mjs 的独立接线。Flutter 负责 bunny_browser.dart、bunny_phone.dart、bunny_ask_card.dart、bunny_task_controls.dart、bunny_home.dart 的必要接线，以及对应 Android 权限和测试。
+- B 不推共享分支、不改 HANDOFF。验收以独立增量、wiring.patch、测试报告、官方对照及 SHA256 清单为准。A 核对接线是否已含在增量内，避免重复应用。现阶段未收到交付物。
+- 普通浏览以开关为前提，Phone Use 还须系统授权。验收开关关闭、授权中途撤销、接管、交还、停止、主聊与任务切换、租约释放。登录、验证码、支付、敏感操作和视觉外发保留保护。只用模拟数据测审批。
+- 覆盖主聊直接浏览成功且无派工、真实派发、复用既有任务、等待依赖、失败、结果未知和伪造 ID。成功报告须对应本轮真实回执。删除关键词启发式后仍验用户明确禁止派工及审批续轮，不能用假回执代替执行约束。
 
 ## C · 50 额度 · work/bunny-chat-state
 
-只改 Flutter 主聊、时间线和对应测试。先查 docs/qa/code-review-68898b0.md 的 P2-3。在最新 30 条以外的旧消息设置和取消表情、编辑说明，验证即时显示、失败回滚、重新进入后与服务端一致。单独交付。
-
-再查 P2-9。量化首页空闲、任务详情遮盖、后台、重新回前台的 task/inbox 请求次数。合并在途刷新，保留回前台立即刷新、待审批和未读报告提醒。不得通过拉长全局等待掩盖问题。服务端修改交给 A。独占 bunny_home.dart、bunny_timeline.dart，不碰定时编辑器和原生代码。
+先做 P2-3 旧分页表情和说明的状态合并、bunny_timeline.dart 及独立测试。复测设置、取消、失败回滚与跨页刷新。P2-9 先测请求次数和在途合并，保留待审批提醒及回前台立即刷新。暂不改 bunny_home.dart、审批卡、任务控制和浏览器文件。所需主聊调用点交 A 在 B 接线后合入。已有改动保留并单列差异。
 
 ## D · 30 额度 · feat/chief-v2-reliability（正在开发）
 
-保留现有分支，不另开 Ubuntu 工作。已推送 0fdbd02、f76c0eb。先完成 Peer 即时唤醒和统一 Wake Runtime，验证跨项目隔离、同一事件只处理一次、重启恢复及不确定结果不重派。每项分开交付，P0 不等 P1。D 的 Wake 指运行时内部事件，B 的唤醒指 Android 系统调度。
+保留现有分支，不另开 Ubuntu 工作。已推送 0fdbd02、f76c0eb。先完成 Peer 即时唤醒和统一 Wake Runtime，验证跨项目隔离、同一事件只处理一次、重启恢复及不确定结果不重派。每项分开交付，P0 不等 P1。D 的 Wake 指运行时内部事件。Android 系统调度由 A 接回。D 的 f76c0eb 已修改 bunny-actions.mjs 和 bunny-preview.mjs，保留原提交，新增工作避开 B 的共享文件、派工回执和权限链。确需接线时单列调用点给 A。
 
 P1 按阶段交付动态 mcode-state、运行中 Steering、Verdict、授权文件交接和并发与累计预算分离。中断后续跑不计作实时 Steering。P2 回访和记忆后排。D 已报告前四项完成，仍需集成验证。无需重做已提交的内容。
 

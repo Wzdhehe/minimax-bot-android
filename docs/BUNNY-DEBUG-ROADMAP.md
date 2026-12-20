@@ -1,19 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Preview 故障排查路线图
 
-## Bunny · 五路分工建议
+## Bunny · 五路协作
 
-共同起点是 feat/t-plugins 上的 1507981。详见[五路任务单](qa/bunny-five-lanes.md)。用户确认一台 30 额度正在补 Chief V2，列为 D。B、C、E 仍为建议分工。D 延续已有分支。每路先复现再改动，独立分支按验证阶段推送并记录测试和未验项。共享文件由 A 集成，其他路的交接和路线图记录放在各自分支的 docs/qa/lane-代号.md，回传提交号。保留其他人的提交，不强推，不直接改 main 或 dev/integration。
+[五路任务单](qa/bunny-five-lanes.md) 已按 B、D 实际汇报调整。C、E 接单情况未确认。
 
-| 负责人 | 建议分支 | 范围及交付 |
+| 负责人 | 分支 | 范围 |
 | --- | --- | --- |
-| A 满额，当前实例 | feat/t-plugins | 负责 Node 调度、bunny-preview.mjs、汇报、收件箱后端、共享桥接与集成验证。统一更新 HANDOFF 和路线图。 |
-| B 满额 | work/bunny-android-wake | 先修复探针编译缺失 BunnyMmx 和 BotRuntimeManager（任务 156321390112），再做系统唤醒。验证进程存活、休眠、进程死亡、用户停止的区别，再实现最近到期计划的登记、取消与核对。只触发调度检查，不在 Android 重复派发。 |
-| C 50 | work/bunny-chat-state | Flutter 主聊与时间线。复现 P2-3 旧分页表情及说明刷新，再做 P2-9 前台轮询优化。保留审批、未读提醒和回前台立即刷新。 |
-| D 30 · 在做 | feat/chief-v2-reliability | Chief V2，先完成 Peer 即时唤醒与统一 Wake Runtime，再分阶段完成 P1。Ubuntu P3-1 由 A 接回排队。 |
-| E 30 | work/bunny-node-input | Node full ICU 构建输入恢复。验证来源、过期处理与 API 26/35 验收路径，保留输入校验。 |
+| A 满额 | feat/t-plugins | 集成、Cron、收件箱后端，接回 Android 编译探针、系统唤醒和 Ubuntu P3-1。 |
+| B 满额 · 在做 | fix/bunny-main-browser | T-Bunny-Browser-Fix，基于 b1b5917。主聊浏览、模型路由、真实派工回执、Phone Use 权限及预览。尚未验证。 |
+| C 50 | work/bunny-chat-state | 旧分页和时间线独立逻辑、收件箱性能测量。暂避 bunny_home.dart。 |
+| D 30 · 在做 | feat/chief-v2-reliability | Peer 即时唤醒、统一 Wake Runtime、Chief P1。保留已有提交，新增工作避开浏览器和审批链。 |
+| E 30 | work/bunny-node-input | Node full ICU 验证产物恢复。 |
 
-B 先回传 Android 接口草案，A 对接 Node。C、D、E 可独立进行。各路每个阶段按提交号交 A 验证后合入，不等待全组完工。
+B 报告的文件清单和 D 的 f76c0eb 在 bunny-actions.mjs、bunny-preview.mjs 重叠。B 使用独立接线补丁，A 对照双方基线分段集成，保留接手确认、远端工具审批和用户明确禁止派发的约束。C 的主聊调用点待 B 接线后集成。未收到 B 的代码或验证结果。
 
 ### Chief V2 合入前检查
 
