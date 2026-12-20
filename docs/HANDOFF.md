@@ -7,6 +7,7 @@
 
 - P2-5：已上传的 picked 文件在工作区过期后要求重新选择，避免持续误报 input_budget。Ubuntu tools 与 broker/session 测试 11/11。未验证设备初次启动。
 - P2-1、P2-4、P2-8：价格和引用缺少本轮抓取证据时降为不确定，大组分页复核并核对跨页依赖，创建失败保留计划供后续同组唤醒重试。autonomy 与 chief-mobile 23/23。
+- P2-2、P3-3：简报只取对应结束事件的报告，偏好游标按 ID 升序分批推进。continuity 25/25。三阶段源码合计 Node 356/356，可靠性 39 通过、3 跳过（Tool Runtime、Chief V2 和 CSV 联验），soak 和宿主基准通过。
 
 ## Bunny · 68898b0 后续合并与排障
 

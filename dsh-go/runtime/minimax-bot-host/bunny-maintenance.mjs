@@ -72,8 +72,8 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     }
     const saved = notes.handle({ op: 'list' });
     if (!saved.enabled) return;
-    const rows = db.prepare(select + ' AND m.id>? ORDER BY m.id DESC LIMIT 100').all(session, cursor);
-    for (const row of rows.reverse()) {
+    const rows = db.prepare(select + ' AND m.id>? ORDER BY m.id ASC LIMIT 100').all(session, cursor);
+    for (const row of rows) {
       const text = extract(row);
       if (text) db.prepare('INSERT OR IGNORE INTO bunny_candidates VALUES(?,?)').run(row.msg_id, hash(text));
     }
@@ -82,6 +82,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       'DELETE FROM bunny_candidates WHERE rowid NOT IN (SELECT rowid FROM bunny_candidates ORDER BY rowid DESC LIMIT 12)',
     );
     candidates(saved.items);
+    if (rows.length === 100) touch(1000);
   }
   function handle(body) {
     const current = notes.handle({ op: 'list' });

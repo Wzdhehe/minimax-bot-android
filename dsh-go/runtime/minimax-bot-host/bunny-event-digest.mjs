@@ -8,10 +8,10 @@ const states={completed:'已完成',failed:'失败，待核查',aborted:'已停�
 export function digestEvents(db,space,scope) {
   const bins={'约定':[], '最新进展':[], '进展':[], '已定事项':[], '待定问题':[]};
   const reports=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_task_reports'").get()
-    ? db.prepare('SELECT report_key,meta_json FROM bunny_task_reports WHERE session_id=? ORDER BY created_at_ms DESC,report_key DESC LIMIT 1') : null;
+    ? db.prepare('SELECT report_key,meta_json FROM bunny_task_reports WHERE session_id=? AND dedupe_key=? LIMIT 1') : null;
   const recent=db.prepare(`SELECT session_id,max(created_at_ms) stamp FROM bunny_task_events
     GROUP BY session_id ORDER BY stamp DESC,session_id`).all();
-  const events=db.prepare(`SELECT seq,type,payload_json FROM bunny_task_events WHERE session_id=?
+  const events=db.prepare(`SELECT seq,type,payload_json,round_id,dedupe_key FROM bunny_task_events WHERE session_id=?
     AND type IN ('message.assistant','message.user','request.created','request.resolved','task.ended','round.started')
     ORDER BY seq DESC LIMIT 64`);
   const title=db.prepare("SELECT seq,payload_json FROM bunny_task_events WHERE session_id=? AND type='task.created' ORDER BY seq LIMIT 1");
@@ -28,12 +28,14 @@ export function digestEvents(db,space,scope) {
       seen.add(heading+line);
       bins[heading].push({line:'- '+label+' · '+line,task:id,seq,report});
     };
-    const report=reports?.get(id);
     const resolved=new Set();
     let goal=false;
     // Rank literal report sentences. Prefer test results, numbers and
     // evidence over boilerplate. Keep negative qualifiers and exact wording.
-    function summarize(row){
+    function summarize(row,event){
+      // Match recordTaskEnded's delivery key even when reports arrive out of order.
+      const key=event.dedupe_key ?? ('task.ended:'+row.state+':'+(event.round_id ?? id));
+      const report=reports?.get(id,key);
       if(!report) return;
       let meta;
       try { meta=JSON.parse(report.meta_json); } catch { return; }
@@ -70,7 +72,7 @@ export function digestEvents(db,space,scope) {
         if(status) { questionsDone=true; continue; }
         status=true;
         closed=row.type==='task.ended';
-        if(closed) summarize(data);
+        if(closed) summarize(data,row);
         const state=closed?states[data.state]:'进行中';
         if(state) add('进展',state,row.seq);
         if(data.state==='failed') add('待定问题','执行失败，需核查原因',row.seq);

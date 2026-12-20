@@ -22,12 +22,12 @@ function fixture(t){
     const db=f.db=new DatabaseSync(join(dir,'test.db'));
     db.exec(`CREATE TABLE IF NOT EXISTS local_runtime_message_rows(id INTEGER PRIMARY KEY,msg_id,session_id,role,data_json);
       CREATE TABLE IF NOT EXISTS preview_messages(id PRIMARY KEY,meta);
-      CREATE TABLE IF NOT EXISTS bunny_task_events(session_id,seq,type,payload_json,created_at_ms,PRIMARY KEY(session_id,seq))`);
+      CREATE TABLE IF NOT EXISTS bunny_task_events(session_id,seq,type,payload_json,created_at_ms,round_id,dedupe_key,PRIMARY KEY(session_id,seq))`);
     f.add=(id,text,meta={},role='user')=>{
       db.prepare("INSERT INTO local_runtime_message_rows VALUES(NULL,?,'root',?,?)").run(id,role,JSON.stringify({bunnyTurn:id,msg_content:text}));
       db.prepare('INSERT INTO preview_messages VALUES(?,?)').run(id,JSON.stringify(meta));
     };
-    f.event=(id,seq,type,data)=>db.prepare('INSERT INTO bunny_task_events VALUES(?,?,?,?,?)').run(id,seq,type,JSON.stringify(data),now()+seq);
+    f.event=(id,seq,type,data)=>db.prepare('INSERT INTO bunny_task_events(session_id,seq,type,payload_json,created_at_ms) VALUES(?,?,?,?,?)').run(id,seq,type,JSON.stringify(data),now()+seq);
     f.briefs=createBriefs(db,now,id=>id==='t'?f.space:'beta');
     f.notes=createBunnyNotes({db,now});
     f.upkeep=createMaintenance({db,now,session:main,notes:f.notes,briefs:f.briefs,busy:()=>false});
@@ -271,10 +271,10 @@ test('bounded retrieval prioritizes related memory and preserves ledger',t=>{
 
 test('rank report evidence and decisions, maintain goal and source under project moves',t=>{
   const f=fixture(t);
-  f.db.exec('CREATE TABLE bunny_task_reports(session_id,report_key,meta_json,created_at_ms)');
-  f.db.prepare('INSERT INTO bunny_task_reports VALUES(?,?,?,?)').run('t','r1',JSON.stringify({
+  f.db.exec('CREATE TABLE bunny_task_reports(session_id,report_key,meta_json,created_at_ms,dedupe_key)');
+  f.db.prepare('INSERT INTO bunny_task_reports VALUES(?,?,?,?,?)').run('t','r1',JSON.stringify({
     state:'completed',finalReply:'已收到。我们决定采用双库。仍需核验真机。测试通过 42 项。来源 https://ci.example.org/run/3。验证码 123456。谢谢。'
-  }),1);
+  }),1,"task.ended:completed:t");
   f.event('t',1,'task.created',{title:'迁移'});
   f.event('t',2,'message.user',{text:'目标：保持可回滚'});
   f.event('t',3,'task.ended',{state:'completed'});
@@ -335,4 +335,33 @@ for(const status of ['missed','reviewed']) test(status+' check requires explicit
   await f.s.tick();
   assert.equal(f.visits,1);
   assert.equal(f.observed.check,'Check CI once');
+});
+
+test('a new completion cannot inherit a previous report while delivery is pending',t=>{
+  const f=fixture(t);
+  f.db.exec('CREATE TABLE bunny_task_reports(session_id,report_key,meta_json,created_at_ms,dedupe_key)');
+  const report=(id,text)=>f.db.prepare('INSERT INTO bunny_task_reports VALUES(?,?,?,?,?)')
+    .run('t','r'+id,JSON.stringify({state:'completed',finalReply:text}),1,'task:ended:round:'+id);
+  const end=id=>{
+    f.event('t',id,'task.ended',{state:'completed'});
+    f.db.prepare('UPDATE bunny_task_events SET dedupe_key=? WHERE seq=?').run('task:ended:round:'+id,id);
+  };
+  end(1);
+  report(1,'测试通过 42 项');
+  assert.match(f.briefs.read('alpha').summary,/42/);
+  end(2);
+  assert.doesNotMatch(f.briefs.read('alpha').summary,/42/);
+  report(2,'测试通过 57 项');
+  assert.match(f.briefs.read('alpha').summary,/57/);
+});
+
+test('maintenance advances through a backlog without skipping early preferences',t=>{
+  const f=fixture(t);
+  f.upkeep.handle({op:'toggle',version:f.notes.context().version,enabled:true});
+  f.add('early','我偏好中文回答');
+  for(let i=0;i<201;i++) f.add('ordinary'+i,'普通消息');
+  f.add('late','我偏好简短回复');
+  for(let i=0;i<3;i++) f.upkeep.sweep();
+  const ids=f.upkeep.handle({op:'list'}).candidates.map(x=>x.id);
+  assert.deepEqual(ids.sort(),['early','late']);
 });
