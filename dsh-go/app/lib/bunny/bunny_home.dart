@@ -719,7 +719,14 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         await localFiles?.endTurn();
         if (!mounted || id != generation) return;
       }
-      final anchor = _captureScrollAnchor();
+      // A reversed list follows the newest item at offset zero. Anchoring
+      // the previous row here would hide incoming replies and approval cards.
+      final newAsk = incoming.any((row) {
+        final ask = row['ask'];
+        return !currentIds.contains('${row['id']}') && ask is Map && ask['status'] == 'pending';
+      });
+      final followLatest = newAsk || (scroll.hasClients && scroll.offset <= 1);
+      final anchor = followLatest ? null : _captureScrollAnchor();
       final position = scroll.hasClients ? scroll.position : null;
       final anchorPixels = position?.pixels;
       final anchorMax = position?.maxScrollExtent;
@@ -742,7 +749,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         loadingOlder = false;
         if (activeId == null) selectedId = null;
       });
-      if (anchor != null) {
+      if (followLatest) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && id == generation) _jumpToBottom();
+        });
+      } else if (anchor != null) {
         var passes = 0;
         void keepAnchor() {
           if (!mounted || !scroll.hasClients) return;
@@ -1330,6 +1341,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         attachment = null;
         replyQuote = null;
       }
+    });
+    // Sending explicitly returns to the newest row even when reading history.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _jumpToBottom();
     });
     try {
       final filePayload = savedPayload['file'];
@@ -2809,7 +2824,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.add_rounded),
                   ),
-                  Flexible(child: TextButton.icon(
+                  Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
                     key: const Key('bunny.permission'),
                     style: TextButton.styleFrom(
                       foregroundColor: colors.onSurfaceVariant,
@@ -2820,8 +2835,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                     onPressed: ready && !waiting && !sending ? _choosePermission : null,
                     icon: Icon(bunnyPermissionIcon(mode), size: 17),
                     label: Text(bunnyPermissionShort(context, mode), maxLines:1, overflow:TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
-                  )),
-                  const Spacer(),
+                  ))),
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: draft,
                     builder: (_, value, _) {
@@ -3371,21 +3385,16 @@ class BunnyThinkingBubble extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final text = zh ? '正在思考' : 'Thinking';
-    if (agent) {
-      return Padding(
-        key: const Key('bunny.thinking'),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(children: [
-          Text(text, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant)),
-          const SizedBox(width: 6),
-          const BunnyThinkingDots(),
-        ]),
-      );
-    }
-    return const Padding(
-      key: Key('bunny.thinking'),
-      padding: EdgeInsets.symmetric(vertical: 12),
-      child: Align(alignment: AlignmentDirectional.centerStart, child: BunnyThinkingDots()),
+    return Padding(
+      key: const Key('bunny.thinking'),
+      padding: EdgeInsets.symmetric(vertical: agent ? 10 : 12),
+      child: Row(children: [
+        const BunnyArt(key: Key('bunny.thinking.avatar'), avatar: true),
+        const SizedBox(width: 8),
+        Flexible(child: Text(text, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant))),
+        const SizedBox(width: 6),
+        const BunnyThinkingDots(),
+      ]),
     );
   }
 }

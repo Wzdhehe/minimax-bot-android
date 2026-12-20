@@ -385,6 +385,25 @@ void main() {
     expect(find.byKey(const Key('bunny.quote')), findsNothing);
   });
 
+  testWidgets('sending from old history returns to newest row', (tester) async {
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      for (var i = 0; i < 40; i++)
+        {'id':'m$i', 'role':'assistant', 'text':'旧消息 $i', 'read':true},
+    ];
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.draft')), 'new message');
+    final dynamic live = tester.state(find.byType(BunnyHome));
+    live.scroll.jumpTo(700.0);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.send')));
+    await tester.pump();
+    expect(live.scroll.offset, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('jump-to-bottom button follows swipe direction and jumps instantly', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);

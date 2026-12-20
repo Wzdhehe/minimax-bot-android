@@ -219,6 +219,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(queued, isEmpty);
     expect(initialReads, 1, reason: 'queue edits should not reset conversation history');
+    expect(tester.getRect(find.byKey(const Key('bunny.task.append.send'))).right,
+        closeTo(tester.getRect(find.byKey(const Key('bunny.task.append.field'))).right, 1));
     await tester.tap(find.byKey(const Key('bunny.task.append.send')));
     await tester.pumpAndSettle();
     expect(actions, ['move', 'move', 'cancel', 'edit', 'cancel', 'sent']);
