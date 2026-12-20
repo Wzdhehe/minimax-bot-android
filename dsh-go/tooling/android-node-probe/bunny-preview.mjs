@@ -456,11 +456,18 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const context = createContextCompactor({
     store: contextStore,
     requestSummary,
-    estimateBudget: ({ model, latestUser }) => computeContextBudget({
-      model, effort: model.effort, system: systemPromptFor('assistant') + notes.context().system,
-      tools: toolsForRequest({ role: 'assistant', recall:true, notes: notes.context(), hasWorker: true, hasAttachments: true }),
-      attachments: null, latestUser, contextLimit: model.contextWindow,
-    }),
+    estimateBudget: async ({ sessionId, model, latestUser }) => {
+      const mainChat = sessionId === mainSessionId;
+      const role = mainChat ? 'assistant' : 'task';
+      if (mainChat) await notes.prepareMemory();
+      const saved = mainChat ? notes.context() : undefined;
+      return computeContextBudget({
+        model, effort: model.effort, system: systemPromptFor(role) + (saved?.system ?? ''),
+        tools: toolsForRequest({ role, chief:mainChat, recall:mainChat, notes:saved,
+          hasWorker:mainChat, hasAttachments:true }),
+        attachments: null, latestUser, contextLimit: model.contextWindow,
+      });
+    },
     onCommitted: sessionId => usageAnchors.invalidate(sessionId),
     now,
   });

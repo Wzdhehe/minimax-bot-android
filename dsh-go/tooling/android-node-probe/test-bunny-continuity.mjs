@@ -256,7 +256,7 @@ test('stable profile and habits survive review, scoped tasks and secrets are exc
   assert.equal(act('list').items.length,0);
 });
 
-test('bounded retrieval prioritizes related memory and preserves ledger',t=>{
+test('valid memories fit together with the separate ledger regardless of query',t=>{
   const f=fixture(t);
   const act=(op,more={})=>f.notes.handle({op,version:f.notes.context().version,...more});
   act('toggle',{enabled:true});
@@ -266,7 +266,8 @@ test('bounded retrieval prioritizes related memory and preserves ledger',t=>{
   const result=f.notes.context('绘画准备').system;
   assert.match(result,/水彩工具/);
   assert.match(result,/不要超支/);
-  assert.doesNotMatch(result,/旅行地点0/);
+  assert.match(result,/旅行地点0/);
+  assert.equal(result,f.notes.context().system);
 });
 
 test('rank report evidence and decisions, maintain goal and source under project moves',t=>{
@@ -377,4 +378,25 @@ test('reading preferences and reply language are independent candidates',async t
   for(const {id} of rows)act('adopt',{id});
   assert.match(f.notes.context().system,/英文报纸/);
   assert.match(f.notes.context().system,/中文回复/);
+});
+
+test('forgotten preferences survive restart without leaking into settings or automatic suggestions',async t=>{
+  const f=fixture(t);
+  const act=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+  act('toggle',{enabled:true});
+  f.add('first','我偏好中文回答');
+  const [{key}]=act('tidy').candidates;
+  act('adopt',{id:'first'});
+  const draft=f.notes.propose('remember',{op:'delete',key},{kind:'main',userMessageId:'forget'},f.notes.context().version);
+  assert.equal(f.notes.wasForgotten('我偏好中文回答'),false);
+  f.notes.commit({action:'remember',params:draft.body,allow:true,targetVersion:String(draft.body.version)});
+  await f.restart();
+  f.add('repeat','我偏好中文回答。');
+  const saved=act('tidy');
+  assert.equal(saved.candidates.length,0);
+  assert.equal(saved.forgotten,undefined);
+  assert.equal(f.notes.context().system,'');
+  act('save',{kind:'memory',key,text:'我偏好中文回答'});
+  assert.equal(f.notes.wasForgotten('我偏好中文回答'),false);
+  assert.match(f.notes.context().system,/中文回答/);
 });
