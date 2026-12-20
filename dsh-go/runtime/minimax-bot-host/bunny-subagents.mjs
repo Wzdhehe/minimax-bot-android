@@ -24,12 +24,12 @@ export function createSubagents({ db, execute }) {
     if (!child || child.sessionId !== sessionId) throw Error('version_conflict');
     child.controller.abort();
   }
-  async function run(ctx, prompt, model) {
+  async function run(ctx, prompt, model, grant) {
     const { sessionId, turnId, signal } = ctx;
     const controller = new AbortController();
     const cancel = () => controller.abort();
     const id = randomUUID();
-    const detail = {prompt:safeText(prompt, 800), model:model.modelId,
+    const detail = {role:grant?.role??'worker',prompt:safeText(prompt, 800), model:model.modelId,
       effort:model.effort, contextWindow:model.contextWindow, tools:[], summaries:[]};
     insert.run(id, sessionId, turnId, JSON.stringify(detail));
     signal.addEventListener('abort', cancel, {once:true});
@@ -44,7 +44,7 @@ export function createSubagents({ db, execute }) {
     try {
       check();
       const text = await execute({
-        model, prompt, signal:controller.signal, check,
+        model, prompt, grant, signal:controller.signal, check,
         client:{stream(input) {
           return ctx.client.stream({...input, onAdmitted() {
             check();
@@ -59,11 +59,11 @@ export function createSubagents({ db, execute }) {
           }
         },
         onToolCall(event) {
-          if (controller.signal.aborted || event.sequence > 6) return;
+          if (controller.signal.aborted || event.sequence > 32) return;
           const item = detail.tools[event.sequence - 1] ??= {name:event.name};
           item.status = event.status ?? 'running';
           if (event.args?.script) item.script = safeText(event.args.script, 360);
-          if (event.result) item.result = safeText(event.result, 480);
+          if (event.result && event.name!=='read_evidence') item.result = safeText(event.result, 480);
           save();
         },
       });
@@ -87,7 +87,7 @@ export function createSubagents({ db, execute }) {
     if (!limit) return null;
     const budget = () => Math.max(0,limit-count.get(ctx.sessionId).n);
     if (!budget()) return null;
-    return {limit:budget(), async delegate(prompts) {
+    return {limit:budget(), async delegate(prompts,grant) {
       ctx.check();
       if (!model) return {ok:false,error:'bunny_model_unavailable'};
       if (!Array.isArray(prompts) || !prompts.length || prompts.length > limit ||
@@ -97,7 +97,7 @@ export function createSubagents({ db, execute }) {
       const remaining = budget();
       if (prompts.length > remaining) return {ok:false,error:'child_limit',remaining};
       // Reserve the entire batch synchronously before yielding the event loop.
-      const results = await Promise.all(prompts.map(p=>run(ctx,p.trim(),model)));
+      const results = await Promise.all(prompts.map(p=>run(ctx,p.trim(),model,grant)));
       ctx.check();
       return {ok:results.every(r=>r.status==='completed'),results};
     }};

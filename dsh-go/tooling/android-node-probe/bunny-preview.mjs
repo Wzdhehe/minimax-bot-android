@@ -2,9 +2,12 @@
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
 import {
-  coordinate, quoteOf, fileOf, toolCatalog, payload, requestByteLength, systemPromptFor, toolsForRequest,
+  permissionRequired, coordinate, quoteOf, fileOf, toolCatalog, payload, requestByteLength, systemPromptFor, toolsForRequest,
   PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES, MODEL_REQUEST_MAX_BYTES,
 } from './bunny-actions.mjs';
+import {taskCheckpoints} from './bunny-harness.mjs';
+import {childInstructions,mainHelpers} from './bunny-evidence.mjs';
+import {webResult} from './bunny-web-tools.mjs';
 import {createChiefMeter,needsReview,reportFiles} from './bunny-chief-policy.mjs';
 import { createChiefWake } from './bunny-chief-wake.mjs';
 import {createBriefs} from '../../runtime/minimax-bot-host/bunny-briefs.mjs';
@@ -527,6 +530,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
           createTask: createTaskForRun, schedules, notes, recall,
+          helpers:mainHelpers({ctx,limit:board.read().child_limit,model:override('subagent',run.worker??run.model),
+            execute:executeLeaf,web:run.permissionMode==='bypassPermissions' ? async (name,params)=>{
+              ctx.check();
+              if(permission()!=='bypassPermissions' || permissionRequired(run.permissionMode,name,params))
+                return '{"ok":false,"error":"approval_required"}';
+              return webResult(ctx.client,run.model,ctx.signal,name,params);
+            }:null}),
           async publish(parts) {
             await ctx.publish(parts);
             run.progress=(run.progress??0)+parts.length;
@@ -739,18 +749,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (!entry) throw Error('bunny_model_unavailable');
     return { items, file: fileOf(input, entry) };
   }
-  const agents = createSubagents({
-    db:main.rawDb,
-    async execute({model,prompt,client,check,signal,onThinking,onToolCall}) {
+  const receipts=taskCheckpoints(main.rawDb);
+  async function executeLeaf({model,prompt,grant,client,check,signal,onThinking,onToolCall}) {
       const parts = await coordinate({
-        role:'child',model,system:'You are an isolated sub-agent. Solve only the provided subproblem. You cannot delegate, access files, contact services, or ask the user. Only offline run_code calculations are available. Return findings and limitations to your parent.',
+        role:'child',model,grant,system:childInstructions(grant),
       }, {
         client,signal,check,onThinking,onToolCall,input:[{role:'user',content:prompt}],
         code:{run:(params)=>executeBunnyCodeTool({executor:codeExecutor,signal,params})},
       },()=>{});
       return parts.join('\n');
-    },
-  });
+  }
+  const agents=createSubagents({db:main.rawDb,execute:executeLeaf});
   const ubuntuSessions = createUbuntuSessions();
   const taskExecutor = createBunnyTextExecutor({
     binding: models, streamPool:client=>streamPool(client,"task"), acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
@@ -776,7 +785,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         refreshBrowser:()=>browserStatus(ctx.client,ctx.model,ctx.signal),
         ...(round.permission?.action === 'phone_flow' && round.permission.allow
           ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),
-        permissionMode: round.permissionMode, file: media.file, quote: round.extras?.quote,
+        currentPermission:permission, permissionMode: round.permissionMode, file: media.file, quote: round.extras?.quote,
         source: { kind: 'task', sessionId: ctx.sessionId, runId: round.runId, userMessageId: ctx.userId },
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),
         ...(round.permission ? { permission: round.permission } : {}),
@@ -784,6 +793,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const result = await coordinate(run, {
           mobileSkills: plugins.turn(),
         ...ctx,
+        checkpoint:receipts(ctx.sessionId),
         children:agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model)),
         files: { store: files, taskSource: 'task:' + ctx.sessionId, attachments: { store: attachments, items: media.items,
           ...(localProvider ? { provider: localProvider } : {}) } },
