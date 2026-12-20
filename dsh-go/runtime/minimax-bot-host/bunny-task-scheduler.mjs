@@ -1197,7 +1197,7 @@ export function createBunnyTaskScheduler({
       [runtime.state,runtime.turnId,runtime.updatedAtMs].join(':');
   }
 
-  async function accept(sessionId,version,summary) {
+  async function accept(sessionId,version,summary,stillValid=()=>true) {
     if (summary!==undefined && (typeof summary!=='string'||!summary.trim()||summary.length>1000))
       throw failure('bunny_task_invalid');
     return withControl(async () => {
@@ -1205,7 +1205,7 @@ export function createBunnyTaskScheduler({
       const view=await requireTaskView(sessionId);
       const runtime=ensureRuntime(view);
       if (runtime.state!==TASK_STATES.completed || !runtime.turnId || view.assignment?.completion ||
-          rounds.has(sessionId) || store.pendingInputCount(sessionId) || chiefVersion(view,runtime)!==version)
+          rounds.has(sessionId) || store.pendingInputCount(sessionId) || chiefVersion(view,runtime)!==version || !stillValid())
         throw failure('version_conflict');
       const closed=await repo.close(sessionId,{state:'completed',by:'user',at:now(),reason:'user_marked',...(summary?{summary:summary.trim()}:{})});
       if (closed?.completion?.state!=='completed') throw failure('bunny_task_unavailable');

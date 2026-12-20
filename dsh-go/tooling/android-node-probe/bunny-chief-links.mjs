@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {deliveryJournal} from './bunny-chief-delivery.mjs';
 import { createHash } from 'node:crypto';
 const hash = (...v) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function guard(ok) {
@@ -18,6 +19,26 @@ export function chiefLinks({ db, main, scope, selected, read, repo, admit, finis
     CREATE TABLE IF NOT EXISTS bunny_chief_inbox(
     owner TEXT,request TEXT,target TEXT,project TEXT,body TEXT,created INTEGER,
     PRIMARY KEY(owner,request));`);
+  const journal=deliveryJournal(db,main);
+  const consume=db.prepare("UPDATE bunny_chief_inbox SET body='' WHERE owner=? AND target=? AND request=?");
+  function acknowledge(target,proof) {
+    journal.atomic(()=>{
+      for (const entry of journal.entries('peer')) {
+        if (entry.target===target && entry.proof===proof && journal.finish('peer',entry.item,proof))
+          consume.run(main,target,entry.item);
+      }
+    });
+  }
+  // The message store may have committed before the process died in onReply.
+  // Only a persisted assistant message for this exact turn proves receipt.
+  const stored=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_runtime_message_rows'").get()
+    ? db.prepare("SELECT 1 FROM local_runtime_message_rows WHERE session_id=? AND msg_id=? AND role='assistant'") : null;
+  journal.atomic(()=>{
+    for (const entry of journal.entries('peer')) {
+      if(stored?.get(entry.target,entry.proof)) consume.run(main,entry.target,entry.item);
+      journal.finish('peer',entry.item,entry.proof);
+    }
+  });
   const epoch = new Map();
   const generation = (old) => epoch.get(old) ?? 0;
   const row = (old) => db.prepare('SELECT * FROM bunny_chief_links WHERE owner=? AND old=?').get(main, old);
@@ -286,6 +307,8 @@ export function chiefLinks({ db, main, scope, selected, read, repo, admit, finis
       epoch.set(session, generation(session) + 1);
     },
     moved(session) {
+      for(const entry of journal.entries('peer')) if(entry.target===session)
+        journal.finish('peer',entry.item,entry.proof);
       db.prepare('DELETE FROM bunny_chief_inbox WHERE owner=? AND target=?').run(main, session);
     },
     trace(session) {
@@ -301,7 +324,8 @@ export function chiefLinks({ db, main, scope, selected, read, repo, admit, finis
         ...(prior && prior.project === here && scope(prior.old) === here ? { takes_over: prior.old } : {}),
       };
     },
-    inbox(session, consume = false) {
+    acknowledge,
+    inbox(session, replyId) {
       const project = scope(session);
       if (!project) return [];
       const rows = db
@@ -311,9 +335,10 @@ export function chiefLinks({ db, main, scope, selected, read, repo, admit, finis
         .all(main, session, project, now() - 86400000)
         .map(({ request, body }) => ({ request, ...JSON.parse(body) }))
         .filter((item) => item.from === main || scope(item.from) === project);
-      if (!consume) return rows;
-      const claim = db.prepare("UPDATE bunny_chief_inbox SET body='' WHERE owner=? AND request=? AND body!=''");
-      return rows.filter((item) => claim.run(main, item.request).changes === 1);
+      if (rows.length && typeof replyId==='string' && replyId) journal.atomic(()=>{
+        for(const row of rows) journal.begin('peer',row.request,session,replyId);
+      });
+      return rows;
     },
   };
 }

@@ -1136,6 +1136,7 @@ test('Chief mutation versions protect new queue entries and acceptance closes on
   const done=await s.getTask('job');
   await assert.rejects(s.accept('job',active.interruptVersion),/version_conflict/);
   const version=[done.state,done.turnId,done.updatedAtMs].join(':');
+  await assert.rejects(s.accept('job',version,'outdated',()=>false),/version_conflict/);
   await s.accept('job',version,'Verified A against the accepted evidence');
   assert.equal(w.assignments.get('job').completion.summary,'Verified A against the accepted evidence');
   assert.equal(w.assignments.get('job').completion.reason,'user_marked');

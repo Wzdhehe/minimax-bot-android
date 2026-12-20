@@ -72,7 +72,10 @@ export function createChief({tasks,recall,inScope,review,check,coordinator,inval
       requireThat(before===undefined || (Number.isSafeInteger(before) && before>0));
       return recall.taskPage(sessionId,t.title,before);
     }
-    const verdict=await review(t);
+    const snapshot=await review(t);
+    const verdict=snapshot?.revision ? snapshot.verdict : snapshot;
+    const current=()=>inScope(sessionId) && (!snapshot?.revision || snapshot.current());
+    requireThat(current(),'version_conflict');
     check();
     if (name==='session_get') return {ok:true,...project(t),...links?.trace(sessionId),...(plans?.parents?{depends_on:plans.parents(sessionId,inScope)}:{}),review:verdict,closed:Boolean(t.assignment?.completion),
       ...(t.assignment?.completion?.summary ? {summary:t.assignment.completion.summary}:{}),
@@ -83,7 +86,9 @@ export function createChief({tasks,recall,inScope,review,check,coordinator,inval
       requireThat(typeof summary==='string' && summary.trim() && summary.length<=1000);
       requireThat(t.state==='completed' && t.turnId && !t.assignment?.completion && (!verdict || verdict==='pass'),'version_conflict');
     } else requireThat(t.interruptVersion,'version_conflict');
-    const version=t.interruptVersion || [t.state,t.turnId,t.updatedAtMs].join(':');
+    const taskVersion=t.interruptVersion || [t.state,t.turnId,t.updatedAtMs].join(':');
+    const version=name==='assignment_summary'
+      ? taskVersion+':'+(snapshot?.revision??verdict??'unreviewed') : taskVersion;
     if (!grant) return {body:{...args,version,title:t.title.slice(0,160)},
       question:mutations.get(name)+' · '+sessionId+'\n'+JSON.stringify(t.title.slice(0,160))+
         (text||summary?'\n'+JSON.stringify(text??summary):'')};
@@ -93,7 +98,7 @@ export function createChief({tasks,recall,inScope,review,check,coordinator,inval
     if (name==='assignment_cancel') await tasks.cancelTask(sessionId,version);
     if (name==='assignment_send') await tasks.append({sessionId,text,expectedVersion:version,requestId:grant.requestId});
     if (name==='assignment_stop'||name==='assignment_cancel') invalidate?.(sessionId);
-    if (name==='assignment_summary') await tasks.accept(sessionId,version,summary.trim());
+    if (name==='assignment_summary') await tasks.accept(sessionId,taskVersion,summary.trim(),current);
     return {ok:true,sessionId,...(summary?{summary,closed:true}:{})};
   }
   return {async invoke(...args) {

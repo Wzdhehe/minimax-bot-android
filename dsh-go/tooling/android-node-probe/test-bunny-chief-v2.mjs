@@ -319,8 +319,12 @@ test('peer is consumed at most once across restarts; approval receipt stays spen
     name = 'session_send';
   const p = await f.propose(name, { session_id: 'a', content: 'reference' });
   assert((await f.apply(p, name)).ok);
-  assert.equal(f.links.inbox('a', true).length, 1);
-  assert.deepEqual(f.restart().inbox('a', true), []);
+  assert.equal(f.links.inbox('a','r1').length,1);
+  assert.equal(f.restart().inbox('a','r2').length,1);
+  f.links.acknowledge('a','r1');
+  assert.equal(f.links.inbox('a').length,1);
+  f.links.acknowledge('a','r2');
+  assert.deepEqual(f.restart().inbox('a'), []);
   assert.equal((await f.apply(p, name)).ok, false);
 });
 
@@ -384,4 +388,13 @@ test('public reads reject credential fields and local addresses before broker ad
     assert.equal(JSON.parse(output).error,'invalid_request');
   }
   assert.equal(submitted,0);
+});
+
+test('restart reconciles a committed assistant reply before peer acknowledgement',async t=>{
+  const f=world(t), name='session_send';
+  const p=await f.propose(name,{session_id:'a',content:'ref'});
+  assert((await f.apply(p,name)).ok);
+  assert.equal(f.links.inbox('a','r1').length,1);
+  f.db.exec("CREATE TABLE local_runtime_message_rows(session_id,msg_id,role); INSERT INTO local_runtime_message_rows VALUES('a','r1','assistant')");
+  assert.deepEqual(f.restart().inbox('a'),[]);
 });

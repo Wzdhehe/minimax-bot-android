@@ -304,6 +304,13 @@ with tempfile.TemporaryDirectory() as work:
                 result=detail()
                 assert [c['result'] for c in result['children']]==['left answer','right answer']
                 assert result['doneWhen']==['show the source'] and result['space']['name']=='Alpha'
+                # Manual review must reject a model pass without observed sources.
+                response(json.dumps(dict(verdict='pass',reason='Source present')))
+                request('bunny/review',dict(sessionId=done,turnId=result['turnId']))
+                for _ in range(20):
+                    time.sleep(.05)
+                    if detail()['review']['verdict']!='checking': break
+                assert detail()['review']['verdict']=='uncertain',detail()
                 response(json.dumps(dict(verdict='revise',reason='Missing source')))
                 request('bunny/review',dict(sessionId=done,turnId=result['turnId']))
                 for _ in range(20):
@@ -422,7 +429,7 @@ with tempfile.TemporaryDirectory() as work:
                 options=request('bunny/spaces',dict(op='settings',slots=0,autoReview=True,
                     autoRework=True,childLimit=1,revision=cleared['revision']))
                 assert options['slots']==0 and options['childLimit']==1 and options['autoRework']
-                action('background_task',dict(prompt='Review corrections',doneWhen=['provide sources']))
+                action('background_task',dict(prompt='Review corrections',doneWhen=['provide corrections']))
                 response('Assigned review corrections')
                 request('bunny/send',dict(text='Please delegate corrections to a new task'))
                 wait_for('completed')
