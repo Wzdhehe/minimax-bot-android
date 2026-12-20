@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "spdxLicense": "AGPL-3.0-only",
+  "scope": "Linux host Node.js baseline only; not Android device, Flutter, Kotlin/JNI, Gradle or real-provider performance.",
+  "baseline": "68898b0bb605b4b540c357ca3786381be99f0ddd",
+  "generatedAt": "2026-12-20T09:17:34.191Z",
+  "environment": {
+    "node": "v22.19.0",
+    "platform": "linux",
+    "arch": "x64",
+    "release": "5.10.134-18.0.13.lifsea8.x86_64",
+    "cpuModel": "Intel(R) Xeon(R) Platinum",
+    "cpuCount": 2,
+    "totalMemoryBytes": 5368709120,
+    "freeMemoryBytes": 5009747968
+  },
+  "config": {
+    "historySizes": [
+      1000,
+      10000,
+      50000
+    ],
+    "matrixLimits": [
+      1,
+      2,
+      4
+    ],
+    "benchmark": {
+      "limit": 4,
+      "rounds": 10,
+      "tasksPerRound": 4,
+      "delayMs": 3
+    }
+  },
+  "historyScale": [
+    {
+      "messages": 1000,
+      "seedMs": 7.26,
+      "firstListMs": 14.41,
+      "firstPageItems": 30,
+      "recentSearchMs": 35.96,
+      "recentFound": 1,
+      "oldestSearchMs": 37.25,
+      "oldestFound": 1,
+      "oldestSearchPages": 1,
+      "statsMessageBytes": 158197,
+      "statsAttachmentBytes": 128
+    },
+    {
+      "messages": 10000,
+      "seedMs": 45.28,
+      "firstListMs": 71.33,
+      "firstPageItems": 30,
+      "recentSearchMs": 194.88,
+      "recentFound": 1,
+      "oldestSearchMs": 347.54,
+      "oldestFound": 1,
+      "oldestSearchPages": 7,
+      "statsMessageBytes": 1517695,
+      "statsAttachmentBytes": 128
+    },
+    {
+      "messages": 50000,
+      "seedMs": 225.44,
+      "firstListMs": 51.76,
+      "firstPageItems": 30,
+      "recentSearchMs": 84.7,
+      "recentFound": 1,
+      "oldestSearchMs": 1729.85,
+      "oldestFound": 1,
+      "oldestSearchPages": 33,
+      "statsMessageBytes": 7697693,
+      "statsAttachmentBytes": 128
+    }
+  ],
+  "concurrencyMatrix": [
+    {
+      "limit": 1,
+      "tasks": 6,
+      "completed": 6,
+      "failed": 0,
+      "maxActive": 1,
+      "requests": 6,
+      "p50Ms": 4.08,
+      "p95Ms": 30.853
+    },
+    {
+      "limit": 2,
+      "tasks": 6,
+      "completed": 6,
+      "failed": 0,
+      "maxActive": 2,
+      "requests": 6,
+      "p50Ms": 7.213,
+      "p95Ms": 11.377
+    },
+    {
+      "limit": 4,
+      "tasks": 6,
+      "completed": 6,
+      "failed": 0,
+      "maxActive": 4,
+      "requests": 6,
+      "p50Ms": 7.225,
+      "p95Ms": 10.736
+    }
+  ],
+  "concurrencyBenchmark": {
+    "limit": 4,
+    "rounds": 10,
+    "tasksPerRound": 4,
+    "taskCount": 40,
+    "completed": 40,
+    "failed": 0,
+    "wallMs": 194.192,
+    "throughputPerSec": 205.982,
+    "failureRate": 0,
+    "latency": {
+      "count": 40,
+      "meanMs": 10.851,
+      "p50Ms": 9.773,
+      "p95Ms": 15.713,
+      "p99Ms": 16.985,
+      "maxMs": 16.985
+    },
+    "cpu": {
+      "wallMs": 194.192,
+      "cpuUserMs": 170.853,
+      "cpuSystemMs": 4.838,
+      "cpuPercent": 90.473
+    },
+    "eventLoopDelayMs": {
+      "resolutionMs": 10,
+      "meanMs": 15.016,
+      "p50Ms": 14.516,
+      "p95Ms": 20.529,
+      "p99Ms": 29.098,
+      "maxMs": 29.098
+    },
+    "memoryBytes": {
+      "baseline": 167448576,
+      "peak": 167448576,
+      "final": 157028352,
+      "growth": {
+        "first": 155140096,
+        "last": 157028352,
+        "min": 155140096,
+        "max": 157028352,
+        "delta": 1888256,
+        "percent": 1.217
+      },
+      "heapBaseline": 46113576,
+      "heapPeak": 48942744,
+      "heapFinal": 41952208,
+      "heapGrowth": {
+        "first": 47548904,
+        "last": 41942768,
+        "min": 38159032,
+        "max": 48942744,
+        "delta": -5606136,
+        "percent": -11.79
+      }
+    },
+    "fdCount": {
+      "baseline": 23,
+      "peak": 23,
+      "final": 23,
+      "growth": {
+        "first": 23,
+        "last": 23,
+        "min": 23,
+        "max": 23,
+        "delta": 0,
+        "percent": 0
+      }
+    },
+    "broker": {
+      "requests": 41,
+      "maxActive": 4,
+      "openSockets": 4
+    },
+    "growth": [
+      {
+        "atMs": 3261.624,
+        "rssBytes": 155140096,
+        "heapUsedBytes": 47548904,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3277.708,
+        "rssBytes": 155140096,
+        "heapUsedBytes": 48942744,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3299.103,
+        "rssBytes": 155140096,
+        "heapUsedBytes": 38159032,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3336.568,
+        "rssBytes": 155140096,
+        "heapUsedBytes": 39909256,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3353.484,
+        "rssBytes": 155410432,
+        "heapUsedBytes": 41557032,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3367.491,
+        "rssBytes": 155410432,
+        "heapUsedBytes": 43705360,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3383.023,
+        "rssBytes": 155680768,
+        "heapUsedBytes": 45994384,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3397.754,
+        "rssBytes": 155680768,
+        "heapUsedBytes": 48252184,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3417.88,
+        "rssBytes": 156758016,
+        "heapUsedBytes": 39263856,
+        "fdCount": 23
+      },
+      {
+        "atMs": 3442.031,
+        "rssBytes": 157028352,
+        "heapUsedBytes": 41942768,
+        "fdCount": 23
+      }
+    ]
+  }
+}

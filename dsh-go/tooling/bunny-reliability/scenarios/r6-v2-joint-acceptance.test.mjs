@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// R6: reserved joint acceptance scenarios for Harness V2, Tool Runtime and
+// Chief V2. These modules are not merged into baseline 68898b0, so every
+// scenario is BLOCKED: the manifest records wiring requirements and
+// acceptance criteria only, without inventing any V2 API name.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { REPO_ROOT } from '../helpers/common.mjs';
+
+const manifest = JSON.parse(
+  readFileSync(new URL('../fixtures/r6-v2-acceptance.json', import.meta.url), 'utf8'),
+);
+const moduleKeys = ['harness_v2', 'tool_runtime', 'chief_v2'];
+const productDirs = ['dsh-go/runtime/minimax-bot-host', 'dsh-go/tooling/android-node-probe'];
+const requiredTopics = [
+  'CSV', 'Chief 自动派发', '工作模型分析', '请求工具权限', '用户批准',
+  '工具第一次执行失败', '修复并重跑', '进程退出', '重新启动并恢复',
+  '最终生成交付物', 'Chief 复核', '主聊收到一次完整总结',
+];
+
+function assertStringArray(value, label, minLength = 1) {
+  assert.ok(Array.isArray(value) && value.length >= minLength, label + ' must be a non-empty array');
+  for (const item of value) assert.ok(typeof item === 'string' && item.trim(), label + ' entries must be strings');
+}
+
+test('R6 manifest freezes the 12-step joint scenario with explicit wiring and acceptance criteria', () => {
+  assert.equal(manifest.schemaVersion, 1);
+  assert.match(manifest.baseline, /^68898b0[0-9a-f]{33}$/);
+  assert.equal(manifest.status, 'BLOCKED');
+  assert.ok(manifest.verificationScope.includes('Host-only'));
+  assert.deepEqual(Object.keys(manifest.modules).sort(), [...moduleKeys].sort());
+  for (const key of moduleKeys) {
+    const mod = manifest.modules[key];
+    assert.equal(mod.status, 'BLOCKED');
+    assert.equal(mod.presentInBaseline, false);
+    assert.ok(typeof mod.gap === 'string' && mod.gap.length > 20);
+    assertStringArray(mod.baselineEvidence, key + '.baselineEvidence');
+    for (const file of mod.baselineEvidence) {
+      assert.equal(existsSync(join(REPO_ROOT, file)), true, 'evidence file exists: ' + file);
+    }
+    assertStringArray(mod.requiredCapabilities, key + '.requiredCapabilities');
+    assertStringArray(mod.wiringRequirements, key + '.wiringRequirements', 3);
+    assertStringArray(mod.acceptanceCriteria, key + '.acceptanceCriteria', 3);
+  }
+  assert.equal(manifest.scenarios.length, 1);
+  const scenario = manifest.scenarios[0];
+  assert.equal(scenario.id, 'R6-E2E-CSV-01');
+  assert.equal(scenario.status, 'BLOCKED');
+  assert.deepEqual([...scenario.blockedBy].sort(), [...moduleKeys].sort());
+  assert.ok(scenario.whenUnblocked.includes('update fixtures/r6-v2-acceptance.json'));
+  assertStringArray(scenario.preconditions, 'preconditions', 3);
+  assertStringArray(scenario.overallAcceptanceCriteria, 'overallAcceptanceCriteria', 3);
+  assert.equal(scenario.steps.length, 12);
+  scenario.steps.forEach((step, index) => {
+    assert.equal(step.id, 'S' + (index + 1));
+    assert.ok(typeof step.action === 'string' && step.action.trim());
+    assert.ok(typeof step.expected === 'string' && step.expected.trim());
+    assert.equal(step.status, 'BLOCKED');
+    assert.ok(Array.isArray(step.blockedBy) && step.blockedBy.length > 0);
+    for (const key of step.blockedBy) assert.ok(moduleKeys.includes(key), step.id + ' blockedBy ' + key);
+    assertStringArray(step.wiringRequirements, step.id + '.wiringRequirements');
+    assertStringArray(step.acceptanceCriteria, step.id + '.acceptanceCriteria');
+  });
+  const bucket = scenario.steps.map(step => step.action).join(' | ');
+  for (const topic of requiredTopics) {
+    assert.ok(bucket.includes(topic), 'manifest covers required step: ' + topic);
+  }
+  const text = JSON.stringify(manifest);
+  assert.doesNotMatch(text, /(?:^|[^A-Za-z0-9])(?:Bearer\s+[A-Za-z0-9._-]{8,}|sk-[A-Za-z0-9]{8,})/);
+  assert.doesNotThrow(() => JSON.parse(text));
+});
+
+test('R6 V2 interfaces remain absent from the baseline and no API was invented', () => {
+  const pattern = /(?:harness[-_]?v2|tool[-_]?runtime|chief[-_]?v2)/i;
+  const found = [];
+  for (const dir of productDirs) {
+    for (const entry of readdirSync(join(REPO_ROOT, dir), { withFileTypes: true })) {
+      if (entry.isFile() && pattern.test(entry.name)) found.push(dir + '/' + entry.name);
+    }
+  }
+  assert.deepEqual(found, [],
+    'V2-like modules detected; bind real exports in fixtures/r6-v2-acceptance.json and replace BLOCKED steps with executable acceptance tests');
+  const manifestText = JSON.stringify(manifest);
+  assert.doesNotMatch(manifestText, /"exports"\s*:\s*\[/, 'manifest must not fabricate concrete export lists');
+  assert.doesNotMatch(manifestText, /import\s+.*from/, 'manifest must not fabricate import paths or symbols');
+});
+
+for (const key of moduleKeys) {
+  const mod = manifest.modules[key];
+  test('R6 BLOCKED - ' + mod.label + ' joint acceptance cannot run before merge',
+    { skip: 'BLOCKED: ' + mod.gap }, () => {});
+}
+for (const scenario of manifest.scenarios) {
+  test('R6 BLOCKED - ' + scenario.id + ' ' + scenario.title,
+    { skip: 'BLOCKED by ' + scenario.blockedBy.join(', ') + '; see fixtures/r6-v2-acceptance.json' }, () => {});
+}

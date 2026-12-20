@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "spdxLicense": "AGPL-3.0-only",
+  "baseline": "68898b0bb605b4b540c357ca3786381be99f0ddd",
+  "generatedBy": "T-Cloud-Bunny-Reliability-V1",
+  "verificationScope": "Host-only joint acceptance design. Not an Android device, Flutter, Kotlin/JNI, Gradle or real-provider acceptance.",
+  "status": "BLOCKED",
+  "blockedReason": "Harness V2, Tool Runtime and Chief V2 are being developed in parallel and are not merged into baseline 68898b0. This file records no invented API names; each step binds only after the owning module publishes its real path and exports.",
+  "modules": {
+    "harness_v2": {
+      "label": "Harness V2",
+      "status": "BLOCKED",
+      "presentInBaseline": false,
+      "baselineEvidence": [
+        "dsh-go/tooling/android-node-probe/bunny-harness.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-events.mjs",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs"
+      ],
+      "gap": "Baseline has task checkpoints, scheduler, event store and reports, but no merged Harness V2 module or export marker. The V2 CSV intake, auto-dispatch handoff, lifecycle orchestration and single-summary assembly contract is unavailable.",
+      "requiredCapabilities": [
+        "CSV 附件进入任务上下文时的只读授权与引用传递",
+        "Chief 自动派发与 Harness 任务生命周期之间的唯一接线点",
+        "进程退出后在 SQLite 与官方 Assignment 状态之间的一致性恢复",
+        "主聊完整总结只产生一次的去重与崩溃幂等"
+      ],
+      "wiringRequirements": [
+        "Harness V2 模块所有者提供合并后的真实模块路径、导出符号清单和调用示例；本清单不预设函数名。",
+        "提供 CSV 附件进入任务的真实授权对象：附件引用 ID、只读标记、大小/哈希边界与生命周期，不得把真实用户文件或路径写进日志。",
+        "接通自动派发入口与真实 bunny-task-scheduler/bunny-task-events/bunny-task-reports；派发必须携带幂等键，重复触发不得创建第二个任务。",
+        "提供进程退出前后可验证的持久化状态字段；恢复流程必须复用真实调度器 recover 语义，不重放结果未知的外部写操作。",
+        "主聊总结输出必须与真实报告存储/事件存储对账，保证一次任务只有一条完整总结，进度消息不得冒充最终总结。"
+      ],
+      "acceptanceCriteria": [
+        "主机模拟测试中 CSV 引用可被 worker 读取，逐字节哈希与输入一致，且未授权会话无法读取。",
+        "同一用户目标重复触发自动派发，真实任务表中只存在一个活动任务与一个派发请求。",
+        "在派发前后、工具执行前后强杀子进程后重启，任务最终状态与 SQLite/官方状态一致，外部写操作未被盲目重试。",
+        "完整总结在主聊中恰好出现一次，重启与恢复都不会重复注入。"
+      ]
+    },
+    "tool_runtime": {
+      "label": "Tool Runtime",
+      "status": "BLOCKED",
+      "presentInBaseline": false,
+      "baselineEvidence": [
+        "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-files.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-file-tools.mjs",
+        "dsh-go/runtime/minimax-bot-host/bunny-workbench.mjs"
+      ],
+      "gap": "Baseline has the action loop, permission store and deliverable store, but no merged Tool Runtime contract for unified tool invocation, deterministic failure surfacing, retry eligibility and uncertain-outcome marking across process restart.",
+      "requiredCapabilities": [
+        "对 CSV 等授权附件执行受限读取/分析工具并返回结构化结果",
+        "工具权限申请与批准的一次性消费，绑定参数摘要、目标版本和来源",
+        "工具首次执行失败后的结构化错误回传与可重试边界判定",
+        "结果未知的外部写在重启后保持 needs_review/uncertain，不被自动重试吞掉"
+      ],
+      "wiringRequirements": [
+        "Tool Runtime 模块所有者提供合并后的真实模块路径、导出符号清单以及工具注册/调用方式；本清单不预设函数名。",
+        "工具调用必须接受真实 bunny-permissions 的权限请求与一次性 claim，传入 action、params digest、targetVersion、source 与过期时间；不得绕过权限存储。",
+        "工具执行失败必须返回稳定错误码和副作用是否已发生的明确标记；只有确认无副作用的失败才允许 worker 修复后重跑。",
+        "对已批准但执行结果不确定的工具调用，提供可持久化的 uncertain/needs_review 状态与恢复查询入口，重启后不得再次扣费或重复写入。",
+        "工具运行时必须接入真实交付物存储并保留版本/哈希，失败尝试不得留下半个交付物。"
+      ],
+      "acceptanceCriteria": [
+        "同一审批在主聊与任务详情并发提交时，真实权限存储只允许一次 claim，另一侧收到关闭/过期错误。",
+        "参数或目标版本在批准后变化时旧审批被拒绝，不执行工具。",
+        "注入首次工具执行失败后，worker 收到结构化错误且交付物未变化；修复后第二次执行成功并生成唯一最终版本。",
+        "在工具执行窗口强杀进程并重启，结果未知的调用被标记为待复核且未自动重试；有明确无副作用证据的失败才允许重跑。"
+      ]
+    },
+    "chief_v2": {
+      "label": "Chief V2",
+      "status": "BLOCKED",
+      "presentInBaseline": false,
+      "baselineEvidence": [
+        "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-chief-wake.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-chief-autonomy.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-chief-policy.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-chief-evidence.mjs",
+        "dsh-go/tooling/android-node-probe/bunny-chief-projects.mjs"
+      ],
+      "gap": "Baseline has Chief modules and report wake-up, but no merged Chief V2 contract covering automatic CSV task dispatch, verifier-based result review and single consolidated main-chat summary across Harness V2 and Tool Runtime.",
+      "requiredCapabilities": [
+        "根据用户提交的 CSV 目标自动派发唯一任务",
+        "使用只读 verifier 契约复核最终交付物并产出可审计结论",
+        "复核失败时触发返工或明确失败，禁止凭空通过",
+        "将最终结果合并为主聊唯一一条完整总结"
+      ],
+      "wiringRequirements": [
+        "Chief V2 模块所有者提供合并后的真实模块路径、导出符号清单、自动派发入口与复核入口；本清单不预设函数名。",
+        "自动派发必须与服务端任务创建接口对接并带幂等键；主聊与定时/自动来源同时触发时只能产生一个任务。",
+        "复核入口必须绑定只读 verifier 能力（无文件写入、网络、递归派发权限），并接收 doneWhen/验收条件、交付物 ID 与真实版本哈希。",
+        "复核结论必须有 evidence 引用与稳定状态落库；失败/超时/助手不可用时不得伪造成功。",
+        "主聊总结必须由 Chief V2 汇总后只发布一次，带任务 ID、报告键与交付物引用，重启后沿用同一报告键去重。"
+      ],
+      "acceptanceCriteria": [
+        "CSV 目标触发后只创建一个任务，任务包含明确 doneWhen 与可追溯用户原话。",
+        "最终交付物生成后触发 Chief 复核；复核器无写权限，结论和证据落库，失败路径可触发返工或任务失败。",
+        "同一任务在进程退出与重启后不会重复复核、重复报告或重复写交付物。",
+        "主聊恰好收到一条包含结果、文件引用与未决事项的完整总结，且与任务报告存储一致。"
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "id": "R6-E2E-CSV-01",
+      "title": "CSV 端到端联合验收：自动派发、权限审批、失败重试、进程退出恢复、交付与复核",
+      "status": "BLOCKED",
+      "blockedBy": [
+        "harness_v2",
+        "tool_runtime",
+        "chief_v2"
+      ],
+      "whenUnblocked": "Owner modules publish real module paths/exports → update fixtures/r6-v2-acceptance.json module.presentInBaseline=true and step bindings → replace BLOCKED test registration with executable scenario using host-only real modules + loopback fake broker → keep Android device acceptance separate.",
+      "preconditions": [
+        "基线提交 68898b0 的产品源码与权限策略不被测试修改；新增文件仅位于 dsh-go/tooling/bunny-reliability/。",
+        "测试只使用本地 loopback 假模型 broker，不调用真实收费模型、不使用真实用户数据或密钥。",
+        "主机模拟测试使用真实 SQLite 与产品模块；所有 V2 步骤在真实接口缺失时保持 BLOCKED，不臆造导出符号。"
+      ],
+      "steps": [
+        {
+          "id": "S1",
+          "action": "用户提交 CSV 附件并说明目标",
+          "expected": "CSV 作为只读授权附件进入会话与任务上下文，记录引用 ID、名称、大小与哈希；主聊展示附件卡片且不泄露本地绝对路径。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "harness_v2"
+          ],
+          "wiringRequirements": [
+            "Harness V2 公布 CSV 附件接收的真实入口、引用结构与授权边界，并与现有附件/交付物存储对接。"
+          ],
+          "acceptanceCriteria": [
+            "附件可被指定任务按引用读取，未授权会话读取被拒绝。",
+            "附件哈希与原始字节一致，日志与事件中不含本地绝对路径或凭据。"
+          ]
+        },
+        {
+          "id": "S2",
+          "action": "Chief 自动派发任务",
+          "expected": "Chief 依据用户目标自动创建一个任务并写入 doneWhen/验收条件；主聊只出现一条任务派发回执，不重复派发。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "chief_v2",
+            "harness_v2"
+          ],
+          "wiringRequirements": [
+            "Chief V2 自动派发入口接入真实任务创建接口并带幂等键；Harness V2 提供派发接线。",
+            "同一目标重复触发、主聊与定时来源并发触发时只产生一个活动任务。"
+          ],
+          "acceptanceCriteria": [
+            "任务表存在且仅存在一个活动任务，包含用户原话与明确完成条件。",
+            "重复触发自动派发不新增任务或重复模型调用。"
+          ]
+        },
+        {
+          "id": "S3",
+          "action": "工作模型分析 CSV 文件",
+          "expected": "Worker 通过 Tool Runtime 只读分析 CSV 并流式报告进度，结果包含行数/列名/关键聚合且可溯源到附件引用；不产生外部写副作用。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "harness_v2",
+            "tool_runtime"
+          ],
+          "wiringRequirements": [
+            "Tool Runtime 提供受限 CSV 读取/分析工具并校验附件授权；Harness V2 将工具结果接入 worker 回合。",
+            "模型调用走真实 broker 客户端边界，测试使用本地假 broker。"
+          ],
+          "acceptanceCriteria": [
+            "分析结果数值与合成 CSV 真值一致，超限输入被截断且有明确标记。",
+            "分析阶段不修改交付物库，不访问未授权附件。"
+          ]
+        },
+        {
+          "id": "S4",
+          "action": "请求工具权限",
+          "expected": "Worker 尝试执行需要审批的工具（如生成/覆盖交付物）时产生结构化权限请求，包含 action、参数摘要、目标版本与来源，主聊与任务详情的待审批状态一致。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "tool_runtime"
+          ],
+          "wiringRequirements": [
+            "Tool Runtime 在调用受限工具前通过真实权限存储创建权限卡，绑定 params digest、targetVersion 与 source。",
+            "主聊与任务详情共享同一权限请求记录，不得各自生成不同 requestId。"
+          ],
+          "acceptanceCriteria": [
+            "权限请求字段通过真实 validatePermissionCard 校验，主聊与任务详情引用同一 requestId。",
+            "未批准前工具未执行，交付物版本未变化。"
+          ]
+        },
+        {
+          "id": "S5",
+          "action": "用户批准工具权限",
+          "expected": "用户批准后权限被一次性消费，任务恢复执行；主聊与任务详情竞态审批时只有一个批准胜出。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "tool_runtime",
+            "chief_v2"
+          ],
+          "wiringRequirements": [
+            "Tool Runtime 通过真实权限存储 claim 消费批准，校验摘要、目标版本、来源与过期时间；Chief V2 不绕过权限。",
+            "审批后任务调度恢复路径必须幂等，不能在重启后重复消费同一批准。"
+          ],
+          "acceptanceCriteria": [
+            "并发重复批准仅一次成功，另一侧得到关闭/过期错误。",
+            "批准后目标文件或参数变化时旧批准被拒绝；来源会话不匹配时被拒绝。"
+          ]
+        },
+        {
+          "id": "S6",
+          "action": "工具第一次执行失败",
+          "expected": "在批准后的工具执行中注入确定性失败；Tool Runtime 返回稳定错误码并标明副作用是否发生，权限结果记为 failed，交付物无半成品或原子回滚。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "tool_runtime"
+          ],
+          "wiringRequirements": [
+            "Tool Runtime 提供可注入的失败边界与副作用标记，错误码稳定且不泄露上游正文或密钥。",
+            "权限存储记录本次执行 outcome=failed 与结果摘要。"
+          ],
+          "acceptanceCriteria": [
+            "第一次执行返回明确失败错误码，交付物库内容与版本保持不变。",
+            "权限记录完成且不可再次消费；worker 收到结构化错误用于修复。"
+          ]
+        },
+        {
+          "id": "S7",
+          "action": "工作模型修复并重跑",
+          "expected": "Worker 根据错误修正参数或脚本后重新发起工具执行；若参数/目标变化则必须生成新的权限请求，旧批准不得复用；第二次执行成功。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "harness_v2",
+            "tool_runtime"
+          ],
+          "wiringRequirements": [
+            "Harness V2 将失败结果回传 worker 并允许其修正后发起新尝试；Tool Runtime 按权限摘要与目标版本拒绝旧批准。",
+            "重试仅允许用于已确认无副作用的失败，不得盲目重试结果未知的外部写。"
+          ],
+          "acceptanceCriteria": [
+            "同一任务恰好出现两次工具尝试：第一次失败、第二次成功，且第二次绑定新的权限摘要/版本。",
+            "最终只产生一个交付物版本，内容与第二次成功结果一致。"
+          ]
+        },
+        {
+          "id": "S8",
+          "action": "中途模拟进程退出",
+          "expected": "在工具执行或任务回合中途用真实子进程 SIGKILL 模拟崩溃；持久化 SQLite 只保留已提交状态，未确认外部写不得被当作成功。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "harness_v2",
+            "chief_v2"
+          ],
+          "wiringRequirements": [
+            "Harness V2 明确退出窗口的状态落库时机，配合真实子进程强杀夹具；Chief V2 不提前发布结束报告。",
+            "对执行结果未知的工具调用标记 needs_review/uncertain。"
+          ],
+          "acceptanceCriteria": [
+            "子进程确实被 SIGKILL 终止；崩溃前未提交的交付物与总结不会出现在重启后状态中。",
+            "结果未知的工具调用有持久化不确定标记，不会在重启时被自动重放。"
+          ]
+        },
+        {
+          "id": "S9",
+          "action": "重新启动并恢复",
+          "expected": "新进程从 SQLite 与官方 Assignment 状态恢复任务，停在待审批或待复核边界；不重复派发、不重复模型扣费、不重复工具写。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "harness_v2",
+            "tool_runtime",
+            "chief_v2"
+          ],
+          "wiringRequirements": [
+            "Harness V2 恢复流程复用真实调度器 recover 语义；Tool Runtime 提供不确定调用查询与受控恢复；Chief V2 只对已确认完成的交付物启动复核。",
+            "恢复后提交/审批/报告键保持一致，支持一次且仅一次的外部副作用。"
+          ],
+          "acceptanceCriteria": [
+            "重启后任务不重复创建，模型请求与工具提交次数与崩溃窗口预期一致。",
+            "待审批任务恢复为等待审批，未决工具调用进入待复核，日志中无重复最终总结。"
+          ]
+        },
+        {
+          "id": "S10",
+          "action": "最终生成交付物",
+          "expected": "恢复后完成剩余步骤并生成唯一最终交付物，交付物库记录名称、版本与哈希，挂接到任务结果且无临时半成品残留。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "harness_v2",
+            "tool_runtime"
+          ],
+          "wiringRequirements": [
+            "Tool Runtime 通过真实交付物存储提交最终版本并保留版本/哈希；Harness V2 将交付物引用写入任务结果。"
+          ],
+          "acceptanceCriteria": [
+            "交付物库中仅存在一个最终文件，内容与预期 CSV 分析结果一致。",
+            "任务结果引用该交付物 ID/名称，重启前后哈希一致。"
+          ]
+        },
+        {
+          "id": "S11",
+          "action": "Chief 复核结果",
+          "expected": "Chief 以只读 verifier 契约复核最终交付物与 doneWhen，记录结论与证据；复核失败或超时不得伪造通过，必要时返工或标记失败。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "chief_v2"
+          ],
+          "wiringRequirements": [
+            "Chief V2 提供真实复核入口并接入真实 verifier 契约，复核者无文件写/网络/递归派发权限。",
+            "复核结论与证据引用持久化到真实报告/事件存储。"
+          ],
+          "acceptanceCriteria": [
+            "复核记录包含结论、逐项 doneWhen 证据与交付物版本引用。",
+            "只读复核无法写入交付物；注入失败/超时得到失败结论而非通过。"
+          ]
+        },
+        {
+          "id": "S12",
+          "action": "主聊收到一次完整总结",
+          "expected": "主聊只收到一条完整最终总结，包含结果、交付物引用与未决事项；重启、恢复或重复回调不得产生第二条最终总结。",
+          "status": "BLOCKED",
+          "blockedBy": [
+            "chief_v2",
+            "harness_v2"
+          ],
+          "wiringRequirements": [
+            "Chief V2 使用稳定报告键与真实任务报告存储发布最终总结；Harness V2 保证任务结束事件幂等。",
+            "进度消息与最终总结在结构与存储上分离，测试可区分。"
+          ],
+          "acceptanceCriteria": [
+            "主聊最终总结消息数量恰好为一，内容与任务报告存储一致。",
+            "在步骤 S8/S9 的崩溃恢复后再次触发结束回调，仍不产生第二条最终总结。"
+          ]
+        }
+      ],
+      "overallAcceptanceCriteria": [
+        "12 个步骤在主机模拟环境全部通过，且仅替换模型供应商与官方 Assignment/ingress 边界；产品状态机、权限存储、交付物存储与调度器均为真实模块。",
+        "全流程主聊最终总结恰好一条，交付物恰好一个最终版本，权限批准恰好消费一次，工具第二次执行成功。",
+        "进程强杀与恢复不重复派发、不重复扣费、不盲目重试结果未知的外部写。",
+        "所有 V2 接口以合并后的真实导出为准；任何步骤禁止使用本清单之外臆造的 API。",
+        "真实 Android 真机、Flutter、Kotlin/JNI、Gradle、APK 与真实收费模型仍为未验证项，不得由本主机场景替代。"
+      ]
+    }
+  ]
+}
