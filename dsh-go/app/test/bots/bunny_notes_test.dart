@@ -41,6 +41,23 @@ void main() {
     expect(calls.last, {'op': 'delete', 'kind': 'memory', 'key': 'format', 'version': 2});
     expect(find.text('Markdown'), findsNothing);
   });
+  testWidgets('Model suggestions require a separate switch after enabling memory', (tester) async {
+    final calls = <Map<String, dynamic>>[];
+    await tester.pumpWidget(MaterialApp(home: BunnyNotesPage(call: (action, [body]) async {
+      calls.add(body!);
+      return {'enabled': calls.length > 1, 'semantic': calls.length > 2, 'version': calls.length, 'items': []};
+    })));
+    await tester.pumpAndSettle();
+    final control = find.byKey(const Key('notes.semantic'));
+    expect(control, findsNothing);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(control).value, isFalse);
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+    expect(calls.last, {'op': 'semantic', 'enabled': true, 'version': 2});
+    expect(tester.widget<SwitchListTile>(control).value, isTrue);
+  });
   testWidgets('Ledger works with memory off, stale response requires refresh', (tester) async {
     final calls = <Map<String, dynamic>>[];
     await tester.pumpWidget(

@@ -46,20 +46,24 @@ export function createBunnyNotes({db, now = Date.now}) {
     return {version,...JSON.parse(data)};
   }
   function read() {
-    const {version,items,enabled}=state();
-    return {version,items,enabled};
+    const {version,items,enabled,semantic}=state();
+    return {version,items,enabled,...(semantic ? {semantic:true} : {})};
   }
   function wasForgotten(text) {
     return state().forgotten?.includes(fingerprint(text)) ?? false;
   }
   function change(body, sourceId, preview = false) {
-    const {version,items,enabled,forgotten=[]} = state();
+    const {version,items,enabled,semantic=false,forgotten=[]} = state();
     if (version !== body.version) throw Error('version_conflict');
-    const next = {items,enabled,forgotten};
+    const next = {items,enabled,forgotten,semantic};
     let before, after;
     if (body.op === 'toggle') {
       requireValid(!sourceId && typeof body.enabled === 'boolean');
       next.enabled = body.enabled;
+      if (!next.enabled) next.semantic=false;
+    } else if (body.op === 'semantic') {
+      requireValid(!sourceId && enabled && typeof body.enabled==='boolean');
+      next.semantic=body.enabled;
     } else {
       const {kind,op} = body;
       requireValid(kinds.includes(kind) && ['save','delete'].includes(op));

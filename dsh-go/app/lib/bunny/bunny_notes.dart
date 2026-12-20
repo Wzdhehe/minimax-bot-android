@@ -192,6 +192,14 @@ class _BunnyNotesPageState extends State<BunnyNotesPage> {
         Text(memory ? s.bunnyNotesHint : s.bunnyNotesLedgerHint),
         if (memory && snapshot!['enabled'] == true) ...[
           Text(s.bunnyChiefNoteHint),
+          SwitchListTile(
+            key: const Key('notes.semantic'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.bunnyMemoryModel),
+            subtitle: Text(s.bunnyMemoryModelHint),
+            value: snapshot!['semantic'] == true,
+            onChanged: busy ? null : (enabled) => load({'op': 'semantic', 'enabled': enabled}),
+          ),
           TextButton(onPressed: busy ? null : () => load({'op': 'tidy'}), child: Text(s.bunnyChiefNoteScan)),
           if ((snapshot!['duplicates'] as List? ?? []).isNotEmpty)
             Text("${s.bunnyChiefDuplicate} · ${(snapshot!['duplicates'] as List).join('、')}"),

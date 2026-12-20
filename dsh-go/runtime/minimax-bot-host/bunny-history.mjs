@@ -360,6 +360,7 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
         if (session===main) {
           const exists=table=>db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
           if (exists('bunny_mobile_segments')) db.prepare('DELETE FROM bunny_mobile_segments WHERE session=?').run(session);
+          if (exists('bunny_memory_review')) db.exec('DELETE FROM bunny_memory_review');
           if (exists('bunny_candidates')) db.exec('DELETE FROM bunny_candidates');
           if (exists('bunny_upkeep')) db.exec('UPDATE bunny_upkeep SET cursor=0');
         }

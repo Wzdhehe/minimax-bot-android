@@ -5474,8 +5474,20 @@ abstract class L10n {
   /// No description provided for @bunnyChiefNoteHint.
   ///
   /// In zh, this message translates to:
-  /// **'空闲 30 分钟后在本机整理明确偏好。仅确认后保存。'**
+  /// **'空闲 30 分钟后在本机查找主聊和任务补充中的明确偏好。仅确认后保存。'**
   String get bunnyChiefNoteHint;
+
+  /// No description provided for @bunnyMemoryModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'用模型整理记忆建议'**
+  String get bunnyMemoryModel;
+
+  /// No description provided for @bunnyMemoryModelHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'将新筛选的个人陈述和已保存的偏好发给主聊模型，识别长期偏好与更正。可能产生费用。'**
+  String get bunnyMemoryModelHint;
 
   /// No description provided for @bunnyChiefAdopt.
   ///

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Offline only. Keep source IDs, never another copy of message contents.
+// Local by default. Keep source IDs, never another copy of message contents.
 import { createHash } from 'node:crypto';
 const idle = 30 * 60_000;
-import { preference, normalized as norm, matches, topic } from './bunny-preferences.mjs';
+import { preference, memoryStatement, sensitive, normalized as norm, matches, topic } from './bunny-preferences.mjs';
 export { preference };
-export function createMaintenance({ db, session, notes, briefs, now = Date.now, busy }) {
+export function createMaintenance({ db, session, notes, briefs, now = Date.now, busy, classify }) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_candidates(id TEXT PRIMARY KEY,digest TEXT);
     CREATE TABLE IF NOT EXISTS bunny_upkeep(singleton INTEGER PRIMARY KEY, cursor INTEGER,last INTEGER);
     INSERT OR IGNORE INTO bunny_upkeep VALUES(1,0,0)`);
@@ -12,11 +12,14 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
   // scheduled inputs, approvals, model rework and peer messages never enter it.
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_user_followups(
     input_id INTEGER PRIMARY KEY, session_id TEXT NOT NULL, digest TEXT NOT NULL, scanned INTEGER NOT NULL DEFAULT 0)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_memory_review(
+    id TEXT PRIMARY KEY, digest TEXT NOT NULL, version INTEGER NOT NULL, merge_json TEXT)`);
   const state = () => db.prepare('SELECT * FROM bunny_upkeep').get();
   const select = `SELECT m.id,m.msg_id,m.data_json,p.meta FROM local_runtime_message_rows m
     JOIN preview_messages p ON p.id=m.msg_id WHERE m.session_id=? AND m.role='user'`;
   const hash = (s) => createHash('sha256').update(s).digest('hex');
-  function extract(row) {
+  const fingerprint = item => hash(JSON.stringify([item.key,item.text]));
+  function extract(row,semantic=false) {
     if (!row) return;
     const info = JSON.parse(row.meta),
       message = JSON.parse(row.data_json);
@@ -30,49 +33,108 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       !message.bunnyTurn
     )
       return;
-    return preference(message.msg_content);
+    return preference(message.msg_content) ?? (semantic ? memoryStatement(message.msg_content) : undefined);
   }
   const sourcePrefix='task.user.';
-  function taskText(row) {
+  function taskText(row,semantic=false) {
     if (!row || row.kind!=='append' || row.state!=='done' || hash(row.content)!==row.digest) return;
-    return preference(row.content);
+    return preference(row.content) ?? (semantic ? memoryStatement(row.content) : undefined);
   }
   const taskSelect=`SELECT f.input_id,f.digest,i.content,i.kind,i.state FROM bunny_user_followups f
     JOIN bunny_task_inputs i ON i.input_id=f.input_id AND i.session_id=f.session_id`;
   function capture(input) {
-    if (!notes.handle({op:'list'}).enabled || input.kind!=='append' || input.extras ||
-        input.requestRef || !preference(input.content)) return;
+    const saved=notes.handle({op:'list'});
+    if (!saved.enabled || input.kind!=='append' || input.extras ||
+        input.requestRef || !(preference(input.content) || (saved.semantic && memoryStatement(input.content)))) return;
     db.prepare('INSERT OR IGNORE INTO bunny_user_followups(input_id,session_id,digest) VALUES(?,?,?)')
       .run(input.inputId,input.sessionId,hash(input.content));
     touch();
   }
-  function sourceText(id) {
-    if (!id.startsWith(sourcePrefix)) return extract(db.prepare(select+' AND m.msg_id=?').get(session,id));
+  function sourceText(id,semantic=true) {
+    if (!id.startsWith(sourcePrefix)) return extract(db.prepare(select+' AND m.msg_id=?').get(session,id),semantic);
     const number=Number(id.slice(sourcePrefix.length));
     if (!Number.isSafeInteger(number) || number<1) return;
-    return taskText(db.prepare(taskSelect+' WHERE f.input_id=?').get(number));
+    return taskText(db.prepare(taskSelect+' WHERE f.input_id=?').get(number),semantic);
   }
-  function scanTasks() {
+  function stage(id,text,saved) {
+    if (!text || notes.wasForgotten?.(text)) return;
+    const digest=hash(text);
+    if (preference(text)) db.prepare('INSERT OR IGNORE INTO bunny_candidates VALUES(?,?)').run(id,digest);
+    else if (saved.semantic && classify) db.prepare('INSERT OR IGNORE INTO bunny_memory_review VALUES(?,?,?,NULL)').run(id,digest,saved.version);
+  }
+  function scanTasks(saved) {
     if (!db.prepare('SELECT 1 FROM bunny_user_followups WHERE scanned=0 LIMIT 1').get()) return false;
     const rows=db.prepare(taskSelect+" WHERE f.scanned=0 AND i.state IN ('done','failed','cancelled') ORDER BY f.input_id LIMIT 100").all();
     for (const row of rows) {
-      const text=taskText(row);
-      if(text) db.prepare('INSERT OR IGNORE INTO bunny_candidates VALUES(?,?)').run(sourcePrefix+row.input_id,hash(text));
+      stage(sourcePrefix+row.input_id,taskText(row,saved.semantic),saved);
       db.prepare('UPDATE bunny_user_followups SET scanned=1 WHERE input_id=?').run(row.input_id);
     }
     return rows.length===100;
+  }
+  // Only the host can choose the source text. A model may identify a row
+  // and prior records to compare, never supply new text or issue writes.
+  let active,closed=false;
+  async function review() {
+    const saved=notes.handle({op:'list'});
+    if (!classify || !saved.enabled || !saved.semantic || closed || busy() || active) return;
+    const pending=db.prepare('SELECT * FROM bunny_memory_review WHERE merge_json IS NULL ORDER BY rowid LIMIT 12').all();
+    const batch=pending.map(row=>({...row,text:sourceText(row.id)})).filter(row=>
+      row.text && hash(row.text)===row.digest && memoryStatement(row.text) && !notes.wasForgotten(row.text));
+    for (const row of pending) db.prepare('DELETE FROM bunny_memory_review WHERE id=?').run(row.id);
+    if (pending.length===12) touch(1000);
+    if (!batch.length) return;
+    const prior=saved.items.filter(item=>item.kind==='memory' && !sensitive(item.key+' '+item.text));
+    const controller=active=new AbortController();
+    try {
+      const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]);
+      const result=JSON.parse(await classify({statements:batch.map(row=>row.text),
+        previous:prior.map(item=>item.text),signal}));
+      if (closed || signal.aborted || busy() || notes.handle({op:'list'}).version!==saved.version ||
+          !Array.isArray(result) || result.length>batch.length) return;
+      const chosen=new Set();
+      for (const pick of result) {
+        if (!pick || !Number.isInteger(pick.index) || !batch[pick.index] || chosen.has(pick.index) ||
+            Object.keys(pick).some(key=>!['index','replace'].includes(key)) || !Array.isArray(pick.replace) ||
+            pick.replace.length>prior.length || pick.replace.some(i=>!Number.isInteger(i)||!prior[i])) continue;
+        chosen.add(pick.index);
+        const row=batch[pick.index];
+        if (sourceText(row.id)!==row.text || notes.wasForgotten(row.text)) continue;
+        const merge=[...new Set(pick.replace.map(i=>fingerprint(prior[i])))];
+        db.prepare('INSERT OR REPLACE INTO bunny_memory_review VALUES(?,?,?,?)')
+          .run(row.id,row.digest,saved.version,JSON.stringify(merge));
+        db.prepare('INSERT OR IGNORE INTO bunny_candidates VALUES(?,?)').run(row.id,row.digest);
+      }
+      trim();
+    } catch {
+      // The batch was claimed before the call. Do not rebill an uncertain request.
+    } finally {active=undefined;}
+
+  }
+  function trim() {
+    db.exec(`DELETE FROM bunny_candidates WHERE rowid NOT IN (SELECT rowid FROM bunny_candidates ORDER BY rowid DESC LIMIT 12);
+      DELETE FROM bunny_memory_review WHERE merge_json IS NOT NULL AND id NOT IN (SELECT id FROM bunny_candidates)`);
   }
   function candidates(items) {
     const seen = new Set();
     const result = [];
     for (const { id, digest } of db.prepare('SELECT * FROM bunny_candidates ORDER BY rowid DESC').all()) {
-      const text = sourceText(id);
+      const semantic=db.prepare('SELECT * FROM bunny_memory_review WHERE id=?').get(id);
+      const text = semantic && (semantic.digest!==digest || !semantic.merge_json) ? undefined : sourceText(id,!!semantic);
       if (!text || notes.wasForgotten?.(text) || (items.some(i=>i.kind!=='memory' && norm(i.text)===norm(text)) && !matches(items,text).length) || hash(text) !== digest || seen.has(topic(text) ?? norm(text))) {
         db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
         continue;
       }
       seen.add(topic(text) ?? norm(text));
       const old = matches(items,text);
+      if (semantic?.merge_json) {
+        const keys=JSON.parse(semantic.merge_json);
+        const targets=items.filter(item=>item.kind==='memory' && keys.includes(fingerprint(item)));
+        if (targets.length!==keys.length) {
+          db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
+          continue;
+        }
+        for (const item of targets) if (!old.includes(item)) old.push(item);
+      }
       if (old.length===1 && norm(old[0].text)===norm(text)) {
         db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
         continue;
@@ -87,11 +149,12 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
   }
   let timer;
   function touch(delay = idle) {
+    if (delay===idle) active?.abort();
     clearTimeout(timer);
     timer = setTimeout(() => {
       try {
         if (busy()) touch(60000);
-        else sweep();
+        else { sweep(); void review().catch(()=>{}); }
       } catch {
         /* An unavailable DB must never break the foreground chat. */
       }
@@ -106,16 +169,13 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     }
     const saved = notes.handle({ op: 'list' });
     if (!saved.enabled) return;
-    const moreTasks=scanTasks();
+    const moreTasks=scanTasks(saved);
     const rows = db.prepare(select + ' AND m.id>? ORDER BY m.id ASC LIMIT 100').all(session, cursor);
     for (const row of rows) {
-      const text = extract(row);
-      if (text) db.prepare('INSERT OR IGNORE INTO bunny_candidates VALUES(?,?)').run(row.msg_id, hash(text));
+      stage(row.msg_id,extract(row,saved.semantic),saved);
     }
     if (rows.length) db.prepare('UPDATE bunny_upkeep SET cursor=?').run(rows.at(-1).id);
-    db.exec(
-      'DELETE FROM bunny_candidates WHERE rowid NOT IN (SELECT rowid FROM bunny_candidates ORDER BY rowid DESC LIMIT 12)',
-    );
+    trim();
     candidates(saved.items);
     if (rows.length === 100 || moreTasks) touch(1000);
   }
@@ -144,10 +204,13 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
           });
         }
         db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(body.id);
+        trim();
       }
     } else {
       notes.handle(body);
-      if (body.op === 'toggle') {
+      if (body.op === 'toggle' || body.op==='semantic') {
+        active?.abort();
+        db.exec('DELETE FROM bunny_memory_review');
         db.exec('DELETE FROM bunny_candidates; UPDATE bunny_user_followups SET scanned=1');
         db.prepare(
           'UPDATE bunny_upkeep SET cursor=(SELECT coalesce(max(id),0) FROM local_runtime_message_rows WHERE session_id=?)',
@@ -163,5 +226,5 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     return { ...saved, duplicates, candidates: saved.enabled ? candidates(saved.items).map(({id,text,key})=>({id,text,key})) : [] };
   }
   touch();
-  return { handle, touch, sweep, capture, taskSource:id=>id.startsWith(sourcePrefix) ? sourceText(id) : undefined, close: () => clearTimeout(timer) };
+  return { handle, touch, sweep, review, capture, taskSource:id=>id.startsWith(sourcePrefix) ? sourceText(id) : undefined, close: () => {closed=true;active?.abort();clearTimeout(timer);} };
 }

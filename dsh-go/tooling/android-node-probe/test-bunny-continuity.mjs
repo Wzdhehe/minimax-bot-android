@@ -30,7 +30,7 @@ function fixture(t){
     f.event=(id,seq,type,data)=>db.prepare('INSERT INTO bunny_task_events(session_id,seq,type,payload_json,created_at_ms) VALUES(?,?,?,?,?)').run(id,seq,type,JSON.stringify(data),now()+seq);
     f.briefs=createBriefs(db,now,id=>id==='t'?f.space:'beta');
     f.notes=createBunnyNotes({db,now});
-    f.upkeep=createMaintenance({db,now,session:main,notes:f.notes,briefs:f.briefs,busy:()=>false});
+    f.upkeep=createMaintenance({db,now,session:main,notes:f.notes,briefs:f.briefs,busy:()=>false,classify:req=>f.classify(req)});
     const followup=createFollowup({db,main,
       visible:()=>f.visible,meta:id=>JSON.parse(db.prepare('SELECT meta FROM preview_messages WHERE id=?').get(id).meta),
       automatic:()=>f.automatic,ready:async()=>f.model,
@@ -435,4 +435,73 @@ test('only opted-in user-authored task follow-ups are proposed, with live source
   op('toggle',{enabled:false});
   op('toggle',{enabled:true});
   assert.equal(op('tidy').candidates.length,0);
+});
+
+test('model memory is separately enabled, extractive, scoped, revision checked and idle when unchanged',async t=>{
+  const f=fixture(t);
+  const op=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+  assert.throws(()=>op('semantic',{enabled:true}),/invalid_note/);
+  op('toggle',{enabled:true});
+  op('save',{kind:'memory',key:'format',text:'Prefer a detailed explanation'});
+  const calls=[];
+  f.classify=async ({statements,previous})=>{
+    calls.push({statements,previous});
+    return JSON.stringify([{index:0,replace:[0]},{index:1,replace:[],text:'fabricated preference'},{index:2,replace:[90]}]);
+  };
+  f.add('old','我看报告只想先看到结论');
+  op('tidy');
+  await f.upkeep.review();
+  assert.equal(calls.length,0);
+  op('semantic',{enabled:true});
+  f.add('new','我看报告时只想读摘要');
+  f.add('reject','我看书时会做笔记');
+  f.add('invalid','我骑车上下班');
+  f.add('quote','我看报告时只想读正文',{quote:'old'});
+  f.add('tmp','我今天想看报告');
+  f.add('project','我看项目时需要英文',{dispatchProject:'private'});
+  f.add('secret','我的密码是example');
+  f.add('guess','我看报告时只想读全文',{},'assistant');
+  f.add('web','我看网页说要用英文');
+  op('tidy');
+  await Promise.all([f.upkeep.review(),f.upkeep.review()]);
+  assert.deepEqual(calls,[{statements:['我看报告时只想读摘要','我看书时会做笔记','我骑车上下班'],previous:['Prefer a detailed explanation']}]);
+  await f.restart();
+  await f.upkeep.review();
+  assert.equal(calls.length,1);
+  const before=op('list');
+  assert.equal(before.items[0].text,'Prefer a detailed explanation');
+  assert.deepEqual(before.candidates.map(c=>c.id),['new']);
+  assert.match(before.candidates[0].text,/替换.*detailed.*摘要/);
+  const saved=op('adopt',{id:'new'});
+  assert.equal(saved.items.length,1);
+  assert.equal(saved.items[0].text,'我看报告时只想读摘要');
+  assert.equal(saved.items[0].sourceId,'new');
+  op('toggle',{enabled:false});
+  assert.ok(!op('toggle',{enabled:true}).semantic);
+});
+
+test('late model memory suggestions cannot cross opt-out, source deletion or failed inference',async t=>{
+  const f=fixture(t);
+  const op=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+  op('toggle',{enabled:true});
+  op('semantic',{enabled:true});
+  let count=0;
+  f.classify=async()=>{count++;throw Error('offline');};
+  f.add('a','对我来说可读性最重要');
+  op('tidy');
+  await f.upkeep.review();
+  await f.upkeep.review();
+  assert.equal(count,1);
+  for (const id of ['deleted','disabled']) {
+    const gate=Promise.withResolvers();
+    f.classify=()=>gate.promise;
+    f.add(id,'我平常出行坐火车');
+    op('tidy');
+    const running=f.upkeep.review();
+    if (id==='deleted') f.db.prepare('DELETE FROM preview_messages WHERE id=?').run(id);
+    else op('semantic',{enabled:false});
+    gate.resolve('[{"index":0,"replace":[]}]');
+    await running;
+    assert.deepEqual(op('list').candidates,[]);
+  }
 });

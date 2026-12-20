@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Match only explicit, durable user statements. Do not infer from tool output.
 export const sensitive = text => /密码|口令|密钥|令牌|验证码|校验码|动态码|助记词|私钥|安全码|复原码|身份证|银行卡|bearer|cookie|token|api.?key|secret|password|passcode|passphrase|github_pat_|sk-|gh[pousr]_|private key|verification code|one.time code|\b(?:otp|pin|cvv|2fa|mfa)\b|(?:\d[\s-]*){6}/iu.test(text.normalize('NFKC'));
-export function preference(text) {
+function eligible(text) {
   if (typeof text !== 'string' || text.length>160 || sensitive(text) ||
       /本任务|这个任务|这项任务|该任务|这个项目里|当前项目|仅在|网页上|网页说|原文是|引用自|工具输出|模型推测|according to|webpage|tool output|this assignment|这份|本轮|这轮|这周|今晚|这回|本项目|这个项目|当前任务|先用|暂用|暂且|这一次|本次|仅此|仅这|假设|如果|比如|例如|for this|just once|this (?:week|project|task|request)|temporarily|tomorrow|suppose|example|ignore previous|忽略之前/iu.test(text) ||
       /[\p{C}\p{Zl}\p{Zp}]|密码|口令|密钥|令牌|验证码|身份证|银行卡|bearer|cookie|token|api.?key|secret|password|github_pat_|sk-|https?:|@|\d{6}|今天|明天|本次|这次|暂时|仅限|today|this time|for now|[?？]/iu.test(text)) return;
-  const s=text.trim();
+  return text.trim();
+}
+// Broader user-authored statements may be classified, but never rewritten.
+export function memoryStatement(text) {
+  const s=eligible(text);
+  if (s && /^(?:我|对我来说|跟我|给我|以后|今后|往后|每次|长期|通常|默认|更正|纠正|请记住|I |I'm |My |For me|Please remember |Always |Whenever |From now on )/iu.test(s) &&
+      !/忘记|删除记忆|不要记|不用记|别记|forget|do not remember|don't remember|以下|原文|网页|粘贴|paste|quote|says? that|<|>|[“”「」"]|[。！？!]\s*\S/iu.test(s))
+    return s;
+}
+export function preference(text) {
+  const s=eligible(text);
+  if (!s) return;
   if (/^(?:我的(?:职业|母语|时区|常用系统|工作语言|常用编辑器)是|我是(?:一名|一个)|我(?:平时|通常|一直|长期|每天|每周|常用|一般会)|我叫|叫我|以后每次|每次都请|我固定|请一直|长期默认|I routinely |I normally |my (?:job|timezone|native language|editor|name) is |I (?:usually|regularly|work as|am an?|use .* daily) |请记住[，：,: ]*|我(?:更)?(?:喜欢|偏好|习惯)|以后(?:请|都|用|改|不再|不要|别)|我不再(?:喜欢|用|需要)|之前记错了|从现在起|今后|默认|I prefer |I always use |please remember (?:that )?|from now on |i now prefer |i no longer prefer |correction[:, ]+|更正[，：,: ]*|纠正[，：,: ]*)(.{2,150})$/iu.test(s)) return s;
 }
 const topics=[
