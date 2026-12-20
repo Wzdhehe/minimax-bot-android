@@ -23,6 +23,8 @@ class MobileAccountPage extends StatefulWidget {
 
 class _AccountPage extends State<MobileAccountPage> {
   Map state = {};
+  Uint8List? verificationImage;
+  bool imageUnavailable = false;
   String? error;
   Timer? timer;
   int generation = 0;
@@ -40,6 +42,8 @@ class _AccountPage extends State<MobileAccountPage> {
   }
 
   Future<void> run(String op, [Map<String, dynamic> args = const {}]) async {
+    final previousCode = state['userCode'];
+    final previousEpoch = state['epoch'];
     timer?.cancel();
     final round = ++generation;
     setState(() {
@@ -53,17 +57,19 @@ class _AccountPage extends State<MobileAccountPage> {
         ...args,
       });
       if (!mounted || round != generation) return;
-      if (result is Map) {
+      if (op == 'verificationImage' && result is Uint8List) {
+        verificationImage = result;
+        imageUnavailable = false;
+      } else if (result is Map) {
         state = result;
         if (result['revoked'] == false) error = '本机已退出，远端撤销未确认。';
       } else if (op == 'logout' || op == 'cancel') {
         state = {};
         if (result == false) error = '本机已退出，远端撤销未确认。';
       }
-      if (state['pending'] == true)
-        timer = Timer(const Duration(seconds: 2), () => run('poll'));
     } on PlatformException catch (e) {
       if (!mounted || round != generation) return;
+      if (op == 'verificationImage') imageUnavailable = true;
       error = switch (e.code) {
         'access_denied' => '授权已拒绝',
         'expired_token' => '授权码已过期，请重新登录',
@@ -81,7 +87,21 @@ class _AccountPage extends State<MobileAccountPage> {
         } catch (_) {}
       }
     } finally {
-      if (mounted && round == generation) setState(() => loading = false);
+      if (mounted && round == generation) {
+        if (state['pending'] != true ||
+            previousCode != state['userCode'] ||
+            previousEpoch != state['epoch']) {
+          verificationImage = null;
+          imageUnavailable = false;
+        }
+        if (state['pending'] == true) {
+          timer = Timer(
+            Duration(seconds: error == null ? 2 : 5),
+            () => run('poll'),
+          );
+        }
+        setState(() => loading = false);
+      }
     }
   }
 
@@ -130,6 +150,28 @@ class _AccountPage extends State<MobileAccountPage> {
                     onPressed: () => run('open'),
                     child: const Text('打开官方授权网页'),
                   ),
+                  if (verificationImage == null) ...[
+                    const Text('验证码加载不出来？可用自己的手机扫码授权。'),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.qr_code),
+                      onPressed: loading ? null : () => run('verificationImage'),
+                      label: const Text('用手机扫码登录'),
+                    ),
+                    if (imageUnavailable)
+                      const Text('暂时无法生成二维码，请使用官方授权网页。'),
+                  ] else ...[
+                    Image.memory(
+                      verificationImage!,
+                      width: 224,
+                      height: 224,
+                      filterQuality: FilterQuality.none,
+                      semanticLabel: 'MiniMax 官方授权二维码',
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('用自己的手机扫码，核对上方授权码，在官网完成验证。请勿分享二维码。此页会自动更新。'),
+                    ),
+                  ],
                   TextButton(
                     onPressed: () => run('cancel'),
                     child: const Text('取消登录'),

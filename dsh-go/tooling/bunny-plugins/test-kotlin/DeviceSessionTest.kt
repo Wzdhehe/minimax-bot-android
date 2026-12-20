@@ -20,6 +20,21 @@ private fun grant()=JSONObject().put("access_token","fixture").put("refresh_toke
 fun main(){
     var now=1000L
     val vault=Memory()
+    val phone=Profiles(vault,{_,_->prompt()},{error("must not open browser")})
+    val login=phone.action("login",phone.status())
+    check(phone.verificationUrl(login)=="https://account.minimax.cn/check")
+    check(runCatching { phone.verificationUrl(login+("userCode" to "other")) }.isFailure)
+    phone.action("cancel",login)
+    check(runCatching { phone.verificationUrl(login) }.isFailure)
+    for(query in listOf("user_code=test-code","device_code=private","x=pr%69vate","access_token=secret")){
+        val url="https://account.minimax.cn/check?$query"
+        val flow=DeviceSession(vault,{_,_->prompt().put("verification_uri_complete",url)},{},{now})
+        flow.begin()
+        check((runCatching { flow.verificationUrl("test-code") }.getOrNull()==url)==query.startsWith("user_code"))
+        now+=601000
+        check(runCatching { flow.verificationUrl("test-code") }.isFailure)
+    }
+    now=1000L
     var count=0
     var challenge=""
     var opens=0

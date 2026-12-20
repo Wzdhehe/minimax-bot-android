@@ -1,9 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny · 模拟器登录（基线 f9005bd）
+
+- 账号与凭据 → 登录 MiniMax → 用手机扫码登录。保留系统浏览器入口。Android 在本机用 ZXing 生成本次官方验证页二维码，校验账号版本、授权码、有效期。手机自行完成官网验证，原设备继续轮询。网络短暂失败后重试，结束时收起二维码。不要分享二维码或授权码。
+- Android Broker 编译检查补入账号源码和二维码依赖。Kotlin/JVM 设备授权、路由专项及模拟链接二维码编解码通过，Flutter plugin_compat 14/14，Dart 分析仅 1 条已有括号风格提示。对 Tool Runtime full.patch 本次涉及文件仅做适用性检查，未合入。
+- 待验收。模拟器保留登录页，用自己的手机核对官方域名及授权码，验证完成后确认原设备登录，另测取消和过期。未构建应用 APK，未连接模拟器、真机或真实账号，验证码图片失败原因及服务端跨设备兼容性未确认。
+
 ## Bunny · 定时任务链路（基线 65c2cb3）
 
-- S3 独立汇报。Bunny 忙时保留待处理报告，定时工作不与普通任务或其他 Cron 合批。主聊展示整理结果和会话卡，空结果、静默返回或推理报错时提供查看指引。沿用自动唤醒开关。Node 361/361，含双计划审批、独立派发、报告、重启测试（模拟模型及工作端）。可靠性 39 通过、3 跳过，压力和基准通过。Flutter 31 文件首轮 230 通过，1 项新增汇报标题断言失败；完成编辑后单独重跑 bunny_tasks_test.dart 39/39。Dart 4 文件无错误和警告，5 条括号风格提示。Android Node CI 固定输入缺失，未构建 APK 或验证真实模型。
+- S3 独立汇报。Bunny 忙时保留待处理报告，定时工作不与普通任务或其他 Cron 合批。主聊展示整理结果和会话卡，空结果、静默返回或推理报错时提供查看指引。沿用自动唤醒开关。Node 361/361，含双计划审批、独立派发、报告、重启测试（模拟模型及工作端）。可靠性 39 通过、3 跳过，压力和基准通过。Flutter 31 文件首轮 230 通过，1 项新增汇报标题断言失败；完成编辑后单独重跑 bunny_tasks_test.dart 39/39，最终 31 文件复测 231/231。Dart 4 文件无错误和警告，5 条括号风格提示。Android Node CI 固定输入缺失，未构建 APK 或验证真实模型。
 - S2 Cron 派发与独立会话。对照 [官方会话创建](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/local-runtime-v2/src/service/cron/adapters/session-creation.adapter.ts) 和 [投递协议](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/local-runtime-v2/src/service/cron/runtime-delivery.ts)，移动端采用每次新会话模式。计划与执行分表，使用稳定 runId 幂等派发，在 kick 前绑定 sessionId，保留来源与定时时刻。派发状态不等于任务成功。失败、错过和编辑不再链接前次会话。Node 调度、任务事件、派发和报告 68/68；未做真机验证。
 - S1 列表与主聊入口。侧栏定时任务显示标题、两行预览与待执行或暂停标记。新建返回主聊并聚焦，保留草稿，用户发送后依照 cron 工具审批。保留既有编辑与回访改期。刷新在途不再堆积（P3-2）。Flutter 3.47.9 的 schedules、followup、home_state 三文件 22/22。未构建 APK。外部 Tool Runtime 包涉及相同文件，合入时需按功能对照。
 

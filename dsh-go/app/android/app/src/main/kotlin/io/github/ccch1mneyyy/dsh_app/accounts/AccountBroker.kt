@@ -93,6 +93,18 @@ internal object AccountBroker {
     fun route(ctx:Context)=account(ctx).let {s-> synchronized(s){s.modelRoute()} }
     fun mediaId(ctx:Context)=account(ctx).let {s-> synchronized(s){s.mediaId()} }
     fun media(ctx:Context,id:String)=account(ctx).let {s-> synchronized(s){s.media(id)} }
+    private fun verificationImage(url:String):ByteArray {
+        val matrix=com.google.zxing.qrcode.QRCodeWriter().encode(
+            url,com.google.zxing.BarcodeFormat.QR_CODE,0,0)
+        val width=matrix.width
+        val pixels=IntArray(width*width) { if(matrix[it%width,it/width]) -0x1000000 else -1 }
+        val image=android.graphics.Bitmap.createBitmap(pixels,width,width,android.graphics.Bitmap.Config.ARGB_8888)
+        return try {
+            val out=java.io.ByteArrayOutputStream()
+            check(image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))
+            out.toByteArray()
+        } finally { image.recycle() }
+    }
     fun handle(ctx:Context,op:String,a:Map<*,*>):Any {
         val s=account(ctx)
         val prefs=ctx.getSharedPreferences("minimax_bot_provider",Context.MODE_PRIVATE)
@@ -141,6 +153,7 @@ internal object AccountBroker {
                 mapOf("bytes" to data,"expires" to expires,"sha" to ref.getString("archive_sha256"),
                     "digest" to ref.getString("content_digest"))
             }
+            "verificationImage" -> synchronized(s){ verificationImage(s.verificationUrl(a)) }
             else -> throw AccountError("unsupported")
         }
     }

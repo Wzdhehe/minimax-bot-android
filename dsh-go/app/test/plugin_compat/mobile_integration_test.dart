@@ -41,6 +41,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(ops, ['status', 'login', 'open', 'poll', 'logout']);
   });
+  testWidgets('Phone authorization keeps polling the same device request', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final pending = {'pending': true, 'userCode': 'TEST-123', 'epoch': 'one'};
+    var polls = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final op = call.arguments['op'];
+      if (op == 'status') return pending;
+      expect(call.arguments['userCode'], 'TEST-123');
+      expect(call.arguments['epoch'], 'one');
+      if (op == 'verificationImage') {
+        return base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        );
+      }
+      expect(op, 'poll');
+      if (++polls == 1) throw PlatformException(code: 'account_unavailable');
+      return {'authenticated': true};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Future<void> nop() async {}
+    await tester.pumpWidget(MaterialApp(
+      home: MobileAccountPage(providers: nop, media: nop, asr: nop),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('用手机扫码登录'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(polls, 1);
+    expect(find.byType(Image), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+    expect(find.text('退出并清除本机登录'), findsOneWidget);
+  });
   testWidgets('Public pages are merged; only version metadata reaches Node', (tester) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {

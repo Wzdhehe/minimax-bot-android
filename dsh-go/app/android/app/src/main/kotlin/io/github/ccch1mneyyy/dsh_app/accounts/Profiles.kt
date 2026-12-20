@@ -73,10 +73,18 @@ internal class Profiles(private val disk:Vault,
             "profiles" to ids().map {id->mapOf("id" to id,"name" to rows.getJSONObject(id).getString("name"),
                 "valid" to rows.getJSONObject(id).has("login"))})
     }
+    fun verificationUrl(a:Map<*,*>):String {
+        checkEpoch(a["epoch"] as String)
+        return (pending ?: throw AccountError("STALE")).verificationUrl(a["userCode"] as String)
+    }
     fun action(op:String,a:Map<*,*>):Map<String,Any>{
         if(op=="status") return status()
         checkEpoch(a["epoch"] as String)
-        if(op in setOf("open","poll","cancel")) require(a["userCode"]!=null && a["userCode"]==pending?.status()?.get("userCode"))
+        if(op in setOf("open","poll","cancel")) {
+            val current=pending ?: throw AccountError("STALE")
+            val expected=current.status()["userCode"] ?: throw AccountError("expired_token")
+            if(a["userCode"]!=expected) throw AccountError("STALE")
+        }
         var revoked=true
         when(op){
             "login","link" -> {

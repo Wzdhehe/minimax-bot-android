@@ -219,6 +219,7 @@ dependencies {
     implementation("org.tukaani:xz:1.10")
     // Apache-2.0: native-only streaming HTTPS with socket-level cancellation.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // 不打扰模式 (phone/background): a shell-uid privileged display via Shizuku or self-ADB.
     implementation("dev.rikka.shizuku:api:13.1.5")       // MIT

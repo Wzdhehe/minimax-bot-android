@@ -65,6 +65,19 @@ internal class DeviceSession(
         return prompt(active)
     }
     private fun prompt(a:Attempt)=mapOf<String,Any>("pending" to true,"userCode" to a.user)
+    // Only encode the official browser destination for the current user code.
+    @Synchronized fun verificationUrl(userCode:String):String {
+        val current=attempt ?: throw AccountError("STALE")
+        if(now()>=current.deadline) throw AccountError("expired_token")
+        if(current.user!=userCode) throw AccountError("STALE")
+        val url=current.url
+        val decoded=java.net.URLDecoder.decode(url,"UTF-8")
+        require(url.length<=1024 && url.all { it.code in 33..126 })
+        require(current.code.first!="device_code" || !decoded.contains(current.code.second))
+        require(!decoded.contains(current.verifier))
+        require(!Regex("(?i)(device_code|access_token|refresh_token|code_verifier)=").containsMatchIn(decoded))
+        return url
+    }
     @Synchronized fun browser() { val a=checkNotNull(attempt);check(now()<a.deadline);open(a.url) }
     @Synchronized fun cancel(){ attempt=null }
 
