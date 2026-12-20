@@ -240,3 +240,27 @@ test("only enabled skill scripts with a bounded source are readable", async () =
   assert.equal(t.script("demo:review","sum.py"),undefined);
   db.close();
 });
+
+test('only the enabled skill can resolve its helper and resources, absent from the model body',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const m=await mobilePlugins(db);
+  await m.request(install('local',plugin('1.0.0',{
+    'skills/review/scripts/main.py':strToU8('import helper'),
+    'skills/review/scripts/lib/helper.py':strToU8('x=42'),
+    'skills/review/requirements.txt':strToU8('openpyxl==3.1.5'),
+    'skills/review/templates/data.json':strToU8('["TEMPLATE_SENTINEL"]'),
+    'skills/review/assets/icon.png':new Uint8Array([0,2,255]),
+    'other/ignored.txt':strToU8('unrelated'),
+  })));
+  await m.request(enabled('plugin:demo'));
+  const t=m.turn();
+  const b=t.bundle('demo:review','main.py');
+  assert.deepEqual(b.files.map(f=>f.path),['assets/icon.png','requirements.txt','scripts/lib/helper.py','templates/data.json']);
+  assert.equal(b.source,'import helper');
+  assert.equal(t.bundle('demo:review','../main.py'),undefined);
+  assert(!t.read({name:'demo:review'}).includes('TEMPLATE_SENTINEL'));
+  assert((await m.request({op:'skills'})).items.every(item=>!('resources' in item)));
+  await m.request(enabled('plugin:demo',false));
+  assert.equal(t.bundle('demo:review','main.py'),undefined);
+  db.close();
+});

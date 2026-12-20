@@ -14,7 +14,7 @@ class Gate(unittest.TestCase):
     def test_exact_inventory(self):
         names = ['assets/ubuntu/' + n for n in ('kernel.dat', 'root.dat', 'boot.json')]
         verify_assets(names + ['assets/app.png'])
-        for extra in ('Image', 'root.gz', 'a.deb', 'a.whl', 'kernel.dat', 'nested/a'):
+        for extra in ('Image', 'root.zst', 'a.deb', 'a.whl', 'kernel.dat', 'nested/a'):
             with self.assertRaises(ValueError):
                 verify_assets(names + ['assets/ubuntu/' + extra])
 

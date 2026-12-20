@@ -31994,7 +31994,7 @@ abstract class L10n {
   /// No description provided for @ubuntuLimits.
   ///
   /// In zh, this message translates to:
-  /// **'无网络。询问模式逐次确认，其他模式可为当前任务授权。一次运行一个环境，其他任务最多等候 60 秒。空闲 120 秒释放，单次执行最长 5 分钟。'**
+  /// **'本机离线运行。询问模式逐次确认，其他模式可为当前任务授权。一次运行一个环境，最多等候 60 秒。通常空闲 120 秒释放，系统内存不足时可提前至 30 秒。单次执行最长 5 分钟。'**
   String get ubuntuLimits;
 
   /// No description provided for @ubuntuCache.
@@ -32012,13 +32012,13 @@ abstract class L10n {
   /// No description provided for @ubuntuInputs.
   ///
   /// In zh, this message translates to:
-  /// **'Ubuntu 任务文件'**
+  /// **'任务文件'**
   String get ubuntuInputs;
 
   /// No description provided for @ubuntuInputsHelp.
   ///
   /// In zh, this message translates to:
-  /// **'选择本任务可读取的文件，保存后再发送指令。首次运行后不可追加。最多 16 个文件，共 192 MiB。多选的手机文件暂存 10 分钟，共享 64 MiB 限额。'**
+  /// **'选择文件并保存，然后直接告诉 Bunny 要做什么。已添加的任务附件会一起处理。最多 16 份，共 192 MiB。另选的手机文件共用 64 MiB 暂存，10 分钟未使用将过期。'**
   String get ubuntuInputsHelp;
 
   /// No description provided for @ubuntuInputsError.
@@ -32062,6 +32062,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'本任务允许后，前台可自动执行 Python、Shell、读写、解压及离线安装。导出与技能脚本工具仍逐次确认。'**
   String get ubuntuGrantFull;
+
+  /// No description provided for @ubuntuLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次处理使用以下文件。开始后文件已固定，原文件不会被改写。'**
+  String get ubuntuLocked;
 
   /// No description provided for @updateCheck.
   ///

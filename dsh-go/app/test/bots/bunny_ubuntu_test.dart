@@ -143,4 +143,41 @@ void main() {
     ]);
     expect(saved?['sessionId'], 'one');
   });
+
+  testWidgets('no local processing action without a bundled environment', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => {'available': false});
+    await tester.pumpWidget(bunnyApp(TaskFilesAction(session: 's', call: (_, [body]) async => {})));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.task.ubuntuInputs')), findsNothing);
+  });
+
+  testWidgets('show fixed inputs without loading the library or suggesting setup', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => {'available': true});
+    final ops = <String>[];
+    await tester.pumpWidget(
+      bunnyApp(
+        Scaffold(
+          body: TaskFilesAction(
+            session: 's',
+            call: (_, [body]) async {
+              ops.add(body!['op'] as String);
+              return {
+                'locked': true,
+                'items': [
+                  {'name': '价格.csv', 'alias': 'attachment.csv', 'size': 32},
+                ],
+              };
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.task.ubuntuInputs')));
+    await tester.pumpAndSettle();
+    expect(find.text('任务文件'), findsOneWidget);
+    expect(find.text('价格.csv'), findsOneWidget);
+    expect(find.text('保存'), findsNothing);
+    expect(ops, ['ubuntuInputs']);
+  });
 }

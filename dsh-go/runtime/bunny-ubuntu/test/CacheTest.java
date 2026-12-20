@@ -35,7 +35,7 @@ public class CacheTest {
             byte[] a="test".getBytes();
             Cache.Spec s=new Cache.Spec("Image",a.length,sha(a));
             Cache.Source source=()->new ByteArrayInputStream(a);
-            Cache.Spec disk=new Cache.Spec("root.gz",4,s.sha256);
+            Cache.Spec disk=new Cache.Spec("root.zst",4,s.sha256);
             reject(()->c.unpack(disk,s,source,source,()->false));
             reject(()->c.unpack(s,disk,source,source,()->false));
             reject(()->c.unpack(s,disk,source,source,()->true));
@@ -68,7 +68,7 @@ public class CacheTest {
             c.install(s,source,()->false);
             check(!Files.isSymbolicLink(p));
             var input=new Guest.Input("doc",4,s.sha256,source);
-            Cache.Spec root=new Cache.Spec("root.gz",4,s.sha256);
+            Cache.Spec root=new Cache.Spec("root.zst",4,s.sha256);
             reject(()->Boot.compose(d.resolve("out"),c,root,List.of(),List.of(input,input),()->false));
             var large=new Guest.Input("doc",192L<<20,s.sha256,source);
             reject(()->Boot.compose(d.resolve("out"),c,root,List.of(),List.of(large,

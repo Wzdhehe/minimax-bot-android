@@ -8,6 +8,47 @@ import 'package:flutter/services.dart';
 import '../../l10n/l10n.dart';
 import '../bunny_tasks.dart';
 
+/// Keep the file action out of builds that do not contain local processing.
+class TaskFilesAction extends StatefulWidget {
+  const TaskFilesAction({super.key, required this.call, required this.session});
+  final BunnyTaskCall call;
+  final String session;
+  @override
+  State<TaskFilesAction> createState() => _TaskFilesActionState();
+}
+
+class _TaskFilesActionState extends State<TaskFilesAction> {
+  bool available = false;
+  @override
+  void initState() {
+    super.initState();
+    check();
+  }
+
+  Future<void> check() async {
+    try {
+      final info = await const MethodChannel('bunny/ubuntu').invokeMapMethod<String, dynamic>('status');
+      if (mounted && info?['available'] == true) setState(() => available = true);
+    } catch (_) {
+      // Unsupported or missing platform channel.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => !available
+      ? const SizedBox.shrink()
+      : IconButton(
+          key: const Key('bunny.task.ubuntuInputs'),
+          tooltip: context.l10n.ubuntuInputs,
+          icon: const Icon(Icons.folder_open_outlined),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<bool>(
+              builder: (_) => UbuntuInputs(call: widget.call, session: widget.session),
+            ),
+          ),
+        );
+}
+
 class UbuntuInputs extends StatefulWidget {
   const UbuntuInputs({super.key, required this.call, required this.session});
   final BunnyTaskCall call;
@@ -20,7 +61,7 @@ class _InputsState extends State<UbuntuInputs> {
   final chosen = <String, Map<String, dynamic>>{};
   final local = <PlatformFile>[];
   List<Map<String, dynamic>> files = [];
-  bool unavailable = false;
+  bool unavailable = false, locked = false;
   bool ready = false, busy = false, failed = false;
   @override
   void initState() {
@@ -38,6 +79,14 @@ class _InputsState extends State<UbuntuInputs> {
         throw StateError('unavailable');
       }
       final result = await request({'op': 'ubuntuInputs'});
+      if (!mounted) return;
+      if (result['locked'] == true) {
+        setState(() {
+          locked = true;
+          files = (result['items'] as List).cast<Map<String, dynamic>>();
+        });
+        return;
+      }
       final all = await widget.call('files', {'op': 'list'});
       if (!mounted) return;
       files = (all['files'] as List).cast<Map<String, dynamic>>();
@@ -139,14 +188,21 @@ class _InputsState extends State<UbuntuInputs> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(l.ubuntuInputs),
-          actions: [TextButton(onPressed: ready && !busy ? save : null, child: Text(l.ubuntuSave))],
+          actions: [if (!locked) TextButton(onPressed: ready && !busy ? save : null, child: Text(l.ubuntuSave))],
         ),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(l.ubuntuInputsHelp),
-              if (busy || (!ready && !failed)) const LinearProgressIndicator(),
+              Text(locked ? l.ubuntuLocked : l.ubuntuInputsHelp),
+              if (locked)
+                for (final f in files)
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: Text(f['name'] as String),
+                    subtitle: Text('/work/input/${f["alias"]} · ${f["size"]} B'),
+                  ),
+              if (busy || (!ready && !failed && !locked)) const LinearProgressIndicator(),
               if (failed)
                 Text(
                   unavailable ? l.ubuntuRequirements : l.ubuntuInputsError,

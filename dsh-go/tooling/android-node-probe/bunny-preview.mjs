@@ -770,7 +770,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const run = {
         id: round.runId, read: false, model: ctx.model, worker: null, role: 'task',
-        ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.script,client:ctx.client,model:ctx.model,session:ctx.sessionId,
+        ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
           signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
         ...await browserStatus(ctx.client,ctx.model,ctx.signal),
         refreshBrowser:()=>browserStatus(ctx.client,ctx.model,ctx.signal),

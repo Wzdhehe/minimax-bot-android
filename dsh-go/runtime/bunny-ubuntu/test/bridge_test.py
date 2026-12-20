@@ -18,7 +18,7 @@ def launch(k, r):
     return subprocess.Popen([sys.executable, __file__, str(work), str(k), str(r), 'child'],
                             stdin=subprocess.PIPE,stdout=subprocess.PIPE,pass_fds=(k,r))
 
-with (work/'boot/Image').open('rb') as k, (work/'boot/root.gz').open('rb') as r:
+with (work/'boot/Image').open('rb') as k, (work/'boot/root.zst').open('rb') as r:
     with (work/'writable').open('w+b') as wrong:
         wrong.write(b'wrong')
         wrong.flush()

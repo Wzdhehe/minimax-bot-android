@@ -44,7 +44,29 @@ def chinese_pdf(path, title, lines):
     return pages
 
 
-def csv_to_xlsx(source, target, encoding='utf-8-sig'):
+def csv_encoding(source):
+    """Validate the entire stream before writing any cells. Prefer BOM, then UTF-8."""
+    import codecs
+    with open(source, 'rb') as f:
+        head = f.read(4)
+        if head.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+            return 'utf-32'
+        if head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+            return 'utf-16'
+        if head.startswith(codecs.BOM_UTF8):
+            return 'utf-8-sig'
+        f.seek(0)
+        decoder = codecs.getincrementaldecoder('utf-8')()
+        try:
+            while chunk := f.read(65536):
+                decoder.decode(chunk)
+            decoder.decode(b'', final=True)
+            return 'utf-8'
+        except UnicodeDecodeError:
+            return 'gb18030'
+
+
+def csv_to_xlsx(source, target, encoding=None):
     """Preserve leading zeros and do not infer formulas."""
     import csv
     from openpyxl import Workbook
@@ -53,7 +75,7 @@ def csv_to_xlsx(source, target, encoding='utf-8-sig'):
     sheet = book.create_sheet('数据')
     sheet.freeze_panes = 'A2'
     count = 0
-    with open(source, newline='', encoding=encoding) as f:
+    with open(source, newline='', encoding=encoding or csv_encoding(source)) as f:
         for count, row in enumerate(csv.reader(f), 1):
             if count > 1048576 or len(row) > 16384 or any(len(v) > 32767 for v in row):
                 raise ValueError('sheet_limit')

@@ -30,3 +30,21 @@ assert csv_to_xlsx('literal.csv','literal.xlsx') == 2
 wb = load_workbook('literal.xlsx')
 assert wb.active['A2'].value == '001' and wb.active['B2'].data_type == 's'
 print('CJK_OK')
+from docx import Document
+from pptx import Presentation
+doc = Document()
+doc.add_heading('销售汇总', 0)
+doc.add_paragraph('总额 42')
+doc.save('sales.docx')
+slides = Presentation()
+slide = slides.slides.add_slide(slides.slide_layouts[0])
+slide.shapes.title.text = '合计 42'
+slides.save('sales.pptx')
+assert Document('sales.docx').paragraphs[-1].text == '总额 42'
+assert Presentation('sales.pptx').slides[0].shapes.title.text == '合计 42'
+print('OFFICE_XML_OK')
+for encoding in ('gb18030', 'utf-16'):
+    Path('local.csv').write_text('编号,描述\n001,中文内容', encoding=encoding)
+    assert csv_to_xlsx('local.csv','local.xlsx') == 2
+    assert load_workbook('local.xlsx').active['B2'].value == '中文内容'
+print('AUTO_CSV_OK')

@@ -15,7 +15,7 @@ public final class Host {
     public static void main(String[] args) throws Exception {
         Path dir=Paths.get(args[0]);
         Smoke.cache=new Cache(dir.resolve("cache"));
-        Cache.Spec kernel=Smoke.install(dir.resolve("boot/Image")),root=Smoke.install(dir.resolve("boot/root.gz"));
+        Cache.Spec kernel=Smoke.install(dir.resolve("boot/Image")),root=Smoke.install(dir.resolve("boot/root.zst"));
         try(TaskBroker b=new TaskBroker(dir.resolve("transfer"),(items,stop)->{
             engine=new LinuxEngine(Paths.get(args[1]));
             return new Guest(engine,dir.resolve("jobs"),Smoke.cache,kernel,root,Collections.emptyList(),items);

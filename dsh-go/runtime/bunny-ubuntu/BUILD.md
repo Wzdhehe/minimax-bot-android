@@ -1,7 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 构建单 APK 与资源需求
 
-从合入两份补丁后的干净工作树开始。资源在 Linux 构建机准备，不能提交到 Git。需要 Python 3.11+、pip、dpkg-deb、readelf、Node 24、JDK、Flutter、仓库锁定的 Android SDK 和 NDK、CMake、已审阅的 ARM64 Node 归档、SQLite 归档与官方源码。按仓库开发文档准备 Node 依赖和 Flutter 依赖。工具脚本复用仓库内 ELF、打包和校验代码。
+从合入两份补丁后的干净工作树开始。资源在 Linux 构建机准备，不能提交到 Git。需要 Python 3.11+、pip、fonttools、zstd 命令行工具（实测 1.5.7）、dpkg-deb、readelf、Node 24、JDK、Flutter、仓库锁定的 Android SDK 和 NDK、CMake、已审阅的 ARM64 Node 归档、SQLite 归档与官方源码。按仓库开发文档准备 Node 依赖和 Flutter 依赖。工具脚本复用仓库内 ELF、打包和校验代码。
+
+## 版本迁移
+
+三期的 boot.json 为 format 3，内核继续使用原锁定的 ARM64 Image，根镜像改用 Zstandard 压缩。root.zst 按原样装入 root.dat，由客体内核解压。二期镜像及旧的插件 JS 不能沿用。先保留原输出作回退，再使用新目录构建，避免把旧目录传给 --verify-only。构建机保留旧缓存时可补取新增的四份 wheel。完全离线需准备 wheels.json 和 offline.json 列出的全部 13 份 wheel。新增来源、大小及摘要在 catalog.json 中。手机不联网安装这些资源。
 
 ## 1. 准备 Ubuntu
 
@@ -12,13 +16,13 @@ set -euo pipefail
 U="$PWD/dsh-go/runtime/bunny-ubuntu"
 P="$PWD/dsh-go/tooling/android-node-probe"
 WORK="$PWD/dsh-go/tooling/mobile-runtime-bundle/build/bunny-ubuntu/arm64-v8a"
-python3 -B "$U/assemble.py" --fetch
-python3 -B "$U/assemble.py" --verify-only
+python3 -B "$U/assemble.py" --out "$WORK" --fetch
+python3 -B "$U/assemble.py" --out "$WORK" --verify-only
 ```
 
 标准目录位于忽略的 build/ 下。首次准备先在临时目录构建，验证成功才整体移动。已有输出只复验，不覆盖。更新镜像可选新的 --out 绝对路径，并在后续命令中使用同一 --out 和对应 WORK。离线输入默认缓存为标准目录同级的 inputs/。脚本不获取 Node、SQLite 或插件源码。
 
-本次 70 个 ARM64 ELF 共 68,986,208 字节，三个启动资源共 97,020,109 字节，合计 166,006,317 字节，约 158.3 MiB。未计 JNI、签名、对齐和 APK 压缩。为 Ubuntu 构建另留至少 2 GiB，Android、Node 与 Flutter 另计。手机首次缓存内核与根镜像约 116.5 MiB，准备任务时现有空间检查为大于 256 MiB 加两倍输入大小。Guest 配置 1 GiB 内存，另有引擎、临时盘和应用开销，低内存设备需实测。
+本次 70 个 ARM64 ELF 共 68,986,208 字节，三个启动资源共 91,255,766 字节，合计 160,241,974 字节，约 152.8 MiB。未计 JNI、签名、对齐和 APK 压缩。为 Ubuntu 构建另留至少 2 GiB，Android、Node 与 Flutter 另计。手机首次缓存内核与根镜像约 111.0 MiB，准备任务时现有空间检查为大于 256 MiB 加两倍输入大小。Guest 配置 1 GiB 内存，另有引擎、临时盘和应用开销，低内存设备需实测。
 
 ## 2. 仅在 ARM64 Bunny Debug Preview 加入环境
 

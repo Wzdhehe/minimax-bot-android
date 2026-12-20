@@ -1,19 +1,25 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Android 本地 Ubuntu 执行模块
 
-T-Ubuntu-Runtime 第二轮，基线 Wzdhehe/minimax-bot-android 的 feat/t-plugins
-`b1267faadca83d45a32f2c5ee4b007f4ee5964a1`。开发分支 `dev/ubuntu-phase2`。
+T-Ubuntu-Runtime 第三轮，基线 Wzdhehe/minimax-bot-android 的 feat/t-plugins
+`49a52f665dbfd7bc3b733b0320e6d3c4b2ff6a2d`。开发分支 `dev/ubuntu-phase3`。
 
 ARM64 Bunny Debug Preview 从标准目录自动装配已校验的 Ubuntu 资源，本地出包使用 required 模式防漏装。手机端一次安装即可离线使用已内置的环境。未准备资源时仍可构建普通 Preview。仅 Linux 上实际启动了 ARM64 Guest。Android 尚未出包或验证。参见 [构建与资源](BUILD.md)、[测试](TESTS.md) 和 [设备验收](DEVICE.md)。
 
 ## 任务中的使用方式
 
-1. 在设置的 Ubuntu 页面查看可用性、版本、运行状态、缓存和最近错误，可手动释放或清缓存。可用只代表通过初步条件检查。
-2. 进入任务页，点文件夹图标打开“Ubuntu 任务文件”。先选择手机文件或资料空间文件并保存，再发指令。首次计划合并本轮已有附件，最多 16 份，共 192 MiB。手机多选暂存池最多 32 项，共用 64 MiB，10 分钟未活动即过期。资料空间只登记文件 ID 和版本，传输前后复验。工作区创建后不再追加。过期或源文件有变化时需清空重选。
-3. Node 按 48 KiB 传到 Main。原生审批页面显示每份原名、客体别名、长度、摘要和完整请求。模型初始只收到客体路径。代码可以读取该工作区全部输入，工具有限输出可能返回云端模型。用户通过普通聊天发送的内联内容仍遵循原流程。
-4. 首次获批后按需启动，任务内复用 /work。文件保留到任务结束或环境释放。执行记录沿用任务工具事件，长字段有显示上限。用 ubuntu_export 逐件批准发布到资料空间，可打开、分享、回收和恢复。用户未导出的数据在工作区释放后丢失。不会自动重跑命令。
-5. 工作模型先用 skill 读取已启用插件技能，查看 ubuntu_scripts，再向 ubuntu_skill 传入精确技能名、脚本文件名和可选 arguments。只支持技能目录 scripts 下单个 UTF-8 .py 或 .sh 脚本，最多 64 KiB、32 个字面参数。执行前重新解析并匹配获批正文和摘要。插件提供文本，Guest 解释执行。暂不携带同目录资源。单独导入 SKILL.md 不产生脚本权限。
-6. 用 `from bunny_office import chinese_pdf, csv_to_xlsx`。例如 `chinese_pdf('report.pdf', '价格汇总', ['合计 42 元'])` 使用内置 Noto Sans SC 并自动换行分页。`csv_to_xlsx('input/price.csv', 'price.xlsx')` 以文本写入单元格，保留前导零与以等号开头的原文。
+1. 直接发送任务和附件，例如“从价格表里找出三个最低价，给我一份中文汇总和 Excel”。工作模型可直接选用本机工具，获批后按需启动。普通聊天不会启动 Guest。用户无需进入设置启动、安装 Python 包或停止服务。
+2. 需要添加文件时在任务页打开“任务文件”。选择资料空间文件或手机文件后保存，再发指令。首次计划合并已有任务附件，最多 16 份共 192 MiB。手机多选暂存池限 32 项，共用 64 MiB，10 分钟未活动过期。资料文件按版本核验。已创建的工作区显示只读清单，不再追加。未装配环境时隐藏入口。设置仍保留诊断、释放和清理。
+3. 模型得到客体路径，Node 按 48 KiB 传到 Main。完整命令、每个文件的原名、别名、长度和摘要可在审批页核对。程序能读取本任务全部输入，有限输出会返回工作模型。通过普通聊天发送的内联内容仍遵循原流程。
+4. 文件保留到任务结束或工作区释放。ubuntu_export 逐件批准发布到资料空间，不覆盖同名文件。未导出的数据随工作区清除。恢复仅限无副作用的结果读取和可识别的输入编码等。命令报错时提供结构化错误与修复提示，由模型生成修正操作，仍走原授权流程。
+
+## 技能和文件处理
+
+- 使用 skill 查看启用插件的 ubuntu_scripts。ubuntu_skill 只接收具体技能、文件名和最多 32 个字面参数。入口是 scripts 下单个 UTF-8 .py 或 .sh，单文件上限 64 KiB，最多列出 16 个入口。单独导入 SKILL.md 没有脚本执行权。
+- 支持技能内 scripts 下的 Python、Shell、常用文本配置和辅助模块，以及 assets、templates、resources、references 和 requirements.txt。仅限受控 ASCII 路径，最多 8 层，最多 48 份配套文件，含入口原始总量最多 120 KiB，序列化请求最多 256 KiB。超出预算或路径不受支持时可能只保留技能说明。文件使用插件读取器的临时文件系统，模型只看到说明和入口列表。命令与配套文件绑定同一次审批，逐份核对摘要。Android 不执行插件代码。
+- 客体中脚本位于临时目录 scripts/，可使用相对 __file__ 的路径或环境变量 BUNNY_SKILL_DIR。工作目录为 /work。退出删除技能临时目录。requirements.txt 及 scripts/requirements.txt 只接受已有包名或精确版本，拒绝外部链接、安装选项及不满足的要求。不执行 setup.py。单任务中已经获准的代码有能力改写该客体的 /work，技能间没有独立安全边界。
+- Python 可直接导入 docx、pptx、openpyxl、numpy、PIL、reportlab、xlrd、pypdf、xlsxwriter。使用 `from bunny_office import chinese_pdf, csv_to_xlsx`。例子为 `chinese_pdf('report.pdf', '价格汇总', ['合计 42 元'])` 和 `csv_to_xlsx('input/price.csv','price.xlsx')`。按 BOM 识别 UTF-8/16/32，未带 BOM 时分块检查 UTF-8，解码失败再尝试 GB18030。可以显式指定编码。Excel 按文本保留前导零及等号原文。
+- 对大 ZIP 可先用 Python zipfile 查看少量文件名，再用 ubuntu_unzip 的 members 指定最多 64 个精确成员名。未指定则沿用整包解压。对选中项保持越界、链接、重复和展开量校验。选择成员只减少展开量，授权时仍须传入该 ZIP 的完整快照。
 
 ## 三档权限
 
@@ -52,12 +58,17 @@ ARM64 Bunny Debug Preview 从标准目录自动装配已校验的 Ubuntu 资源�
 - 1 vCPU，TCG 翻译缓存设为 32 MiB，复制启动盘时同步检验摘要以减少重复读取。客体内存 1024 MiB，内存文件系统上限 800 MiB，二者不能简单相加。内存中的镜像副本、临时文件和输出均有开销。ZIP 分块解压，最多 10000 项、展开量 256 MiB，拒绝父路径、绝对路径、链接和特殊条目。低内存时可能提前失败。
 - 客体 UID 1000，限制文件、进程、CPU、描述符，调用完成后清理子进程。文本输出上限 64 KiB，请求上限 256 KiB，脚本上限 120000 字节。仅导出 /work 顶层单文件，最多 32 MiB，串口吞吐有限。
 - 超时含冷启动。取消、超时、会话结束或空闲 120 秒时停止并解绑，进程只使用一次。Binder 所有者死亡时退出。保留本地镜像缓存，任务数据不进入镜像。需验收系统强杀期间的回收和临时文件清理。
-- 在构建机把 wheels.json 锁定的 6 个包直接装入镜像。Python 工作任务无需调用 pip_install。客体内的安装只支持本地文件，pip_install 可识别已预装版本，没有通用的网络包源，也不会自动从市场拉取依赖。
+- 在构建机把 wheels.json 锁定的 10 个包直接装入镜像。Python 工作任务无需调用 pip_install。客体内的安装只支持本地文件，pip_install 可识别已预装版本，没有通用的网络包源，也不会自动从市场拉取依赖。
+
+## 内存与失败恢复
+
+- 在 Android 主进程采样 ActivityManager.MemoryInfo.lowMemory，结果最多缓存 5 秒。新申请在内存压力下等待，最长 60 秒，逾期报告 memory_pressure。正常空闲释放为 120 秒。内存不足时可提前至 30 秒，仅限无命令、无有效审批且无待传输结果的空闲 Guest。保持单 Guest 以免同时占用多份客体内存。
+- 当结果读取遇到连接重置、断管、传输超时或响应丢失时，Node 对同一块再读一次。Main 在最后一块取走后删除输出文件，只保留该块最多 15 秒，收到下一计划立即失效。校验任务、租约、批准 ID 和偏移，整份结果必须匹配大小和 SHA-256。run、导出发布和用户拒绝均不自动重放。
 
 ## 接口约束
 
 - 工具实现位于 tools.mjs，注册和会话由 tooling/android-node-probe/bunny-ubuntu-runtime.mjs 管理。现有 run_code、资料库工具、子代理、复核和 Phone Use 不获得新执行权。工具的输出始终作为不可信数据处理。用户允许命令意味着它可以读取本任务全部输入，并将有限的输出返回可能运行在云端的模型。
-- 本地 RPC 沿用受控模型 FD 的 web 信封，ubuntu 操作仅有 status、open、append、plan、run、take、release。UI 独占独立频道 bunny/ubuntu。计划有效期 60 秒，空闲租约 120 秒。输入分块总预算 300 秒，结果传输 120 秒，在块之间检查，单次请求还受底层传输超时约束。执行超时另计。资料库只新增顶层 ASCII 名称的新文件，不覆盖。UTF-8 文本最多 256 KiB，PDF、PNG、JPEG、XLSX、ZIP 最大 32 MiB，文件头检查不能证明文件内容安全。
+- 本地 RPC 沿用受控模型 FD 的 web 信封，ubuntu 操作仅有 status、open、append、plan、run、take、release。UI 独占独立频道 bunny/ubuntu。计划有效期 60 秒，空闲租约 120 秒。输入分块总预算 300 秒，结果传输 120 秒，在块之间检查，单次请求还受底层传输超时约束。执行超时另计。资料库只新增顶层 ASCII 名称的新文件，不覆盖。UTF-8 文本最多 256 KiB，PDF、PNG、JPEG、XLSX、DOCX、PPTX、ZIP 最大 32 MiB，文件头检查不能证明文件内容安全。
 - 多任务在 Node 端按到达顺序申请单个 Guest，最多 8 个排队申请，每 500 ms 检查取消与空位，等待上限 60 秒，超限返回 busy。普通对话不占用此队列。任务间不复用可写空间。没有多台虚拟机并跑或快照恢复。
-- 构建机预装六个包，另带 xlrd==2.0.2、pypdf==6.4.2、xlsxwriter==3.2.9 三个可离线安装的 wheel。新增 catalog.py 仅供构建机按固定目录名获取字体和离线包，限定 HTTPS 域名、大小、哈希并禁止跳转。原有系统资源和预装 wheel 仍走原锁定流程。未启用手机端联网代理。未来市场若需下载，建议由 Main 只接收签名目录 ID、版本、平台、摘要和上限，用户逐次同意，下一任务只读装载。拒绝模型提供 URL、请求头和凭据。
-- 模块与 wiring 必须配套合入。共享改动包括插件的只读脚本接口、Preview 调用、任务 UI、生成文案和 Gradle 装配。没有修改账号、浏览器、Phone Use、ARM64 来源准入或 HANDOFF。
+- 构建机预装十个包，另带 xlrd==2.0.2、pypdf==6.4.2、xlsxwriter==3.2.9 三个可直接从只读路径导入、也可显式离线安装的纯 Python wheel。新增 catalog.py 仅供构建机按固定目录名获取字体和离线包，限定 HTTPS 域名、大小、哈希并禁止跳转。原有系统资源和预装 wheel 仍走原锁定流程。未启用手机端联网代理。未来市场若需下载，建议由 Main 只接收签名目录 ID、版本、平台、摘要和上限，用户逐次同意，下一任务只读装载。拒绝模型提供 URL、请求头和凭据。
+- 模块与 wiring 必须配套合入。共享改动包括插件的只读脚本接口、Preview 调用、任务 UI和生成文案。没有修改账号、浏览器、Phone Use、ARM64 来源准入或 HANDOFF。

@@ -11,7 +11,7 @@ public final class Transport {
         Path dir=Paths.get(args[0]);
         Smoke.cache=new Cache(dir.resolve("cache"));
         try(Guest g=new Guest(new LinuxEngine(Paths.get(args[1])),dir.resolve("jobs"),Smoke.cache,
-            Smoke.install(dir.resolve("boot/Image")),Smoke.install(dir.resolve("boot/root.gz")),
+            Smoke.install(dir.resolve("boot/Image")),Smoke.install(dir.resolve("boot/root.zst")),
             List.of(),List.of())){
             var scanner=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8));
             for(String line;(line=scanner.readLine())!=null;){

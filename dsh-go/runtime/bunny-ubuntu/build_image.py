@@ -5,6 +5,8 @@ import gzip
 import hashlib
 import json
 import stat
+import subprocess
+from contextlib import contextmanager
 import tarfile
 import zlib
 import zipfile
@@ -100,6 +102,18 @@ def embed_office(c, wheels):
                 c.put(site+rel,stat.S_IFREG|0o644,z.read(m))
     return [f.split('-')[0]+'=='+f.split('-')[1] for f in sorted(pins)]
 
+@contextmanager
+def compressed_root(dest):
+    # Feed a single frame to the pinned ARM64 kernel. Limit window size to 2 MiB.
+    with dest.open('wb') as out, subprocess.Popen(
+            ['zstd', '-q', '-T1', '-7', '--long=21', '-c'],
+            stdin=subprocess.PIPE, stdout=out) as proc:
+        with proc.stdin as stream:
+            yield stream
+        if proc.wait():
+            raise ValueError('root compression failed')
+
+
 def build(a):
     check(a.ubuntu, UBUNTU)
     check(a.python, PYTHON)
@@ -110,7 +124,7 @@ def build(a):
     if raw[56:60] != b'ARM\x64' or hashlib.sha256(raw).hexdigest() != IMAGE:
         raise ValueError('bad arm64 Image')
     (a.out/'Image').write_bytes(raw)
-    with (a.out/'root.gz').open('wb') as f, gzip.GzipFile(filename='', fileobj=f, mode='wb', mtime=0, compresslevel=6) as gz:
+    with compressed_root(a.out/'root.zst') as gz:
         c = Newc(gz)
         c.add_tar(a.ubuntu)
         c.put('opt/python', stat.S_IFDIR | 0o755)
@@ -128,6 +142,7 @@ def build(a):
         c.put('opt/bunny/NotoSansSC.ttf', stat.S_IFREG | 0o444, binary.getvalue())
         c.put('opt/bunny/OFL.txt', stat.S_IFREG | 0o444, obtain(a.ubuntu.parent,'OFL.txt',True).read_bytes())
         c.put('opt/bunny/bunny_office.py', stat.S_IFREG | 0o444, (HERE/'guest/bunny_office.py').read_bytes())
+        c.put('opt/bunny/bunny_skill.py', stat.S_IFREG | 0o444, (HERE/'guest/bunny_skill.py').read_bytes())
         c.put('work', stat.S_IFDIR | 0o755)
         c.put('work/input', stat.S_IFDIR | 0o755)
         c.put('wheels', stat.S_IFDIR | 0o755)
@@ -143,14 +158,14 @@ def build(a):
             c.put('usr/local/bin/'+name, stat.S_IFLNK | 0o777, b'/opt/python/bin/'+name.encode())
         c.put('TRAILER!!!', 0)
     lock = {p.name: {'sha256': sha(p), 'bytes': p.stat().st_size}
-            for p in [a.out/'Image', a.out/'root.gz']}
+            for p in [a.out/'Image', a.out/'root.zst']}
     assets=a.out/'assets'/'ubuntu'
     assets.mkdir(parents=True,exist_ok=True)
     (assets/'kernel.dat').write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
-    shutil.copyfile(a.out/'root.gz',assets/'root.dat')
+    shutil.copyfile(a.out/'root.zst',assets/'root.dat')
     manifest=json.dumps({
-        'abi':'arm64-v8a', 'format':2, 'guest_sha256':sha(HERE/'guest/init.py'),
-        'build_inputs':{n:sha(HERE/n) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','catalog.json','catalog.py')},
+        'abi':'arm64-v8a', 'format':3, 'guest_sha256':sha(HERE/'guest/init.py'),
+        'build_inputs':{n:sha(HERE/n) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','guest/bunny_skill.py','catalog.json','catalog.py')},
         'files':lock, 'preinstalled':packages,
     },indent=2)+'\n'
     (assets/'boot.json').write_text(manifest)

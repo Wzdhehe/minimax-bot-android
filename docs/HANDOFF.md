@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · 项目与 Ubuntu 三期联合合并
+
+- 基线 49a52f6。Projects 补丁树 d538bc8bf3efebe83149d7d172bb6b606f137a3e，Ubuntu Phase3 独立复现 f21dd9076e11146d20db3ecfc15ad54dd72f7180。项目分支提交 57a5ff5。合并保留任务页项目导航、任务文件选择与插件脚本资源包解析，重新生成 60 组 5908 个文案键。
+- 新对话只切换主聊历史输入范围，旧消息仍可检索。Ubuntu 三期须重新生成插件、Preview、staging 和 format 3 的 root.zst，不兼容二期 root.gz。构建环境增加 zstd 与四个锁定 wheel。技能脚本和文件发布仍逐次确认。
+- 本次未重建镜像、未复跑交付方 QEMU 实验，未构建 APK、调用付费模型或测试 Android 设备。下方各阶段测试计数属于对应版本。
+- 联合工作树定向验证通过：Node 48 项、Python 10 项、Flutter 56 项、ECJ 编译与 Java Grants、插件及 Preview 构建、无镜像 Linux Preview 模拟集成。
+
 ## Bunny Preview · 49a52f6 合并验收
 
 本次增量基于 feat/t-plugins 的 49a52f665dbfd7bc3b733b0320e6d3c4b2ff6a2d，合入本地 8c0c1c9 的 B5–B9、项目与设置、浏览器控制，保留多账号与 Ubuntu 二期。以下分阶段记录中的基线与数据仅指各自阶段。合并后重新生成插件和 Preview，Node 270/270、移动插件 8/8、Flutter Bunny 223/223、Linux Preview 和文档链接通过。未构建 APK，未复验 Android 真机或真实模型。

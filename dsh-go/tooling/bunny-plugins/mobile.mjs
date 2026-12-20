@@ -156,6 +156,7 @@ export async function mobilePlugins(db) {
         enabled: state.enabled && !state.disabled.includes(s.name),
         parentEnabled: state.enabled,
         scripts: s.scripts,
+        resources: s.resources,
         read: s.read,
         epoch: state,
       })),
@@ -190,6 +191,13 @@ export async function mobilePlugins(db) {
           required: ["name"],
         },
       },
+      bundle(name, file) {
+        const item = selected.find(s => s.name === name);
+        const source = item?.scripts?.get(file);
+        if (!source || !item.resources ||
+            !skills().some(s => s.enabled && s.epoch === item.epoch && s.read === item.read)) return;
+        return {source, files: item.resources.filter(f => f.path !== "scripts/" + file)};
+      },
       script(name, file) {
         const item=selected.find(s=>s.name===name);
         if (!item || !skills().some(s=>s.enabled && s.epoch===item.epoch && s.read===item.read)) return;
@@ -210,7 +218,9 @@ export async function mobilePlugins(db) {
           name: item.name,
           untrusted: true,
           content: item.read(),
-          ...(item.scripts?.size ? {ubuntu_scripts:[...item.scripts.keys()]} : {}),
+          ...(item.scripts?.size ? (item.resources
+            ? {ubuntu_scripts:[...item.scripts.keys()], resource_count:item.resources.length}
+            : {ubuntu_scripts:[], script_error:"unsupported_skill_directory"}) : {}),
         });
       },
     };
@@ -254,7 +264,7 @@ export async function mobilePlugins(db) {
       };
     if (op === "skills")
       return {
-        items: skills().map(({ read, epoch, scripts, ...s }) => s),
+        items: skills().map(({ read, epoch, scripts, resources, ...s }) => s),
         broken: [...broken],
       };
     if (op === "view") {

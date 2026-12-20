@@ -43,8 +43,11 @@ if(process.env.TEST_SKILLS){
   const raw=zipSync({
     '.minimax-plugin/plugin.json':strToU8(JSON.stringify(manifest)), 'icon.png':strToU8('icon'),
     'skills/demo/SKILL.md':strToU8('---\nname: demo\ndescription: Inspect files\n---\nSample'),
-    'skills/demo/scripts/demo.py':strToU8('import sys;print(sys.argv[1],6*7)'),
-    'skills/demo/scripts/demo.sh':strToU8('echo "$1"'),
+    'skills/demo/scripts/demo.py':strToU8('import sys, helper;print(sys.argv[1],helper.count())'),
+    'skills/demo/scripts/helper.py':strToU8('from pathlib import Path; count=lambda:int((Path(__file__).parent.parent/"templates"/"answer.txt").read_text())'),
+    'skills/demo/templates/answer.txt':strToU8('42'),
+    'skills/demo/requirements.txt':strToU8('openpyxl==3.1.5\npypdf==6.4.2'),
+    'skills/demo/scripts/demo.sh':strToU8('test -f "$BUNNY_SKILL_DIR/templates/answer.txt" && echo "$1"'),
   });
   await manager.request({op:'install',kind:'local',bytes:Buffer.from(raw).toString('base64')});
   await manager.request({op:'enable',id:'plugin:demo',enabled:true});
@@ -55,13 +58,19 @@ const chosen=sessions.stage(session,{action:'start',name:'extra.txt',size:2});
 sessions.stage(session,{action:'chunk',id:chosen.id,offset:0,data:'NDI='});
 sessions.select(session,[{kind:'library',id:extra.id,version:extra.version},{kind:'picked',id:chosen.id}],store);
 const model={providerId:'p',modelId:'m',apiFormat:'openai-completions',contextWindow:200000,maxTokens:1000};
-let op,seen,plan,started,finished,round=0;
+let op,seen,plan,started,finished,round=0,dropOnce=true,runs=0,reads=0;
 const events=createBunnyTaskEventStore({rawDb:db});
 const recorder=createBunnyTaskEventRecorder({events});
 const client={async stream({web,request,onEvent}){
   if(web){
     if(web.ubuntu==='plan')plan=web;
-    return onEvent({web:await send(web)});
+    const result=await send(web);
+    if(web.ubuntu==='run')runs++;
+    if(web.ubuntu==='take'){
+      reads++;
+      if(dropOnce){dropOnce=false;throw Object.assign(Error('lost final block'),{code:'ECONNRESET'});}
+    }
+    return onEvent({web:result});
   }
   assert(!JSON.stringify(request).includes(bytes.toString('base64').slice(0,200)));
   assert(JSON.stringify(request).length<60000);
@@ -74,7 +83,7 @@ const client={async stream({web,request,onEvent}){
 }};
 async function turn(permission,items=[]){
   const a={items,store:attachments};
-  const ubuntu=await sessions.connect({client,model,session,attachments:a,store,mode:'auto',resolveSkill:skills?.script});
+  const ubuntu=await sessions.connect({client,model,session,attachments:a,store,mode:'auto',resolveSkill:skills?.bundle});
   const run={role:'task',permissionMode:'auto',ubuntu,permission,model,source:{kind:'task',sessionId:session}};
   const id='r'+(++round);
   await coordinate(run,{client,input:[{role:'user',content:'Process the file'}],check(){},
@@ -96,6 +105,10 @@ async function execute(name,args,items=[]){
   assert.equal(ui.automatic,name==='python' && round>1 && !restarted);
   if(!restarted)assert(ui.review.includes('second.csv') && ui.review.includes('attachment.csv') && ui.review.includes('extra.txt'));
   assert(ui.review.includes(plan.text));
+  if(name==='ubuntu_skill'){
+    assert(ui.review.includes('count=lambda:')&&ui.review.includes('templates/answer.txt'));
+    assert(!seen.includes('count=lambda:'));
+  }
   assert.equal((await send({...plan,ubuntu:'run',text:'{}'})).error,'approval_changed');
   op=null;
   await turn({...card,allow:true});
@@ -107,6 +120,7 @@ async function execute(name,args,items=[]){
 let restarted=false;
 try{
   const fail=await execute('python',{code:'print(1/0)'},[item]);
+  assert.equal(runs,1);assert.equal(reads,2);assert(fail.repair);
   assert.equal(fail.exit_code,1);assert(seen.includes('ZeroDivisionError'));
   const result=await execute('python',{code:"import csv; assert open('input/extra.txt').read()=='42' and open('input/second.csv').read().strip().endswith('8'); n=sum(int(r['price']) for r in csv.DictReader(open('input/attachment.csv'))); print(n);open('sum.csv','w').write(str(n))"});
   assert.equal(result.stdout,'42\n');assert.equal(result.stderr,'');
@@ -144,6 +158,15 @@ try{
   const purge=store.handle({op:'listTrash'}).items[0];
   store.handle({op:'purgeTrash',id:purge.id,version:purge.version});
   assert.equal(db.prepare('SELECT count(*) AS n FROM ubuntu_binary').get().n,0);
+  const docs=await execute('python',{code:"from docx import Document;from pptx import Presentation;d=Document();d.add_paragraph('42');d.save('result.docx');p=Presentation();p.slides.add_slide(p.slide_layouts[0]);p.save('result.pptx')"});
+  assert.equal(docs.exit_code,0,JSON.stringify(docs));
+  for(const name of ['result.docx','result.pptx']){
+    const out=await execute('ubuntu_export',{path:name});
+    assert(out.ok,JSON.stringify(out));
+    const row=store.read(out.id);
+    assert(row.binary && !row.text && row.size>10000 && !seen.includes('UEsDB'));
+  }
+  console.log('PASS lost frame recovered once, Word + PowerPoint delivered');
   await send({testCrash:true});
   const after=await execute('bash',{command:'pwd'});
   assert(!after.ok);

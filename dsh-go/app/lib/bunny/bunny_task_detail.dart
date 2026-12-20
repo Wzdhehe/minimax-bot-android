@@ -656,14 +656,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                     onPressed: _stopping || _appending || _task!.interruptVersion == null ? null : () => _stopTask(),
                     icon: const Icon(Icons.stop_circle_outlined),
                   ),
-                IconButton(
-                  key: const Key('bunny.task.ubuntuInputs'),
-                  tooltip: labels.ubuntuInputs,
-                  icon: const Icon(Icons.folder_open_outlined),
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(
-                    builder: (_) => UbuntuInputs(call: widget.call, session: widget.sessionId),
-                  )),
-                ),
+                TaskFilesAction(call: widget.call, session: widget.sessionId),
                 IconButton(
                   key: const Key('bunny.task.history'),
                   tooltip: lookupL10n(Localizations.localeOf(context)).bunnyHistorySearch,

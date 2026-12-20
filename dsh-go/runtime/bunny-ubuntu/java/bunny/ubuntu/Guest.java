@@ -45,7 +45,7 @@ public final class Guest implements AutoCloseable {
 
     Guest(Engine engine, Path jobs, Cache cache, Cache.Spec kernel, Cache.Spec root,
           List<Cache.Spec> wheels, List<Input> inputs) {
-        if(!kernel.name.equals("Image") || !root.name.equals("root.gz")) throw new IllegalArgumentException();
+        if(!kernel.name.equals("Image") || !root.name.equals("root.zst")) throw new IllegalArgumentException();
         this.engine=engine;this.jobs=jobs;this.cache=cache;this.kernel=kernel;this.root=root;
         this.wheels=new ArrayList<>(wheels);this.inputs=new ArrayList<>(inputs);
     }

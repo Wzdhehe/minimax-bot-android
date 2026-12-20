@@ -22,5 +22,21 @@
   "reportlab-4.4.5-py3-none-any.whl": {
     "sha256": "849773d7cd5dde2072fedbac18c8bc909506c8befba8f088ba7b09243c6684cc",
     "bytes": 1954256
+  },
+  "python_docx-1.2.0-py3-none-any.whl": {
+    "sha256": "3fd478f3250fbbbfd3b94fe1e985955737c145627498896a8a6bf81f4baf66c7",
+    "bytes": 252987
+  },
+  "python_pptx-1.0.2-py3-none-any.whl": {
+    "sha256": "160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba",
+    "bytes": 472788
+  },
+  "lxml-6.0.2-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl": {
+    "sha256": "c371aa98126a0d4c739ca93ceffa0fd7a5d732e3ac66a46e74339acd4d334564",
+    "bytes": 5023044
+  },
+  "typing_extensions-4.15.0-py3-none-any.whl": {
+    "sha256": "f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548",
+    "bytes": 44614
   }
 }

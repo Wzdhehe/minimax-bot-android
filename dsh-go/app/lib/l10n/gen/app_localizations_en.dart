@@ -18321,7 +18321,7 @@ class L10nEn extends L10n {
 
   @override
   String get ubuntuLimits =>
-      'Offline. Ask mode requires confirmation each time. Other modes offer task consent. One environment runs at a time. Queue limit 60 seconds, idle release 120 seconds, command timeout up to 5 minutes.';
+      'Offline. Ask mode confirms every action. Other modes support task consent. One workspace at a time. Queue limit 60 seconds. Idle release after 120 seconds, or as early as 30 seconds under memory pressure. Commands time out after 5 minutes.';
 
   @override
   String get ubuntuCache =>
@@ -18331,11 +18331,11 @@ class L10nEn extends L10n {
   String get ubuntuBinary => 'Open this file in another app or share it.';
 
   @override
-  String get ubuntuInputs => 'Ubuntu task files';
+  String get ubuntuInputs => 'Task files';
 
   @override
   String get ubuntuInputsHelp =>
-      'Save before sending instructions. Inputs freeze on first use. Up to 16 files and 192 MiB total. Picked device files share a 64 MiB buffer and expire in 10 minutes.';
+      'Save your selection, then tell Bunny what to do. Task attachments are included. Up to 16 files and 192 MiB in total. Additional device files share a 64 MiB buffer and expire after 10 minutes of inactivity.';
 
   @override
   String get ubuntuInputsError =>
@@ -18360,6 +18360,9 @@ class L10nEn extends L10n {
   @override
   String get ubuntuGrantFull =>
       'Task approval covers foreground Python, shell, file tools, unzip and offline installs. Publishing and skill tools require separate confirmation.';
+
+  @override
+  String get ubuntuLocked => 'This task uses a fixed copy of these files. Originals stay unchanged.';
 
   @override
   String get updateCheck => 'Check for updates';

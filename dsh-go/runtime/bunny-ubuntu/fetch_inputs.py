@@ -28,7 +28,7 @@ def prepare(root, offline):
         obtain(wheels if key.endswith('.whl') else root, key, offline)
     pins.update(json.loads((here/"offline.json").read_text()))
     if not offline and any(not (wheels/name).exists() for name in pins):
-        deps = ['=='.join(name.split('-')[:2]) for name in pins]
+        deps = ['=='.join(name.split('-')[:2]) for name in pins if not (wheels/name).exists()]
         subprocess.run([sys.executable, '-m', 'pip','download','--no-deps','--only-binary=:all:',
                         '--platform','manylinux_2_28_aarch64','--platform','manylinux2014_aarch64',
                         '--python-version','312','--implementation','cp','--abi','cp312',

@@ -5,6 +5,8 @@ import {randomUUID} from 'node:crypto';
 
 const formats={
   zip:['application/zip','504b'],
+  docx:['application/vnd.openxmlformats-officedocument.wordprocessingml.document','504b0304'],
+  pptx:['application/vnd.openxmlformats-officedocument.presentationml.presentation','504b0304'],
   xlsx:['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','504b0304'],
   pdf:['application/pdf','255044462d'], png:['image/png','89504e470d0a1a0a'],
   jpg:['image/jpeg','ffd8ff'],jpeg:['image/jpeg','ffd8ff'],

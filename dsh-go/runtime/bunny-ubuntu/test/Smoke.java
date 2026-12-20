@@ -40,9 +40,9 @@ public class Smoke {
     public static void main(String[] a)throws Exception{
         dir=Paths.get(a[0]); jobs=dir.resolve("jobs");exe=Paths.get(a[1]);
         cache=new Cache(dir.resolve("cache"));
-        Path image=dir.resolve("boot/Image"),ram=dir.resolve("boot/root.gz");
+        Path image=dir.resolve("boot/Image"),ram=dir.resolve("boot/root.zst");
         kernel=new Cache.Spec("Image",Files.size(image),hash(image));
-        root=new Cache.Spec("root.gz",Files.size(ram),hash(ram));
+        root=new Cache.Spec("root.zst",Files.size(ram),hash(ram));
         Path assets=dir.resolve("boot/assets/ubuntu");
         cache=new Cache(Files.createTempDirectory(dir,"apk-cache-"));
         cache.unpack(kernel,root,()->Files.newInputStream(assets.resolve("kernel.dat")),
@@ -58,7 +58,9 @@ public class Smoke {
             call(g,"{\"name\":\"bash\",\"args\":{\"command\":\"df -h / /tmp; uname -m; id; python3 -V; ls input;cat /etc/os-release\"}}","uid=1000");
             call(g,python("import os;assert not os.access('/work/input/big.zip',os.W_OK);assert 'HOST_SENTINEL' not in os.environ;assert not os.path.exists('/data/data');assert [r.split(':')[0].strip() for r in open('/proc/net/dev').readlines()[2:]]==['lo'];print('OK')"),"OK");
             call(g,"{\"name\":\"unzip\",\"args\":{\"path\":\"input/bad.zip\",\"destination\":\"bad\"}}","zip_entry");
-            call(g,"{\"name\":\"unzip\",\"args\":{\"path\":\"input/big.zip\",\"destination\":\"test\"}}","67108864");
+            call(g,"{\"name\":\"unzip\",\"args\":{\"path\":\"input/big.zip\",\"destination\":\"test\"}}","67108869");
+            call(g,"{\"name\":\"unzip\",\"args\":{\"path\":\"input/big.zip\",\"destination\":\"subset\",\"members\":[\"subset/test.txt\"]}}","\"bytes\": 5");
+            call(g,python("from pathlib import Path; assert not Path('subset/data.bin').exists();print(Path('subset/subset/test.txt').read_text())"),"small");
             call(g,"{\"name\":\"write\",\"args\":{\"path\":\"a.txt\",\"content\":\""+ "a".repeat(2304)+"Price\"}}","2309");
             call(g,"{\"name\":\"edit\",\"args\":{\"file_path\":\"/work/a.txt\",\"old_string\":\"Price\",\"new_string\":\"price\"}}","true");
             call(g,"{\"name\":\"read\",\"args\":{\"path\":\"a.txt\"}}","price");
@@ -75,11 +77,12 @@ public class Smoke {
             call(g,python("print(84//2)"),"42");
             call(g,"{\"name\":\"glob\",\"args\":{\"pattern\":\"*.txt\"}}","a.txt");
             call(g,"{\"name\":\"grep\",\"args\":{\"pattern\":\"price\"}}","a.txt");
+            call(g,python("import pypdf,xlrd,xlsxwriter;print('AUTO_OFFLINE_OK')"),"AUTO_OFFLINE_OK");
             call(g,"{\"name\":\"pip_install\",\"args\":{\"packages\":[\"xlrd==2.0.2\",\"pypdf==6.4.2\",\"xlsxwriter==3.2.9\"]}}","Successfully installed");
             call(g,python("import xlrd;print(xlrd.__version__)"),"2.0.2");
-            call(g,python(Files.readString(Paths.get("test/office.py"))),"CJK_OK");
+            call(g,python(Files.readString(Paths.get("test/office.py"))),"AUTO_CSV_OK");
             call(g,"{\"name\":\"pip_install\",\"args\":{\"packages\":[\"openpyxl==3.1.5\",\"reportlab==4.4.5\",\"pillow==11.3.0\",\"numpy==2.2.6\"]}}","Already installed");
-            for(String name:List.of("sales.xlsx","chart.png","report.pdf","chinese.pdf","literal.xlsx")){
+            for(String name:List.of("sales.xlsx","chart.png","report.pdf","chinese.pdf","literal.xlsx","sales.docx","sales.pptx")){
                 try(OutputStream out=Files.newOutputStream(dir.resolve(name))){g.export(name,out,60000);}
                 System.out.println(name+" bytes="+Files.size(dir.resolve(name)));
             }

@@ -22,6 +22,18 @@ public final class TaskBroker implements AutoCloseable {
     private static final Set<String> OPERATIONS = new HashSet<>(Arrays.asList(
         "bash","python","pip_install","read","write","edit","glob","grep","unzip","export","skill"));
     private final Factory factory;
+    private final BooleanSupplier pressure;
+    private long sampleAt;
+    private boolean constrained;
+    private boolean underPressure() {
+        long t=now();
+        if(t>=sampleAt){
+            sampleAt=t+5000;
+            try { constrained=pressure.getAsBoolean(); }
+            catch(RuntimeException unavailable) { constrained=false; }
+        }
+        return constrained;
+    }
     private final Path staging;
     private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "ubuntu-lease"); t.setDaemon(true); return t;
@@ -54,6 +66,14 @@ public final class TaskBroker implements AutoCloseable {
         final Path output;
         final long size;
         long offset, used = now(), expires, deadline;
+        long lastOffset=-1, replayUntil;
+        String lastBlock;
+        void forgetResult() {
+            lastBlock=null;
+            lastOffset=-1;
+            resultId=null;
+            discard(output);
+        }
         final MessageDigest hash;
         String digest, approval, text, review, proof, artifact, resultId;
         int timeout;
@@ -78,6 +98,10 @@ public final class TaskBroker implements AutoCloseable {
         }
     }
     public TaskBroker(Path dir, Factory factory) throws IOException {
+        this(dir,factory,()->false);
+    }
+    public TaskBroker(Path dir, Factory factory, BooleanSupplier pressure) throws IOException {
+        this.pressure=pressure;
         this.factory=factory;
         staging=Files.createDirectories(dir);
         try (DirectoryStream<Path> files=Files.newDirectoryStream(staging)) {
@@ -100,6 +124,31 @@ public final class TaskBroker implements AutoCloseable {
         }
         return text.toString();
     }
+    // Show the supporting code and file identities before the complete wire text.
+    // Binary payloads are never interpreted as instructions on Android.
+    private static String skillReview(JSONObject args) throws Exception {
+        JSONArray files=args.optJSONArray("files");
+        if(files==null || files.length()==0)return "";
+        require(files.length()<=48,"input_budget");
+        StringBuilder out=new StringBuilder();
+        int total=0;
+        for(int i=0;i<files.length();i++){
+            JSONObject row=files.getJSONObject(i);
+            String path=row.getString("path");
+            byte[] bytes=Base64.getDecoder().decode(row.getString("base64"));
+            total+=bytes.length;
+            require(total<=122880 && path.length()<=200,"input_budget");
+            String hash=hex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            require(hash.equals(row.getString("sha256")),"digest_mismatch");
+            out.append(visible(path)).append(" (").append(bytes.length).append(" B)\nSHA-256 ")
+                .append(hash).append('\n');
+            if(path.endsWith(".py") || path.endsWith(".sh") || path.endsWith("requirements.txt")){
+                String text=new String(bytes,StandardCharsets.UTF_8);
+                out.append(visible(JSONObject.quote(text))).append('\n');
+            }
+        }
+        return out.toString();
+    }
     private static String hex(byte[] value) {
         StringBuilder b=new StringBuilder();
         for(byte v:value)b.append(String.format(Locale.ROOT,"%02x",v&255));
@@ -108,9 +157,17 @@ public final class TaskBroker implements AutoCloseable {
     private static void discard(Path p) {
         try { Files.deleteIfExists(p); } catch(IOException ignored) { /* reap on restart */ }
     }
+    static boolean pressureEvictable(long idle,boolean transferring,boolean awaiting){
+        return idle>=30000 && !transferring && !awaiting;
+    }
     private synchronized void expire() {
         Slot s=active;
-        if(s!=null && !s.running && (now()-s.used>=IDLE || s.guest!=null && s.guest.isClosed()))
+        if(s==null || s.running)return;
+        long time=now(), idle=time-s.used;
+        if(s.lastBlock!=null && time>=s.replayUntil)s.forgetResult();
+        // Never evict an in-flight command, uploading task, result transfer or pending card.
+        if(idle>=IDLE || s.guest!=null && (s.guest.isClosed() ||
+            pressureEvictable(idle,s.resultId!=null,time<s.expires) && underPressure()))
             retire(s,"expired");
     }
     private synchronized void retire(Slot s,String why) {
@@ -203,6 +260,7 @@ public final class TaskBroker implements AutoCloseable {
                 .put("inputs",s!=null && s.task.equals(task)?s.parts.size():0);
             if(op.equals("open")) {
                 require(s==null,"busy");
+                require(!underPressure(),"memory_pressure");
                 Slot fresh=new Slot(task,q.getJSONArray("inputs"),staging);
                 require(staging.toFile().getUsableSpace()>2*fresh.size+(256L<<20),"insufficient_space");
                 active=fresh;
@@ -247,6 +305,8 @@ public final class TaskBroker implements AutoCloseable {
                     require(s.guest!=null,"workspace_lost");
                 }
                 require(s.approval==null || !s.approval.equals(id),"duplicate_plan");
+                String extra=name.equals("skill")?skillReview(parsed.getJSONObject("args")):"";
+                s.forgetResult();
                 s.approval=id;s.text=text;s.timeout=timeout;s.artifact=artifact;
                 s.granted=false;s.used=now();s.expires=now()+60000;
                 s.proof=UUID.randomUUID().toString();
@@ -257,28 +317,38 @@ public final class TaskBroker implements AutoCloseable {
                 for(Part part:s.parts)inputs.append(visible(JSONObject.quote(part.title)))
                     .append(" → /work/input/").append(part.alias).append(" (").append(part.size)
                     .append(" B)\nSHA-256 ").append(part.digest).append("\n");
-                s.review="Ubuntu · "+name+" · "+timeout+" ms\n"+
-                    inputs.toString()+
+                s.review="本机处理 · "+name+" · "+timeout+" ms\n"+
+                    inputs.toString()+extra+
                     (artifact!=null?"→ "+artifact+"\n":"")+visible(text);
                 return result();
             }
             if(op.equals("take")) {
                 require(s.resultId!=null && s.resultId.equals(q.getString("approval")),"no_output");
                 long pos=q.getLong("offset");
+                // Only the final frame is retained briefly. A lost transport response
+                // can be read again without authorizing or replaying the operation.
+                if(s.lastBlock!=null){
+                    require(s.lastOffset==pos && now()<s.replayUntil,"no_output");
+                    return result().put("data",s.lastBlock);
+                }
                 try(RandomAccessFile in=new RandomAccessFile(s.output.toFile(),"r")){
                     require(pos>=0 && pos<in.length(),"invalid_offset");
                     in.seek(pos);
                     byte[] part=new byte[(int)Math.min(CHUNK,in.length()-pos)];
                     in.readFully(part);
                     s.used=now();
-                    if(in.getFilePointer()==in.length()){s.resultId=null;discard(s.output);}
-                    return result().put("data",Base64.getEncoder().encodeToString(part));
+                    String block=Base64.getEncoder().encodeToString(part);
+                    if(in.getFilePointer()==in.length()){
+                        s.lastBlock=block;s.lastOffset=pos;s.replayUntil=now()+15000;
+                        discard(s.output);
+                    }
+                    return result().put("data",block);
                 }
             }
             require(op.equals("run"),"unknown_operation");
             pending(task,q.getString("approval"));
             require(s.granted && s.text.equals(q.getString("text")) && s.timeout==q.getInt("timeoutMs"),"approval_changed");
-            s.running=true;s.granted=false;s.approval=null;s.resultId=null;s.deadline=now()+s.timeout;
+            s.running=true;s.granted=false;s.approval=null;s.expires=0;s.resultId=null;s.deadline=now()+s.timeout;
         }
         return execute(s,q.getString("approval"),cancelled);
     }

@@ -16,9 +16,9 @@ function definition(name, description, properties, required) {
 export const ubuntuTools = [
   definition('bash','Run foreground Bash in ephemeral offline Ubuntu, cwd /work. Use description in the user language. No device access.',
     {command:str,description,timeout_ms,run_in_background:{type:'boolean',enum:[false]}},['command']),
-  definition('python','Run Python 3.12 in /work with openpyxl, Pillow, ReportLab and NumPy preinstalled. For Chinese reports use from bunny_office import chinese_pdf, csv_to_xlsx. Call chinese_pdf(path,title,lines) or csv_to_xlsx(source,target). State persists in files only. Use print for output.',
+  definition('python','Run Python 3.12 in /work with docx, pptx, openpyxl, PIL, reportlab, numpy, xlrd, pypdf and xlsxwriter ready offline. For Chinese reports use from bunny_office import chinese_pdf, csv_to_xlsx. Call chinese_pdf(path,title,lines) or csv_to_xlsx(source,target). State persists in files only. Use print for output.',
     {code:str,description,timeout_ms},['code']),
-  definition('ubuntu_skill','Run an enabled plugin skill script listed by skill in ubuntu_scripts. Use exact skill name and filename. Arguments are literal argv. No network or sibling assets.',
+  definition('ubuntu_skill','Run an enabled plugin skill script listed by skill in ubuntu_scripts. Use exact skill name and filename. Arguments are literal argv. Bundled helpers and resources are under BUNNY_SKILL_DIR. Outputs go to /work. No network.',
     {skill:str,script:str,arguments:{type:'array',items:str,maxItems:32},timeout_ms},['skill','script']),
   definition('ubuntu_read','Read a small UTF-8 guest text file. 1-based line offsets. No PDF pages.',
     {path,offset:{type:'integer',minimum:1},limit:{type:'integer',minimum:1,maximum:2000}},['path']),
@@ -34,10 +34,10 @@ export const ubuntuTools = [
     {pattern:str,path,glob:str,literal:{type:'boolean'},ignore_case:{type:'boolean'},
       output_mode:{type:'string',enum:['files_with_matches','content','count']},
       limit:{type:'integer',minimum:1,maximum:200},offset:{type:'integer',minimum:0,maximum:100000}},['pattern']),
-  definition('ubuntu_export','Publish one new /work file after independent approval. Top-level ASCII filename, no overwrite. Text up to 256 KiB, PDF, PNG, JPG, XLSX and ZIP up to 32 MiB.',
+  definition('ubuntu_export','Publish one new /work file after independent approval. Top-level ASCII filename, no overwrite. Text up to 256 KiB, PDF, PNG, JPG, XLSX, DOCX, PPTX and ZIP up to 32 MiB.',
     {path},['path']),
-  definition('ubuntu_unzip','Extract a ZIP into a new guest directory. Up to 256 MiB expanded.',
-    {path,destination:path,timeout_ms},['path','destination']),
+  definition('ubuntu_unzip','Extract ZIP to a new directory. List names with Python zipfile first. Optional members selects up to 64 exact file names. Up to 256 MiB expanded.',
+    {path,destination:path,members:{type:'array',items:str,minItems:1,maxItems:64},timeout_ms},['path','destination']),
 ];
 const byName=new Map(ubuntuTools.map(d=>[d.name,d]));
 function check(ok){if(!ok)throw Error('invalid_request');}
@@ -49,7 +49,10 @@ export function normalize(name, raw, resolveSkill) {
   for(const [key,value] of Object.entries(raw)){
     check(Object.hasOwn(spec.properties,key));
     const rule=spec.properties[key];
-    if(key==='arguments')check(Array.isArray(value)&&value.length<=32&&
+    if(key==='members')check(Array.isArray(value)&&value.length>0&&value.length<=64&&
+      new Set(value).size===value.length&&Array.from(value).every(x=>typeof x==='string'&&x.length<=512&&
+        !/[\\:\x00-\x1f]/.test(x)&&x.split('/').every(s=>s&&s!=='.'&&s!=='..')));
+    else if(key==='arguments')check(Array.isArray(value)&&value.length<=32&&
       Array.from(value).every(v=>typeof v==='string'&&!v.includes('\0')&&Buffer.byteLength(v)<=2048));
     else if(rule.type==='integer') check(Number.isSafeInteger(value)&&value>=rule.minimum&&value<=(rule.maximum??Number.MAX_SAFE_INTEGER));
     else if(rule.type==='array'){
@@ -73,15 +76,36 @@ export function normalize(name, raw, resolveSkill) {
   for(const k of ['code','command','old_string']) if(Object.hasOwn(args,k)) check(args[k].length>0);
   if(name==='python'||name==='bash') check(Buffer.byteLength(args.code??args.command)<=120000);
   if(name==='ubuntu_edit') check(args.new_string!==args.old_string);
-  if(name==='ubuntu_export') check(/^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,190}\.(txt|csv|tsv|json|md|py|xlsx|pdf|png|jpg|jpeg|zip)$/i.test(args.path));
+  if(name==='ubuntu_export') check(/^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,190}\.(txt|csv|tsv|json|md|py|xlsx|docx|pptx|pdf|png|jpg|jpeg|zip)$/i.test(args.path));
   if(name==='ubuntu_skill'){
     check(/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,90}\.(py|sh)$/.test(args.script));
-    const source=resolveSkill?.(args.skill,args.script);
+    const bundle=resolveSkill?.(args.skill,args.script);
+    const source=typeof bundle==='string'?bundle:bundle?.source;
+    let companions;
+    if(typeof bundle!=='string'){
+      check(Array.isArray(bundle?.files)&&bundle.files.length<=48);
+      const seen=new Set(['scripts/'+args.script.toLowerCase()]);
+      let bytes=0;
+      companions=Object.freeze(bundle.files.map(({path,base64,sha256})=>{
+        check(typeof path==='string' && path.length<=200 && !seen.has(path.toLowerCase()));
+        seen.add(path.toLowerCase());
+        const parts=path.split('/');
+        check(parts.length<=8 && parts.every(s=>/^[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,95}$/.test(s)));
+        check(path==='requirements.txt'||parts.length>1&&
+          ['scripts','assets','templates','references','resources'].includes(parts[0]));
+        check(typeof base64==='string'&&base64.length<=163840);
+        const raw=Buffer.from(base64,'base64');
+        check((bytes+=raw.length)<=122880&&raw.toString('base64')===base64&&
+          createHash('sha256').update(raw).digest('hex')===sha256);
+        return Object.freeze({path,base64,sha256});
+      }));
+    }
     check(typeof source==='string' && source.length>0 && Buffer.byteLength(source)<=65536 && !source.includes('\0'));
     args.source=source;
     args.sha256=createHash('sha256').update(source).digest('hex');
     args.engine=args.script.endsWith('.py')?'python':'bash';
     args.arguments??=Object.freeze([]);
+    if(companions)args.files=companions;
   }
   const ms=args.timeout_ms??(name==='pip_install'?300000:120000);
   const text=JSON.stringify({name:name.replace(/^ubuntu_/,''),args});

@@ -118,6 +118,7 @@ export function admission({waitMs=60000,pollMs=500}={}){
   return async (send,entries,signal)=>{
     check(queue.length<8,'busy');
     const ticket={},deadline=performance.now()+waitMs;
+    let reason='busy';
     queue.push(ticket);
     try{
       while(true){
@@ -125,9 +126,12 @@ export function admission({waitMs=60000,pollMs=500}={}){
         if(queue[0]===ticket){
           try{
             return await send('open',{inputs:entries.map(({alias,size,title})=>({alias,size,title}))});
-          }catch(e){if(e.message!=='busy')throw e;}
+          }catch(e){
+            if(!['busy','memory_pressure'].includes(e.message))throw e;
+            reason=e.message;
+          }
         }
-        check(performance.now()<deadline,'busy');
+        check(performance.now()<deadline,reason);
         await new Promise(resolve=>setTimeout(resolve,pollMs));
       }
     }finally{queue.splice(queue.indexOf(ticket),1);}

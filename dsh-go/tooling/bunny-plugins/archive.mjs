@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { mkdtemp, mkdir, writeFile, rm, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import {skillResources} from "./ubuntu-resources.mjs";
 import { fromBufferPromise } from "yauzl";
 import {
   readMiniMaxPluginPackage,
@@ -113,6 +114,7 @@ export async function parsePackage(data, store, digest) {
       }
       return {
         scripts,
+        resources: scripts.size ? await skillResources(skill.skillRoot, {readdir, readFile}) : null,
         name,
         read: () => registry.readByLocationUri(entry.locationUri),
         firstDescriptionLine: skill.description

@@ -13,7 +13,7 @@ public final class Cache {
         public final String name, sha256;
         public final long bytes;
         public Spec(String name, long bytes, String sha256) {
-            if (!name.matches("Image|root\\.gz|[A-Za-z0-9_][A-Za-z0-9._+-]{1,180}\\.whl")
+            if (!name.matches("Image|root\\.zst|[A-Za-z0-9_][A-Za-z0-9._+-]{1,180}\\.whl")
                     || bytes < 1 || bytes > 256L<<20 || !sha256.matches("[0-9a-f]{64}"))
                 throw new IllegalArgumentException("bad_spec");
             this.name=name; this.bytes=bytes; this.sha256=sha256;
@@ -26,7 +26,7 @@ public final class Cache {
     public interface Source { InputStream open() throws IOException; }
     /** On device these are the only two boot assets and both come from this APK. */
     public void unpack(Spec kernel,Spec disk,Source compressedKernel,Source guest,BooleanSupplier stop) throws IOException {
-        if(!kernel.name.equals("Image") || !disk.name.equals("root.gz"))throw new IOException("invalid_boot");
+        if(!kernel.name.equals("Image") || !disk.name.equals("root.zst"))throw new IOException("invalid_boot");
         install(kernel,()->{
             InputStream in=compressedKernel.open();
             try{return new java.util.zip.GZIPInputStream(in,65536);}

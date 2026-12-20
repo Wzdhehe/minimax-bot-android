@@ -2,6 +2,7 @@
 package bunny.ubuntu;
 
 import android.content.Context;
+import android.app.ActivityManager;
 import android.os.Build;
 import android.os.Process;
 import java.io.*;
@@ -28,7 +29,13 @@ public final class UbuntuHost {
                     if(apk.getEntry(name)==null)throw new IOException("not_bundled");
             }
             WorkerClient client=new WorkerClient(c);
-            current=new TaskBroker(root(c).resolve("transfer"),client::begin);
+            ActivityManager am=c.getApplicationContext().getSystemService(ActivityManager.class);
+            current=new TaskBroker(root(c).resolve("transfer"),client::begin,()->{
+                if(am==null)return false;
+                ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(info);
+                return info.lowMemory;
+            });
         }
         return current;
     }

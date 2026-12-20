@@ -10,7 +10,16 @@ public final class Grants {
     static void check(boolean b){if(!b)throw new AssertionError();}
     static final String EMPTY="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
     public static void main(String[] args)throws Exception{
+        check(!TaskBroker.pressureEvictable(29999,false,false));
+        check(!TaskBroker.pressureEvictable(30001,true,false));
+        check(!TaskBroker.pressureEvictable(30001,false,true));
+        check(TaskBroker.pressureEvictable(30000,false,false));
         Path root=Files.createTempDirectory("grant-test");
+        try(TaskBroker low=new TaskBroker(root,(i,c)->{throw new AssertionError();},()->true)){
+            JSONObject q=new JSONObject().put("session","taskA").put("ubuntu","open").put("inputs",new JSONArray());
+            check(low.command(q,()->false).getString("error").equals("memory_pressure"));
+            check(!low.occupied());
+        }
         try(TaskBroker broker=new TaskBroker(root,(i,c)->{throw new AssertionError();})){
             String task="taskA", full="bypassPermissions";
             JSONObject q=new JSONObject().put("session",task).put("ubuntu","open").put("inputs",new JSONArray());

@@ -33,7 +33,7 @@ def prepare(cache, output, fetch=False, verify_only=False):
             *(['--fetch'] if fetch else []))
         run('verify_bundle.py', boot, staged/'engine')
         # Never retain the intermediate, unpacked boot pair in the Gradle source root.
-        (boot/'root.gz').unlink()
+        (boot/'root.zst').unlink()
         (boot/'Image').unlink()
         staged.rename(output)
 

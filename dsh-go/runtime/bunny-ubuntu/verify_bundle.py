@@ -45,14 +45,16 @@ def check(boot, engine, apk=None, bridge_file=None):
     manifest = json.loads((assets/'boot.json').read_text())
     wheels = json.loads((HERE/'wheels.json').read_text())
     expect = sorted('=='.join(name.split('-')[:2]) for name in wheels)
-    require(manifest['abi']=='arm64-v8a' and manifest['format']==2, 'unknown image')
-    pins = {n:digest((HERE/n).open('rb')) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','catalog.json','catalog.py')}
+    require(manifest['abi']=='arm64-v8a' and manifest['format']==3, 'unknown image')
+    pins = {n:digest((HERE/n).open('rb')) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','guest/bunny_skill.py','catalog.json','catalog.py')}
     require(manifest.get('build_inputs') == pins, 'stale image inputs')
     require(manifest.get('guest_sha256')==digest((HERE/'guest/init.py').open('rb')), 'stale guest')
     require(sorted(p.name for p in assets.iterdir())==['boot.json','kernel.dat','root.dat'],'unexpected assets')
     require(sorted(manifest['preinstalled'])==expect,'missing preinstalled package')
     require(digest(gzip.open(assets/'kernel.dat'))==manifest['files']['Image']['sha256'],'kernel mismatch')
-    require(digest((assets/'root.dat').open('rb'))==manifest['files']['root.gz']['sha256'],'root mismatch')
+    require(digest((assets/'root.dat').open('rb'))==manifest['files']['root.zst']['sha256'],'root mismatch')
+    with (assets/'root.dat').open('rb') as stream:
+        require(stream.read(4) == bytes.fromhex('28b52ffd'), 'expected zstd root')
     entries = {'assets/ubuntu/'+name:assets/name for name in ('kernel.dat','root.dat','boot.json')}
     libraries = json.loads((engine/'engine.json').read_text())
     require('libbunny-qemu.so' in libraries,'missing QEMU')

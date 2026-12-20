@@ -22,8 +22,8 @@ public final class WorkerClient {
         JSONObject boot=asset("boot.json");
         if(!"arm64-v8a".equals(boot.getString("abi")))throw new IOException("invalid_abi");
         add(boot.getJSONObject("files"));
-        if(boot.getInt("format")!=2 || catalog.size()!=2)throw new IOException("invalid_format");
-        if(!catalog.containsKey("Image")||!catalog.containsKey("root.gz"))throw new IOException("invalid_catalog");
+        if(boot.getInt("format")!=3 || catalog.size()!=2)throw new IOException("invalid_format");
+        if(!catalog.containsKey("Image")||!catalog.containsKey("root.zst"))throw new IOException("invalid_catalog");
         Path base=context.getNoBackupFilesDir().toPath().resolve("ubuntu-v2");
         cache=new Cache(base.resolve("cache"));
         jobs=Files.createDirectories(base.resolve("jobs"));
@@ -49,14 +49,14 @@ public final class WorkerClient {
     }
     /** IO thread only. Extract signed assets locally. Never consult a remote source. */
     public void prepare(java.util.function.BooleanSupplier stop)throws IOException{
-        cache.unpack(catalog.get("Image"),catalog.get("root.gz"),
+        cache.unpack(catalog.get("Image"),catalog.get("root.zst"),
             ()->context.getAssets().open("ubuntu/kernel.dat"),
             ()->context.getAssets().open("ubuntu/root.dat"),stop);
     }
     public Guest begin(List<Guest.Input> inputs, java.util.function.BooleanSupplier stop)throws IOException{
         prepare(stop);
         Cache.check(stop);
-        return new Guest(new IsolatedEngine(context),jobs,cache,catalog.get("Image"),catalog.get("root.gz"),
+        return new Guest(new IsolatedEngine(context),jobs,cache,catalog.get("Image"),catalog.get("root.zst"),
             Collections.emptyList(),inputs);
     }
 }

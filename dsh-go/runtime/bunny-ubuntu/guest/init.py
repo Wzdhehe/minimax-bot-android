@@ -71,12 +71,20 @@ def file_tool(op, a):
     return dict(bytes_written=p.stat().st_size, overwritten=exists)
 
 def unzip(a):
-    import shutil
     out = path(a['destination'], True)
     require(not out.exists() and out.parent.is_dir())
     with zipfile.ZipFile(path(a['path'])) as z, tempfile.TemporaryDirectory(dir=out.parent) as d:
         members = z.infolist()
         require(len(members) <= 10000, 'zip_entries')
+        selected = a.get('members')
+        if selected is not None:
+            require(isinstance(selected, list) and 1 <= len(selected) <= 64 and
+                    all(isinstance(n, str) and 0 < len(n) <= 512 for n in selected)
+                    and len(set(selected)) == len(selected), 'zip_selection')
+            wanted = set(selected)
+            members = [m for m in members if m.filename in wanted]
+            require(len(members) == len(wanted) and {m.filename for m in members} == wanted
+                    and all(not m.is_dir() for m in members), 'zip_selection')
         total = 0
         for m in members:
             parts = m.filename.rstrip('/').split('/')
@@ -181,16 +189,11 @@ def execute(op, a):
     elif op == 'python':
         argv = [sys.executable, '-B', '-c', a['code']]
     elif op == 'skill':
-        import hashlib
-        source = a['source']
-        require(len(source.encode()) <= 65536 and hashlib.sha256(source.encode()).hexdigest() == a['sha256'])
-        require(a['engine'] in ('python','bash') and len(a['arguments']) <= 32)
-        with tempfile.TemporaryDirectory(dir='/tmp') as scratch:
-            script = Path(scratch)/a['script']
-            require(script.parent == Path(scratch) and not script.exists())
-            script.write_text(source, encoding='utf8')
-            argv = [sys.executable, '-B'] if a['engine']=='python' else ['/bin/bash','--noprofile','--norc']
-            return run_process([*argv,str(script),*a['arguments']])
+        sys.path.extend(wheels_on_image())
+        # PID 1 runs with -I. Load only the bundled helper after dropping privilege.
+        sys.path.insert(0, '/opt/bunny')
+        import bunny_skill
+        return bunny_skill.run(a, run_process)
     elif op == 'pip_install':
         import re
         import importlib.metadata as metadata
@@ -212,15 +215,24 @@ def execute(op, a):
         raise ValueError('unknown_tool')
     return run_process(argv)
 
-def run_process(argv):
+def run_process(argv, skill_dir=None):
+    env = os.environ.copy()
+    if skill_dir:
+        env['BUNNY_SKILL_DIR'] = skill_dir
+        env['PYTHONPATH'] = skill_dir + '/scripts:' + skill_dir + ':' + env['PYTHONPATH']
+
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        p = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+        p = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
         out.seek(0)
         err.seek(0)
         stdout,stderr = out.read(49153),err.read(16385)
         return dict(exit_code=p.returncode, stdout=stdout[:49152].decode(errors='replace'),
                     stderr=stderr[:16384].decode(errors='replace'),
                     truncated=len(stdout)>49152 or len(stderr)>16384)
+
+def wheels_on_image():
+    return sorted(str(p) for p in Path('/wheels').glob('*-none-any.whl'))
+
 
 def worker(request, result):
     # Only PID 1 owns the UART. Processes do not inherit a terminal or host environment.
@@ -240,6 +252,11 @@ def worker(request, result):
     os.environ.update(PATH='/work/site/bin:/usr/local/bin:/usr/bin:/bin',
                       HOME='/work', PYTHONPATH='/opt/bunny:/work/site', LANG='C.UTF-8',
                       OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', TMPDIR='/tmp')
+    # Pure-Python wheels are directly importable from the signed, read-only
+    # image. Explicit pip_install still installs to this task's local site.
+    wheels = wheels_on_image()
+    if wheels:
+        os.environ['PYTHONPATH'] += ':' + ':'.join(wheels)
     try:
         op, a = request['name'], request['args']
         if op == 'export':

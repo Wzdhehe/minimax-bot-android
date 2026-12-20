@@ -25,7 +25,7 @@ final class Boot {
     static void compose(Path file, Cache cache, Cache.Spec root, List<Cache.Spec> wheels,
                         List<Guest.Input> inputs, BooleanSupplier stop) throws IOException {
         Map<String,Guest.Input> parts=new LinkedHashMap<>();
-        if(!root.name.equals("root.gz") || wheels.size()>128 || inputs.size()>64)
+        if(!root.name.equals("root.zst") || wheels.size()>128 || inputs.size()>64)
             throw new IOException("invalid_boot");
         long total=0;
         for(Cache.Spec w:wheels){
