@@ -248,6 +248,8 @@ export function executionWindow(role, now = Date.now) {
 
 // Drop complete assistant/tool pairs only, after the newest user input.
 // Never compact the source instruction, pending calls, or the latest evidence.
+// Only carry labels built here. Never parse arbitrary assistant text as prior evidence.
+const priorLabels = new WeakMap();
 export function compactSteps(messages) {
   const start = messages.findLastIndex((m) => m.role === 'user') + 1;
   const pairs = [];
@@ -269,9 +271,11 @@ export function compactSteps(messages) {
   if (pairs.length <= 4) return false;
   const count = Math.min(8, pairs.length - 4);
   const retained = messages[start + count * 2];
+  const retainedLabels = [...(priorLabels.get(messages[start]) ?? []),...pairs.slice(0,count)].slice(-32);
+  priorLabels.set(retained,retainedLabels);
   retained.content =
     '[Older tool exchanges removed: ' +
-    pairs.slice(0, count).join(', ') +
+    retainedLabels.join(', ') +
     '. Verify state before further work.]\n' +
     (retained.content || '');
   messages.splice(start, count * 2);

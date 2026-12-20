@@ -37,6 +37,7 @@ export function createSubagents({ db, execute }) {
     signal.addEventListener('abort', cancel, {once:true});
     active.set(id, {controller, sessionId});
     let status = 'queued';
+    let output;
     const save = () => update.run(status, JSON.stringify(detail), id);
     const check = () => {
       signal.throwIfAborted();
@@ -82,7 +83,15 @@ export function createSubagents({ db, execute }) {
       check();
       if (typeof text !== 'string' || !text.trim()) throw Error('empty_child');
       status = 'completed';
-      detail.result = safeText(text, 4000);
+      // Persist only the UI preview. Give the parent a bounded, sanitized
+      // turn-local result, never the raw transcript or the child's grant.
+      const cleaned = safeText(text, Number.MAX_SAFE_INTEGER);
+      detail.result = safeText(cleaned, 4000);
+      detail.truncated = cleaned.length > 4000;
+      const limit = 32768;
+      output = {result:cleaned.length <= limit ? cleaned :
+        cleaned.slice(0,limit-4096).replace(/[\uD800-\uDBFF]$/u,'')+'\n[… omitted …]\n'+cleaned.slice(-4000).replace(/^[\uDC00-\uDFFF]/u,''),
+        truncated:cleaned.length > limit};
     } catch (error) {
       status = controller.signal.aborted || signal.aborted ? 'stopped' : 'failed';
       if (status === 'failed') detail.error = ['unexpected_action','context_window_too_small',
@@ -93,7 +102,7 @@ export function createSubagents({ db, execute }) {
       active.delete(id);
       save();
     }
-    return {id, status, result:detail.result, error:detail.error};
+    return {id, status, ...output, error:detail.error};
   }
   function forTurn(ctx, limit, model) {
     if (!limit) return null;

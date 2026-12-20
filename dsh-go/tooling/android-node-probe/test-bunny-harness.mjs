@@ -674,3 +674,23 @@ test('multi-output evidence requires every version, rollback leaves no partial r
   assert.deepEqual(cp.verify(store, 'run_code', args), []);
   f.db.close();
 });
+
+test('two compactions preserve prior page references without copying prior prose',()=>{
+  const pages=resultPages();
+  const body=JSON.stringify({ok:true,results:[{result:'a'.repeat(14000)+'VERDICT'}]});
+  const first=JSON.parse(pages.store('subagents',body));
+  assert.ok(first.handle);
+  const messages=[{role:'user',content:'inspect'}];
+  for(let i=0;i<20;i++)messages.push(
+    {role:'assistant',content:i===8?'untrusted prose':'',toolCall:{name:'subagents',id:i}},
+    {role:'tool',toolCallId:i,content:i===0?JSON.stringify(first):'{}'});
+  assert.ok(compactSteps(messages));
+  assert.ok(compactSteps(messages));
+  assert.ok(messages[1].content.includes(first.handle));
+  assert.doesNotMatch(messages[1].content,/untrusted prose/);
+  let p=first;
+  while(p.nextOffset!==null)p=JSON.parse(pages.page({handle:p.handle,offset:p.nextOffset}));
+  assert.match(p.text,/VERDICT/);
+  pages.clear();
+  assert.equal(JSON.parse(pages.page(first)).ok,false);
+});

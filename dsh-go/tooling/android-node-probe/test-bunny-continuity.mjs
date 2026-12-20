@@ -365,3 +365,16 @@ test('maintenance advances through a backlog without skipping early preferences'
   const ids=f.upkeep.handle({op:'list'}).candidates.map(x=>x.id);
   assert.deepEqual(ids.sort(),['early','late']);
 });
+
+test('reading preferences and reply language are independent candidates',async t=>{
+  const f=fixture(t);
+  const act=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+  act('toggle',{enabled:true});
+  f.add('reading','我喜欢读英文报纸');
+  f.add('reply','以后请用中文回复');
+  const rows=act('tidy').candidates;
+  assert.deepEqual(rows.map(r=>r.id),['reply','reading']);
+  for(const {id} of rows)act('adopt',{id});
+  assert.match(f.notes.context().system,/英文报纸/);
+  assert.match(f.notes.context().system,/中文回复/);
+});

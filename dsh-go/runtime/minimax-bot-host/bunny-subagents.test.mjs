@@ -95,3 +95,17 @@ test('restart reclaims only interrupted child slots without inheriting grants an
   assert.equal(next.forTurn(ctx,1,model),null);
   db.close();
 });
+
+test('parent gets the verdict beyond UI preview, with redaction before truncation',async t=>{
+  for(const length of [4100,40000]){
+    const {agents,ctx,db}=fixture(async()=> 'x'.repeat(length)+' token=PRIVATE\nVERDICT');
+    t.after(()=>db.close());
+    const batch=await agents.forTurn(ctx,1,model).delegate(['check']);
+    const [answer]=batch.results;
+    assert.match(answer.result,/VERDICT$/);
+    assert.doesNotMatch(answer.result,/PRIVATE/);
+    assert.equal(answer.truncated,length>32768);
+    assert.equal(agents.list('a')[0].result.length,4000);
+    assert.equal(agents.list('a')[0].truncated,true);
+  }
+});

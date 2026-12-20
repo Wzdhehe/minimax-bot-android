@@ -194,10 +194,10 @@ export function resultPages() {
     },
     page,
     store(name, body) {
-      if (!reads.has(name) || typeof body !== 'string' || body.length < 12288 || body.length * 2 > cap)
+      if ((!reads.has(name) && name!=='subagents') || typeof body !== 'string' || body.length < 12288 || body.length * 2 > cap)
         return body;
       try {
-        if (JSON.parse(body)?.ok === false) return body;
+        if (JSON.parse(body)?.ok === false && name!=='subagents') return body;
       } catch {
         return body;
       }

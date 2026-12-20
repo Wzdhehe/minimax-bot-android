@@ -47,7 +47,7 @@ import {
   createBunnyTaskEventStore, createBunnyTaskQuery, createBunnyTaskEventRecorder,
 } from '../../runtime/minimax-bot-host/bunny-task-events.mjs';
 import {
-  createBunnyTaskReports, buildBunnyTaskReportContext, taskReportMessageId,
+  createBunnyTaskReports, selectReportContext, taskReportMessageId,
 } from '../../runtime/minimax-bot-host/bunny-task-reports.mjs';
 import { createBunnyCodeExecutor } from '../../runtime/minimax-bot-host/bunny-code-executor.mjs';
 import { executeBunnyCodeTool } from '../../runtime/minimax-bot-host/bunny-code-runner.mjs';
@@ -512,11 +512,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           const id = worklines.sessionSpace(report.taskId);
           return run.spaceId ? id === run.spaceId : !id || id === defaultSpace;
         });
-        const context = buildBunnyTaskReportContext(pendingReports);
+        const {text:context,keys} = selectReportContext(pendingReports);
         if (context) {
           const base = typeof previousSystem === 'string' ? previousSystem : systemPromptFor('assistant');
           run.system = base + '\n\n' + context;
-          deliveredKeys = pendingReports.map(item => item.reportKey);
+          deliveredKeys = keys;
         }
       } catch { deliveredKeys = []; }
       if (run.spaceId) {

@@ -144,8 +144,8 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
         for (const m of messages) if (m.bunnySpace===space && !m.kind && validId(m.msg_id)) states.set(m.msg_id,'outside');
       }
       for (const turn of turns) {
-        const state=covered.has(turn.userMsgId) ? 'summary' : raw.has(turn) && active ? 'raw' : 'unknown';
-        for (const id of [turn.userMsgId,...turn.assistantMsgIds]) states.set(id,state);
+        const state=covered.has(turn.userMsgId ?? turn.lastMsgId) ? 'summary' : raw.has(turn) && active ? 'raw' : 'unknown';
+        for (const id of [turn.userMsgId,...turn.assistantMsgIds]) if(id) states.set(id,state);
       }
       for (const note of notes) for (const id of note.sourceMsgIds) states.set(id,'summary');
       return states;
