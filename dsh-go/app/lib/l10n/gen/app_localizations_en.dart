@@ -3286,6 +3286,15 @@ class L10nEn extends L10n {
   String get bunnyExecModelUnavailable => 'Selected model unavailable. Choose another model.';
 
   @override
+  String get bunnyExecTokens => 'Reported tokens · Input / Output / Cached input · Requests with usage';
+
+  @override
+  String get bunnyExecCompactStats => 'Estimated tokens · Transcript → Summary';
+
+  @override
+  String get bunnyExecMemory => 'Memory suggestions';
+
+  @override
   String get bunnyHistoryTitle => 'History & storage';
 
   @override

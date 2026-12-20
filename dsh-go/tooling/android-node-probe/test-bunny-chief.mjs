@@ -312,3 +312,30 @@ test('a pending summary cannot reuse an invalidated review',async()=>{
   verdict=null;
   assert.equal((await chief.invoke(action,body,{action,allow:true,targetVersion:body.version})).error,'version_conflict');
 });
+
+test('usage follows admission day, counts provider maxima once and separates compression estimates',async t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  let clock=Date.UTC(2026,1,1,23,59,59);
+  const day=clock;
+  const meter=createChiefMeter(db,()=>({}),()=>clock);
+  const pool=createStreamPool(meter);
+  const seen=[];
+  const client=pool({async stream({onEvent}){
+    await onEvent({type:'message_start',message:{usage:{input_tokens:40,cache_read_input_tokens:15,output_tokens:1}}});
+    clock+=1000;
+    await onEvent({type:'message_delta',usage:{output_tokens:10}});
+    await onEvent({type:'message_delta',usage:{output_tokens:10}});
+    throw Error('disconnected');
+  }},'main');
+  await assert.rejects(client.stream({chiefKind:'memory',apiFormat:'anthropic-messages',onEvent:e=>seen.push(e)}),/disconnected/);
+  assert.equal(seen.length,3);
+  assert.equal(meter.stats().tokens,undefined);
+  clock=day;
+  meter.compacted({turns:5,transcript:900,summary:110});
+  meter.compacted({turns:3,transcript:600,summary:130});
+  const restored=createChiefMeter(db,()=>({}),()=>clock).stats();
+  assert.deepEqual(restored.tokens,{memory:{reported:1,input:55,output:10,cached:15}});
+  assert.equal(restored.total,1);
+  assert.deepEqual(restored.compaction,{turns:8,transcript:1500,summary:240});
+});

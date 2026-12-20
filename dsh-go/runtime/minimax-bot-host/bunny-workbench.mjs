@@ -217,7 +217,12 @@ export function createStreamPool(meter) {
         const {onAdmitted, chiefKind, ...request} = input;
         onAdmitted?.();
         if (meter && !request.web && (chiefKind || category)) meter.charge(chiefKind || category);
-        return await client.stream(request);
+        const finish = !request.web && meter?.observe?.(chiefKind || category,request);
+        try {
+          return await client.stream(request);
+        } finally {
+          if (finish) finish();
+        }
       } finally {
         running--;
         pump();

@@ -449,7 +449,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const request = payload(summaryModel, messages, tools, null, 'assistant', { system, maxOutputTokens });
     if (requestByteLength(summaryModel, request) > MODEL_REQUEST_MAX_BYTES) throw Error('request_too_large');
     let text = '';
-    await summaryClient.stream({chiefKind,
+    await summaryClient.stream({chiefKind,apiFormat:model.apiFormat,
       providerId: model.providerId, modelId: model.modelId, request, signal,
       async onEvent(event) {
         if (!event || event.error || event.type === 'error' ||
@@ -480,7 +480,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         attachments: null, latestUser, contextLimit: model.contextWindow,
       });
     },
-    onCommitted: sessionId => usageAnchors.invalidate(sessionId),
+    onCommitted: (sessionId,summary,sizes) => {
+      usageAnchors.invalidate(sessionId);
+      meter.compacted(sizes);
+    },
     now,
   });
   const source = () => mainSessionId ? { kind: 'main', sessionId: mainSessionId } : null;

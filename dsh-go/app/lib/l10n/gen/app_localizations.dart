@@ -5765,6 +5765,24 @@ abstract class L10n {
   /// **'已选模型不可用，请重新选择'**
   String get bunnyExecModelUnavailable;
 
+  /// No description provided for @bunnyExecTokens.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型报告的 Token · 输入 / 输出 / 其中缓存命中 · 有用量的请求数'**
+  String get bunnyExecTokens;
+
+  /// No description provided for @bunnyExecCompactStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机估算 Token · 压缩原文 → 摘要'**
+  String get bunnyExecCompactStats;
+
+  /// No description provided for @bunnyExecMemory.
+  ///
+  /// In zh, this message translates to:
+  /// **'记忆整理'**
+  String get bunnyExecMemory;
+
   /// No description provided for @bunnyHistoryTitle.
   ///
   /// In zh, this message translates to:

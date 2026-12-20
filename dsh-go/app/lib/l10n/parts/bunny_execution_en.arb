@@ -37,5 +37,8 @@
   "bunnyExecContextInvalid": "Enter a positive integer within the model limit",
   "bunnyExecChildFailed": "Failed. Check the model and context settings.",
   "bunnyExecChildGroup": "Sub-agents · Latest 8",
-  "bunnyExecModelUnavailable": "Selected model unavailable. Choose another model."
+  "bunnyExecModelUnavailable": "Selected model unavailable. Choose another model.",
+  "bunnyExecTokens": "Reported tokens · Input / Output / Cached input · Requests with usage",
+  "bunnyExecCompactStats": "Estimated tokens · Transcript → Summary",
+  "bunnyExecMemory": "Memory suggestions"
 }

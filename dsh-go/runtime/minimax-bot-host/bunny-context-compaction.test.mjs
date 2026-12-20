@@ -349,7 +349,10 @@ test('compactor compacts 100 turns, retains recent raw turns and recompacts only
   const compactor = createContextCompactor({
     store,
     now: () => 5000 + replyIndex,
-    onCommitted: (sessionId, summary) => committed.push({ sessionId, version: summary.version }),
+    onCommitted: (sessionId, summary, sizes) => {
+      assert.ok(sizes.turns>0 && sizes.transcript>sizes.summary && sizes.summary>0);
+      committed.push({ sessionId, version: summary.version });
+    },
     requestSummary: async input => {
       requests.push(input);
       replyIndex++;

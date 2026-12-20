@@ -105,6 +105,8 @@ class _ExecutionState extends State<BunnyExecutionPage> {
     final limit = s?['childLimit'] as int? ?? 0;
     final auto = s?['autoReview'] == true;
     final usage = s?['usage'] as Map?;
+    final tokens = usage?['tokens'] as Map?;
+    final compression = usage?['compaction'] as Map?;
     final heading = Theme.of(context).textTheme.titleMedium;
     return Scaffold(
       appBar: AppBar(title: Text(l.bunnyExecExecution)),
@@ -210,13 +212,24 @@ class _ExecutionState extends State<BunnyExecutionPage> {
                     ),
                   ]),
                   if (usage != null) ...[
+                    if (tokens != null) Text(l.bunnyExecTokens, style: Theme.of(context).textTheme.bodySmall),
                     for (final (key, label) in [
                       ('main', l.bunnyChiefMain), ('task', l.bunnyChiefTasks),
                       ('compact', l.bunnyChiefCompact), ('review', l.bunnyChiefManual),
                       ('wake', l.bunnyChiefWakes), ('autoReview', l.bunnyChiefReviews),
+                      if (usage.containsKey('memory')) ('memory', l.bunnyExecMemory),
                       ('rework', l.bunnyChiefReworks),
-                    ])
+                    ]) ...[
                       Row(children: [Expanded(child: Text(label)), Text('${usage[key] ?? 0}')]),
+                      if (tokens?[key] case final Map counts)
+                        Text("${counts['input']} / ${counts['output']} / ${counts['cached']} · ${counts['reported']}",
+                            style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                    if (compression != null) ...[
+                      const SizedBox(height: 8),
+                      Text(l.bunnyExecCompactStats),
+                      Text("${compression['transcript']} → ${compression['summary']}"),
+                    ],
                   ],
                 ],
               ],

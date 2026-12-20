@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Charge only actual stream admissions. A rework is a separate unit counted
 // atomically with its queue insertion. No prompts, model keys or file names.
+import {extractUsage,mergeUsage} from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
+import {cacheTokens} from './bunny-harness-v2.mjs';
+
 export function createChiefMeter(db,settings,now=Date.now) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_chief_usage(
     day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day,kind))`);
@@ -20,6 +23,37 @@ export function createChiefMeter(db,settings,now=Date.now) {
     const input=count(usage?.inputTokens);
     add.run(day(),role,input,count(usage?.outputTokens),Math.min(input,count(cached)),count(retries));
   }
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_phase_tokens(
+    day TEXT,kind TEXT,reported INTEGER,input INTEGER,output INTEGER,cached INTEGER,PRIMARY KEY(day,kind));
+    CREATE TABLE IF NOT EXISTS bunny_compaction_counts(
+    day TEXT PRIMARY KEY,turns INTEGER,transcript INTEGER,summary INTEGER)`);
+  const tally=db.prepare(`INSERT INTO bunny_phase_tokens VALUES(?,?,1,?,?,?)
+    ON CONFLICT(day,kind) DO UPDATE SET reported=reported+1,input=input+excluded.input,
+    output=output+excluded.output,cached=cached+excluded.cached`);
+  // Sum once per admitted provider request, including partial streams.
+  // No local estimate fills gaps when a provider omits usage.
+  function observe(kind,request) {
+    if (!kind || !request.apiFormat || typeof request.onEvent!=='function') return;
+    const date=day(), original=request.onEvent;
+    let usage=null, cached=0;
+    request.onEvent=event=>{
+      const part=extractUsage(request.apiFormat,event);
+      if (part) usage=mergeUsage(usage,part);
+      cached=Math.max(cached,cacheTokens(event));
+      return original(event);
+    };
+    return ()=>{
+      if (!usage) return;
+      const input=usage.inputTokens??0;
+      try { tally.run(date,kind,input,usage.outputTokens??0,Math.min(input,cached)); }
+      catch { /* A closed database must not change the outcome of a model call. */ }
+    };
+  }
+  function compacted({turns,transcript,summary}) {
+    db.prepare(`INSERT INTO bunny_compaction_counts VALUES(?,?,?,?) ON CONFLICT(day)
+      DO UPDATE SET turns=turns+excluded.turns,transcript=transcript+excluded.transcript,
+      summary=summary+excluded.summary`).run(day(),turns,transcript,summary);
+  }
   function stats() {
     const result={total:0,main:0,task:0,wake:0,review:0,autoReview:0,compact:0,rework:0};
     for (const {kind,n} of rows.all(day())) {
@@ -28,6 +62,10 @@ export function createChiefMeter(db,settings,now=Date.now) {
     }
     const helpers=db.prepare('SELECT role,calls,input,output,cached,retries FROM bunny_helper_usage WHERE day=? ORDER BY role').all(day());
     if(helpers.length) result.helpers=helpers;
+    const phases=db.prepare('SELECT kind,reported,input,output,cached FROM bunny_phase_tokens WHERE day=?').all(day());
+    if (phases.length) result.tokens=Object.fromEntries(phases.map(({kind,...counts})=>[kind,counts]));
+    const compaction=db.prepare('SELECT turns,transcript,summary FROM bunny_compaction_counts WHERE day=?').get(day());
+    if (compaction) result.compaction={...compaction};
     return result;
   }
   function allowed(kind) {
@@ -40,7 +78,7 @@ export function createChiefMeter(db,settings,now=Date.now) {
     if (!allowed(kind)) throw Error('chief_automation_disabled');
     increment.run(day(),kind);
   }
-  return {stats,allowed,charge,helperUsage};
+  return {stats,allowed,charge,helperUsage,observe,compacted};
 }
 
 // Review selectively only when expressly enabled. Ambiguity favors review.

@@ -641,7 +641,11 @@ export function createContextCompactor({
           nowMs: now(),
         });
         if (committed.status !== 'committed') return { status: 'conflict' };
-        try { onCommitted?.(sessionId, committed.summary); } catch {}
+        try { onCommitted?.(sessionId, committed.summary, {
+          turns:plan.coveredTurnsCount,
+          transcript:estimateMessageTokens(plan.transcriptMessages),
+          summary:estimateTokens(parsed.summaryText),
+        }); } catch {}
         return { status: 'committed', summary: committed.summary };
       } catch (error) {
         return { status: 'failed', reason: 'commit_invalid', code: error?.message };

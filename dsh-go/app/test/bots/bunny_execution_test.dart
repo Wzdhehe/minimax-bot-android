@@ -174,7 +174,11 @@ void main() {
     final client = FakeBunnyClient();
     final s = <String, dynamic>{
       'slots': 2, 'revision': 1, 'childLimit': 3, 'autoReview': true,
-      'usage': {'total': 123, 'autoReview': 4},
+      'usage': {
+        'total': 123, 'autoReview': 4, 'memory': 1,
+        'tokens': {'memory': {'input': 58, 'output': 14, 'cached': 21, 'reported': 1}},
+        'compaction': {'transcript': 8000, 'summary': 620},
+      },
     };
     client.handler = (action, body) async {
       if (action != 'spaces') return {};
@@ -196,6 +200,8 @@ void main() {
     expect(key('bunny.execution.wakeLimit'), findsNothing);
     await t.scrollUntilVisible(find.textContaining('123'), 120, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('123'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('8000 → 620'), 100, scrollable: find.byType(Scrollable).first);
+    expect(find.text('58 / 14 / 21 · 1'), findsOneWidget);
   });
 
   testWidgets('execution settings save limits and validate model context', (t) async {

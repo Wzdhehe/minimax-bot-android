@@ -3122,6 +3122,15 @@ class L10nZh extends L10n {
   String get bunnyExecModelUnavailable => '已选模型不可用，请重新选择';
 
   @override
+  String get bunnyExecTokens => '模型报告的 Token · 输入 / 输出 / 其中缓存命中 · 有用量的请求数';
+
+  @override
+  String get bunnyExecCompactStats => '本机估算 Token · 压缩原文 → 摘要';
+
+  @override
+  String get bunnyExecMemory => '记忆整理';
+
+  @override
   String get bunnyHistoryTitle => '历史记录与存储';
 
   @override
