@@ -373,9 +373,26 @@ internal object BunnyBrowser {
                 main.removeCallbacks(forgetFrame)
                 main.postDelayed(forgetFrame,15000)
             }
-            if(cmd.action!="query") output.put("elements",elements)
+            if(cmd.action!="query" || cmd.input.optString("kind")=="semantic") output.put("elements",elements)
+            else seenRefs.clear()
+            if(cmd.action=="query" && cmd.input.optString("kind")=="rows")
+                output.put("rows",data.getJSONArray("rows")).put("text","")
             cmd.flow?.let { output.put("completed",it.completed).put("excerpts",excerpts) }
             reply.complete(output)
+        }
+        private fun waitText(doc:Int,until:Long) {
+            require(view.document==doc)
+            eval("inspect") { data ->
+                seenRefs.clear()
+                val target=cmd.input.getString("text")
+                val elements=data.getJSONArray("elements")
+                val found=data.getString("text").contains(target) ||
+                    (0 until elements.length()).any { elements.getJSONObject(it).getString("label").contains(target) }
+                val left=until-SystemClock.elapsedRealtime()
+                if(found) finish(data)
+                else if(left<=0) reply.complete(failure("wait_timeout"))
+                else later(minOf(250L,left)) { waitText(doc,until) }
+            }
         }
         private val excerpts=org.json.JSONArray()
         private val planDeadline=SystemClock.elapsedRealtime()+9600
@@ -448,7 +465,7 @@ internal object BunnyBrowser {
                                     seenRefs.clear()
                                     if (applied.has("fragment")) {
                                         require(cmd.action=="click")
-                                        view.fragment(applied.getString("fragment")) { html ->
+                                        view.fragment(applied.getString("fragment"),applied.optString("frame","")) { html ->
                                             if(live()) later(0) {
                                                 require(view.document==doc)
                                                 if(html==null) reply.complete(failure("fragment_unavailable"))
@@ -471,7 +488,9 @@ internal object BunnyBrowser {
                     "locate" -> eval("locate") { finish(it) }
                     "flow" -> flow(requireNotNull(cmd.flow))
                     "scroll" -> scroll(cmd.input) { inspect() }
-                    "wait" -> later(cmd.input.optLong("timeout",800L)) { inspect() }
+                    "wait" -> if(cmd.input.optString("kind")=="text")
+                        waitText(view.document,SystemClock.elapsedRealtime()+cmd.input.optLong("timeout",2000L))
+                    else later(cmd.input.optLong("timeout",800L)) { inspect() }
                     else -> inspect()
                 }
             }

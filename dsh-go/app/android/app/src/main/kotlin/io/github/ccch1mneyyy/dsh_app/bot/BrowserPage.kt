@@ -21,6 +21,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     private val network = publicWebClient().newBuilder().callTimeout(8,TimeUnit.SECONDS).build()
     private val worker = Executors.newSingleThreadExecutor()
     private val history = BrowserHistory()
+    private val resources=BrowserLoadBudget()
     private val pointer = BrowserPointer(context)
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private data class Document(val url:String,val response:WebResourceResponse)
@@ -96,6 +97,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         fragmentEpoch++
         loadingFragment=false
         val serial=++document
+        resources.begin(serial)
         ready=false
         failed=false
         progress=0
@@ -127,7 +129,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
 
     @Volatile private var fragmentEpoch=0L
     private var loadingFragment=false
-    fun fragment(url:String, callback:(String?)->Unit) {
+    fun fragment(url:String, frame:String, callback:(String?)->Unit) {
         check(!closed && !manual && ready && !loadingFragment)
         val serial=document
         val token=++fragmentEpoch
@@ -135,7 +137,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         changed("loading")
         worker.execute {
             val html=runCatching {
-                val response=fetch(url,true,serial,token).response
+                val response=fetch(url,true,serial,token,frame).response
                 response.data.bufferedReader(Charsets.UTF_8).use { it.readText() }
             }.getOrNull()
             handler.post {
@@ -148,7 +150,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         }
     }
 
-    private fun fetch(raw:String, main:Boolean, serial:Int, token:Long?=null):Document {
+    private fun fetch(raw:String, main:Boolean, serial:Int, token:Long?=null, frame:String=""):Document {
         var url=raw
         val visited=mutableSetOf<String>()
         while(true) {
@@ -158,10 +160,15 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                 if(token!=null) {
                     check(token==fragmentEpoch)
                     BrowserUrls.fragment(checked,origin)
-                    header("HX-Request","true")
+                    if(frame.isEmpty()) header("HX-Request","true")
+                    else {
+                        require(frame.matches(Regex("[A-Za-z][A-Za-z0-9_-]{0,63}")))
+                        header("Turbo-Frame",frame)
+                    }
                 }
             }.build()
             require(request.url.host==origin && visited.add(request.url.toString()))
+            if(!main) resources.admit(serial)
             network.newCall(request).execute().use { response ->
                 if(response.code in setOf(301,302,303,307,308)) {
                     url=BrowserUrls.redirect(origin,checked,requireNotNull(response.header("Location")),visited.size-1)
@@ -179,9 +186,12 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                     }
                     require(!body.source().request(limit+1))
                     val bytes=body.bytes()
+                    check(!closed && !paused && !failed && document==serial)
+                    if(!main) resources.accept(serial,bytes.size)
                     val headers=mapOf("Cache-Control" to "no-store","X-Content-Type-Options" to "nosniff",
+                        "Permissions-Policy" to "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()",
                         "Referrer-Policy" to "no-referrer","X-DNS-Prefetch-Control" to "off",
-                        "Content-Security-Policy" to "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'none'; frame-src 'none'; base-uri 'none'; script-src 'none'; connect-src 'none'; worker-src 'none'; object-src 'none'")
+                        "Content-Security-Policy" to "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'none'; frame-src 'none'; base-uri 'none'; script-src 'none'; connect-src 'none'; worker-src 'none'; object-src 'none'; script-src-attr 'none'; media-src 'none'; manifest-src 'none'")
                     return Document(checked.toHttpUrl().toString(),WebResourceResponse(mime,type?.charset()?.name() ?: "UTF-8",
                         200,"OK",headers,ByteArrayInputStream(bytes)))
                 }
@@ -209,6 +219,10 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         web.isFocusableInTouchMode=false
         web.setOnLongClickListener { true }
         web.webChromeClient=object:WebChromeClient() {
+            override fun onPermissionRequest(request:PermissionRequest) { request.deny() }
+            override fun onGeolocationPermissionsShowPrompt(origin:String,callback:GeolocationPermissions.Callback) {
+                callback.invoke(origin,false,false)
+            }
             override fun onProgressChanged(view:WebView,newProgress:Int) {
                 if(!closed && !ready && !failed && current!=null && newProgress>progress) {
                     progress=newProgress.coerceIn(0,99)

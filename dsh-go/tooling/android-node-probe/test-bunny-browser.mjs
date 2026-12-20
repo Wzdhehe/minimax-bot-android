@@ -167,3 +167,14 @@ test('disabling the browser removes it before the next model step',async()=>{
   await coordinate(run,{input:input(),check(){},client},()=>{});
   assert.deepEqual(availability,[true,false]);
 });
+
+test('semantic lookup, visible rows and text waits accept no unrestricted selectors',()=>{
+  assert.equal(browserQuestion({action:'query',input:{kind:'rows'}}),'');
+  for(const [action,kind] of [['query','semantic'],['wait','text']]) {
+    const ask=input=>browserQuestion({action,input:{kind,text:'Specs',...input}});
+    assert.equal(ask({}),'');
+    for(const bad of [{selector:'a'},{text:'password'},{text:' abc'},{text:''},{timeout:3001},{text:1}])
+      assert.equal(ask(bad),null);
+    assert.equal(ask({timeout:500}),action==='wait'?'':null);
+  }
+});

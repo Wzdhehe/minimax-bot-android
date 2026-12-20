@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny Preview · Harness 与浏览器三期阶段合并
+
+- 从 49593a5 开始，先合入 harness.patch 和配套 wiring.patch（68e7c09），再合 browser.patch。浏览器 wiring.patch 为空。两个包的 16 个源码与测试文件均和交付副本一致。
+- Harness 增加任务进展回执、停滞检查、只读 explore / verifier 和受限工具编排。浏览器增加可见控件与行查询、限时等待、受控同站 Turbo 片段和文档子资源预算，第三方页面脚本仍禁用。
+- 此处仅完成前两包。后续按 A → B → 统一接线与联合复验，核对 task 注册唯一性、报告唤醒入口与 helpers 的集成，重建运行时。未构建 APK，未做真机或付费模型测试。
+- 本轮定向复跑 Node 30 项、Chromium 页面夹具 14 组、Kotlin/JVM 浏览器 18 项通过。JVM 仅重编浏览器模块及测试，复用既有依赖。
+
 ## Bunny Preview · 项目与 Ubuntu 三期联合合并
 
 - 基线 49a52f6。Projects 补丁树 d538bc8bf3efebe83149d7d172bb6b606f137a3e，Ubuntu Phase3 独立复现 f21dd9076e11146d20db3ecfc15ad54dd72f7180。项目分支提交 57a5ff5。合并保留任务页项目导航、任务文件选择与插件脚本资源包解析，重新生成 60 组 5908 个文案键。

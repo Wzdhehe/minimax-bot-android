@@ -197,4 +197,33 @@ with sync_playwright() as pw:
     assert requests==['https://guard.example/'],requests
     assert guarded.evaluate(script,dict(action='scroll',input={'direction':'up'},epoch=900))['edge']
     print('PASS production CSP blocks page scripts, handlers, frames and cross-site pixels')
+    page.set_content("""<button type=button aria-controls=spec aria-expanded=false>Specifications</button>
+      <section id=spec hidden><table><tr><td>Chip</td><td>M1</td></tr>
+      </table></section><table><tr><td>Cookie:</td><td>hidden-value</td></tr></table>
+      <a href="/docs">Guide</a><a href="/guide">Guide 2</a>""")
+    key=ref('accordion')
+    assert run('click',True,ref=key)['x']>0
+    assert run('click',True,ref=key)['error']=='stale_ref'
+    assert run(kind='rows')['rows']==[['Chip','M1']]
+    assert "hidden-value" not in run()["text"]
+    assert [e['label'] for e in run(kind='semantic',text='gUiDe')['elements']]==['Guide','Guide 2']
+    print('PASS accordion, row grouping, sensitive row exclusion and ambiguous labels')
+    page.set_content("""<a data-turbo-frame="news" href="/news?page=2">News</a>
+      <turbo-frame id="news">Old</turbo-frame>""")
+    def turbo():
+        key=ref('fragment')
+        assert run('click',True,ref=key)=={'fragment':'https://fixture.example/news?page=2','frame':'news'}
+        return key
+    for bad in ['<p>outside</p>', '<turbo-frame id=news><p>A</p></turbo-frame>'*2]:
+        assert run('fragment',True,ref=turbo(),html=bad)=={'error':'fragment_blocked'}
+    result=run('fragment',True,ref=turbo(),html='<p>outside</p><turbo-frame id=news><p>New</p></turbo-frame>')
+    assert result=={'updated':True} and page.locator('turbo-frame').inner_text()=='New'
+    print('PASS isolated Turbo frame selection, duplicate and absent frame rejection')
+    page.set_content("""<a href="/docs"><i class="book" style="display:inline-block;width:32px;
+        height:32px;background:linear-gradient(red,blue)"></i></a>""")
+    icons=run('locate')
+    assert len(icons['icons'])==1
+    page.evaluate("document.querySelector('i').style.display='none'")
+    assert run('click',True,ref=icons['elements'][0]['ref'])=={'error':'stale_ref'}
+    print('PASS CSS icon capture candidate and stale action rejection')
     browser.close()

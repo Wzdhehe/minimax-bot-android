@@ -12,6 +12,11 @@ internal class BrowserCommand(val session: String, val action: String, val input
         require(session.matches(Regex("[A-Za-z0-9_-]{1,128}")))
         val keys = input.keys().asSequence().toSet()
         if (action in setOf("click","fill","select","select_option")) require(ref.matches(Regex("e[0-9]{1,10}_[0-9]{1,4}")))
+        fun publicText() {
+            val text=input.get("text") as String
+            require(text.length in 1..72 && text.trim()==text && !PhoneSafety.sensitiveValue(text) &&
+                !Regex("""[\p{Cc}\p{Cf}\p{Zl}\p{Zp}「」]""").containsMatchIn(text))
+        }
         question = when (action) {
             "navigate" -> {
                 require(keys == setOf("url"))
@@ -46,7 +51,13 @@ internal class BrowserCommand(val session: String, val action: String, val input
                     !Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}「」]").containsMatchIn(value))
                 "Browser · 选择选项 $ref「$value」"
             }
-            "query" -> { require(keys==setOf("kind") && input.get("kind")=="text"); null }
+            "query" -> {
+                if(input.get("kind")=="semantic") {
+                    require(keys==setOf("kind","text"))
+                    publicText()
+                } else require(keys==setOf("kind") && input.get("kind") in setOf("text","rows"))
+                null
+            }
             "back","forward","reload" -> {
                 require(keys.isEmpty())
                 val name = when(action) { "back" -> "后退"; "forward" -> "前进"; else -> "重新加载" }
@@ -55,7 +66,11 @@ internal class BrowserCommand(val session: String, val action: String, val input
             "scroll" -> { require(keys == setOf("direction") && input.get("direction") in setOf("up","down")); null }
             "flow" -> null // BrowserFlow already checked the entire plan.
             "wait" -> {
-                if(keys.isNotEmpty()) {
+                if(input.optString("kind")=="text") {
+                    require(keys==setOf("kind","text") || keys==setOf("kind","text","timeout"))
+                    publicText()
+                    if(input.has("timeout")) require((input.get("timeout") as? Int ?: -1) in 0..3000)
+                } else if(keys.isNotEmpty()) {
                     require(keys==setOf("kind","timeout") && input.get("kind")=="timeout")
                     require((input.get("timeout") as? Int ?: -1) in 0..3000)
                 }

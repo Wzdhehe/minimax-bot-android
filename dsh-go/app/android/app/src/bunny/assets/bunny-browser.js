@@ -95,28 +95,38 @@
   }
   function section(id) {
     const dest=document.getElementById(id);
-    return dest && dest.matches('div,section,article') && !dest.closest('form,[contenteditable]') &&
+    return dest && dest.matches('div,section,article,turbo-frame') && !dest.closest('form,[contenteditable]') &&
       !dest.querySelector('input,textarea,iframe,select,form,[contenteditable]') ? dest : null;
   }
   // Only a declarative same-site GET with an explicit, local, inert target.
   // Never evaluate trigger expressions or forward form data or site headers.
   function fragment(el,label,pos) {
-    const target=el.getAttribute('hx-target')||'';
-    const swap=el.getAttribute('hx-swap')||'innerHTML';
-    const path=el.getAttribute('hx-get')||'';
+    const turbo=el.hasAttribute('data-turbo-frame');
+    const frame=turbo?el.getAttribute('data-turbo-frame'):'';
+    if(turbo && (!safeId.test(frame)||!section(frame)?.matches('turbo-frame') ||
+       el.matches('[hx-get],[download],[ping],[data-turbo-method],[data-turbo-confirm]') ||
+       secret.test(frame)||privatePage.test(frame))) return null;
+    const target=turbo?'#'+frame:el.getAttribute('hx-target')||'';
+    const swap=turbo?'innerHTML':el.getAttribute('hx-swap')||'innerHTML';
+    const path=el.getAttribute(turbo?'href':'hx-get')||'';
     if(!label || !/^\/(?:docs|guide|help|wiki|about|news|articles|posts|feed|pages|results|more|list)(?:\/[a-z0-9_.-]+)*\/?(?:\?page=\d{1,5})?$/i.test(path) ||
        path.includes('//') || path.includes('..') || privatePage.test(path) || dangerous.test(path) ||
        secret.test(path) || !target.startsWith('#') || !safeId.test(target.slice(1)) ||
        !section(target.slice(1)) || !['innerHTML','beforeend'].includes(swap) ||
-       el.closest('form,[hx-post],[hx-put],[hx-patch],[hx-delete],[hx-include],[hx-vals],[hx-headers],[contenteditable]')) return null;
-    return {kind:'fragment',label,pos,href:new URL(path,location.href).href,id:target.slice(1),swap};
+       el.closest('form,[hx-confirm],[hx-post],[hx-put],[hx-patch],[hx-delete],[hx-include],[hx-vals],[hx-headers],[contenteditable]')) return null;
+    return {kind:'fragment',label,pos,href:new URL(path,location.href).href,id:target.slice(1),swap,frame};
   }
   function render(info,html) {
     const dest=section(info.id);
     if(!dest || (state.loads||0)>=12 || html.length>65536) return reject('fragment_blocked');
     const tpl=document.createElement('template');
     tpl.innerHTML=html;
-    const root=tpl.content;
+    let root=tpl.content;
+    if(info.frame) {
+      const frames=[...root.querySelectorAll('turbo-frame')].filter(el=>el.id===info.frame);
+      if(frames.length!==1 || frames[0].matches('[hidden],[src],[aria-hidden=true]')) return reject('fragment_blocked');
+      root=frames[0];
+    }
     if(root.querySelector('form,input,textarea,select,iframe,[contenteditable]') ||
        privatePage.test(root.textContent) || secret.test(root.textContent)) return reject('protected_page');
     // Never adopt a node or attribute from the remote response.
@@ -144,7 +154,16 @@
     if(!pos) return null;
     const label=clean(el.getAttribute('aria-label') || el.placeholder || el.innerText || '').slice(0,90);
     if (dangerous.test(label)) return null;
-    if(el.matches('button[hx-get],a[hx-get]')) return fragment(el,label,pos);
+    if(el.matches('button[hx-get],a[hx-get],a[data-turbo-frame]')) return fragment(el,label,pos);
+    if(el.matches('button[type=button][aria-expanded][aria-controls]:not([role=tab])') &&
+       !el.closest('form,[contenteditable]') && label) {
+      const id=el.getAttribute('aria-controls');
+      const dest=safeId.test(id) && section(id);
+      const expanded=el.getAttribute('aria-expanded');
+      if(dest && !dest.contains(el) && ['true','false'].includes(expanded) &&
+         dest.hidden===(expanded==='false') && !privatePage.test(dest.textContent) && !secret.test(dest.textContent))
+        return {kind:'accordion',label,pos,id,expanded};
+    }
     if(el.matches('button[role=tab]') && label && el.closest('[role=tablist]') && panel(el))
       return {kind:'tab',label,pos,id:panel(el).id};
     if(el.matches('a[href]') && (label || visual)) {
@@ -155,7 +174,9 @@
       if(!label) {
         const icon=el.firstElementChild;
         if(!visual || el.children.length!==1 || el.textContent.trim() || el.hasAttribute('aria-label') ||
-           !icon?.matches('svg,img') || icon.querySelector('foreignObject,image,use,animate,script') ||
+           !icon?.matches('svg,img,span[class],i[class]') ||
+           (icon.matches('span,i') && (icon.childElementCount || getComputedStyle(icon).backgroundImage==='none')) ||
+           privatePage.test(nameOf(icon)) || secret.test(nameOf(icon)) || icon.querySelector('foreignObject,image,use,animate,script') ||
            !/^\/(docs|guide|help|wiki|about|news|articles)(\/[a-z0-9_-]+)*\/?$/i.test(url.pathname) ||
            url.search || url.hash || !painted(icon)) return null;
         const r=icon.getBoundingClientRect();
@@ -192,7 +213,7 @@
       state.pending=null;
       return render(info,input.html);
     }
-    if(action==='click' ? !['link','disclosure','tab','fragment','icon'].includes(info.kind) :
+    if(action==='click' ? !['link','disclosure','tab','fragment','icon','accordion'].includes(info.kind) :
        info.kind!==(action==='fill'?'search':'select')) return stale();
     const choice=input.values?.[0];
     if(info.kind==='select'&&!info.options.includes(choice)) return reject('invalid_option');
@@ -201,7 +222,15 @@
       if(info.kind==='fragment') {
         state.pending=old;
         state.refs.set(input.ref,old);
-        return {fragment:info.href};
+        return {fragment:info.href,...(info.frame?{frame:info.frame}:{})};
+      }
+      if(info.kind==='accordion') {
+        const dest=section(info.id);
+        const hide=info.expanded==='true';
+        el.setAttribute('aria-expanded',String(!hide));
+        dest.hidden=hide;
+        dest.setAttribute('aria-hidden',String(hide));
+        return info.pos;
       }
       if(info.kind==='tab') {
         const group=el.closest('[role=tablist]');
@@ -246,10 +275,11 @@
   state.refs.clear();
   state.pending=null;
   const elements=[],icons=[];
-  for(const el of [...document.querySelectorAll('a[href],input[type=search],select,summary,button[role=tab],button[hx-get],a[hx-get]')].slice(0,1200)) {
+  for(const el of [...document.querySelectorAll('a[href],input[type=search],select,summary,button[role=tab],button[aria-expanded][aria-controls],button[hx-get],a[hx-get]')].slice(0,1200)) {
     let info;
     try { info=describe(el); } catch { continue; }
     if(!info || (action==='locate' && info.kind!=='icon')) continue;
+    if(input.kind==='semantic' && !info.label.toLowerCase().includes(input.text.toLowerCase())) continue;
     if(info.kind==='icon') icons.push(info.box);
     const ref='e'+epoch+'_'+(elements.length+1);
     state.refs.set(ref,{el,info});
@@ -258,6 +288,7 @@
   }
   if(action==='locate') return {icons,elements,title:'',text:'',aspect:innerWidth/innerHeight};
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),range=document.createRange();
+  const rows=new Map();
   let text='';
   for(let i=0;i<6000 && walker.nextNode() && text.length<2600;i++) {
     const n=walker.currentNode,el=n.parentElement;
@@ -265,10 +296,20 @@
     range.selectNodeContents(n);
     if(!point(el,range.getClientRects())) continue;
     // Do not return a split header value when its prefix sits in a sibling span.
+    const record=el.closest('tr,[role=row],[role=listitem]');
+    if(record && (privatePage.test(record.textContent)||secret.test(record.textContent))) continue;
     const container=el.closest('p,li,td,pre,code,dd,label');
     if(container && secret.test(container.textContent)) continue;
     const line=clean(n.data);
-    if(line) text+=line.slice(0,500)+' ';
+    if(line) {
+      text+=line.slice(0,500)+' ';
+      const row=input.kind==='rows' && el.closest('tr,li,[role=row],[role=listitem]');
+      if(row && (rows.size<32 || rows.has(row)) && !secret.test(row.textContent) && !privatePage.test(row.textContent)) {
+        const parts=rows.get(row)||[];
+        if(parts.length<16) parts.push(line.slice(0,160));
+        rows.set(row,parts);
+      }
+    }
   }
-  return {probe,title:clean(document.title).slice(0,90),text:text.slice(0,2600),elements};
+  return {probe,...(input.kind==='rows'?{rows:[...rows.values()]}:{}),title:clean(document.title).slice(0,90),text:text.slice(0,2600),elements};
 })
