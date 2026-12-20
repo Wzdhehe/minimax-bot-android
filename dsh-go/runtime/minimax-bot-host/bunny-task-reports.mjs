@@ -435,7 +435,7 @@ export function createBunnyTaskReports({
       for (let offset=0; rows.length < safeLimit; offset+=safeLimit) {
         const page = listUndelivered.all(mainSessionId,safeLimit,offset);
         for (const item of page) {
-          if (!include || include({taskId:item.session_id})) rows.push(item);
+          if (!include || include({taskId:item.session_id,reportKey:item.report_key})) rows.push(item);
           if (rows.length===safeLimit) break;
         }
         if (page.length < safeLimit) break;

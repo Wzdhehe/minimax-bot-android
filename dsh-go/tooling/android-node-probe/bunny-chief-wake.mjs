@@ -2,7 +2,7 @@
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
 // assessment per batch. A claimed request must never replay after process death.
-export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
+export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cronFor=()=>null,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS bunny_chief_queue(
       key TEXT PRIMARY KEY, batch TEXT, claimed INTEGER, reply TEXT);
@@ -50,7 +50,11 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,art
     if (!candidates.length) return;
     const space=scope(candidates[0].id);
     const group=groups.group(candidates[0].id);
-    const batch=candidates.filter(r=>scope(r.id)===space && groups.group(r.id)===group).slice(0,group?20:5);
+    // Cron turns have their own delivery identity. Neither another cron run
+    // nor a regular task in the same space may consume their report.
+    const cron=cronFor(candidates[0].id);
+    const batch=cron ? [candidates[0]] : candidates.filter(r=>
+      scope(r.id)===space && groups.group(r.id)===group && !cronFor(r.id)).slice(0,group?20:5);
     const key=batch.at(-1).key;
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -94,6 +98,7 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,art
         if(autonomy)versions.set(id,autonomy.sequence(id));
         if (!valid()) return;
         data.push({id,title,state,error,files:artifacts(key,id),
+          ...(cron ? {scheduledFor:cron.scheduledFor} : {}),
           ...(review?{review}:{}),
           ...(state==='failed'?{failureAdvice:failureAdvice(error)}:{}),
           report:review?.superseded?'':text.length>2200?text.slice(0,800)+'…[truncated]…'+text.slice(-1400):text});
@@ -128,7 +133,18 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,art
       }
       const execute=group && autonomy ? await autonomy.prepare(data,group,space??null,valid) : null;
       if(!valid())return;
-      let reply=await assess(model,data,signal);
+      let reply;
+      try {
+        reply=await assess(model,data,signal);
+      } catch (error) {
+        if (!cron || !valid()) throw error;
+      }
+      if (cron && (!reply?.trim() || reply.trim()==='[SILENT]')) {
+        // Never paste untrusted worker output into the main response on failure.
+        reply=data[0].state==='completed'
+          ? '定时任务已执行，Bunny 未能生成摘要。请打开工作会话查看结果。'
+          : '定时任务执行失败，请打开工作会话查看原因。';
+      }
       if(!valid())return;
       if(execute)reply=await execute(reply,id=>versions.delete(id));
       if (!valid()) return;
@@ -153,7 +169,7 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,art
     db.prepare(`DELETE FROM bunny_chief_queue WHERE claimed IS NULL AND key IN
       (SELECT report_key FROM bunny_task_reports WHERE session_id=? AND main_session_id=?)`).run(id,main);
   }
-  return {track:groups.track,moved,schedule,drain,reply:key=>get.get(key)?.reply,revision:()=>revision.get().n,
+  return {track:groups.track,moved,schedule,drain,handles:key=>Boolean(get.get(key)),reply:key=>get.get(key)?.reply,revision:()=>revision.get().n,
     disable(){ controller?.abort(); },
     async close(){ closed=true; clearTimeout(timer); controller?.abort(); await running; }};
 }

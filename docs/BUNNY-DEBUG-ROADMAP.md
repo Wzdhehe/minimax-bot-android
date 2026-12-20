@@ -3,8 +3,18 @@
 
 ## Bunny · 定时任务链路（基线 65c2cb3）
 
+- S3 独立汇报。Bunny 忙时保留待处理报告，定时工作不与普通任务或其他 Cron 合批。主聊展示整理结果和会话卡，空结果、静默返回或推理报错时提供查看指引。沿用自动唤醒开关。Node 361/361，含双计划审批、独立派发、报告、重启测试（模拟模型及工作端）。可靠性 39 通过、3 跳过，压力和基准通过。Flutter 31 文件首轮 230 通过，1 项新增汇报标题断言失败；完成编辑后单独重跑 bunny_tasks_test.dart 39/39。Dart 4 文件无错误和警告，5 条括号风格提示。Android Node CI 固定输入缺失，未构建 APK 或验证真实模型。
 - S2 Cron 派发与独立会话。对照 [官方会话创建](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/local-runtime-v2/src/service/cron/adapters/session-creation.adapter.ts) 和 [投递协议](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/local-runtime-v2/src/service/cron/runtime-delivery.ts)，移动端采用每次新会话模式。计划与执行分表，使用稳定 runId 幂等派发，在 kick 前绑定 sessionId，保留来源与定时时刻。派发状态不等于任务成功。失败、错过和编辑不再链接前次会话。Node 调度、任务事件、派发和报告 68/68；未做真机验证。
 - S1 列表与主聊入口。侧栏定时任务显示标题、两行预览与待执行或暂停标记。新建返回主聊并聚焦，保留草稿，用户发送后依照 cron 工具审批。保留既有编辑与回访改期。刷新在途不再堆积（P3-2）。Flutter 3.47.9 的 schedules、followup、home_state 三文件 22/22。未构建 APK。外部 Tool Runtime 包涉及相同文件，合入时需按功能对照。
+
+### 定时工作验收步骤
+
+1. 侧栏打开「定时任务」，点「新建」应回到 Bunny 输入框，原草稿仍在。用自然语言发送「两分钟后请用独立任务把 7、35、11 排序并汇报总和」。拒绝审批应无新增计划。重新请求并同意后列表显示待执行，暂停时不能派发。
+2. 在运行时存活、工作模型已配置的设备上恢复计划。核对定义 ID、触发时间、runId、sessionId，同一时刻重复扫描不新增会话，下一次触发应使用新会话。任务详情展示本次定时时刻。普通本地提醒不应付费调用模型。
+3. 对照 [官方执行器](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/local-runtime-v2/src/service/cron/orchestration/executor.ts) 和 [官方报告服务](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/local-runtime-v2/src/service/assignment/orchestration/report.service.ts)。工作会话结束后，报告按 reportKey 交回主聊。开启自动唤醒时由 Bunny 整理，检查主聊有对应卡片和汇报（总和 53）。同时到期两项不拼接，不把投递成功当作工作完成。关闭自动唤醒后不额外付费生成摘要。
+4. 复测工作模型失效、派发超时、暂停、跨日、重启和设备休眠。派发不确定时核对持久化 assignment，不重发。记录第一处失败及脱敏 ID，勿记录原始对话、令牌或凭据。
+
+移动端仅适配官方新会话模式，沿用 Android 本地运行时与受限工具集。进程存活时每 10 秒检查，工作任务迟到满一分钟跳过。手机被杀进程后的系统唤醒、通知送达和真实模型结果需设备验收。下文为早期排查基线。
 
 适用分支 `feat/t-plugins`，源码基线 `68898b0bb605b4b540c357ca3786381be99f0ddd`。本页按这个版本的行为排查。若设备包更旧，先记录实际 SHA 和 APK 摘要，再用对应版本查行号。尚未合入的 V2 不计入验收。
 

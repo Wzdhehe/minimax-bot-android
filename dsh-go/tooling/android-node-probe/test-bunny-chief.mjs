@@ -205,3 +205,78 @@ test('legacy caps cannot block wake, review or rework and explicit opt-out persi
   for (const kind of ['wake','autoReview','rework']) assert.throws(()=>meter.charge(kind),/disabled/);
   db.close();
 });
+
+test('approved cron → independent sessions → report to Bunny → one visible summary per run', async t => {
+  const {createSchedules}=await import('../../runtime/minimax-bot-host/bunny-schedules.mjs');
+  const {prepareCron,commitCron}=await import('./bunny-cron-tools.mjs');
+  const {createBunnyTaskReports}=await import('../../runtime/minimax-bot-host/bunny-task-reports.mjs');
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec('CREATE TABLE preview_messages(id TEXT PRIMARY KEY)');
+  createWorkbench({db,session:{listSpaces:async()=>[]}});
+  let now=Date.UTC(2026,0,1), busy=true;
+  const runs=[], seen=[], keys=[];
+  const reports=createBunnyTaskReports({
+    rawDb:db,mainSessionId:'main',now:()=>now,
+    postMessage:async ({messageId})=>db.prepare('INSERT INTO preview_messages VALUES(?)').run(messageId),
+    readTask:async sessionId=>({task:{sessionId,title:sessionId},
+      events:[{type:'message.assistant',payload:{text:'output-'+sessionId}}]}),
+    onDelivered:row=>keys.push(row.reportKey),
+  });
+  const schedules=createSchedules({db,now:()=>now,dispatch:async (prompt,source,signal,run)=>{
+    const sessionId='work-'+runs.length;
+    runs.push(run);
+    schedules.bindSession(run.runId,sessionId);
+    await reports.deliver({sessionId,state:'completed',dedupeKey:'round-1'});
+    return {sessionId};
+  }});
+  const start=()=>createChiefWake({db,main:'main',scope:()=>null,cronFor:schedules.runForSession,
+    ready:async()=>busy?null:true,assess:async (_,rows)=>{
+      seen.push(rows);
+      return rows[0].scheduledFor ? 'Bunny summary '+rows[0].id : 'ordinary';
+    }});
+  const wake=start();
+  await reports.deliver({sessionId:'other',state:'completed',dedupeKey:'round-1'});
+  for(const title of ['news','weather']){
+    const {body}=prepareCron(schedules,'cron_create',
+      {kind:'task',cron_name:title,prompt:title,after:'1m',session:{mode:'new'}},
+      {timezone:'UTC',now,hasWorker:true});
+    commitCron(schedules,{allow:true,action:'cron_create',requestId:title,params:body,targetVersion:null});
+  }
+  assert.equal(runs.length,0);
+  now+=60000;
+  await Promise.all([schedules.tick(),schedules.tick()]);
+  assert.equal(runs.length,2);
+  const context=reports.undelivered(20, row=>
+    !(schedules.runForSession(row.taskId) && wake.handles(row.reportKey)));
+  assert.deepEqual(context.map(row=>row.taskId),['other']);
+  await wake.drain();
+  assert.equal(seen.length,0);
+  busy=false;
+  for(let i=0;i<3;i++) await wake.drain();
+  assert.deepEqual(seen.map(rows=>rows.map(r=>r.id)),[['other'],['work-0'],['work-1']]);
+  assert.ok(seen[1][0].report.includes('output-work-0'));
+  assert.equal(seen[1][0].scheduledFor,now);
+  assert.equal(wake.reply(keys[1]),'Bunny summary work-0');
+  assert.equal(wake.reply(keys[2]),'Bunny summary work-1');
+  await wake.close();
+  const restarted=start();
+  await restarted.drain();
+  assert.equal(seen.length,3);
+  assert.equal(restarted.reply(keys[1]),'Bunny summary work-0');
+  await restarted.close();
+  await schedules.close();
+});
+
+test('scheduled completion is not silently dropped on empty, silent or failed summarization',async t=>{
+  for(const response of ['', '[SILENT]', null]){
+    const f=await fixture(t);
+    const wake=f.start({cronFor:()=>({scheduledFor:1000}),assess:async()=>{
+      if(response===null)throw Error('unavailable');
+      return response;
+    }});
+    f.deliver('cron');
+    await wake.drain();
+    assert.match(wake.reply('cron'),/未能生成摘要/);
+  }
+});

@@ -2199,6 +2199,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               ),
             if (row['chiefReply'] case final String assessment) ...[
               const SizedBox(height: 8),
+              if (row['cronScheduledFor'] is int)
+                Text(label('Bunny 定时汇报', 'Scheduled update from Bunny'),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
               SelectableText(assessment),
             ],
           ],
