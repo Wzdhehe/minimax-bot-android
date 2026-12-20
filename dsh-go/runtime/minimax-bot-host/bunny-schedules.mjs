@@ -195,7 +195,9 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       if (op === 'delete') { remove.run(id); return {}; }
       if (op === 'pause' || op === 'resume') {
         const disabled = op === 'pause';
-        check(disabled ? previous.nextAtMs != null : previous.status === 'paused');
+        const recovered = previous.scheduleType === 'cron' && previous.disabled === true &&
+          previous.nextAtMs == null && ['submitted','reviewed'].includes(previous.status);
+        check(disabled ? previous.nextAtMs != null : previous.status === 'paused' || recovered);
         return save({...previous, disabled, nextAtMs: disabled ? null : next(previous, now()),
           status: disabled ? 'paused' : 'ready'});
       }
@@ -428,6 +430,8 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       return db.prepare('SELECT r.* FROM bunny_cron_runs r LEFT JOIN bunny_cron_reports m USING(runId) WHERE sessionId=? AND m.runId IS NULL LIMIT 1').get(id);
     },
     completeSession(id,key) {
+      // A replayed terminal event belongs to the old run, even after restart.
+      if (byReport.get(key,id)) return;
       const row=openRun.get(id);
       if(row) db.prepare('UPDATE bunny_cron_reports SET reportKey=? WHERE runId=? AND reportKey IS NULL').run(key,row.runId);
     },

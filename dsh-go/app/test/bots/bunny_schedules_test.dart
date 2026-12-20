@@ -25,6 +25,10 @@ class ScheduleClient extends FakeBunnyClient {
       };
     changes.add(body!);
     if (body['op'] == 'runNow') return job!;
+    if (body['op'] == 'resume') {
+      job = {...job!, 'disabled': false, 'status': 'ready', 'version': 4, 'nextAtMs': DateTime(2030).millisecondsSinceEpoch};
+      return job!;
+    }
     job = {
       ...body,
       'id': 'one',
@@ -45,6 +49,32 @@ class _Notices extends NotifyChannel {
 }
 
 void main() {
+  for (final status in ['submitted', 'reviewed']) {
+    testWidgets('explicitly resume future runs after $status', (tester) async {
+      final api = ScheduleClient()
+        ..job = {
+          'id': 'one',
+          'version': 3,
+          'status': status,
+          'disabled': true,
+          'kind': 'task',
+          'prompt': 'Check mail',
+          'scheduleType': 'cron',
+          'schedule': '5 9 * * *',
+          'timezone': 'Asia/Shanghai',
+        };
+      await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('立即执行'), findsNothing);
+      await tester.tap(find.text('恢复'));
+      await tester.pumpAndSettle();
+      expect(api.changes.single, {'op': 'resume', 'id': 'one', 'version': 3});
+      expect(find.text('待执行'), findsOneWidget);
+    });
+  }
+
   testWidgets('manual plan uses the task picker without changing global defaults', (tester) async {
     const channel = MethodChannel('dsh/app');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

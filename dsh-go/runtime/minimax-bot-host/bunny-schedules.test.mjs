@@ -369,3 +369,53 @@ test('upgrade preserves legacy runs and allows a second delivery to the same tas
   await api.close();
   db.close();
 });
+
+test('interrupted recurring work resumes only by choice and never replays the uncertain slot', async () => {
+  for (const found of [true, false]) {
+    let calls=0;
+    const f=fixture(async()=>({sessionId:String(++calls)}),100,{lookup:async()=>found?'assigned':undefined});
+    const job=f.add({scheduleType:'cron',hour:8,minutes:1,intervalMs:120000,session:{mode:'dedicated'}});
+    f.advance(60000);
+    f.db.prepare('UPDATE bunny_mobile_schedules SET data=? WHERE id=?').run(JSON.stringify({
+      ...job,status:'dispatching',lastSlotMs:job.nextAtMs,
+    }),job.id);
+    const restarted=f.start();
+    restarted.start();
+    await new Promise(setImmediate);
+    let current=f.list()[0];
+    if (!found) {
+      assert.throws(()=>restarted.handle({...current,op:'resume'}),/schedule_uncertain/);
+      current=restarted.handle({...current,op:'acknowledge'});
+    } else {
+      assert.equal(current.session.sessionId,'assigned');
+    }
+    assert.equal(current.disabled,true);
+    f.advance(240000);
+    await restarted.tick();
+    const active=restarted.handle({...current,op:'resume'});
+    assert.equal(active.nextAtMs,job.nextAtMs+360000);
+    assert.equal(calls,0);
+    assert.throws(()=>restarted.handle({...active,op:'resume'}),/invalid_schedule/);
+    f.advance(120000);
+    await restarted.tick();
+    assert.equal(calls,1);
+    await restarted.close();
+  }
+});
+
+test('a repeated completion on a reused chat cannot interrupt the next report',async()=>{
+  const f=fixture(async(_prompt,_source,_signal,run)=>{
+    f.bindSession(run.runId,'shared');
+    return {sessionId:'shared'};
+  });
+  f.add({scheduleType:'cron',hour:8,minutes:1,intervalMs:60000});
+  f.advance(60000);
+  await f.tick();
+  f.completeSession('shared','first');
+  f.advance(60000);
+  await f.tick();
+  const restarted=f.start();
+  restarted.completeSession('shared','first');
+  restarted.completeSession('shared','second');
+  assert.notEqual(f.runForReport('shared','first').runId,f.runForReport('shared','second').runId);
+});

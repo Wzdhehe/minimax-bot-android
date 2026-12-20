@@ -139,8 +139,8 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
           title: Text(t('立即执行？', 'Run now?')),
           content: Text(
             t(
-              '将派发任务，可能产生费用。单次计划将提前执行，每日计划保留下次安排。',
-              'This may incur charges. One-off tasks run early. Daily tasks keep their next run.',
+              '将派发任务，可能产生费用。单次计划将提前执行，周期计划保留下次安排。',
+              'This may incur charges. One-off tasks run early. Recurring tasks keep their next run.',
             ),
           ),
           actions: [
@@ -271,7 +271,10 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
       _ => t('已安排', 'Scheduled'),
     };
     final colors = Theme.of(context).colorScheme;
-    final canResume = status == 'paused' && (daily || (job['runAtMs'] as int) > DateTime.now().millisecondsSinceEpoch);
+    final recovered = daily && job['disabled'] == true && next == null &&
+        (status == 'submitted' || status == 'reviewed');
+    final paused = status == 'paused' || recovered;
+    final canResume = paused && (daily || (job['runAtMs'] as int) > DateTime.now().millisecondsSinceEpoch);
     return Card(
       key: ValueKey(job['id']),
       elevation: 0,
@@ -297,7 +300,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                if (pending || status == 'paused') ...[
+                if (pending || paused) ...[
                   const SizedBox(width: 8),
                   DecoratedBox(
                     decoration: BoxDecoration(
