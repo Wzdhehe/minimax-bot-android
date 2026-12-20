@@ -1260,7 +1260,7 @@ export function createBunnyTaskScheduler({
       }
       // Only the internal review hook can request a rework. Recheck inside
       // the scheduler lock to avoid crossing a user append, stop or cleanup.
-      if (rework && (runtime.state !== TASK_STATES.completed || runtime.turnId !== rework.turnId ||
+      if (rework && (runtime.state !== (rework.recovery === true ? TASK_STATES.failed : TASK_STATES.completed) || runtime.turnId !== rework.turnId ||
           rounds.has(sessionId) || store.pendingInputCount(sessionId) || !rework.valid())) {
         throw failure('version_conflict');
       }

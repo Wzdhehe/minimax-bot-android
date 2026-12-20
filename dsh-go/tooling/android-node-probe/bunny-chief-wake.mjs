@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
 // assessment per batch. A claimed request must never replay after process death.
-export function createChiefWake({db,main,ready,scope,assess,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
+export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS bunny_chief_queue(
       key TEXT PRIMARY KEY, batch TEXT, claimed INTEGER, reply TEXT);
@@ -23,6 +24,7 @@ export function createChiefWake({db,main,ready,scope,assess,artifacts=()=>[],onR
       ) OR key IN (SELECT report_key FROM bunny_task_reports WHERE message_id=old.id);
     END;
   `);
+  const groups=reportGroups(db,main,scope);
   const pending=db.prepare(`SELECT r.report_key AS key,r.session_id AS id,r.state,r.title,r.text,r.error
     FROM bunny_chief_queue q JOIN bunny_task_reports r ON q.key=r.report_key
     JOIN preview_messages p ON p.id=r.message_id
@@ -47,7 +49,8 @@ export function createChiefWake({db,main,ready,scope,assess,artifacts=()=>[],onR
     const candidates=pending.all(main);
     if (!candidates.length) return;
     const space=scope(candidates[0].id);
-    const batch=candidates.filter(r=>scope(r.id)===space).slice(0,5);
+    const group=groups.group(candidates[0].id);
+    const batch=candidates.filter(r=>scope(r.id)===space && groups.group(r.id)===group).slice(0,group?20:5);
     const key=batch.at(-1).key;
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -60,10 +63,63 @@ export function createChiefWake({db,main,ready,scope,assess,artifacts=()=>[],onR
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(45000)]);
     let silent=false;
     try {
-      const data=batch.map(({key,id,title,state,text,error})=>({id,title,state,error,files:artifacts(key,id),report:text.length>2200?text.slice(0,800)+'…[truncated]…'+text.slice(-1400):text}));
+      const snapshot=()=>groups.snapshot(batch[0].id);
+      const peers=snapshot();
+      const keys=peers.map(r=>r.key);
+      const original=peers.map(r=>[r.id,r.key]);
+      const unchanged=()=>{
+        const latest=snapshot();
+        return latest.length>=original.length && original.every(([id,key],i)=>latest[i].id===id && latest[i].key===key) &&
+          latest.slice(original.length).every(r=>!r.key);
+      };
+      // A later queue page owns the combined reply if it contains a newer peer.
+      if (peers.some(r=>r.pending)) { silent=true; return; }
+      const rows=group ? peers.filter(r=>r.key).slice(0,20) : batch;
+      const versions=new Map();
+      const valid=()=>!signal.aborted && !closed && group!==false &&
+        rows.every(r=>scope(r.id)===space && groups.group(r.id)===group && (!versions.has(r.id) || versions.get(r.id)===autonomy.sequence(r.id))) &&
+        (!group || unchanged());
+      if (!valid() || !rows.length || (group && !batch.some(r=>keys.includes(r.key)))) return;
+      const data=[];
+      for (const row of rows) {
+        const {key,id,title,state,text,error}=row;
+        const review=inspect ? await inspect(row,signal) : null;
+        if(autonomy)versions.set(id,autonomy.sequence(id));
+        if (!valid()) return;
+        data.push({id,title,state,error,files:artifacts(key,id),
+          ...(review?{review}:{}),
+          ...(state==='failed'?{failureAdvice:failureAdvice(error)}:{}),
+          report:review?.superseded?'':text.length>2200?text.slice(0,800)+'…[truncated]…'+text.slice(-1400):text});
+      }
+      // Only the last pending batch synthesizes a simultaneous dispatch.
+      if (group && rows.some(r=>!batch.some(b=>b.key===r.key) &&
+          db.prepare('SELECT 1 FROM bunny_chief_queue WHERE key=? AND claimed IS NULL').get(r.key))) {
+        silent=true;
+        return;
+      }
+      let pendingCount=data.filter(r=>r.review?.superseded).length;
+      for (const peer of peers.filter(r=>!r.key)) {
+        if (!inspect || (await inspect(peer,signal))?.pending) pendingCount++;
+      }
+      if (!valid()) return;
+      if(group && autonomy && await autonomy.release(data,group,space??null,valid)) {
+        silent=true;
+        return;
+      }
+      if(!valid())return;
+      if (pendingCount || data[0].waitingFor || peers.length>20 || peers.some(r=>!r.key)) data[0].incompleteGroup=true;
+      if (pendingCount && data.every(r=>r.state==='completed' && !r.files.length)) {
+        silent=true;
+        return;
+      }
+      const execute=group && autonomy ? await autonomy.prepare(data,group,space??null,valid) : null;
+      if(!valid())return;
       let reply=await assess(model,data,signal);
+      if(!valid())return;
+      if(execute)reply=await execute(reply,id=>versions.delete(id));
+      if (!valid()) return;
       if (reply?.trim()==='[SILENT]') {
-        if (data.every(r=>r.state==='completed' && !r.files.length)) { silent=true; return; }
+        if (data.every(r=>r.state==='completed' && !r.files.length && (!r.review || r.review.verdict==='pass'))) { silent=true; return; }
         reply=data.map(r=>r.title+' · '+r.state+(r.error?' · '+r.error:'')).join('\n');
       }
       if (!signal.aborted && !closed && typeof reply==='string' && reply.trim())
@@ -78,7 +134,12 @@ export function createChiefWake({db,main,ready,scope,assess,artifacts=()=>[],onR
     if (!running) running=processBatch().finally(()=>{ running=null; schedule(); });
     return running;
   }
-  return {schedule,drain,reply:key=>get.get(key)?.reply,revision:()=>revision.get().n,
+  function moved(id) {
+    db.prepare('DELETE FROM bunny_chief_groups WHERE owner=? AND session=?').run(main,id);
+    db.prepare(`DELETE FROM bunny_chief_queue WHERE claimed IS NULL AND key IN
+      (SELECT report_key FROM bunny_task_reports WHERE session_id=? AND main_session_id=?)`).run(id,main);
+  }
+  return {track:groups.track,moved,schedule,drain,reply:key=>get.get(key)?.reply,revision:()=>revision.get().n,
     disable(){ controller?.abort(); },
     async close(){ closed=true; clearTimeout(timer); controller?.abort(); await running; }};
 }

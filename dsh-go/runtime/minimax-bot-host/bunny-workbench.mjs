@@ -111,12 +111,12 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     const row = saved.get(task.sessionId);
     return row?.fingerprint === fingerprint ? {verdict:row.verdict,reason:row.reason,at:row.at_ms} : null;
   }
-  async function start(id,turnId,{automatic=false,allowRework=false}={}) {
+  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources}={}) {
     if (closed || !turnId || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw Error('bunny_task_invalid');
     const task = await getTask(id);
     if (closed || !task || task.state !== 'completed' || task.turnId !== turnId || !task.latestSeq)
       throw Error('version_conflict');
-    if (active.has(id)) return;
+    if (active.has(id)) return wait ? active.get(id).done : undefined;
     // createStreamPool queues reviews behind active native streams.
     const items = files(id);
     if (automatic && status(task,items)) return;
@@ -139,13 +139,15 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       answer:clip(answer?.payload.text,6000),
       files:items.slice(0,8).map(item=>({name:item.name, text:clip(item.text,1800)})),
     };
+    if (sources) evidence.sources=sources(recent,turnId,evidence.answer);
     const controller = new AbortController();
     const entry = {fingerprint,controller};
     active.set(id,entry);
     entry.done = (async()=>{
       let verdict = 'error', reason = '';
       try {
-        const raw = await ask(instruction,JSON.stringify(evidence),controller.signal,automatic);
+        if (!valid()) return;
+        const raw = await ask(instruction,JSON.stringify(evidence),controller.signal,automatic,valid);
         const reply = JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,''));
         if (['pass','revise','uncertain'].includes(reply?.verdict) &&
             typeof reply.reason==='string' && reply.reason.trim()) {
@@ -155,15 +157,16 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       } catch { /* never expose broker diagnostics or accept malformed responses */ }
       if (closed || controller.signal.aborted) return;
       const latest = await getTask(id);
-      if (!closed && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
+      if (!closed && valid() && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
         save.run(id,fingerprint,verdict,reason,now());
-        if (automatic && allowRework && verdict==='revise' && !incomplete && rework) {
+        if (automatic && allowRework && (verdict==='revise' || missing(verdict,reason)) && !incomplete && rework) {
           // Retire this review before the next turn can publish its own result.
           active.delete(id);
-          await rework(id,turnId,reason,()=>!closed && key(latest,files(id))===fingerprint);
+          await rework(id,turnId,reason,()=>!closed && valid() && key(latest,files(id))===fingerprint,verdict,hash([evidence.answer.trim(),evidence.files,evidence.sources]));
         }
       }
     })().catch(()=>{}).finally(()=>{ if (active.get(id)===entry) active.delete(id); });
+    if (wait) await entry.done;
   }
   async function close() {
     closed = true;

@@ -51,7 +51,7 @@ const fingerprint = (value) => createHash('sha256').update(JSON.stringify(value)
 const validate = (ok) => {
   if (!ok) throw Error('bunny_task_invalid');
 };
-export function coordinatorTools({ board, briefs, models, selected, setModel, check, dispatchProject = null }) {
+export function coordinatorTools({ board, briefs, models, selected, setModel, check, dispatchProject = null, onCreated }) {
   return async (name, args, grant) => {
     const op = name.slice('bunny_task_'.length);
     const state = await board.list();
@@ -116,12 +116,14 @@ export function coordinatorTools({ board, briefs, models, selected, setModel, ch
           revision: state.revision,
           keepSelection: true,
         });
-        return {
-          ok: true,
-          space: next.spaces.find((s) =>
-            space ? s.id === id : !state.spaces.some((old) => old.id === s.id),
-          ),
-        };
+        const result = next.spaces.find((s) =>
+          space ? s.id === id : !state.spaces.some((old) => old.id === s.id),
+        );
+        if (!space && result && !dispatchProject && onCreated) {
+          onCreated(result);
+          dispatchProject = result.id;
+        }
+        return {ok:true,space:result};
       };
     }
     check();
