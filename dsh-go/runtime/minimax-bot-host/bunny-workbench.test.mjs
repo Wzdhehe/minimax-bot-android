@@ -27,7 +27,7 @@ function fixture(ask,extra={}) {
     {type:'message.user',payload:{text:'new requirement',...extra}},
     {type:'thinking.summary',payload:{text:'hidden'}},
     {type:'tool.finished',payload:{text:'unrelated'}},
-    {type:'message.assistant',payload:{turnId:'turn',text:'answer'}},
+    {type:'message.assistant',payload:{turnId:task.turnId,text:'answer'}},
   ]})};
   const review=createIndependentReview({db,ask,getTask:async id=>id==='a'?{...task}:null,files:()=>[file],events});
   return {review,task,file,db,status:()=>review.status(task,[file])};
@@ -125,4 +125,26 @@ test('upgrade preserves selection and review choice, resets retired slots and va
     assert.equal(board.read().auto_rework,0);
     db.close();
   }
+});
+
+test('a new turn supersedes a pending review without waiting for its stale answer',async()=>{
+  let release, firstSignal, calls=0;
+  const f=fixture(async (_,__,signal)=>{
+    if (++calls===1) {
+      firstSignal=signal;
+      return new Promise(resolve=>{release=resolve});
+    }
+    return verdict;
+  });
+  await f.review.start('a','turn',{automatic:true});
+  f.task.turnId='next';
+  f.task.latestSeq++;
+  await f.review.start('a','next',{automatic:true,wait:true});
+  assert.equal(calls,2);
+  assert.ok(firstSignal.aborted);
+  release('{"verdict":"revise","reason":"stale"}');
+  await flush();
+  assert.equal(f.status().verdict,'pass');
+  await f.review.close();
+  f.db.close();
 });

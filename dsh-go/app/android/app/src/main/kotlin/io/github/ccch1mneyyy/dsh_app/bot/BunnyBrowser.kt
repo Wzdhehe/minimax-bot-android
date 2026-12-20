@@ -222,10 +222,18 @@ internal object BunnyBrowser {
                     result.complete(JSONObject(preferences()).put("browser",true))
                     return@post
                 }
+                if (web.optString("browser")=="release") {
+                    require(web.length()==3)
+                    if (lease.release(web.getString("session"),web.getString("lease"))) close()
+                    result.complete(JSONObject().put("browser",true).put("ok",true))
+                    return@post
+                }
                 require(enabled)
                 val cmd=BrowserCommand(web.get("session") as String,web.get("browser") as String,web.getJSONObject("input"))
                 val id=if (web.has("approval")) web.get("approval") as String else null
-                require(web.length()==if(id==null) 3 else 4)
+                val token=web.get("lease") as String
+                require(token.matches(Regex("[0-9a-f-]{36}")))
+                require(web.length()==if(id==null) 4 else 5)
                 val host=requireNotNull(activity.get())
                 if (cancelled() || result.isDone) { result.complete(failure("browser_stopped")); return@post }
                 if (lease.manual) { result.complete(failure("user_control")); return@post }
@@ -234,7 +242,7 @@ internal object BunnyBrowser {
                     require(vision)
                     require(page?.canShareIcons==true && approvedPage==(lease.generation to requireNotNull(page).document))
                 }
-                val ticket=lease.claim(cmd,id)
+                val ticket=lease.claim(cmd,id,token)
                 approvedPage=null
                 frame.clear()
                 running=result

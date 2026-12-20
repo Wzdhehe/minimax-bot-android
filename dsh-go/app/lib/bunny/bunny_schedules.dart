@@ -138,7 +138,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
         context: context,
         initialDate: original.isAfter(now) ? original : now,
         firstDate: now,
-        lastDate: DateTime(original.year + 5, 12, 31),
+        lastDate: DateTime((original.isAfter(now) ? original : now).year + 5, 12, 31),
       );
       if (!mounted || day == null) return;
       final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(original));
@@ -263,7 +263,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                   itemBuilder: (_) => status == 'unknown'
                       ? [PopupMenuItem(value: 'acknowledge', child: Text(t('核对派发结果', 'Review dispatch')))]
                       : [
-                          if (followup && status == 'ready' && next != null)
+                          if (followup && ((status == 'ready' && next != null) || status == 'missed' || status == 'reviewed'))
                             PopupMenuItem(value: 'reschedule', child: Text(t('回访改期', 'Reschedule check'))),
                           if (!followup) PopupMenuItem(value: 'edit', child: Text(t('编辑与改期', 'Edit or reschedule'))),
                           if (!followup && next != null) PopupMenuItem(value: 'pause', child: Text(t('暂停', 'Pause'))),

@@ -337,6 +337,8 @@ export function createPreviewSendController({
         };
       }
       const run = { id: runId, read: false, model, worker, quote, file: file,
+        // Old cards have no routing provenance. Never expand their authority.
+        directOnly: askId ? meta(askId)?.directOnly !== false : directOnly(body.text),
         ...(typeof body.timezone === 'string' ? {timezone:body.timezone} : {}),
         attachments: runAttachments, permissionMode: permissionMode(),
         ...(permission ? { permission } : {}) };
@@ -605,6 +607,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (current.ask) {
         fields.ask = current.ask;
+        fields.directOnly = current.directOnly === true;
         if (current.ask.permission?.action==='bunny_task_space_create' && current.projectRoute?.proposal &&
             current.ask.permission.params.goal===current.projectRoute.proposal.goal) fields.autoProject=true;
         mainQuestions.add(id);
@@ -780,6 +783,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   }
   const agents=createSubagents({db:main.rawDb,execute:executeLeaf});
   const ubuntuSessions = createUbuntuSessions();
+  // A grant or Ask can span rounds. Retire only on a terminal scheduler event.
+  const browserLeases = new Map();
+  function releaseBrowser(session) {
+    const owner = browserLeases.get(session);
+    browserLeases.delete(session);
+    if (!owner) return;
+    const {providerId,modelId,lease}=owner;
+    void summaryClient.stream({providerId,modelId,web:{browser:'release',session,lease},
+      signal:AbortSignal.timeout(5000),onEvent(){}}).catch(()=>{});
+  }
   const taskExecutor = createBunnyTextExecutor({
     binding: models, streamPool:client=>streamPool(client,"task"), acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
     async coordinate(ctx) {
@@ -813,6 +826,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),
         ...(round.permission ? { permission: round.permission } : {}),
       };
+      run.browserLease=browserLeases.get(ctx.sessionId)?.lease ?? randomUUID();
+      run.onBrowserCommand=()=>browserLeases.set(ctx.sessionId,{
+        providerId:ctx.model.providerId,modelId:ctx.model.modelId,lease:run.browserLease,
+      });
       const result = await coordinate(run, {
           mobileSkills: plugins.turn(),
         ...ctx,
@@ -942,6 +959,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     events: taskEvents,
     releaseInput: extras => taskGrant('finish', extras),
     onTaskEnded: payload => {
+      releaseBrowser(payload.sessionId);
       void ubuntuSessions.release(payload.sessionId);
       return taskReports ? taskReports.deliver(payload) : false;
     },
@@ -1248,7 +1266,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     attachments, localProvider, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run,body) {
-      run.directOnly=!body.askId && directOnly(body.text);
       run.projectRoute=body.dispatchProject?undefined:body.route;
       if (body.askId && run.permission?.allow && run.permission.action==='bunny_task_space_create' &&
           meta(body.askId)?.autoProject) run.dispatchWords=run.permission.params.goal;

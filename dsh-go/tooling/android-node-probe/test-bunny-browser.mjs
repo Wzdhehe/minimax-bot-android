@@ -220,7 +220,9 @@ test('missing URL can be corrected before approval; only approved target reaches
   const permission=run.ask.permission;
   validatePermissionCard(permission);
   const calls=[];
-  await coordinate({...task(),permissionMode:'default',permission:{...permission,allow:true}},
+  const browserLease='bbbb1111-2222-3333-4444-555555555555';
+  let commands=0;
+  await coordinate({...task(),browserLease,onBrowserCommand(){commands++;},permissionMode:'default',permission:{...permission,allow:true}},
     {input:input(),check(){},client:{stream({web,request,onEvent}){
       if(web){
         calls.push(web);
@@ -230,6 +232,7 @@ test('missing URL can be corrected before approval; only approved target reaches
       assert.match(JSON.stringify(request.messages),/Example Domain/);
       onEvent({choices:[{delta:{content:'Example Domain'}}]});
     }}},()=>{});
-  assert.deepEqual(calls,[{browser:'navigate',input:{url:'https://example.com'},session:'session1',approval:permission.requestId},
-    {browser:'inspect',session:'session1',input:{}}]);
+  assert.equal(commands,2);
+  assert.deepEqual(calls,[{lease:browserLease,browser:'navigate',input:{url:'https://example.com'},session:'session1',approval:permission.requestId},
+    {lease:browserLease,browser:'inspect',session:'session1',input:{}}]);
 });

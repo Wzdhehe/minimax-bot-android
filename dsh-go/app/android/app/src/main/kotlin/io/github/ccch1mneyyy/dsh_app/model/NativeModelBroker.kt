@@ -140,6 +140,14 @@ internal class NativeModelBroker(
                 cancellation.cancel()
             }, "mbot-native-model-peer").apply { isDaemon = true; start() }
             if (cancellation.cancelled.get()) return
+            // Closing a local page must still work after its model was disabled.
+            if (request.web?.optString("browser") == "release") {
+                val result = requireNotNull(browser)(request.web) { cancellation.cancelled.get() }
+                socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
+                event(socket,JSONObject().put("web",result).toString())
+                event(socket,"[DONE]")
+                return
+            }
             if (request.web?.has("ubuntu") == true) {
                 val result = requireNotNull(ubuntu)(request.web) { cancellation.cancelled.get() }
                 socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))

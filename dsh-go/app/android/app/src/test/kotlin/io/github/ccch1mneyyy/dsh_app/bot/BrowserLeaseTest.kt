@@ -21,6 +21,24 @@ class BrowserLeaseTest {
         return lease.claim(open, id)
     }
 
+    @Test fun terminalReleaseChecksSessionGenerationAndUserControl() {
+        lease.approve("a", id, open.question!!)
+        val ticket=lease.claim(open,id,"first")
+        assertFalse(lease.release("b","first"))
+        lease.handoff(true)
+        assertFalse(lease.release("a","first"))
+        lease.handoff(false)
+        assertTrue(lease.release("a","first"))
+        assertFalse(lease.controls(ticket))
+        val next=BrowserCommand("b","navigate",open.input)
+        lease.approve("b","perm_22222222",next.question!!)
+        lease.claim(next,"perm_22222222","second")
+        assertFalse(lease.release("a","first"))
+        assertFalse(lease.release("b","first"))
+        assertEquals("b",lease.owner)
+        assertTrue(lease.release("b","second"))
+    }
+
     @Test fun onlyTheApprovedPageCanStart() {
         blocked { lease.claim(inspect, null) }
         blocked { lease.claim(open, id) }

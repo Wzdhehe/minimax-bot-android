@@ -308,3 +308,31 @@ test('user reschedule is time-only, bound to version and durable',async t=>{
   assert.equal(f.observed.check,'Check CI once');
   assert.throws(()=>f.s.handle({...patch,version:f.items()[0].version}));
 });
+
+for(const status of ['missed','reviewed']) test(status+' check requires explicit future reschedule',async t=>{
+  const f=fixture(t);
+  f.commit(f.prepare());
+  if(status==='missed'){
+    f.clock+=1200000;
+    await f.s.tick();
+  }else{
+    f.db.exec("UPDATE bunny_mobile_schedules SET data=json_set(data,'$.status','dispatching')");
+    await f.restart();
+    const {id,version}=f.items()[0];
+    assert.throws(()=>f.s.handle({id,version,op:'reschedule',runAtMs:f.clock+900000}));
+    f.s.handle({id,version,op:'acknowledge'});
+  }
+  const job=f.items()[0];
+  assert.equal(job.status,status);
+  const patch={op:'reschedule',id:job.id,version:job.version,runAtMs:f.clock+900000};
+  assert.throws(()=>f.s.handle({...patch,prompt:'changed'}));
+  f.s.handle(patch);
+  assert.throws(()=>f.s.handle(patch),/version_conflict/);
+  await f.restart();
+  await f.s.tick();
+  assert.equal(f.visits,0);
+  f.clock+=900000;
+  await f.s.tick();
+  assert.equal(f.visits,1);
+  assert.equal(f.observed.check,'Check CI once');
+});

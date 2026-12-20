@@ -102,11 +102,16 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       // Direct user action from the schedule page. No model tool can edit
       // the target, approved context, chargeable operation or recurrence.
       if(previous?.followup && op==='reschedule'){
-        if(previous.version!==version || previous.status!=='ready') throw Error('version_conflict');
+        const time=now();
+        if(previous.version!==version || !['ready','missed','reviewed'].includes(previous.status))
+          throw Error('version_conflict');
         check(Object.keys(body).every(k=>['id','op','version','runAtMs'].includes(k)) &&
-          previous.nextAtMs>now() && followup?.valid(previous));
-        const runAtMs=next({...previous,runAtMs:body.runAtMs},now());
-        const updated={...previous,version:version+1,nextAtMs:runAtMs,runAtMs};
+          (previous.status!=='ready' || previous.nextAtMs>time) && followup?.valid(previous));
+        const pending=pendingFollowup(previous.followup.session);
+        if(pending && pending.id!==id) throw Error('SELF_REMINDER_EXISTS');
+        const runAtMs=next({...previous,runAtMs:body.runAtMs},time);
+        const updated={...previous,version:version+1,nextAtMs:runAtMs,runAtMs,status:'ready',disabled:false};
+        delete updated.reason;
         if(!db.prepare('UPDATE bunny_mobile_schedules SET data=? WHERE id=? AND data=?')
           .run(JSON.stringify(updated),id,JSON.stringify(previous)).changes) throw Error('version_conflict');
         return {id,version:updated.version};

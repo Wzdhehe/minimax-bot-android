@@ -367,3 +367,14 @@ for (const offset of [ASK_TIMEOUT_MS, ASK_TIMEOUT_MS + 1]) {
 }
 
 console.log('PASS: P2a/P2b expired/skipped permission rejected server-side; structured decision required; normal Ask late answer accepted');
+
+for (const restricted of [true,false,undefined]) {
+  for (const permission of [true,false]) {
+    const h=makeHarness();
+    const ask=permission ? permissionAsk(base) : normalAsk(base);
+    h.seed('route',ask);
+    if (restricted !== undefined) h.askStore.patch('route',{directOnly:restricted});
+    await h.controller(permission ? decisionBody('route',ask) : {text:'One',askId:'route'});
+    assert.equal(h.runs[0].directOnly,restricted !== false);
+  }
+}

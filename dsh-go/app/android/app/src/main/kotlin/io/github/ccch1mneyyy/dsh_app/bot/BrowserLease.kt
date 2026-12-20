@@ -103,7 +103,13 @@ internal class BrowserLease(private val clock: () -> Long) {
         grant = Grant(task,id,question,clock()+30000)
     }
     fun revoke(id:String) { if (grant?.id == id) grant = null }
-    fun claim(cmd: BrowserCommand, id:String?): Long {
+    private var token: String? = null
+    fun release(task:String, lease:String):Boolean {
+        if (owner != task || token != lease || manual) return false
+        clear()
+        return true
+    }
+    fun claim(cmd: BrowserCommand, id:String?, lease:String? = null): Long {
         require(!manual && (cmd.session == owner || (owner == null && cmd.action == "navigate")))
         require(!needsInspect || cmd.action=="inspect")
         if (cmd.question != null) {
@@ -112,6 +118,7 @@ internal class BrowserLease(private val clock: () -> Long) {
             grant = null
             used.add(g.id)
         } else require(id == null)
+        token = lease
         owner = cmd.session
         return ++generation
     }
@@ -127,5 +134,5 @@ internal class BrowserLease(private val clock: () -> Long) {
         invalidate()
     }
     fun invalidate() { generation++; grant = null }
-    fun clear() { invalidate(); owner = null; manual = false; needsInspect = false }
+    fun clear() { invalidate(); owner = null; token = null; manual = false; needsInspect = false }
 }

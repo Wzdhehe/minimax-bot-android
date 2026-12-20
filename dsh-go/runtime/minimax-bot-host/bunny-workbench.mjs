@@ -116,11 +116,13 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     const task = await getTask(id);
     if (closed || !task || task.state !== 'completed' || task.turnId !== turnId || !task.latestSeq)
       throw Error('version_conflict');
-    if (active.has(id)) return wait ? active.get(id).done : undefined;
     // createStreamPool queues reviews behind active native streams.
     const items = files(id);
-    if (automatic && status(task,items)) return;
     const fingerprint = key(task,items);
+    const previous = active.get(id);
+    if (previous?.fingerprint === fingerprint) return wait ? previous.done : undefined;
+    if (previous) previous.controller.abort();
+    if (automatic && status(task,items)) return;
     const recent = events.list(id,{afterSeq:Math.max(0,task.latestSeq-100),limit:100}).events;
     const answer = recent.findLast(e=>e.type==='message.assistant' && e.payload.turnId===turnId);
     const user = recent.filter(e=>e.type==='message.user').slice(-3);
@@ -157,7 +159,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       } catch { /* never expose broker diagnostics or accept malformed responses */ }
       if (closed || controller.signal.aborted) return;
       const latest = await getTask(id);
-      if (!closed && valid() && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
+      if (!closed && active.get(id)===entry && !controller.signal.aborted && valid() && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
         save.run(id,fingerprint,verdict,reason,now());
         if (automatic && allowRework && (verdict==='revise' || missing(verdict,reason)) && !incomplete && rework) {
           // Retire this review before the next turn can publish its own result.

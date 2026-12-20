@@ -114,7 +114,9 @@ export async function browserResult(run,client,signal,params,approval,frames) {
      params.input.vision!==run.model.providerId+' / '+run.model.modelId))
     return '{"ok":false,"error":"vision_unavailable"}';
   let data;
-  const web={browser:params.action,session:run.source.sessionId,input:params.input??{},...(approval?{approval}:{})};
+  run.onBrowserCommand?.();
+  const web={browser:params.action,session:run.source.sessionId,
+    ...(run.browserLease ? {lease:run.browserLease} : {}),input:params.input??{},...(approval?{approval}:{})};
   try {
     await client.stream({providerId:run.model.providerId,modelId:run.model.modelId,web,signal,onEvent(event){
       if (data || event?.web?.browser!==true) throw Error();
