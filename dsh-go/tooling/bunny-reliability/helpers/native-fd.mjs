@@ -45,10 +45,10 @@ export async function runNativeFdScenario(mode, { timeoutMs = 5000 } = {}) {
   owner.on('error', () => {});
   await once(owner, 'connect');
   owner.pause();
-  owner.write('POST /v1/model/stream HTTP/1.1\r\nAuthorization: Bearer reliability-native-token\r\n\r\n');
   const child = spawn(process.execPath, [helper, mode], {
-    stdio: ['ignore', 'pipe', 'pipe', owner],
+    stdio: ['ignore', 'pipe', 'pipe', owner, 'ipc'],
   });
+  const ready = once(child, 'message');
   const childDone = once(child, 'exit');
   let stdout = '';
   let stderr = '';
@@ -59,8 +59,9 @@ export async function runNativeFdScenario(mode, { timeoutMs = 5000 } = {}) {
   watchdog.unref?.();
   let result;
   try {
-    await once(child, 'spawn');
-    owner.destroy();
+    // Start late-event timing after module loading, even on a busy host.
+    await Promise.race([ready, childDone.then(() => { throw Error('FD child exited before ready'); })]);
+    owner.write('POST /v1/model/stream HTTP/1.1\r\nAuthorization: Bearer reliability-native-token\r\n\r\n', () => owner.destroy());
     const [exitCode] = await childDone;
     const elapsedMs = performance.now() - startedAt;
     if (exitCode !== 0) throw Error('native fd child failed: ' + stderr);

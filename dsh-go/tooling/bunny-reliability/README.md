@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Android 独立可靠性测试体系（R1–R6）
 
+> 合并后更新：下方统计与缺陷记录保留原始基线。R1 重复调用与 R4 长历史已改为正式断言。R6 已接入真实 Harness V2 重试边界测试，Tool Runtime、Chief V2 和十二步联测仍待接入。
+
 基线提交：`68898b0bb605b4b540c357ca3786381be99f0ddd`（`Wzdhehe/minimax-bot-android` 的 `feat/t-plugins`）
 唯一新增内容：`dsh-go/tooling/bunny-reliability/`。不修改产品源码、现有测试、Flutter、Kotlin、JNI、Gradle、CI、上游 pin 或权限策略。
 
@@ -81,12 +83,12 @@ dsh-go/tooling/bunny-reliability/
 
 | 场景 | 文件 | 覆盖重点 |
 | --- | --- | --- |
-| R1 模型故障注入 | `scenarios/r1-model-faults.test.mjs` | HTTP 429/500/502/503 不自动重试且不泄露正文；首包超时；SSE 中断/畸形帧/空回复；工具参数 JSON 不完整；取消与迟到响应；连续失败后显式恢复；重复事件（DEF-R1-01 以 `todo` 跟踪）；执行后断线不重复执行；原生 FD 真 socket 关闭 |
+| R1 模型故障注入 | `scenarios/r1-model-faults.test.mjs` | HTTP 429/500/502/503 不自动重试且不泄露正文；首包超时；SSE 中断/畸形帧/空回复；工具参数 JSON 不完整；取消与迟到响应；连续失败后显式恢复；重复事件（DEF-R1-01 正式回归）；执行后断线不重复执行；原生 FD 真 socket 关闭 |
 | R2 任务生命周期与崩溃恢复 | `scenarios/r2-lifecycle-recovery.test.mjs` | 真实子进程 SIGKILL：派发前后、工具执行前后、写入成功但回执未保存、等待审批/Ask、取消后迟到结果、重复完成报告、重复恢复、SQLite 与官方状态不一致 |
 | R3 权限与工具一致性 | `scenarios/r3-permission-consistency.test.mjs` | 重复审批只消费一次；主聊与任务详情竞态审批；审批过期；任务停止后的旧审批；批准后目标文件/参数变化；跨任务隔离；子 Agent 权限继承边界；工具/笔记撤权后的旧调用 |
 | R4 长会话与记忆压力 | `scenarios/r4-long-session-memory.test.mjs` | 1k/10k/50k 消息分页与搜索、工具参数/结果/思考不可检索、附件与媒体描述、多次压缩、失败恢复、选择性删除、长期记忆维护不复活、工作账本重启恢复、>10k 降级（DEF-R4-01） |
 | R5 多任务并发压力 | `scenarios/r5-concurrency-stress.test.mjs` | 并发 1/2/4 真实模型流上限；同时等待审批与单任务失败；同交付物并发写冲突；主聊与后台任务并行；定时与普通任务同时派发；40 任务循环资源回收与宿主指标 |
-| R6 V2 联合验收预留 | `scenarios/r6-v2-joint-acceptance.test.mjs` + `fixtures/r6-v2-acceptance.json` | 12 步 CSV 端到端场景 S1–S12 的接线需求与验收条件；验证三大 V2 模块仍不存在且未臆造 API；全部执行步骤以 `BLOCKED` 跳过 |
+| R6 V2 联合验收预留 | `scenarios/r6-v2-joint-acceptance.test.mjs` + `fixtures/r6-v2-acceptance.json` | 12 步 CSV 端到端场景 S1–S12 的接线需求与验收条件；使用 Harness V2 验证首包前重试和收到事件后禁止重试。联合场景仍为 `BLOCKED` |
 
 各场景的详细覆盖对照、实际运行结果与性能数据见 [REPORT.md](REPORT.md)。
 
@@ -101,10 +103,10 @@ dsh-go/tooling/bunny-reliability/
 ## 缺陷与 R6
 
 - 缺陷分级、源码位置、最小复现、实际/预期行为与修复建议见 [DEFECTS.md](DEFECTS.md)。
-  - `DEF-R1-01`（P1）：重复完整 SSE function_call 事件导致同一工具启动两次；以 `todo` 跟踪。
-  - `DEF-R4-01`（P2）：主聊超过 10,000 条消息后全部条目 unknown，近期原始消息无法选择性删除；以 `todo` 跟踪。
+  - `DEF-R1-01`（P1）：重复完整 SSE function_call 事件导致同一工具启动两次。已转为正式回归测试。
+  - `DEF-R4-01`（P2）：主聊超过 10,000 条消息后全部条目 unknown，近期原始消息无法选择性删除。已转为正式回归测试。
   - 单独复现：`node --test --test-name-pattern="duplicate complete SSE" dsh-go/tooling/bunny-reliability/scenarios/r1-model-faults.test.mjs` / `node --test --test-name-pattern="DEF-R4-01" dsh-go/tooling/bunny-reliability/scenarios/r4-long-session-memory.test.mjs`
-- **R6 解除 BLOCKED 的步骤**：三大 V2 模块合入并提供真实路径与导出后，更新 `fixtures/r6-v2-acceptance.json`（`status`、`presentInBaseline`、每步绑定与验收断言），将 `scenarios/r6-v2-joint-acceptance.test.mjs` 中 `BLOCKED` 占位替换为可执行场景；当检测到 V2 命名模块出现而清单未更新时，现有 `R6 V2 interfaces remain absent...` 测试会失败提醒。请勿在接口公布前写入猜测的导出符号或导入路径。
+- **R6 解除 BLOCKED 的步骤**：三大 V2 模块合入并提供真实路径与导出后，更新 `fixtures/r6-v2-acceptance.json`（`status`、`presentInBaseline`、每步绑定与验收断言），将 `scenarios/r6-v2-joint-acceptance.test.mjs` 中 `BLOCKED` 占位替换为可执行场景；当检测到 V2 命名模块出现而清单未更新时，现有 `R6 only the wired Harness V2...` 测试会失败提醒。请勿在接口公布前写入猜测的导出符号或导入路径。
 
 ## 重新生成宿主基线
 

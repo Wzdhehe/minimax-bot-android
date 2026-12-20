@@ -9,6 +9,8 @@ const events = [];
 let code = 'done';
 let timer;
 try {
+  process.send?.("ready");
+  process.disconnect?.();
   await streamNativeModelFd({
     fd: 3,
     signal: controller.signal,

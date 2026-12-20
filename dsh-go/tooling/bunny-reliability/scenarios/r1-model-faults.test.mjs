@@ -268,7 +268,7 @@ test('R1 disconnect after tool execution does not execute the completed tool twi
   h.db.close();
 });
 
-test('R1 duplicate complete SSE tool event is de-duplicated before tool execution', { todo: 'DEF-R1-01: duplicate SSE function_call frames currently start the tool twice' }, async t => {
+test('R1 duplicate complete SSE tool event is de-duplicated before tool execution', async t => {
   const broker = await createFakeBroker({
     async handler({ index, startSse, sendEvent, endSse }) {
       if (index === 0) {

@@ -134,6 +134,8 @@ export async function streamSafely(client, options, enabled, check, sleep = dela
       });
       return retries;
     } catch (error) {
+      // Preserve the broker cancellation code instead of masking it with AbortError.
+      if (error?.code === "broker_cancelled") throw error;
       check();
       if (
         !enabled ||

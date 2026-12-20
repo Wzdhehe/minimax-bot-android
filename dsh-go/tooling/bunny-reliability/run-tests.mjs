@@ -50,7 +50,7 @@ function formatSummary(summary) {
 function runScenario(file, timeoutMs, verbose) {
   const relative = SUITE_DIR + '/scenarios/' + file;
   const started = performance.now();
-  const result = spawnSync(process.execPath, ['--test', relative], {
+  const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', relative], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     timeout: timeoutMs,

@@ -115,10 +115,13 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
       const summary=contextStore.getSummary(session);
       const covered=new Set(summary?.coveredTurns ?? []);
       const messages=[];
-      let bytes=0;
+      let bytes=0, truncated=false;
       for (const row of timeline.iterate(session)) {
         bytes+=sizeBytes(row.data_json);
-        if (messages.length>=10000 || bytes>8*1024*1024) return new Map();
+        if (messages.length>=10000 || bytes>8*1024*1024) {
+          truncated=true;
+          break;
+        }
         const m=parse(row.data_json);
         if (!m) return new Map();
         messages.push(m);
@@ -135,7 +138,11 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
       const active=capacity && estimateMessageTokens([
         ...buildContextBlock({summary,notes}),...split.rawTurns.flatMap(t=>t.messages)
       ])<=capacity;
-      for (const m of messages) if (m.bunnySpace===space && !m.kind && validId(m.msg_id)) states.set(m.msg_id,'outside');
+      // An older prefix may include the user half of the boundary turn.
+      // Only complete, positively classified turns are eligible in a partial scan.
+      if (!truncated) {
+        for (const m of messages) if (m.bunnySpace===space && !m.kind && validId(m.msg_id)) states.set(m.msg_id,'outside');
+      }
       for (const turn of turns) {
         const state=covered.has(turn.userMsgId) ? 'summary' : raw.has(turn) && active ? 'raw' : 'unknown';
         for (const id of [turn.userMsgId,...turn.assistantMsgIds]) states.set(id,state);

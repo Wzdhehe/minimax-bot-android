@@ -265,3 +265,15 @@ test('task titles prefer purpose, shorten tool requests and preserve names',()=>
   assert.equal(shortTitle('Please inspect example.com. Report details'),'inspect example.com');
   assert.equal([...shortTitle('任务'.repeat(50))].length,38);
 });
+
+test('byte cap keeps the boundary locked without hiding a complete recent turn',async t=>{
+  const {add,list,preview}=fixture(t);
+  add('big','x'.repeat(8*1024*1024));
+  add('orphan','boundary',{role:'assistant',turn:'big'});
+  add('recent','question');add('reply','answer',{role:'assistant',turn:'recent'});
+  const [reply,user,orphan]=(await list()).items;
+  assert.equal(reply.state,'raw');
+  assert.equal((await preview(user.message_id)).raw,1);
+  assert.equal(orphan.lock,'unknown');
+  await assert.rejects(preview(orphan.message_id),/version_conflict/);
+});

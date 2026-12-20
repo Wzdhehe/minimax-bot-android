@@ -72,7 +72,7 @@ test('R6 manifest freezes the 12-step joint scenario with explicit wiring and ac
   assert.doesNotThrow(() => JSON.parse(text));
 });
 
-test('R6 V2 interfaces remain absent from the baseline and no API was invented', () => {
+test('R6 only the wired Harness V2 module is present beyond the baseline', () => {
   const pattern = /(?:harness[-_]?v2|tool[-_]?runtime|chief[-_]?v2)/i;
   const found = [];
   for (const dir of productDirs) {
@@ -80,14 +80,27 @@ test('R6 V2 interfaces remain absent from the baseline and no API was invented',
       if (entry.isFile() && pattern.test(entry.name)) found.push(dir + '/' + entry.name);
     }
   }
-  assert.deepEqual(found, [],
+  assert.deepEqual(found, ['dsh-go/tooling/android-node-probe/bunny-harness-v2.mjs'],
     'V2-like modules detected; bind real exports in fixtures/r6-v2-acceptance.json and replace BLOCKED steps with executable acceptance tests');
   const manifestText = JSON.stringify(manifest);
   assert.doesNotMatch(manifestText, /"exports"\s*:\s*\[/, 'manifest must not fabricate concrete export lists');
   assert.doesNotMatch(manifestText, /import\s+.*from/, 'manifest must not fabricate import paths or symbols');
 });
 
-for (const key of moduleKeys) {
+test('R6 Harness V2 retries before the first event only', async () => {
+  const { streamSafely } = await import('../../android-node-probe/bunny-harness-v2.mjs');
+  let attempts = 0;
+  const events = [];
+  const client = { async stream({onEvent}) {
+    if (++attempts > 1) onEvent('partial');
+    throw Error('503');
+  }};
+  await assert.rejects(streamSafely(client, {onEvent: e => events.push(e)}, true, () => {}, async () => {}), /503/);
+  assert.equal(attempts, 2);
+  assert.deepEqual(events, ['partial']);
+});
+
+for (const key of moduleKeys.filter(key => key !== 'harness_v2')) {
   const mod = manifest.modules[key];
   test('R6 BLOCKED - ' + mod.label + ' joint acceptance cannot run before merge',
     { skip: 'BLOCKED: ' + mod.gap }, () => {});

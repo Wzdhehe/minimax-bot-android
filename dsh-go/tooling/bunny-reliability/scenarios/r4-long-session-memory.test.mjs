@@ -392,7 +392,7 @@ test('R4 selective deletion resets only derived context memory while curated mem
   }
 });
 
-test('R4 >10,000 message main history loses summary state and selective deletion fails closed', async () => {
+test('R4 out-of-window rows stay protected in a >10,000 message main history', async () => {
   const db = openDb();
   try {
     createHistoryTables(db);
@@ -400,9 +400,11 @@ test('R4 >10,000 message main history loses summary state and selective deletion
     const store = createContextStore({ db, now: () => 1000 });
     const world = createHistoryWorld({ db, contextStore: store, budget: () => 1_000_000 });
     const recent = (await world.list({ query: 'Atlas 近期交付 9527' })).items[0];
-    assert.equal(recent.state, 'unknown');
-    assert.equal(recent.lock, 'unknown');
-    await assert.rejects(() => world.preview([recent.message_id]), /version_conflict/);
+    assert.equal(recent.state, 'raw');
+    const outside = (await world.list({cursor:3,query:'请处理第 0 项任务'})).items[0];
+    assert.equal(outside.state, 'unknown');
+    assert.equal(outside.lock, 'unknown');
+    await assert.rejects(() => world.preview([outside.message_id]), /version_conflict/);
     const clearPreview = await world.api.handle({ op: 'clearPreview', scope: 'main' });
     assert.equal(clearPreview.messages, 10002);
     const cleared = await world.api.handle({ op: 'clearHistory', scope: 'main', token: clearPreview.token });
@@ -414,7 +416,6 @@ test('R4 >10,000 message main history loses summary state and selective deletion
 });
 
 test('R4 DEF-R4-01 recent raw message in an 10,002-message chat should remain selectively deletable',
-  { todo: 'DEF-R4-01: bunny-history marks every entry unknown when a main session exceeds 10,000 messages' },
   async () => {
     const db = openDb();
     try {

@@ -1305,6 +1305,7 @@ async function coordinateTurn(run, { mobileSkills, client, input, signal, check,
     // them before the next model step.
     const actions = [];
     const byIndex = new Map();
+    const completedCalls = new Map();
     const maxArgsFor = name => name === 'run_code' ? MAX_RUN_CODE_ACTION_ARGS : MAX_ACTION_ARGS;
     const newAction = (index, fields) => {
       const entry = { argsJson: '', overflow: false, ...fields };
@@ -1421,8 +1422,16 @@ async function coordinateTurn(run, { mobileSkills, client, input, signal, check,
           }
         } else if (e.type === 'response.output_item.done' && e.item?.type === 'function_call') {
           flush();
-          const entry = newAction(undefined, { id: e.item.call_id || e.item.id || nextCallId(), name: e.item.name });
+          const id = e.item.call_id || e.item.id || nextCallId();
+          const prior = completedCalls.get(id);
+          if (prior) {
+            if (prior.name !== e.item.name || prior.overflow || prior.argsJson !== e.item.arguments)
+              throw Error('invalid_action');
+            return;
+          }
+          const entry = newAction(undefined, { id, name: e.item.name });
           appendJson(entry, e.item.arguments);
+          completedCalls.set(id,entry);
         }
       } else if (model.apiFormat === 'google-generative-ai') {
         const parts = e.candidates?.[0]?.content?.parts;
