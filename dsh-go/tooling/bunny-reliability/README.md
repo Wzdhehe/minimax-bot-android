@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Android 独立可靠性测试体系（R1–R6）
 
-> 合并后更新：下方统计与缺陷记录保留原始基线。R1 重复调用与 R4 长历史已改为正式断言。R6 已接入真实 Harness V2 重试边界测试，Tool Runtime、Chief V2 和十二步联测仍待接入。
+> 合并后更新：下方统计与缺陷记录保留原始基线。R1 重复调用与 R4 长历史已改为正式断言。R6 已接入真实 Harness V2 重试边界测试和 Tool Runtime 发现前授权测试，Chief V2 和十二步联测仍待接入。
 
 基线提交：`68898b0bb605b4b540c357ca3786381be99f0ddd`（`Wzdhehe/minimax-bot-android` 的 `feat/t-plugins`）
 唯一新增内容：`dsh-go/tooling/bunny-reliability/`。不修改产品源码、现有测试、Flutter、Kotlin、JNI、Gradle、CI、上游 pin 或权限策略。
@@ -88,7 +88,7 @@ dsh-go/tooling/bunny-reliability/
 | R3 权限与工具一致性 | `scenarios/r3-permission-consistency.test.mjs` | 重复审批只消费一次；主聊与任务详情竞态审批；审批过期；任务停止后的旧审批；批准后目标文件/参数变化；跨任务隔离；子 Agent 权限继承边界；工具/笔记撤权后的旧调用 |
 | R4 长会话与记忆压力 | `scenarios/r4-long-session-memory.test.mjs` | 1k/10k/50k 消息分页与搜索、工具参数/结果/思考不可检索、附件与媒体描述、多次压缩、失败恢复、选择性删除、长期记忆维护不复活、工作账本重启恢复、>10k 降级（DEF-R4-01） |
 | R5 多任务并发压力 | `scenarios/r5-concurrency-stress.test.mjs` | 并发 1/2/4 真实模型流上限；同时等待审批与单任务失败；同交付物并发写冲突；主聊与后台任务并行；定时与普通任务同时派发；40 任务循环资源回收与宿主指标 |
-| R6 V2 联合验收预留 | `scenarios/r6-v2-joint-acceptance.test.mjs` + `fixtures/r6-v2-acceptance.json` | 12 步 CSV 端到端场景 S1–S12 的接线需求与验收条件；使用 Harness V2 验证首包前重试和收到事件后禁止重试。联合场景仍为 `BLOCKED` |
+| R6 V2 联合验收预留 | `scenarios/r6-v2-joint-acceptance.test.mjs` + `fixtures/r6-v2-acceptance.json` | 12 步 CSV 端到端场景 S1–S12 的接线需求与验收条件；使用 Harness V2 验证首包前重试和收到事件后禁止重试，验证 Tool Runtime 在授权撤销后不会发起远程发现。联合场景仍为 `BLOCKED` |
 
 各场景的详细覆盖对照、实际运行结果与性能数据见 [REPORT.md](REPORT.md)。
 

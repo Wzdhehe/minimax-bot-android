@@ -1,6 +1,20 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny · 定时任务编辑器、模型切换与 Tool Runtime V2
+
+合并基线为 `8ceaff1`。Tool Runtime 完整包已在 `8d0b688` 接入，保留手机扫码登录、审批卡置底、失效账号处理和单次计划提前执行。构建前用钉点源码在 `dsh-go/tooling/bunny-plugins` 配置 OFFICIAL 和 WEBUI 并运行 `node build.mjs`，再构建 Preview JS。旧插件生成物缺 runtimeSnapshot。未注入 toolHost 或 toolRuntime 时，远程工具保持关闭。Android 端仍需受控代理、凭据存储、OAuth 回调和管理界面。
+
+- 侧栏定时任务可手动添加、编辑或返回聊天，保留主聊草稿。选择只提醒或调用工作模型，确认后保存。对话提议仍需审批，通过对话创建或改期仅支持单次和每天。手动支持单次、每 N 分钟或小时、每天、每周、每月。间隔从首次时刻起算，日历按保存的时区，缺少指定日期的月份跳过。依赖运行时存活，未增加系统唤醒。
+- 对照 [官方 Cron 类型](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/agent-modules/cron/src/types.ts)。默认每次新建。选择始终同一对话时首轮创建专用任务，后续追加，不占主聊。也可以直接选择已有空闲工作对话。绑定后沿用对话模型与项目。目标正忙时本次失败，不打断、不复制任务。按执行 ID 关联报告，升级保留旧执行记录。
+- 编辑器复用工作模型选择器。显式选择仅绑定该计划，未指定时新建任务沿用触发时的默认工作模型。主聊空闲时才能切换模型或强度，下一轮生效。全局工作模型切换不重写已创建任务。
+- 对照 [官方请求前检查](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/agent-modules/context-manager/src/manager.ts) 和 [预算](https://github.com/MiniMax-AI/minimax-code/blob/787f87af/packages/agent-modules/context-manager/src/provider-budget.ts)。移动端保留较早触发的压缩策略。已知窗口为上限，未知时按 128000 估计。按模型、强度、工具、系统提示及窗口隔离用量估计。超限先尝试分段摘要并保留近期完整轮次，最终按实际工具和附件再次校验。单条超限或压缩后仍放不下时拦截并提示。历史原文保留。
+
+验证记录
+
+- Node 联合测试 385 项中 384 通过。callTool 大数组边界在宿主多次先触及运行时间上限，单独重跑 bunny-js-runtime.test.mjs 24/24 通过，未调整超时或断言。另跑上下文、审批和 R6 共 10 通过，Chief V2 联合契约及 CSV 全流程 2 项跳过。
+- Linux Preview 15 阶段通过。Chief 专项覆盖同计划两次加另一计划一次共用一个工作会话、恢复、依赖释放。均用模拟模型。更新测试中正向复核的任务目标为无需抓取的内容，避免把未实际抓取的网址当成价格证据。价格来源拦截仍由 Chief 专项单测覆盖。
+- Flutter 8 文件初跑 88 通过、2 个计划测试替身失败，补充平台时区及 runNow 回包后重跑计划和回访 10/10。现有强度控件测试有命中警告。账号路由和设备登录 JVM 替身测试通过。未构建 APK，未接真实模型，未验 Android 后台、通知、真机滚轮与窄屏键盘。
 ## Bunny · 模拟器登录（基线 f9005bd）
 
 - 账号与凭据 → 登录 MiniMax → 用手机扫码登录。保留系统浏览器入口。Android 在本机用 ZXing 生成本次官方验证页二维码，校验账号版本、授权码、有效期。手机自行完成官网验证，原设备继续轮询。网络短暂失败后重试，结束时收起二维码。不要分享二维码或授权码。

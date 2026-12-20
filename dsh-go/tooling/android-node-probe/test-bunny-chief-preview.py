@@ -4,7 +4,7 @@ from pathlib import Path
 # No external model clients. Fail closed if the upstream fixture changes.
 fixture = Path(__file__).resolve().with_name('test-bunny-preview.py')
 src=fixture.read_text()
-head=src[:src.index('            if step == 11:')].replace('range(13):','range(2):')
+head=src[:src.index('            if step == 11:')].replace('range(15):','range(2):')
 recovery='''
             if step == 1:
                 def board():
@@ -30,13 +30,38 @@ recovery='''
                 assert board()['usage']['rework']==1
 '''
 tail=src[src.index("            child.stdin.write(b'q')"):src.index("print('PASS:")]
+scheduled='''
+            if step == 1:
+                def trigger(mode,ordinal):
+                    raw(providers[-6+ordinal],[dict(type='content_block_delta',
+                        delta=dict(type='text_delta',text='Delivery '+str(ordinal)))])
+                    result=request('bunny/schedules',dict(op='runNow',id=mode['id'],version=mode['version']))
+                    assert result['status']=='submitted',result
+                    for _ in range(60):
+                        page=request('bunny/task',dict(sessionId=result['sessionId']))
+                        if page['task']['state']=='completed' and any(e['payload'].get('text')=='Delivery '+str(ordinal) for e in page['events']):
+                            return result
+                        time.sleep(.1)
+                    raise AssertionError(page['task']['state'])
+                plan=dict(op='manualSave',confirmed=True,kind='task',prompt='Calculate a sum',
+                    timezone='UTC',scheduleType='cron',hour=8,minutes=0)
+                first=request('bunny/schedules',dict(**plan,requestId='first-manual',
+                    model=dict(providerId='native',modelId='worker',contextWindow=64000),session=dict(mode='dedicated')))
+                run=trigger(first,0)
+                second=trigger(run,1)
+                assert second['sessionId']==run['sessionId']
+                another=request('bunny/schedules',dict(**plan,requestId='another-manual',
+                    session=dict(mode='sessionId',sessionId=run['sessionId'])))
+                assert trigger(another,2)['sessionId']==run['sessionId']
+                assert len(request('bunny/tasks')['tasks'])==1
+'''
 dependencies='''
             if step == 1:
                 def board():
                     return request('bunny/spaces',dict(op='list'))
                 request('bunny/spaces',dict(op='settings',slots=2,autoWake=True,autoReview=True,autoRework=True,revision=board()['revision']))
                 action('assignment_create',dict(prompt='Investigate phone A',done_when=['check evidence']))
-                request('bunny/send',dict(text='分别调研三款手机价格'))
+                request('bunny/send',dict(text='分别调研三款手机规格'))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
                 assert card['action']=='bunny_task_space_create'
@@ -52,22 +77,22 @@ dependencies='''
                 wait_for('completed')
                 assert len(board()['tasks'])==1
                 response(json.dumps(dict(verdict='pass',reason='Checked')))
-                raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='1999元 https://shop.example/a'))])
+                raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='6-inch display https://shop.example/a'))])
                 time.sleep(3)
                 print('After release',[(t['state'],t.get('title')) for t in board()['tasks']],flush=True)
                 other,=[t['id'] for t in board()['tasks'] if t['state']=='running']
                 parent=request('bunny/task',dict(sessionId=sid))['task']
                 childTask=request('bunny/task',dict(sessionId=other))['task']
                 assert parent['worklineId']==childTask['worklineId']
-                assert parent['userWords']=='分别调研三款手机价格',parent['userWords']
+                assert parent['userWords']=='分别调研三款手机规格',parent['userWords']
                 assert 'shop.example/a' in childTask['goal']
                 response(json.dumps(dict(verdict='pass',reason='Checked')))
                 response('Done')
-                raw(providers[-5],[dict(type='content_block_delta',delta=dict(type='text_delta',text='1999元 https://shop.example/a'))])
+                raw(providers[-5],[dict(type='content_block_delta',delta=dict(type='text_delta',text='6-inch display https://shop.example/a'))])
                 time.sleep(3)
                 assert request('bunny/task',dict(sessionId=other))['task']['state']=='completed'
                 assert any(m.get('chiefReply')=='Done' for m in request('bunny/state')['messages'])
 '''
-for label,scenario in [('controlled recovery', recovery), ('project and dependencies', dependencies)]:
+for label,scenario in [('manual schedule reuse',scheduled), ('controlled recovery', recovery), ('project and dependencies', dependencies)]:
     exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
     print('PASS:', label)

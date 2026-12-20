@@ -39,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('编辑与改期'), findsNothing);
     expect(find.text('暂停'), findsNothing);
-    expect(find.text('回访改期'), findsNothing);
+    expect(find.text('回访改期'), findsOneWidget);
     expect(find.text('立即执行'), findsNothing);
     await tester.tap(find.text('取消回访'));
     await tester.pumpAndSettle();

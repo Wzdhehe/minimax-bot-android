@@ -18,11 +18,13 @@ class ScheduleClient extends FakeBunnyClient {
   @override
   Future<BunnyData> call(String action, [BunnyData? body]) async {
     if (action != 'schedules') return super.call(action, body);
+    if (body?['op'] == 'options') return {'models': state['models'], 'task': state['task']};
     if (body?['op'] == 'list')
       return {
         'items': [?job],
       };
     changes.add(body!);
+    if (body['op'] == 'runNow') return job!;
     job = {
       ...body,
       'id': 'one',
@@ -43,11 +45,47 @@ class _Notices extends NotifyChannel {
 }
 
 void main() {
+  testWidgets('manual plan uses the task picker without changing global defaults', (tester) async {
+    const channel = MethodChannel('dsh/app');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => 'Asia/Shanghai');
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final api = ScheduleClient();
+    await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
+    await tester.pumpAndSettle();
+    Future<void> press(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await press(find.text('手动添加'));
+    await tester.enterText(find.byKey(const Key('bunny.schedule.prompt')), 'daily review');
+    await press(find.text('模型'));
+    await press(find.byKey(const Key('bunny.model.option.task.p.MiniMax-M3')));
+    expect(find.byKey(const Key('bunny.effort.slider')), findsOneWidget);
+    await tester.tapAt(tester.getCenter(find.byKey(const Key('bunny.effort.high'))));
+    await tester.pumpAndSettle();
+    await press(find.byKey(const Key('bunny.model.confirm')));
+    await press(find.byKey(const Key('bunny.schedule.save')));
+    await press(find.text('确认'));
+    expect(api.changes.single['model']['modelId'], 'MiniMax-M3');
+    expect(api.changes.single['model']['effort'], 'high');
+    expect(api.state['task'], isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('run now targets the existing schedule by version', (tester) async {
     final api = ScheduleClient()
       ..job = {
-        'id': 'one', 'version': 2, 'kind': 'reminder', 'prompt': 'Check mail', 'status': 'ready',
-        'scheduleType': 'cron', 'schedule': '5 9 * * *', 'timezone': 'America/New_York',
+        'id': 'one',
+        'version': 2,
+        'kind': 'reminder',
+        'prompt': 'Check mail',
+        'status': 'ready',
+        'scheduleType': 'cron',
+        'schedule': '5 9 * * *',
+        'timezone': 'America/New_York',
         'nextAtMs': DateTime(2030, 4, 6, 21).millisecondsSinceEpoch,
       };
     await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
@@ -57,16 +95,21 @@ void main() {
     expect(find.text('编辑与改期'), findsOneWidget);
     await tester.tap(find.text('立即执行'));
     await tester.pumpAndSettle();
-    expect(api.changes.single, {'op':'runNow','id':'one','version':2});
+    expect(api.changes.single, {'op': 'runNow', 'id': 'one', 'version': 2});
     await tester.pumpWidget(const SizedBox());
   });
-
 
   testWidgets('editing a daily plan retains its wall time and named zone', (tester) async {
     final api = ScheduleClient()
       ..job = {
-        'id': 'one', 'version': 2, 'kind': 'reminder', 'prompt': 'Check mail', 'status': 'ready',
-        'scheduleType': 'cron', 'schedule': '5 9 * * *', 'timezone': 'America/New_York',
+        'id': 'one',
+        'version': 2,
+        'kind': 'reminder',
+        'prompt': 'Check mail',
+        'status': 'ready',
+        'scheduleType': 'cron',
+        'schedule': '5 9 * * *',
+        'timezone': 'America/New_York',
         'nextAtMs': DateTime(2030, 4, 6, 21).millisecondsSinceEpoch,
       };
     await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
@@ -146,7 +189,7 @@ void main() {
     expect(find.descendant(of: home, matching: find.text('Bunny')), findsOneWidget);
     await tester.tap(find.text('定时任务'));
     await tester.pumpAndSettle();
-    expect(find.text('还没有定时任务'), findsOneWidget);
+    expect(find.text('暂无定时任务'), findsOneWidget);
     final add = tester.widget<FloatingActionButton>(find.byKey(const Key('bunny.schedule.add')));
     add.onPressed!();
     add.onPressed!();
@@ -163,8 +206,13 @@ void main() {
     final detail = '按来源整理新闻并附上链接。' * 20;
     final api = ScheduleClient()
       ..job = {
-        'id': 'digest', 'kind': 'task', 'status': 'paused', 'title': '科技日报',
-        'prompt': detail, 'scheduleType': 'cron', 'timezone': 'Asia/Shanghai',
+        'id': 'digest',
+        'kind': 'task',
+        'status': 'paused',
+        'title': '科技日报',
+        'prompt': detail,
+        'scheduleType': 'cron',
+        'timezone': 'Asia/Shanghai',
       };
     await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
     await tester.pumpAndSettle();
@@ -177,10 +225,17 @@ void main() {
   testWidgets('a stalled list request does not queue more timer refreshes', (tester) async {
     final pending = Completer<BunnyData>();
     var calls = 0;
-    await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: (action, [body]) {
-      calls++;
-      return pending.future;
-    }, openTask: (_) async {})));
+    await tester.pumpWidget(
+      bunnyApp(
+        BunnySchedulesPage(
+          call: (action, [body]) {
+            calls++;
+            return pending.future;
+          },
+          openTask: (_) async {},
+        ),
+      ),
+    );
     await tester.pump(const Duration(seconds: 48));
     pending.complete({'items': []});
     await tester.pumpAndSettle();

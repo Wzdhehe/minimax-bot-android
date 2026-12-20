@@ -68,12 +68,12 @@ function timeSpec(p, previous, now) {
 function project(j, detail) {
   return {cron_id:j.id, cron_name:j.title ?? j.prompt.slice(0,80), kind:j.kind, enabled:!j.disabled,
     status:j.status, timezone:j.timezone, nextAtMs:j.nextAtMs,
-    ...(j.scheduleType === 'cron' ? {schedule:j.schedule} : {at:j.runAtMs}),
+    ...(j.intervalMs ? {intervalMs:j.intervalMs,runAtMs:j.runAtMs} : j.scheduleType === 'cron' ? {schedule:j.schedule} : {at:j.runAtMs}),
     ...(detail ? {prompt:j.prompt} : {})};
 }
 function describe(j) {
-  const when = j.scheduleType === 'cron'
-    ? '每天 ' + (j.schedule ? j.schedule.split(' ').slice(0,2).reverse() : [j.hour,j.minutes]).map(n => String(n).padStart(2,'0')).join(':')
+  const when = j.intervalMs ? '每 '+j.intervalMs/60000+' 分钟' : j.scheduleType === 'cron'
+    ? (j.weekday!=null?'每周 '+['日','一','二','三','四','五','六'][j.weekday]+' ':j.monthDay?'每月 '+j.monthDay+' 日 ':'每天 ') + (j.schedule ? j.schedule.split(' ').slice(0,2).reverse() : [j.hour,j.minutes]).map(n => String(n).padStart(2,'0')).join(':')
     : stamp(j.runAtMs,j.timezone);
   return [j.title, when + ' · ' + j.timezone, j.prompt].filter(Boolean).join('\n');
 }
@@ -128,6 +128,9 @@ export function prepareCron(schedules, name, p, {timezone, now, hasWorker, sourc
     body = {...ref,op:p.enabled ? 'resume' : 'pause'};
   } else {
     check(create || Object.keys(p).length > 1);
+    // The chat edit schema only covers daily and one-off schedules.
+    check(!current || !(current.intervalMs || current.weekday!=null || current.monthDay || current.model ||
+      current.projectId || current.session?.mode!=='new'));
     check(!Object.hasOwn(p,'session') || (p.session?.mode === 'new' && Object.keys(p.session).length === 1));
     const kind = current?.kind ?? p.kind;
     check(['reminder','task'].includes(kind));
@@ -144,7 +147,7 @@ export function prepareCron(schedules, name, p, {timezone, now, hasWorker, sourc
   const verb = {create:'新建',edit:'修改并启用',pause:'暂停',resume:'恢复',delete:'删除'}[body.op];
   const label = job.kind === 'task' ? '工作任务' : '提醒';
   const before = body.op === 'edit' ? '原计划：' + describe(current) + '\n改为：' : '';
-  const cost = active && job.kind === 'task' ? '\n每次执行都会新建工作会话，可能产生模型费用。' : '';
+  const cost = active && job.kind === 'task' ? '\n执行工作任务可能产生模型费用。' : '';
   return {body, question:verb + label + '？\n' + before + describe(job) + cost};
 }
 

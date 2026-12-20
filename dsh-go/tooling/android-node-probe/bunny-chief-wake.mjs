@@ -52,9 +52,9 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,autonomy,cro
     const group=groups.group(candidates[0].id);
     // Cron turns have their own delivery identity. Neither another cron run
     // nor a regular task in the same space may consume their report.
-    const cron=cronFor(candidates[0].id);
+    const cron=cronFor(candidates[0].id,candidates[0].key);
     const batch=cron ? [candidates[0]] : candidates.filter(r=>
-      scope(r.id)===space && groups.group(r.id)===group && !cronFor(r.id)).slice(0,group?20:5);
+      scope(r.id)===space && groups.group(r.id)===group && !cronFor(r.id,r.key)).slice(0,group?20:5);
     const key=batch.at(-1).key;
     db.exec('BEGIN IMMEDIATE');
     try {

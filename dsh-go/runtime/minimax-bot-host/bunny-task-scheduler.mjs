@@ -1256,7 +1256,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion, scheduled } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1297,6 +1297,12 @@ export function createBunnyTaskScheduler({
         controlSnapshot(view, runtime).interruptVersion === interruptVersion;
       let inserted;
       store.atomic(() => {
+        if (scheduled) {
+          if (!['completed','failed','stopped'].includes(runtime.state) ||
+              rounds.has(sessionId) || store.pendingInputCount(sessionId) || !scheduled.valid(view))
+            throw failure('bunny_task_busy');
+          scheduled.bind();
+        }
         rework?.reserve?.();
         inserted = store.inputInsert({
           sessionId, kind: TASK_INPUT_KINDS.append, content, queueRequestId, extras,

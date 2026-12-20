@@ -177,6 +177,9 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/plugins',dict(op='delete',id='skill:smoke'))
             if step == 0:
                 assert state['models'] == [] and not state['assistant'] and not state['task']
+                saved=request('bunny/schedules',dict(op='manualSave',confirmed=True,requestId='manual-001',kind='reminder',prompt='test',timezone='Asia/Shanghai',scheduleType='cron',hour=10,minutes=15,weekday=2))
+                assert saved['weekday']==2
+                request('bunny/schedules',dict(op='delete',id=saved['id'],version=saved['version']))
                 assert state['permission'] == 'default'
                 assert request('bunny/files', dict(op='list')) == dict(folders=[], files=[])
                 for op in ('create','edit','reschedule'):
@@ -265,7 +268,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert any(t['id']==project and t['name']=='Alpha' for t in changed['spaces'])
                 request('bunny/spaces',dict(op='select',revision=first['revision'],id=None),expect=409)
                 for i in range(2):
-                    action('assignment_create' if i else 'background_task',dict(prompt='Research '+str(i),doneWhen=['show the source']))
+                    action('assignment_create' if i else 'background_task',dict(prompt='Research '+str(i),doneWhen=['show the source' if i else 'include findings']))
                     response('Assigned '+str(i))
                     request('bunny/send',dict(text='Please delegate research '+str(i),dispatchProject=project))
                     wait_for('completed')
@@ -410,12 +413,12 @@ with tempfile.TemporaryDirectory() as work:
                 options=request('bunny/spaces',dict(op='settings',slots=0,autoReview=True,
                     autoRework=True,childLimit=1,revision=cleared['revision']))
                 assert options['slots']==0 and options['childLimit']==1 and options['autoRework']
-                action('background_task',dict(prompt='Review corrections',doneWhen=['provide sources']))
+                action('background_task',dict(prompt='Review corrections',doneWhen=['check arithmetic']))
                 response('Assigned review corrections')
                 request('bunny/send',dict(text='Please delegate corrections to a new task'))
                 wait_for('completed')
                 sid, = [t['id'] for t in request('bunny/spaces',dict(op='list'))['tasks'] if t['state']=='running']
-                for index,reason in enumerate(['Check sources again','Check dates','Stop after this review']):
+                for index,reason in enumerate(['Check arithmetic again','Check dates','Stop after this review']):
                     response(json.dumps(dict(verdict='pass' if index==2 else 'revise',reason=reason)))
                     raw(providers[-6+index],[dict(type='content_block_delta',
                         delta=dict(type='text_delta',text='Revision '+str(index)))])
@@ -591,6 +594,9 @@ with tempfile.TemporaryDirectory() as work:
                     time.sleep(.3)
                 else: raise AssertionError(notices)
                 assert len([n for n in notices if n['kind']=='reminder']) == 1
+                choices=request('bunny/schedules',dict(op='options'))
+                assert any(s['id']==scheduled for s in choices['sessions']),choices
+                assert choices['task']['modelId']=='worker'
             if step == 6:
                 state = request('bunny/notes', dict(op='list'))
                 assert not state['enabled']

@@ -49,8 +49,21 @@ function next(job, after) {
     check(Number.isSafeInteger(job.runAtMs) && job.runAtMs > after && job.runAtMs < 8640000000000000);
     return job.runAtMs;
   }
+  if (job.intervalMs) {
+    const first = job.runAtMs;
+    return first > after ? first : first + (Math.floor((after-first)/job.intervalMs)+1)*job.intervalMs;
+  }
   const [m, h] = job.schedule.split(' ').map(Number);
-  return nextDaily(after, job.timezone, h, m);
+  let at = nextDaily(after, job.timezone, h, m);
+  if (job.weekday == null && job.monthDay == null) return at;
+  const formatter = format(job.timezone);
+  // Calendar dates are in the pinned zone. Skip months without the chosen date.
+  for (let i=0; i<64; i++) {
+    const date = new Date(local(formatter,at));
+    if (date.getUTCDay()===job.weekday || date.getUTCDate()===job.monthDay) return at;
+    at=nextDaily(at,job.timezone,h,m);
+  }
+  throw Error('invalid_schedule');
 }
 
 export function backgroundRequestId(run, call) {
@@ -78,10 +91,25 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   // worker's terminal result. Store routing data only, never a second prompt.
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_cron_runs(
     runId TEXT PRIMARY KEY, cronId TEXT NOT NULL, scheduledFor INTEGER NOT NULL,
-    status TEXT NOT NULL, sessionId TEXT UNIQUE, reason TEXT);
+    status TEXT NOT NULL, sessionId TEXT, reason TEXT);
     CREATE INDEX IF NOT EXISTS bunny_cron_history ON bunny_cron_runs(cronId,scheduledFor DESC)`);
+  // Old builds enforced one run per session. Keep all run IDs and pending claims.
+  if (db.prepare("PRAGMA index_list('bunny_cron_runs')").all().some(i=>i.origin==='u')) {
+    db.exec(`SAVEPOINT cron_upgrade;
+      ALTER TABLE bunny_cron_runs RENAME TO bunny_cron_legacy;
+      CREATE TABLE bunny_cron_runs(runId TEXT PRIMARY KEY, cronId TEXT NOT NULL, scheduledFor INTEGER NOT NULL,
+        status TEXT NOT NULL, sessionId TEXT, reason TEXT);
+      INSERT INTO bunny_cron_runs SELECT * FROM bunny_cron_legacy;
+      DROP TABLE bunny_cron_legacy;
+      CREATE INDEX bunny_cron_history ON bunny_cron_runs(cronId,scheduledFor DESC);
+      RELEASE cron_upgrade`);
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS bunny_cron_session ON bunny_cron_runs(sessionId,scheduledFor DESC);
+    CREATE TABLE IF NOT EXISTS bunny_cron_reports(runId TEXT PRIMARY KEY,reportKey TEXT UNIQUE)`);
+  const byReport=db.prepare('SELECT r.* FROM bunny_cron_reports m JOIN bunny_cron_runs r USING(runId) WHERE m.reportKey=? AND r.sessionId=?');
+  const openRun=db.prepare('SELECT r.runId FROM bunny_cron_runs r JOIN bunny_cron_reports m USING(runId) WHERE r.sessionId=? AND m.reportKey IS NULL ORDER BY r.rowid DESC LIMIT 1');
   const history = db.prepare('SELECT * FROM bunny_cron_runs WHERE cronId=? ORDER BY scheduledFor DESC LIMIT 50');
-  const bySession = db.prepare('SELECT * FROM bunny_cron_runs WHERE sessionId=?');
+  const bySession = db.prepare('SELECT * FROM bunny_cron_runs WHERE sessionId=? ORDER BY scheduledFor DESC,rowid DESC LIMIT 1');
   const recordRun = db.prepare(`INSERT INTO bunny_cron_runs VALUES(?,?,?,?,?,?)
     ON CONFLICT(runId) DO UPDATE SET status=excluded.status,reason=excluded.reason,
       sessionId=coalesce(excluded.sessionId,bunny_cron_runs.sessionId)
@@ -185,6 +213,47 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       session: {mode:'new'}, ...(scheduleType === 'once' ? {runAtMs, schedule:'once'} :
         {schedule: minutes + ' ' + hour + ' * * *'})};
     if (body.followup) job.followup=body.followup;
+    if(body.intervalMs!=null){
+      check(scheduleType==='cron' && Number.isSafeInteger(body.intervalMs) && body.intervalMs>=minute &&
+        body.intervalMs<=365*86400000 && body.intervalMs%minute===0 && Number.isSafeInteger(runAtMs) &&
+        runAtMs>0 && runAtMs<8640000000000000);
+      job.intervalMs=body.intervalMs;
+      job.runAtMs=runAtMs;
+    }
+    if (body.weekday!=null || body.monthDay!=null) {
+      check(scheduleType==='cron' && !job.intervalMs);
+      if(body.weekday!=null){
+        check(body.monthDay==null && Number.isInteger(body.weekday) && body.weekday>=0 && body.weekday<7);
+        job.weekday=body.weekday;
+        job.schedule=minutes+' '+hour+' * * '+body.weekday;
+      }else{
+        check(Number.isInteger(body.monthDay) && body.monthDay>=1 && body.monthDay<=31);
+        job.monthDay=body.monthDay;
+        job.schedule=minutes+' '+hour+' '+body.monthDay+' * *';
+      }
+    }
+    if (kind==='task') {
+      const session=body.session??{mode:'new'};
+      check(['new','dedicated','sessionId'].includes(session.mode));
+      if(session.mode==='sessionId') {
+        check(typeof session.sessionId==='string' && session.sessionId.length>0 && session.sessionId.length<=128);
+        job.session={mode:'sessionId',sessionId:session.sessionId};
+      } else if(session.mode==='dedicated') {
+        job.session={mode:'dedicated'};
+        if(previous?.session?.mode==='dedicated' && previous.session.sessionId) job.session.sessionId=previous.session.sessionId;
+      }
+      if(body.model) {
+        const {providerId,modelId}=body.model;
+        check([providerId,modelId].every(v=>typeof v==='string' && v.length && v.length<=512));
+        job.model={providerId,modelId};
+        if(body.model.effort) job.model.effort=body.model.effort;
+        if(body.model.contextWindow) job.model.contextWindow=body.model.contextWindow;
+      }
+      if(body.projectId!=null){
+        check(typeof body.projectId==='string' && body.projectId.length && body.projectId.length<=256);
+        job.projectId=body.projectId;
+      }
+    }
     if (body.title !== undefined) {
       check(typeof body.title === 'string' && body.title.trim() && body.title.length <= 100);
       job.title = body.title.trim();
@@ -194,7 +263,9 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       return save(job);
     }
     const digest = createHash('sha256').update(JSON.stringify([kind, job.prompt, timezone,
-      scheduleType, job.runAtMs, job.schedule, ...(job.title ? [job.title] : []), ...(job.followup ? [job.followup] : [])])).digest('hex');
+      scheduleType, job.runAtMs, job.schedule, ...(job.title ? [job.title] : []), ...(job.followup ? [job.followup] : []),
+      ...(job.intervalMs ? [job.intervalMs] : []), ...(job.session.mode!=='new' ? [job.session] : []),
+      ...(job.model ? [job.model] : []), ...(job.projectId ? [job.projectId] : [])])).digest('hex');
     const prior = receipt.get(body.requestId);
     if (prior) {
       const existing = read(prior.job);
@@ -229,13 +300,14 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
         !Number.isSafeInteger(job.lastSlotMs)) return;
     const source = job.id + ':' + (job.manualSlot ?? job.lastSlotMs);
     const request = backgroundRequestId('scheduled', source);
-    const sessionId = await lookup(request);
+    const sessionId = db.prepare('SELECT sessionId FROM bunny_cron_runs WHERE runId=?').get(request)?.sessionId ?? await lookup(request);
     if (closed || typeof sessionId !== 'string' || !sessionId) return;
     const current = read(job.id);
     if (current?.status !== 'unknown' || current.version !== job.version ||
         current.lastSlotMs !== job.lastSlotMs) return;
     delete current.reason;
     // A verified assignment does not grant permission to resume future runs.
+    if(current.session?.mode==='dedicated') current.session.sessionId=sessionId;
     save({...current, sessionId, status:'submitted'});
     retire(job.reason === 'runtime_interrupted' ? job.id + ':' + (job.version - 1) : source);
   }
@@ -252,7 +324,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     const work = Promise.resolve().then(async () => {
       const result = await dispatch(claim.prompt, source, controller.signal, {
         cronId:claim.id, cronName:claim.title, runId:backgroundRequestId('scheduled',source),
-        scheduledFor:claim.lastSlotMs,
+        scheduledFor:claim.lastSlotMs, session:claim.session, model:claim.model, projectId:claim.projectId,
       });
       check(result?.sessionId);
       if (result.kickFailed) return {sessionId:result.sessionId, status:'failed', reason:'queue_start_unconfirmed'};
@@ -269,6 +341,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     finally { clearTimeout(deadline); }
     const current = read(claim.id);
     if (current?.version !== claim.version || current.status !== 'dispatching') return;
+    if(current.session?.mode==='dedicated' && outcome.sessionId) current.session.sessionId=outcome.sessionId;
     const saved = save({...current, ...outcome});
     if (outcome.status === 'unknown' && lookup) {
       // Do not keep close() waiting for a hung dispatch. Only track the lookup.
@@ -348,8 +421,19 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     },
     origin: request => origin.get(request),
     runForSession: id => bySession.get(id),
+    runForReport(id,key) {
+      const row=byReport.get(key,id);
+      if(row) return row;
+      // Compatibility for reports predating per-run association.
+      return db.prepare('SELECT r.* FROM bunny_cron_runs r LEFT JOIN bunny_cron_reports m USING(runId) WHERE sessionId=? AND m.runId IS NULL LIMIT 1').get(id);
+    },
+    completeSession(id,key) {
+      const row=openRun.get(id);
+      if(row) db.prepare('UPDATE bunny_cron_reports SET reportKey=? WHERE runId=? AND reportKey IS NULL').run(key,row.runId);
+    },
     bindSession(runId, sessionId) {
       check(typeof sessionId==='string' && sessionId && bind.run(sessionId,runId,sessionId).changes===1);
+      db.prepare('INSERT OR IGNORE INTO bunny_cron_reports(runId) VALUES(?)').run(runId);
     },
     start() {
       if (timer || closed) return;

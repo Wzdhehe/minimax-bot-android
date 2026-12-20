@@ -312,3 +312,60 @@ test('run now consumes a one-off and retains daily recurrence, rejecting stale t
   assert.equal(f.events.at(-1).kind,'reminder');
   assert.equal(calls.length,3);
 });
+
+test('manual interval reuses its dedicated session and keeps report identity across restart', async () => {
+  let n=0;
+  const f=fixture(async (_,source,signal,run)=>{
+    assert.equal(run.session.sessionId,n===0 ? undefined : 'worker');
+    assert.equal(run.model.effort,'high');
+    assert.equal(run.projectId,'p');
+    f.bindSession(run.runId,'worker');
+    f.completeSession('worker','result'+(++n));
+    return {sessionId:'worker'};
+  });
+  const spec={scheduleType:'cron',hour:8,minutes:1,intervalMs:120000,
+    model:{providerId:'a',modelId:'b',effort:'high',contextWindow:12000},
+    projectId:'p',session:{mode:'dedicated'},requestId:randomUUID()};
+  const job=f.add(spec);
+  assert.throws(()=>f.add({...spec,model:{...spec.model,effort:'low'}}),/version_conflict/);
+  f.advance(60000);
+  await f.tick();
+  assert.equal(f.list()[0].nextAtMs,job.nextAtMs+120000);
+  f.advance(120000);
+  await f.start().tick();
+  assert.equal(n,2);
+  assert.notEqual(f.runForReport('worker','result1').runId,f.runForReport('worker','result2').runId);
+  assert.equal(f.runForReport('worker','unrelated'),undefined);
+});
+test('weekly and monthly calendars keep local time and skip nonexistent days',async()=>{
+  const f=fixture();
+  const cron={scheduleType:'cron',hour:9,minutes:30,kind:'reminder'};
+  assert.equal(f.add({...cron,weekday:0}).nextAtMs,Date.UTC(2026,0,4,1,30));
+  const job=f.add({...cron,monthDay:31});
+  f.advance(job.nextAtMs-Date.UTC(2026,0,1));
+  await f.tick();
+  assert.equal(f.list().find(j=>j.id===job.id).nextAtMs,Date.UTC(2026,2,31,1,30));
+  for(const bad of [{intervalMs:100},{weekday:7},{monthDay:0},{monthDay:1,weekday:0}])
+    assert.throws(()=>f.add({...cron,...bad}),/invalid_schedule/);
+});
+
+test('upgrade preserves legacy runs and allows a second delivery to the same task',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE bunny_cron_runs(runId TEXT PRIMARY KEY,cronId TEXT NOT NULL,
+    scheduledFor INTEGER NOT NULL,status TEXT NOT NULL,sessionId TEXT UNIQUE,reason TEXT);
+    INSERT INTO bunny_cron_runs VALUES('old','first',10,'delivered','old-task',NULL)`);
+  const now=Date.UTC(2026,0,1);
+  const api=createSchedules({db,now:()=>now,dispatch:async (_,source,signal,run)=>{
+    api.bindSession(run.runId,'old-task');
+    api.completeSession('old-task','second-report');
+    return {sessionId:'old-task'};
+  }});
+  const job=api.handle({op:'create',requestId:'second',kind:'task',timezone:'UTC',prompt:'continue',
+    scheduleType:'once',runAtMs:now+60000,session:{mode:'sessionId',sessionId:'old-task'}});
+  const result=await api.handle({op:'runNow',id:job.id,version:job.version});
+  assert.equal(result.status,'submitted');
+  assert.equal(api.runForReport('old-task','second-report').cronId,job.id);
+  assert.equal(api.runForReport('old-task','legacy').runId,'old');
+  await api.close();
+  db.close();
+});

@@ -151,7 +151,8 @@ export function hashMessages(messages) {
 }
 
 export function resolveWindowTokens(model, contextLimit) {
-  if (Number.isSafeInteger(contextLimit) && contextLimit > 0) {
+  if (Number.isSafeInteger(contextLimit) && contextLimit > 0 &&
+      !(Number.isSafeInteger(model?.contextWindow) && model.contextWindow > 0 && contextLimit > model.contextWindow)) {
     return { windowTokens: contextLimit, windowKnown: true, windowSource: 'override' };
   }
   const configured = model?.contextWindow;

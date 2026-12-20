@@ -49,7 +49,7 @@ import {
   createBunnyTaskEventStore, createBunnyTaskQuery, createBunnyTaskEventRecorder,
 } from '../../runtime/minimax-bot-host/bunny-task-events.mjs';
 import {
-  createBunnyTaskReports, buildBunnyTaskReportContext, taskReportMessageId,
+  createBunnyTaskReports, buildBunnyTaskReportContext, taskReportMessageId, taskReportKey,
 } from '../../runtime/minimax-bot-host/bunny-task-reports.mjs';
 import { createBunnyCodeExecutor } from '../../runtime/minimax-bot-host/bunny-code-executor.mjs';
 import { executeBunnyCodeTool } from '../../runtime/minimax-bot-host/bunny-code-runner.mjs';
@@ -514,7 +514,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const pendingReports = taskReports.undelivered(20, report => {
           // A cron report already owned by the wake queue must not be
           // synthesized twice when a user message arrives during the wait.
-          if (schedules.runForSession(report.taskId) && chiefWake.handles(report.reportKey)) return false;
+          if (schedules.runForReport(report.taskId,report.reportKey) && chiefWake.handles(report.reportKey)) return false;
           const id = worklines.sessionSpace(report.taskId);
           return run.spaceId ? id === run.spaceId : !id || id === defaultSpace;
         });
@@ -676,7 +676,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const override = Number.isSafeInteger(saved?.contextWindow) && saved.contextWindow > 0 && saved.contextWindow <= MAX_CONTEXT_WINDOW
       ? saved.contextWindow : undefined;
     return {...model, effort:model.efforts.includes(saved?.effort) ? saved.effort : undefined,
-      contextWindow:override ?? model.contextWindow};
+      contextWindow:override && model.contextWindow ? Math.min(override,model.contextWindow) : override ?? model.contextWindow};
   }
   const probe = createProviderBroker({ modelBroker: streamPool(createNativeProbeClient(models)) });
   const key = 'preview.coordinator';
@@ -731,7 +731,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const {reportKey, taskId, title, state, createdAtMs} = value.taskReport;
       return {id:m.id, role:'assistant', text:'', createdAtMs:m.createdAtMs ?? createdAtMs,
         chiefReply:chiefWake.reply(reportKey) ?? undefined,
-        cronScheduledFor:schedules.runForSession(taskId)?.scheduledFor,
+        cronScheduledFor:schedules.runForReport(taskId,reportKey)?.scheduledFor,
         files:deliveredFiles(reportKey,taskId),
         taskReport:{reportKey, taskId, title, state, createdAtMs}};
     }
@@ -927,7 +927,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const effort = typeof rawEffort === 'string' && rawEffort.trim() ? rawEffort.trim() : undefined;
       if (effort !== undefined && !entry.efforts.includes(effort)) throw Error('bunny_model_unavailable');
       const contextWindow = Number.isSafeInteger(session?.effectiveModelContextWindow) && session.effectiveModelContextWindow > 0
-        ? session.effectiveModelContextWindow : entry.contextWindow;
+        ? Math.min(session.effectiveModelContextWindow,entry.contextWindow ?? MAX_CONTEXT_WINDOW) : entry.contextWindow;
       if (contextWindow !== undefined && (!Number.isSafeInteger(contextWindow) || contextWindow <= 0 || contextWindow > MAX_CONTEXT_WINDOW)) {
         throw Error('bunny_model_unavailable');
       }
@@ -976,6 +976,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     releaseInput: extras => taskGrant('finish', extras),
     onTaskEnded: payload => {
       releaseBrowser(payload.sessionId);
+      schedules.completeSession(payload.sessionId,taskReportKey(payload.sessionId,payload.dedupeKey,payload.state));
       void ubuntuSessions.release(payload.sessionId);
       return taskReports ? taskReports.deliver(payload) : false;
     },
@@ -1053,15 +1054,40 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       notice({kind:'chat',sessionId:mainSessionId,id});
     },
   });
+  function scheduleModel(value) {
+    const m=available.find(m=>m.providerId===value?.providerId && m.modelId===value?.modelId);
+    const window=value?.contextWindow;
+    if (!m || (value.effort && !m.efforts.includes(value.effort)) ||
+        (window!=null && (!Number.isSafeInteger(window) || window<=0 || window>(m.contextWindow??MAX_CONTEXT_WINDOW))))
+      throw Error('bunny_model_unavailable');
+    return resolve(value);
+  }
+  const scheduleProjects=async()=> (await board.list()).spaces.filter(s=>s.name!=='内部空间');
+  const reusable=t=>t && ['completed','failed','stopped'].includes(t.state) && t.model && !t.modelError;
   const schedules = createSchedules({
     followup,
     db: main.rawDb, now, notify: notice,
     retire: id => notices.delete(id),
     lookup: requestId => assignments.findCreated({callerSessionId:mainSessionId, requestId}),
     async dispatch(prompt, source, deadline, cron) {
-      const worker = await selection('task');
+      const sessionId=cron.session?.sessionId;
+      if (sessionId) {
+        const task=await tasks.getTask(sessionId);
+        if(!reusable(task)) throw Error('bunny_task_busy');
+        scheduleModel(task.model);
+        if(deadline.aborted || !enabled()) throw Error('bunny_model_unavailable');
+        return tasks.append({sessionId,text:prompt,requestId:cron.runId,
+          scheduled:{valid:view=>!deadline.aborted && enabled() && !view.modelError &&
+            view.model?.modelId===task.model.modelId && view.model.providerId===task.model.providerId &&
+            view.model.effort===task.model.effort && view.model.contextWindow===task.model.contextWindow &&
+            view.worklineId===task.worklineId && view.space?.id===task.space?.id,
+            bind:()=>schedules.bindSession(cron.runId,sessionId)}});
+      }
+      const worker = cron.model ? scheduleModel(cron.model) : await selection('task');
+      if(cron.projectId && !(await scheduleProjects()).some(p=>p.id===cron.projectId))
+        throw Error('bunny_assignment_space_unavailable');
       if (deadline.aborted || !worker || !enabled()) throw Error('bunny_model_unavailable');
-      return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker, cron} });
+      return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker, cron,spaceId:cron.projectId} });
     },
   });
   const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId,
@@ -1190,13 +1216,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
   });
   const chiefWake=createChiefWake({
-    cronFor:schedules.runForSession,
+    cronFor:schedules.runForReport,
     autonomy:chiefControl,
     inspect:bridge.inspect,
     db:main.rawDb,main:mainSessionId,now,scope:id=>worklines.sessionSpace(id),
     artifacts:(key,id)=>deliveredFiles(key,id).map(f=>f.name),
     onResult(batch,silent) {
-      if (batch.length===1 && schedules.runForSession(batch[0].id) && chiefWake.reply(batch[0].key)) {
+      if (batch.length===1 && schedules.runForReport(batch[0].id,batch[0].key) && chiefWake.reply(batch[0].key)) {
         try { taskReports.markModelDelivered([batch[0].key]); } catch { /* card stays authoritative */ }
       }
       const announce=!silent && batch.every(row=>deferredNotices.has(row.key)) ? batch.at(-1).key : null;
@@ -1451,8 +1477,26 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       return {text:texts.length?texts.join('\n\n────────\n\n'):null};
     }
     if (path === '/schedules') {
-      // Creation and editing are proposals from main chat, committed via cron tools.
-      if (!['list','runNow','pause','resume','delete','acknowledge'].includes(body?.op)) throw Error('invalid_schedule');
+      if(body?.op==='options') return {
+        models:available,task:await selection('task'),
+        projects:(await scheduleProjects()).map(({id,name})=>({id,name})),
+        sessions:(await tasks.listTasks()).filter(reusable).map(t=>({id:t.sessionId,
+          title:recall.title(t.sessionId,t.title),model:t.model,projectId:t.worklineId??t.space?.id}))};
+      // Explicit confirmation in the manual editor. Model proposals still use the approval store.
+      if(body?.op==='manualSave' && body.confirmed===true && !body.followup){
+        if(body.kind==='task') {
+          if(body.session?.mode==='sessionId'){
+            if(body.model || body.projectId || !reusable(await tasks.getTask(body.session.sessionId))) throw Error('invalid_schedule');
+          } else {
+            if(body.model) scheduleModel(body.model);
+            else if(!await selection('task')) throw Error('bunny_model_unavailable');
+            if(body.projectId && !(await scheduleProjects()).some(p=>p.id===body.projectId)) throw Error('invalid_schedule');
+          }
+        }
+        return schedules.handle({...body,op:body.id===undefined?'create':'edit'});
+      }
+      if (!['list','runs','runNow','pause','resume','delete','acknowledge','reschedule'].includes(body?.op)) throw Error('invalid_schedule');
+      if(body.op==='reschedule' && typeof body.id!=='string')throw Error('invalid_schedule');
       return schedules.handle(body);
     }
     if (path === '/notifications') {
@@ -1604,9 +1648,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const contextWindow = Number.isSafeInteger(rawContext) ? rawContext : undefined;
         const {providerId, modelId, effort} = resolve({...body, contextWindow});
         if (body.effort && body.effort !== effort) throw Error();
-        if (extraRole) {
+        {
           const maximum = resolve({providerId,modelId}).contextWindow;
           if (maximum && contextWindow > maximum) throw Error('invalid_context_window');
+        }
+        if (extraRole) {
           api.writeBunnySetting(store.db,key+'.'+body.role,{providerId,modelId,effort,contextWindow});
           return {};
         }

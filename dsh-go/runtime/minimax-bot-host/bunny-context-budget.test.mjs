@@ -107,10 +107,10 @@ test('message and attachment estimation charges structure and media stand-ins', 
   assert.equal(estimateAttachmentTokens(null), 0);
 });
 
-test('window resolution honors override, model and conservative fallback', () => {
+test('window resolution honors a smaller override, model and conservative fallback', () => {
   const m = model();
   assert.deepEqual(resolveWindowTokens(m, 200000), {
-    windowTokens: 200000, windowKnown: true, windowSource: 'override',
+    windowTokens: 128000, windowKnown: true, windowSource: 'model',
   });
   assert.deepEqual(resolveWindowTokens(m, undefined), {
     windowTokens: 128000, windowKnown: true, windowSource: 'model',

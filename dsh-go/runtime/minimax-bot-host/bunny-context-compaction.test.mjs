@@ -18,7 +18,7 @@ import {
   createContextCompactor,
 } from './bunny-context-compaction.mjs';
 import { createContextStore } from './bunny-context-store.mjs';
-import { estimateMessageTokens, estimateTokens } from './bunny-context-budget.mjs';
+import { computeContextBudget, estimateMessageTokens, estimateTokens } from './bunny-context-budget.mjs';
 
 const model = {
   providerId: 'p', modelId: 'm', apiFormat: 'openai-completions',
@@ -516,4 +516,29 @@ test('compact fails safely when the summary request throws or is aborted', async
   await assert.rejects(() => compactor.prepareTurn({
     sessionId: 's-throw', spaceId: null, model, turns, latestUser: 'hi',
   }), /context_closed/);
+});
+
+test('a smaller model compacts before sending and a single oversized prompt never calls the summarizer', async () => {
+  const db=new DatabaseSync(':memory:');
+  const calls=[];
+  const compactor=createContextCompactor({
+    store:createContextStore({db}),
+    requestSummary:async input=>{calls.push(input.model.modelId);return validOutput();},
+    estimateBudget:computeContextBudget,
+  });
+  const turns=Array.from({length:90},(_,i)=>makeTurn(i,{user:'问题'.repeat(70)+i}));
+  const original=JSON.stringify(turns);
+  const args={sessionId:'switch',spaceId:null,turns,latestUser:'继续',historyComplete:true};
+  const small={...model,modelId:'small',contextWindow:16000,effort:'high'};
+  assert.equal((await compactor.prepareTurn({...args,model})).compaction.status,'not_needed');
+  const result=await compactor.prepareTurn({...args,model:small});
+  assert.ok(calls.length && calls.every(id=>id==='small'));
+  assert.ok(result.estimatedTokens<=result.budget.availableInputTokens);
+  assert.deepEqual(result.history.slice(-2),turns.at(-1).messages);
+  assert.equal(JSON.stringify(turns),original);
+  const before=calls.length;
+  await assert.rejects(compactor.prepareTurn({...args,model:small,latestUser:'字'.repeat(50000)}),/context_window_too_small/);
+  assert.equal(calls.length,before);
+  await compactor.close();
+  db.close();
 });
