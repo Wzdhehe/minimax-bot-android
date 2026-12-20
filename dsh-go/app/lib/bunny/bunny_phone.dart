@@ -276,7 +276,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
               ListTile(
                 key: const Key('bunny.settings.plugins'),
                 leading: const Icon(Icons.extension_outlined, size: 21),
-                title: Text(t('插件市场', 'Plugins')),
+                title: Text(t('手机操控组件', 'Phone control components')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: busy
                     ? null
@@ -293,7 +293,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(t('插件市场', 'Plugins')),
+        title: Text(t('手机操控组件', 'Phone control components')),
         actions: [
           IconButton(
             tooltip: t('刷新', 'Refresh'),

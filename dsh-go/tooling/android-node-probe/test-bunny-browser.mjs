@@ -131,3 +131,39 @@ test('locate pins the image model, asks once and never logs the frame handle',as
   const bad=await browserResult(task(),null,null,permission.params,permission.requestId,{});
   assert.equal(JSON.parse(bad).error,'vision_unavailable');
 });
+
+test('status stays local, defaults closed, and disabled tools cannot resume',async()=>{
+  const {browserStatus,textBrowserTool,browserTool}=await import('./bunny-browser.mjs');
+  const unavailable=await browserStatus({stream(){throw Error()}},model);
+  assert.deepEqual(unavailable,{browser:false,browserVision:false});
+  const settings=await browserStatus({stream({web,onEvent}){
+    assert.deepEqual(web,{browser:'status'});
+    onEvent({web:{browser:true,enabled:true,vision:false}});
+  }},model);
+  assert.deepEqual(settings,{browser:true,browserVision:false});
+  assert.ok(!textBrowserTool.parameters.properties.action.enum.includes('locate'));
+  assert.ok(browserTool.parameters.properties.action.enum.includes('locate'));
+  assert.doesNotMatch(textBrowserTool.description,/Use locate/);
+  for (const [state,params] of [[unavailable,navigate],[settings,{action:'locate'}]]) {
+    assert.equal(JSON.parse(await browserResult({...task(),...state},null,null,params,'old')).error,'browser_disabled');
+    await coordinate({...task(),...state},{input:input(),check(){},client:{stream({request,onEvent}){
+      const tool=request.tools.find(t=>t.function.name==='browser');
+      assert.equal(Boolean(tool),state.browser);
+      if(tool) assert.ok(!tool.function.parameters.properties.action.enum.includes('locate'));
+      onEvent({choices:[{delta:{content:'Done'}}]});
+    }}},()=>{});
+  }
+});
+
+test('disabling the browser removes it before the next model step',async()=>{
+  const availability=[];
+  const run={...task(),refreshBrowser:async()=>({browser:false,browserVision:false})};
+  const client={stream({web,request,onEvent}){
+    if(web) return onEvent({web:{browser:true,ok:true,text:'Document'}});
+    availability.push(request.tools.some(t=>t.function.name==='browser'));
+    if(availability.length===1) return onEvent(tool({action:'inspect'}));
+    onEvent({choices:[{delta:{content:'Done'}}]});
+  }};
+  await coordinate(run,{input:input(),check(){},client},()=>{});
+  assert.deepEqual(availability,[true,false]);
+});

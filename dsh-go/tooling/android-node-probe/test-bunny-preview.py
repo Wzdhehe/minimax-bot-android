@@ -74,6 +74,7 @@ const bindings = {
     const {modelId, providerId} = JSON.parse(payload);
     const {web} = JSON.parse(payload);
     // The Linux fixture has no Android accessibility host or extra model FD.
+    if (web?.browser === 'status') throw Error('browser_unavailable');
     if (web?.phone === 'status' && Object.keys(web).length === 1) throw Error('phone_unavailable');
     if (web?.mmx && (Object.keys(web).sort().join(',') !== 'approval,mmx,value' ||
         web.mmx !== 'image generate' || web.value !== 'Draw a red tree' || !web.approval.startsWith('perm_')))
@@ -256,18 +257,26 @@ with tempfile.TemporaryDirectory() as work:
                 assert first['usage']['main']>=2 and 'wakeLimit' not in first
                 assert first['slots']==2 and not first['autoReview']
                 created=board('create',revision=first['revision'],name='Project A',goal='Public sources only')
-                project=created['selected']
+                assert created['selected'] is None
+                project=next(s['id'] for s in created['spaces'] if s['name']=='Project A')
+                request('bunny/send',dict(text='Invalid project',dispatchProject='missing'),expect=409)
+                brief=board('brief',id=project)
+                assert brief['revision']==0 and len(brief['sections'])==7
+                update=dict(op='saveBrief',id=project,revision=0,sections=[dict(heading='进展',content='Brief marker')])
+                assert board(**update)['revision']==1
+                request('bunny/spaces',update,expect=409)
                 changed=board('edit',revision=created['revision'],id=project,name='Alpha',goal='Check evidence')
                 assert any(t['id']==project and t['name']=='Alpha' for t in changed['spaces'])
                 request('bunny/spaces',dict(op='select',revision=first['revision'],id=None),expect=409)
                 for i in range(2):
                     action('assignment_create' if i else 'background_task',dict(prompt='Research '+str(i),doneWhen=['show the source']))
                     response('Assigned '+str(i))
-                    request('bunny/send',dict(text='Please delegate research '+str(i)))
+                    request('bunny/send',dict(text='Please delegate research '+str(i),dispatchProject=project))
                     wait_for('completed')
                 def projects():
                     return [t for t in board()['tasks'] if t.get('spaceId')==project]
                 pair=projects()
+                assert all('delegate research' in t['preview'] for t in pair), pair
                 assert len(pair)==2 and all(t['state']=='running' for t in pair),pair
                 # Two pipes remain open. Finish the second while the first is blocked.
                 action('subagents',dict(prompts=['left analysis','right analysis']),target=providers[-5])
@@ -317,7 +326,7 @@ with tempfile.TemporaryDirectory() as work:
                 action('session_get',dict(sessionId=other))
                 action('session_messages',dict(sessionId=other))
                 action('assignment_summary',dict(sessionId=other,summary='Verified source'))
-                request('bunny/send',dict(text='Check the completed work and close it'))
+                request('bunny/send',dict(text='Check the completed work and close it',dispatchProject=project))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
                 assert card['action']=='assignment_summary'
@@ -327,14 +336,44 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/send',decision)
                 wait_for('completed')
                 request('bunny/send',decision,expect=409)
+                action('bunny_task_space_context_read',dict(space_id=project))
+                action('bunny_task_space_context_write',dict(space_id=project,revision=1,end_turn=True,
+                    sections=[dict(heading='约定',content='Keep source links')]))
+                request('bunny/send',dict(text='Keep source links in this matter'))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='bunny_task_space_context_write'
+                assert board('brief',id=project)['revision']==1
+                decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                request('bunny/send',decision)
+                wait_for('completed')
+                assert board('brief',id=project)['sections']['约定']=='Keep source links'
             if step == 12:
                 restored=request('bunny/spaces',dict(op='list'))
                 assert request('bunny/state')['subagent']['contextWindow']==64000
                 request('bunny/model',dict(role='subagent',inherit=True))
                 assert request('bunny/state')['subagent'] is None
                 assert restored['usage']['wake']==1 and restored['usage']['autoReview']>=1, restored['usage']
-                assert restored['selected']==project and restored['slots']==3 and restored['autoReview']
+                assert request('bunny/spaces',dict(op='brief',id=project))['sections']['进展']=='Brief marker'
+                hit=request('bunny/recall',dict(op='list',space=project,query='delegate research'))
+                assert hit['items'] and all(i['space']==project for i in hit['items'])
+                assert request('bunny/spaces',dict(op='fresh',id=None,revision=restored['revision']))['boundary']>0
+                assert restored['selected'] is None and restored['slots']==3 and restored['autoReview']
+                response('A new segment')
+                request('bunny/send',dict(text='Start again'))
+                segment=wait_for('completed')['messages']
+                assert segment[-2].get('segmentStart') and segment[-1]['text']=='A new segment'
+                request('bunny/recall',dict(op='reaction',id=segment[-1]['id'],value='👍'))
+                assert request('bunny/state')['messages'][-1]['reaction']=='👍'
                 assert request('bunny/task',dict(sessionId=done))['task']['review']['verdict']=='revise'
+                sidebar=lambda: request('bunny/tasks',dict(sidebar=True,archiveDays=0))
+                assert sidebar()['projects'][0]['id']==project and done not in [t['sessionId'] for t in sidebar()['tasks']],sidebar()
+                board('move',sessionId=done,id=None,revision=restored['revision'],**{'from':project})
+                moved=next(t for t in sidebar()['tasks'] if t['sessionId']==done)
+                assert moved['sessionId']==done
+                board('move',sessionId=done,id=project,revision=restored['revision'],**{'from':moved['worklineId']})
+                assert done not in [t['sessionId'] for t in sidebar()['tasks']]
                 cleared=request('bunny/spaces',dict(op='select',id=None,revision=restored['revision']))
                 assert cleared['selected'] is None
                 options=request('bunny/spaces',dict(op='settings',slots=0,autoReview=True,
@@ -538,8 +577,17 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/send', dict(text='Allow', askId=row['id'], permission=dict(decision='allow',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
                 wait_for('completed')
+                response('Noted')
+                request('bunny/send',dict(text='I prefer concise tables'))
+                wait_for('completed')
+                state=request('bunny/notes',dict(op='list'))
+                scan=request('bunny/notes',dict(op='tidy',version=state['version']))
+                candidate,=scan['candidates']
+                assert candidate['text']=='I prefer concise tables'
+                request('bunny/notes',dict(op='dismiss',id=candidate['id'],version=state['version']))
             if step == 7:
                 state = request('bunny/notes', dict(op='list'))
+                assert not state['candidates']
                 assert state['enabled']
                 assert [item['text'] for item in state['items']] == ['CSV only','Prefer Markdown']
                 request('bunny/notes', dict(op='delete', kind='memory', key='format', version=state['version']))

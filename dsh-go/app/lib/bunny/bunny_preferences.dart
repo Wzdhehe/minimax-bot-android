@@ -23,8 +23,18 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
     unawaited(_read());
   }
 
+  String? version;
+  Future<void> open(Widget page) async {
+    await Navigator.push(context, BunnySlideRoute<void>(builder: (_) => page));
+  }
+
   Future<void> _read() async {
     try {
+      if (Platform.isAndroid) {
+        try {
+          version = await BunnyBrowser.channel.invokeMethod<String>('bunnyVersion');
+        } catch (_) {}
+      }
       final mode = await prefs.immediateSend();
       final days = await prefs.archiveDays();
       if (!mounted) return;
@@ -149,9 +159,26 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
         ),
         Material(
           color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(22),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: colors.outlineVariant.withValues(alpha: .36), width: .6),
+          ),
           clipBehavior: Clip.antiAlias,
-          child: Column(children: children),
+          child: Column(
+            children: [
+              for (final (i, row) in children.indexed) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: .5,
+                    indent: 54,
+                    endIndent: 16,
+                    color: colors.outlineVariant.withValues(alpha: .5),
+                  ),
+                row,
+              ],
+            ],
+          ),
         ),
       ],
     );
@@ -164,7 +191,9 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
       bool destructive = false,
     }) => ListTile(
       key: Key('bunny.models.$id'),
-      leading: Icon(icon, size: 21),
+      leading: Icon(icon, size: 21, color: destructive ? colors.error : colors.onSurfaceVariant),
+      minLeadingWidth: 22,
+      minTileHeight: 54,
       textColor: destructive ? colors.error : null,
       title: Text(title, style: const TextStyle(fontSize: 15)),
       subtitle: value != null ? Text(value, maxLines: 2, overflow: TextOverflow.ellipsis) : null,
@@ -177,99 +206,163 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-              children: [
-                section(l.bunnyPrefModels, [
-                  tile('execution', Icons.account_tree_outlined, l.bunnyExecExecution, action: () async {
-                    await Navigator.of(context).push(BunnySlideRoute<void>(
-                      builder: (_) => BunnyExecutionPage(call: home._taskCall),
-                    ));
-                  }),
-                  tile('account', Icons.account_circle_outlined, '账号与凭据', action: () async {
-                    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MobileAccountPage(
-                      providers: home._providers, media: () => home._setting('mmx'), asr: home._openSettings)));
-                  }),
-                  tile('market', Icons.extension_outlined, '插件市场与 Skills', action: () async {
-                    final admin = MobileAdmin(home._taskCall);
-                    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => mobileMarket(admin)));
-                  }),
-                  tile('mmx', Icons.auto_awesome_outlined, l.bunnyExecMmxTitle),
-                  tile('providers', Icons.dns_outlined, l.bunnyPrefProvider),
-                  tile('asr', Icons.graphic_eq_rounded, l.bunnyPrefVoice, value: home._asrSummary),
-                ]),
-                if (Platform.isAndroid && const bool.fromEnvironment('BUNNY_PREVIEW')) const BunnyPluginsPage(embedded: true),
-                section(l.bunnyPrefOptions, [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(l.bunnyPrefSendMode, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 12),
-                        SegmentedButton<bool>(
-                          showSelectedIcon: false,
-                          segments: [
-                            ButtonSegment(value: false, label: Text(l.bunnyPrefWait)),
-                            ButtonSegment(value: true, label: Text(l.bunnyPrefNow)),
-                          ],
-                          selected: {now},
-                          onSelectionChanged: busy
-                              ? null
-                              : (v) => _run(() async {
-                                  await prefs.setImmediateSend(v.single);
-                                  now = v.single;
-                                }),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          now ? l.bunnyPrefNowInfo : l.bunnyPrefWaitInfo,
-                          style: TextStyle(fontSize: 12, height: 1.5, color: colors.onSurfaceVariant),
-                        ),
-                      ],
+              child: Column(
+                children: [
+                  section(l.bunnyNavAccount, [
+                    tile(
+                      'account',
+                      Icons.account_circle_outlined,
+                      'MiniMax ${l.bunnyNavAccount}',
+                      action: () async {
+                        await Navigator.push(
+                          context,
+                          BunnySlideRoute<void>(
+                            builder: (_) => MobileAccountPage(
+                              providers: home._providers,
+                              media: () => home._setting('mmx'),
+                              asr: home._openSettings,
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  ),
-                  tile(
-                    'archive',
-                    Icons.archive_outlined,
-                    l.bunnyPrefArchive,
-                    value: _days(archive),
-                    action: () => _chooseDays(false),
-                  ),
-                  tile('notifications', Icons.notifications_none_rounded, l.bunnyNoticesTitle),
-                  tile(
-                    'theme',
-                    Icons.brightness_6_outlined,
-                    l.bunnyPrefTheme,
-                    value: home._themeModeLabel(home._themeMode),
-                  ),
-                ]),
-                section(l.bunnyPrefStorage, [
-                  tile('history', Icons.manage_search_rounded, l.bunnyHistoryTitle),
-                  tile(
-                    'retention',
-                    Icons.auto_delete_outlined,
-                    l.bunnyPrefRetention,
-                    value: retention == null ? '—' : _days(retention!),
-                    action: () => _chooseDays(true),
-                  ),
-                  tile('cache', Icons.cleaning_services_outlined, l.bunnyPrefCache, action: () => _clean('cache')),
-                  tile(
-                    'main',
-                    Icons.chat_bubble_outline_rounded,
-                    l.bunnyPrefClearMain,
-                    action: () => _clean('main'),
-                    destructive: true,
-                  ),
-                  tile(
-                    'tasks',
-                    Icons.work_outline_rounded,
-                    l.bunnyPrefClearTasks,
-                    action: () => _clean('tasks'),
-                    destructive: true,
-                  ),
-                ]),
-              ],
+                  ]),
+                  section(l.bunnyPrefModels, [
+                    tile('models', Icons.layers_outlined, l.bunnyNavModels, action: home._models),
+                    tile('providers', Icons.dns_outlined, l.bunnyPrefProvider),
+                    tile('mmx', Icons.movie_filter_outlined, l.bunnyNavMedia),
+                    tile('asr', Icons.graphic_eq_rounded, l.bunnyNavVoice, value: home._asrSummary),
+                  ]),
+                  section(l.bunnyNavAgent, [
+                    tile(
+                      'execution',
+                      Icons.account_tree_outlined,
+                      l.bunnyExecExecution,
+                      action: () => open(BunnyExecutionPage(call: home._taskCall)),
+                    ),
+                    tile('notes', Icons.bookmarks_outlined, l.bunnyNotesTitle, action: home._openNotes),
+                    tile(
+                      'permission',
+                      Icons.shield_outlined,
+                      l.bunnyNavPermission,
+                      value: bunnyPermissionTitle(context, home.permission),
+                      action: home._choosePermission,
+                    ),
+                    tile(
+                      'tools',
+                      Icons.handyman_outlined,
+                      l.bunnyNavTools,
+                      action: () => open(BunnySettingsPage(settings: prefs, tools: home._toolState, toolsOnly: true)),
+                    ),
+                  ]),
+                  section(l.bunnyNavDevice, [
+                    if (Theme.of(context).platform == TargetPlatform.android &&
+                        const bool.fromEnvironment('BUNNY_PREVIEW')) ...[
+                      tile(
+                        'phone',
+                        Icons.phone_android_outlined,
+                        l.bunnyNavPhone,
+                        action: () => open(
+                          Scaffold(
+                            appBar: AppBar(title: Text(l.bunnyNavPhone)),
+                            body: SafeArea(child: ListView(children: const [BunnyPluginsPage(embedded: true)])),
+                          ),
+                        ),
+                      ),
+                      tile(
+                        'browser',
+                        Icons.language_outlined,
+                        l.bunnyNavBrowser,
+                        action: () => open(const BunnyBrowserSettings()),
+                      ),
+                    ],
+                    tile('ubuntu', Icons.terminal_rounded, l.ubuntuTitle, action: () => open(const UbuntuPage())),
+                  ]),
+                  section(l.bunnyNavGeneral, [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(l.bunnyPrefSendMode, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 12),
+                          SegmentedButton<bool>(
+                            showSelectedIcon: false,
+                            segments: [
+                              ButtonSegment(value: false, label: Text(l.bunnyPrefWait)),
+                              ButtonSegment(value: true, label: Text(l.bunnyPrefNow)),
+                            ],
+                            selected: {now},
+                            onSelectionChanged: busy
+                                ? null
+                                : (v) => _run(() async {
+                                    await prefs.setImmediateSend(v.single);
+                                    now = v.single;
+                                  }),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            now ? l.bunnyPrefNowInfo : l.bunnyPrefWaitInfo,
+                            style: TextStyle(fontSize: 12, height: 1.5, color: colors.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    tile(
+                      'archive',
+                      Icons.archive_outlined,
+                      l.bunnyPrefArchive,
+                      value: _days(archive),
+                      action: () => _chooseDays(false),
+                    ),
+                    tile('notifications', Icons.notifications_none_rounded, l.bunnyNoticesTitle),
+                    tile(
+                      'theme',
+                      Icons.brightness_6_outlined,
+                      l.bunnyPrefTheme,
+                      value: home._themeModeLabel(home._themeMode),
+                    ),
+                  ]),
+                  section(l.bunnyPrefStorage, [
+                    tile('history', Icons.manage_search_rounded, l.bunnyHistoryTitle),
+                    tile(
+                      'retention',
+                      Icons.auto_delete_outlined,
+                      l.bunnyPrefRetention,
+                      value: retention == null ? '—' : _days(retention!),
+                      action: () => _chooseDays(true),
+                    ),
+                    tile('cache', Icons.cleaning_services_outlined, l.bunnyPrefCache, action: () => _clean('cache')),
+                    tile(
+                      'main',
+                      Icons.chat_bubble_outline_rounded,
+                      l.bunnyPrefClearMain,
+                      action: () => _clean('main'),
+                      destructive: true,
+                    ),
+                    tile(
+                      'tasks',
+                      Icons.work_outline_rounded,
+                      l.bunnyPrefClearTasks,
+                      action: () => _clean('tasks'),
+                      destructive: true,
+                    ),
+                  ]),
+                  section(l.bunnyNavAbout, [
+                    tile(
+                      'licenses',
+                      Icons.info_outline_rounded,
+                      l.bunnyNavLicense,
+                      value: version,
+                      action: () async {
+                        showLicensePage(context: context, applicationName: 'Bunny', applicationVersion: version);
+                      },
+                    ),
+                  ]),
+                ],
+              ),
             ),
           ),
         ),

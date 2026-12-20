@@ -60,7 +60,10 @@ export function createWorkbench({db, session, invalidate, kick}) {
         if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim() === '内部空间' ||
             typeof body.goal !== 'string' || body.goal.length > 2000) throw Error('bunny_space_invalid');
         const values = {name:body.name.trim(), goal:body.goal.trim()};
-        if (body.op === 'create') selected = (await session.createSpace(values)).id;
+        if (body.op === 'create') {
+          const created=await session.createSpace(values);
+          if (!body.keepSelection) selected=created.id;
+        }
         else {
           if (!space || space.name === '内部空间') throw Error('bunny_space_invalid');
           await session.updateSpace(space.id, values);

@@ -190,6 +190,20 @@ class _BunnyNotesPageState extends State<BunnyNotesPage> {
             child: Text(s.bunnyNotesLedger, style: Theme.of(context).textTheme.titleMedium),
           ),
         Text(memory ? s.bunnyNotesHint : s.bunnyNotesLedgerHint),
+        if (memory && snapshot!['enabled'] == true) ...[
+          Text(s.bunnyChiefNoteHint),
+          TextButton(onPressed: busy ? null : () => load({'op': 'tidy'}), child: Text(s.bunnyChiefNoteScan)),
+          if ((snapshot!['duplicates'] as List? ?? []).isNotEmpty)
+            Text("${s.bunnyChiefDuplicate} · ${(snapshot!['duplicates'] as List).join('、')}"),
+          for (final candidate in (snapshot!['candidates'] as List? ?? []).whereType<_Data>())
+            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+              SelectableText(candidate['text'] as String),
+              Wrap(children: [
+                TextButton(onPressed: busy ? null : () => load({'op':'dismiss','id':candidate['id']}), child: Text(s.bunnyChiefIgnore)),
+                FilledButton(onPressed: busy ? null : () => load({'op':'adopt','id':candidate['id']}), child: Text(s.bunnyChiefAdopt)),
+              ]),
+            ]))),
+        ],
         for (final item in rows)
           Card(
             child: Padding(

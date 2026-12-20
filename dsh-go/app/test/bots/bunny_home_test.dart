@@ -18,9 +18,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.models.assistant')), findsNothing);
     expect(find.byKey(const Key('bunny.models.mmx')), findsOneWidget);
-    expect(find.text('语音输入与工具'), findsOneWidget);
+    expect(find.text('语音输入'), findsOneWidget);
     expect(find.text('管理供应商'), findsOneWidget);
     expect(await settings.immediateSend(), isFalse);
+    await tester.ensureVisible(find.text('立即发送'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('立即发送'));
     await tester.pumpAndSettle();
     expect(await settings.immediateSend(), isTrue);

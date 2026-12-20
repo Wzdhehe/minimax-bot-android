@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'bunny_test_support.dart';
 
 void main() {
-  testWidgets('on a narrow phone create a space, inspect a task, change capacity and clear selection', (tester) async {
+  testWidgets('on a narrow phone create a space, inspect tasks and shared files without activating a chat', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 680);
     addTearDown(tester.view.resetPhysicalSize);
@@ -33,7 +35,7 @@ void main() {
                   state['spaces'] = [
                     <String, dynamic>{'id': 's', 'name': body['name'], 'goal': body['goal']},
                   ];
-                  state['selected'] = 's';
+                  expect(state['selected'], isNull);
                   state['tasks'] = [
                     <String, dynamic>{
                       'id': 'a',
@@ -66,22 +68,25 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(find.text('Alpha'), findsOneWidget);
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.space.new')), findsNothing);
+    expect(find.text('切换到此事项'), findsNothing);
     await tester.tap(find.text('Research'));
     await tester.pumpAndSettle();
     expect(opened, 'a');
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('共享文件'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('a.txt'));
     await tester.pumpAndSettle();
     expect(opened, 'f');
-    final three = find.byKey(const Key('bunny.slots.3'));
-    await tester.ensureVisible(three);
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.tap(three);
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(state['slots'], 3);
-    await tester.ensureVisible(find.text('不指定事项'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('不指定事项'));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bunny.space.new')), findsOneWidget);
     expect(state['selected'], isNull);
     expect(tester.takeException(), isNull);
   });

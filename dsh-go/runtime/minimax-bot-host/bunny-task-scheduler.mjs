@@ -1041,7 +1041,7 @@ export function createBunnyTaskScheduler({
     return projectRequest(row);
   }
 
-  async function listTasks() {
+  async function listTasks({includePreview=false}={}) {
     let views;
     try { views = await tasks.listTasks({ callerSessionId: mainSessionId }); }
     catch { throw failure('bunny_task_unavailable'); }
@@ -1055,6 +1055,7 @@ export function createBunnyTaskScheduler({
       result.push({
         sessionId: view.sessionId,
         title: view.title ?? '',
+        ...(includePreview ? {preview:String(view.assignment?.userWords || view.assignment?.goal || '').slice(0,160)} : {}),
         state: runtime.state,
         ...(runtime.error ? { error: runtime.error } : {}),
         ...(runtime.turnId ? { turnId: runtime.turnId } : {}),

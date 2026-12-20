@@ -3,11 +3,22 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import 'bunny_tasks.dart';
+import 'bunny_theme.dart';
 
 typedef _Row = Map<String, dynamic>;
 
 class BunnySpacesPage extends StatefulWidget {
-  const BunnySpacesPage({super.key, required this.call, required this.openTask, required this.openFile});
+  const BunnySpacesPage({
+    super.key,
+    required this.call,
+    required this.openTask,
+    required this.openFile,
+    this.focusId,
+    this.createOnOpen = false,
+    this.filesOnly = false,
+  });
+  final bool createOnOpen, filesOnly;
+  final String? focusId;
   final BunnyTaskCall call;
   final Future<void> Function(String) openTask, openFile;
   @override
@@ -21,7 +32,9 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
   @override
   void initState() {
     super.initState();
-    load();
+    load().then((_) {
+      if (mounted && snapshot != null && widget.createOnOpen) edit();
+    });
   }
 
   Future<void> load([_Row? change]) async {
@@ -96,63 +109,178 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
     }
   }
 
-  Widget space(_Row item, List<_Row> all) {
-    final id = item['id'];
-    final internal = item['name'] == '内部空间';
-    final selected = snapshot!['selected'] == (internal ? null : id);
-    final tasks = all.where((v) => v['spaceId'] == id || (internal && v['spaceId'] == null)).toList();
+  Future<void> openBrief(_Row item) async {
+    await Navigator.of(context).push(
+      BunnySlideRoute<void>(
+        builder: (_) => BunnyBriefPage(call: widget.call, id: item['id'], name: item['name']),
+      ),
+    );
+    if (mounted) await load();
+  }
+
+  Widget taskTile(_Row task) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        key: PageStorageKey('bunny.space.$id'),
-        initiallyExpanded: selected && !internal,
-        leading: Icon(selected ? Icons.check_circle : Icons.folder_outlined),
-        title: Text(internal ? l.bunnySpaceGeneral : item['name'], maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          [if (selected && !internal) l.bunnySpaceActive, if (item['goal'] != '') item['goal']].join(' · '),
-          maxLines: 2,
+    final preview = (task['preview'] as String? ?? '').trim();
+    final status = bunnyTaskStateLabel(task['state'], zh);
+    final waiting = const {'waiting_answer', 'waiting_approval'}.contains(task['state']);
+    return ListTile(
+      key: Key("bunny.project.task.${task['id']}"),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+      title: Text(
+        task['title'],
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 17),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          waiting || preview.isEmpty ? status : preview,
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            color: waiting ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
-        children: [
-          if (item['goal'] != '')
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: SelectableText(item['goal'])),
-          if (!internal)
-            Wrap(
-              spacing: 8,
-              children: [
-                if (!selected)
-                  FilledButton.tonal(
-                    onPressed: busy ? null : () => load({'op': 'select', 'id': id}),
-                    child: Text(l.bunnySpaceChoose),
-                  ),
-                TextButton(onPressed: busy ? null : () => edit(item), child: Text(l.bunnyEditSpace)),
-              ],
-            ),
-          if (tasks.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(l.bunnySpaceEmpty)),
-          for (final task in tasks) ...[
+      ),
+      onTap: () async {
+        await widget.openTask(task['id']);
+        if (mounted) await load();
+      },
+      onLongPress: !canMoveTask(task['state'])
+          ? null
+          : () async {
+              if (await moveBunnyTask(context, widget.call, task['id'], task['spaceId']) && mounted) {
+                await load();
+              }
+            },
+    );
+  }
+
+  Future<void> menu(_Row item) async {
+    final action = await showBunnySheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
             ListTile(
-              leading: Icon(bunnyTaskStateIcon(task['state'])),
-              title: Text(task['title'], maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text(bunnyTaskStateLabel(task['state'], zh)),
-              onTap: () async {
-                await widget.openTask(task['id']);
-                if (mounted) await load();
-              },
+              leading: const Icon(Icons.folder_open_outlined),
+              title: Text(l.bunnyNavFiles),
+              onTap: () => Navigator.pop(c, 'files'),
             ),
-            for (final file in (task['files'] as List).whereType<_Row>())
-              ListTile(
-                dense: true,
-                contentPadding: const EdgeInsetsDirectional.only(start: 46, end: 12),
-                leading: const Icon(Icons.insert_drive_file_outlined, size: 18),
-                title: Text(file['name'], maxLines: 2, overflow: TextOverflow.ellipsis),
-                onTap: () async {
-                  await widget.openFile(file['id']);
-                  if (mounted) await load();
-                },
-              ),
+            ListTile(
+              leading: const Icon(Icons.article_outlined),
+              title: Text(l.bunnyChiefBrief),
+              onTap: () => Navigator.pop(c, 'brief'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l.bunnyEditSpace),
+              onTap: () => Navigator.pop(c, 'edit'),
+            ),
           ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'files':
+        await openProject(item, true);
+      case 'brief':
+        await openBrief(item);
+      case 'edit':
+        await edit(item);
+    }
+  }
+
+  Future<void> openProject(_Row item, bool files) async {
+    await Navigator.push(
+      context,
+      BunnySlideRoute<void>(
+        builder: (_) => BunnySpacesPage(
+          call: widget.call,
+          openTask: widget.openTask,
+          openFile: widget.openFile,
+          focusId: item['id'],
+          filesOnly: files,
+        ),
+      ),
+    );
+    if (mounted) await load();
+  }
+
+  Widget focusedPage(_Row? item, List<_Row> tasks) {
+    final theme = Theme.of(context);
+    final members = tasks.where((task) => task['spaceId'] == widget.focusId).toList()
+      ..sort((a, b) => ((b['updatedAtMs'] as int?) ?? 0).compareTo((a['updatedAtMs'] as int?) ?? 0));
+    final files = [
+      for (final task in members)
+        for (final file in (task['files'] as List? ?? []).whereType<_Row>()) (task: task, file: file),
+    ];
+    final top = MediaQuery.viewPaddingOf(context).top + kToolbarHeight;
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        leading: const BackButton(),
+        backgroundColor: Colors.transparent,
+        flexibleSpace: const BunnyFadingGlassBackdrop(child: SizedBox.expand()),
+        centerTitle: true,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.folder_copy_outlined, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Flexible(child: Text(item?['name'] ?? l.bunnyNavProjects, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+        actions: [
+          if (item != null && !widget.filesOnly)
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+              icon: const Icon(Icons.more_horiz_rounded),
+              onPressed: busy ? null : () => menu(item),
+            ),
         ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: RefreshIndicator(
+              onRefresh: () => load(),
+              edgeOffset: top,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.only(top: top + 14, bottom: 32),
+                children: [
+                  if (busy) const LinearProgressIndicator(minHeight: 2),
+                  if (failed || (!busy && item == null))
+                    TextButton(onPressed: () => load(), child: Text(l.bunnySpaceFailure)),
+                  if (item != null && widget.filesOnly) ...[
+                    ListTile(title: Text(l.bunnyNavFiles, style: theme.textTheme.titleMedium)),
+                    if (files.isEmpty) ListTile(title: Text(l.bunnyNavNoFiles)),
+                    for (final entry in files)
+                      ListTile(
+                        leading: const Icon(Icons.insert_drive_file_outlined),
+                        title: Text(entry.file['name']),
+                        subtitle: Text(entry.task['title'], maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onTap: () async {
+                          await widget.openFile(entry.file['id']);
+                          if (mounted) await load();
+                        },
+                      ),
+                  ] else if (item != null) ...[
+                    if (members.isEmpty) ListTile(title: Text(l.bunnySpaceEmpty), subtitle: Text(l.bunnySpaceHelp)),
+                    for (final task in members) taskTile(task),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -163,9 +291,13 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
     final theme = Theme.of(context);
     final spaces = (s?['spaces'] as List? ?? []).whereType<_Row>().toList();
     final tasks = (s?['tasks'] as List? ?? []).whereType<_Row>().toList();
+    spaces.removeWhere((item) => item['name'] == '内部空间');
+    if (widget.focusId != null) {
+      return focusedPage(spaces.where((item) => item['id'] == widget.focusId).firstOrNull, tasks);
+    }
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.bunnySpaces),
+        title: Text(widget.filesOnly ? l.bunnyNavWorkspace : l.bunnyNavProjects),
         actions: [
           IconButton(
             onPressed: busy ? null : () => load(),
@@ -191,54 +323,24 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
                       child: Text(l.bunnySpaceFailure, style: TextStyle(color: theme.colorScheme.error)),
                     ),
                   if (s != null) ...[
-                    Text(l.bunnySpaceHelp, style: theme.textTheme.bodyMedium),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 6,
-                      children: [
-                        FilledButton.icon(
-                          key: const Key('bunny.space.new'),
-                          icon: const Icon(Icons.add),
-                          label: Text(l.bunnyNewSpace),
-                          onPressed: busy ? null : () => edit(),
-                        ),
-                        if (s['selected'] != null)
-                          OutlinedButton(
-                            onPressed: busy ? null : () => load({'op': 'select', 'id': null}),
-                            child: Text(l.bunnySpaceClear),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    for (final item in spaces) space(item, tasks),
-                    const Divider(height: 36),
-                    Text(l.bunnySpaceSlots, style: theme.textTheme.titleMedium),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final i in const [2, 3, 0])
-                          ChoiceChip(
-                            key: Key('bunny.slots.$i'),
-                            label: Text(i == 0 ? l.bunnyExecUnlimited : '$i'),
-                            selected: s['slots'] == i,
-                            onSelected: busy
-                                ? null
-                                : (choose) {
-                                    if (choose) load({'op': 'settings', 'slots': i, 'autoReview': s['autoReview']});
-                                  },
-                          ),
-                      ],
-                    ),
-                    Text(l.bunnySpaceSlotsHint),
-                    Text(l.bunnyExecCapacityInfo),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l.bunnySpaceAuto),
-                      subtitle: Text(l.bunnySpaceCost),
-                      value: s['autoReview'] == true,
-                      onChanged: busy ? null : (v) => load({'op': 'settings', 'slots': s['slots'], 'autoReview': v}),
-                    ),
+                    if (spaces.isEmpty) Text(l.bunnyChiefIntro),
+                    if (!widget.filesOnly) ...[
+                      Text(l.bunnySpaceHelp, style: theme.textTheme.bodyMedium),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('bunny.space.new'),
+                        icon: const Icon(Icons.add),
+                        label: Text(l.bunnyNavNewProject),
+                        onPressed: busy ? null : () => edit(),
+                      ),
+                    ],
+                    for (final item in spaces)
+                      ListTile(
+                        leading: const Icon(Icons.folder_copy_outlined),
+                        title: Text(item['name']),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => openProject(item, widget.filesOnly),
+                      ),
                   ],
                 ],
               ),
@@ -319,5 +421,173 @@ class _BunnyReviewPanelState extends State<BunnyReviewPanel> {
         ],
       ),
     );
+  }
+}
+
+class BunnyBriefPage extends StatefulWidget {
+  const BunnyBriefPage({super.key, required this.call, required this.id, required this.name});
+  final BunnyTaskCall call;
+  final String id, name;
+  @override
+  State<BunnyBriefPage> createState() => _BunnyBriefPageState();
+}
+
+class _BunnyBriefPageState extends State<BunnyBriefPage> {
+  final fields = <String, TextEditingController>{};
+  final original = <String, String>{};
+  int? revision;
+  bool busy = true, failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    for (final field in fields.values) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    try {
+      final data = await widget.call('spaces', {'op': 'brief', 'id': widget.id});
+      if (!mounted) return;
+      final sections = (data['sections'] as Map).cast<String, String>();
+      original.addAll(sections);
+      revision = data['revision'] as int;
+      for (final entry in sections.entries) {
+        fields[entry.key] = TextEditingController(text: entry.value);
+      }
+    } catch (_) {
+      failed = true;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> save() async {
+    if (fields.entries.every((e) => e.value.text == original[e.key])) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      await widget.call('spaces', {
+        'op': 'saveBrief',
+        'id': widget.id,
+        'revision': revision,
+        'sections': [
+          for (final e in fields.entries)
+            if (original[e.key] != e.value.text) {'heading': e.key, 'content': e.value.text},
+        ],
+      });
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          busy = false;
+          failed = true;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = lookupL10n(Localizations.localeOf(context));
+    final labels = l.bunnyChiefHeadings.split('|');
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.bunnyChiefBrief),
+        actions: [TextButton(onPressed: busy || revision == null ? null : save, child: Text(l.bunnyChiefSave))],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              [widget.name, if (revision != null) 'v$revision'].join(' · '),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            if (busy) const LinearProgressIndicator(),
+            if (failed)
+              Text(
+                revision == null ? l.bunnySpaceFailure : l.bunnyChiefConflict,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            for (final (i, field) in fields.values.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: TextField(
+                  key: Key('bunny.brief.$i'),
+                  controller: field,
+                  enabled: !busy,
+                  minLines: 2,
+                  maxLines: 10,
+                  maxLength: 4000,
+                  decoration: InputDecoration(
+                    labelText: labels[i],
+                    alignLabelWithHint: true,
+                    border: const OutlineInputBorder(),
+                    counterText: '',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+bool canMoveTask(String state) => const {'completed', 'stopped', 'failed', 'cancelled'}.contains(state);
+
+Future<bool> moveBunnyTask(BuildContext context, BunnyTaskCall call, String sessionId, String? from) async {
+  final l = context.l10n;
+  try {
+    final state = await call('spaces', {'op': 'list'});
+    if (!context.mounted) return false;
+    final spaces = (state['spaces'] as List).whereType<Map>().where((s) => s['name'] != '内部空间').toList();
+    final target = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(title: Text(l.bunnyNavMove, style: Theme.of(c).textTheme.titleMedium)),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: Text(l.bunnyNavUnfiled),
+              enabled: spaces.any((s) => s['id'] == from),
+              onTap: () => Navigator.pop(c, ''),
+            ),
+            for (final space in spaces)
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: Text(space['name']),
+                enabled: space['id'] != from,
+                onTap: () => Navigator.pop(c, space['id']),
+              ),
+            if (spaces.isEmpty) ListTile(title: Text(l.bunnyNavNoProjects)),
+          ],
+        ),
+      ),
+    );
+    if (target == null || !context.mounted) return false;
+    await call('spaces', {
+      'op': 'move',
+      'revision': state['revision'],
+      'sessionId': sessionId,
+      'from': from,
+      'id': target.isEmpty ? null : target,
+    });
+    return true;
+  } catch (_) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnySpaceFailure)));
+    return false;
   }
 }

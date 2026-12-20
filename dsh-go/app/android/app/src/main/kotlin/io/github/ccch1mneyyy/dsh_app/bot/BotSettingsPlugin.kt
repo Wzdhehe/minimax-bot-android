@@ -17,6 +17,11 @@ class BotSettingsPlugin : FlutterPlugin {
         val providers = BotProviderStore(binding.applicationContext)
         channel = MethodChannel(binding.binaryMessenger, "minimax/bot-settings").also { channel ->
             channel.setMethodCallHandler { call, result ->
+                if (call.method == "bunnyVersion") {
+                    val app = binding.applicationContext
+                    result.success(app.packageManager.getPackageInfo(app.packageName, 0).versionName)
+                    return@setMethodCallHandler
+                }
                 if (preview && call.method == "bunnyAccount") {
                     val args = call.arguments as? Map<*,*> ?: emptyMap<String,Any>()
                     accounts.execute {

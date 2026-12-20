@@ -124,7 +124,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byKey(const Key('bunny.drawer.home')), matching: find.text('Bunny')), findsOneWidget);
     expect(find.text('定时任务'), findsOneWidget);
-    expect(find.text('资料空间'), findsOneWidget);
+    expect(find.text('资产'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bunny.drawer.library')));
     await tester.pumpAndSettle();
     expect(find.text('交付物空间'), findsOneWidget);

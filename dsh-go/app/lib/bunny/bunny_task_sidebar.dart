@@ -6,11 +6,12 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import 'bunny_art.dart';
 import 'bunny_settings.dart';
+import 'bunny_spaces.dart';
 import 'bunny_tasks.dart';
 
 enum _TaskFilter { all, waiting, active, ended }
 
-/// Read-only task directory shown in the phone drawer and pinned tablet
+/// Task directory shown in the phone drawer and pinned tablet
 /// sidebar. Opening the sidebar never marks tasks read; only the detail page
 /// advances the persisted seen sequence.
 class BunnyTaskSidebar extends StatefulWidget {
@@ -22,7 +23,12 @@ class BunnyTaskSidebar extends StatefulWidget {
     required this.onOpenLibrary,
     this.onHome,
     this.onSchedules,
-    this.onNotes,
+    this.onProject,
+    this.onCreate,
+    this.onSettings,
+    this.onChat,
+    this.onPlugins,
+    this.onHistory,
     this.onSpaces,
   });
 
@@ -32,7 +38,8 @@ class BunnyTaskSidebar extends StatefulWidget {
   final Future<void> Function() onOpenLibrary;
   final VoidCallback? onHome;
   final VoidCallback? onSchedules;
-  final VoidCallback? onNotes;
+  final ValueChanged<String>? onProject;
+  final VoidCallback? onCreate, onSettings, onChat, onPlugins, onHistory;
   final VoidCallback? onSpaces;
 
   @override
@@ -46,18 +53,25 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
   Object? _error;
   bool _loading = false;
   bool _loaded = false;
+  bool _searching = false, _moreProjects = false;
+  int _projectLimit = 4, _taskLimit = 5;
+  List<Map> _projects = const [];
+
   bool _hasMore = false;
   bool _archivedExpanded = false;
   int _archiveDays = 7;
 
   BunnyTaskGroup _group(BunnyTaskModel task) {
     final base = bunnyTaskGroupOf(task);
-    if (base == BunnyTaskGroup.ended && _archiveDays > 0 && task.updatedAtMs > 0 &&
+    if (base == BunnyTaskGroup.ended &&
+        _archiveDays > 0 &&
+        task.updatedAtMs > 0 &&
         DateTime.now().millisecondsSinceEpoch - task.updatedAtMs >= Duration(days: _archiveDays).inMilliseconds) {
       return BunnyTaskGroup.archived;
     }
     return base;
   }
+
   bool _openingTask = false;
   bool _openingLibrary = false;
   String _query = '';
@@ -97,19 +111,40 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
       seen = <String, int>{};
     }
     try {
-      final response = await widget.call('tasks');
-      final rawTasks = response['tasks'];
-      if (rawTasks is! List) throw const FormatException('tasks');
       final tasks = <BunnyTaskModel>[];
       final ids = <String>{};
-      for (final raw in rawTasks) {
-        final map = _taskMap(raw);
-        if (map == null) throw const FormatException('task');
-        final task = BunnyTaskModel.fromMap(map);
-        if (ids.add(task.sessionId)) tasks.add(task);
-      }
-      if (!mounted || generation != _generation) return;
+      late Map response;
+      var offset = 0;
+      do {
+        if (!mounted || generation != _generation) return;
+        response = await widget.call('tasks', {
+          'sidebar': true,
+          'search': _searching,
+          'offset': offset,
+          'taskLimit': _taskLimit,
+          'projectLimit': _projectLimit,
+          'archiveDays': _archiveDays,
+        });
+        if (!mounted || generation != _generation) return;
+        final rawTasks = response['tasks'];
+        if (rawTasks is! List) throw const FormatException('tasks');
+        final before = ids.length;
+        for (final raw in rawTasks) {
+          final map = _taskMap(raw);
+          if (map == null) throw const FormatException('task');
+          final task = BunnyTaskModel.fromMap(map);
+          if (!_searching && _group(task) == BunnyTaskGroup.archived) continue;
+          if (ids.add(task.sessionId)) tasks.add(task);
+        }
+        offset += rawTasks.length;
+        if (ids.length == before) break;
+      } while (_searching && response['hasMore'] == true);
+      tasks.sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
       setState(() {
+        if (!_searching) {
+          _projects = (response['projects'] as List? ?? []).whereType<Map>().toList();
+          _moreProjects = response['moreProjects'] == true;
+        }
         _tasks = tasks;
         _seen = seen;
         _loading = false;
@@ -220,8 +255,267 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
     return parts.join(' · ');
   }
 
+  void _toggleSearch() {
+    _search.clear();
+    setState(() {
+      _searching = !_searching;
+      _tasks = const [];
+      _query = '';
+      _filter = _TaskFilter.all;
+      _loaded = false;
+    });
+    unawaited(_load());
+  }
+
+  Widget _directory(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final l = context.l10n;
+    final muted = colors.onSurfaceVariant;
+    final ink = colors.onSurface;
+    Widget row(
+      String id,
+      String label,
+      VoidCallback? tap, {
+      IconData? icon,
+      Widget? leading,
+      Widget? end,
+      VoidCallback? hold,
+      bool quiet = false,
+    }) {
+      final color = quiet ? muted : ink;
+      return Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key(id),
+          onTap: tap,
+          onLongPress: hold,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(
+              children: [
+                if (leading != null || icon != null) ...[
+                  leading ?? Icon(icon, size: 22, color: quiet ? muted : ink.withValues(alpha: .86)),
+                  const SizedBox(width: 13),
+                ],
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: leading != null ? FontWeight.w700 : FontWeight.w500,
+                      fontSize: leading != null
+                          ? 22
+                          : quiet
+                          ? 14
+                          : 16,
+                      color: color,
+                    ),
+                  ),
+                ),
+                ?end,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget heading(String text, {Widget? action, VoidCallback? tap}) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: tap,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 0, 12),
+                child: Text(
+                  text,
+                  style: TextStyle(fontSize: 13, letterSpacing: .4, color: muted, fontWeight: FontWeight.w500),
+                ),
+              ),
+            ),
+          ),
+          ?action,
+        ],
+      ),
+    );
+    Widget taskRow(BunnyTaskModel t) {
+      final unread = t.latestSeq > (_seen[t.sessionId] ?? 0);
+      final waiting = bunnyTaskGroupOf(t) == BunnyTaskGroup.waiting;
+      return row(
+        'bunny.task.${t.sessionId}',
+        t.displayTitle(_zh),
+        () => _openTask(t),
+        hold: canMoveTask(t.state)
+            ? () async {
+                if (await moveBunnyTask(context, widget.call, t.sessionId, t.worklineId) && mounted) await _load();
+              }
+            : null,
+        end: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (waiting)
+              Tooltip(
+                message: _summaryFor(t, _zh),
+                child: Icon(Icons.pending_actions_outlined, size: 17, color: colors.tertiary),
+              ),
+            if (unread)
+              Padding(
+                padding: const EdgeInsets.only(left: 7),
+                child: Badge(key: Key('bunny.task.unread.${t.sessionId}'), backgroundColor: colors.primary),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Material(
+      key: const Key('bunny.tasks.sidebar'),
+      color: colors.surface,
+      child: Column(
+        children: [
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _load,
+              child: SingleChildScrollView(
+                key: const PageStorageKey('bunny.directory'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
+                child: Column(
+                  children: [
+                    row('bunny.drawer.home', 'Bunny', widget.onHome, leading: const BunnyArt(avatar: true)),
+                    const SizedBox(height: 14),
+                    row(
+                      'bunny.drawer.schedules',
+                      _zh ? '定时任务' : 'Scheduled tasks',
+                      widget.onSchedules,
+                      icon: Icons.schedule_rounded,
+                    ),
+                    row('bunny.drawer.library', l.bunnyNavAssets, _openLibrary, icon: Icons.folder_open_outlined),
+                    row('bunny.drawer.plugins', l.bunnyNavPlugins, widget.onPlugins, icon: Icons.extension_outlined),
+                    heading(
+                      l.bunnyNavProjects,
+                      tap: widget.onSpaces,
+                      action: IconButton(
+                        key: const Key('bunny.drawer.spaces'),
+                        tooltip: l.bunnyNavNewProject,
+                        icon: Icon(Icons.add_rounded, color: muted, size: 21),
+                        onPressed: widget.onCreate,
+                      ),
+                    ),
+                    for (final item in _projects.take(_projectLimit))
+                      row(
+                        'bunny.project.${item['id']}',
+                        item['name'],
+                        () => widget.onProject?.call(item['id']),
+                        icon: Icons.folder_copy_outlined,
+
+                        end: item['waiting'] == true
+                            ? Icon(Icons.pending_actions_outlined, color: colors.tertiary, size: 17)
+                            : null,
+                      ),
+                    if (_loaded && _error == null && _projects.isEmpty)
+                      row('bunny.projects.empty', l.bunnyNavNoProjects, widget.onCreate, quiet: true),
+                    if (_moreProjects || _projects.length > _projectLimit)
+                      row(
+                        'bunny.projects.more',
+                        l.bunnyNavMoreProjects,
+                        _loading
+                            ? null
+                            : () {
+                                _projectLimit += 5;
+                                _load();
+                              },
+                        icon: Icons.more_horiz,
+                        quiet: true,
+                      ),
+                    heading(l.bunnyNavUnfiled),
+                    if (_error != null && _tasks.isNotEmpty)
+                      TextButton(onPressed: _load, child: Text(bunnyTaskErrorText(_error!, _zh))),
+                    if (_tasks.isEmpty && (_error != null || !_loaded))
+                      _content(context, _zh, colors)
+                    else if (_tasks.isEmpty)
+                      row('bunny.tasks.empty', l.bunnyNavNoTasks, null, quiet: true)
+                    else
+                      for (final task in _tasks.take(_taskLimit)) taskRow(task),
+                    if (_hasMore || _tasks.length > _taskLimit)
+                      row(
+                        'bunny.tasks.more',
+                        l.bunnyNavMoreTasks,
+                        _loading
+                            ? null
+                            : () {
+                                _taskLimit += 10;
+                                _load();
+                              },
+                        icon: Icons.more_horiz,
+                        quiet: true,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(
+              children: [
+                IconButton.filledTonal(
+                  key: const Key('bunny.drawer.settings'),
+                  tooltip: l.bunnyPrefSettings,
+                  style: IconButton.styleFrom(
+                    backgroundColor: ink.withValues(alpha: .06),
+                    foregroundColor: ink,
+                    minimumSize: const Size.square(46),
+                  ),
+                  onPressed: widget.onSettings,
+                  icon: const Icon(Icons.settings_outlined, size: 22),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  key: const Key('bunny.drawer.search'),
+                  tooltip: MaterialLocalizations.of(context).searchFieldLabel,
+                  style: IconButton.styleFrom(
+                    backgroundColor: ink.withValues(alpha: .06),
+                    foregroundColor: ink,
+                    minimumSize: const Size.square(46),
+                  ),
+                  onPressed: _toggleSearch,
+                  icon: const Icon(Icons.search_rounded, size: 24),
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: 104,
+                  child: FilledButton.icon(
+                    key: const Key('bunny.drawer.chat'),
+                    onPressed: widget.onChat,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ink,
+                      foregroundColor: colors.surface,
+                      minimumSize: const Size(96, 46),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 21),
+                    label: Text(l.bunnyNavChat, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_searching) return _directory(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final zh = _zh;
@@ -232,74 +526,22 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
-            child: Column(
-              children: [
-                ListTile(
-                  key: const Key('bunny.drawer.home'),
-                  dense: true,
-                  visualDensity: VisualDensity.compact,
-                  selected: true,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: const BunnyArt(avatar: true),
-                  title: const Text('Bunny', style: TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: widget.onSpaces == null ? null : TextButton.icon(
-                    key: const Key('bunny.drawer.spaces'),
-                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
-                    icon: const Icon(Icons.folder_special_outlined, size: 18),
-                    label: Text(lookupL10n(Localizations.localeOf(context)).bunnySpaces),
-                    onPressed: widget.onSpaces,
-                  ),
-                  onTap: widget.onHome,
-                ),
-                ListTile(
-                  key: const Key('bunny.drawer.library'),
-                  dense: true,
-                  visualDensity: VisualDensity.compact,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: const Icon(Icons.folder_outlined, size: 20),
-                  title: Text(zh ? '资料空间' : 'Materials'),
-                  trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
-                  onTap: _openLibrary,
-                ),
-                ListTile(
-                  key: const Key('bunny.drawer.schedules'),
-                  dense: true,
-                  visualDensity: VisualDensity.compact,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: const Icon(Icons.schedule_rounded, size: 20),
-                  title: Text(zh ? '定时任务' : 'Scheduled tasks'),
-                  trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
-                  onTap: widget.onSchedules,
-                ),
-                if (widget.onNotes != null)
-                  ListTile(
-                    key: const Key('bunny.drawer.notes'),
-                    dense: true,
-                    visualDensity: VisualDensity.compact,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    leading: const Icon(Icons.bookmarks_outlined, size: 20),
-                    title: Text(lookupL10n(Localizations.localeOf(context)).bunnyNotesTitle),
-                    trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
-                    onTap: widget.onNotes,
-                  ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 6, 2),
             child: Row(
               children: [
+                BackButton(onPressed: _toggleSearch),
                 Expanded(
                   child: Text(
                     zh ? '任务对话' : 'Task chats',
                     style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
+                if (widget.onHistory != null)
+                  IconButton(
+                    tooltip: context.l10n.bunnyHistoryTitle,
+                    icon: const Icon(Icons.manage_search),
+                    onPressed: widget.onHistory,
+                  ),
                 if (waiting > 0)
                   Container(
                     key: const Key('bunny.tasks.waitingCount'),
@@ -375,10 +617,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
               width: double.infinity,
               margin: const EdgeInsets.fromLTRB(12, 4, 12, 2),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: colors.errorContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
+              decoration: BoxDecoration(color: colors.errorContainer, borderRadius: BorderRadius.circular(12)),
               child: Row(
                 children: [
                   Expanded(
@@ -387,11 +626,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
                       style: TextStyle(fontSize: 12, color: colors.onErrorContainer),
                     ),
                   ),
-                  TextButton(
-                    key: const Key('bunny.tasks.retry'),
-                    onPressed: _load,
-                    child: Text(zh ? '重试' : 'Retry'),
-                  ),
+                  TextButton(key: const Key('bunny.tasks.retry'), onPressed: _load, child: Text(zh ? '重试' : 'Retry')),
                 ],
               ),
             ),
@@ -476,8 +711,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
     }
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final grouped = <BunnyTaskGroup, List<BunnyTaskModel>>{
-      for (final group in BunnyTaskGroup.values)
-        group: tasks.where((task) => _group(task) == group).toList(),
+      for (final group in BunnyTaskGroup.values) group: tasks.where((task) => _group(task) == group).toList(),
     };
     final children = <Widget>[];
     for (final group in BunnyTaskGroup.values) {
@@ -487,25 +721,29 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
       children.add(_groupHeader(context, group, items.length, zh, colors, archived));
       if (archived && !_archivedExpanded && _query.trim().isEmpty && _filter == _TaskFilter.all) continue;
       for (final task in items) {
-        children.add(_TaskTile(
-          task: task,
-          zh: zh,
-          nowMs: nowMs,
-          unread: task.latestSeq > (_seen[task.sessionId] ?? 0),
-          summary: _summaryFor(task, zh),
-          onTap: () => _openTask(task),
-        ));
+        children.add(
+          _TaskTile(
+            task: task,
+            zh: zh,
+            nowMs: nowMs,
+            unread: task.latestSeq > (_seen[task.sessionId] ?? 0),
+            summary: _summaryFor(task, zh),
+            onTap: () => _openTask(task),
+          ),
+        );
       }
     }
     if (_hasMore) {
-      children.add(Padding(
-        padding: const EdgeInsets.all(12),
-        child: Text(
-          zh ? '还有更早的任务未显示' : 'Older tasks are not shown',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+      children.add(
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            zh ? '还有更早的任务未显示' : 'Older tasks are not shown',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+          ),
         ),
-      ));
+      );
     }
     return RefreshIndicator(
       onRefresh: _load,
@@ -626,10 +864,7 @@ class _TaskTile extends StatelessWidget {
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
                           ),
                           if (relative.isNotEmpty)
-                            Text(
-                              '· $relative',
-                              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-                            ),
+                            Text('· $relative', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
                           if (task.spaceName != null && task.spaceName!.isNotEmpty)
                             Text(
                               '· ${task.spaceName}',
@@ -713,7 +948,8 @@ class _RunningDotState extends State<_RunningDot> with SingleTickerProviderState
       _controller = null;
       return;
     }
-    _controller ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+    _controller ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
+      ..repeat(reverse: true);
   }
 
   @override
@@ -726,12 +962,20 @@ class _RunningDotState extends State<_RunningDot> with SingleTickerProviderState
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller == null) {
-      return Icon(Icons.radio_button_checked_rounded, size: 19, color: widget.color, semanticLabel: widget.semanticLabel);
+      return Icon(
+        Icons.radio_button_checked_rounded,
+        size: 19,
+        color: widget.color,
+        semanticLabel: widget.semanticLabel,
+      );
     }
     return Semantics(
       label: widget.semanticLabel,
       child: FadeTransition(
-        opacity: Tween<double>(begin: .35, end: 1).animate(CurvedAnimation(parent: controller, curve: Curves.easeInOut)),
+        opacity: Tween<double>(
+          begin: .35,
+          end: 1,
+        ).animate(CurvedAnimation(parent: controller, curve: Curves.easeInOut)),
         child: Container(
           key: const Key('bunny.task.runningDot'),
           width: 10,

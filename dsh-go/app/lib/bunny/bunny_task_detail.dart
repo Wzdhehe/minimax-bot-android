@@ -191,13 +191,29 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
 
   Future<void> _openArtifact(BunnyTaskArtifact artifact) async {
-    final id = artifact.artifactId.trim();
+    await _openFile(artifact.artifactId.trim());
+  }
+
+  Future<void> _openFile(String id) async {
     if (id.isEmpty) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BunnyFileViewerPage(call: widget.call, fileId: id),
       ),
     );
+  }
+
+  Future<void> _sharedFiles(String project) async {
+    await Navigator.of(context).push(BunnySlideRoute<void>(
+      builder: (_) => BunnySpacesPage(
+        call: widget.call, focusId: project, filesOnly: true,
+        openFile: _openFile,
+        openTask: (id) async {
+          await Navigator.push(context, BunnySlideRoute<void>(builder: (_) =>
+            BunnyTaskDetailPage(call: widget.call, sessionId: id, settings: widget.settings, client: widget.client)));
+        },
+      ),
+    ));
   }
 
   Future<void> _stopTask({bool advance = false, int index = 0, BunnyTaskModel? displayed}) async {
@@ -578,6 +594,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final zh = _zh;
     final labels = lookupL10n(Localizations.localeOf(context));
     final title = _task?.displayTitle(zh) ?? (zh ? '任务详情' : 'Task details');
+    final project = _task?.spaceName == '内部空间' ? null : _task?.spaceName;
     final pending = _task?.pendingRequest;
     if (pending != null) {
       _phonePrompts.offer(context, pending, title, () => _task?.pendingRequest, _resolveTaskPermission);
@@ -594,7 +611,11 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         layout: (composer, bubble, restore) => ScrollConfiguration(
           behavior: bunnyNoStretchScrollBehavior,
           child: Scaffold(
+            extendBodyBehindAppBar: true,
             appBar: AppBar(
+              centerTitle: true,
+              backgroundColor: Colors.transparent,
+              flexibleSpace: const BunnyFadingGlassBackdrop(child: SizedBox.expand()),
               title: TextButton(
                 key: const Key('bunny.task.header'),
                 onPressed: _task == null
@@ -609,7 +630,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      title,
+                      project ?? title,
                       key: const Key('bunny.task.title'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -663,12 +684,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
               ],
             ),
             body: SafeArea(
+              top: false,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 740),
                   child: Column(
                     children: [
-                      if (_loading && _task != null) const LinearProgressIndicator(minHeight: 2),
+                      if (_actionError != null) SizedBox(height: MediaQuery.viewPaddingOf(context).top + kToolbarHeight),
                       if (_actionError != null)
                         Text(
                           _actionError!,
@@ -782,7 +804,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       child: ListView(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, _actionError == null ? MediaQuery.viewPaddingOf(context).top + kToolbarHeight + 12 : 12, 16, 32),
         children: [
           if (_olderThrough > 0)
             TextButton(
@@ -931,7 +953,28 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           ),
           const SizedBox(height: 10),
           if (task.spaceName != null && task.spaceName!.isNotEmpty)
-            _metaRow(context, Icons.folder_outlined, zh ? '资料空间' : 'Materials', task.spaceName!),
+            _metaRow(context, Icons.folder_outlined, zh ? '项目' : 'Project',
+                task.spaceName == '内部空间' ? context.l10n.bunnyNavUnfiled : task.spaceName!),
+          Wrap(children: [
+            if (task.spaceName != '内部空间' && (task.worklineId ?? task.spaceId) != null)
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _sharedFiles((task.worklineId ?? task.spaceId)!);
+                },
+                icon: const Icon(Icons.folder_open_outlined), label: Text(context.l10n.bunnyNavFiles),
+              ),
+            if (canMoveTask(task.state))
+              TextButton.icon(
+                onPressed: () async {
+                  Navigator.pop(context);
+                  if (await moveBunnyTask(this.context, widget.call, task.sessionId, task.worklineId) && mounted) {
+                    await _load();
+                  }
+                },
+                icon: const Icon(Icons.drive_file_move_outline), label: Text(context.l10n.bunnyNavMove),
+              ),
+          ]),
           _metaRow(
             context,
             Icons.memory_rounded,

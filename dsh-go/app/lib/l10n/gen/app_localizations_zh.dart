@@ -2957,6 +2957,48 @@ class L10nZh extends L10n {
   String get bunnyBrowserResumeError => '未能交还浏览器，请检查任务状态';
 
   @override
+  String get bunnyChiefBrief => '事项简报';
+
+  @override
+  String get bunnyChiefFresh => '开始新对话';
+
+  @override
+  String get bunnyChiefFreshHint => 'Bunny 将从新的对话段开始。历史消息、任务、简报和长期记忆都会保留。';
+
+  @override
+  String get bunnyChiefSaved => '已开始新对话';
+
+  @override
+  String get bunnyChiefConflict => '保存失败或简报已变更。请复制草稿，重新打开后合并。';
+
+  @override
+  String get bunnyChiefNoteScan => '检查记忆建议';
+
+  @override
+  String get bunnyChiefNoteHint => '空闲 30 分钟后在本机整理明确偏好。仅确认后保存。';
+
+  @override
+  String get bunnyChiefAdopt => '保存为长期记忆';
+
+  @override
+  String get bunnyChiefIgnore => '忽略';
+
+  @override
+  String get bunnyChiefDuplicate => '可能重复';
+
+  @override
+  String get bunnyChiefCaption => '附件搜索描述';
+
+  @override
+  String get bunnyChiefSave => '保存';
+
+  @override
+  String get bunnyChiefIntro => '新建项目后，可以维护简报、整理任务和查看共享文件。';
+
+  @override
+  String get bunnyChiefHeadings => '最新进展|推进建议|约定|已定事项|进展|待定问题|下一步';
+
+  @override
   String get bunnyExecExecution => '任务与执行';
 
   @override
@@ -3233,6 +3275,111 @@ class L10nZh extends L10n {
   String get bunnyHistoryThumbs => '其中缩略图缓存';
 
   @override
+  String get bunnyNavProjects => '项目';
+
+  @override
+  String get bunnyNavNewProject => '新建项目';
+
+  @override
+  String get bunnyNavMoreProjects => '展示更多';
+
+  @override
+  String get bunnyNavUnfiled => '未归类任务会话';
+
+  @override
+  String get bunnyNavMoreTasks => '加载更多';
+
+  @override
+  String get bunnyNavPlugins => '插件';
+
+  @override
+  String get bunnyNavAssets => '资产';
+
+  @override
+  String get bunnyNavChat => '聊天';
+
+  @override
+  String get bunnyNavMove => '移动到项目';
+
+  @override
+  String get bunnyNavAccount => '账号';
+
+  @override
+  String get bunnyNavModels => '模型管理';
+
+  @override
+  String get bunnyNavMedia => '多媒体服务';
+
+  @override
+  String get bunnyNavVoice => '语音输入';
+
+  @override
+  String get bunnyNavAgent => '智能体';
+
+  @override
+  String get bunnyNavPermission => '权限管理';
+
+  @override
+  String get bunnyNavTools => '工具与能力';
+
+  @override
+  String get bunnyNavDevice => '设备与环境';
+
+  @override
+  String get bunnyNavPhone => '手机操控';
+
+  @override
+  String get bunnyNavBrowser => '内置浏览器';
+
+  @override
+  String get bunnyNavGeneral => '通用';
+
+  @override
+  String get bunnyNavAbout => '关于';
+
+  @override
+  String get bunnyNavLicense => '开源许可';
+
+  @override
+  String get bunnyNavBrowserHint => '允许任务浏览公开网页。关闭会结束当前浏览会话，网页搜索和抓取仍可用。';
+
+  @override
+  String get bunnyNavVision => '图标视觉定位';
+
+  @override
+  String get bunnyNavVisionHint => '每次将裁剪后的图标发给任务模型前都会询问。关闭会结束当前浏览会话。';
+
+  @override
+  String get bunnyNavClear => '清理浏览会话';
+
+  @override
+  String get bunnyNavClearHint => '关闭当前页面，清除临时截图和操作授权。聊天记录与交付文件会保留。';
+
+  @override
+  String get bunnyNavUnavailable => '无法读取浏览器设置，请重试';
+
+  @override
+  String get bunnyNavNoTasks => '还没有未归类任务';
+
+  @override
+  String get bunnyNavNoProjects => '新建项目来整理任务';
+
+  @override
+  String get bunnyNavPick => '选择项目';
+
+  @override
+  String get bunnyNavPickHint => '仅用于本次派发，发送后自动取消选择';
+
+  @override
+  String get bunnyNavWorkspace => '项目工作区';
+
+  @override
+  String get bunnyNavFiles => '共享文件';
+
+  @override
+  String get bunnyNavNoFiles => '这个项目还没有交付文件';
+
+  @override
   String get bunnyNotesTitle => '记忆与工作账本';
 
   @override
@@ -3353,22 +3500,22 @@ class L10nZh extends L10n {
   String get bunnyNoticesDetail => '通知详情';
 
   @override
-  String get bunnySpaces => '事项空间';
+  String get bunnySpaces => '项目';
 
   @override
-  String get bunnyNewSpace => '新建事项';
+  String get bunnyNewSpace => '新建项目';
 
   @override
-  String get bunnyEditSpace => '编辑事项';
+  String get bunnyEditSpace => '编辑项目';
 
   @override
-  String get bunnySpaceName => '事项名称';
+  String get bunnySpaceName => '项目名称';
 
   @override
   String get bunnySpaceGoal => '目标、约束与交付要求';
 
   @override
-  String get bunnySpaceHelp => '切换后，新的主聊消息和派出的任务使用所选事项的目标与对话上下文。历史时间线、资料库和个人记忆仍然共享。';
+  String get bunnySpaceHelp => '在 Bunny 主聊点「＋」选择项目，交给 Bunny 派发任务。长按已结束的任务可调整归属。';
 
   @override
   String get bunnySpaceClear => '不指定事项';

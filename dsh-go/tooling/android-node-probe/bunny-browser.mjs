@@ -72,6 +72,8 @@ export function browserQuestion(params) {
 }
 
 export async function browserResult(run,client,signal,params,approval,frames) {
+  if(run.browser===false || (params?.action==='locate' && run.browserVision===false))
+    return '{"ok":false,"error":"browser_disabled"}';
   const question=browserQuestion(params);
   if (question===null || Boolean(question)!==Boolean(approval) || run.role!=='task' || !run.source?.sessionId)
     return '{"ok":false,"error":"invalid_browser_action"}';
@@ -99,3 +101,22 @@ export async function browserResult(run,client,signal,params,approval,frames) {
     return '{"ok":false,"error":"browser_unavailable"}';
   }
 }
+
+export async function browserStatus(client,model,signal) {
+  let status;
+  try {
+    await client.stream({providerId:model.providerId,modelId:model.modelId,web:{browser:'status'},signal,
+      onEvent(event) {
+        if (event?.web?.browser===true) status=event.web;
+      }});
+  } catch {
+    signal?.throwIfAborted();
+    status=undefined;
+  }
+  return {browser:status?.enabled===true,browserVision:status?.enabled===true && status?.vision===true};
+}
+
+export const textBrowserTool=structuredClone(browserTool);
+textBrowserTool.description=textBrowserTool.description.replace(/Use locate .*?returned refs\. /,'');
+const action=textBrowserTool.parameters.properties.action;
+action.enum=action.enum.filter(item=>item!=='locate');

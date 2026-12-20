@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
 import 'bunny_mmx.dart';
-import 'ubuntu/ubuntu.dart';
+
 import 'bunny_theme.dart';
 
 const bunnyPermissionModes = ['default', 'auto', 'bypassPermissions'];
@@ -46,8 +46,7 @@ IconData bunnyPermissionIcon(String mode) => switch (mode) {
 
 /// Credentials stay in the native MMX provider store.
 class BunnySettings {
-  BunnySettings({Future<SharedPreferences> Function()? prefs})
-    : _prefs = prefs ?? SharedPreferences.getInstance;
+  BunnySettings({Future<SharedPreferences> Function()? prefs}) : _prefs = prefs ?? SharedPreferences.getInstance;
   static const micPrefsKey = 'bunny_asr_mic';
   final Future<SharedPreferences> Function() _prefs;
 
@@ -128,7 +127,14 @@ class BunnySettings {
 }
 
 class BunnySettingsPage extends StatefulWidget {
-  const BunnySettingsPage({super.key, required this.settings, this.tools});
+  const BunnySettingsPage({
+    super.key,
+    required this.settings,
+    this.tools,
+    this.toolsOnly = false,
+    this.voiceOnly = false,
+  });
+  final bool toolsOnly, voiceOnly;
 
   final BunnySettings settings;
   final Map<String, dynamic>? tools;
@@ -147,7 +153,11 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
   void initState() {
     super.initState();
     widget.settings.readShowMic().then((show) {
-      if (mounted) setState(() { _showMic = show; _loaded = true; });
+      if (mounted)
+        setState(() {
+          _showMic = show;
+          _loaded = true;
+        });
     });
   }
 
@@ -165,6 +175,14 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
     'conversation_read' => lookupL10n(Localizations.localeOf(context)).bunnyHistoryRead,
     'remember' => lookupL10n(Localizations.localeOf(context)).bunnyNotesMemory,
     'work_ledger' => lookupL10n(Localizations.localeOf(context)).bunnyNotesLedger,
+    'bunny_task_space_list' => _label('列出事项', 'List spaces'),
+    'bunny_task_space_get' => _label('查看事项', 'Inspect space'),
+    'bunny_task_space_create' => _label('创建事项', 'Create space'),
+    'bunny_task_space_update' => _label('修改事项', 'Edit space'),
+    'bunny_task_space_context_read' => _label('读取事项简报', 'Read brief'),
+    'bunny_task_space_context_write' => _label('更新事项简报', 'Update brief'),
+    'bunny_task_model_list' => _label('列出工作模型', 'List task models'),
+    'bunny_task_model_set' => _label('切换工作模型', 'Change task model'),
     'cron_read' => _label('查看定时计划', 'View schedules'),
     'cron_create' => _label('新建定时计划', 'Create schedule'),
     'cron_update' => _label('调整定时计划', 'Update schedule'),
@@ -246,32 +264,38 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
     return Column(
       children: [
         for (final item in items)
-          Builder(builder: (context) {
-            final name = '${item['name'] ?? ''}';
-            final roles = (item['roles'] as List? ?? const []).whereType<String>().toList();
-            final inputs = (item['inputs'] as List? ?? const []).whereType<String>().toList();
-            final status = roles.map((role) => '${_toolRole(role)}：${_toolStatus(item, role)}').join(' · ');
-            final risk = name == 'remember' || name == 'work_ledger'
-                ? lookupL10n(Localizations.localeOf(context)).bunnyNotesApproval
-                : name.startsWith('cron_') && name != 'cron_read'
-                ? _label('修改计划前始终确认', 'Always confirm schedule changes')
-                : _toolRisk('${item['risk'] ?? ''}');
-            final detail = '$risk · ${_label('输入', 'Inputs')}：${inputs.isEmpty ? _label('无', 'none') : inputs.join('、')}';
-            return ListTile(
-              key: Key('bunny.settings.tool.$name'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text('${_toolTitle(name)} · $name', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 2),
-                  Text(status, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant, height: 1.35)),
-                  Text(detail, style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant, height: 1.35)),
-                ],
-              ),
-            );
-          }),
+          Builder(
+            builder: (context) {
+              final name = '${item['name'] ?? ''}';
+              final roles = (item['roles'] as List? ?? const []).whereType<String>().toList();
+              final inputs = (item['inputs'] as List? ?? const []).whereType<String>().toList();
+              final status = roles.map((role) => '${_toolRole(role)}：${_toolStatus(item, role)}').join(' · ');
+              final risk = name == 'remember' || name == 'work_ledger'
+                  ? lookupL10n(Localizations.localeOf(context)).bunnyNotesApproval
+                  : name.startsWith('cron_') && name != 'cron_read'
+                  ? _label('修改计划前始终确认', 'Always confirm schedule changes')
+                  : _toolRisk('${item['risk'] ?? ''}');
+              final detail =
+                  '$risk · ${_label('输入', 'Inputs')}：${inputs.isEmpty ? _label('无', 'none') : inputs.join('、')}';
+              return ListTile(
+                key: Key('bunny.settings.tool.$name'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  '${_toolTitle(name)} · $name',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 2),
+                    Text(status, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant, height: 1.35)),
+                    Text(detail, style: TextStyle(fontSize: 11.5, color: colors.onSurfaceVariant, height: 1.35)),
+                  ],
+                ),
+              );
+            },
+          ),
       ],
     );
   }
@@ -283,7 +307,15 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
     return ScrollConfiguration(
       behavior: bunnyNoStretchScrollBehavior,
       child: Scaffold(
-        appBar: AppBar(title: Text(l.bunnyPrefVoice)),
+        appBar: AppBar(
+          title: Text(
+            widget.toolsOnly
+                ? l.bunnyNavTools
+                : widget.voiceOnly
+                ? l.bunnyNavVoice
+                : l.bunnyPrefVoice,
+          ),
+        ),
         body: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -291,37 +323,41 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
-                const UbuntuSettingsTile(),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l.bunnyExecMmxTitle),
-                  subtitle: Text(l.bunnyExecMmxShared),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BunnyMmxPage())),
-                ),
-                SwitchListTile(
-                  key: const Key('bunny.settings.mic'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l.bunnyExecMic),
-                  subtitle: Text(l.bunnyExecMicHint),
-                  value: _showMic,
-                  onChanged: !_loaded ? null : _toggleMic,
-                ),
-                const Divider(height: 34),
-                Text(
-                  _label('工具与能力', 'Tools & capabilities'),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _label(
-                    '按角色和当前配置显示可用范围。每轮请求会根据是否问候、是否选择工作模型及本轮本地附件动态下发，不会每条消息发送全部工具。',
-                    'Shows scope by role and current configuration. Each request dynamically exposes tools by greeting, worker-model selection and current-turn local attachments instead of sending every tool every time.',
+                if (!widget.toolsOnly) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l.bunnyExecMmxTitle),
+                    subtitle: Text(l.bunnyExecMmxShared),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BunnyMmxPage())),
                   ),
-                  style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant, height: 1.45),
-                ),
-                const SizedBox(height: 8),
-                KeyedSubtree(key: const Key('bunny.settings.tools'), child: _toolList(context)),
+                  SwitchListTile(
+                    key: const Key('bunny.settings.mic'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l.bunnyExecMic),
+                    subtitle: Text(l.bunnyExecMicHint),
+                    value: _showMic,
+                    onChanged: !_loaded ? null : _toggleMic,
+                  ),
+                ],
+                if (!widget.voiceOnly) ...[
+                  if (!widget.toolsOnly) const Divider(height: 34),
+                  Text(
+                    _label('工具与能力', 'Tools & capabilities'),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _label(
+                      '按角色和当前配置显示可用范围。每轮请求会根据是否问候、是否选择工作模型及本轮本地附件动态下发，不会每条消息发送全部工具。',
+                      'Shows scope by role and current configuration. Each request dynamically exposes tools by greeting, worker-model selection and current-turn local attachments instead of sending every tool every time.',
+                    ),
+                    style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant, height: 1.45),
+                  ),
+                  const SizedBox(height: 8),
+                  KeyedSubtree(key: const Key('bunny.settings.tools'), child: _toolList(context)),
+                ],
               ],
             ),
           ),

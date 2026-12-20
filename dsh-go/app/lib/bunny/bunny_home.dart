@@ -40,6 +40,7 @@ import 'bunny_task_detail.dart';
 import 'bunny_task_sidebar.dart';
 import 'bunny_tasks.dart';
 import 'bunny_browser.dart';
+import 'ubuntu/ubuntu.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
@@ -1207,7 +1208,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BunnySettingsPage(settings: settings, tools: _toolState),
+        builder: (_) => BunnySettingsPage(settings: settings, tools: _toolState, voiceOnly:true),
       ),
     );
     if (mounted) await _refreshSettings();
@@ -1226,7 +1227,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final text = draft.text.trim();
     if (text.isEmpty || !ready || waiting || sending || uploading || transcribing) return;
     final browserTask = _browserTask;
-    if (widget.taskChat == null && attachment == null && replyQuote == null &&
+    if (widget.taskChat == null && _dispatchProject == null && attachment == null && replyQuote == null &&
         BunnyBrowser.isResume(text, browserTask)) {
       setState(() => sending = true);
       try {
@@ -1239,7 +1240,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       return;
     }
-    final payload = <String, dynamic>{'text': text};
+    final payload = <String, dynamic>{
+      'text': text,
+      if (widget.taskChat == null && _dispatchProject != null) 'dispatchProject': _dispatchProject!['id'],
+    };
     if (replyQuote != null) payload['quote'] = replyQuote;
     if (attachment != null) {
       try {
@@ -1321,6 +1325,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       activeRead = false;
       _activeId = null;
       if (clearComposer) {
+        _dispatchProject = null;
         draft.clear();
         attachment = null;
         replyQuote = null;
@@ -1530,9 +1535,39 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     return label('附件添加失败', 'Could not attach file');
   }
 
+  BunnyData? _dispatchProject;
+
+  Future<void> _chooseDispatchProject() async {
+    final l = context.l10n;
+    try {
+      final data = await _taskCall('spaces', {'op': 'list'});
+      if (!mounted) return;
+      final projects = (data['spaces'] as List).whereType<BunnyData>().where((s) => s['name'] != '内部空间');
+      final choice = await showBunnySheet<BunnyData>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (c) => SafeArea(child: ListView(shrinkWrap: true, children: [
+          ListTile(title: Text(l.bunnyNavPick), subtitle: Text(l.bunnyNavPickHint)),
+          if (projects.isEmpty) ListTile(title: Text(l.bunnyNavNoProjects)),
+          for (final item in projects)
+            ListTile(
+              leading: const Icon(Icons.folder_copy_outlined),
+              title: Text(item['name']),
+              selected: _dispatchProject?['id'] == item['id'],
+              onTap: () => Navigator.pop(c, item),
+            ),
+        ])),
+      );
+      if (mounted && choice != null) setState(() => _dispatchProject = choice);
+    } catch (_) {
+      if (mounted) _showError(l.bunnySpaceFailure);
+    }
+  }
+
   Future<void> _attachMenu() async {
     if (!ready || waiting || sending || uploading || transcribing) return;
-    var camera = false;
+    var camera = false, project = false;
     final kind = await showBunnySheet<BunnyAttachmentKind>(
       context: context,
       isScrollControlled: true,
@@ -1542,6 +1577,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           shrinkWrap: true,
           children: [
             _heading(label('添加附件', 'Attach')),
+            if (widget.taskChat == null)
+              ListTile(
+                key: const Key('bunny.attach.project'),
+                leading: _badge(Icons.folder_copy_outlined),
+                title: Text(context.l10n.bunnyNavPick),
+                onTap: () {
+                  project = true;
+                  Navigator.pop(context);
+                },
+              ),
             if (Platform.isAndroid || Platform.isIOS || widget.picker != null)
               ListTile(
                 key: const Key('bunny.attach.camera'),
@@ -1578,6 +1623,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ),
       ),
     );
+    if (mounted && project) return _chooseDispatchProject();
     if (kind != null && mounted) await _pickAttachment(kind, camera: camera);
   }
 
@@ -1807,9 +1853,15 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (mounted) unawaited(_refreshTaskInbox());
   }
 
-  Future<void> _openSpaces() async {
+  Future<void> _openPlugins() async {
+    _closeSidebar();
+    await Navigator.push(context,BunnySlideRoute<void>(builder:(_)=>mobileMarket(MobileAdmin(_taskCall))));
+  }
+
+  Future<void> _openSpaces([String? focusId, bool create = false, bool files = false]) async {
     _closeSidebar();
     await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnySpacesPage(
+      focusId: focusId, createOnOpen: create, filesOnly: files,
       call: _taskCall,
       openTask: (id) => _openTaskFromLink(id),
       openFile: (id) async {
@@ -1819,6 +1871,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       },
     )));
     if (mounted) await _reloadMessages();
+    if(mounted) await _sidebarKey.currentState?.reload();
   }
 
   Future<void> _openNotes() async {
@@ -1842,7 +1895,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<void> _openLibrary() async {
     await Navigator.of(context).push(
-      BunnySlideRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall, mirror: mirror, onOpenTask: (taskId) => _openTaskFromLink(taskId))),
+      BunnySlideRoute<void>(builder: (_) => BunnyDeliverablesPage(call: _filesCall, onWorkspace: () => _openSpaces(null, false, true), mirror: mirror, onOpenTask: (taskId) => _openTaskFromLink(taskId))),
     );
     if (mounted) await _reloadMessages();
   }
@@ -1927,13 +1980,44 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> _freshSegment() async {
+    final l = lookupL10n(Localizations.localeOf(context));
+    try {
+      final state = await _taskCall('spaces', {'op':'list'});
+      if (!mounted) return;
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: Text(l.bunnyChiefFresh),
+        content: Text(l.bunnyChiefFreshHint),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.bunnySpaceCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.bunnyChiefFresh)),
+        ],
+      ));
+      if (!mounted || ok != true) return;
+      await _taskCall('spaces', {'op':'fresh','id':state['selected'],'revision':state['revision']});
+      if (mounted) setState(() => _dispatchProject = null);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnyChiefSaved)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnySpaceFailure)));
+    }
+  }
+
   Future<void> _bubbleMenu(BunnyData row) async {
+    final l = lookupL10n(Localizations.localeOf(context));
     final action = await showBunnySheet<String>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (widget.taskChat == null && row['_pending'] != true) ...[
+              Wrap(children: [
+                for (final emoji in ['👍','👎','❤️','🎉','👀'])
+                  IconButton(onPressed: () => Navigator.pop(context, emoji), icon: Text(emoji)),
+              ]),
+              if (row['file'] is String)
+                ListTile(title: Text(l.bunnyChiefCaption), onTap: () => Navigator.pop(context, 'caption')),
+            ],
             ListTile(
               key: Key('bunny.menu.copy.${row['id']}'),
               leading: const Icon(Icons.copy_rounded),
@@ -1952,6 +2036,25 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       ),
     );
     if (!mounted) return;
+    if (action != null && action != 'copy' && action != 'reply') {
+      final caption = action == 'caption';
+      String? value = row['reaction'] == action ? '' : action;
+      if (caption) {
+        var text = row['caption'] as String? ?? '';
+        value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(l.bunnyChiefCaption),
+          content: TextFormField(initialValue: text, maxLength: 180, onChanged: (v) => text = v),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, text.trim()), child: Text(l.bunnyChiefSave))],
+        ));
+      }
+      if (value == null || !mounted) return;
+      try {
+        await _taskCall('recall', {'op':caption?'caption':'reaction','id':row['id'],'value':value});
+        if (mounted) await _reloadMessages();
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnySpaceFailure)));
+      }
+    }
     if (action == 'copy') await _copy(row);
     if (action == 'reply') _reply(row);
   }
@@ -2136,6 +2239,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         files: files,
                         onOpenFile: _openCardFile,
                         onOpenTask: (taskId) => unawaited(_openTaskFromLink(taskId)),
+                        onOpenSpace: widget.taskChat == null ? _openSpaces : null,
+                        onOpenSchedule: widget.taskChat == null ? _openSchedules : null,
                         style: TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface),
                       ),
                     ),
@@ -2143,6 +2248,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                 ],
               ),
             ),
+          if (row['reaction'] case final String emoji) Text(emoji),
           if (row['historySources'] case final List sources)
             Wrap(
               children: [
@@ -2270,6 +2376,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (row['segmentStart'] == true)
+            Row(children: [
+              const Expanded(child: Divider()),
+              Padding(padding: const EdgeInsets.all(10), child: Text(lookupL10n(Localizations.localeOf(context)).bunnyChiefFresh)),
+              const Expanded(child: Divider()),
+            ]),
           GestureDetector(
             key: Key('bunny.bubble.$id'),
             behavior: HitTestBehavior.opaque,
@@ -2316,6 +2428,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         ),
                       _outgoingText(id, '${row['text'] ?? ''}', colors.onPrimary),
                       if (row['file'] is String) _userAttachment(row, colors),
+                      if (row['caption'] case final String caption) Text(caption, style: TextStyle(color: colors.onPrimary)),
+                      if (row['reaction'] case final String emoji) Text(emoji),
                     ],
                   ),
                 ),
@@ -2642,6 +2756,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             children: [
               _quoteBar(context),
               _attachmentChip(context),
+              if (_dispatchProject != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    key: const Key('bunny.dispatch.project'),
+                    avatar: const Icon(Icons.folder_copy_outlined, size: 16),
+                    label: Text(_dispatchProject!['name'], maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onDeleted: () => setState(() => _dispatchProject = null),
+                    onPressed: _chooseDispatchProject,
+                  ),
+                ),
               TextField(
                 key: widget.taskChat == null ? const Key('bunny.draft') : const Key('bunny.task.append.field'),
                 controller: draft,
@@ -2855,20 +2980,21 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               border: Border.all(color: bunnyGlassHairline(context), width: .5),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (data?['activeSpace'] is Map)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 84),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('Bunny', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                    Text('${data!['activeSpace']['name']}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.primary, fontSize: 11)),
-                  ]),
-                )
-              else
                 Text('Bunny', style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6)),
               Icon(Icons.chevron_right_rounded, size: 20, color: colors.onSurfaceVariant),
             ]),
           )),
+          if (widget.taskChat == null)
+            Positioned(
+              left: 46,
+              child: IconButton(
+                key: const Key('bunny.fresh'),
+                tooltip: lookupL10n(Localizations.localeOf(context)).bunnyChiefFresh,
+                style: actionStyle,
+                onPressed: busy || failed || waiting || sending ? null : _freshSegment,
+                icon: const Icon(Icons.add_comment_outlined),
+              ),
+            ),
           Positioned(
             right: 46,
             child: IconButton(
@@ -2964,7 +3090,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       onOpenTask: _openTaskFromSidebar,
                       onOpenLibrary: _openLibraryFromSidebar,
                       onSchedules: _openSchedules,
-                      onNotes: _openNotes,
+                      onProject:_openSpaces,
+                      onCreate:()=>_openSpaces(null,true),
+                      onSettings:(){_closeSidebar();_preferences();},
+                      onPlugins:_openPlugins,
+                      onHistory:(){_closeSidebar();_openHistory('all');},
+                      onChat:busy||failed||waiting||sending?null:(){_closeSidebar();_freshSegment();},
                       onSpaces: _openSpaces,
                       onHome: _closeSidebar,
                     ),
@@ -2991,7 +3122,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                           onOpenTask: _openTaskFromSidebar,
                           onOpenLibrary: _openLibraryFromSidebar,
                           onSchedules: _openSchedules,
-                          onNotes: _openNotes,
+                          onProject:_openSpaces,
+                          onCreate:()=>_openSpaces(null,true),
+                          onSettings:(){_closeSidebar();_preferences();},
+                          onPlugins:_openPlugins,
+                          onHistory:(){_closeSidebar();_openHistory('all');},
+                          onChat:busy||failed||waiting||sending?null:(){_closeSidebar();_freshSegment();},
                           onSpaces: _openSpaces,
                         ),
                       ),

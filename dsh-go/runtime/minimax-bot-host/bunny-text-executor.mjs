@@ -82,7 +82,7 @@ export function delta(format, event) {
 }
 
 export function createBunnyTextExecutor({
-  binding, streamPool = client => client, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, onFailure, wake, usage, context,
+  binding, streamPool = client => client, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, onFailure, wake, usage, context, segmentWindow,
 }) {
   const client = streamPool(createNativeProbeClient(binding, 600_000));
   const pending = new Map();
@@ -126,6 +126,7 @@ export function createBunnyTextExecutor({
       // because the raw suffix alone exceeds the window.
       const windowTokens = resolveOutputLimit({ model, effort: model.effort }).windowTokens;
       const spaceId = space?.id ?? null;
+      const windowRows=segmentWindow?.(sessionId,spaceId) ?? (rows=>rows);
       const pages = [];
       let rowsLoaded = 0;
       let before;
@@ -149,7 +150,7 @@ export function createBunnyTextExecutor({
           pages.unshift(batch);
           rowsLoaded += batch.length;
         }
-        const loadedTurns = extractTurns(pages.flat(), spaceId);
+        const loadedTurns = extractTurns(windowRows(pages.flat()), spaceId);
         if (context) {
           if (cutoff && loadedTurns.some(matchesCutoff)) { historyComplete = true; break; }
         } else {
@@ -162,7 +163,7 @@ export function createBunnyTextExecutor({
         before = cursor;
         if (pageIndex >= HISTORY_MAX_PAGES || rowsLoaded >= HISTORY_MAX_MESSAGES) break;
       }
-      const turns = extractTurns(pages.flat(), spaceId);
+      const turns = extractTurns(windowRows(pages.flat()), spaceId);
       let history = turns.flatMap(turn => turn.messages);
       const identity = { bunnyTurn: turnId, bunnySpace: space?.id ?? null };
       const committed = await messages.commitUserMessage({ sessionId, turnId, source: 'api',

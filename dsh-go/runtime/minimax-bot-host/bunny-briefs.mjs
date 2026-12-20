@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Android projection of the Bunny context.md contract. No external file paths.
+export const headings = ['最新进展', '推进建议', '约定', '已定事项', '进展', '待定问题', '下一步'];
+const editable = new Set(['已定事项', '进展', '下一步']);
+function check(ok) {
+  if (!ok) throw Error('bunny_space_invalid');
+}
+
+export function sectionsFor(previous, { summary, sections }) {
+  check((summary === undefined) !== (sections === undefined));
+  const result = { ...previous };
+  if (summary !== undefined) {
+    check(typeof summary === 'string' && summary.length <= 16000);
+    const blocks = summary.trim().split(/^## /m);
+    check(!blocks.shift() && blocks.length === 7);
+    sections = blocks.map((block) => {
+      const [heading, ...lines] = block.split('\n');
+      return { heading: heading.trim(), content: lines.join('\n').trim() };
+    });
+  }
+  check(Array.isArray(sections) && sections.length > 0 && sections.length <= 7);
+  const seen = new Set();
+  for (const item of sections) {
+    const key = item?.heading?.replace(/^## /, '');
+    check(
+      headings.includes(key) &&
+        !seen.has(key) &&
+        typeof item.content === 'string' &&
+        !/\0|^##\s/m.test(item.content) &&
+        item.content.length <= 4000,
+    );
+    seen.add(key);
+    result[key] = item.content;
+  }
+  check(Object.values(result).join('').length <= 15000);
+  return result;
+}
+
+export function tidySections(sections) {
+  const changes = [];
+  for (const heading of editable) {
+    const lines = sections[heading].split('\n');
+    // Only remove identical standalone bullets, never collapse indented notes or code.
+    if (lines.some((line) => line && !/^[-*] \S/.test(line))) continue;
+    const content = lines.filter((line, i) => !line || lines.lastIndexOf(line) === i).join('\n');
+    if (content !== sections[heading]) changes.push({ heading, content });
+  }
+  return changes;
+}
+
+export function createBriefs(db, now = Date.now) {
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_mobile_briefs(
+    space TEXT PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL, updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS bunny_mobile_segments(
+    session TEXT NOT NULL, space TEXT NOT NULL, boundary INTEGER NOT NULL, PRIMARY KEY(session,space));`);
+  const get = db.prepare('SELECT rev,body,updated FROM bunny_mobile_briefs WHERE space=?');
+  const put = db.prepare(`INSERT INTO bunny_mobile_briefs VALUES(?,1,?,?)
+    ON CONFLICT(space) DO UPDATE SET rev=rev+1,body=excluded.body,updated=excluded.updated
+    WHERE rev=?`);
+  function read(id) {
+    const row = get.get(id);
+    const sections = row ? JSON.parse(row.body) : Object.fromEntries(headings.map((h) => [h, '']));
+    return {
+      space_id: id,
+      revision: row?.rev ?? 0,
+      updated: row?.updated ?? 0,
+      sections,
+      summary: headings.map((h) => '## ' + h + '\n' + sections[h]).join('\n\n'),
+    };
+  }
+  function write(id, patch) {
+    const current = read(id);
+    if (current.revision !== patch.revision) throw Error('version_conflict');
+    const next = sectionsFor(current.sections, patch);
+    if (!put.run(id, JSON.stringify(next), now(), patch.revision).changes) throw Error('version_conflict');
+    return read(id);
+  }
+  function tidy() {
+    for (const { space } of db.prepare('SELECT space FROM bunny_mobile_briefs').all()) {
+      const { revision, sections } = read(space);
+      const changes = tidySections(sections);
+      if (changes.length) write(space, { revision, sections: changes });
+    }
+  }
+  function reset(session, space) {
+    const { last } = db
+      .prepare('SELECT coalesce(max(id),0) last FROM local_runtime_message_rows WHERE session_id=?')
+      .get(session);
+    db.prepare('INSERT OR REPLACE INTO bunny_mobile_segments VALUES(?,?,?)').run(session, space ?? '', last);
+    return { boundary: last };
+  }
+  function window(session, space) {
+    const cutoff = db
+      .prepare('SELECT boundary FROM bunny_mobile_segments WHERE session=? AND space=?')
+      .get(session, space ?? '')?.boundary;
+    if (!cutoff) return (rows) => rows;
+    const ids = new Set(
+      db
+        .prepare(
+          'SELECT msg_id FROM local_runtime_message_rows WHERE session_id=? AND id>? ORDER BY id DESC LIMIT 10000',
+        )
+        .all(session, cutoff)
+        .map((r) => r.msg_id),
+    );
+    return (rows) => rows.filter((row) => ids.has(row.msg_id));
+  }
+  function firstAfterReset(session, space, id) {
+    const cutoff = db
+      .prepare('SELECT boundary FROM bunny_mobile_segments WHERE session=? AND space=?')
+      .get(session, space ?? '');
+    if (!cutoff) return false;
+    const next = db
+      .prepare(
+        `SELECT msg_id FROM local_runtime_message_rows WHERE session_id=? AND id>?
+      AND role='user' AND json_valid(data_json) AND json_extract(data_json,'$.bunnySpace') IS ?
+      ORDER BY id LIMIT 1`,
+      )
+      .get(session, cutoff.boundary, space ?? null);
+    return next?.msg_id === id;
+  }
+  return { read, write, tidy, reset, window, firstAfterReset };
+}

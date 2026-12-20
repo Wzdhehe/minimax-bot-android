@@ -34,7 +34,7 @@ internal object BunnyBrowser {
         val result=CompletableFuture<ByteArray?>()
         main.post {
             val view=page
-            val bytes=if(!cancelled() && !result.isDone && activity.get()!=null &&
+            val bytes=if(enabled && vision && !cancelled() && !result.isDone && activity.get()!=null &&
                 view!=null && view.ready && view.isShown && !lease.manual)
                 frame.consume(id,model,lease.generation,view.document) else null
             if(!result.complete(bytes)) bytes?.fill(0)
@@ -64,7 +64,13 @@ internal object BunnyBrowser {
     private val slots = mutableListOf<Slot>()
     private val seenRefs = mutableMapOf<String,String>()
 
+    private var settings:android.content.SharedPreferences? = null
+    private val enabled get() = settings?.getBoolean("enabled",true)==true
+    private val vision get() = settings?.getBoolean("vision",true)==true
+    private fun preferences() = mapOf("enabled" to enabled,"vision" to vision)
+
     fun register(binding:FlutterPlugin.FlutterPluginBinding) {
+        settings=binding.applicationContext.getSharedPreferences("bunny_browser",Context.MODE_PRIVATE)
         events = MethodChannel(binding.binaryMessenger,"minimax/browser-events")
         binding.platformViewRegistry.registerViewFactory("minimax/browser",object:PlatformViewFactory(StandardMessageCodec.INSTANCE) {
             override fun create(context:Context,id:Int,args:Any?):PlatformView = Slot(context,args as String)
@@ -134,16 +140,32 @@ internal object BunnyBrowser {
     fun ui(method:String,args:Map<*,*>):Any {
         val task=args["task"] as? String
         when (method) {
+            "browserSettings" -> return preferences()
+            "browserConfigure" -> {
+                requireNotNull(activity.get())
+                val key=args["key"] as String
+                require(key=="enabled" || key=="vision")
+                val value=args["value"] as Boolean
+                requireNotNull(settings).edit().putBoolean(key,value).apply()
+                if (!value) close()
+                return preferences()
+            }
+            "browserClear" -> {
+                requireNotNull(activity.get())
+                close()
+                return preferences()
+            }
             "browserState" -> return state()
             "browserTarget" -> {
                 require(lease.owner==task && !lease.manual)
                 return requireNotNull(seenRefs[args["ref"] as String])
             }
             "browserApprove" -> {
+                require(enabled)
                 require(activity.get()!=null)
                 val question=args["question"] as String
                 if (question.startsWith("Browser · 图标定位")) {
-                    require(task==lease.owner && page?.canShareIcons==true && running?.isDone!=false)
+                    require(vision && task==lease.owner && page?.canShareIcons==true && running?.isDone!=false)
                 }
                 if (!question.contains('\n')) {
                     val ref=question.substringBefore('「').substringAfterLast(' ')
@@ -196,6 +218,11 @@ internal object BunnyBrowser {
         val result=CompletableFuture<JSONObject>()
         main.post {
             try {
+                if(web.length()==1 && web.optString("browser")=="status") {
+                    result.complete(JSONObject(preferences()).put("browser",true))
+                    return@post
+                }
+                require(enabled)
                 val cmd=BrowserCommand(web.get("session") as String,web.get("browser") as String,web.getJSONObject("input"))
                 val id=if (web.has("approval")) web.get("approval") as String else null
                 require(web.length()==if(id==null) 3 else 4)
@@ -204,6 +231,7 @@ internal object BunnyBrowser {
                 if (lease.manual) { result.complete(failure("user_control")); return@post }
                 if (running?.isDone==false) { result.complete(failure("browser_busy")); return@post }
                 if(cmd.action=="locate") {
+                    require(vision)
                     require(page?.canShareIcons==true && approvedPage==(lease.generation to requireNotNull(page).document))
                 }
                 val ticket=lease.claim(cmd,id)

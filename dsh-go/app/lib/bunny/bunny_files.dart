@@ -1175,7 +1175,8 @@ class _BunnyTableView extends StatelessWidget {
 }
 
 class BunnyDeliverablesPage extends StatefulWidget {
-  const BunnyDeliverablesPage({super.key, required this.call, this.mirror, this.onOpenTask});
+  const BunnyDeliverablesPage({super.key, required this.call, this.mirror, this.onOpenTask, this.onWorkspace});
+  final VoidCallback? onWorkspace;
   final BunnyFilesCall call;
   final BunnyDeliverablesMirror? mirror;
   final Future<void> Function(String taskId)? onOpenTask;
@@ -1943,6 +1944,13 @@ class _BunnyDeliverablesPageState extends State<BunnyDeliverablesPage> {
                         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
                         slivers: [
+                          if (!_selecting && widget.onWorkspace != null && _folder.isEmpty)
+                            SliverToBoxAdapter(child: ListTile(
+                              leading: const Icon(Icons.folder_copy_outlined),
+                              title: Text(_fileLabels(context).bunnyNavWorkspace),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: widget.onWorkspace,
+                            )),
                           if (!_selecting) SliverToBoxAdapter(child: _toolbar()),
                           if (!_loaded && _loading)
                             const SliverToBoxAdapter(

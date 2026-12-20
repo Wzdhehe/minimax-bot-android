@@ -102,16 +102,23 @@ class BunnyMarkdown extends StatelessWidget {
     this.files = const [],
     this.onOpenFile,
     this.onOpenTask,
+    this.onOpenSpace,
+    this.onOpenSchedule,
     this.style,
   });
 
   final String text;
   final List<BunnyFileEntry> files;
   final ValueChanged<BunnyFileEntry>? onOpenFile;
-  final ValueChanged<String>? onOpenTask;
+  final ValueChanged<String>? onOpenTask, onOpenSpace, onOpenSchedule;
   final TextStyle? style;
 
   Future<void> _openLink(BuildContext context, String url) async {
+    final internal = RegExp(r'^#bunny/(space|cron)/([A-Za-z0-9_-]{1,128})$').firstMatch(url);
+    if (internal != null) {
+      (internal[1] == 'space' ? onOpenSpace : onOpenSchedule)?.call(internal[2]!);
+      return;
+    }
     final taskId = bunnyTaskLinkTarget(url);
     if (taskId != null) {
       onOpenTask?.call(taskId);

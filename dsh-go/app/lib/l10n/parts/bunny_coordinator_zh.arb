@@ -1,0 +1,16 @@
+{
+  "bunnyChiefBrief": "事项简报",
+  "bunnyChiefFresh": "开始新对话",
+  "bunnyChiefFreshHint": "Bunny 将从新的对话段开始。历史消息、任务、简报和长期记忆都会保留。",
+  "bunnyChiefSaved": "已开始新对话",
+  "bunnyChiefConflict": "保存失败或简报已变更。请复制草稿，重新打开后合并。",
+  "bunnyChiefNoteScan": "检查记忆建议",
+  "bunnyChiefNoteHint": "空闲 30 分钟后在本机整理明确偏好。仅确认后保存。",
+  "bunnyChiefAdopt": "保存为长期记忆",
+  "bunnyChiefIgnore": "忽略",
+  "bunnyChiefDuplicate": "可能重复",
+  "bunnyChiefCaption": "附件搜索描述",
+  "bunnyChiefSave": "保存",
+  "bunnyChiefIntro": "新建项目后，可以维护简报、整理任务和查看共享文件。",
+  "bunnyChiefHeadings": "最新进展|推进建议|约定|已定事项|进展|待定问题|下一步"
+}

@@ -1,0 +1,16 @@
+{
+  "bunnyChiefBrief": "Matter brief",
+  "bunnyChiefFresh": "Start fresh",
+  "bunnyChiefFreshHint": "Start a new segment in Bunny. Messages, tasks, briefs and memory are kept.",
+  "bunnyChiefSaved": "New segment started",
+  "bunnyChiefConflict": "Save failed or the brief changed. Copy your draft and reopen to merge.",
+  "bunnyChiefNoteScan": "Check memory suggestions",
+  "bunnyChiefNoteHint": "After 30 idle minutes, explicit preferences are identified on device. Only approved suggestions are saved.",
+  "bunnyChiefAdopt": "Save to memory",
+  "bunnyChiefIgnore": "Dismiss",
+  "bunnyChiefDuplicate": "Possible duplicates",
+  "bunnyChiefCaption": "Attachment search description",
+  "bunnyChiefSave": "Save",
+  "bunnyChiefIntro": "Use projects to organize tasks, briefs and shared files.",
+  "bunnyChiefHeadings": "Latest updates|Recommendations|Agreements|Decisions|Progress|Open questions|Next steps"
+}

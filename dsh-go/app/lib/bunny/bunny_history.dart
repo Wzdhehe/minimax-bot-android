@@ -149,7 +149,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
   String _role = '', _stateFilter = '', _file = '', _query = '';
   DateTimeRange? _dates;
   String? _cursor;
-  List<_Row> _tasks = [];
+  List<_Row> _spaces = [], _tasks = [];
   _Row _stats = {};
   bool _loading = false, _failed = false, _select = false, _deleting = false;
   int _seq = 0;
@@ -184,7 +184,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
       final data = await widget.call('recall', {
         'op': 'list',
         'query': _query,
-        if (_scope.startsWith('id:')) 'task': _scope.substring(3) else 'scope': _scope,
+        if (_scope.startsWith('space:')) 'space': _scope.substring(6) else if (_scope.startsWith('id:')) 'task': _scope.substring(3) else 'scope': _scope,
         if (_role != '') 'role': _role,
         if (_stateFilter != '') 'state': _stateFilter,
         if (_file != '') 'file': _file == 'yes',
@@ -196,6 +196,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
       });
       if (!mounted || seq != _seq) return;
       setState(() {
+        _spaces = (data['spaces'] as List? ?? []).cast<_Row>();
         _tasks = (data['tasks'] as List).cast<_Row>();
         _stats = Map<String, dynamic>.from(data['stats'] as Map);
         _rows.addAll((data['items'] as List).cast<_Row>());
@@ -318,6 +319,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
       'all': l.bunnyHistoryAll,
       'main': l.bunnyHistoryMain,
       'tasks': l.bunnyHistoryTasks,
+      for (final s in _spaces) 'space:${s['id']}': "${l.bunnySpaces} · ${s['name']}",
       for (final t in _tasks) 'id:${t['id']}': '${t['title']} · ${t['id']}',
     };
     final apply = await showModalBottomSheet<bool>(
@@ -454,6 +456,7 @@ class _BunnyHistoryPageState extends State<BunnyHistoryPage> {
       'all' => l.bunnyHistoryAll,
       'main' => l.bunnyHistoryMain,
       'tasks' => l.bunnyHistoryTasks,
+      _ when _scope.startsWith('space:') => _spaces.where((s) => 'space:${s['id']}' == _scope).firstOrNull?['name'] as String? ?? l.bunnySpaces,
       _ => _tasks.where((t) => 'id:${t['id']}' == _scope).firstOrNull?['title'] as String? ?? l.bunnyHistoryTasks,
     };
     final summary = [

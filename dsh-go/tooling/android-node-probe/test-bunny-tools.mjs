@@ -13,6 +13,8 @@ const CRON_NAMES = ['cron_read','cron_create','cron_update','cron_delete'];
 const FILE_NAMES = ['read','write','edit','grep','glob','web_search','web_fetch','mmx'];
 const ALL_NAMES = [
   ...CRON_NAMES, 'remember', 'work_ledger', 'conversation_search', 'conversation_read',
+  'bunny_task_space_list','bunny_task_space_get','bunny_task_space_create','bunny_task_space_update',
+  'bunny_task_space_context_read','bunny_task_space_context_write','bunny_task_model_list','bunny_task_model_set',
   'send_to_user','assignment_create','session_list','session_get','session_messages',
   'assignment_send','assignment_stop','assignment_cancel','assignment_summary',
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',

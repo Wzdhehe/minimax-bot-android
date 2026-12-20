@@ -3110,6 +3110,50 @@ class L10nEn extends L10n {
   String get bunnyBrowserResumeError => 'Could not resume. Check the task.';
 
   @override
+  String get bunnyChiefBrief => 'Matter brief';
+
+  @override
+  String get bunnyChiefFresh => 'Start fresh';
+
+  @override
+  String get bunnyChiefFreshHint => 'Start a new segment in Bunny. Messages, tasks, briefs and memory are kept.';
+
+  @override
+  String get bunnyChiefSaved => 'New segment started';
+
+  @override
+  String get bunnyChiefConflict => 'Save failed or the brief changed. Copy your draft and reopen to merge.';
+
+  @override
+  String get bunnyChiefNoteScan => 'Check memory suggestions';
+
+  @override
+  String get bunnyChiefNoteHint =>
+      'After 30 idle minutes, explicit preferences are identified on device. Only approved suggestions are saved.';
+
+  @override
+  String get bunnyChiefAdopt => 'Save to memory';
+
+  @override
+  String get bunnyChiefIgnore => 'Dismiss';
+
+  @override
+  String get bunnyChiefDuplicate => 'Possible duplicates';
+
+  @override
+  String get bunnyChiefCaption => 'Attachment search description';
+
+  @override
+  String get bunnyChiefSave => 'Save';
+
+  @override
+  String get bunnyChiefIntro => 'Use projects to organize tasks, briefs and shared files.';
+
+  @override
+  String get bunnyChiefHeadings =>
+      'Latest updates|Recommendations|Agreements|Decisions|Progress|Open questions|Next steps';
+
+  @override
   String get bunnyExecExecution => 'Tasks and execution';
 
   @override
@@ -3397,6 +3441,114 @@ class L10nEn extends L10n {
   String get bunnyHistoryThumbs => 'Including cached thumbnails';
 
   @override
+  String get bunnyNavProjects => 'Projects';
+
+  @override
+  String get bunnyNavNewProject => 'New project';
+
+  @override
+  String get bunnyNavMoreProjects => 'Show more';
+
+  @override
+  String get bunnyNavUnfiled => 'Unfiled task chats';
+
+  @override
+  String get bunnyNavMoreTasks => 'Load more';
+
+  @override
+  String get bunnyNavPlugins => 'Plugins';
+
+  @override
+  String get bunnyNavAssets => 'Assets';
+
+  @override
+  String get bunnyNavChat => 'Chat';
+
+  @override
+  String get bunnyNavMove => 'Move to project';
+
+  @override
+  String get bunnyNavAccount => 'Account';
+
+  @override
+  String get bunnyNavModels => 'Models';
+
+  @override
+  String get bunnyNavMedia => 'Media services';
+
+  @override
+  String get bunnyNavVoice => 'Voice input';
+
+  @override
+  String get bunnyNavAgent => 'Agent';
+
+  @override
+  String get bunnyNavPermission => 'Permissions';
+
+  @override
+  String get bunnyNavTools => 'Tools & capabilities';
+
+  @override
+  String get bunnyNavDevice => 'Device & environment';
+
+  @override
+  String get bunnyNavPhone => 'Phone control';
+
+  @override
+  String get bunnyNavBrowser => 'Built-in browser';
+
+  @override
+  String get bunnyNavGeneral => 'General';
+
+  @override
+  String get bunnyNavAbout => 'About';
+
+  @override
+  String get bunnyNavLicense => 'Open source licenses';
+
+  @override
+  String get bunnyNavBrowserHint =>
+      'Let tasks browse public pages. Turning this off ends the session. Web search and fetch stay available.';
+
+  @override
+  String get bunnyNavVision => 'Visual icon detection';
+
+  @override
+  String get bunnyNavVisionHint =>
+      'Always ask before sharing cropped icons with the task model. Turning this off ends the session.';
+
+  @override
+  String get bunnyNavClear => 'Clear browser session';
+
+  @override
+  String get bunnyNavClearHint =>
+      'Close the page and discard temporary images and approvals. Chats and delivered files will be kept.';
+
+  @override
+  String get bunnyNavUnavailable => 'Could not read browser settings. Try again.';
+
+  @override
+  String get bunnyNavNoTasks => 'No unfiled tasks yet';
+
+  @override
+  String get bunnyNavNoProjects => 'Create a project to organize tasks';
+
+  @override
+  String get bunnyNavPick => 'Choose project';
+
+  @override
+  String get bunnyNavPickHint => 'Only for this request. Clears after sending.';
+
+  @override
+  String get bunnyNavWorkspace => 'Project workspace';
+
+  @override
+  String get bunnyNavFiles => 'Shared files';
+
+  @override
+  String get bunnyNavNoFiles => 'No files delivered in this project yet';
+
+  @override
   String get bunnyNotesTitle => 'Memory & work ledger';
 
   @override
@@ -3521,23 +3673,22 @@ class L10nEn extends L10n {
   String get bunnyNoticesDetail => 'Notification details';
 
   @override
-  String get bunnySpaces => 'Spaces';
+  String get bunnySpaces => 'Projects';
 
   @override
-  String get bunnyNewSpace => 'New space';
+  String get bunnyNewSpace => 'New project';
 
   @override
-  String get bunnyEditSpace => 'Edit space';
+  String get bunnyEditSpace => 'Edit project';
 
   @override
-  String get bunnySpaceName => 'Name';
+  String get bunnySpaceName => 'Project name';
 
   @override
   String get bunnySpaceGoal => 'Goal, constraints and deliverables';
 
   @override
-  String get bunnySpaceHelp =>
-      'New messages and delegated tasks use the selected goal and conversation context. The timeline, library and personal memory remain shared.';
+  String get bunnySpaceHelp => 'Choose a project from + in Bunny to delegate work. Hold a finished task to move it.';
 
   @override
   String get bunnySpaceClear => 'No active space';

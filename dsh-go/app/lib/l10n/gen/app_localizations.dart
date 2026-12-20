@@ -5435,6 +5435,90 @@ abstract class L10n {
   /// **'未能交还浏览器，请检查任务状态'**
   String get bunnyBrowserResumeError;
 
+  /// No description provided for @bunnyChiefBrief.
+  ///
+  /// In zh, this message translates to:
+  /// **'事项简报'**
+  String get bunnyChiefBrief;
+
+  /// No description provided for @bunnyChiefFresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始新对话'**
+  String get bunnyChiefFresh;
+
+  /// No description provided for @bunnyChiefFreshHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Bunny 将从新的对话段开始。历史消息、任务、简报和长期记忆都会保留。'**
+  String get bunnyChiefFreshHint;
+
+  /// No description provided for @bunnyChiefSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开始新对话'**
+  String get bunnyChiefSaved;
+
+  /// No description provided for @bunnyChiefConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败或简报已变更。请复制草稿，重新打开后合并。'**
+  String get bunnyChiefConflict;
+
+  /// No description provided for @bunnyChiefNoteScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查记忆建议'**
+  String get bunnyChiefNoteScan;
+
+  /// No description provided for @bunnyChiefNoteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'空闲 30 分钟后在本机整理明确偏好。仅确认后保存。'**
+  String get bunnyChiefNoteHint;
+
+  /// No description provided for @bunnyChiefAdopt.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存为长期记忆'**
+  String get bunnyChiefAdopt;
+
+  /// No description provided for @bunnyChiefIgnore.
+  ///
+  /// In zh, this message translates to:
+  /// **'忽略'**
+  String get bunnyChiefIgnore;
+
+  /// No description provided for @bunnyChiefDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'可能重复'**
+  String get bunnyChiefDuplicate;
+
+  /// No description provided for @bunnyChiefCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件搜索描述'**
+  String get bunnyChiefCaption;
+
+  /// No description provided for @bunnyChiefSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get bunnyChiefSave;
+
+  /// No description provided for @bunnyChiefIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建项目后，可以维护简报、整理任务和查看共享文件。'**
+  String get bunnyChiefIntro;
+
+  /// No description provided for @bunnyChiefHeadings.
+  ///
+  /// In zh, this message translates to:
+  /// **'最新进展|推进建议|约定|已定事项|进展|待定问题|下一步'**
+  String get bunnyChiefHeadings;
+
   /// No description provided for @bunnyExecExecution.
   ///
   /// In zh, this message translates to:
@@ -5987,6 +6071,216 @@ abstract class L10n {
   /// **'其中缩略图缓存'**
   String get bunnyHistoryThumbs;
 
+  /// No description provided for @bunnyNavProjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目'**
+  String get bunnyNavProjects;
+
+  /// No description provided for @bunnyNavNewProject.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建项目'**
+  String get bunnyNavNewProject;
+
+  /// No description provided for @bunnyNavMoreProjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'展示更多'**
+  String get bunnyNavMoreProjects;
+
+  /// No description provided for @bunnyNavUnfiled.
+  ///
+  /// In zh, this message translates to:
+  /// **'未归类任务会话'**
+  String get bunnyNavUnfiled;
+
+  /// No description provided for @bunnyNavMoreTasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载更多'**
+  String get bunnyNavMoreTasks;
+
+  /// No description provided for @bunnyNavPlugins.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件'**
+  String get bunnyNavPlugins;
+
+  /// No description provided for @bunnyNavAssets.
+  ///
+  /// In zh, this message translates to:
+  /// **'资产'**
+  String get bunnyNavAssets;
+
+  /// No description provided for @bunnyNavChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'聊天'**
+  String get bunnyNavChat;
+
+  /// No description provided for @bunnyNavMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动到项目'**
+  String get bunnyNavMove;
+
+  /// No description provided for @bunnyNavAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号'**
+  String get bunnyNavAccount;
+
+  /// No description provided for @bunnyNavModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型管理'**
+  String get bunnyNavModels;
+
+  /// No description provided for @bunnyNavMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'多媒体服务'**
+  String get bunnyNavMedia;
+
+  /// No description provided for @bunnyNavVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音输入'**
+  String get bunnyNavVoice;
+
+  /// No description provided for @bunnyNavAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'智能体'**
+  String get bunnyNavAgent;
+
+  /// No description provided for @bunnyNavPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'权限管理'**
+  String get bunnyNavPermission;
+
+  /// No description provided for @bunnyNavTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具与能力'**
+  String get bunnyNavTools;
+
+  /// No description provided for @bunnyNavDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备与环境'**
+  String get bunnyNavDevice;
+
+  /// No description provided for @bunnyNavPhone.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机操控'**
+  String get bunnyNavPhone;
+
+  /// No description provided for @bunnyNavBrowser.
+  ///
+  /// In zh, this message translates to:
+  /// **'内置浏览器'**
+  String get bunnyNavBrowser;
+
+  /// No description provided for @bunnyNavGeneral.
+  ///
+  /// In zh, this message translates to:
+  /// **'通用'**
+  String get bunnyNavGeneral;
+
+  /// No description provided for @bunnyNavAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于'**
+  String get bunnyNavAbout;
+
+  /// No description provided for @bunnyNavLicense.
+  ///
+  /// In zh, this message translates to:
+  /// **'开源许可'**
+  String get bunnyNavLicense;
+
+  /// No description provided for @bunnyNavBrowserHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许任务浏览公开网页。关闭会结束当前浏览会话，网页搜索和抓取仍可用。'**
+  String get bunnyNavBrowserHint;
+
+  /// No description provided for @bunnyNavVision.
+  ///
+  /// In zh, this message translates to:
+  /// **'图标视觉定位'**
+  String get bunnyNavVision;
+
+  /// No description provided for @bunnyNavVisionHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次将裁剪后的图标发给任务模型前都会询问。关闭会结束当前浏览会话。'**
+  String get bunnyNavVisionHint;
+
+  /// No description provided for @bunnyNavClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理浏览会话'**
+  String get bunnyNavClear;
+
+  /// No description provided for @bunnyNavClearHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭当前页面，清除临时截图和操作授权。聊天记录与交付文件会保留。'**
+  String get bunnyNavClearHint;
+
+  /// No description provided for @bunnyNavUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取浏览器设置，请重试'**
+  String get bunnyNavUnavailable;
+
+  /// No description provided for @bunnyNavNoTasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有未归类任务'**
+  String get bunnyNavNoTasks;
+
+  /// No description provided for @bunnyNavNoProjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建项目来整理任务'**
+  String get bunnyNavNoProjects;
+
+  /// No description provided for @bunnyNavPick.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择项目'**
+  String get bunnyNavPick;
+
+  /// No description provided for @bunnyNavPickHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅用于本次派发，发送后自动取消选择'**
+  String get bunnyNavPickHint;
+
+  /// No description provided for @bunnyNavWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目工作区'**
+  String get bunnyNavWorkspace;
+
+  /// No description provided for @bunnyNavFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享文件'**
+  String get bunnyNavFiles;
+
+  /// No description provided for @bunnyNavNoFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个项目还没有交付文件'**
+  String get bunnyNavNoFiles;
+
   /// No description provided for @bunnyNotesTitle.
   ///
   /// In zh, this message translates to:
@@ -6230,25 +6524,25 @@ abstract class L10n {
   /// No description provided for @bunnySpaces.
   ///
   /// In zh, this message translates to:
-  /// **'事项空间'**
+  /// **'项目'**
   String get bunnySpaces;
 
   /// No description provided for @bunnyNewSpace.
   ///
   /// In zh, this message translates to:
-  /// **'新建事项'**
+  /// **'新建项目'**
   String get bunnyNewSpace;
 
   /// No description provided for @bunnyEditSpace.
   ///
   /// In zh, this message translates to:
-  /// **'编辑事项'**
+  /// **'编辑项目'**
   String get bunnyEditSpace;
 
   /// No description provided for @bunnySpaceName.
   ///
   /// In zh, this message translates to:
-  /// **'事项名称'**
+  /// **'项目名称'**
   String get bunnySpaceName;
 
   /// No description provided for @bunnySpaceGoal.
@@ -6260,7 +6554,7 @@ abstract class L10n {
   /// No description provided for @bunnySpaceHelp.
   ///
   /// In zh, this message translates to:
-  /// **'切换后，新的主聊消息和派出的任务使用所选事项的目标与对话上下文。历史时间线、资料库和个人记忆仍然共享。'**
+  /// **'在 Bunny 主聊点「＋」选择项目，交给 Bunny 派发任务。长按已结束的任务可调整归属。'**
   String get bunnySpaceHelp;
 
   /// No description provided for @bunnySpaceClear.

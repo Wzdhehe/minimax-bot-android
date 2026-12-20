@@ -131,6 +131,8 @@ void main() {
     expect(find.byKey(const Key('bunny.task.recent')), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.running')), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.old')), findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.drawer.search')));
+    await tester.pumpAndSettle();
     final toggle = find.byKey(const Key('bunny.tasks.archived.toggle'));
     await tester.ensureVisible(toggle);
     await tester.pumpAndSettle();
@@ -500,8 +502,10 @@ void main() {
     expect(calls, ['tasks']);
     expect(find.descendant(of: find.byKey(const Key('bunny.drawer.home')), matching: find.text('Bunny')), findsOneWidget);
     expect(find.text('定时任务'), findsOneWidget);
-    expect(find.text('资料空间'), findsOneWidget);
-    expect(find.text('任务对话'), findsOneWidget);
+    expect(find.text('资产'), findsOneWidget);
+    expect(find.text('未归类任务会话'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.drawer.search')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.tasks.group.waiting')), findsOneWidget);
     expect(find.byKey(const Key('bunny.tasks.group.active')), findsOneWidget);
     expect(find.byKey(const Key('bunny.tasks.group.ended')), findsOneWidget);
@@ -569,7 +573,7 @@ void main() {
     await tester.tap(find.byKey(const Key('bunny.tasks.retry')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.tasks.empty')), findsOneWidget);
-    expect(find.text('还没有任务对话'), findsOneWidget);
+    expect(find.text('还没有未归类任务'), findsOneWidget);
     expect(calls, 2);
   });
 
@@ -676,7 +680,9 @@ void main() {
     expect(find.byKey(const Key('bunny.task.title')), findsOneWidget);
     expect(find.text('汇总 CSV 并生成报告'), findsWidgets);
     expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已完成')), findsOneWidget);
-    expect(find.text('默认空间'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('bunny.task.title'))).data, '默认空间');
+    expect(find.text('默认空间'), findsNWidgets(2));
+    expect(find.byKey(const Key('bunny.fading.glass.fade')),findsOneWidget);
     expect(find.text('report.md 包含每月汇总'), findsOneWidget);
     Navigator.of(tester.element(find.byKey(const Key('bunny.task.title')))).pop();
     await tester.pumpAndSettle();
@@ -1050,8 +1056,8 @@ void main() {
     expect(find.byKey(const Key('bunny.drawer.library')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('bunny.drawer.home')), matching: find.text('Bunny')), findsOneWidget);
     expect(find.text('定时任务'), findsOneWidget);
-    expect(find.text('资料空间'), findsOneWidget);
-    expect(find.text('任务对话'), findsOneWidget);
+    expect(find.text('资产'), findsOneWidget);
+    expect(find.text('未归类任务会话'), findsOneWidget);
     expect(find.byKey(const Key('bunny.task.unread.t1')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('bunny.task.t1')));

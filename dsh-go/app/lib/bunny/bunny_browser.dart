@@ -512,3 +512,124 @@ class _BrowserDispatchState extends State<BunnyBrowserDispatch> with WidgetsBind
     return const LinearProgressIndicator(minHeight: 2);
   }
 }
+
+class BunnyBrowserSettings extends StatefulWidget {
+  const BunnyBrowserSettings({super.key});
+  @override
+  State<BunnyBrowserSettings> createState() => _BunnyBrowserSettingsState();
+}
+
+class _BunnyBrowserSettingsState extends State<BunnyBrowserSettings> {
+  bool busy = false, failed = false, enabled = false, vision = false;
+
+  @override
+  void initState() {
+    super.initState();
+    update();
+  }
+
+  Future<void> update([String? key, bool? value]) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final result = await BunnyBrowser.channel.invokeMapMethod<String, bool>(
+        key == null
+            ? 'browserSettings'
+            : key == 'clear'
+            ? 'browserClear'
+            : 'browserConfigure',
+        {'key': key, 'value': value},
+      );
+      enabled = result!['enabled']!;
+      vision = result['vision']!;
+      failed = false;
+      if (mounted && key == 'clear') {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.bunnyPrefDone)));
+      }
+    } catch (_) {
+      failed = true;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.bunnyNavBrowser)),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (busy) const LinearProgressIndicator(minHeight: 2),
+                if (failed)
+                  ListTile(
+                    title: Text(l.bunnyNavUnavailable),
+                    trailing: const Icon(Icons.refresh),
+                    onTap: () => update(),
+                  )
+                else
+                  Material(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(18),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        SwitchListTile.adaptive(
+                          key: const Key('browser.enabled'),
+                          value: enabled,
+                          title: Text(l.bunnyNavBrowser),
+                          subtitle: Text(l.bunnyNavBrowserHint),
+                          onChanged: busy ? null : (v) => update('enabled', v),
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        SwitchListTile.adaptive(
+                          key: const Key('browser.vision'),
+                          value: enabled && vision,
+                          title: Text(l.bunnyNavVision),
+                          subtitle: Text(l.bunnyNavVisionHint),
+                          onChanged: busy || !enabled ? null : (v) => update('vision', v),
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        ListTile(
+                          title: Text(l.bunnyNavClear),
+                          trailing: const Icon(Icons.delete_outline),
+                          onTap: busy
+                              ? null
+                              : () async {
+                                  final ok = await showDialog<bool>(
+                                    context: context,
+                                    builder: (c) => AlertDialog(
+                                      title: Text(l.bunnyNavClear),
+                                      content: Text(l.bunnyNavClearHint),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(c),
+                                          child: Text(MaterialLocalizations.of(c).cancelButtonLabel),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () => Navigator.pop(c, true),
+                                          child: Text(l.bunnyPrefClear),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (ok == true && mounted) await update('clear');
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

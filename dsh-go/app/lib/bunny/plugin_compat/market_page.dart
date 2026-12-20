@@ -114,7 +114,7 @@ class _Market extends State<BunnyMarketPage> {
         )
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('插件市场')),
+      appBar: AppBar(title: const Text('插件')),
       body: SafeArea(
         child: Column(
           children: [

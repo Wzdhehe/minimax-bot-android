@@ -598,7 +598,7 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
     throw failure('bunny_task_unavailable');
   }
   const sessionScope = mainSessionId;
-  async function listTasks(options = {}) {
+  async function listTasks(options = {}, projectPage) {
     if (!isPlainObject(options)) throw failure('bunny_task_invalid');
     for (const key of Object.keys(options)) {
       if (key !== 'limit') throw failure('bunny_task_invalid');
@@ -618,6 +618,7 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
       summaries.push(projectSummary(view, latest));
     }
     summaries.sort((left, right) => right.updatedAtMs - left.updatedAtMs || left.sessionId.localeCompare(right.sessionId));
+    if (projectPage) return projectPage(summaries);
     const total = summaries.length;
     const page = summaries.slice(0, limit);
     return { ...(sessionScope ? { mainSessionId: sessionScope } : {}), tasks: page, hasMore: total > page.length, total };
