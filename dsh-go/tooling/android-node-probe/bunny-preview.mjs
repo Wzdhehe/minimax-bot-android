@@ -1362,11 +1362,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       try {
         if(body?.op==='mcp' && toolRuntime)return await toolRuntime.manage(body.request,runtimeCtx);
         const result=await plugins.request(body);
-        if(['install','enable','delete'].includes(body?.op))await syncRemote();
+        if(['install','enable','delete'].includes(body?.op) || (body?.op==='repository' && body.confirm))await syncRemote();
         return result;
       }
       catch (e) {
-        return {pluginError: ['INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
+        return {pluginError: ['NO_MATCH','INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
           'PLUGIN_DISABLED','TREE_MISMATCH','ARCHIVE_MISMATCH','SKILL_CONFLICT'].includes(e.message)
           ? e.message : 'INVALID_PACKAGE'};
       }

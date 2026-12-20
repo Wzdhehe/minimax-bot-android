@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Bunny · 公开仓库导入（基线 `75ac7b2`）
+
+在插件页右上角「＋」选择导入插件、添加插件市场或导入技能。市场仅保存公开仓库地址，点开时重新扫描。选择子目录后展示提交短号与包信息，确认后再安装，默认关闭。同名不覆盖。技能独立导入仅保留 SKILL.md。未接 Mini App。构建前按[插件构建说明](../dsh-go/tooling/bunny-plugins/README.md)重新生成移动插件包。
+
+已按官方钉点重建插件包。Node 插件测试 36/36，官方 code-review 技能文本本地快照预览通过。Flutter 首轮确认弹窗期间进度条持续动画导致测试超时，修正后 4 文件 14/14 通过。仓库下载使用测试替身，未验真实 GitHub 网络、APK 或设备。
+
 ## Bunny · 定时任务编辑器、模型切换与 Tool Runtime V2
 
 合并基线为 `8ceaff1`。Tool Runtime 完整包已在 `8d0b688` 接入，保留手机扫码登录、审批卡置底、失效账号处理和单次计划提前执行。构建前用钉点源码在 `dsh-go/tooling/bunny-plugins` 配置 OFFICIAL 和 WEBUI 并运行 `node build.mjs`，再构建 Preview JS。旧插件生成物缺 runtimeSnapshot。未注入 toolHost 或 toolRuntime 时，远程工具保持关闭。Android 端仍需受控代理、凭据存储、OAuth 回调和管理界面。

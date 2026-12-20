@@ -18,6 +18,7 @@ const readerBuild = await build({
 export {parsePluginArchive} from './local-runtime-v2/src/service/plugin-system/plugin/package/archive-format.ts';
 export {computePluginDirectoryDigest} from './local-runtime-v2/src/service/plugin-system/plugin/package/package-contract.ts';
 export {readMiniMaxPluginPackage} from './local-runtime-v2/src/service/plugin-system/plugin/package/minimax-reader.ts';
+export {readAgentPluginPackage} from "./local-runtime-v2/src/service/plugin-system/plugin/package/agent-plugin-reader.ts";
 export {defineRuntimeTool} from './agent-core/src/tools/define.ts';
 export {skillsExtension} from './agent-extension/src/skills.ts';
 export {buildPluginSkillRuntimeName} from './shared/src/plugin-skill-name.ts';

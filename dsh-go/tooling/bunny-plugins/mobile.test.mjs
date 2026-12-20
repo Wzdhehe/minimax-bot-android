@@ -264,3 +264,28 @@ test('only the enabled skill can resolve its helper and resources, absent from t
   assert.equal(t.bundle('demo:review','main.py'),undefined);
   db.close();
 });
+
+test("repository discovery scopes plugins and standalone skills, confirms exact contents and defaults off",async()=>{
+  const db=new DatabaseSync(":memory:"), m=await mobilePlugins(db);
+  const bytes=Buffer.from(zipSync({
+    "repo-sha/examples/tool/plugin.json":strToU8(JSON.stringify({$schema:"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",name:"portable",version:"1.0.0",description:"Test"})),
+    "repo-sha/examples/tool/skills/review/SKILL.md":strToU8(md),
+    "repo-sha/examples/other/.minimax-plugin/plugin.json":strToU8("{}"),
+    "repo-sha/another/SKILL.md":strToU8(md),
+  })).toString("base64");
+  const spec={op:"repository",kind:"local",subdir:"examples",bytes};
+  assert.deepEqual((await m.request(spec)).items,["other","tool"]);
+  await assert.rejects(m.request({...spec,path:"../another"}));
+  await assert.rejects(m.request({...spec,subdir:"missing"}),/NO_MATCH/);
+  for (const [kind,path] of [["local","tool"],["user","tool/skills/review"]]){
+    const choice={...spec,kind,path};
+    const preview=await m.request(choice);
+    assert.equal(m.turn(),null);
+    await assert.rejects(m.request({...choice,confirm:"wrong"}),/CONFLICT/);
+    const approved={...choice,confirm:preview.digest};
+    assert.ok((await m.request(approved)).id);
+    await assert.rejects(m.request(approved),/CONFLICT/);
+    assert.equal(m.turn(),null);
+  }
+  db.close();
+});

@@ -10,8 +10,10 @@ abstract interface class MarketAdmin implements PluginAdmin {
 }
 
 class BunnyMarketPage extends StatefulWidget {
-  const BunnyMarketPage({super.key, required this.admin, this.connectors, this.skills});
+  const BunnyMarketPage({super.key, required this.admin, this.connectors, this.skills, this.importPage});
   final WidgetBuilder? connectors, skills;
+  final Widget Function(String)? importPage;
+
   final MarketAdmin admin;
   @override
   State<BunnyMarketPage> createState() => _Market();
@@ -21,7 +23,7 @@ class _Market extends State<BunnyMarketPage> {
   PluginInfo? data;
   String keyword = '', tag = '';
   bool busy = false;
-  int tab = 0;
+  int tab = 0, revision = 0;
   @override
   void initState() {
     super.initState();
@@ -114,7 +116,35 @@ class _Market extends State<BunnyMarketPage> {
         )
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('插件')),
+      appBar: AppBar(
+        title: const Text('插件'),
+        actions: [
+          if (widget.importPage != null)
+            PopupMenuButton<String>(
+              tooltip: '添加',
+              icon: const Icon(Icons.add),
+              onSelected: (mode) async {
+                final target = await Navigator.push<int>(
+                  context,
+                  MaterialPageRoute(builder: (_) => widget.importPage!(mode)),
+                );
+                if (mounted && target != null)
+                  setState(() {
+                    tab = target;
+                    revision++;
+                  });
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(enabled: false, child: Text('插件')),
+                PopupMenuItem(value: 'plugin', child: Text('从 Git 仓库导入插件')),
+                PopupMenuItem(value: 'market', child: Text('添加插件市场')),
+                PopupMenuDivider(),
+                PopupMenuItem(enabled: false, child: Text('技能')),
+                PopupMenuItem(value: 'skill', child: Text('从 Git 仓库导入技能')),
+              ],
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -137,9 +167,9 @@ class _Market extends State<BunnyMarketPage> {
               child: tab == 3
                   ? widget.connectors?.call(context) ?? const Center(child: Text('连接器服务暂不可用'))
                   : tab == 2
-                  ? widget.skills?.call(context) ?? _Skills(widget.admin)
+                  ? KeyedSubtree(key: ValueKey(revision), child: widget.skills?.call(context) ?? _Skills(widget.admin))
                   : tab == 1
-                  ? BunnyPluginsPage(admin: widget.admin)
+                  ? BunnyPluginsPage(key: ValueKey(revision), admin: widget.admin)
                   : RefreshIndicator(
                       onRefresh: reload,
                       child: ListView.builder(

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHash } from "node:crypto";
 import semver from "semver";
-import { check, parsePackage } from "./archive.mjs";
+import { check, parsePackage, repository } from "./archive.mjs";
 import {
   parsePluginArchive,
   SkillRegistry,
@@ -227,6 +227,15 @@ export async function mobilePlugins(db, remote = false) {
   }
   async function request(a) {
     const { op, id, name } = a;
+    if (op === "repository") {
+      const result = await repository(decode(a.bytes), a.kind, a.subdir, a.path);
+      if (a.path === undefined) return result;
+      const pkg = await parse(a.kind,result);
+      check(pkg.skills.length || (remote && pkg.servers?.length), "UNSUPPORTED");
+      if (!a.confirm) return {digest:sha(result),name:pkg.info.name,version:pkg.info.version,skills:pkg.skills.map(s=>s.name),unsupported:pkg.info.unsupported};
+      check(a.confirm === sha(result),"CONFLICT");
+      return request({op:"install",kind:a.kind,bytes:result.toString("base64")});
+    }
     if (op === "versions") {
       check(Array.isArray(a.entries) && a.entries.length <= 1000);
       return {

@@ -81,7 +81,7 @@ WEBUI 取 mcode-webui/minimax-code 的 78ff70e617f6a778b799f2759d4b362de9fa512f�
 - 账号服务调用 openAccounts(root, optionsFor)。按随机 profile ID 注入独立的 Keystore 支持的 CredentialStore、受限 fetchImpl、region、appVersion、allowedOrigins 和 openVerification。后者用系统浏览器打开经过核验的 HTTPS 地址并显示用户码。OAuth 核心还在 dataDir 写状态与刷新日志，使用私有、禁止备份、与插件隔离的目录。接入前确认服务端对客户端的授权及实际支持范围。
 - BunnyAccount 只桥接 login(alias?)、cancel、status、select(id)、logout、checkIn、usage。别名不表示服务端身份。切换只改变当前选择，退出只撤销当前账号。切换后清空缓存页面并按当前账号重新查询。签到仅在用户主动确认时执行。不得把账号对象或凭据暴露给插件。用量是 MiniMax 积分和订阅额度，不含第三方模型。
 - BunnyMarketPage 用 MarketAdmin 对接 manager.market.catalog()、detail(name)、install(name,version) 和本地管理接口。openPlugins 的 host.market 由主线提供 listMarketplace、getMarketplace（WebUI PluginRegistryClient 的规范化响应）和 downloadAuthorized({name,version})。授权、账号校验和下载均在可信侧完成，仅返回 {bytes,expiresAtMs,package:{name,version,archiveSha256,contentDigest}}。授权必须绑定当前账号、用户确认的插件和版本，切换时作废。安装与更新在本机进行，不同步云端安装记录。已有同名本地包不会被覆盖。用户更新后需要重新启用。
-- 当前覆盖发现、搜索、标签、详情、安装与更新。尚未覆盖 WebUI 的全部 51 项操作、多市场源管理、连接器、桌面 MiniApp 和远程 Git 导入。新增 Flutter 页面文案为中文。
+- 当前覆盖发现、搜索、标签、详情、安装与更新。尚未覆盖 WebUI 的全部 51 项操作、跨仓库市场索引、连接器、桌面 MiniApp 和其他 Git 托管平台。新增 Flutter 页面文案为中文。
 
 ## 订阅模型自动切换
 
@@ -131,3 +131,10 @@ git apply dsh-go/tooling/bunny-plugins/wiring/mmx-policy.patch
 用户取消选择即拒绝。媒体操作可能计费。Flutter 仅处理当前前台页面上可交互的结构化 MMX 请求，按卡片所在页面当前权限设置判断。宿主仍签发一次性请求，原生仍校验请求 ID 与内容，宿主仍校验过期时间及执行状态。不能直接删掉宿主的 MMX gate，直接执行路径会返回 invalid_request。缺少模式、未知命令或格式不符时回到已有人工审批流程。
 
 页面未挂载、退至后台或列表尚未构建卡片时，自动处理可能等待前台显示。仍会生成底层审批记录，系统通知及历史记录沿用主线行为。跨页面重复请求按 ID 去重，选文件串行执行。自动处理失败后不自动重试。当前接线依赖主线 BunnyMmx.approve 和已有供应商可用性检查，登录账号代理的接入单独进行。
+
+## 公开 GitHub 仓库导入
+
+参考官方 [GitHub 来源解析](https://github.com/MiniMax-AI/minimax-code/blob/83d6ef829e74471eef2ab0adfac9fad361c71967/packages/local-runtime-v2/src/service/plugin-system/plugin/import/github-source.ts)。Flutter 设置页独立 HTTPS 客户端只读 api.github.com 和 codeload.github.com，不携带账号凭据，不跟随重定向。支持仓库首页、.git 和 /tree/单段分支或提交/子目录。默认 HEAD 先解析至完整提交号，预览和安装复用同一快照并比对所选内容摘要。
+
+- 整库 ZIP 至多 8 MiB、512 项、解压总量 16 MiB、单文件 4 MiB。目录、文件类型、大小、CRC 沿用本地包检查。插件识别 .minimax-plugin/plugin.json 与根 plugin.json，分别交给官方 MiniMax 和 Agent Plugins 1.0 读取器。无版本的 Agent 包本地记为 0.0.0。独立技能只读不超过 128 KiB 的 SKILL.md。
+- 市场以仓库内插件目录为索引，最多保存 32 个公开来源。不解析外部仓库引用，不后台更新。移除来源保留已安装插件。需要更新时沿用本地 ZIP 更新流程。

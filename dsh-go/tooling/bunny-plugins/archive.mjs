@@ -5,6 +5,7 @@ import {skillResources} from "./ubuntu-resources.mjs";
 import { fromBufferPromise } from "yauzl";
 import {
   readMiniMaxPluginPackage,
+  readAgentPluginPackage,
   SkillRegistry,
   buildPluginSkillRuntimeName,
 } from "./official.generated.mjs";
@@ -14,7 +15,7 @@ export function check(condition, code = "INVALID_PACKAGE") {
 }
 
 // Never give package files executable modes or load JS from the extraction tree.
-async function extract(data, dir) {
+async function extract(data, dir, files) {
   check(Buffer.isBuffer(data) && data.length <= 8 * 1024 * 1024);
   const zip = await fromBufferPromise(data, {
     lazyEntries: true,
@@ -43,8 +44,6 @@ async function extract(data, dir) {
         e.uncompressedSize <= 4 * 1024 * 1024 &&
           (size += e.uncompressedSize) <= 16 * 1024 * 1024,
       );
-      const file = path.join(dir, name);
-      await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
       const chunks = [];
       let length = 0;
       for await (const part of await zip.openReadStreamPromise(e)) {
@@ -53,11 +52,15 @@ async function extract(data, dir) {
       }
       const bytes = Buffer.concat(chunks);
       check(length === e.uncompressedSize && crc32(bytes) === e.crc32);
+      if (files) { files.set(name, bytes); continue; }
+      const file = path.join(dir, name);
+      await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
       await writeFile(file, bytes, { flag: "wx", mode: 0o600 });
     }
   } finally {
     zip.close();
   }
+  if (files) return;
   const entries = await readdir(dir, { withFileTypes: true });
   return entries.length === 1 &&
     entries[0].isDirectory() &&
@@ -77,7 +80,9 @@ export async function parsePackage(data, store, digest) {
         (await computePluginDirectoryDigest(root)).contentDigest === digest,
         "TREE_MISMATCH",
       );
-    const pkg = await readMiniMaxPluginPackage(root, {
+    const names = await readdir(root);
+    const agent = !digest && !names.includes(".minimax-plugin") && names.includes("plugin.json");
+    const pkg = agent ? await readAgentPluginPackage(root, {dataDir: dir}) : await readMiniMaxPluginPackage(root, {
       source: "LOCAL_MINIMAX",
     });
     const registry = new SkillRegistry([
@@ -147,8 +152,8 @@ export async function parsePackage(data, store, digest) {
       info: {
         name: pkg.name,
         title: pkg.displayName || pkg.name,
-        version: pkg.version,
-        description: pkg.description.slice(0, 512),
+        version: pkg.version ?? (agent ? "0.0.0" : undefined),
+        description: (pkg.description ?? "").slice(0, 512),
         skills: skills.map((s) => s.name),
         servers: servers.map((s) => s.name),
         unsupported,
@@ -158,4 +163,41 @@ export async function parsePackage(data, store, digest) {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+// Use the same ZIP limits, CRC and file-type checks before listing or selecting a subtree.
+import { zipSync } from "fflate";
+export async function repository(data, kind, subdir, selected) {
+  check(kind === "local" || kind === "user");
+  const files = new Map();
+  await extract(data, null, files);
+  const wrapper = files.keys().next().value?.split("/")[0];
+  check(wrapper && [...files.keys()].every(k => k.startsWith(wrapper + "/")));
+  const base = wrapper + "/" + (subdir ? subdir + "/" : "");
+  const paths = new Map();
+  for (const key of files.keys()) {
+    if (!key.startsWith(base)) continue;
+    const rel = key.slice(base.length);
+    const suffix = kind === "user" ? "SKILL.md" :
+      rel.endsWith(".minimax-plugin/plugin.json") ? ".minimax-plugin/plugin.json" : "plugin.json";
+    if (rel !== suffix && !rel.endsWith("/" + suffix)) continue;
+    const dir = rel.slice(0,-suffix.length).replace(/\/$/,"");
+    if (dir.split("/").some(x=>x.startsWith("."))) continue;
+    paths.set(dir || ".", key);
+  }
+  check(paths.size, "NO_MATCH");
+  if (selected === undefined) return { items: [...paths.keys()].sort() };
+  check(paths.has(selected));
+  if (kind === "user") return files.get(paths.get(selected));
+  const prefix = base + (selected === "." ? "" : selected + "/");
+  const tree = Object.create(null);
+  for (const [key, bytes] of files) {
+    if (!key.startsWith(prefix)) continue;
+    const name = key.slice(prefix.length);
+    check(!name.split("/").some(x=>["__proto__","constructor","prototype"].includes(x)));
+    tree[name] = bytes;
+  }
+  const bytes = Buffer.from(zipSync(tree,{level:1,mtime:new Date(2000,0,1)}));
+  check(bytes.length <= 8388608,"LIMIT");
+  return bytes;
 }

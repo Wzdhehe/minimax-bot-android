@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'mobile_bridge.dart';
 import 'subscription_usage.dart';
 import 'market_page.dart';
+import 'git_import.dart';
 
 class MobileAccountPage extends StatefulWidget {
   const MobileAccountPage({
@@ -301,6 +302,7 @@ class _AccountPage extends State<MobileAccountPage> {
 }
 
 Widget mobileMarket(MobileAdmin admin) => BunnyMarketPage(
+  importPage:(mode)=>GitImportPage(admin:admin,mode:mode),
   admin: admin,
   skills: (_) => MobileSkills(admin: admin),
   connectors: (_) => const Center(child: Text('连接器与 MCP 尚未开放。不会启动外部命令。')),
