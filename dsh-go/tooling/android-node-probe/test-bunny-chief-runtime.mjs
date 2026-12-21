@@ -141,3 +141,21 @@ test('a model flag cannot reopen a stopped review or close without a user-reques
   assert.equal((await close(false)).ok,false);
   assert.ok((await close(true)).body);
 });
+
+test('official assignment inputs normalize to one versioned mobile grant and reject mixed targets',async()=>{
+  const chief=createChief({tasks:{getTask:async()=>({sessionId:'a',title:'job',state:'completed',turnId:'r'})},
+    check(){},inScope:id=>id==='a',review:async()=>({revision:'rev',current:()=>true,reportKey:'key',
+      requestReview(){assert.fail();},reviewer:['p','m'],gate:'claimed',verdict:'pass'})});
+  const ref={session_id:'a',report_key:'key'};
+  const review=review_of=>chief.invoke('assignment_create',{review_of,prompt:'check'});
+  assert.deepEqual(await review(ref),await chief.invoke('assignment_create',{review_of:'a',report_key:'key',prompt:'check'}));
+  assert.equal((await review({...ref,report_key:'old'})).ok,false);
+  assert.equal((await review({...ref,sessionId:'foreign'})).ok,false);
+  const item={session_id:'a',summary:'checked'};
+  const summarize=items=>chief.invoke('assignment_summary',{items});
+  const card=await summarize([item]);
+  assert.equal(card.body.sessionId,'a');
+  assert.deepEqual(card,await chief.invoke('assignment_summary',{sessionId:'a',summary:'checked'}));
+  assert.equal((await summarize([item,item])).ok,false);
+  assert.equal((await summarize([{...item,deliverables:['unverified']}])).ok,false);
+});
