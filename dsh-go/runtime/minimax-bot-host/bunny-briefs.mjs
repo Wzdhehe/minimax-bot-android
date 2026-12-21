@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Android projection of the Bunny context.md contract. No external file paths.
+import {createBriefRank} from './bunny-brief-rank.mjs';
 import {digestEvents} from './bunny-event-digest.mjs';
 export const headings = ['最新进展', '推进建议', '约定', '已定事项', '进展', '待定问题', '下一步'];
 const editable = new Set(['已定事项', '进展', '下一步']);
@@ -218,8 +219,11 @@ export function createBriefs(db, now = Date.now, scope) {
       .get(session, cutoff.boundary, space ?? null);
     return next?.msg_id === id;
   }
+  const ranking=createBriefRank(db,now,read,tracking);
   function excerpt(sections,space,revision) {
-    return briefExcerpt(sections,space && get.get(space)?.rev===revision ? tracking(space,revision) : {});
+    if(!space || get.get(space)?.rev!==revision) return briefExcerpt(sections);
+    const view=ranking.project(space,revision,sections,tracking(space,revision));
+    return briefExcerpt(view.sections,view.state);
   }
-  return { read, write, tidy, reset, window, firstAfterReset, excerpt };
+  return { read, write, tidy, reset, window, firstAfterReset, excerpt, ranking };
 }

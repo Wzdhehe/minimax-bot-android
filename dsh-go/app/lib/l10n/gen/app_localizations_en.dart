@@ -3135,6 +3135,13 @@ class L10nEn extends L10n {
   String get bunnyMemoryModel => 'Use the model for memory suggestions';
 
   @override
+  String get bunnyRankBriefs => 'Model-assisted project highlights';
+
+  @override
+  String get bunnyRankBriefsHint =>
+      'When idle, send generated task titles and progress snippets across projects to the current chat model to prioritize long briefs. Charges may apply. Manual brief text is excluded and the original stays intact.';
+
+  @override
   String get bunnyMemoryModelHint =>
       'Send newly selected statements and saved preferences to the main chat model to identify durable preferences and corrections. Charges may apply.';
 
