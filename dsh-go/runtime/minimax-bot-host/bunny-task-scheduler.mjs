@@ -1372,7 +1372,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion, scheduled, peerWake, onPeerQueued, onUserAppend } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion, preferSteering, rework, expectedVersion, scheduled, peerWake, onPeerQueued, onUserAppend } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1437,12 +1437,17 @@ export function createBunnyTaskScheduler({
       });
       if (extras?.scope && typeof releaseInput === 'function') reservations.set(inserted.inputId, inserted.extras);
       runtime = store.runtime(sessionId);
-      if (immediate) {
+      // Chief may steer an approved, version-bound instruction. It must
+      // never force-cancel a running tool or a pending permission to do so.
+      const soft = preferSteering === true && expectedVersion && activeHere &&
+        runtime.state === TASK_STATES.running;
+      if (immediate || soft) {
         const active=rounds.get(sessionId);
         if (canSteer(active) && !extras && !scheduled && !peerWake && !rework) {
           (active.steerIds??=new Set()).add(inserted.inputId);
           return {sessionId,requestId:id,kind:TASK_INPUT_KINDS.append,reused:false,advanced:true,steering:'pending'};
         }
+        if (!immediate) return {sessionId,requestId:id,kind:TASK_INPUT_KINDS.append,reused:false};
         const snapshot = controlSnapshot(view, runtime);
         steer = { sessionId, version:snapshot.interruptVersion, advance:true, index:snapshot.queuedMessages.length - 1 };
       }

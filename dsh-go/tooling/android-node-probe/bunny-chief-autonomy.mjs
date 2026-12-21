@@ -234,7 +234,7 @@ export function autonomy({
           .run(JSON.stringify(ids),main,p.key,p.parents).changes) throw Error('version_conflict');
       return {ok:true,status:'waiting_for_dependencies',plan_id:p.key};
     },
-    defer({ group, project, parents, prompt, latestUserText, doneWhen }) {
+    defer({ group, project, parents, prompt, title, latestUserText, doneWhen }) {
       if (
         !settings().auto_wake ||
         !settings().auto_review ||
@@ -251,7 +251,7 @@ export function autonomy({
         group,
         project,
         JSON.stringify(ids),
-        JSON.stringify({ prompt, latestUserText, doneWhen }),
+        JSON.stringify({ prompt, title, latestUserText, doneWhen }),
       );
       const existing = db.prepare('SELECT status,parents FROM bunny_chief_plan WHERE owner=? AND key=?').get(main,key);
       if (existing.status !== 'waiting') throw Error('bunny_plan_' + existing.status);

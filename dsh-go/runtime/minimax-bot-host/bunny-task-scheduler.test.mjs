@@ -1376,3 +1376,28 @@ for (const outcome of ['needs_review','executed','failed']) {
     await second.close();
   });
 }
+
+import {createChief} from '../../tooling/android-node-probe/bunny-chief.mjs';
+for(const mode of ['steer','queue','disabled','stale']) test('Chief approved assignment_send: '+mode,async t=>{
+  const w=createWorld(),sessionId='active';
+  w.addTask(sessionId,{queuedAt:100,content:'initial'});
+  const events=createBunnyTaskEventStore({rawDb:w.rawDb});
+  const s=w.scheduler({events,liveSteering:mode!=='disabled'});
+  t.after(()=>s.close());
+  await s.kick();
+  const run=s.roundFor(sessionId).runId;
+  const chief=createChief({tasks:s,inScope:id=>id===sessionId,review:async()=>null,check(){}});
+  const action='assignment_send',args={session_id:sessionId,content:'correct price',reason:'decision'};
+  for(const bad of [{reason:'other'},{next_turn:'false'},{sessionId:sessionId},{text:'override'},{attachments:['/private']}])
+    assert.equal((await chief.invoke(action,{...args,...bad})).ok,false);
+  const {body}=await chief.invoke(action,{...args,...(mode==='queue'?{next_turn:true}:{})});
+  assert.equal((await s.getTask(sessionId)).queuedMessages.length,0);
+  if(mode==='stale') await s.append({sessionId,text:'newer',requestId:'user1234'});
+  const result=await chief.invoke(action,body,{action,allow:true,targetVersion:body.version,requestId:'id1234'});
+  if(mode==='stale') assert.equal(result.error,'version_conflict');
+  else assert.equal(result.delivery,mode==='steer'?'steering':'queued');
+  assert.equal(s.roundFor(sessionId).runId,run);
+  assert.deepEqual(await s.takeSteering(sessionId,run),mode==='steer'?['correct price']:[]);
+  assert.deepEqual(await s.takeSteering(sessionId,run),[]);
+  assert.equal((await s.getTask(sessionId)).queuedMessages.length,mode==='steer'?0:1);
+});
