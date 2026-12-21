@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 import test from 'node:test';
+import { types } from 'node:util';
 
 function deferred() {
   let resolve;
@@ -17,7 +18,7 @@ for (const url of ['filesystemUrl', 'runtimeUrl']) assert.equal(original.split(`
 const source = original.replace('import(filesystemUrl)', '__mbotImport(filesystemUrl)')
   .replace('import(runtimeUrl)', '__mbotImport(runtimeUrl)');
 
-function fixture({ start, close, importFailure = false, progressFailure = false, stopImmediately = false } = {}) {
+function fixture({ start, close, importFailure = false, progressFailure = false, stopImmediately = false, invalidAsset = false } = {}) {
   const stop = deferred(), started = deferred();
   const phases = [], failures = [], exits = [], assetReads = [];
   let ready = 0, closed = 0, filesystemClosed = 0, imports = 0;
@@ -28,6 +29,7 @@ function fixture({ start, close, importFailure = false, progressFailure = false,
     failed(phase) { failures.push(phase); },
     read(name) {
       assetReads.push(name);
+      if (invalidAsset) return new Uint16Array(4);
       if (name === 'resources') return Buffer.from('[]');
       if (name === 'sqlite-wrapper') return Buffer.from('module.exports = function Database() {};');
       if (name === 'runtime' || name === 'filesystem') return Buffer.from('// signed code fixture');
@@ -44,6 +46,7 @@ function fixture({ start, close, importFailure = false, progressFailure = false,
   const context = {
     process, Buffer, AbortController, Intl, Promise,
     require(name) {
+      if (name === 'node:util') return { types };
       if (name === 'node:fs') return {};
       if (name === 'node:module') return { registerHooks() {} };
       throw Error('unknown builtin');
@@ -64,14 +67,19 @@ function fixture({ start, close, importFailure = false, progressFailure = false,
   };
   const execution = new Script(source, { filename: 'signed-product-bootstrap.cjs' })
     .runInNewContext(context, { timeout: 1000 });
-  return { stop, started, execution, phases, failures, exits, assetReads,
+  // A failed bootstrap exits without invoking the factory. Report the phase
+  // immediately instead of waiting indefinitely for a start that cannot occur.
+  const waitForStart = () => Promise.race([started.promise, execution.then(() => {
+    throw Error('bootstrap exited before factory: ' + failures.join(','));
+  })]);
+  return { stop, waitForStart, execution, phases, failures, exits, assetReads,
     get ready() { return ready; }, get closed() { return closed; },
     get filesystemClosed() { return filesystemClosed; }, get imports() { return imports; } };
 }
 
 test('the product bootstrap passes a live abort signal and fixed milestones to the runtime', async () => {
   const f = fixture();
-  const options = await f.started.promise;
+  const options = await f.waitForStart();
   assert.ok(options.signal instanceof AbortSignal);
   assert.equal(options.signal.aborted, false);
   assert.equal(typeof options.onStartupPhase, 'function');
@@ -95,7 +103,7 @@ test('stop during a pending factory actually aborts that startup and never calls
       reject(Error('private cancellation fixture'));
     }, { once: true }));
   } });
-  await f.started.promise;
+  await f.waitForStart();
   f.stop.resolve();
   await f.execution;
   assert.equal(wasAborted, true);
@@ -116,7 +124,7 @@ test('an already requested stop never starts the factory or publishes ready', as
 test('a stopped loop waits for the actual close promise before exiting', async () => {
   const closing = deferred(), entered = deferred();
   const f = fixture({ close: async () => { entered.resolve(); await closing.promise; } });
-  await f.started.promise;
+  await f.waitForStart();
   f.stop.resolve();
   await entered.promise;
   assert.deepEqual(f.exits, []);
@@ -128,7 +136,7 @@ test('a stopped loop waits for the actual close promise before exiting', async (
 
 test('a diagnostic failure cannot prevent the product bootstrap from starting and stopping', async () => {
   const f = fixture({ progressFailure: true });
-  await f.started.promise;
+  await f.waitForStart();
   f.stop.resolve();
   await f.execution;
   assert.equal(f.ready, 1);
@@ -143,4 +151,12 @@ test('dependency errors report only a fixed failed phase, never the original res
   assert.deepEqual(f.failures, ['runtime_import']);
   assert.deepEqual(f.exits, [1]);
   assert.equal(f.ready, 0);
+});
+
+test('a non-byte APK asset fails before import and does not leave startup pending', async () => {
+  const f = fixture({ invalidAsset: true });
+  await assert.rejects(f.waitForStart(), /bootstrap exited before factory: assets/);
+  assert.equal(f.imports, 0);
+  assert.equal(f.ready, 0);
+  assert.deepEqual(f.exits, [1]);
 });
