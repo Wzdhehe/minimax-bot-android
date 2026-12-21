@@ -11,6 +11,14 @@ import 'bunny_test_support.dart';
 void main() {
   testWidgets('settings route separates provider keys and stores task preferences', (tester) async {
     final client = FakeBunnyClient();
+    var enabled = false;
+    client.handler = (action, body) async {
+      if (action == 'spaces' && body?['op'] == 'skydive') {
+        enabled = body?['enabled'] as bool? ?? enabled;
+        return {'__handled__': true, 'skydive': enabled};
+      }
+      return {};
+    };
     final settings = await memorySettings();
     await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
@@ -20,6 +28,14 @@ void main() {
     expect(find.byKey(const Key('bunny.models.mmx')), findsOneWidget);
     expect(find.text('语音输入'), findsOneWidget);
     expect(find.text('管理供应商'), findsOneWidget);
+    final toggle = find.byKey(const Key('bunny.preferences.skydive'));
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(enabled, isTrue);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
     expect(await settings.immediateSend(), isFalse);
     await tester.ensureVisible(find.text('立即发送'));
     await tester.pumpAndSettle();

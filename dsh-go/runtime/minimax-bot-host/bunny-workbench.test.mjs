@@ -259,3 +259,15 @@ test('review restart after process loss cannot revive an old verdict or bill aut
   assert.equal(attempts,1);
   assert.equal(recovered.gate(f.task,[f.file]),'unread');
 });
+
+test('Skydive defaults off and survives reopening independently of space revisions',()=>{
+  const db=new DatabaseSync(':memory:');
+  const board=createWorkbench({db});
+  assert.equal(board.skydive(),false);
+  assert.equal(board.skydive(true),true);
+  assert.throws(()=>board.skydive('false'),/invalid/);
+  assert.equal(createWorkbench({db}).skydive(),true);
+  assert.equal(board.skydive(false),false);
+  assert.equal(board.read().revision,0);
+  db.close();
+});

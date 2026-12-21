@@ -21,7 +21,35 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
   void initState() {
     super.initState();
     unawaited(_read());
+    unawaited(_readSkydive());
   }
+
+  bool? skydive;
+  bool skydiveFailed = false;
+
+  Future<void> _readSkydive() async {
+    try {
+      final result = await home._taskCall('spaces', {'op': 'skydive'});
+      final enabled = result['skydive'] as bool;
+      if (mounted) setState(() {
+        skydive = enabled;
+        skydiveFailed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => skydiveFailed = true);
+    }
+  }
+
+  Future<void> _setSkydive(bool value) => _run(() async {
+    try {
+      final result = await home._taskCall('spaces', {'op': 'skydive', 'enabled': value});
+      if (result['skydive'] != value) throw const FormatException();
+      if (mounted) setState(() => skydive = value);
+    } catch (_) {
+      await _readSkydive();
+      rethrow;
+    }
+  });
 
   String? version;
   Future<void> open(Widget page) async {
@@ -262,6 +290,18 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                         action: () => open(const BunnyBrowserSettings()),
                       ),
                     ],
+                    SwitchListTile.adaptive(
+                      key: const Key('bunny.preferences.skydive'),
+                      secondary: const Icon(Icons.bolt_outlined),
+                      title: const Text('Skydive'),
+                      subtitle: skydiveFailed
+                          ? TextButton(onPressed: _readSkydive, child: Text(Localizations.localeOf(context).languageCode == 'zh' ? '读取失败，点按重试' : 'Could not load. Tap to retry'))
+                          : Text(Localizations.localeOf(context).languageCode == 'zh'
+                              ? '浏览器和手机操控优先合并多步操作，仍需按原规则审批'
+                              : 'Prefer grouped browser and phone steps. Existing approvals still apply.'),
+                      value: skydive ?? false,
+                      onChanged: busy || skydive == null || skydiveFailed ? null : _setSkydive,
+                    ),
                     tile('ubuntu', Icons.terminal_rounded, l.ubuntuTitle, action: () => open(const UbuntuPage())),
                   ]),
                   section(l.bunnyNavGeneral, [

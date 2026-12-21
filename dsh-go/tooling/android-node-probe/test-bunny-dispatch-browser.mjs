@@ -153,3 +153,22 @@ test('structured project reuse locks the scope for later siblings',async()=>{
     assert.deepEqual(assigned,selected?[]:['a']);
   }
 });
+
+test('Skydive prefers grouped steps only for available tools without changing permissions',async()=>{
+  for(const task of [false,true]){
+    const catalogs=[];
+    for(const skydive of [false,true,false]){
+      const run={model,skydive,role:task?'task':'assistant',mainBrowser:!task,browser:!task,
+        phoneApp:task?'org.example':null,source:{kind:'main',sessionId:'root'}};
+      await coordinate(run,{check(){},input:[{role:'user',content:'check'}],client:{stream({request,onEvent}){
+        const text=JSON.stringify(request.messages);
+        assert.equal(text.includes('Skydive: after'),skydive && !task);
+        assert.equal(text.includes('Skydive: prefer'),skydive && task);
+        catalogs.push(request.tools);
+        onEvent(say('OK'));
+      }}},()=>{});
+    }
+    assert.deepEqual(catalogs[0],catalogs[1]);
+    assert.deepEqual(catalogs[1],catalogs[2]);
+  }
+});

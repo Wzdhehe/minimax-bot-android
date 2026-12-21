@@ -79,7 +79,18 @@ export function createWorkbench({db, session, invalidate, kick}) {
     if (state.slots !== 0 && (slots === 0 || state.slots < slots)) await kick();
     return list();
   }
-  return {read,list,change};
+  // Independent device preference. Toggling it must not invalidate space revisions.
+  db.exec('CREATE TABLE IF NOT EXISTS bunny_skydive (singleton INTEGER PRIMARY KEY CHECK(singleton=1), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)))');
+  const getMode=db.prepare('SELECT enabled FROM bunny_skydive WHERE singleton=1');
+  const setMode=db.prepare('INSERT OR REPLACE INTO bunny_skydive VALUES(1,?)');
+  function skydive(enabled) {
+    if (enabled !== undefined) {
+      if (typeof enabled !== 'boolean') throw Error('bunny_space_invalid');
+      setMode.run(Number(enabled));
+    }
+    return getMode.get()?.enabled===1;
+  }
+  return {read,list,change,skydive};
 }
 
 const hash = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');

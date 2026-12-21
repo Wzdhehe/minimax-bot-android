@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-21 · Skydive 多步操作偏好
+
+- 设置 → 设备中的 Skydive 默认关闭，独立保存到 Bunny 工作库，下一轮读取。参考 [DSH CUA Turbo](https://github.com/howtomakeaname/dsh-skydive/tree/86c9c05f777438dacb00210996091431c24b98db) 的批量操作思路，未安装 macOS 插件。
+- 开启后仅在对应工具可用时向模型建议优先使用浏览器 flow（最多 6 步只读操作）或手机 phone_flow apply（最多 8 步）。关闭保持原有工具和策略。权限、接管和中途停止规则不变，不保证调用次数或提速。
+- Node 工作台与派工浏览器 26/26，Flutter bunny_home 10/10（原有强度按钮命中警告），Linux Preview 模拟浏览器验证默认关闭、开启、重启保留及一次性审批通过。未构建 APK、未测真机或真实模型。
+
 ## 2026-12-21 · 主聊浏览器与 Chief 联合合并
 
 - 仅应用 Bunny-Main-Browser 的 full.patch，基于 f9aa070 合并。主聊使用独立 bunny_main 租约，支持页面预览、接管与交还。任务浏览器保留独立审批路径。保留 Chief 的只读 peer 限制、运行中追加指令、接手和独立复核审批。
