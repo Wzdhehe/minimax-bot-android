@@ -129,6 +129,52 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('lost run-now reply retries only reads and locks stale actions until refreshed', (tester) async {
+    final ops = <String>[];
+    await tester.pumpWidget(
+      bunnyApp(
+        BunnySchedulesPage(
+          call: (action, [body]) async {
+            final op = body!['op'] as String;
+            ops.add(op);
+            if (op != 'list') throw TimeoutException('reply lost');
+            return {
+              'items': [
+                {
+                  'id': 'daily',
+                  'version': ops.length,
+                  'kind': 'reminder',
+                  'prompt': ops.length == 1 ? 'Before' : 'Updated',
+                  'status': 'ready',
+                  'scheduleType': 'cron',
+                  'schedule': '5 9 * * *',
+                  'timezone': 'UTC',
+                  'nextAtMs': DateTime(2030).millisecondsSinceEpoch,
+                },
+              ],
+            };
+          },
+          openTask: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final menu = find.byType(PopupMenuButton<String>);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('立即执行'));
+    await tester.pumpAndSettle();
+    expect(find.text('请刷新确认最新状态'), findsOneWidget);
+    expect(tester.widget<PopupMenuButton<String>>(menu).enabled, isFalse);
+    await tester.pump(const Duration(seconds: 12));
+    await tester.pumpAndSettle();
+    expect(ops, ['list', 'runNow', 'list']);
+    expect(find.text('请刷新确认最新状态'), findsNothing);
+    expect(find.text('Updated'), findsWidgets);
+    expect(tester.widget<PopupMenuButton<String>>(menu).enabled, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('editing a daily plan retains its wall time and named zone', (tester) async {
     final api = ScheduleClient()
       ..job = {
@@ -252,6 +298,7 @@ void main() {
     await tester.tap(find.text('定时任务'));
     await tester.pumpAndSettle();
     expect(find.text('暂无定时任务'), findsOneWidget);
+    expect(find.text('在聊天中新建'), findsOneWidget);
     final add = tester.widget<FloatingActionButton>(find.byKey(const Key('bunny.schedule.add')));
     add.onPressed!();
     add.onPressed!();
@@ -281,6 +328,35 @@ void main() {
     expect(find.text('暂停'), findsOneWidget);
     expect(tester.widget<Text>(find.text('科技日报')).maxLines, 1);
     expect(tester.widget<Text>(find.text(detail)).maxLines, 2);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('paused app skips list polling and refreshes once on return', (tester) async {
+    var reads = 0;
+    await tester.pumpWidget(
+      bunnyApp(
+        BunnySchedulesPage(
+          call: (action, [body]) async {
+            expect(body?['op'], 'list');
+            reads++;
+            return {'items': []};
+          },
+          openTask: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(seconds: 48));
+    final backgroundReads = reads;
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(backgroundReads, 1);
+    expect(reads, 2);
     await tester.pumpWidget(const SizedBox());
   });
 

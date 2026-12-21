@@ -70,7 +70,17 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkNotifications();
+    if (state == AppLifecycleState.resumed) {
+      _checkNotifications();
+      _refreshVisible();
+    }
+  }
+
+  void _refreshVisible() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    // A lost mutation response is ambiguous. Only reread the list, even on resume.
+    if (!_editing && mounted && ModalRoute.of(context)?.isCurrent == true) refresh();
   }
 
   final _notify = NotifyChannel();
@@ -86,9 +96,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
     WidgetsBinding.instance.addObserver(this);
     _checkNotifications();
     refresh();
-    timer = Timer.periodic(const Duration(seconds: 12), (_) {
-      if (!_editing && ModalRoute.of(context)?.isCurrent == true && !failed) refresh();
-    });
+    timer = Timer.periodic(const Duration(seconds: 12), (_) => _refreshVisible());
   }
 
   @override
@@ -138,7 +146,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
   }
 
   Future<void> act(_Data job, String op) async {
-    if (busy) return;
+    if (busy || failed) return;
     if (op == 'runNow' && job['kind'] == 'task') {
       final ok = await showDialog<bool>(
         context: context,
@@ -324,7 +332,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                 ],
 
                 PopupMenuButton<String>(
-                  enabled: !busy && (followup || status != 'dispatching'),
+                  enabled: !busy && !failed && (followup || status != 'dispatching'),
                   onSelected: (op) => act(job, op),
                   itemBuilder: (_) => status == 'unknown'
                       ? [PopupMenuItem(value: 'acknowledge', child: Text(t('核对派发结果', 'Review dispatch')))]
@@ -409,7 +417,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
       shape: const StadiumBorder(),
       elevation: 0,
       icon: const Icon(Icons.add_circle),
-      label: Text(t('聊天', 'Chat')),
+      label: Text(t('在聊天中新建', 'Create in chat')),
     ),
     body: SafeArea(
       child: Center(
@@ -465,7 +473,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                   )
                 else if (jobs == null)
                   const LinearProgressIndicator(),
-                if (jobs?.isEmpty == true)
+                if (!failed && jobs?.isEmpty == true)
                   Padding(
                     padding: EdgeInsets.only(top: MediaQuery.sizeOf(context).height * (blocked ? .10 : .23)),
                     child: Column(
