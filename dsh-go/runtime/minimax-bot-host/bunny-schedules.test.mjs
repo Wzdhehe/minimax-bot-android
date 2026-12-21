@@ -32,8 +32,12 @@ test('pause, restart, edit and delete invalidate earlier revisions', async () =>
   assert.equal(f.start().handle({op:'list'}).items[0].status,'paused');
   const edited = f.handle({...f.list()[0], op:'edit', scheduleType:'cron',hour:10,minutes:5});
   assert.equal(edited.schedule,'5 10 * * *');
-  assert.equal(edited.nextAtMs,Date.UTC(2026,0,1,2,5));
-  f.handle({...edited,op:'delete'});
+  assert.equal(edited.status,'paused');
+  assert.equal(edited.nextAtMs,null);
+  assert.throws(()=>f.handle({...edited,op:'runNow'}),/invalid_schedule/);
+  const resumed=f.handle({...edited,op:'resume'});
+  assert.equal(resumed.nextAtMs,Date.UTC(2026,0,1,2,5));
+  f.handle({...resumed,op:'delete'});
   assert.deepEqual(f.list(),[]);
 });
 test('reminder fires without a model and does not duplicate on restart', async () => {
@@ -390,6 +394,9 @@ test('interrupted recurring work resumes only by choice and never replays the un
       assert.equal(current.session.sessionId,'assigned');
     }
     assert.equal(current.disabled,true);
+    current=restarted.handle({...current,op:'edit',hour:8,minutes:1,prompt:'updated',disabled:false});
+    assert.equal(current.status,'paused');
+    assert.equal(current.nextAtMs,null);
     f.advance(240000);
     await restarted.tick();
     const active=restarted.handle({...current,op:'resume'});

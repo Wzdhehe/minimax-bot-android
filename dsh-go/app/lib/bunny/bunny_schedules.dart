@@ -15,6 +15,13 @@ import 'bunny_tasks.dart';
 
 typedef _Data = Map<String, dynamic>;
 
+bool _isPaused(_Data job) =>
+    job['status'] == 'paused' ||
+    job['scheduleType'] == 'cron' &&
+        job['disabled'] == true &&
+        job['nextAtMs'] == null &&
+        (job['status'] == 'submitted' || job['status'] == 'reviewed');
+
 class BunnyScheduleError implements Exception {
   const BunnyScheduleError(this.code);
   final String code;
@@ -271,9 +278,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
       _ => t('已安排', 'Scheduled'),
     };
     final colors = Theme.of(context).colorScheme;
-    final recovered = daily && job['disabled'] == true && next == null &&
-        (status == 'submitted' || status == 'reviewed');
-    final paused = status == 'paused' || recovered;
+    final paused = _isPaused(job);
     final canResume = paused && (daily || (job['runAtMs'] as int) > DateTime.now().millisecondsSinceEpoch);
     return Card(
       key: ValueKey(job['id']),
@@ -521,6 +526,7 @@ class _EditorState extends State<_Editor> {
   String? error;
   String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
   bool get periodic => repeat == 'minutes' || repeat == 'hours';
+  bool get staysPaused => _isPaused(job);
   bool get bound => mode == 'sessionId' || mode == 'dedicated' && session != null;
   List<_Data> rows(String key) => List<_Data>.from(options?[key] ?? []);
   _Data? get target => rows('sessions').where((r) => r['id'] == session).firstOrNull;
@@ -653,7 +659,7 @@ class _EditorState extends State<_Editor> {
         final ok = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text(t('确认定时执行？', 'Schedule this work?')),
+            title: Text(staysPaused ? t('保存暂停中的计划？', 'Save paused schedule?') : t('确认定时执行？', 'Schedule this work?')),
             content: Text(
               t(
                 '到点会调用工作模型，可能产生费用。工具仍按权限设置审批。',
@@ -812,6 +818,11 @@ class _EditorState extends State<_Editor> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       children: [
+                        if (staysPaused)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(t('保存后仍保持暂停，手动恢复后才会执行。', 'Saving keeps this paused until you resume it.')),
+                          ),
                         group([
                           TextField(
                             controller: name,

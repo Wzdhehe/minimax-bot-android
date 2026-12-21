@@ -133,9 +133,14 @@ with tempfile.TemporaryDirectory() as work:
         desc = os.open(descriptor, os.O_RDONLY)
         # Three worker sockets are reserved for attachment assertions.
         ids=model_ids+(['worker','worker'] if step == 12 else [])
+        if step == 5:
+            ids = ['assistant'] * 4 + ids
         fixture=program.replace(json.dumps(model_ids),json.dumps(ids))
         total_models = len(ids)
         pairs = [socket.socketpair() for _ in range(200 if step == 12 else 100)]
+        # Step 5 exercises two extra approval turns, including replay refusals.
+        if step == 5:
+            pairs.extend(socket.socketpair() for _ in range(60))
         fds = [b.fileno() for a, b in pairs]
         grant, receiver = socket.socketpair()
         child = subprocess.Popen(['node','-e',fixture, *map(Path.resolve, (bundle,Path(work),wrapper)),
@@ -771,6 +776,12 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/schedules', dict(op='pause', id=job['id'], version=plans()[0]['version']))
                 approve(remove)
                 assert plans()[0]['status'] == 'paused'
+                approve(propose('cron_update', dict(cron_id=job['id'], schedule='0 11 * * *')))
+                paused, = plans()
+                assert paused['status'] == 'paused' and paused['schedule'] == '0 11 * * *'
+                assert paused['disabled'] and paused['nextAtMs'] is None
+                approve(propose('cron_update', dict(cron_id=job['id'], enabled=True)))
+                assert plans()[0]['status'] == 'ready' and plans()[0]['nextAtMs'] is not None
                 approve(propose('cron_delete', dict(cron_id=job['id'])))
                 assert not plans()
                 path = '/deliverables/code/main.js'

@@ -151,6 +151,8 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
 
   const pendingFollowup=session=>list().find(j=>j.followup?.session===session && ['ready','dispatching'].includes(j.status));
   const running=new Map();
+  const paused = job => job.status === 'paused' || (job.scheduleType === 'cron' &&
+    job.disabled === true && job.nextAtMs == null && ['submitted','reviewed'].includes(job.status));
   function handle(body) { return change(body,false); }
   function change(body,approved) {
     check(body && typeof body === 'object');
@@ -204,9 +206,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       if (op === 'delete') { remove.run(id); return {}; }
       if (op === 'pause' || op === 'resume') {
         const disabled = op === 'pause';
-        const recovered = previous.scheduleType === 'cron' && previous.disabled === true &&
-          previous.nextAtMs == null && ['submitted','reviewed'].includes(previous.status);
-        check(disabled ? previous.nextAtMs != null : previous.status === 'paused' || recovered);
+        check(disabled ? previous.nextAtMs != null : paused(previous));
         return save({...previous, disabled, nextAtMs: disabled ? null : next(previous, now()),
           status: disabled ? 'paused' : 'ready'});
       }
@@ -270,7 +270,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       job.title = body.title.trim();
     } else if (previous?.title) job.title = previous.title;
     if (previous) {
-      job.nextAtMs = next(job, now());
+      // Editing validates the new time but cannot grant permission to resume.
+      const at = next(job, now());
+      if (paused(previous)) return save({...job, status:'paused', disabled:true, nextAtMs:null});
+      job.nextAtMs = at;
       return save(job);
     }
     const digest = createHash('sha256').update(JSON.stringify([kind, job.prompt, timezone,

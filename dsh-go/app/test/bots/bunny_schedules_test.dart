@@ -159,6 +159,38 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('editing a paused plan explains that saving will not resume it', (tester) async {
+    final api = ScheduleClient()
+      ..job = {
+        'id': 'one',
+        'version': 2,
+        'kind': 'reminder',
+        'prompt': 'Check mail',
+        'status': 'paused',
+        'disabled': true,
+        'scheduleType': 'cron',
+        'schedule': '5 9 * * *',
+        'timezone': 'America/New_York',
+        'nextAtMs': null,
+      };
+    await tester.pumpWidget(bunnyApp(BunnySchedulesPage(call: api.call, openTask: (_) async {})));
+    await tester.pumpAndSettle();
+    expect(find.text('暂停'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑与改期'));
+    await tester.pumpAndSettle();
+    expect(find.text('保存后仍保持暂停，手动恢复后才会执行。'), findsOneWidget);
+    final save = find.byKey(const Key('bunny.schedule.save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(api.changes.single['timezone'], 'America/New_York');
+    expect(api.changes.single['hour'], 9);
+    expect(api.changes.single['minutes'], 5);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('foreground reminder opens its schedule without creating work', (tester) async {
     final api = ScheduleClient()
       ..job = {'id': 'daily', 'status': 'reminded', 'prompt': 'Review report', 'kind': 'reminder', 'timezone': 'UTC'};

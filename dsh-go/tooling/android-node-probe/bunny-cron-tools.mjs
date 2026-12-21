@@ -18,7 +18,7 @@ export const cronTools = [
   tool('cron_create','Propose one schedule only on explicit request. reminder shows a local notification; task starts a new work chat and may spend tokens. Use exactly one of after (10m, 2h), at (ISO with offset), schedule (daily M H * * *). Optional IANA timezone. Requires confirmation; never claim success before approval. Runtime must be alive.',
     {...fields, kind:{type:'string',enum:['reminder','task']}, session:{type:'object',properties:{mode:{type:'string',enum:['new']}},required:['mode']}},
     ['cron_name','prompt','kind'], 'sensitive'),
-  tool('cron_update','Propose a change by exact cron_id. Set enabled alone to pause/resume. Editing a paused plan reactivates it. Same timing rules as cron_create.',
+  tool('cron_update','Propose a change by exact cron_id. Set enabled alone to pause/resume. Editing a paused plan keeps it paused. Same timing rules as cron_create.',
     {...identity,...fields,enabled:{type:'boolean'}}, ['cron_id'], 'sensitive'),
   tool('cron_delete','Propose deleting one schedule by exact cron_id. Existing task chats remain.',identity,['cron_id'],'destructive'),
   tool('self_reminder','Set, reschedule (delay_seconds only), or cancel ONE follow-up in this conversation for an external result without automatic completion. Only for a public HTTPS status URL supplied in this or a recent user message in the same project (no query). Include the URL, known status and what would be new in prompt. Never poll delegated tasks, wait for user replies or chain reminders. Requires explicit approval for schedule, one GET and model use. For ordinary scheduled tasks use cron_create.',
@@ -129,11 +129,13 @@ export function prepareCron(schedules, name, p, {timezone, now, hasWorker, sourc
   if (current?.status === 'unknown') throw Error('schedule_uncertain');
   if (current?.status === 'dispatching') throw Error('version_conflict');
   const ref = current ? {id:current.id,version:current.version} : {};
+  const paused = current?.status === 'paused' || (current?.scheduleType === 'cron' &&
+    current.disabled === true && current.nextAtMs == null && ['submitted','reviewed'].includes(current.status));
   let body;
   if (name === 'cron_delete') body = {...ref,op:'delete'};
   else if (Object.hasOwn(p,'enabled')) {
     check(Object.keys(p).length === 2 && typeof p.enabled === 'boolean' &&
-      (p.enabled ? current.status === 'paused' : current.nextAtMs != null));
+      (p.enabled ? paused : current.nextAtMs != null));
     body = {...ref,op:p.enabled ? 'resume' : 'pause'};
   } else {
     check(create || Object.keys(p).length > 1);
@@ -150,10 +152,11 @@ export function prepareCron(schedules, name, p, {timezone, now, hasWorker, sourc
       ...timeSpec(p,current,now)};
   }
   const job = body.kind ? body : current;
-  const active = !['pause','delete'].includes(body.op);
+  const staysPaused = body.op === 'edit' && paused;
+  const active = !staysPaused && !['pause','delete'].includes(body.op);
   if (active && job.kind === 'task' && !hasWorker) throw Error('bunny_model_unavailable');
   if (body.op === 'resume' && job.scheduleType === 'once') check(job.runAtMs > now);
-  const verb = {create:'新建',edit:'修改并启用',pause:'暂停',resume:'恢复',delete:'删除'}[body.op];
+  const verb = {create:'新建',edit:staysPaused ? '修改并保持暂停的' : '修改并启用',pause:'暂停',resume:'恢复',delete:'删除'}[body.op];
   const label = job.kind === 'task' ? '工作任务' : '提醒';
   const before = body.op === 'edit' ? '原计划：' + describe(current) + '\n改为：' : '';
   const cost = active && job.kind === 'task' ? '\n执行工作任务可能产生模型费用。' : '';
