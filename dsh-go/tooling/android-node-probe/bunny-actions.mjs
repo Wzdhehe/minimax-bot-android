@@ -197,7 +197,7 @@ export const TOOL_REGISTRY = [
 // overwriting an existing target is gated even though normal writes are not;
 // the permission validator adds the overwrite-only constraints for that action.
 export const APPROVAL_ACTIONS = new Set([
-  'assignment_create', // only takes_over is routed to a confirmation card
+  'assignment_create', // takes_over and review_of require confirmation
   ...ubuntuNames, ...remoteTools.map(t=>t.name),
   ...TOOL_REGISTRY.filter(tool => tool.risk === 'sensitive' || tool.risk === 'destructive').map(tool => tool.name),
   'deliver_file', 'write', 'phone_flow', 'browser',
@@ -1639,7 +1639,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         if (!tools.some(t => t.name === action.name && visibleTool(t, noteContext, recall))) throw Error('unexpected_action');
       }
       if (agent==='assistant' && chief && !depth &&
-          actions.some(a=>['assignment_create','background_task'].includes(a.name) && !Object.hasOwn(a.params,'takes_over'))) {
+          actions.some(a=>['assignment_create','background_task'].includes(a.name) && !Object.hasOwn(a.params,'takes_over') && !Object.hasOwn(a.params,'review_of'))) {
         if (run.projectRoute?.ambiguous) {
           segments.splice(0,segments.length,'多个项目与目标相符，请从「＋」选择本次派发的项目。');
           return;
@@ -1711,7 +1711,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
         continue;
       }
-      if (isChief(action.name) && (action.name !== 'assignment_create' || Object.hasOwn(action.params,'takes_over'))) {
+      if (isChief(action.name) && (action.name !== 'assignment_create' || Object.hasOwn(action.params,'takes_over') || Object.hasOwn(action.params,'review_of'))) {
         if (!chief || agent !== 'assistant' || depth !== 0) throw Error('unexpected_action');
         let result=await chief.invoke(action.name,action.params);
         check();

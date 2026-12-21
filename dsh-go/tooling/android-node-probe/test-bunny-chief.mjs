@@ -368,3 +368,25 @@ test('assignment_claim_verdict reads the current outcome without accepting or by
   assert.equal((await approve()).ok,true);
   assert.equal(accepted,1);
 });
+
+test('review_of binds the exact report, focus, selected reviewer and approval',async()=>{
+  let calls=0,reviewer=['native','a'];
+  const task={sessionId:'job',state:'completed',title:'job',turnId:'turn'};
+  const chief=createChief({tasks:{getTask:async()=>task},inScope:()=>true,check(){},
+    review:async()=>({revision:'v1',current:()=>true,gate:'unread',reportKey:'key',reviewer,
+      requestReview:async focus=>{assert.equal(focus,'check amount');calls++;}})});
+  const action='assignment_create',args={review_of:'job',prompt:'check amount'};
+  for(const extra of [{report_key:'stale'},{takes_over:'other'},{depends_on:['other']}]){
+    assert.equal((await chief.invoke(action,{...args,...extra})).ok,false);
+  }
+  const {body}=await chief.invoke(action,args);
+  assert.equal(body.report_key,'key');
+  const apply=(params=body)=>chief.invoke(action,params,{action,source:{kind:'main'},allow:true,targetVersion:body.version});
+  assert.equal((await apply({...body,prompt:'changed'})).ok,false);
+  reviewer=['native','b'];
+  assert.equal((await apply()).ok,false);
+  assert.equal(calls,0);
+  reviewer=['native','a'];
+  assert.equal((await apply()).next,'assignment_claim_verdict');
+  assert.equal(calls,1);
+});

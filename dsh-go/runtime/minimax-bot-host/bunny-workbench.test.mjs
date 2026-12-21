@@ -196,3 +196,19 @@ test('a long series of steering corrections cannot earn a pass with omitted requ
   await reviews.start('t','r',{wait:true});
   assert.equal(reviews.status(task,[]).verdict,'partial');
 });
+
+test('focused review refuses changed inputs before billing',async t=>{
+  let calls=0;
+  const f=fixture(async(system,input)=>{calls++;assert.equal(JSON.parse(input).reviewFocus,'verify pricing');return verdict;});
+  t.after(()=>f.db.close());
+  const expectedRevision=f.review.revision(f.task,[f.file]);
+  const run=()=>f.review.start('a','turn',{wait:true,focus:'verify pricing',expectedRevision});
+  f.file.version='v2';
+  await assert.rejects(run(),/version_conflict/);
+  assert.equal(calls,0);
+  f.file.version='v1';
+  await run();
+  assert.equal(calls,1);
+  assert.equal(f.status().verdict,'pass');
+  await assert.rejects(run(),/version_conflict/);
+});

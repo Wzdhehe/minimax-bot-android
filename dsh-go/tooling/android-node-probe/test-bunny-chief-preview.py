@@ -114,6 +114,20 @@ dependencies='''
                 request('bunny/send',dict(text='Deny',askId=row['id'],permission=dict(decision='deny',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
                 wait_for('completed')
+                action('assignment_create',dict(review_of=other,prompt='Recheck evidence for the display size'))
+                request('bunny/send',dict(text='继续独立复核屏幕尺寸',dispatchProject=childTask['worklineId']))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='assignment_create' and card['params']['review_of']==other
+                assert card['params']['report_key']
+                assert board()['usage']['review']==0
+                response(json.dumps(dict(verdict='pass',reason='Reviewed size')))
+                response('Rechecked')
+                request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                wait_for('completed')
+                assert board()['usage']['review']==1,board()['usage']
+                assert len(board()['tasks'])==2
                 action('session_send',dict(session_id=other,content='Check display size against the previous result'))
                 request('bunny/send',dict(text='继续转交资料核对',dispatchProject=childTask['worklineId']))
                 row=wait_for('completed')['messages'][-1]

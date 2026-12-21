@@ -617,12 +617,31 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
               const space=worklines.sessionSpace(id);
               return run.spaceId ? space===run.spaceId : !space || space===defaultSpace;
             },
-            async review(t) {
+            async review(t,verification) {
               if (t.state!=='completed') return null;
               const page=await taskQuery.getTask({sessionId:t.sessionId,limit:1});
               const items=taskFiles(t.sessionId);
               const revision=reviews.revision(page.task,items);
+              let request;
+              if (verification) {
+                const model=override('review',await selection('assistant'));
+                const last=taskEvents.list(t.sessionId,{afterSeq:Math.max(0,page.task.latestSeq-1),limit:1}).events.at(-1);
+                const reportKey=last?.type==='task.ended' && last.roundId && main.rawDb.prepare(
+                  "SELECT report_key FROM bunny_task_reports WHERE session_id=? AND dedupe_key=? AND state='completed'"
+                ).get(t.sessionId,'task:ended:round:'+last.roundId)?.report_key;
+                if (model && reportKey) request={
+                  reportKey,reviewer:[model.providerId,model.modelId],
+                  async requestReview(focus) {
+                    const valid=()=>enabled() && !ctx.signal.aborted && taskEvents.latestSeq(t.sessionId)===page.task.latestSeq;
+                    await reviews.start(t.sessionId,t.turnId,{valid,expectedRevision:revision,focus,wait:true,sources:observedSources});
+                    ctx.check();
+                    const gate=reviews.gate(page.task,taskFiles(t.sessionId));
+                    if (!valid() || !['unread','claimed'].includes(gate)) throw Error('version_conflict');
+                  },
+                };
+              }
               return {
+                ...request,
                 verdict:reviews.status(page.task,items)?.verdict ?? null,
                 gate:reviews.gate(page.task,items),
                 claim:()=>reviews.claim(page.task,revision),
