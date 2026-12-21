@@ -115,7 +115,7 @@ class PhoneFlowTest {
         }
     }
     @Test fun cardIsExactAndOneUse() {
-        assertEquals("Phone Use · demo.app · act\n1. 点击「Search」\n2. 等待「Result」\n本次将打开应用并向任务模型提供可见文字。只允许这一次？",
+        assertEquals("Phone Use · demo.app · act\n1. 点击「Search」\n2. 等待「Result」\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？",
             PhonePlan(plan).question)
         assertFalse(send(start).getBoolean("ok"))
         approve()

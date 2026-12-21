@@ -1535,13 +1535,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _answerPermission(String id, String decision, Map<String, dynamic> permission,
-      {bool browserGrant = false}) async {
+      {bool deviceGrant = false}) async {
     if (sending || waiting || !ready) {
-      if (browserGrant) throw StateError('busy');
+      if (deviceGrant) throw StateError('busy');
       return;
     }
     final text = decision == 'allow' ? label('允许', 'Allow') : label('拒绝', 'Deny');
-    await _sendPayload({'text': text, 'askId': id, 'permission': permission}, propagateFailure: browserGrant);
+    await _sendPayload({'text': text, 'askId': id, 'permission': permission}, propagateFailure: deviceGrant);
   }
 
   Map<String, dynamic>? _assistantModelEntry() {
@@ -2401,8 +2401,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               onPermissionDecision: (id, decision, permission) {
                 closeDetail?.call();
                 return _answerPermission(id, decision, permission,
-                    browserGrant: decision == 'allow' && ask['permission'] is Map &&
-                        ask['permission']['action'] == 'browser');
+                    deviceGrant: decision == 'allow' && ask['permission'] is Map &&
+                        const {'browser', 'phone_flow'}.contains(ask['permission']['action']));
               },
               busy: sending || waiting,
             ),

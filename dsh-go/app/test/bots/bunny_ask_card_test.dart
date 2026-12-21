@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_ask_card.dart';
 import 'package:flutter/material.dart';
+import 'package:dsh_app/bunny/bunny_phone.dart';
 import 'package:dsh_app/bunny/bunny_browser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,6 +50,37 @@ Map<String, dynamic> _permissionAsk(DateTime base, Map<String, dynamic> permissi
 };
 
 void main() {
+  for (final fail in [false, true]) {
+    testWidgets('main phone grants once and revokes on failed submission, fail=$fail', (tester) async {
+      final calls = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(BunnyPhone.channel, (call) async {
+        expect(call.arguments['id'], 'perm_main_phone');
+        expect(call.arguments['question'], 'Phone plan');
+        calls.add(call.method);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(BunnyPhone.channel, null));
+      final base = DateTime.now();
+      final ask = _permissionAsk(base, _permission(base, action: 'phone_flow', requestId: 'perm_main_phone'))
+        ..addAll(_steps('Phone plan'));
+      await tester.pumpWidget(bunnyApp(Scaffold(body: BunnyAskCard(
+        messageId: 'a', ask: ask, onSkip: (id) async {}, onAnswer: (id,text) async {},
+        onPermissionDecision: (id, decision, payload) async {
+          calls.add(decision);
+          if (fail) throw StateError('offline');
+        },
+      ))));
+      await tester.tap(find.byKey(const Key('bunny.ask.option.a.0.allow')));
+      await tester.pump();
+      expect(calls, isEmpty);
+      await tester.tap(find.byKey(const Key('bunny.ask.submit.a')));
+      await tester.pumpAndSettle();
+      expect(calls, ['phoneApprove', 'allow', if (fail) 'phoneRevoke']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('main browser: explicit setting issues a single native grant, then submits approval', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final calls=<String>[];

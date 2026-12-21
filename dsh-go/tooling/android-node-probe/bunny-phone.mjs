@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Phone Use is available only in the top-level delegated Android task.
+// Phone Use is available in main chat and top-level Android tasks.
 // A plan is inert until Main binds the exact visible card to a one-use approval.
 const actions = ['tap','input','scroll','wait','expect'];
 const modes = ['observe','act','apply','watch','task'];
@@ -43,7 +43,7 @@ export function phoneQuestion(p) {
     if (typeof p.vision !== 'string' || !/^[A-Za-z0-9_.-]{1,128} \/ [A-Za-z0-9._:/-]{1,256}$/.test(p.vision)) return null;
     lines.push('本次可将所选应用窗口截图发送给 '+p.vision+'，不再逐张询问。');
   }
-  lines.push('本次将打开应用并向任务模型提供可见文字。只允许这一次？');
+  lines.push('本次将打开应用并向当前会话模型提供可见文字。只允许这一次？');
   const question = lines.join('\n');
   return question.length <= 490 ? question : null;
 }

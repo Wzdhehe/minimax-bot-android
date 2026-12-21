@@ -37,7 +37,7 @@ test('full access cannot skip Android approval or change task scope',async()=>{
   assert.equal(run.ask.permission.risk,'high');
   validatePermissionCard(run.ask.permission);
   assert.deepEqual(run.ask.permission.params,params);
-  assert.equal(phoneQuestion(params),'Phone Use · demo.app · act\n1. 点击「Search」\n2. 等待「Result」\n本次将打开应用并向任务模型提供可见文字。只允许这一次？');
+  assert.equal(phoneQuestion(params),'Phone Use · demo.app · act\n1. 点击「Search」\n2. 等待「Result」\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？');
 });
 test('denied, malformed and injected plans never start',async()=>{
   const client=native();
@@ -306,5 +306,22 @@ test('visual taps reject missing frames, invalid positions and subsequent points
     const client={stream:async({onEvent})=>onEvent(event(line+'\nDONE\n'))};
     await assert.rejects(selectSteps(client,model,null,withFrame?{mbot_phone_frame:frame}:{},0,2,async i=>sent.push(i)));
     assert.deepEqual(sent,expected ? [1] : [],line);
+  }
+});
+
+test('main chat exposes only ready device plugins, no worker required',async()=>{
+  for(const phone of [false,true]) for(const browser of [false,true]){
+    const run={model,mainPhone:true,mainBrowser:true,phoneApp:phone?app:null,browser,directOnly:true,
+      source:{kind:'main',sessionId:'root'}};
+    await coordinate(run,{input:input(),check(){},chief:{},client:{stream({request,onEvent}){
+      const names=request.tools.map(t=>t.function.name);
+      assert.equal(names.includes('phone_flow'),phone);
+      assert.equal(names.includes('browser'),browser);
+      const prompt=JSON.stringify(request.messages);
+      assert.equal(prompt.includes('Use the built-in phone_flow directly'),phone);
+      assert.equal(prompt.includes('Prefer direct browser use'),browser);
+      assert.ok(!prompt.includes('Delegate phone_flow'));
+      onEvent(event('OK'));
+    }}},()=>{});
   }
 });

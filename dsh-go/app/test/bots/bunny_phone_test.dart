@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('ordinary Phone Use requires matching active app and excludes sensitive or visual plans', () {
     const state={'app':'demo.app','enabled':true,'connected':true,'version':'1','busy':false};
-    String plan(String steps) => 'Phone Use · demo.app · act\n$steps\n本次将打开应用并向任务模型提供可见文字。只允许这一次？';
+    String plan(String steps) => 'Phone Use · demo.app · act\n$steps\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？';
     final valid=plan('1. 点击「搜索」\n2. 滚动「down」');
     expect(BunnyPhone.ordinary(valid,state),isTrue);
     for(final key in state.keys) {
@@ -99,7 +99,7 @@ void main() {
     addTearDown(()=>messenger.setMockMethodCallHandler(BunnyPhone.channel,null));
     final req=BunnyTaskRequest.fromMap({
       'requestId':'perm_abcdefgh','kind':'permission','status':'pending',
-      'question':'Phone Use · demo.app · observe\n本次将打开应用并向任务模型提供可见文字。只允许这一次？',
+      'question':'Phone Use · demo.app · observe\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？',
       'permission':{'action':'phone_flow','risk':'high','expiresAt':DateTime.now().millisecondsSinceEpoch+60000},
     },sessionId:'s');
     final prompts=BunnyPhonePrompts();
@@ -300,7 +300,7 @@ void main() {
     await tap(find.text('Demo'));
     expect(find.text('com.example.demo'), findsOneWidget);
     await tap(find.text('Accessibility service'));
-    expect(find.text('Ready for tasks'), findsOneWidget);
+    expect(find.text('Ready for chat and tasks'), findsOneWidget);
     await tap(find.byKey(toggle));
     expect(find.text('Disabled'), findsOneWidget);
     await tap(find.text('Uninstall plugin'));

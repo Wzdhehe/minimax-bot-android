@@ -8,7 +8,7 @@ class BunnyPhone {
         state['app'] is! String || text.length > 490) return false;
     final lines = text.split('\n');
     if (lines.length < 2 || lines.length > 10 ||
-        lines.removeLast() != '本次将打开应用并向任务模型提供可见文字。只允许这一次？') return false;
+        lines.removeLast() != '本次将打开应用并向当前会话模型提供可见文字。只允许这一次？') return false;
     final header = lines.removeAt(0).split(' · ');
     if (header.length != 3 || header[0] != 'Phone Use' || header[1] != state['app'] ||
         !const {'observe','act','apply','watch'}.contains(header[2]) ||
@@ -142,8 +142,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                   'Stop control and clear the selected app. Your blocked list and chat history will remain.',
                 )
               : t(
-                  '授权后可读取所选应用的文字、点击、填写和滚动。普通查看、滚动和搜索可自动执行。截图外发需确认。文字可能留在任务记录。Android 14 及以上的图片输入模型还会收到该窗口截图，本批内不逐张询问。请避开隐私内容，可随时点浮窗停止。',
-                  'Allow automatic reading, scrolling and search in one app. Sharing screenshots requires approval. Labels can remain in history. On Android 14+, image-capable task models may receive window screenshots within the approved plan without further prompts. Avoid private data. Tap Stop to interrupt.',
+                  '授权后可读取所选应用的文字、点击、填写和滚动。主聊需逐批确认，任务中普通查看、滚动和搜索可自动执行。截图外发需确认。文字可能留在会话记录。Android 14 及以上的图片输入模型还会收到该窗口截图，本批内不逐张询问。请避开隐私内容，可随时点浮窗停止。',
+                  'Main chat asks per plan. Tasks can automate reading, scrolling and search in one app. Sharing screenshots requires approval. Labels can remain in history. On Android 14+, image-capable models may receive window screenshots within the approved plan without further prompts. Avoid private data. Tap Stop to interrupt.',
                 ),
         ),
         actions: [
@@ -277,7 +277,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                 subtitle: Text(
                   enabled
                       ? t('每次使用都要询问，包括完全访问', 'Always ask, even with full access')
-                      : t('已关闭 · 仅允许任务会话使用', 'Off · Task sessions only'),
+                      : t('已关闭 · 开启后主聊和任务均可使用', 'Off · Available for main chat and tasks when enabled'),
                 ),
                 value: enabled,
                 onChanged: busy ? null : (v) => v ? confirm(false) : call('phoneEnable', {'on': false}),
@@ -370,7 +370,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                                     Text('Phone Use', style: Theme.of(context).textTheme.titleMedium),
                                     Text(
                                       ready
-                                          ? t('可在任务中使用', 'Ready for tasks')
+                                          ? t('可在主聊和任务中使用', 'Ready for chat and tasks')
                                           : enabled
                                           ? t('待配置', 'Setup required')
                                           : installed
@@ -397,8 +397,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                           const SizedBox(height: 14),
                           Text(
                             t(
-                              '仅限一个任务会话、一个应用。任务模型开启「图片」输入后，Android 14 及以上自动使用窗口截图辅助识别。其他情况只用控件文字。',
-                              'One task and app at a time. Image input enables window screenshots on Android 14+. Other models and devices use labels only.',
+                              '主聊和任务均可使用，同一时间限一个会话、一个应用。Android 14 及以上且当前模型支持图片时，经确认可使用窗口截图。',
+                              'Main chat and tasks share one app at a time. Screenshots require approval and image input on Android 14+. Other models and devices use labels only.',
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -468,8 +468,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                       padding: const EdgeInsets.all(12),
                       child: Text(
                         t(
-                          '普通查看、滚动和搜索可自动执行，敏感操作仍需确认或接管。停用后会断开无障碍服务。',
-                          'Reading, scrolling and search can run automatically. Sensitive actions need approval or takeover. Disabling disconnects accessibility.',
+                          '主聊需逐批确认，任务中普通查看、滚动和搜索可自动执行。停用后会断开无障碍服务。',
+                          'Main chat asks per plan. Tasks can automate reading, scrolling and search. Disabling disconnects accessibility.',
                         ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),

@@ -70,7 +70,7 @@ internal class PhonePlan(json: JSONObject) {
             PhoneStep(op,target,value)
         }
         if (vision != null) lines.add("本次可将所选应用窗口截图发送给 $vision，不再逐张询问。")
-        lines.add("本次将打开应用并向任务模型提供可见文字。只允许这一次？")
+        lines.add("本次将打开应用并向当前会话模型提供可见文字。只允许这一次？")
         question = lines.joinToString("\n")
         ensurePhone(question.length <= 490)
     }

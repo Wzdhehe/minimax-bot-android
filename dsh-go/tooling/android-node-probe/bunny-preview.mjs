@@ -520,6 +520,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       };
       run.skydive=board.skydive();
       run.mainBrowser=true;
+      run.mainPhone=true;
+      if (!(run.permission?.action==='phone_flow' && run.permission.allow)) {
+        Object.assign(run,await phoneStatus(ctx.client,run.model,ctx.signal));
+      }
       run.requireBrowserSkill=true;
       Object.assign(run,await browserStatus(ctx.client,run.model,ctx.signal));
       run.browserLease=browserLeases.get(MAIN_BROWSER)?.lease ?? randomUUID();

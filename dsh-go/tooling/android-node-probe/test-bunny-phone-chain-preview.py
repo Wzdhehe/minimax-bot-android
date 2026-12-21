@@ -13,10 +13,11 @@ end = head.index("    if (web?.mmx", start)
 head = head[:start]+"""
     if (web?.browser) throw Error('browser_unavailable');
     if (web?.phone) {
-      if (modelId!=='worker') throw Error('wrong_role');
+      if (modelId==='assistant' && web.phone==='status' && !phoneLog.some(x=>JSON.parse(x).phone==='end')) throw Error('unavailable');
+      if (modelId!=='worker' && modelId!=='assistant') throw Error('wrong_role');
       phoneLog.push(JSON.stringify(web)); write('/proc/self/cwd/phone-log', phoneLog.join(String.fromCharCode(10)));
       if (web.phone==='release') throw Error('fixture_end');
-      const index=modelIds.indexOf('worker');
+      const index=modelIds.indexOf(modelId);
       modelIds.splice(index,1);
       return providers.splice(index,1)[0];
     }
@@ -51,7 +52,7 @@ scenario = r"""
                 pending=wait_task('waiting_approval')['task']['pendingRequest']
                 assert pending['kind']=='permission' and pending['permission']['action']=='phone_flow'
                 assert pending['permission']['risk']=='high' and pending['permission']['expiresAt']>0 and pending['expiresAtMs']>0
-                assert pending['steps'][0]['question']=='Phone Use · demo.app · act\n1. 点击「Search」\n本次将打开应用并向任务模型提供可见文字。只允许这一次？'
+                assert pending['steps'][0]['question']=='Phone Use · demo.app · act\n1. 点击「Search」\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？'
                 log=Path(work,'phone-log')
                 assert [json.loads(line)['phone'] for line in log.read_text().splitlines()]==['status']
                 for _ in range(3): phone(ok=True,app='demo.app',screen=['Search'],session='lease')
@@ -64,6 +65,30 @@ scenario = r"""
                 assert calls[1]['approval']==pending['requestId']
                 assert calls[2]['session']=='lease' and calls[2]['index']==1
                 assert len(request('bunny/spaces',dict(op='list'))['tasks'])==1
+                def direct(**data):
+                    target=providers.pop(0)
+                    raw(target,[dict(web=dict(phone=True,**data))],False)
+                    target.sendall(b'data: [DONE]\n\n')
+                    target.shutdown(socket.SHUT_WR)
+                direct(ok=True,app='demo.app',vision=False)
+                action('phone_flow',dict(app='demo.app',mode='act',steps=[dict(op='tap',target='Search')]))
+                request('bunny/send',dict(text='Tap Search directly on my phone',directOnly=True))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='phone_flow' and card['risk']=='high'
+                assert len(log.read_text().splitlines())==6
+                decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                for _ in range(3): direct(ok=True,app='demo.app',screen=['Search'],session='main-lease')
+                direct(ok=True,app='demo.app',vision=False)
+                response('Done directly')
+                request('bunny/send',decision)
+                assert 'Done directly' in wait_for('completed')['messages'][-1]['text']
+                request('bunny/send',decision,expect=409)
+                calls=[json.loads(line) for line in log.read_text().splitlines()][5:]
+                assert [c['phone'] for c in calls]==['status','start','step','end','status'],calls
+                assert calls[1]['approval']==card['requestId'] and calls[2]['session']=='main-lease'
+                assert len(request('bunny/spaces',dict(op='list'))['tasks'])==1
 """
 exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
-print('PASS: old chat, real assignment receipt, one approval, simulated Phone Use tap')
+print('PASS: delegated and main chat Phone Use, separate approvals, no extra task or replay')
