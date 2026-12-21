@@ -2128,8 +2128,20 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       if (value == null || !mounted) return;
       try {
-        await _taskCall('recall', {'op':caption?'caption':'reaction','id':row['id'],'value':value});
-        if (mounted) await _reloadMessages();
+        final field = caption ? 'caption' : 'reaction';
+        final saved = await _taskCall('recall', {'op': field, 'id': row['id'], 'value': value});
+        if (!mounted || saved['ok'] != true) return;
+        // State only carries the latest page. Patch the loaded row, including
+        // an older page, without reviving a row removed during the request.
+        final index = messages.indexWhere((item) => item['id'] == row['id']);
+        if (index < 0) return;
+        final updated = BunnyData.of(messages[index]);
+        if (value.isEmpty) {
+          updated.remove(field);
+        } else {
+          updated[field] = value;
+        }
+        setState(() => messages = List<BunnyData>.of(messages)..[index] = updated);
       } catch (_) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnySpaceFailure)));
       }

@@ -174,6 +174,49 @@ void main() {
     expect(find.byKey(const Key('bunny.loadOlder')), findsNothing);
   });
 
+  testWidgets('older attachment supports setting and clearing a reaction and editing its saved caption', (tester) async {
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      {'id': 'new', 'role': 'assistant', 'text': '最新回复'},
+    ];
+    client.state['nextCursor'] = 'before';
+    client.older = [
+      {'id': 'old', 'role': 'user', 'text': '附件', 'file': 'notes.txt', 'read': true},
+    ];
+    client.handler = (action, body) async => action == 'recall' ? {'__handled__': true, 'ok': true} : {};
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: await memorySettings())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.loadOlder')));
+    await tester.pumpAndSettle();
+    final bubble = find.byKey(const Key('bunny.bubble.old'));
+    Future<void> choose(String label) async {
+      await tester.ensureVisible(bubble);
+      await tester.longPress(bubble);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+    await choose('👍');
+    expect(find.descendant(of: bubble, matching: find.text('👍')), findsOneWidget);
+    await choose('👍');
+    expect(find.text('👍'), findsNothing);
+    await choose('附件搜索描述');
+    final field = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextFormField));
+    await tester.enterText(field, '  会议记录  ');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: bubble, matching: find.text('会议记录')), findsOneWidget);
+    await choose('附件搜索描述');
+    expect(tester.widget<TextFormField>(field).initialValue, '会议记录');
+    await tester.enterText(field, '');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('会议记录'), findsNothing);
+    final edits = client.calls.where((c) => c.$1 == 'recall').map((c) => c.$2!);
+    expect(edits.map((e) => e['value']), ['👍', '', '会议记录', '']);
+    expect(edits.every((e) => e['id'] == 'old'), isTrue);
+  });
+
   testWidgets('failed turn shows error and retries the previous message', (tester) async {
     final client = FakeBunnyClient();
     client.state['messages'] = [
