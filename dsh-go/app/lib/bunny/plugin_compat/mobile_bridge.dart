@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 
 import 'market_page.dart';
+import 'market_compatibility.dart';
 import 'plugins_page.dart';
 
 typedef MobileCall = Future<Map<String, dynamic>> Function(String, [Map<String, dynamic>?]);
@@ -13,7 +14,7 @@ const _channel = MethodChannel('minimax/bot-settings');
 Future<dynamic> accountCall(String op, [Map<String, dynamic> fields = const {}]) =>
     _channel.invokeMethod('bunnyAccount', {...fields, 'op': op});
 
-class MobileAdmin implements MarketAdmin, LocalUpdates {
+class MobileAdmin implements MarketAdmin, LocalUpdates, PagedMarket {
   MobileAdmin(this.call);
   final MobileCall call;
   final _previous = <String, String>{};
@@ -25,7 +26,35 @@ class MobileAdmin implements MarketAdmin, LocalUpdates {
 
   Future<List<PluginInfo>> items(String op) async => (await request(op))['items'].cast<PluginInfo>();
   @override
-  Future<List<PluginInfo>> list() => items('list');
+  Future<List<PluginInfo>> list() async {
+    final result = await request('list');
+    final rows = (result['items'] as List).cast<PluginInfo>();
+    bool? ubuntu;
+    if (rows.any((p) => (p['scriptCount'] ?? 0) > 0)) {
+      try {
+        final info = await const MethodChannel('bunny/ubuntu').invokeMapMethod<String, dynamic>('status');
+        ubuntu = info?['available'] == true;
+      } catch (_) {}
+    }
+    final live = MarketCompatibility(remote: result['remote'] == true, ubuntu: ubuntu);
+    for (final row in rows) {
+      row.addAll(
+        live.describe(
+          [
+            if ((row['skills'] as List).isNotEmpty) 'Skills',
+            if ((row['servers'] as List).isNotEmpty) 'MCP',
+            for (final v in row['unsupported'] as List)
+              if (v != 'MCP') v as String,
+          ],
+          installed: true,
+          scripts: (row['scriptCount'] ?? 0) > 0,
+          connected: (row['connected'] as List).isNotEmpty,
+        ),
+      );
+    }
+    return rows;
+  }
+
   @override
   Future<void> enable(String name, bool enabled) async {
     await request('enable', {'id': 'plugin:$name', 'enabled': enabled});
@@ -78,6 +107,8 @@ class MobileAdmin implements MarketAdmin, LocalUpdates {
         'mcp_server_count': 'MCP',
         'app_count': 'App',
         'hook_count': 'Hooks',
+        'agent_count': 'Agent',
+        'miniapp_count': 'Mini App',
       }.entries) {
         if ((c[entry.key] ?? 0) > 0) tag.add({'key': entry.value, 'displayName': entry.value});
       }
@@ -89,41 +120,70 @@ class MobileAdmin implements MarketAdmin, LocalUpdates {
         'author': p['author'] ?? '',
         'capabilityLabels': [for (final t in tag) t['key']],
         'tags': tag,
-        'supported': (c['skill_count'] ?? 0) > 0,
       });
     }
-    final states =
-        (await request('versions', {
-              'entries': [
-                for (final p in inputs) {'name': p['name'], 'version': p['version']},
-              ],
-            }))['items']
-            as List;
+    final result = await request('versions', {
+      'entries': [
+        for (final p in inputs) {'name': p['name'], 'version': p['version']},
+      ],
+    });
+    bool? signed;
+    try {
+      signed = (await accountCall('status'))['authenticated'] == true;
+    } catch (_) {}
+    final live = MarketCompatibility(remote: result['remote'] == true, signedIn: signed);
+    final states = result['items'] as List;
     for (var i = 0; i < inputs.length; i++) {
       final p = inputs[i], s = states[i];
+      p.addAll(
+        live.describe(
+          (p['capabilityLabels'] as List).cast<String>(),
+          needsDownload: const ['install', 'update'].contains(s['action']),
+        ),
+      );
       p['action'] = p['supported'] == true ? s['action'] : 'unavailable';
       if (s['previous'] != null) p['previous'] = s['previous'];
-      if (p['action'] == 'unavailable') p['unavailableReason'] = '当前移动版只加载声明式 Skills，或此版本不兼容';
+      if (p['action'] == 'unavailable') p['unavailableReason'] = p['supported'] == true ? '版本不兼容' : '当前没有可执行的能力';
     }
     return inputs;
   }
 
   @override
-  Future<PluginInfo> catalog() async {
-    final entries = <String, Map>{};
-    final seen = <String>{};
-    String cursor = '';
-    do {
-      if (!seen.add(cursor) || seen.length > 20) throw const FormatException();
-      final response = await _page('catalog', {'cursor': cursor});
-      for (final p in response['plugins'] as List) {
-        entries[p['name']] = p;
-      }
-      cursor = response['has_more'] == true ? response['next_cursor'] as String : '';
-    } while (cursor.isNotEmpty);
-    final plugins = await project(entries.values.toList());
+  Future<PluginInfo> catalog() => page('');
+  @override
+  Future<PluginInfo> page(String cursor, {bool cached = false}) async {
+    final PluginInfo raw;
+    if (cached) {
+      final saved = await request('marketPage', {'cursor': cursor});
+      if (saved['page'] is! Map) throw StateError('cache_miss');
+      raw = Map<String, dynamic>.from(saved['page']);
+    } else {
+      raw = await _page('catalog', {'cursor': cursor});
+      if (raw['base_resp']?['status_code'] != null && raw['base_resp']['status_code'] != 0)
+        throw const FormatException();
+    }
+    final next = raw['has_more'] == true ? raw['next_cursor'] as String : '';
+    if (raw['has_more'] == true && (next.isEmpty || next == cursor || next.length > 2048))
+      throw const FormatException();
+    final plugins = await project(raw['plugins'] as List);
+    if (!cached) {
+      // Store only the allowlisted catalogue fields, never account or download data.
+      final entries = [
+        for (final p in raw['plugins'])
+          {
+            for (final k in ['name', 'version', 'display_name', 'author', 'description', 'capabilities']) k: p[k],
+          },
+      ];
+      try {
+        await request('marketPage', {
+          'cursor': cursor,
+          'page': {'plugins': entries, 'has_more': next.isNotEmpty, 'next_cursor': next},
+        });
+      } catch (_) {}
+    }
     return {
       'plugins': plugins,
+      'next': next,
       'tags': {
         for (final p in plugins)
           for (final t in p['tags']) t['key']: t,

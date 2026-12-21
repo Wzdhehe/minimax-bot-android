@@ -81,8 +81,8 @@ class _Page extends State<BunnyPluginsPage> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
               tr(
-                '新插件默认停用。启用后模型可以读取技能说明。当前移动版不会运行 MCP、脚本或 Hooks。',
-                'New plugins start disabled. Enabling exposes skill instructions to the model. MCP, scripts and hooks are not executed on mobile.',
+                '新插件默认停用。启用后模型可以读取技能和参考资料。脚本需通过 Ubuntu 授权。',
+                'New plugins start disabled. Skills and references are readable when enabled. Scripts require Ubuntu authorization.',
               ),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
@@ -118,11 +118,18 @@ class _Page extends State<BunnyPluginsPage> {
             title: Text(item['title'] as String),
             subtitle: Text("$name · ${item['version']} · ${item['source'] == 'market' ? 'MiniMax' : '本地'}"),
             value: enabled,
-            onChanged: busy || (servers.isEmpty || item["mobile"] == true) && skills.isEmpty
+            onChanged:
+                busy ||
+                    (!enabled &&
+                        !(item["supported"] as bool? ??
+                            (skills.isNotEmpty || servers.isNotEmpty && item["mobile"] != true)))
                 ? null
                 : (v) => refresh(() => widget.admin.enable(name, v)),
           ),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(item['description'] as String)),
+          if (item['compatibility'] is String) ListTile(subtitle: Text(item['compatibility'])),
+          if (values('added').isNotEmpty)
+            ListTile(title: const Text('新版新增能力'), subtitle: Text(values('added').join('、'))),
           if (skills.isNotEmpty)
             ListTile(
               leading: const Icon(Icons.menu_book_outlined),

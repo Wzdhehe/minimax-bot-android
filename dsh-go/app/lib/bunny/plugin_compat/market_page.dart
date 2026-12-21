@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'plugins_page.dart';
+
+abstract interface class PagedMarket {
+  Future<PluginInfo> page(String cursor, {bool cached = false});
+}
 
 abstract interface class MarketAdmin implements PluginAdmin {
   Future<PluginInfo> catalog();
@@ -24,22 +30,109 @@ class _Market extends State<BunnyMarketPage> {
   String keyword = '', tag = '';
   bool busy = false;
   int tab = 0, revision = 0;
+  final scroll = ScrollController();
+  final search = TextEditingController();
+  final seen = <String>{};
+  String next = '';
+  bool loading = false, offline = false, failed = false;
+  Timer? debounce;
+
   @override
   void initState() {
     super.initState();
+    scroll.addListener(nearEnd);
     reload();
   }
 
-  Future<void> reload() async {
-    if (busy) return;
-    setState(() => busy = true);
-    try {
-      data = await widget.admin.catalog();
-    } catch (_) {
-      data = null;
-    } finally {
-      if (mounted) setState(() => busy = false);
+  @override
+  void dispose() {
+    debounce?.cancel();
+    search.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void nearEnd() {
+    if (tab == 0 && !failed && scroll.hasClients && scroll.position.extentAfter < 240 && next.isNotEmpty) load(next);
+  }
+
+  Future<void> reload() => load('');
+  void merge(PluginInfo page, String cursor, bool cached) {
+    final more = page['next'] as String? ?? '';
+    if (more.isNotEmpty && (more == cursor || (cursor.isNotEmpty && seen.contains(more))))
+      throw const FormatException();
+    final rows = <String, Map>{};
+    final tags = <String, Map>{};
+    for (final source in [if (cursor.isNotEmpty && data != null) data!, page]) {
+      for (final row in source['plugins'] as List) {
+        rows[row['name']] = row;
+      }
+      for (final t in source['tags'] as List? ?? []) {
+        tags[t['key']] = t;
+      }
     }
+    setState(() {
+      if (cursor.isEmpty) {
+        seen.clear();
+        offline = false;
+      }
+      seen.add(cursor);
+      next = seen.length < 20 ? more : '';
+      offline = offline || cached;
+      data = {'plugins': rows.values.toList(), 'tags': tags.values.toList()};
+    });
+  }
+
+  Future<void> load(String cursor) async {
+    if (busy || loading || !mounted) return;
+    setState(() {
+      loading = true;
+      failed = false;
+    });
+    final admin = widget.admin;
+    final paged = admin is PagedMarket ? admin as PagedMarket : null;
+    try {
+      if (paged != null && data == null) {
+        try {
+          final page = await paged.page(cursor, cached: true);
+          if (mounted) merge(page, cursor, true);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      final page = paged == null ? await admin.catalog() : await paged.page(cursor);
+      if (mounted) merge(page, cursor, false);
+    } catch (_) {
+      if (!mounted) return;
+      if (paged != null && cursor.isNotEmpty) {
+        try {
+          final saved = await paged.page(cursor, cached: true);
+          if (mounted) merge(saved, cursor, true);
+          return;
+        } catch (_) {}
+      }
+      if (mounted)
+        setState(() {
+          offline = data != null;
+          failed = cursor.isNotEmpty || data == null;
+        });
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+        if (!failed && (keyword.isNotEmpty || tag.isNotEmpty))
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) nearEnd();
+          });
+      }
+    }
+  }
+
+  void filter(String value) {
+    debounce?.cancel();
+    debounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      setState(() => keyword = value.trim().toLowerCase());
+      if (keyword.isNotEmpty && next.isNotEmpty) load(next);
+    });
   }
 
   Future<void> inspect(String name) async {
@@ -69,7 +162,7 @@ class _Market extends State<BunnyMarketPage> {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Text("声明能力 · ${(d['capabilityLabels'] as List).join(' / ')}"),
                 ),
-              if (d['capabilityLabels'] != null) const Text('移动版仅加载 Skills 文本。外部工具、应用和命令不可用。'),
+              if (d['compatibility'] is String) Text(d['compatibility']),
               for (final field in ['skills', 'servers'])
                 if ((d[field] as List?)?.isNotEmpty == true)
                   ListTile(
@@ -162,7 +255,7 @@ class _Market extends State<BunnyMarketPage> {
                 if (tab == 0) reload();
               },
             ),
-            if (busy) const LinearProgressIndicator(),
+            if (busy || loading) const LinearProgressIndicator(),
             Expanded(
               child: tab == 3
                   ? widget.connectors?.call(context) ?? const Center(child: Text('连接器服务暂不可用'))
@@ -173,9 +266,10 @@ class _Market extends State<BunnyMarketPage> {
                   : RefreshIndicator(
                       onRefresh: reload,
                       child: ListView.builder(
+                        controller: scroll,
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.all(16),
-                        itemCount: items.length + 1,
+                        itemCount: items.length + 1 + (next.isEmpty ? 0 : 1),
                         itemBuilder: (ctx, i) {
                           if (i == 0)
                             return Column(
@@ -185,8 +279,8 @@ class _Market extends State<BunnyMarketPage> {
                                     prefixIcon: Icon(Icons.search),
                                     hintText: '搜索插件、作者或描述',
                                   ),
-                                  onChanged: (s) => setState(() => keyword = s.trim().toLowerCase()),
-                                  controller: null,
+                                  onChanged: filter,
+                                  controller: search,
                                 ),
                                 SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
@@ -207,15 +301,28 @@ class _Market extends State<BunnyMarketPage> {
                                     ],
                                   ),
                                 ),
-                                if (!busy && items.isEmpty) Text(data == null ? '市场暂不可用，请下拉刷新' : '没有符合条件的插件'),
+                                if (offline) const Text('正在显示缓存目录，下拉重试'),
+                                if (!busy && !loading && items.isEmpty && next.isEmpty)
+                                  Text(data == null ? '市场暂不可用，请下拉刷新' : '没有符合条件的插件'),
                               ],
+                            );
+                          if (i > items.length)
+                            return TextButton(
+                              onPressed: loading ? null : () => load(next),
+                              child: Text(failed ? '重试加载' : '加载更多'),
                             );
                           final p = items[i - 1];
                           return Card(
                             child: ListTile(
                               leading: const Icon(Icons.extension_outlined),
                               title: Text(p['title']),
-                              subtitle: Text(p['description'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(p['description'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                                  if (p['compatibility'] is String) Text(p['compatibility']),
+                                ],
+                              ),
                               trailing: Text(switch (p['action']) {
                                 'installed' => '已安装',
                                 'local' => '本地',
