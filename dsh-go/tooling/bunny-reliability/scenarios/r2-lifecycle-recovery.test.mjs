@@ -57,10 +57,14 @@ async function killAndWait(run) {
 
 async function runToCompletion(mode, env, timeoutMs = 12000) {
   const run = spawnChild(mode, env);
-  const result = await Promise.race([
-    run.exited,
-    delay(timeoutMs).then(() => { run.child.kill('SIGKILL'); throw Error('child timeout ' + mode); }),
-  ]);
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      run.child.kill('SIGKILL');
+      reject(Error('child timeout ' + mode));
+    }, timeoutMs);
+  });
+  const result = await Promise.race([run.exited, timeout]).finally(() => clearTimeout(timer));
   assert.equal(result.code, 0, 'child ' + mode + ' failed: ' + run.getStderr() + run.getStdout());
   return JSON.parse(readFileSync(env.BUNNY_OUT, 'utf8'));
 }
@@ -399,4 +403,28 @@ test('R2 SQLite running rows reconcile with official turn status and dedupe comp
   assert.ok(reused.every(result => result.delivered === true && result.reused === true));
   assert.equal(reused[0].messageId, reused[1].messageId);
   db2.close();
+});
+
+test('R2 SIGKILL after file commit and before approval receipt requires review without another write', async t => {
+  const temp = makeTempDir('r2-write-receipt-');
+  t.after(() => temp.cleanup());
+  const env = {...baseEnv(temp.directory), BUNNY_TASK_ID:'task-write',
+    BUNNY_REQUEST_ID:'perm_33333333-3333-4333-8333-333333333333'};
+  const run = spawnChild('write_before_receipt',env);
+  t.after(()=>{ if(run.child.exitCode===null && !run.child.signalCode) run.child.kill('SIGKILL'); });
+  const marker = await waitJson(env.BUNNY_MARKER, value=>value.phase==='write_committed');
+  assert.equal(marker.status,'claimed');
+  assert.ok(marker.version);
+  assert.equal((await killAndWait(run)).signal,'SIGKILL');
+  for (const recovered of [1,0]) {
+    const result=await runToCompletion('recover_write_receipt',env);
+    assert.equal(result.recovered,recovered);
+    assert.equal(result.receipt,'needs_review');
+    assert.equal(result.request,'needs_review');
+    assert.equal(result.state,'failed');
+    assert.equal(result.submits,0);
+    assert.equal(result.count,1);
+    assert.equal(result.file.version,marker.version);
+    assert.equal(result.file.text,'rows,units\n2,42');
+  }
 });

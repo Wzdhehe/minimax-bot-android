@@ -127,6 +127,47 @@ if (mode === 'queued_hold') {
     completion: world.assignmentState[taskId]?.completion ?? null,
   });
   world.db.close();
+} else if (mode === 'write_before_receipt' || mode === 'recover_write_receipt') {
+  const db = newDb();
+  const files = createDeliverableStore({db});
+  const permissions = createPermissionStore({db,now});
+  const world = makeWorld({db,permissionStore:permissions});
+  const requestId = env.BUNNY_REQUEST_ID;
+  const sch = world.scheduler({readPermission:permissions.get});
+  if (mode === 'write_before_receipt') {
+    world.addTask(taskId,{content:promptFor(taskId),queuedAt:100});
+    files.deliver({name:'units.csv',content:'draft'});
+    const ask = makePermissionCard({
+      requestId,action:'deliver_file',params:{name:'units.csv',content:'rows,units\n2,42'},
+      risk:'high',source:{kind:'task',sessionId:taskId},createdAt:now(),files,
+    });
+    world.setSubmitHandler(({submission,turnId})=>{
+      setTimeout(()=>{
+        const permission = sch.roundFor(taskId)?.permission;
+        if (!permission) {
+          world.finish(sch,submission,'completed',{ask,replyIds:['assistant-'+turnId+'-0']});
+          return;
+        }
+        if (!permission.allow || permission.requestId!==requestId) throw Error('wrong_permission');
+        const saved=files.deliver({...permission.params,baseVersion:permission.targetVersion,source:'task:'+taskId});
+        // Simulate the narrow gap after commit but before permissions.finish.
+        marker({phase:'write_committed',version:saved.version,status:permissions.get(requestId).status});
+      },5);
+    });
+    await sch.kick();
+    await waitState(sch,taskId,['waiting_approval']);
+    await sch.resolvePermission({requestId,decision:'allow'});
+    hold();
+  } else {
+    const recovered=permissions.recoverInterrupted(now());
+    await sch.recover();
+    await sch.kick();
+    const [file]=files.list({}).files;
+    out({recovered,receipt:permissions.get(requestId).outcome,request:sch.listRequests(taskId)[0].outcome,
+      state:(await sch.getTask(taskId)).state,submits:world.calls.submitsLog.length,
+      file:files.read(file.id),count:files.list({}).files.length});
+    db.close();
+  }
 } else if (mode === 'waiting_approval_hold') {
   const db = newDb();
   const permissions = createPermissionStore({ db, now });

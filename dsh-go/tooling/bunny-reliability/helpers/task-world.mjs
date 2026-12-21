@@ -276,6 +276,7 @@ export function createTaskWorld({
       releaseInput: options.releaseInput,
       createPermission: options.createPermission ?? ports.createPermission,
       claimPermission: options.claimPermission ?? ports.claimPermission,
+      readPermission: options.readPermission,
       createId: options.createId,
     });
   }
