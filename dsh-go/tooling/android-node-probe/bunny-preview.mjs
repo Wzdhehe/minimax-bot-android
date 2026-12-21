@@ -1514,7 +1514,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     try { await taskReports.flushPending(); } catch { /* pending reports retry on the next poll */ }
     await recall.sweep().catch(()=>{});
     const requests = await taskQuery.listPendingRequests();
-    return { mainSessionId, requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
+    return { mainSessionId, active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
     if (path === '/plugins') {

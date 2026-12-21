@@ -317,6 +317,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Timer? pollTimer;
   final _progressPace = BunnyPollPace();
   Timer? _taskInboxTimer;
+  int _taskInboxSeconds = 4;
   StreamSubscription<NotifyTap>? _noticeTaps;
   final _pendingNotices = <NotifyTap>[];
   bool _navigatingNotice = false;
@@ -507,6 +508,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     // Refresh through the merge path so loaded older pages and the anchor stay.
     if (mounted && data != null && !busy && !sending) unawaited(_load(reconnect: false));
     if (mounted && data != null && !failed) {
+      _taskInboxSeconds = 4;
       _scheduleTaskInbox();
       unawaited(_refreshTaskInbox());
     }
@@ -800,6 +802,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _openNoticeWhenReady();
       _progressPace.observe(changed: true);
       if (activeId != null) _poll(id, activeId);
+      _taskInboxSeconds = 4;
       _scheduleTaskInbox();
       unawaited(_refreshTaskInbox());
     } catch (_) {
@@ -885,8 +888,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _taskInboxTimer?.cancel();
     _taskInboxTimer = null;
     if (!mounted || _backgrounded || data == null || failed) return;
-    _taskInboxTimer = Timer(const Duration(seconds: 4), () {
+    _taskInboxTimer = Timer(Duration(seconds: _taskInboxSeconds), () {
       if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent == false) {
+        _taskInboxSeconds = 4;
+        _scheduleTaskInbox();
+        return;
+      }
       unawaited(_refreshTaskInbox().whenComplete(() {
         if (mounted && !_backgrounded && data != null && !failed) _scheduleTaskInbox();
       }));
@@ -907,6 +915,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         for (final entry in inbox.requests)
           if (!_handledTaskRequests.contains(entry.request.requestId)) entry,
       ];
+      // Older runtimes omit active. Only back off after confirmed idle polls.
+      final idle = response['active'] == false && inbox.requests.isEmpty && !changed && !busy && !sending;
+      _taskInboxSeconds = idle && baseline != null ? (_taskInboxSeconds < 16 ? _taskInboxSeconds * 2 : 16) : 4;
       if (requests.isNotEmpty && baseline != null) {
         final known = _taskRequests.map((entry) => entry.request.requestId).toSet();
         for (final entry in requests) {
@@ -924,6 +935,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         if (mounted && !failed) _taskReportBaseline = signature;
       }
     } catch (_) {
+      _taskInboxSeconds = 4;
       // Keep the last pending cards; the next poll or action retries.
     } finally {
       _taskInboxFetching = false;
@@ -1918,7 +1930,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     await _reloadMessages();
-    if (mounted) unawaited(_refreshTaskInbox());
+    if (!mounted) return;
+    _taskInboxSeconds = 4;
+    _scheduleTaskInbox();
+    unawaited(_refreshTaskInbox());
   }
 
   Future<void> _openPlugins() async {

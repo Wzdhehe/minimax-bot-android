@@ -689,7 +689,11 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
   }
   async function listPendingRequests() {
     let summaries;
-    try { summaries = await tasks.listTasks(); } catch (error) { throw queryFailure(error); }
+    // Candidates only. getTask below rechecks session scope and current status.
+    try {
+      summaries = typeof tasks.listWaitingTasks === 'function'
+        ? await tasks.listWaitingTasks() : await tasks.listTasks();
+    } catch (error) { throw queryFailure(error); }
     if (!Array.isArray(summaries)) throw failure('bunny_task_unavailable');
     const pending = [];
     for (const summary of summaries) {
