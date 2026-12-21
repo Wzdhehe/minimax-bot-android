@@ -2245,7 +2245,7 @@
   "bunnyPrefSendMode": "任务运行中发送消息",
   "bunnyPrefWait": "排队发送",
   "bunnyPrefNow": "立即发送",
-  "bunnyPrefNowInfo": "中断当前回复，优先发送新消息。等待授权或回答时仍会排队。",
+  "bunnyPrefNowInfo": "普通文字会在当前模型或工具步骤结束后插入本轮。附件和授权续轮可能中断重启，等待授权或回答时仍会排队。",
   "bunnyPrefWaitInfo": "当前回复结束后按顺序发送，可拖动排序或随时引导。",
   "bunnyPrefArchive": "任务自动归档",
   "bunnyPrefArchiveInfo": "按最后活动时间收起已结束的任务，可在侧栏查看。",

@@ -391,10 +391,10 @@ export function createBunnyTaskScheduler({
   createPermission,
   claimPermission,
   recordRoundEnded,
-  onSteer,
   recoverDispatch,
   resumeReadOnly,
   validPeerWake,
+  liveSteering = false,
   turnStatus,
   events,
   onTaskEnded,
@@ -417,6 +417,56 @@ export function createBunnyTaskScheduler({
   }
   const eventSink = events && typeof events.append === 'function' ? events : null;
   const store = createStore(rawDb, now);
+  // A receipt references the original queue row. No second copy of user text.
+  rawDb.exec('CREATE TABLE IF NOT EXISTS bunny_task_steering(input_id INTEGER UNIQUE NOT NULL,turn_id TEXT NOT NULL)');
+  const recordSteer=rawDb.prepare('INSERT INTO bunny_task_steering VALUES(?,?)');
+  const settleSteer=rawDb.prepare(`UPDATE bunny_task_inputs SET state=?,updated_at_ms=?
+    WHERE session_id=? AND turn_id=? AND state='submitted'
+    AND input_id IN (SELECT input_id FROM bunny_task_steering WHERE turn_id=?)`);
+  const listSteer=rawDb.prepare(`SELECT i.turn_id,i.content FROM bunny_task_inputs i
+    JOIN bunny_task_steering s ON s.input_id=i.input_id AND s.turn_id=i.turn_id
+    WHERE i.session_id=? AND i.state='done' AND i.content!='' AND i.turn_id IN (SELECT value FROM json_each(?))
+    ORDER BY s.rowid`);
+  function restoreSteering(sessionId,turns) {
+    const byId=new Map(turns.filter(t=>t.userMsgId).map(t=>[t.turnId,t]));
+    if (!byId.size) return;
+    for(const row of listSteer.all(sessionId,JSON.stringify([...byId.keys()]))) {
+      const turn=byId.get(row.turn_id);
+      if (!turn) continue;
+      turn.userContent+='\n\n[用户在本轮补充] '+row.content;
+      turn.messages[0].content=turn.userContent;
+    }
+  }
+  // Consume only at a model/tool boundary. Queue edits, stop and admission
+  // are serialized with this transaction. A crash before it leaves a normal
+  // queued input; after it the input must never start another round.
+  function canSteer(active) {
+    return liveSteering && eventSink && active?.turnId && !active.permission && !active.extras &&
+      !active.cancelRequested && !active.interrupting && !active.finished &&
+      !active.queueRequestId.startsWith('resume-read-') && !active.queueRequestId.startsWith('peer-wake-');
+  }
+  function takeSteering(sessionId,runId) {
+    const round=rounds.get(sessionId);
+    if (!round?.steerIds?.size || round.id!==runId) return [];
+    return withControl(()=>{
+      requireOpen();
+      if (rounds.get(sessionId)!==round || round.finished || round.cancelRequested || round.interrupting ||
+          !round.turnId || store.runtime(sessionId)?.state!==TASK_STATES.running) return [];
+      const items=editable(store.pendingInputs(sessionId)).filter(i=>round.steerIds.has(i.inputId));
+      store.atomic(()=>{
+        for(const item of items) {
+          const messageId='steering-'+item.inputId;
+          recordSteer.run(item.inputId,round.turnId);
+          store.inputState(item.inputId,TASK_INPUT_STATES.submitted,{turnId:round.turnId,nowMs:now()});
+          eventSink.append(sessionId,{type:TASK_EVENT_TYPES.messageUser,roundId:runId,
+            payload:{messageId,turnId:round.turnId,kind:'steering',text:item.content},
+            dedupeKey:'message:'+messageId,maxString:16000});
+        }
+      });
+      round.steerIds.clear();
+      return items.map(i=>i.content);
+    });
+  }
   let closed = false;
   let closePromise;
   // Admission and settlement stay serialized. Model calls overlap only across sessions.
@@ -924,6 +974,8 @@ export function createBunnyTaskScheduler({
       try {
         const runtime = store.runtime(round.sessionId);
         const cancelled = round.cancelRequested || !runtime || runtime.state === TASK_STATES.cancelled;
+        settleSteer.run(cancelled?'cancelled':status==='completed'?'done':'failed',timestamp,
+          round.sessionId,round.turnId??null,round.turnId??null);
         if (round.inputId) {
           const inputState = cancelled ? TASK_INPUT_STATES.cancelled
             : status === 'failed' ? TASK_INPUT_STATES.failed : TASK_INPUT_STATES.done;
@@ -1172,13 +1224,10 @@ export function createBunnyTaskScheduler({
             !round.turnId || round.finished || round.interrupting ||
             (advance && !snapshot.queuedMessages.length)) throw failure('version_conflict');
         const inputs = store.pendingInputs(sessionId);
-        if (advance && !editable(inputs)[index]) throw failure('version_conflict');
         const selected=advance && editable(inputs)[index];
-        if (selected && onSteer && !round.queueRequestId.startsWith('peer-wake-') && !selected.extras && !round.permission &&
-            !round.queueRequestId.startsWith('resume-read-')) {
-          // Keep the durable input queued until the tool loop actually takes it.
-          // If this turn ends first, normal append delivery still owns it.
-          (round.steering??=new Set()).add(selected.inputId);
+        if (advance && !selected) throw failure('version_conflict');
+        if (selected && !selected.extras && selected.queueRequestId.startsWith('task-append-') && canSteer(round)) {
+          (round.steerIds??=new Set()).add(selected.inputId);
           return;
         }
         const aborted = await ingress.abort(sessionId, 'user_stop', round.turnId);
@@ -1341,6 +1390,11 @@ export function createBunnyTaskScheduler({
       if (extras?.scope && typeof releaseInput === 'function') reservations.set(inserted.inputId, inserted.extras);
       runtime = store.runtime(sessionId);
       if (immediate) {
+        const active=rounds.get(sessionId);
+        if (canSteer(active) && !extras && !scheduled && !peerWake && !rework) {
+          (active.steerIds??=new Set()).add(inserted.inputId);
+          return {sessionId,requestId:id,kind:TASK_INPUT_KINDS.append,reused:false,advanced:true,steering:'pending'};
+        }
         const snapshot = controlSnapshot(view, runtime);
         steer = { sessionId, version:snapshot.interruptVersion, advance:true, index:snapshot.queuedMessages.length - 1 };
       }
@@ -1572,6 +1626,7 @@ export function createBunnyTaskScheduler({
         if (row.turnId && typeof turnStatus === 'function') {
           try { actual = await turnStatus(row.sessionId, row.turnId); } catch { actual = undefined; }
         }
+        const steered=row.turnId && settleSteer.run(actual==='completed'?'done':'failed',timestamp,row.sessionId,row.turnId,row.turnId).changes;
         const input = row.inputId ? store.input(row.inputId) : undefined;
         if (input && input.queueItemId && actual !== 'completed') {
           try {
@@ -1584,7 +1639,7 @@ export function createBunnyTaskScheduler({
         }
         // A fresh, read-only continuation can only follow an orphaned model
         // boundary. Never resubmit the original input or an approved action.
-        if(actual==='failed' && row.turnId && !row.requestId && !view.assignment?.pendingStart &&
+        if(!steered && actual==='failed' && row.turnId && !row.requestId && !view.assignment?.pendingStart &&
            !view.assignment?.completion && !input?.extras && !input?.permissionJson &&
            (!input || input.kind===TASK_INPUT_KINDS.append) &&
            !store.pendingInputCount(row.sessionId) && resumeReadOnly?.(row.sessionId,row.turnId)){
@@ -1744,25 +1799,7 @@ export function createBunnyTaskScheduler({
   return Object.freeze({
     append,
     answerRequest,
-    interrupt, changeQueue, accept,
-    takeSteering(sessionId,turnId) {
-      if (!rounds.get(sessionId)?.steering?.size) return [];
-      return withControl(async()=>{
-        const round=rounds.get(sessionId);
-        if (!round || round.finished || round.interrupting || round.turnId!==turnId ||
-            round.cancelRequested || closed || !round.steering) return [];
-        const items=editable(store.pendingInputs(sessionId)).filter(i=>round.steering.has(i.inputId));
-        const item=items[0];
-        if (!item) return [];
-        store.atomic(()=>{
-          if(!onSteer(sessionId,{roundId:round.id,turnId,kind:'steer',
-              messageId:'steer-'+item.inputId,text:item.content})) throw failure('bunny_task_unavailable');
-          store.inputState(item.inputId,TASK_INPUT_STATES.done,{turnId,nowMs:now()});
-        });
-        round.steering.delete(item.inputId);
-        return [item.content];
-      });
-    },
+    interrupt, changeQueue, accept, takeSteering, restoreSteering,
     // Admission is already durable but fenced. Serialize the final CAS with
     // user append, cancellation and restart without taking over a live round.
     closeForSuccessor(id,version,child,valid) {

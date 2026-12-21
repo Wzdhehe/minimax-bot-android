@@ -523,7 +523,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert next_turn['state']=='running' and next_turn['turnId']==before['turnId'],next_turn
                 assert next_turn['queuedMessages']==[]
                 observed=request('bunny/task',dict(sessionId=session))['events']
-                assert sum(e['payload'].get('kind')=='steer' and e['payload'].get('text')=='New direction' for e in observed)==1,observed
+                assert sum(e['payload'].get('kind')=='steering' and e['payload'].get('text')=='New direction' for e in observed)==1,observed
                 assert not any(e['payload'].get('text')=='obsolete direction' for e in observed)
                 assert stop(current,True,409)['error']=='version_conflict'
                 stop(next_turn)

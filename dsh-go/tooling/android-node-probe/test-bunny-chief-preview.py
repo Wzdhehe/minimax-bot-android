@@ -122,6 +122,33 @@ dependencies='''
                     raise AssertionError((page['task']['state'],board()['usage']))
                 assert board()['usage']['task']==3
 '''
-for label,scenario in [('manual schedule reuse',scheduled), ('controlled recovery', recovery), ('project and dependencies', dependencies)]:
+steering='''
+            if step == 1:
+                def board():
+                    return request('bunny/spaces',dict(op='list'))
+                action('assignment_create',dict(prompt='Check the display',done_when=['check evidence']))
+                response('Assigned task')
+                request('bunny/send',dict(text='Delegate recovery for phone C'))
+                wait_for('completed')
+                sid,=[t['id'] for t in board()['tasks'] if t['state']=='running']
+                for _ in range(60):
+                    page=request('bunny/task',dict(sessionId=sid))
+                    if board()['usage']['task']==1: break
+                    time.sleep(.1)
+                result=request('bunny/task/append',dict(sessionId=sid,text='Only report size',requestId='size',
+                    interruptVersion=page['task']['interruptVersion']))
+                assert result.get('steering')=='pending',result
+                raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Outdated result'))])
+                raw(providers[-5],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Only size'))])
+                for _ in range(60):
+                    page=request('bunny/task',dict(sessionId=sid))
+                    if page['task']['state']=='completed': break
+                    time.sleep(.1)
+                events=page['events']
+                assert len([e for e in events if e['type']=='round.started'])==1
+                assert [e['payload']['text'] for e in events if e['type']=='message.assistant']==['Only size']
+                assert [e['payload']['text'] for e in events if e['payload'].get('kind')=='steering']==['Only report size']
+'''
+for label,scenario in [('live steering',steering), ('manual schedule reuse',scheduled), ('controlled recovery', recovery), ('project and dependencies', dependencies)]:
     exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
     print('PASS:', label)

@@ -7208,7 +7208,7 @@ abstract class L10n {
   /// No description provided for @bunnyPrefNowInfo.
   ///
   /// In zh, this message translates to:
-  /// **'中断当前回复，优先发送新消息。等待授权或回答时仍会排队。'**
+  /// **'普通文字会在当前模型或工具步骤结束后插入本轮。附件和授权续轮可能中断重启，等待授权或回答时仍会排队。'**
   String get bunnyPrefNowInfo;
 
   /// No description provided for @bunnyPrefWaitInfo.

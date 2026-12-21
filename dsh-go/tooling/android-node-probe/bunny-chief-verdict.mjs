@@ -25,21 +25,3 @@ export function verdictGate(db,owner) {
     },
   };
 }
-
-// Attach accepted corrections only to their own input. The existing history
-// adapter still filters by space, compaction cutoff and completed exchanges.
-export function steeringWindow(db,sessionId) {
-  const rows=db.prepare(`SELECT payload_json FROM bunny_task_events
-    WHERE session_id=? AND type='message.user' AND dedupe_key LIKE 'message:steer-%'
-    ORDER BY seq DESC LIMIT 64`).all(sessionId);
-  const edits=new Map();
-  for(const row of rows.reverse()){
-    const {kind,turnId,text}=JSON.parse(row.payload_json);
-    if(kind!=='steer'||!turnId||typeof text!=='string') continue;
-    edits.set(turnId,((edits.get(turnId)??'')+'\n'+text).slice(-16000));
-  }
-  return messages=>messages.map(m=>{
-    const suffix=edits.get(m.bunnyTurn);
-    return m.role==='user' && !m.kind && suffix ? {...m,msg_content:m.msg_content+suffix}:m;
-  });
-}

@@ -237,6 +237,7 @@ function createWorld() {
       recoverDispatch: options.recoverDispatch,
       resumeReadOnly: options.resumeReadOnly,
       validPeerWake: options.validPeerWake,
+      liveSteering: options.liveSteering,
       turnStatus: options.turnStatus,
       events: options.events,
       onTaskEnded: options.onTaskEnded,
@@ -1272,4 +1273,53 @@ test('peer wake has a private queue identity, rechecks eligibility and never ent
       assert.equal(s.roundFor('job').permission,undefined);
     }
   }
+});
+
+test('live steering consumes only immediate plain text in the same round, restores history and honors queue edits',async t=>{
+  const w=createWorld(),sessionId='active';
+  w.addTask(sessionId,{queuedAt:100,content:'initial'});
+  const events=createBunnyTaskEventStore({rawDb:w.rawDb});
+  const s=w.scheduler({events,liveSteering:true});
+  t.after(()=>s.close());
+  await s.kick();
+  const task=()=>s.getTask(sessionId);
+  const original=await task(),run=s.roundFor(sessionId).runId;
+  const insert=async text=>s.append({sessionId,text,requestId:text,interruptVersion:(await task()).interruptVersion});
+  assert.equal((await insert('first')).steering,'pending');
+  await insert('cancelled');
+  await s.changeQueue({sessionId,version:(await task()).interruptVersion,op:'cancel',index:1});
+  assert.deepEqual(await s.takeSteering(sessionId,'wrong'),[]);
+  assert.deepEqual(await s.takeSteering(sessionId,run),['first']);
+  assert.equal((await insert('first')).reused,true);
+  assert.deepEqual(await s.takeSteering(sessionId,run),[]);
+  assert.equal((await task()).turnId,original.turnId);
+  assert.equal(w.submissions.length,1);
+  assert.deepEqual(events.list(sessionId).events.filter(e=>e.payload.kind==='steering').map(e=>e.payload.text),['first']);
+  w.finish(s,w.submissions[0]);
+  await waitFor(async()=> (await task()).state==='completed');
+  const turns=[{turnId:original.turnId,userMsgId:'u',userContent:'initial',messages:[{role:'user',content:'initial'}]}];
+  s.restoreSteering('other',turns);
+  assert.equal(turns[0].userContent,'initial');
+  s.restoreSteering(sessionId,turns);
+  assert.match(turns[0].userContent,/initial.*first/s);
+  assert.equal(turns[0].messages[0].content,turns[0].userContent);
+  assert.equal(w.submissions.length,1);
+});
+
+test('restart after steering receipt never repeats the input or resumes using outdated instructions',async()=>{
+  const w=createWorld(),sessionId='job';
+  w.addTask(sessionId,{queuedAt:100,content:'initial'});
+  const events=createBunnyTaskEventStore({rawDb:w.rawDb});
+  const first=w.scheduler({events,liveSteering:true});
+  await first.kick();
+  const task=await first.getTask(sessionId);
+  await first.append({sessionId,text:'changed',requestId:'new',interruptVersion:task.interruptVersion});
+  assert.deepEqual(await first.takeSteering(sessionId,first.roundFor(sessionId).runId),['changed']);
+  const next=w.scheduler({events,liveSteering:true,turnStatus:async()=>'failed',resumeReadOnly:()=>true});
+  await next.recover();
+  await next.recover();
+  assert.equal(w.submissions.length,1);
+  assert.equal(w.rawDb.prepare('SELECT state FROM bunny_task_inputs WHERE content=?').get('changed').state,'failed');
+  assert.equal((await next.getTask(sessionId)).state,'failed');
+  await next.close();
 });
