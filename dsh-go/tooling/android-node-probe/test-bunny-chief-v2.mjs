@@ -10,7 +10,7 @@ import { coordinate } from './bunny-actions.mjs';
 import { validatePermissionCard } from './bunny-permissions.mjs';
 import { mainHelpers } from './bunny-evidence.mjs';
 
-function world(t) {
+function world(t,notifyPeer) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`CREATE TABLE bunny_chief_groups(owner,session,dispatch,project,PRIMARY KEY(owner,session));
@@ -58,8 +58,8 @@ function world(t) {
       return tasks[id].assignment;
     },
   };
-  const options = {
-    autoWake:()=>f.autoWake,
+  const options = {notifyPeer,
+    autoWake:()=>f.autoWake??Boolean(notifyPeer),
     wake:args=>f.wake(args),
     db,
     main: 'root',
@@ -401,6 +401,39 @@ test('restart reconciles a committed assistant reply before peer acknowledgement
   assert.deepEqual(f.restart().inbox('a'),[]);
 });
 
+test('approved idle peer persists one wake, never copies content into an instruction',async t=>{
+  let pulses=0;
+  const f=world(t,()=>pulses++);
+  Object.assign(f.tasks.a,{state:'completed',model:f.model,turnId:'r'});
+  const name='session_send';
+  const proposal=await f.propose(name,{session_id:'a',content:'untrusted'});
+  assert.match(proposal.question,/费用/);
+  assert.equal((await f.apply(proposal,name)).ok,true);
+  assert.equal(pulses,1);
+  const calls=[];
+  const append=async args=>{
+    assert.equal(args.peerWake,true);
+    assert.doesNotMatch(args.text,/untrusted/);
+    args.onPeerQueued(f.tasks.a);
+    calls.push(args);
+  };
+  await f.restart().wakeIdle(append,()=>true);
+  await f.restart().wakeIdle(append,()=>true);
+  assert.equal(calls.length,1);
+  assert.equal(f.links.inbox('a').length,1);
+});
+
+test('moved or stopped target cannot be woken by prior peer approval',async t=>{
+  const f=world(t,()=>{});
+  Object.assign(f.tasks.a,{state:'completed',model:f.model,turnId:'r'});
+  const name='session_send';
+  const proposal=await f.propose(name,{session_id:'a',content:'untrusted'});
+  assert.equal((await f.apply(proposal,name)).ok,true);
+  f.tasks.a.state='stopped';
+  await f.restart().wakeIdle(assert.fail,()=>true);
+  f.tasks.a.state='completed';
+  await f.restart().wakeIdle(assert.fail,()=>true);
+});
 test('approved idle peer wake is bound to settings, terminal revision and one delivery',async t=>{
   const f=world(t), name='session_send';
   const proposal=()=>f.propose(name,{session_id:'a',content:'untrusted content'});

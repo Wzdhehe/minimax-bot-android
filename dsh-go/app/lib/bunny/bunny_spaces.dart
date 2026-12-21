@@ -353,13 +353,17 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
 }
 
 class BunnyReviewPanel extends StatelessWidget {
-  const BunnyReviewPanel({super.key, required this.task});
+  const BunnyReviewPanel({super.key, required this.task, this.call, this.refresh});
+  final BunnyTaskCall? call;
+  final Future<void> Function()? refresh;
   final BunnyTaskModel task;
   @override
   Widget build(BuildContext context) {
     final l = lookupL10n(Localizations.localeOf(context));
     final result = task.review;
     if (result == null) return const SizedBox.shrink();
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final run = result['runId'];
     final status = result['verdict'];
     final title = switch (status) {
       'pass' => l.bunnySpacePass,
@@ -367,6 +371,8 @@ class BunnyReviewPanel extends StatelessWidget {
       'uncertain' => l.bunnySpaceUncertain,
       'partial' => l.bunnySpacePartial,
       'checking' => l.bunnySpaceChecking,
+      'stopped' => zh ? '复核已停止' : 'Review stopped',
+      'interrupted' => zh ? '复核中断，已暂停自动重试' : 'Review interrupted. Automatic retry paused.',
       'error' => l.bunnySpaceError,
       _ => l.bunnySpaceReview,
     };
@@ -378,8 +384,79 @@ class BunnyReviewPanel extends StatelessWidget {
           if (status != null) Text(title, style: Theme.of(context).textTheme.titleSmall),
           if (result['reason'] is String && result['reason'] != '') SelectableText(result['reason']),
           if (status == 'checking') const LinearProgressIndicator(),
+          if (run is String && task.turnId != null && call != null && refresh != null &&
+              const {'checking','stopped','interrupted'}.contains(status))
+            _ReviewAction(
+              key: ValueKey(run),
+              stop: status == 'checking',
+              submit: () => call!('review', {
+                'sessionId': task.sessionId, 'turnId': task.turnId, 'runId': run,
+                'op': status == 'checking' ? 'stop' : 'restart',
+              }),
+              refresh: refresh!,
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _ReviewAction extends StatefulWidget {
+  const _ReviewAction({super.key, required this.stop, required this.submit, required this.refresh});
+  final bool stop;
+  final Future<void> Function() submit;
+  final Future<void> Function() refresh;
+
+  @override
+  State<_ReviewAction> createState() => _ReviewActionState();
+}
+
+class _ReviewActionState extends State<_ReviewAction> {
+  bool busy = false;
+
+  Future<void> perform(bool zh) async {
+    if (busy) return;
+    final action = widget;
+    setState(() => busy = true);
+    try {
+      if (!action.stop) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(zh ? '重新复核？' : 'Restart review?'),
+            content: Text(zh ? '将重新读取任务与交付物，并调用复核模型，可能产生费用。' :
+                'This reads the task and deliverables again and may incur model charges.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false),
+                  child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+              FilledButton(key: const Key('bunny.review.confirm'),
+                  onPressed: () => Navigator.pop(context, true), child: Text(zh ? '重新复核' : 'Restart review')),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true || widget.stop) return;
+      }
+      try {
+        await action.submit();
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(zh ? '操作未完成，请检查最新复核状态' : 'Action failed. Check the latest review status.')),
+        );
+      }
+      if (mounted) await action.refresh();
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    return TextButton.icon(
+      key: const Key('bunny.review.action'),
+      onPressed: busy ? null : () => perform(zh),
+      icon: Icon(widget.stop ? Icons.stop_circle_outlined : Icons.refresh, size: 18),
+      label: Text(widget.stop ? (zh ? '停止复核' : 'Stop review') : (zh ? '重新复核' : 'Restart review')),
     );
   }
 }

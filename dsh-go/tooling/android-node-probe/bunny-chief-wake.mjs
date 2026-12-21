@@ -3,7 +3,7 @@ import {deliveryJournal} from './bunny-chief-delivery.mjs';
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
 // assessment per batch. A claimed request must never replay after process death.
-export function createChiefWake({db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],markDelivered=()=>{},onResult=()=>{},now=Date.now}) {
+export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],markDelivered=()=>{},onResult=()=>{},now=Date.now}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS bunny_chief_queue(
       key TEXT PRIMARY KEY, batch TEXT, claimed INTEGER, reply TEXT);
@@ -64,6 +64,7 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,compare,supp
   let timer,running,controller,closed=false;
   function schedule() {
     if (closed || timer || running || !queued.get(main)) return;
+    if(requestWake) return requestWake();
     timer=setTimeout(()=>{ timer=null; drain().catch(()=>{}); },2000);
     timer.unref?.();
   }

@@ -5,6 +5,11 @@ from pathlib import Path
 fixture = Path(__file__).resolve().with_name('test-bunny-preview.py')
 src=fixture.read_text()
 head=src[:src.index('            if step == 11:')].replace('range(15):','range(2):')
+# The dependency scenario now checks receipts, a second review and peer
+# delivery. Reserve enough one-shot HTTP sockets without borrowing model FDs.
+assert 'range(200 if step == 12 else 100)' in head
+head=head.replace('range(200 if step == 12 else 100)','range(200)')
+head=head.replace('            grant.sendall', '            assert len(peers)>total_models, path\n            grant.sendall')
 recovery='''
             if step == 1:
                 def board():
@@ -103,9 +108,9 @@ dependencies='''
                 assert usage['autoReview']==3 and usage['wake']==1,usage
                 assert replies.count('Done')==1,usage
                 # The first acceptance attempt must not open a card before reading the verdict.
-                action('assignment_summary',dict(sessionId=other,summary='Checked size'))
+                action('assignment_summary',dict(items=[dict(session_id=other,summary='Checked size')]))
                 action('assignment_claim_verdict',dict(session_id=other))
-                action('assignment_summary',dict(sessionId=other,summary='Checked size'))
+                action('assignment_summary',dict(items=[dict(session_id=other,summary='Checked size')]))
                 request('bunny/send',dict(text='继续核对验收',dispatchProject=childTask['worklineId']))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
@@ -114,7 +119,7 @@ dependencies='''
                 request('bunny/send',dict(text='Deny',askId=row['id'],permission=dict(decision='deny',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
                 wait_for('completed')
-                action('assignment_create',dict(review_of=other,prompt='Recheck evidence for the display size'))
+                action('assignment_create',dict(review_of=dict(session_id=other),prompt='Recheck evidence for the display size'))
                 request('bunny/send',dict(text='继续独立复核屏幕尺寸',dispatchProject=childTask['worklineId']))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
@@ -174,6 +179,28 @@ steering='''
                 assert len([e for e in events if e['type']=='round.started'])==1
                 assert [e['payload']['text'] for e in events if e['type']=='message.assistant']==['Only size']
                 assert [e['payload']['text'] for e in events if e['payload'].get('kind')=='steering']==['Only report size']
+                reviewArgs=dict(sessionId=sid,turnId=page['task']['turnId'])
+                response('delayed',False)
+                request('bunny/review',reviewArgs)
+                for _ in range(20):
+                    if board()['usage']['review']==1: break
+                    time.sleep(.05)
+                review=lambda:request('bunny/task',dict(sessionId=sid))['task']['review']
+                active=review()
+                assert active['verdict']=='checking',active
+                stop=dict(**reviewArgs,op='stop',runId=active['runId'])
+                request('bunny/review',stop)
+                assert review()['verdict']=='stopped'
+                request('bunny/review',reviewArgs,expect=409)
+                response(json.dumps(dict(verdict='pass',reason='Fresh review')))
+                request('bunny/review',dict(stop,op='restart'))
+                request('bunny/review',stop,expect=409)
+                for _ in range(40):
+                    result=review()
+                    if result['verdict']!='checking':break
+                    time.sleep(.05)
+                assert result.get('reason')=='Fresh review',result
+                assert board()['usage']['review']==2
 '''
 for label,scenario in [('live steering',steering), ('manual schedule reuse',scheduled), ('controlled recovery', recovery), ('project and dependencies', dependencies)]:
     exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})

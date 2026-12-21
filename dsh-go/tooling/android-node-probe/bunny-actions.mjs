@@ -24,6 +24,7 @@ import {
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 
 import {newBudget,chiefPrompt} from './bunny-rounds.mjs';
+import {verdictNotices} from './bunny-chief-verdict.mjs';
 import { chiefTools, isChief } from './bunny-chief.mjs';
 import {cacheTokens,streamSafely,pageTool,resultPages,resumeTools} from './bunny-harness-v2.mjs';
 import {executionWindow,compactSteps} from './bunny-harness.mjs';
@@ -198,7 +199,8 @@ export const TOOL_REGISTRY = [
 // overwriting an existing target is gated even though normal writes are not;
 // the permission validator adds the overwrite-only constraints for that action.
 export const APPROVAL_ACTIONS = new Set([
-  'assignment_create', // takes_over and review_of require confirmation
+  'task', // explicit evidence transfer only
+  'assignment_create', // takes_over or review_of is routed to a confirmation card
   ...ubuntuNames, ...remoteTools.map(t=>t.name),
   ...TOOL_REGISTRY.filter(tool => tool.risk === 'sensitive' || tool.risk === 'destructive').map(tool => tool.name),
   'deliver_file', 'write', 'phone_flow', 'browser',
@@ -1210,6 +1212,12 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
             payload(run.model,[{role:'user',content}],[],null,'task',{system,maxOutputTokens:256}),frames);
         } else if (run.permission.action === 'mmx') {
           result = await runMmx(client,run.model,signal,run.permission);
+        } else if(run.permission.action==='task') {
+          if(run.role==='task'||!helpers||!chief?.handoff) throw Error('unexpected_action');
+          const {fileIds,...params}=run.permission.params;
+          const transfer=chief.handoff(fileIds,'helper');
+          if(transfer.version!==run.permission.targetVersion) throw Error('version_conflict');
+          result=JSON.stringify(await helpers(params,undefined,transfer.open()));
         } else if (isChief(run.permission.action)) {
           if (run.role === 'task' || !chief) throw Error('unexpected_action');
           result = JSON.stringify(await chief.invoke(run.permission.action,run.permission.params,run.permission));
@@ -1373,14 +1381,21 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       catch { /* A state read failure must not suppress a user reply. */ }
       check();
     }
+    let notices='';
+    if (agent==='assistant' && chief?.state) {
+      try { notices=verdictNotices(await chief.state()); }
+      catch { /* Optional notices must not block a user reply. */ }
+      check();
+    }
     let plan,plannedSystem;
     for(;;) {
       try {
-        plannedSystem=system+reminders+(snapshot?.text??'');
-        plan=planRequest(model,messages,tools,file,agent,{usage,sessionId,system:plannedSystem,optionalState:!!snapshot?.text});
+        plannedSystem=system+reminders+(snapshot?.text??'')+notices;
+        plan=planRequest(model,messages,tools,file,agent,{usage,sessionId,system:plannedSystem,optionalState:!!(snapshot?.text||notices)});
         break;
       } catch(error) {
-        if(snapshot?.text && ['context_window_too_small','request_too_large'].includes(error.message)) {
+        if((snapshot?.text||notices) && ['context_window_too_small','request_too_large'].includes(error.message)) {
+          notices='';
           snapshot=undefined;
           continue;
         }
@@ -1560,10 +1575,11 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
     // The chief's investigation budget does not apply to assignments or leaves.
     const steps = budget ? 18 : execution ? Infinity : MAX_TOOL_STEPS;
     async function steer() {
-      if(agent!=='task' || !run.takeSteering) return false;
+      if(agent!=='task' || depth || !run.takeSteering) return false;
       const additions=await run.takeSteering();
       check();
-      if(!additions.length) return false;
+      const refreshed=run.refreshPeer?.()??false;
+      if(!additions.length) return refreshed;
       latestUserText=additions.join('\n\n');
       messages.push({role:'user',content:latestUserText});
       return true;
@@ -1835,6 +1851,16 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         const start=index;
         while(actions[index+1]?.name==='task') index++;
         const batch=actions.slice(start,index+1);
+        if(batch.some(call=>call.params.fileIds!==undefined)){
+          if(actions.length!==1 || run.permission || !chief?.handoff) throw Error('invalid_request');
+          const transfer=chief.handoff(action.params.fileIds,'helper');
+          const ask=permissionCard('task',action.params,files,true,run.source);
+          ask.steps[0].question='允许离线子助手只读这些项目文本交付物？\n'+JSON.stringify(transfer.names)+'\n'+JSON.stringify(action.params);
+          ask.permission.targetVersion=transfer.version;
+          run.ask=ask;
+          segments.splice(0,segments.length,'请确认子助手的文件访问权限。');
+          return;
+        }
         const results=await Promise.all(batch.map(call=>helpers(call.params)));
         check();
         for (const [i,call] of batch.entries()) {
@@ -1850,11 +1876,11 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         messages.push({role:'tool',toolCallId:action.id,name:action.name,content:result});
         continue;
       }
-      if(action.name==='read_evidence' && agent==='child' && run.grant?.count) {
+      if(action.name==='read_evidence' && ((agent==='child' && run.grant?.count)||(agent==='task' && run.handoff))) {
         check();
         const sequence=++toolSequence;
         emitToolCall({phase:'started',sequence,name:action.name});
-        const data=run.grant.read(action.params);
+        const data=(agent==='task'?run.handoff:run.grant).read(action.params);
         emitToolCall({phase:'finished',sequence,name:action.name,status:data.ok?'completed':'failed'});
         messages.push({role:'assistant',content:assistantText(),toolCall:{id:action.id,name:action.name,args:action.params}});
         messages.push({role:'tool',toolCallId:action.id,name:action.name,content:JSON.stringify(data)});
@@ -1866,10 +1892,18 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         emitToolCall({phase:'started', sequence, name:action.name,
           args:{count:action.params.prompts?.length}, description:action.description});
         let grant;
-        try { grant=grantEvidence(action.params,files,run.source); } catch {}
+        try {
+          const ids=action.params.fileIds;
+          if(run.handoff && Array.isArray(ids) && ids.length && ids.every(id=>run.grantedIds.includes(id))) {
+            if(!childRoles.includes(action.params.role??'worker') || ids.length>4) throw Error('invalid_request');
+            grant={role:action.params.role??'worker',count:ids.length,
+              read:args=>Number.isInteger(args?.index) && ids[args.index] ?
+                run.handoff.read({...args,index:run.grantedIds.indexOf(ids[args.index])}):{ok:false,error:'invalid_request'}};
+          } else grant=grantEvidence(action.params,files,run.source);
+        } catch {}
         let batch;
         try { batch=grant ? await children.delegate(action.params.prompts,grant) : {ok:false,error:'invalid_evidence'}; }
-        finally { grant?.release(); }
+        finally { grant?.release?.(); }
         check();
         const result = pages.store('subagents',JSON.stringify({...batch,untrusted:true}));
         emitToolCall({phase:'finished', sequence, name:action.name, status:batch.ok ? 'completed' : 'failed',
@@ -2156,6 +2190,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       if (['assignment_create','background_task','bunny_task_space_create'].includes(requestTools[i].name)) requestTools.splice(i,1);
     }
   }
+  if(role==='task' && run.handoff) requestTools.push(evidenceTool);
   if(toolRuntime){
     for(const entry of await toolRuntime.listTools(remoteCtx)){
       if(isRemote(entry.name) && !requestTools.some(t=>t.name===entry.name))requestTools.push(entry);

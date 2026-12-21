@@ -21,8 +21,8 @@ export const cronTools = [
   tool('cron_update','Propose a change by exact cron_id. Set enabled alone to pause/resume. Editing a paused plan reactivates it. Same timing rules as cron_create.',
     {...identity,...fields,enabled:{type:'boolean'}}, ['cron_id'], 'sensitive'),
   tool('cron_delete','Propose deleting one schedule by exact cron_id. Existing task chats remain.',identity,['cron_id'],'destructive'),
-  tool('self_reminder','Set or cancel ONE follow-up in this conversation for an external result without automatic completion. Only for a public HTTPS status URL supplied in this or a recent user message in the same project (no query). Include the URL, known status and what would be new in prompt. Never poll delegated tasks, wait for user replies or chain reminders. Requires explicit approval for schedule, one GET and model use. For ordinary scheduled tasks use cron_create.',
-    {action:{type:'string',enum:['set','cancel']},delay_seconds:{type:'integer',minimum:1},prompt:string},['action'],'sensitive'),
+  tool('self_reminder','Set, reschedule (delay_seconds only), or cancel ONE follow-up in this conversation for an external result without automatic completion. Only for a public HTTPS status URL supplied in this or a recent user message in the same project (no query). Include the URL, known status and what would be new in prompt. Never poll delegated tasks, wait for user replies or chain reminders. Requires explicit approval for schedule, one GET and model use. For ordinary scheduled tasks use cron_create.',
+    {action:{type:'string',enum:['set','reschedule','cancel']},delay_seconds:{type:'integer',minimum:1},prompt:string},['action'],'sensitive'),
 ];
 const check = ok => { if (!ok) throw Error('invalid_schedule'); };
 function text(s, limit) {
@@ -84,6 +84,15 @@ export function prepareCron(schedules, name, p, {timezone, now, hasWorker, sourc
   if(name==='self_reminder'){
     check(source?.kind==='main' && schedules.followup);
     const pending=schedules.pendingFollowup(source.sessionId);
+    if(p.action==='reschedule'){
+      check(Object.keys(p).length===2 && pending?.status==='ready' &&
+        pending.followup.space===(space??null) && Number.isSafeInteger(p.delay_seconds) && p.delay_seconds>0);
+      const runAtMs=now+p.delay_seconds*1000;
+      check(Number.isSafeInteger(runAtMs) && runAtMs<8640000000000000);
+      return {body:{op:'reschedule',id:pending.id,version:pending.version,runAtMs},
+        question:'仅调整单次回访时间？原检查目标和账号配置不变。\n'+describe({...pending,runAtMs,nextAtMs:runAtMs})+
+          '\nGET '+pending.followup.url+'\n原上下文与网页将发送给 '+pending.followup.model.join(' / ')+' 检查一次，可能产生费用。'};
+    }
     if(p.action==='cancel'){
       check(Object.keys(p).length===1 && pending && pending.followup.space===(space??null));
       return {body:{op:'delete',id:pending.id,version:pending.version},question:'取消这次回访？\n'+describe(pending)};
@@ -154,11 +163,11 @@ export function prepareCron(schedules, name, p, {timezone, now, hasWorker, sourc
 export function commitCron(schedules, permission) {
   const {action,params,requestId,targetVersion} = permission;
   check(schedules && requestId && permission.allow === true);
-  const ops = {self_reminder:['create','delete'],cron_create:['create'],cron_update:['edit','pause','resume'],cron_delete:['delete']};
+  const ops = {self_reminder:['create','delete','reschedule'],cron_create:['create'],cron_update:['edit','pause','resume'],cron_delete:['delete']};
   check(ops[action]?.includes(params.op));
   const create = params.op === 'create';
   check(create ? targetVersion === null : String(params.version) === targetVersion);
   const input={...params,...(create ? {requestId} : {})};
   const job = action==='self_reminder' ? schedules.commitFollowup(input) : schedules.handle(input);
-  return {ok:true,cron_id:job.id ?? params.id,status:job.status ?? 'deleted'};
+  return {ok:true,cron_id:job.id ?? params.id,status:job.status ?? (params.op==='reschedule'?'ready':'deleted')};
 }

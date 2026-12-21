@@ -50,6 +50,9 @@ export function grantEvidence(params, files, source) {
       throw Error('invalid_request');
     return row;
   };
+  return textEvidence(role,fileIds,load,attachmentIds,files);
+}
+function textEvidence(role,fileIds,load,attachmentIds=[],files) {
   const readers=[...fileIds.map(id=>()=>load(id)),...attachmentIds.map(id=>()=>attachment(files.attachments,id))];
   const versions=readers.map(read=>read().version);
   let released=false;
@@ -120,6 +123,7 @@ export const helperTool = {
     type: 'object',
     properties: {
       attachmentIds:{type:'array',items:{type:'string'},maxItems:1},
+      fileIds:{type:'array',items:{type:'string'},minItems:1,maxItems:4,uniqueItems:true},
       agent_name: { type: 'string', enum: ['explore', 'verifier'] },
       prompt: { type: 'string', maxLength: 8000 },
       description: { type: 'string', maxLength: 500 },
@@ -148,13 +152,13 @@ export function helperControls() {
   };
 }
 
-export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls, sessions, attachments, currentLimit=()=>limit }) {
+export function mainHelpers({ model, limit, maxCalls=Infinity, execute, ctx, web, onUsage, controls, sessions, attachments, currentLimit=()=>limit }) {
   if (!model || !Number.isInteger(limit) || limit < 1) return null;
-  let running = 0;
-  const helper = async (args, continuation) => {
+  let running = 0, used=0;
+  const helper = async (args, continuation, evidence) => {
     ctx.check();
-    let evidence;
     if (args && Object.hasOwn(args,'attachmentIds')) {
+      if(evidence) return {ok:false,error:'invalid_request'};
       if (continuation || !Array.isArray(args.attachmentIds)) return {ok:false,error:'invalid_request'};
       const {attachmentIds,...rest}=args;
       args=rest;
@@ -187,7 +191,9 @@ export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls
     )
       return { ok: false, error: 'invalid_request' };
     if (running >= Math.min(limit,currentLimit())) return { ok: false, error: 'child_limit' };
+    if(used>=maxCalls) return {ok:false,error:'child_budget'};
     running++;
+    used++;
     const role = args.subagent_type;
     const controller=new AbortController();
     const signal=ctx.signal ? AbortSignal.any([ctx.signal,controller.signal]) : controller.signal;
@@ -195,11 +201,12 @@ export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls
     const release=controls?.register(role,controller);
     try {
       const allowedWeb=!evidence && web && (!continuation || continuation.previous.web);
+      check();
       const result = await execute({
         history:continuation?.history,
         model,
         prompt: args.prompt + '\nCompletion criterion: ' + args.done_when,
-        grant: evidence ?? { role, web:allowedWeb && ((name,params)=>{check();return web(name,params,signal);}) },
+        grant: evidence ? {...evidence,role} : { role, web:allowedWeb && ((name,params)=>{check();return web(name,params,signal);}) },
         check,
         onUsage: onUsage && ((usage,cached,retries)=>onUsage(role,usage,cached,retries)),
         client: ctx.client,
@@ -221,11 +228,40 @@ export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls
       ctx.signal?.throwIfAborted();
       return { ok: false, error: controller.signal.aborted?'helper_stopped':'helper_unavailable' };
     } finally {
-      evidence?.release();
+      evidence?.release?.();
       release?.();
       running--;
     }
   };
   helper.sessions=sessions;
   return helper;
+}
+
+// Capture only identifiers in the queue. Opening a page rechecks the original
+// grant, project, owner and immutable file version, including after restart.
+export function handoffFiles(store,scope,project,ids,recipient) {
+  if(!Array.isArray(ids)||!ids.length||ids.length>4||new Set(ids).size!==ids.length||
+    !project || !recipient) throw Error('invalid_request');
+  const items=ids.map(id=>{
+    if(typeof id!=='string'||!id||id.length>128) throw Error('invalid_request');
+    const row=store.read(id);
+    if(row.binary||!row.version||typeof row.text!=='string'||
+       !row.source?.startsWith('task:')||scope(row.source.slice(5))!==project) throw Error('invalid_request');
+    return {id,version:row.version,name:row.name,source:row.source};
+  });
+  return {items,project,recipient};
+}
+
+export function openHandoff(store,scope,grant,target,role='worker') {
+  const ids=grant.items.map(i=>i.id);
+  const validate=()=>{
+    if(target!==grant.recipient || (target!=='helper' && scope(target)!==grant.project) ||
+        JSON.stringify(handoffFiles(store,scope,grant.project,ids,target))!==JSON.stringify(grant))
+      throw Error('version_conflict');
+  };
+  validate();
+  return textEvidence(role,ids,id=>{
+    validate();
+    return store.read(id);
+  });
 }

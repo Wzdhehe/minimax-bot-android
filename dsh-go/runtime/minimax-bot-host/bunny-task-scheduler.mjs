@@ -448,6 +448,11 @@ export function createBunnyTaskScheduler({
   // Consume only at a model/tool boundary. Queue edits, stop and admission
   // are serialized with this transaction. A crash before it leaves a normal
   // queued input; after it the input must never start another round.
+  function canSteer(active) {
+    return liveSteering && eventSink && active?.turnId && !active.permission && !active.extras &&
+      !active.cancelRequested && !active.interrupting && !active.finished &&
+      !active.queueRequestId.startsWith('resume-read-') && !active.queueRequestId.startsWith('peer-wake-');
+  }
   function takeSteering(sessionId,runId) {
     const round=rounds.get(sessionId);
     if (!round?.steerIds?.size || round.id!==runId) return [];
@@ -1227,7 +1232,12 @@ export function createBunnyTaskScheduler({
             !round.turnId || round.finished || round.interrupting ||
             (advance && !snapshot.queuedMessages.length)) throw failure('version_conflict');
         const inputs = store.pendingInputs(sessionId);
-        if (advance && !editable(inputs)[index]) throw failure('version_conflict');
+        const selected=advance && editable(inputs)[index];
+        if (advance && !selected) throw failure('version_conflict');
+        if (selected && !selected.extras && selected.queueRequestId.startsWith('task-append-') && canSteer(round)) {
+          (round.steerIds??=new Set()).add(selected.inputId);
+          return;
+        }
         const aborted = await ingress.abort(sessionId, 'user_stop', round.turnId);
         if (aborted !== true && !(round.itemId && await ingress.cancelQueued(sessionId, round.itemId))) {
           throw failure('bunny_task_busy');
@@ -1322,7 +1332,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion, scheduled, peerWake, onUserAppend } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion, scheduled, peerWake, onPeerQueued, onUserAppend } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1378,6 +1388,7 @@ export function createBunnyTaskScheduler({
           ...(peerWake ? {requestRef:id} : {}),
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
+        if (peerWake) onPeerQueued?.(view);
         if (!peerWake && !scheduled && !rework && !extras) onUserAppend?.(inserted);
         const nextState = WAITING_STATES.has(runtime.state)
           ? runtime.state
@@ -1388,10 +1399,7 @@ export function createBunnyTaskScheduler({
       runtime = store.runtime(sessionId);
       if (immediate) {
         const active=rounds.get(sessionId);
-        if (liveSteering && eventSink && active?.turnId && !active.permission && !active.extras &&
-            !active.cancelRequested && !active.interrupting && !active.finished &&
-            !active.queueRequestId.startsWith('resume-read-') && !active.queueRequestId.startsWith('peer-wake-') &&
-            !extras && !scheduled && !peerWake && !rework) {
+        if (canSteer(active) && !extras && !scheduled && !peerWake && !rework) {
           (active.steerIds??=new Set()).add(inserted.inputId);
           return {sessionId,requestId:id,kind:TASK_INPUT_KINDS.append,reused:false,advanced:true,steering:'pending'};
         }

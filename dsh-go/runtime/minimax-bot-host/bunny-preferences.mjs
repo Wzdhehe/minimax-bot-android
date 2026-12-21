@@ -19,6 +19,21 @@ export function preference(text) {
   if (!s) return;
   if (/^(?:我的(?:职业|母语|时区|常用系统|工作语言|常用编辑器)是|我是(?:一名|一个)|我(?:平时|通常|一直|长期|每天|每周|常用|一般会)|我叫|叫我|以后每次|每次都请|我固定|请一直|长期默认|I routinely |I normally |my (?:job|timezone|native language|editor|name) is |I (?:usually|regularly|work as|am an?|use .* daily) |请记住[，：,: ]*|我(?:更)?(?:喜欢|偏好|习惯)|以后(?:请|都|用|改|不再|不要|别)|我不再(?:喜欢|用|需要)|之前记错了|从现在起|今后|默认|I prefer |I always use |please remember (?:that )?|from now on |i now prefer |i no longer prefer |correction[:, ]+|更正[，：,: ]*|纠正[，：,: ]*)(.{2,150})$/iu.test(s)) return s;
 }
+// Keep explicit negatives and exceptions distinct. Only collapse complete,
+ // equivalent statements. Ambiguous or multi-topic corrections need review.
+export function meaning(text) {
+  const value=normalized(text);
+  const simple=value.replace(/^(?:默认|以后|今后|长期默认|平时)?(?:请|都)?(?:用|使用)?/u,'')
+    .replace(/(?:回答我|回复我|回答|回复|作答)$/u,'');
+  const concepts=[
+    ['short',/^(?:简洁|精简|简短|言简意赅|brief answers|concise replies|short answers)$/u],
+    ['long',/^(?:详细|详尽|仔细展开|detailed answers|detailed replies)$/u],
+    ['zh',/^(?:中文|汉语|chinese replies|answers in chinese)$/u],
+    ['en',/^(?:英文|英语|english replies|answers in english)$/u],
+  ];
+  const match=concepts.find(([,rx])=>rx.test(simple));
+  return match?'intent:'+match[0]:'text:'+value;
+}
 const topics=[
   ['职业',/我的职业是|我是一名|我是一个.{1,20}(?:师|员|学生|老师)|my job is |i work as |i am an? /iu],
   ['母语',/母语|native language/iu],
@@ -33,6 +48,8 @@ const topics=[
   ['称呼',/叫我|称呼我|我叫|my name is |call me /iu],
 ];
 export function topic(text) {
+  const concept=meaning(text);
+  if (['intent:short','intent:long'].includes(concept)) return '回复篇幅';
   if (/电影|电视剧|歌曲|书籍|小说|课程|文章|翻译|movie|music|novel/iu.test(text)) return;
   const found=topics.filter(([name,pattern])=>{
     if (!pattern.test(text)) return false;
@@ -49,5 +66,5 @@ export const normalized=text=>text.normalize('NFKC').toLowerCase().trim()
 export function matches(items,text) {
   const group=topic(text);
   return items.filter(i=>i.kind==='memory' &&
-    (normalized(i.text)===normalized(text) || (group && topic(i.text)===group && (preference(i.text) || i.key===group))));
+    (meaning(i.text)===meaning(text) || (group && topic(i.text)===group && (preference(i.text) || i.key===group))));
 }

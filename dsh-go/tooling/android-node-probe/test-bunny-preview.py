@@ -513,11 +513,18 @@ with tempfile.TemporaryDirectory() as work:
                 assert stop(before,expect=409)['error']=='version_conflict'
                 worker(-5,'Following new direction',False)
                 stop(current,True)
+                # Finish the in-flight stream. Its stale text must not settle this turn.
+                stale=dict(type='content_block_delta',delta=dict(type='text_delta',text='obsolete direction'))
+                providers[-6].sendall(b'data: '+json.dumps(stale).encode()+b'\n\ndata: {"type":"message_stop"}\n\ndata: [DONE]\n\n')
+                providers[-6].shutdown(socket.SHUT_WR)
                 time.sleep(.25)
                 next_turn=task_state()
                 assert 'liveThinking' not in request('bunny/task',dict(sessionId=session))
-                assert next_turn['state']=='running' and next_turn['turnId']!=before['turnId'],next_turn
+                assert next_turn['state']=='running' and next_turn['turnId']==before['turnId'],next_turn
                 assert next_turn['queuedMessages']==[]
+                observed=request('bunny/task',dict(sessionId=session))['events']
+                assert sum(e['payload'].get('kind')=='steering' and e['payload'].get('text')=='New direction' for e in observed)==1,observed
+                assert not any(e['payload'].get('text')=='obsolete direction' for e in observed)
                 assert stop(current,True,409)['error']=='version_conflict'
                 stop(next_turn)
                 assert task_state()['state']=='stopped'

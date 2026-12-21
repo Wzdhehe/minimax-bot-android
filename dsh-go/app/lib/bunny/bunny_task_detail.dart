@@ -867,7 +867,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           if (task.children.isNotEmpty && !_hasMore)
             BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),
           if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)
-            BunnyReviewPanel(task: task),
+            BunnyReviewPanel(task: task, call: widget.call, refresh: _load),
           if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(agent: true),
           if (_hasMore || _moreError != null)
             Padding(
