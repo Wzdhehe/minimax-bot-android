@@ -318,6 +318,13 @@ export function createContextStore({
         if (!existing || existing.version !== expectedVersion ||
             (existing.cutoffMsgId ?? null) !== (expectedCutoffMsgId ?? null)) return { status: 'conflict' };
       }
+      // Only retire orphaned entries in the same CAS transaction as the
+      // replacement checkpoint. Failed or racing summaries keep the old data.
+      if (input.resetLedger === true && existing) {
+        db.prepare(`UPDATE bunny_context_notes SET status='closed',closed_at_ms=?,updated_at_ms=?,
+          close_reason='withdrawn',close_note='checkpoint source no longer present'
+          WHERE session_id=? AND status='active'`).run(nowMs,nowMs,sessionId);
+      }
       const applied = [];
       for (const operation of notes) {
         const sourceMsgIds = validateSourceIds(operation.sourceMsgIds);

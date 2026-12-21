@@ -51,7 +51,7 @@ export function tidySections(sections) {
 
 // The full editable document stays intact. Reserve room for every populated
 // heading, then distribute unused space so decisions and open issues survive.
-export function briefExcerpt(sections) {
+export function briefExcerpt(sections, tracking={}) {
   const active=headings.filter(h=>sections[h]?.trim());
   const fragments=new Map();
   let left=3100;
@@ -59,6 +59,27 @@ export function briefExcerpt(sections) {
     const budget=Math.floor(left/(active.length-index));
     const text=sections[h].trim();
     const front=Math.floor(budget*0.65);
+    const suffix=tracking[h]?.suffix;
+    // The generated suffix is newest-first. With a long manual prefix,
+    // naive head/tail truncation shows only the oldest generated events.
+    const generated=suffix && !tracking[h]?.locked && sections[h].endsWith(suffix)
+      ? suffix.trim() : '';
+    const manual=generated ? sections[h].slice(0,-suffix.length).trim() : '';
+    if (text.length>budget && manual && generated && manual.length>front) {
+      const prefix=manual.slice(0,front).replace(/[\uD800-\uDBFF]$/u,'');
+      const room=budget-prefix.length-3;
+      const lines=[];
+      for (const line of generated.split('\n')) {
+        if (lines.join('\n').length+line.length+Number(lines.length>0)>room) break;
+        lines.push(line);
+      }
+      if (lines.length) {
+        const excerpt=prefix+'…\n'+lines.join('\n')+(lines.join('\n')===generated?'':'…');
+        fragments.set(h,excerpt);
+        left-=excerpt.length;
+        continue;
+      }
+    }
     const clipped=text.length<=budget ? text : text.slice(0,front).replace(/[\uD800-\uDBFF]$/u,'')+
       '…'+text.slice(front+1-budget).replace(/^[\uDC00-\uDFFF]/u,'');
     fragments.set(h,clipped);
@@ -197,5 +218,8 @@ export function createBriefs(db, now = Date.now, scope) {
       .get(session, cutoff.boundary, space ?? null);
     return next?.msg_id === id;
   }
-  return { read, write, tidy, reset, window, firstAfterReset, excerpt:briefExcerpt };
+  function excerpt(sections,space,revision) {
+    return briefExcerpt(sections,space && get.get(space)?.rev===revision ? tracking(space,revision) : {});
+  }
+  return { read, write, tidy, reset, window, firstAfterReset, excerpt };
 }
