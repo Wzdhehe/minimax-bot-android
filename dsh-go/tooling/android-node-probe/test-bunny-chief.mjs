@@ -427,3 +427,35 @@ test('deleting a report during synthesis leaves no delivery receipt or reply',as
   assert.deepEqual(marked,[]);
   assert.equal(wake.reply('a1'),undefined);
 });
+
+import {reviewBridge} from './bunny-chief-evidence.mjs';
+import {createIndependentReview} from '../../runtime/minimax-bot-host/bunny-workbench.mjs';
+for(const change of ['file','review']) test('wake leaves the batch unread when synthesis races a '+change,async t=>{
+  const {db,start,deliver}=await fixture(t);
+  const task={sessionId:'a1',turnId:'turn',state:'completed',latestSeq:3,goal:'compare',userWords:'compare',doneWhen:['source']};
+  const file={id:'doc',name:'price.txt',version:'1',text:'100'};
+  const files=()=>[file],events={latestSeq:()=>3,list:()=>({events:[
+    {type:'message.user',payload:{text:'compare'}},{type:'message.assistant',payload:{turnId:'turn',text:'100'}},
+    {type:'task.ended',roundId:'R',payload:{}}]})};
+  const reviews=createIndependentReview({db,events,getTask:async()=>task,files,
+    ask:async()=>JSON.stringify({verdict:'pass',reason:'100'})});
+  await reviews.start('a1','turn',{wait:true});
+  const {inspect}=reviewBridge({db,files,reviews,events,query:{getTask:async()=>({task})}});
+  const marked=[],seen=[];
+  const wake=start({inspect,autonomy:{sequence:()=>3},artifacts:()=>[file.name],markDelivered:k=>marked.push(...k),
+    assess:async(model,[row])=>{
+      seen.push([row.review.verdict,row.review.stillValid()]);
+      if(change==='file'){file.version='2';file.text='200';}
+      else await reviews.start('a1','turn',{wait:true});
+      seen.push(row.review.stillValid());
+      return 'verified price 100';
+    }});
+  deliver('a1');
+  db.exec("ALTER TABLE bunny_task_reports ADD COLUMN dedupe_key TEXT;UPDATE bunny_task_reports SET dedupe_key='task:ended:round:R'");
+  await wake.drain();
+  await wake.drain();
+  assert.deepEqual(seen,[['pass',true],false]);
+  assert.match(wake.reply('a1'),/尚无最终结论/);
+  assert.doesNotMatch(wake.reply('a1'),/100/);
+  assert.deepEqual(marked,[]);
+});

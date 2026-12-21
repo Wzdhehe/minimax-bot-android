@@ -93,7 +93,7 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
     } catch(e) { db.exec('ROLLBACK'); throw e; }
     controller=new AbortController();
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(45000)]);
-    let silent=false,phase='prepared';
+    let stale=false,silent=false,phase='prepared';
     const enterExecution=()=>{
       phase='executing';
       journal.begin('report',key,main,phase);
@@ -119,14 +119,25 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
         : peers.filter(r=>r.key);
       if (paged && !rows.some(r=>r.key===key)) { silent=true; return; }
       const versions=new Map();
+      // File edits and a new review can invalidate a pass without a task event.
+      // Keep all inspected passes, including parents from an earlier page.
+      const guards=new Map();
+      const remember=(id,review)=>{
+        if(review?.stillValid) guards.set(id,()=>review.stillValid());
+      };
+      const currentEvidence=()=>{
+        for(const check of guards.values()) if(!check()) { stale=true; break; }
+        return !stale;
+      };
       const valid=()=>!signal.aborted && !closed && group!==false &&
         rows.every(r=>scope(r.id)===space && groups.group(r.id)===group && (!versions.has(r.id) || versions.get(r.id)===autonomy.sequence(r.id))) &&
-        (!group || unchanged());
+        (!group || unchanged()) && currentEvidence();
       if (!valid() || !rows.length || (group && !batch.some(r=>keys.includes(r.key)))) return;
       const data=[];
       for (const row of rows) {
         const {key,id,title,state,text,error}=row;
         const review=inspect ? await inspect(row,signal) : null;
+        remember(id,review);
         if(autonomy)versions.set(id,autonomy.sequence(id));
         if (!valid()) return;
         data.push({id,title,state,error,files:artifacts(key,id),
@@ -178,6 +189,7 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
         const row=groups.snapshot(id,[id]).find(r=>r.id===id);
         if (!row?.key || row.pending || row.state!=='completed') return;
         const review=await inspect(row,signal);
+        remember(id,review);
         return {id,state:row.state,report:row.text.slice(0,1200),review};
       };
       const started=group && autonomy && await autonomy.release(data,group,space??null,valid,
@@ -237,7 +249,7 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
       if (!closed && !controller.signal.aborted) interrupted(key);
     } finally {
       if (!closed) {
-        if (signal.aborted && !controller.signal.aborted) interrupted(key);
+        if ((signal.aborted || stale) && !controller.signal.aborted) interrupted(key);
         journal.finish('report',key,phase);
       }
       controller=null;
