@@ -3,7 +3,7 @@ import {deliveryJournal} from './bunny-chief-delivery.mjs';
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
 // assessment per batch. A claimed request must never replay after process death.
-export function createChiefWake({db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],onResult=()=>{},now=Date.now}) {
+export function createChiefWake({db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],markDelivered=()=>{},onResult=()=>{},now=Date.now}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS bunny_chief_queue(
       key TEXT PRIMARY KEY, batch TEXT, claimed INTEGER, reply TEXT);
@@ -205,6 +205,9 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,compare,supp
       } catch (error) {
         if (!cron || !valid()) throw error;
       }
+      // Only an actual synthesis consumes ordinary reports. Interrupted
+      // executions and local fallback notices leave the evidence available.
+      const synthesized=typeof reply==='string' && reply.trim() && reply.trim()!=='[SILENT]';
       if (cron && (!reply?.trim() || reply.trim()==='[SILENT]')) {
         // Never paste untrusted worker output into the main response on failure.
         reply=data[0].state==='completed'
@@ -220,9 +223,13 @@ export function createChiefWake({db,main,ready,scope,assess,inspect,compare,supp
         if (!blocked && !data[0].incompleteGroup && data.every(r=>r.state==='completed' && !r.files.length && (!r.review || r.review.verdict==='pass'))) { silent=true; return; }
         reply=data.map(r=>r.title+' · '+r.state+(r.error?' · '+r.error:'')).join('\n');
       }
-      if (!signal.aborted && !closed && typeof reply==='string' && reply.trim())
-        save.run(reply.trim().slice(0,2000),key,key);
-      else if (!signal.aborted && !closed) interrupted(key);
+      if (!signal.aborted && !closed && typeof reply==='string' && reply.trim()) {
+        journal.atomic(()=>{
+          if (!save.run(reply.trim().slice(0,2000),key,key).changes) return;
+          if (cron || synthesized) markDelivered(rows.map(row=>row.key));
+          journal.finish('report',key,phase);
+        });
+      } else if (!signal.aborted && !closed) interrupted(key);
     } catch {
       if (!closed && !controller.signal.aborted) interrupted(key);
     } finally {

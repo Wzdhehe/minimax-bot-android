@@ -1371,10 +1371,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     inspect:bridge.inspect,
     db:main.rawDb,main:mainSessionId,now,scope:id=>worklines.sessionSpace(id),
     artifacts:(key,id)=>deliveredFiles(key,id).map(f=>f.name),
+    markDelivered:taskReports.markModelDelivered,
     onResult(batch,silent) {
-      if (batch.length===1 && schedules.runForReport(batch[0].id,batch[0].key) && chiefWake.reply(batch[0].key)) {
-        try { taskReports.markModelDelivered([batch[0].key]); } catch { /* card stays authoritative */ }
-      }
       const announce=!silent && batch.every(row=>deferredNotices.has(row.key)) ? batch.at(-1).key : null;
       for (const row of batch) releaseNotice(row.key,row.key!==announce);
     },

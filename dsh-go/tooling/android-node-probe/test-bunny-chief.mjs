@@ -390,3 +390,40 @@ test('review_of binds the exact report, focus, selected reviewer and approval',a
   assert.equal((await apply()).next,'assignment_claim_verdict');
   assert.equal(calls,1);
 });
+
+test('wake commits only the synthesized evidence with the reply, across restarts',async t=>{
+  const {db,start,deliver}=await fixture(t);
+  db.exec('CREATE TABLE receipts(key TEXT PRIMARY KEY)');
+  const record=keys=>{ for(const key of keys) db.prepare('INSERT INTO receipts VALUES(?)').run(key); };
+  const receipts=()=>db.prepare('SELECT key FROM receipts ORDER BY key').all().map(row=>row.key);
+  const first=start({markDelivered:record});
+  deliver('a1');deliver('b1');deliver('a2');
+  await first.drain();
+  assert.deepEqual(receipts(),['a1','a2']);
+  assert.equal(first.reply('a2'),'assessment');
+  await first.close();
+  const second=start({markDelivered:keys=>{record(keys);throw Error('write failed');}});
+  await second.drain();
+  assert.match(second.reply('b1'),/综合核验中断/);
+  assert.deepEqual(receipts(),['a1','a2']);
+  await second.close();
+  const third=start({markDelivered:record,assess:async()=>{throw Error('offline');}});
+  deliver('c1');
+  await third.drain();
+  assert.match(third.reply('c1'),/综合核验中断/);
+  assert.deepEqual(receipts(),['a1','a2']);
+  assert.equal(third.reply('a2'),'assessment');
+});
+
+test('deleting a report during synthesis leaves no delivery receipt or reply',async t=>{
+  const {db,start,deliver}=await fixture(t);
+  const marked=[];
+  const wake=start({markDelivered:keys=>marked.push(...keys),assess:async()=>{
+    db.exec("DELETE FROM preview_messages WHERE id='a1'");
+    return 'late';
+  }});
+  deliver('a1');
+  await wake.drain();
+  assert.deepEqual(marked,[]);
+  assert.equal(wake.reply('a1'),undefined);
+});
