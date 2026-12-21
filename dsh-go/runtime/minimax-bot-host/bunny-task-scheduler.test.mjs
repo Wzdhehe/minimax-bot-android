@@ -236,6 +236,7 @@ function createWorld() {
       now: () => clock,
       recoverDispatch: options.recoverDispatch,
       resumeReadOnly: options.resumeReadOnly,
+      validPeerWake: options.validPeerWake,
       turnStatus: options.turnStatus,
       events: options.events,
       onTaskEnded: options.onTaskEnded,
@@ -1245,4 +1246,30 @@ test('Chief V2 successor CAS rejects live, stale, revoked and already closed tur
   assert.equal((await s.getTask('job')).state,'cancelled');
   await assert.rejects(s.closeForSuccessor('job',version,'other',()=>true),/version_conflict/);
   await assert.rejects(s.append({sessionId:'job',text:'old'}),/cancelled/);
+});
+
+test('peer wake has a private queue identity, rechecks eligibility and never enters memory capture',async t=>{
+  for(const revoke of [false,true]) {
+    const w=createWorld();
+    w.addTask('job',{queuedAt:100,content:'Produce a report'});
+    let checks=0;
+    const s=w.scheduler({validPeerWake:(id,ref)=>id==='job' && ref==='peer1' && (++checks===1 || !revoke)});
+    t.after(()=>s.close());
+    await s.kick();
+    w.finish(s,w.submissions[0]);
+    await waitFor(async ()=>(await s.getTask('job')).state==='completed');
+    const task=await s.getTask('job');
+    const args={sessionId:'job',text:'核对',requestId:'peer1',peerWake:true,
+      expectedVersion:['completed',task.turnId,task.updatedAtMs].join(':'),
+      onUserAppend:()=>assert.fail('not user input')};
+    await assert.rejects(s.append({...args,expectedVersion:'stale'}),/version_conflict/);
+    await s.append(args);
+    assert.equal(checks,2);
+    assert.equal(w.submissions.length,revoke?1:2);
+    if(revoke) assert.equal((await s.getTask('job')).state,'completed');
+    else {
+      assert.equal(s.roundFor('job').peerWake,'peer1');
+      assert.equal(s.roundFor('job').permission,undefined);
+    }
+  }
 });

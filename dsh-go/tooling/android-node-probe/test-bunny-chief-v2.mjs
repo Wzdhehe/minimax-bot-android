@@ -59,6 +59,8 @@ function world(t,notifyPeer) {
     },
   };
   const options = {notifyPeer,
+    autoWake:()=>f.autoWake??Boolean(notifyPeer),
+    wake:args=>f.wake(args),
     db,
     main: 'root',
     scope,
@@ -405,14 +407,14 @@ test('approved idle peer persists one wake, never copies content into an instruc
   Object.assign(f.tasks.a,{state:'completed',model:f.model,turnId:'r'});
   const name='session_send';
   const proposal=await f.propose(name,{session_id:'a',content:'untrusted'});
-  assert.match(proposal.question,/消耗额度/);
+  assert.match(proposal.question,/费用/);
   assert.equal((await f.apply(proposal,name)).ok,true);
   assert.equal(pulses,1);
   const calls=[];
   const append=async args=>{
-    assert(args.scheduled.valid(f.tasks.a));
+    assert.equal(args.peerWake,true);
     assert.doesNotMatch(args.text,/untrusted/);
-    args.scheduled.bind();
+    args.onPeerQueued(f.tasks.a);
     calls.push(args);
   };
   await f.restart().wakeIdle(append,()=>true);
@@ -431,4 +433,52 @@ test('moved or stopped target cannot be woken by prior peer approval',async t=>{
   await f.restart().wakeIdle(assert.fail,()=>true);
   f.tasks.a.state='completed';
   await f.restart().wakeIdle(assert.fail,()=>true);
+});
+test('approved idle peer wake is bound to settings, terminal revision and one delivery',async t=>{
+  const f=world(t), name='session_send';
+  const proposal=()=>f.propose(name,{session_id:'a',content:'untrusted content'});
+  Object.assign(f.tasks.a,{state:'completed',turnId:'ta'});
+  const calls=[];
+  f.wake=async args=>{calls.push(args);return {reused:false};};
+  const passive=await proposal();
+  f.autoWake=true;
+  assert.equal((await f.apply(passive,name)).ok,false);
+  const active=await proposal();
+  assert.match(active.question,/唤醒/);
+  assert.equal((await f.apply(active,name,{allow:false})).ok,false);
+  assert.equal(calls.length,0);
+  assert.equal((await f.apply(active,name)).status,'wake_queued');
+  assert.equal((await f.apply(active,name)).ok,false);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].expectedVersion,'completed:ta:1');
+  assert.equal(calls[0].requestId,'perm_one');
+  assert.doesNotMatch(calls[0].text,/untrusted content/);
+  assert.equal(f.restart().inbox('a').length,1);
+});
+
+test('busy peer stays passive and a raced admission retains the original reference',async t=>{
+  const f=world(t), name='session_send';
+  f.autoWake=true;
+  let attempts=0;
+  f.wake=async()=>{attempts++;throw Error('version_conflict');};
+  for (const state of ['stopped','running','failed','completed']) {
+    Object.assign(f.tasks.a,{state,turnId:'ta'});
+    const p=await f.propose(name,{session_id:'a',content:state});
+    assert.equal((await f.apply(p,name,{requestId:'perm_'+state})).status,'stored_for_next_turn');
+  }
+  assert.equal(attempts,1);
+  assert.equal(f.restart().inbox('a').length,4);
+});
+
+test('peer-only check sends no tools and rejects a fabricated action',async t=>{
+  const f=world(t);
+  const run={role:'task',model:f.model,peerOnly:true,permissionMode:'default',id:'peer'};
+  await assert.rejects(coordinate(run,{
+    input:[{role:'user',content:'核对资料'}],check(){},
+    client:{stream({request,onEvent}){
+      assert.equal(request.tools?.length??0,0);
+      onEvent({choices:[{delta:{tool_calls:[{id:'t',function:{name:'ask_user',arguments:'{}'}}]}}]});
+    }},
+  },()=>{}),/unexpected_action/);
+  assert.equal(run.ask,undefined);
 });
