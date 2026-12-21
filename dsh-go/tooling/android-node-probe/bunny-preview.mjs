@@ -18,6 +18,7 @@ import {createBriefs} from '../../runtime/minimax-bot-host/bunny-briefs.mjs';
 import {createMaintenance} from '../../runtime/minimax-bot-host/bunny-maintenance.mjs';
 import {coordinatorTools} from './bunny-coordinator.mjs';
 import {mediaLookup,crossCheck} from './bunny-chief-knowledge.mjs';
+import {coordinatorState} from './bunny-chief-state.mjs';
 import {chiefLinks} from './bunny-chief-links.mjs';
 import { createChief } from './bunny-chief.mjs';
 import { createUbuntuSessions } from './bunny-ubuntu-runtime.mjs';
@@ -429,6 +430,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const { coordinator, messages, creation } = probeRoot(api, main, dataDir, store, sessions, [], {});
   const { queue, completions, acceptance, capability } = probeQueue(api, main, sessions);
   let current, closed = false, saving = false, mainSessionId;
+  const liveState=coordinatorState();
   const usageAnchors = createUsageAnchorStore();
   const sessionRow = main.rawDb.prepare('SELECT 1 AS present FROM local_runtime_sessions WHERE session_id=?');
   const contextStore = createContextStore({ db: main.rawDb, now,
@@ -482,6 +484,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
     onCommitted: (sessionId,summary,sizes) => {
       usageAnchors.invalidate(sessionId);
+      if (sessionId===mainSessionId) liveState.reset();
       meter.compacted(sizes);
     },
     now,
@@ -524,6 +527,18 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       record();
       upkeep.touch();
       const defaultSpace = !run.spaceId ? (await session.listSpaces()).find(s=>s.name==='内部空间')?.id : null;
+      if (segmentStart) liveState.reset();
+      run.snapshot=async (model,ledger)=>{
+        const views=await tasks.listTasks();
+        ctx.check();
+        const scope=run.spaceId??null;
+        return liveState.prepare({scope,generation:contextStore.generation(mainSessionId),model,
+          views:views.filter(task=>{
+            const project=worklines.sessionSpace(task.sessionId);
+            return scope ? project===scope : !project || project===defaultSpace;
+          }),
+          brief:scope ? briefs.read(scope,false).revision : 0,ledger,settings:board.read()});
+      };
       const previousSystem = run.system;
       let deliveredKeys = [];
       try {
@@ -654,6 +669,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (current.historySources?.length) fields.historySources = current.historySources;
       fields.files = current.fileIds?.length ? [...new Set(current.fileIds)] : undefined;
       patch(id, fields);
+      current.sentState?.commit();
     },
     wake: id => dispatcher.dispatch(id),
   });
