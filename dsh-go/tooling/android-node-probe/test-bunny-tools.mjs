@@ -995,3 +995,51 @@ console.log('PASS: staged send_to_user and immediate end_turn across four protoc
   await schedules.close();db.close();
   console.log('PASS: self_reminder requires a high-risk card including the exact GET in all three modes');
 }
+
+// Exercise the actual approval, scheduler and delivery database, including a
+// new delivery between pages. No model or notification service is needed.
+{
+  const db=new DatabaseSync(':memory:');
+  const now=Date.UTC(2026,0,1);
+  let calls=0;
+  const schedules=createSchedules({db,now:()=>now,dispatch:async()=>({sessionId:'worker-'+(++calls)})});
+  const plan=(name,args)=>prepareCron(schedules,name,args,{now,timezone:'UTC',hasWorker:true});
+  const approve=(action,{body},requestId)=>commitCron(schedules,{action,allow:true,params:body,requestId,
+    targetVersion:body.version===undefined?null:String(body.version)});
+  const create=schedule=>plan('cron_create',{cron_name:'Report',kind:'task',prompt:'private evidence',schedule});
+  for(const expr of ['5 9 1 * 2','5 9 32 * *','5 9 0 * *','0 0 * * 8','0 0 * 1 *','0 0 * * 2-4'])
+    assert.throws(()=>create(expr),/invalid_schedule/);
+  const sunday=create('5 9 * * 0');
+  assert.match(sunday.question,/每周 日 09:05/);
+  assert.equal(schedules.handle({op:'list'}).items.length,0);
+  const {cron_id}=approve('cron_create',sunday,'weekly');
+  const job=()=>schedules.handle({op:'list'}).items.find(j=>j.id===cron_id);
+  assert.equal(job().nextAtMs,Date.UTC(2026,0,4,9,5));
+  approve('cron_update',plan('cron_update',{cron_id,cron_name:'Changed'}),'rename');
+  assert.equal(job().weekday,0);
+  const monthly=plan('cron_update',{cron_id,schedule:'15 8 31 * *'});
+  assert.match(monthly.question,/每月 31 日 08:15/);
+  approve('cron_update',monthly,'monthly');
+  assert.equal(job().nextAtMs,Date.UTC(2026,0,31,8,15));
+  assert.equal(job().weekday,undefined);
+  const run=()=>schedules.handle({op:'runNow',id:cron_id,version:job().version});
+  const history=args=>plan('cron_read',{view:'runs',cron_id,limit:1,...args}).result;
+  assert.deepEqual(history().items,[]);
+  await run();await run();
+  const page=history();
+  assert.equal(page.items[0].session_id,'worker-2');
+  assert.equal(page.items[0].delivery_status,'delivered');
+  assert.ok(page.cursor);
+  assert.doesNotMatch(JSON.stringify(page),/private evidence|Changed/);
+  await run();
+  const last=history({cursor:page.cursor});
+  assert.equal(last.items[0].session_id,'worker-1');
+  assert.equal(last.cursor,undefined);
+  const second=approve('cron_create',create('0 12 * * *'),'other');
+  for(const args of [{cron_id:undefined},{cron_id:'bad'},{limit:0},{limit:null},{cursor:'0'},
+      {cron_id:second.cron_id,cursor:page.cursor}]) assert.throws(()=>history(args),/invalid_schedule/);
+  assert.equal(calls,3);
+  await schedules.close();
+  db.close();
+}
+console.log('PASS: weekly/monthly proposals and scoped cron delivery history');

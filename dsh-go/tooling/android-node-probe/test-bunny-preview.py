@@ -769,17 +769,19 @@ with tempfile.TemporaryDirectory() as work:
                 approve(decision)
                 job, = plans()
                 assert job['timezone'] == 'Asia/Shanghai' and job['schedule'] == '0 9 * * *'
-                change = propose('cron_update', dict(cron_id=job['id'], schedule='0 10 * * *'))
+                change = propose('cron_update', dict(cron_id=job['id'], schedule='0 10 * * 0'))
                 assert plans()[0]['schedule'] == '0 9 * * *'
                 approve(change)
-                assert plans()[0]['schedule'] == '0 10 * * *'
+                assert plans()[0]['schedule'] == '0 10 * * 0'
+                assert plans()[0]['weekday'] == 0
                 remove = propose('cron_delete', dict(cron_id=job['id']))
                 request('bunny/schedules', dict(op='pause', id=job['id'], version=plans()[0]['version']))
                 approve(remove)
                 assert plans()[0]['status'] == 'paused'
-                approve(propose('cron_update', dict(cron_id=job['id'], schedule='0 11 * * *')))
+                approve(propose('cron_update', dict(cron_id=job['id'], schedule='0 11 31 * *')))
                 paused, = plans()
-                assert paused['status'] == 'paused' and paused['schedule'] == '0 11 * * *'
+                assert paused['status'] == 'paused' and paused['schedule'] == '0 11 31 * *'
+                assert paused['monthDay'] == 31 and 'weekday' not in paused
                 assert paused['disabled'] and paused['nextAtMs'] is None
                 approve(propose('cron_update', dict(cron_id=job['id'], enabled=True)))
                 assert plans()[0]['status'] == 'ready' and plans()[0]['nextAtMs'] is not None

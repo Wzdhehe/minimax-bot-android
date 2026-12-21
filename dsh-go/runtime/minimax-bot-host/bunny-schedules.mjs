@@ -108,7 +108,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     CREATE TABLE IF NOT EXISTS bunny_cron_reports(runId TEXT PRIMARY KEY,reportKey TEXT UNIQUE)`);
   const byReport=db.prepare('SELECT r.* FROM bunny_cron_reports m JOIN bunny_cron_runs r USING(runId) WHERE m.reportKey=? AND r.sessionId=?');
   const openRun=db.prepare('SELECT r.runId FROM bunny_cron_runs r JOIN bunny_cron_reports m USING(runId) WHERE r.sessionId=? AND m.reportKey IS NULL ORDER BY r.rowid DESC LIMIT 1');
-  const history = db.prepare('SELECT * FROM bunny_cron_runs WHERE cronId=? ORDER BY scheduledFor DESC LIMIT 50');
+  const history = db.prepare('SELECT * FROM bunny_cron_runs WHERE cronId=? ORDER BY scheduledFor DESC,rowid DESC LIMIT ?');
+  const anchor = db.prepare('SELECT scheduledFor,rowid FROM bunny_cron_runs WHERE cronId=? AND runId=?');
+  const older = db.prepare(`SELECT * FROM bunny_cron_runs WHERE cronId=? AND (scheduledFor,rowid)<(?,?)
+    ORDER BY scheduledFor DESC,rowid DESC LIMIT ?`);
   const bySession = db.prepare('SELECT * FROM bunny_cron_runs WHERE sessionId=? ORDER BY scheduledFor DESC,rowid DESC LIMIT 1');
   const recordRun = db.prepare(`INSERT INTO bunny_cron_runs VALUES(?,?,?,?,?,?)
     ON CONFLICT(runId) DO UPDATE SET status=excluded.status,reason=excluded.reason,
@@ -159,7 +162,21 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     const {op, id, version} = body;
     if (op === 'runs') {
       check(typeof id === 'string' && read(id)?.kind === 'task');
-      return {items:history.all(id)};
+      if (body.limit === undefined && body.cursor === undefined) return {items:history.all(id,50)};
+      const {limit,cursor} = body;
+      check(Number.isInteger(limit) && limit>=1 && limit<=100);
+      // Bind the cursor to this schedule. New manual runs can share the same
+      // millisecond, so a timestamp or list index alone cannot resume a page.
+      let items;
+      if (cursor === undefined) items=history.all(id,limit+1);
+      else {
+        check(typeof cursor==='string' && cursor.length>0 && cursor.length<=128);
+        const row=anchor.get(id,cursor);
+        check(row);
+        items=older.all(id,row.scheduledFor,row.rowid,limit+1);
+      }
+      if (items.length<=limit) return {items};
+      return {items:items.slice(0,limit),cursor:items[limit-1].runId};
     }
     if (op === 'list') return {items:list().map(({followup,...job})=>followup?{...job,selfReminder:true}:job)};
     check(!body.followup || (approved && op==='create' && body.kind==='reminder' && body.scheduleType==='once' &&
