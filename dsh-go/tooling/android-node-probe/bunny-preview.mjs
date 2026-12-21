@@ -434,7 +434,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const sessionRow = main.rawDb.prepare('SELECT 1 AS present FROM local_runtime_sessions WHERE session_id=?');
   const contextStore = createContextStore({ db: main.rawDb, now,
     sessionExists: sessionId => Boolean(sessionRow.get(sessionId)) });
-  const childScope = createChildSessions(main.rawDb,contextStore.generation);
+  const childScope = createChildSessions(main.rawDb,contextStore.generation,{recover:true});
   const meter=createChiefMeter(main.rawDb,()=>board.read(),now);
   const controls=helperControls();
   const streamPool = createStreamPool(meter);

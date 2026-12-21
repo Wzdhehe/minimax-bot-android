@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Integration probe for the optional shared entry patch. No paid provider.
+// Integration probe for the merged helper lifecycle. No paid provider.
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {coordinate} from './bunny-actions.mjs';
@@ -16,6 +16,7 @@ for(const role of ['assistant','task']) {
   const gate=Promise.withResolvers();
   let leaf=0,parent=0,id;
   async function execute({steering,history,prompt,signal,check,grant}){
+    assert.match(prompt,/Completion criterion: verify/);
     const response=await coordinate({role:'child',steering,model,grant},{
       signal,check,input:[...history,{role:'user',content:prompt}],
       client:{async stream({request,onEvent}){
@@ -41,7 +42,7 @@ for(const role of ['assistant','task']) {
       switch(++parent){
         case 1:
           assert.ok(request.tools.some(t=>t.function.name==='task_query'));
-          delta=call('task',{agent_name:'verifier',prompt:'check',description:'verify',run_in_background:true},1);break;
+          delta=call('task',{agent_name:'verifier',prompt:'check',description:'verify'},1);break;
         case 2:
           id=JSON.parse(request.messages.at(-1).content).task_id;
           assert.ok(id);
