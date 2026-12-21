@@ -81,8 +81,10 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     const batch=pending.map(row=>({...row,text:sourceText(row.id)})).filter(row=>
       row.text && hash(row.text)===row.digest && memoryStatement(row.text) && !notes.wasForgotten(row.text));
     for (const row of pending) db.prepare('DELETE FROM bunny_memory_review WHERE id=?').run(row.id);
-    if (pending.length===12) touch(1000);
-    if (!batch.length) return;
+    if (!batch.length) {
+      if (pending.length===12) touch(1000);
+      return;
+    }
     const prior=saved.items.filter(item=>item.kind==='memory' && !sensitive(item.key+' '+item.text));
     const controller=active=new AbortController();
     try {
@@ -91,8 +93,10 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
         previous:prior.map(item=>item.text),signal}));
       if (closed || signal.aborted || busy() || notes.handle({op:'list'}).version!==saved.version ||
           !Array.isArray(result) || result.length>batch.length) return;
+      // Candidate row order determines which correction wins. A classifier
+      // can return indexes in any order, so restore source order first.
       const chosen=new Set();
-      for (const pick of result) {
+      for (const pick of result.filter(p=>Number.isInteger(p?.index)).sort((a,b)=>a.index-b.index)) {
         if (!pick || !Number.isInteger(pick.index) || !batch[pick.index] || chosen.has(pick.index) ||
             Object.keys(pick).some(key=>!['index','replace'].includes(key)) || !Array.isArray(pick.replace) ||
             pick.replace.length>prior.length || pick.replace.some(i=>!Number.isInteger(i)||!prior[i])) continue;
@@ -107,7 +111,14 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       trim();
     } catch {
       // The batch was claimed before the call. Do not rebill an uncertain request.
-    } finally {active=undefined;}
+    } finally {
+      active=undefined;
+      // Arming before the network call can lose the next batch if that
+      // timer fires while this request is still active. A user touch aborts
+      // this controller and owns the new idle deadline.
+      if (!closed && !controller.signal.aborted && pending.length===12 &&
+          db.prepare('SELECT 1 FROM bunny_memory_review WHERE merge_json IS NULL LIMIT 1').get()) touch(1000);
+    }
 
   }
   function trim() {

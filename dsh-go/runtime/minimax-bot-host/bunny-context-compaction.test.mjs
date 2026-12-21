@@ -521,6 +521,44 @@ test('compact fails safely when the summary request throws or is aborted', async
   }), /context_closed/);
 });
 
+test('task checkpoint rejects chat format and retires orphaned ledger only on successful replacement',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const store=createContextStore({db});
+  store.commitCompaction({sessionId:'t',expectedVersion:0,expectedCutoffMsgId:null,
+    cutoffMsgId:'removed',cutoffTurnId:'gone',coveredTurns:['gone'],
+    summaryText:'stale',sourceFingerprint:'old',summaryModel:'p/m',summaryBudgetTokens:512,
+    notes:[{op:'add',kind:'constraint',text:'orphan-secret',sourceMsgIds:['gone']}]});
+  const headings=['Goal','Constraints & Preferences','Completed Work','Current State','Blockers',
+    'Key Decisions','Pending User Asks','Critical Context & Relevant Files'];
+  const checkpoint=headings.map(h=>'## '+h+'\n(none)').join('\n')+'\n<ledger_delta>\n</ledger_delta>';
+  let reply=validOutput();
+  const calls=[];
+  const c=createContextCompactor({store,estimateBudget:async()=>budget,requestSummary:async input=>{
+    calls.push(input);return reply;
+  }});
+  const input={sessionId:'t',model,task:true,turns:Array.from({length:100},(_,i)=>makeTurn(i)),latestUser:'continue'};
+  assert.equal((await c.prepareTurn(input)).compaction.status,'failed');
+  assert.equal(store.listNotes('t').length,1);
+  reply=checkpoint;
+  const result=await c.prepareTurn(input);
+  assert.equal(result.compaction.status,'committed');
+  assert.ok(calls[0].system.includes('## Critical Context & Relevant Files'));
+  assert.ok(!JSON.stringify(calls).includes('orphan-secret'));
+  assert.equal(store.listNotes('t').length,0);
+  assert.match(createContextStore({db}).getSummary('t').summaryText,/## Goal/);
+  await c.close();
+  db.close();
+});
+
+test('planner stops before mismatched tool result and reports the entire retained suffix',()=>{
+  const turns=Array.from({length:100},(_,i)=>makeTurn(i));
+  turns[2].messages.push({role:'assistant',toolCall:{name:'read',id:'a'}},{role:'tool',toolCallId:'b',content:'private'});
+  const plan=planSegmentCompaction({turns,budget,model});
+  assert.equal(plan.coveredTurnsCount,2);
+  assert.equal(plan.remainingTurns.length,98);
+  assert.ok(!JSON.stringify(plan.transcriptMessages).includes('private'));
+});
+
 test('a smaller model compacts before sending and a single oversized prompt never calls the summarizer', async () => {
   const db=new DatabaseSync(':memory:');
   const calls=[];

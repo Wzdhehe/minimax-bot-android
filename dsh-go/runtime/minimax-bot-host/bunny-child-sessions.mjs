@@ -87,6 +87,21 @@ export function createChildSessions(db, generation) {
     // explicitly reads evidence, rather than paying to inject previous outputs.
     const recent=()=>valid() ? db.prepare(`SELECT id AS task_id,role,revision FROM bunny_child_context
       WHERE owner=? AND project=? AND epoch=? ORDER BY rowid DESC LIMIT 8`).all(...key) : [];
-    return {record,append,output,recent};
+    // Query metadata only. Never load or expose prompts, grants or replies.
+    function query(args={}) {
+      if (!valid()) return unavailable();
+      if (!args || typeof args!=='object' || Array.isArray(args) ||
+          Object.keys(args).some(k=>!['task_id','status'].includes(k)) ||
+          (args.status!==undefined && !['queued','running','stopping','succeeded','failed','canceled','lost'].includes(args.status)))
+        return {ok:false,error:'invalid_request'};
+      const rows=db.prepare(`SELECT id AS task_id,role,revision FROM bunny_child_context
+        WHERE owner=? AND project=? AND epoch=? ORDER BY rowid DESC LIMIT 32`).all(...key);
+      if (args.task_id!==undefined && !rows.some(row=>row.task_id===args.task_id)) return unavailable();
+      const tasks=rows.filter(row=>args.task_id===undefined || row.task_id===args.task_id)
+        .map(row=>({...row,status:busy.has(row.task_id)?'running':'succeeded'}))
+        .filter(row=>args.status===undefined || row.status===args.status);
+      return {ok:true,untrusted:true,tasks};
+    }
+    return {record,append,output,recent,query};
   };
 }
