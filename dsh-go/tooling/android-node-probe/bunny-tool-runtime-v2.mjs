@@ -394,10 +394,11 @@ export function createToolRuntime({
       const { s, version, op } = plan(call, ctx);
       return { version, endpoint: s.url, ...(op.reference ? { tool: op.args.name } : {}) };
     },
-    async skill(params, ctx, read) {
+    async skill(params, ctx, read, name='skill') {
+      ensure(['skill','skill_list_files','skill_read_file'].includes(name),'invalid_skill_action');
       const scope = await checked(ctx, ctx.signal);
       const plugin = params?.name?.includes(':') ? params.name.split(':')[0] : undefined;
-      const event = { scope, name: 'skill', plugin };
+      const event = { scope, name, plugin };
       await hooks.emit('PreToolUse', event, ctx.signal);
       ensure((await checked(ctx, ctx.signal)) === scope, 'account_changed');
       const result = read(params);

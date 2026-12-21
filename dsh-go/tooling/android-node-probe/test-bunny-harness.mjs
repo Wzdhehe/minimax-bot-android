@@ -211,6 +211,8 @@ test('ephemeral main helper uses no assignment, no persistent child, no recursiv
     );
     f.options.chief = { invoke: () => assert.fail() };
     f.options.createTask = () => assert.fail();
+    const events=[];
+    f.options.toolRuntime={listTools:()=>[], lifecycle:event=>events.push(event)};
     f.options.helpers = mainHelpers({
       model,
       limit: 1,
@@ -223,6 +225,7 @@ test('ephemeral main helper uses no assignment, no persistent child, no recursiv
     });
     await f.start();
     assert.match(JSON.stringify(f.requests[1].messages), /answer/);
+    assert.deepEqual(events,['UserPromptSubmit','SubagentStart','SubagentStop','Stop']);
     const active=f.options.helpers(params);
     assert.equal((await f.options.helpers(params)).error, 'child_limit');
     assert.equal((await active).ok,true);

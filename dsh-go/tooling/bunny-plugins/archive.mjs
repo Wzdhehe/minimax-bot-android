@@ -175,6 +175,11 @@ export async function parsePackage(data, store, digest) {
         skills: skills.map((s) => s.name),
         servers: servers.map((s) => s.name),
         unsupported,
+        // The official reader checks schema, positive capability versions
+        // and required Skill references. This is metadata, never a binding.
+        hostRequirements: (pkg.hostBindings ?? []).map(b =>
+          b.logicalToolName + " → " + b.hostCapability.id + " v" + b.hostCapability.version +
+          " (" + b.requiredSkills.join(", ") + ")"),
         diagnostics: (pkg.diagnostics || []).map((d) => d.code),
       },
     };

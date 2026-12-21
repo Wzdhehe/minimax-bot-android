@@ -562,3 +562,15 @@ test('explicit empty declaration denies all tools for manual and plugin services
   const result=await f.runtime.invokeTool({name:'tool_search',params:{service:'pkg.api',query:'*'}},f.ctx);
   assert.deepEqual(result.result.data.tools,[]);
 });
+
+test('resource hooks distinguish list/read without disclosing paths or file data', async t => {
+  const seen=[];
+  const f=await fixture(t,{handlers:[event=>{seen.push(event);}]});
+  for(const action of ['skill_list_files','skill_read_file']) {
+    await f.runtime.skill({name:'pkg:review',path:'secret.txt'}, f.ctx,
+      ()=>JSON.stringify({ok:true,content:'private data'}),action);
+    assert.deepEqual(seen.slice(-2).map(e=>[e.event,e.name]),[['PreToolUse',action],['PostToolUse',action]]);
+  }
+  assert.doesNotMatch(JSON.stringify(seen),/secret|private data/);
+  await assert.rejects(f.runtime.skill({},f.ctx,assert.fail,'shell'),/invalid_skill_action/);
+});

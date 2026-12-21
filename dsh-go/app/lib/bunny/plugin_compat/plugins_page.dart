@@ -12,6 +12,41 @@ abstract interface class PluginAdmin {
   Future<void> connect(String name, String server);
 }
 
+typedef UpdateDecision = Future<bool> Function(PluginInfo plan);
+
+abstract interface class ReviewedUpdates {
+  Future<bool> reviewUpdate(String name, String version, bool local, UpdateDecision decide);
+}
+
+Future<bool> confirmPluginUpdate(BuildContext context, PluginInfo plan) async {
+  if (!context.mounted) return false;
+  return await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text("${plan['name']} · ${plan['previous']} → ${plan['version']}"),
+      scrollable: true,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final entry in const {
+            'added': '新增能力',
+            'removed': '移除能力',
+            'dependencies': '使用相关能力时需要',
+            'unsupported': '当前不支持',
+          }.entries)
+            if ((plan[entry.key] as List).isNotEmpty)
+              Text("${entry.value} · ${(plan[entry.key] as List).join('、')}"),
+          const Text('仅比较声明和脚本名称，内容可能变化。更新后插件停用，保留已有技能的禁用设置。'),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确认更新')),
+      ],
+    ),
+  ) == true;
+}
+
 abstract interface class LocalUpdates {
   Future<void> updateLocal(String name, String previous);
 }
@@ -170,7 +205,15 @@ class _Page extends State<BunnyPluginsPage> {
               subtitle: Text(tr('仅同名更高版本，更新后停用', 'Same name, newer version only. Disabled after update.')),
               onTap: busy
                   ? null
-                  : () => refresh(() => (widget.admin as LocalUpdates).updateLocal(name, item['version'])),
+                  : () => refresh(() async {
+                      final admin = widget.admin;
+                      if (admin is ReviewedUpdates) {
+                        await (admin as ReviewedUpdates).reviewUpdate(name, item['version'], true,
+                            (plan) => confirmPluginUpdate(context, plan));
+                      } else {
+                        await (admin as LocalUpdates).updateLocal(name, item['version']);
+                      }
+                    }),
             ),
           Align(
             alignment: Alignment.centerRight,

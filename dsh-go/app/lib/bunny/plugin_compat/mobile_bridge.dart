@@ -14,7 +14,7 @@ const _channel = MethodChannel('minimax/bot-settings');
 Future<dynamic> accountCall(String op, [Map<String, dynamic> fields = const {}]) =>
     _channel.invokeMethod('bunnyAccount', {...fields, 'op': op});
 
-class MobileAdmin implements MarketAdmin, LocalUpdates, PagedMarket {
+class MobileAdmin implements MarketAdmin, LocalUpdates, ReviewedUpdates, PagedMarket {
   MobileAdmin(this.call);
   final MobileCall call;
   final _previous = <String, String>{};
@@ -242,9 +242,29 @@ class MobileAdmin implements MarketAdmin, LocalUpdates, PagedMarket {
 
   @override
   Future<void> install(String name, String version) async {
+    await request('install', await _download(name, version));
+  }
+
+  @override
+  Future<bool> reviewUpdate(String name, String version, bool local, UpdateDecision decide) async {
+    final PluginInfo fields;
+    if (local) {
+      final bytes = await pick(false);
+      if (bytes == null) return false;
+      fields = {'kind': 'local', 'name': name, 'previous': version, 'bytes': base64Encode(bytes)};
+    } else {
+      fields = await _download(name, version);
+    }
+    final plan = await request('previewUpdate', fields);
+    if (!await decide({...plan, 'name': name})) return false;
+    await request('install', {...fields, 'expectedRevision': plan['revision']});
+    return true;
+  }
+
+  Future<PluginInfo> _download(String name, String version) async {
     final old = _previous.remove(name);
     final data = await accountCall('download', {'name': name, 'version': version}) as Map;
-    await request('install', {
+    return {
       'kind': 'market',
       'name': name,
       'version': version,
@@ -253,6 +273,6 @@ class MobileAdmin implements MarketAdmin, LocalUpdates, PagedMarket {
       'expires': data['expires'],
       'sha': data['sha'],
       'digest': data['digest'],
-    });
+    };
   }
 }

@@ -347,7 +347,7 @@ class _Skills extends State<MobileSkills> {
   }
 
   Future<void> inspect(Map s) async {
-    final data = await widget.admin.request('view', {'name': s['name']});
+    final data = await widget.admin.request('view', {'name': s['name'], 'id': s['id']});
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
@@ -402,9 +402,24 @@ class _Skills extends State<MobileSkills> {
             ? null
             : () => load(() async {
                 final data = await widget.admin.pick(true);
-                if (data != null)
+                if (data == null || !mounted) return;
+                final scope = await showDialog<String>(
+                  context: context,
+                  builder: (ctx) => SimpleDialog(
+                    title: const Text('技能适用范围'),
+                    children: [
+                      for (final entry in const {'global':'全部会话', 'assistant':'仅 Bunny 主聊', 'task':'仅任务会话'}.entries)
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(ctx, entry.key),
+                          child: Text(entry.value),
+                        ),
+                    ],
+                  ),
+                );
+                if (scope != null && mounted)
                   await widget.admin.request('install', {
                     'kind': 'user',
+                    if (scope != 'global') 'scope': scope,
                     'bytes': base64Encode(data),
                   });
               }),
@@ -425,7 +440,11 @@ class _Skills extends State<MobileSkills> {
           subtitle: Text(
             '${switch (s['source']) {
               'builtin' => '内置',
-              'user' => '导入',
+              'user' => switch (s['scope']) {
+                'assistant' => '仅主聊',
+                'task' => '仅任务',
+                _ => '全局导入',
+              },
               _ => s['parentEnabled'] == true ? '插件提供' : '请先启用插件',
             }} · ${s['description']}',
             maxLines: 3,

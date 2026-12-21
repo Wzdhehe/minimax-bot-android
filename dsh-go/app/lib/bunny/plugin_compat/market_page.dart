@@ -171,7 +171,7 @@ class _Market extends State<BunnyMarketPage> {
                   ),
               if (action == 'install' || action == 'update') ...[
                 const Text('需要 MiniMax 账号授权。安装或更新后默认停用，桌面专属能力不可用。'),
-                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action == 'install' ? '安装' : '更新')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action == 'install' ? '安装' : '下载并查看变化')),
               ] else
                 Text(
                   action == 'local'
@@ -186,7 +186,14 @@ class _Market extends State<BunnyMarketPage> {
       );
       if (confirmed != true || !mounted) return;
       setState(() => busy = true);
-      await widget.admin.install(name, d['version']);
+      if (action == 'update' && widget.admin is ReviewedUpdates) {
+        final applied = await (widget.admin as ReviewedUpdates).reviewUpdate(
+          name, d['version'], false, (plan) => confirmPluginUpdate(context, plan),
+        );
+        if (!applied) return;
+      } else {
+        await widget.admin.install(name, d['version']);
+      }
       if (mounted) setState(() => tab = 1);
     } catch (e) {
       if (mounted)

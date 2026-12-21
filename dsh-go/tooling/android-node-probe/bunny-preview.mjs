@@ -1009,7 +1009,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           size: info.size, seekable: info.seekable, kind: 'reference' });
         ctx.check();
       }
-      const taskSkills = plugins.turn(ctx.sessionId);
+      const taskSkills = plugins.turn(ctx.sessionId, 'task');
       const run = {
         id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
         peerOnly:Boolean(round.peerWake),

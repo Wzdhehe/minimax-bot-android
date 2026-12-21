@@ -1137,6 +1137,19 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
   const needsGuide = !!run.requireBrowserSkill;
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const remoteCtx={sessionId:sessionId??run.source?.sessionId,signal,check,role:run.role??'assistant'};
+  const lifecycle = event => toolRuntime?.lifecycle?.(event, remoteCtx);
+  async function compactTurn(list) {
+    await lifecycle('PreCompact');
+    const changed = compactSteps(list);
+    if (changed) mobileSkills?.clearLoaded();
+    if (changed) await lifecycle('PostCompact');
+    return changed;
+  }
+  async function subagent(work) {
+    await lifecycle('SubagentStart');
+    try { return await work(); }
+    finally { await lifecycle('SubagentStop'); }
+  }
   const prepareRemote=async call=>toolRuntime.prepare ? toolRuntime.prepare(call,remoteCtx) :
     {version:permissionDigest(call.name,{sessionId:remoteCtx.sessionId,params:call.params}),endpoint:call.params.service};
   const segments = [];
@@ -1221,7 +1234,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           if(run_in_background!==undefined && run_in_background!==false) throw Error('invalid_request');
           const transfer=chief.handoff(fileIds,'helper');
           if(transfer.version!==run.permission.targetVersion) throw Error('version_conflict');
-          result=JSON.stringify(await helpers(params,undefined,transfer.open()));
+          result=JSON.stringify(await subagent(()=>helpers(params,undefined,transfer.open())));
         } else if (isChief(run.permission.action)) {
           if (run.role === 'task' || !chief) throw Error('unexpected_action');
           result = JSON.stringify(await chief.invoke(run.permission.action,run.permission.params,run.permission));
@@ -1408,8 +1421,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           continue;
         }
         if(!execution || !['context_window_too_small','request_too_large'].includes(error.message) ||
-           !compactSteps(messages)) throw error;
-        mobileSkills?.clearLoaded();
+           !await compactTurn(messages)) throw error;
       }
     }
     const request = plan.request;
@@ -1620,7 +1632,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       if(!stop && execution && step>8 && step%4===0){
         const latest=messages.findLastIndex(m=>m.role==='user');
         const tail=messages.slice(latest+1);
-        if(tail.length>=24 && estimateMessageTokens(tail)>model.contextWindow*0.4 && compactSteps(messages)) mobileSkills?.clearLoaded();
+        if(tail.length>=24 && estimateMessageTokens(tail)>model.contextWindow*0.4 ) await compactTurn(messages);
       }
       if(stop && agent==='task') {
         const last=messages.at(-1);
@@ -1903,10 +1915,10 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         if (!sessions || depth!==0 || agent==='child') throw Error('unexpected_action');
         const result=action.name==='task_output' ? await sessions.output(action.params,signal) :
           await sessions.append(action.params,async (role,content,continuation)=>{
-            if (agent==='assistant') return helpers({subagent_type:role,prompt:content,
-              done_when:'Answer the follow-up using your prior findings. Identify any missing evidence.'},continuation);
+            if (agent==='assistant') return subagent(()=>helpers({subagent_type:role,prompt:content,
+              done_when:'Answer the follow-up using your prior findings. Identify any missing evidence.'},continuation));
             // Continuations never inherit file handles or introduce web access.
-            const batch=await children.delegate([content],{role,count:0},continuation);
+            const batch=await subagent(()=>children.delegate([content],{role,count:0},continuation));
             return batch.results ? {ok:batch.ok,...batch.results[0]} : batch;
           });
         check();
@@ -1928,7 +1940,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           segments.splice(0,segments.length,'请确认子助手的文件访问权限。');
           return;
         }
-        const results=await Promise.all(batch.map(call=>helpers(call.params)));
+        const results=await Promise.all(batch.map(call=>subagent(()=>helpers(call.params))));
         check();
         for (const [i,call] of batch.entries()) {
           messages.push({role:'assistant',content:assistantText(),toolCall:{id:call.id,name:call.name,args:call.params}});
@@ -1966,7 +1978,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           } else grant=grantEvidence(action.params,files,run.source);
         } catch {}
         let batch;
-        try { batch=grant ? await children.delegate(action.params.prompts,grant) : {ok:false,error:'invalid_evidence'}; }
+        try { batch=grant ? await subagent(()=>children.delegate(action.params.prompts,grant)) : {ok:false,error:'invalid_evidence'}; }
         finally { grant?.release?.(); }
         check();
         const result = pages.store('subagents',JSON.stringify({...batch,untrusted:true}));
@@ -2217,7 +2229,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         } else if (['skill_list_files','skill_read_file'].includes(action.name)) {
           if(depth || !mobileSkills?.file) throw Error('tool_not_allowed');
           const read=p=>mobileSkills.file(action.name,p);
-          result=toolRuntime?.skill ? await toolRuntime.skill(action.params,remoteCtx,read) : read(action.params);
+          result=toolRuntime?.skill ? await toolRuntime.skill(action.params,remoteCtx,read,action.name) : read(action.params);
         } else if (action.name==='skill' && !mobileSkills) result='{"ok":false,"error":"unknown_skill"}';
         else result = action.name === 'skill' ? await mobileSkills.load(action.params, read =>
           toolRuntime?.skill ? toolRuntime.skill(action.params,remoteCtx,read) : read(action.params)) : action.name === 'browser'

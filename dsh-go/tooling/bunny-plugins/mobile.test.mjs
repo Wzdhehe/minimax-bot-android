@@ -14,7 +14,7 @@ async function loadSkill(turn, name='demo:review') {
 }
 const md =
   "---\nname: review\ndescription: Inspect data\n---\nUnique test body.";
-function plugin(version = "1.0.0", extra = {}) {
+function plugin(version = "1.0.0", extra = {}, fields = {}) {
   const manifest = {
     schemaVersion: 1,
     name: "demo",
@@ -27,6 +27,7 @@ function plugin(version = "1.0.0", extra = {}) {
     apps: [],
     mcpServers: [],
     skills: ["skills/review/SKILL.md"],
+    ...fields,
   };
   return Buffer.from(
     zipSync(
@@ -586,4 +587,74 @@ test('skill and dependent call in one model response cannot open the gate',async
     }}},()=>{});
   assert.equal(step,2);
   assert.deepEqual(m.turn('s').loadedSkills(),[]);
+});
+
+test('scoped overrides survive restart, fallback cannot inherit a receipt or replace a builtin', async () => {
+  const db = new DatabaseSync(':memory:');
+  let m = await mobilePlugins(db);
+  const name = 'code-review';
+  const add = async (scope, text) => {
+    const data = Buffer.from(md.replace('review', name).replace('Unique test body.', text));
+    const {id} = await m.request(install('user', data, {scope}));
+    await m.request(enabled(id));
+    return id;
+  };
+  await m.request(enabled('skill:code-review'));
+  const globalId = await add(undefined, 'global fixture');
+  const old = m.turn('id');
+  await loadSkill(old,name);
+  const assistantId = await add('assistant', 'assistant fixture');
+  assert.equal(JSON.parse(old.read({name})).ok,false);
+  await add('task','task fixture');
+  await assert.rejects(add('assistant','duplicate'), /CONFLICT/);
+  await assert.rejects(add('child','child'), /INVALID_SKILL/);
+  m = await mobilePlugins(db);
+  const main = m.turn('id'), task = m.turn('id','task');
+  assert.match(main.read({name}), /assistant fixture/);
+  assert.match(task.read({name}), /task fixture/);
+  assert.match((await m.request({op:'view',name,id:globalId})).content,/global fixture/);
+  await loadSkill(main,name);
+  assert.deepEqual(task.loadedSkills(),[]);
+  await loadSkill(task,name);
+  await m.request(enabled(assistantId,false));
+  assert.deepEqual(task.loadedSkills(),[name]);
+  assert.deepEqual(m.turn('id').loadedSkills(),[]);
+  assert.match(m.turn('id').read({name}), /global fixture/);
+  await m.request({op:'delete',id:globalId});
+  assert.doesNotMatch(m.turn('id').read({name}), /fixture/);
+});
+
+test('preview checks actual bytes, compares both directions and leaves live state intact', async () => {
+  const m = await mobilePlugins(new DatabaseSync(':memory:'));
+  const pack = (v,f) => plugin(v,{['skills/review/scripts/'+f]:strToU8('print(1)')});
+  const {id} = await m.request(install('local',pack('1.0.0','old.py')));
+  await m.request(enabled(id));
+  const t=m.turn('worker','task');
+  await loadSkill(t);
+  const update=install('local',pack('2.0.0','new.py'),{name:'demo',previous:'1.0.0'});
+  const plan=await m.request({...update,op:'previewUpdate'});
+  assert.deepEqual(plan.added,['demo:review/new.py']);
+  assert.deepEqual(plan.removed,['demo:review/old.py']);
+  assert.deepEqual(plan.dependencies,['Ubuntu']);
+  await assert.rejects(m.request({...update,expectedRevision:'bad'}),/CONFLICT/);
+  assert.equal(t.bundle('demo:review','old.py').source,'print(1)');
+  await m.request({...update,expectedRevision:plan.revision});
+  assert.equal(t.bundle('demo:review','old.py'),undefined);
+  await m.request(enabled(id));
+  assert.deepEqual(m.turn('worker','task').loadedSkills(),[]);
+});
+
+test('official host capability versions are advisory only and required skills must exist', async () => {
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  await m.request(install('local',plugin()));
+  const preview=requiredSkills=>m.request(install('local',plugin('2.0.0',{
+    'bindings/demo.binding.json':strToU8(JSON.stringify({
+      schemaVersion:1,bindingId:'inspect',logicalToolName:'inspect',
+      hostCapability:{id:'desktop',version:2},requiredSkills,allowedSurfaces:['interactive'],
+    })),
+  },{hostBindings:['bindings/demo.binding.json']}),{op:'previewUpdate',name:'demo',previous:'1.0.0'}));
+  await assert.rejects(preview(['missing']));
+  const plan=await preview(['review']);
+  assert.ok(plan.unsupported.includes('inspect → desktop v2 (review)'));
+  assert.ok(plan.added.includes('inspect → desktop v2 (review)'));
 });
