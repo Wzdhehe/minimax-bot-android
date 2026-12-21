@@ -124,3 +124,47 @@ test('task helper follows up offline, retains its role, and a cancelled append l
   assert.equal(sessions.output({task_id}).output,'original finding\nmore');
   assert.equal(agents.list('job').at(-1).status,'stopped');
 });
+
+test('task_output waits only at a running EOF, supports abort, and wakes on append commit',async t=>{
+  const {sessions}=fixture(t);
+  const {task_id}=sessions.record({role:'explore',prompt:'prices',text:'first'});
+  const gate=Promise.withResolvers();
+  const run=sessions.append({task_id,content:'sources'},async(role,prompt,continuation)=>{
+    await gate.promise;
+    return sessions.record({role,prompt,text:'来源🙂',previous:continuation.previous});
+  });
+  const args={task_id,wait_ms:60000};
+  const first=await sessions.output(args);
+  assert.equal(first.output,'first');
+  assert.equal(first.effective_wait_ms,30000);
+  assert.equal(first.wait_ms_clamped,true);
+  const timeout=await sessions.output({...args,wait_ms:1});
+  assert.equal(timeout.timed_out,true);
+  assert.equal(timeout.status,'running');
+  const controller=new AbortController();
+  const aborted=sessions.output(args,controller.signal);
+  controller.abort();
+  await assert.rejects(aborted,{name:'AbortError'});
+  const page=sessions.output(args);
+  const explicit=sessions.output({...args,offset:first.next_offset});
+  gate.resolve();
+  await run;
+  for (const read of [await page,await explicit]) {
+    assert.equal(read.timed_out,false);
+    assert.equal(read.output,'\n来源🙂');
+    assert.equal(read.status,'completed');
+  }
+  assert.equal((await sessions.output(args)).output,'');
+});
+
+test('a waiting read rechecks history deletion before returning',async t=>{
+  const {sessions,store}=fixture(t);
+  const {task_id}=sessions.record({role:'verifier',prompt:'verify',text:'one'});
+  const gate=Promise.withResolvers();
+  const run=sessions.append({task_id,content:'more'},()=>gate.promise);
+  const page=sessions.output({task_id,offset:3,wait_ms:5000});
+  store.invalidateHistory('main',0,true);
+  gate.resolve({ok:true});
+  await run;
+  assert.equal((await page).error,'child_unavailable');
+});

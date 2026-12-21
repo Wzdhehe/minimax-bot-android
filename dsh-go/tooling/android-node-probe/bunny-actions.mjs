@@ -1814,7 +1814,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       if (action.name==='task_append' || action.name==='task_output') {
         const sessions=agent==='assistant' ? helpers?.sessions : children?.sessions;
         if (!sessions || depth!==0 || agent==='child') throw Error('unexpected_action');
-        const result=action.name==='task_output' ? sessions.output(action.params) :
+        const result=action.name==='task_output' ? await sessions.output(action.params,signal) :
           await sessions.append(action.params,async (role,content,continuation)=>{
             if (agent==='assistant') return helpers({subagent_type:role,prompt:content,
               done_when:'Answer the follow-up using your prior findings. Identify any missing evidence.'},continuation);
@@ -2165,7 +2165,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       parameters:object({task_id:string,content:{type:'string',maxLength:8000}},['task_id','content']),
     },{
       name:'task_output',
-      description:'Read a private helper result by task_id, including earlier responses. Omit offset to advance the byte cursor, or pass offset=0 to reread. Use next_offset when has_more. Only committed output is available, without polling.',
+      description:'Read a private helper result by task_id, including earlier responses. Omit offset to advance the byte cursor, or pass offset=0 to reread. Use next_offset when has_more. At the end of a running helper, wait_ms waits for committed output up to 30000 ms. Existing output or terminal status returns immediately. A timeout does not stop the helper.',
       parameters:object({task_id:string,offset:{type:'integer',minimum:0},wait_ms:{type:'integer',minimum:0}},['task_id']),
     });
   }

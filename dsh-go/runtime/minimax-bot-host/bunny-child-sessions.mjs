@@ -18,7 +18,7 @@ export function createChildSessions(db, generation) {
     pairs TEXT NOT NULL, output TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS bunny_child_owner ON bunny_child_context(owner,project,epoch)`);
   const load=db.prepare('SELECT * FROM bunny_child_context WHERE id=? AND owner=? AND project=? AND epoch=?');
-  const busy=new Set();
+  const busy=new Map();
   return function scope(owner, project, enabled) {
     const epoch=generation(owner);
     const key=[owner,project??'',epoch];
@@ -49,7 +49,8 @@ export function createChildSessions(db, generation) {
       }
       return {task_id:id};
     }
-    function output(args) {
+    function output(args,signal) {
+      signal?.throwIfAborted();
       const row=get(args?.task_id);
       if (!row) return unavailable();
       const offset=args.offset===undefined ? row.cursor : args.offset;
@@ -59,12 +60,37 @@ export function createChildSessions(db, generation) {
         return {ok:false,error:'invalid_request'};
       const bytes=Buffer.from(row.output);
       if (offset>bytes.length || (bytes[offset]&192)===128) return {ok:false,error:'invalid_offset'};
+      const wait=Math.min(args.wait_ms??0,30000);
+      const timing={effective_wait_ms:wait,wait_ms_clamped:args.wait_ms>30000};
+      const listeners=busy.get(row.id);
+      if (listeners && wait && offset===bytes.length) {
+        // Only sleep at EOF. Wake on completion and recheck ownership,
+        // generation and the automatic cursor before reading again.
+        return new Promise((resolve,reject)=>{
+          const cleanup=()=>{
+            clearTimeout(timer);
+            listeners.delete(done);
+            signal?.removeEventListener('abort',abort);
+          };
+          const abort=()=>{cleanup();reject(signal.reason);};
+          const done=(timedOut=false)=>{
+            cleanup();
+            try {
+              const page=output({...args,wait_ms:0},signal);
+              resolve(page.ok ? {...page,...timing,timed_out:timedOut} : page);
+            } catch(error) { reject(error); }
+          };
+          const timer=setTimeout(()=>done(true),wait);
+          listeners.add(done);
+          signal?.addEventListener('abort',abort,{once:true});
+        });
+      }
       let end=Math.min(offset+PAGE,bytes.length);
       while ((bytes[end]&192)===128) end--;
       if (args.offset===undefined)
         db.prepare('UPDATE bunny_child_context SET cursor=? WHERE id=? AND revision=?').run(end,row.id,row.revision);
       return {ok:true,task_id:row.id,untrusted:true,status:busy.has(row.id)?'running':'completed',
-        output:bytes.toString('utf8',offset,end),next_offset:end,has_more:end<bytes.length};
+        ...timing,output:bytes.toString('utf8',offset,end),next_offset:end,has_more:end<bytes.length};
     }
     async function append(args, invoke) {
       const row=get(args?.task_id);
@@ -74,14 +100,18 @@ export function createChildSessions(db, generation) {
         return {ok:false,error:'invalid_request'};
       if (busy.has(row.id)) return {ok:false,error:'child_busy'};
       if (Buffer.byteLength(row.output)>=MAX_BYTES) return {ok:false,error:'child_output_limit'};
-      busy.add(row.id);
+      const listeners=new Set();
+      busy.set(row.id,listeners);
       try {
         const history=JSON.parse(row.pairs).flatMap(([user,answer])=>[
           {role:'user',content:user},{role:'assistant',content:answer},
         ]);
         const result=await invoke(row.role,args.content.trim(),{previous:row,history});
         return valid() ? {...result,untrusted:true} : unavailable();
-      } finally { busy.delete(row.id); }
+      } finally {
+        busy.delete(row.id);
+        for (const done of listeners) done();
+      }
     }
     // Only opaque identifiers are advertised after a restart. The parent
     // explicitly reads evidence, rather than paying to inject previous outputs.
