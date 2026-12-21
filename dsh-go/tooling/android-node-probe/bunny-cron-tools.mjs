@@ -169,5 +169,5 @@ export function commitCron(schedules, permission) {
   check(create ? targetVersion === null : String(params.version) === targetVersion);
   const input={...params,...(create ? {requestId} : {})};
   const job = action==='self_reminder' ? schedules.commitFollowup(input) : schedules.handle(input);
-  return {ok:true,cron_id:job.id ?? params.id,status:job.status ?? 'deleted'};
+  return {ok:true,cron_id:job.id ?? params.id,status:job.status ?? (params.op==='reschedule'?'ready':'deleted')};
 }

@@ -40,11 +40,14 @@ test('review gate ties approval and claim to exact evidence, current project and
   assert.equal((await chief.invoke(create,{...review,review_of:{...review.review_of,report_key:'bad'}})).ok,false);
   const proposal=await chief.invoke(create,review);
   assert.equal((await chief.invoke(create,proposal.body,grant(create,proposal))).ok,true);
+  revision='a'.repeat(64);
+  assert.match(stateBlock(await chief.state()),/<verdict-notice task="a"/);
   const args={sessionId:'a',summary:'verified'};
   assert.equal((await chief.invoke(close,args)).next,claim);
   assert.equal((await chief.invoke(claim,{session_id:'foreign'})).ok,false);
   assert.equal((await chief.invoke(claim,{session_id:'a'})).claimed,true);
   assert.equal(accepted,0);
+  assert.doesNotMatch(stateBlock(await start().state()),/<verdict-notice/);
   const p=await start().invoke(close,args);
   revision='3';
   assert.equal((await chief.invoke(close,p.body,grant(close,p))).ok,false);

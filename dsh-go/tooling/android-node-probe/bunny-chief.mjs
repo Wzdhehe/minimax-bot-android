@@ -145,6 +145,7 @@ export function createChief({tasks,gate,handoff,recall,inScope,review,check,coor
         const snapshot=await review(t);
         if(snapshot?.verdict && snapshot.current()) {
           row.verdict=snapshot.verdict;
+          row.revision=snapshot.revision;
           row.claimed=gate.claimed(t.sessionId,snapshot.revision);
         }
       }

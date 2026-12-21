@@ -4,7 +4,13 @@
 export function stateBlock(state) {
   const data=JSON.stringify(state).replaceAll('<','\\u003c').replaceAll('>','\\u003e');
   if(data.length>6000) return '';
-  return '\n<mcode-state mode="full">\n'+data+'\n</mcode-state>';
+  const notices=(state.recent??[]).filter(r=>!r.claimed && !r.closed &&
+    /^[a-zA-Z0-9_-]{1,128}$/.test(r.id) && /^[0-9a-f]{64}$/.test(r.revision) &&
+    ['pass','revise','uncertain','partial'].includes(r.verdict)).map(r=>
+      '<verdict-notice task="'+r.id+'" revision="'+r.revision+'" source="mobile-review">\n'+
+      r.verdict+' · Read the conclusion with assignment_claim_verdict before acceptance. '+
+      'A claim is not user approval.\n</verdict-notice>');
+  return ['','<mcode-state mode="full">',data,'</mcode-state>',...notices].join('\n');
 }
 
 export function verdictGate(db,owner) {

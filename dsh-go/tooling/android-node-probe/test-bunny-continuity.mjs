@@ -544,7 +544,7 @@ test('self reminder time-only proposal needs approval, preserves URL and rejects
   assert.throws(()=>f.prepare({action:'reschedule',delay_seconds:120,prompt:'replace'}));
   assert.throws(()=>f.prepare({action:'reschedule',delay_seconds:120},'beta'));
   assert.throws(()=>f.commit(proposal,false));
-  f.commit(proposal);
+  assert.equal(f.commit(proposal).status,'ready');
   assert.throws(()=>f.commit(proposal));
   await f.restart();
   f.clock+=120000;
