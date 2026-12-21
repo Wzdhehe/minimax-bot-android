@@ -535,3 +535,36 @@ test('project brief traces user constraints, current next step and reported file
   f.space='beta';
   assert.doesNotMatch(f.briefs.read('alpha').summary,/不能改接口/);
 });
+
+test('self reminder time-only proposal needs approval, preserves URL and rejects stale rescheduling',async t=>{
+  const f=fixture(t);
+  f.commit(f.prepare());
+  const proposal=f.prepare({action:'reschedule',delay_seconds:120});
+  assert.ok(proposal.question.includes(url));
+  assert.throws(()=>f.prepare({action:'reschedule',delay_seconds:120,prompt:'replace'}));
+  assert.throws(()=>f.prepare({action:'reschedule',delay_seconds:120},'beta'));
+  assert.throws(()=>f.commit(proposal,false));
+  f.commit(proposal);
+  assert.throws(()=>f.commit(proposal));
+  await f.restart();
+  f.clock+=120000;
+  await f.s.tick();
+  assert.equal(f.visits,1);
+  assert.equal(f.answers.length,1);
+});
+
+test('equivalent short-answer preferences collapse but a correction requires approval',async t=>{
+  const f=fixture(t);
+  const act=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+  act('toggle',{enabled:true});
+  f.add('one','我偏好简短回复');
+  f.upkeep.sweep();
+  act('adopt',{id:'one'});
+  f.add('same','I prefer concise replies.');
+  f.upkeep.sweep();
+  assert.deepEqual(act('list').candidates,[]);
+  f.add('change','以后请详细回答');
+  f.upkeep.sweep();
+  assert.match(act('list').candidates[0].text,/替换.*简短.*详细/);
+  assert.match(f.notes.context().system,/简短/);
+});

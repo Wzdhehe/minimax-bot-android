@@ -2,7 +2,7 @@
 // Local by default. Keep source IDs, never another copy of message contents.
 import { createHash } from 'node:crypto';
 const idle = 30 * 60_000;
-import { preference, memoryStatement, sensitive, normalized as norm, matches, topic } from './bunny-preferences.mjs';
+import { preference, memoryStatement, sensitive, normalized as norm, meaning, matches, topic } from './bunny-preferences.mjs';
 export { preference };
 export function createMaintenance({ db, session, notes, briefs, now = Date.now, busy, classify }) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_candidates(id TEXT PRIMARY KEY,digest TEXT);
@@ -135,7 +135,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
         }
         for (const item of targets) if (!old.includes(item)) old.push(item);
       }
-      if (old.length===1 && norm(old[0].text)===norm(text)) {
+      if (old.length===1 && meaning(old[0].text)===meaning(text)) {
         db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
         continue;
       }
