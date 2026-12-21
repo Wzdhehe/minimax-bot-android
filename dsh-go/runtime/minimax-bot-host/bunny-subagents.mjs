@@ -28,6 +28,7 @@ export function createSubagents({ db, execute }) {
   }
   async function run(ctx, prompt, model, grant, sessions, continuation) {
     const { sessionId, turnId } = ctx;
+    if(continuation?.criterion) prompt+='\nCompletion criterion: '+continuation.criterion;
     const signal=continuation?.signal ? AbortSignal.any([ctx.signal,continuation.signal]) : ctx.signal;
     const controller = new AbortController();
     const cancel = () => controller.abort();

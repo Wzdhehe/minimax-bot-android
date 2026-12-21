@@ -113,6 +113,8 @@ export function createContextStore({
       db.prepare('INSERT OR REPLACE INTO bunny_context_generations VALUES(?,?)').run(sessionId, expectedGeneration + 1);
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_child_context'").get())
         db.prepare('DELETE FROM bunny_child_context WHERE owner=?').run(sessionId);
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_child_rounds'").get())
+        db.prepare('DELETE FROM bunny_child_rounds WHERE owner=?').run(sessionId);
       db.prepare('DELETE FROM bunny_context_checkpoints WHERE session_id=?').run(sessionId);
       if (resetSummary) {
         db.prepare('DELETE FROM bunny_context_notes WHERE session_id=?').run(sessionId);

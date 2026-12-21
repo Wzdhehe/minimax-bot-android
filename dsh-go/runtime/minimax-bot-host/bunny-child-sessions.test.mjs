@@ -74,6 +74,7 @@ test('main helper continues the same investigation after restart and cannot gain
       attempts++;
       return 'Source A';
     }});
+  let next;
   const calls=[['task_append',{task_id,content:'include the source'}],['task_output',{task_id,offset:0}]];
   const requests=[];
   await coordinate({model,worker:model,id:'other'},{
@@ -81,6 +82,13 @@ test('main helper continues the same investigation after restart and cannot gain
     createTask:assert.fail,client:{stream({onEvent,request}){
       requests.push(request);
       const call=calls.shift();
+      if(call?.[0]==='task_output') {
+        const receipt=JSON.parse(request.messages.at(-1).content);
+        assert.equal(receipt.mode,'activated');
+        next=receipt.task_id;
+        assert.ok(next && next!==task_id);
+        call[1]={task_id:next,offset:0,wait_ms:1000};
+      }
       const delta=call?{tool_calls:[{id:'call'+requests.length,index:0,
         function:{name:call[0],arguments:JSON.stringify(call[1])}}]}:{content:'done'};
       onEvent({choices:[{delta}]});
@@ -89,7 +97,9 @@ test('main helper continues the same investigation after restart and cannot gain
   assert.equal(attempts,1);
   assert.ok(JSON.stringify(requests[0]).includes(task_id));
   assert.match(JSON.stringify(requests.at(-1)),/Source A/);
-  assert.match(resumed.output({task_id,offset:0}).output,/42.*\nSource A/);
+  assert.doesNotMatch(resumed.output({task_id,offset:0}).output,/Source A/);
+  assert.equal(resumed.output({task_id:next,offset:0}).output,'Source A');
+  assert.equal(resumed.journal.latest(task_id),next);
   for (const name of ['task_output','task_append']) {
     await assert.rejects(coordinate({role:'child',model,grant:{role:'explore'}},{
       helpers,check(){},input:[{role:'user',content:'inject'}],

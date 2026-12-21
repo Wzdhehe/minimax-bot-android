@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Private continuation data for synchronous, read-only children. Never store
 // file handles, approval decisions, parent history, tool traces or credentials.
+import { childJournal } from './bunny-child-journal.mjs';
 import { randomUUID } from 'node:crypto';
 import { safeText } from './bunny-task-events.mjs';
 
@@ -11,18 +12,20 @@ const crop = (text,limit) => text.length <= limit ? text :
   text.slice(0,limit/2).replace(/[\uD800-\uDBFF]$/u,'') + '\n[… omitted …]\n' +
   text.slice(-limit/2).replace(/^[\uDC00-\uDFFF]/u,'');
 
-export function createChildSessions(db, generation) {
+export function createChildSessions(db, generation, {recover=false}={}) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_child_context(
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, project TEXT NOT NULL, epoch INTEGER NOT NULL,
     role TEXT NOT NULL, web INTEGER NOT NULL, revision INTEGER NOT NULL,
     pairs TEXT NOT NULL, output TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS bunny_child_owner ON bunny_child_context(owner,project,epoch)`);
+  const journalScope=childJournal(db,recover);
   const load=db.prepare('SELECT * FROM bunny_child_context WHERE id=? AND owner=? AND project=? AND epoch=?');
   const busy=new Map();
   return function scope(owner, project, enabled) {
     const epoch=generation(owner);
     const key=[owner,project??'',epoch];
     const valid=()=>enabled() && generation(owner)===epoch;
+    const journal=journalScope(key,valid);
     const get=id=>valid() && typeof id==='string' && id.length<=128 && load.get(id,...key);
     function record({role,prompt,text,web=false,previous}) {
       if (!valid()) return {};
@@ -139,8 +142,8 @@ export function createChildSessions(db, generation) {
       const history=JSON.parse(row.pairs).flatMap(([user,answer])=>[
         {role:'user',content:user},{role:'assistant',content:answer},
       ]);
-      return {role:row.role,pairs:row.pairs,history};
+      return {id:row.id,role:row.role,pairs:row.pairs,history};
     }
-    return {record,append,output,recent,query,valid,fork};
+    return {record,append,output,recent,query,valid,fork,journal};
   };
 }

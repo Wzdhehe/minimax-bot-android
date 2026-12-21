@@ -89,3 +89,33 @@ test('reset during work prevents both a completion notice and late reads',async 
   assert.equal(bg.reminder(),'');
   assert.equal((await bg.output({task_id})).ok,false);
 });
+
+test('old handles steer the current round and repeated reads get scoped progress guidance',async t=>{
+  const gate=Promise.withResolvers();
+  let runs=0;
+  const {bg}=setup(t,'main',async({steering})=>{
+    if(++runs===1) return 'original';
+    await gate.promise;
+    assert.deepEqual(steering.take(),['correct direction']);
+    return 'revised';
+  });
+  const {task_id}=bg.accept(task);
+  await bg.beforeFinish();
+  const follow={id:'second',name:'task_append',params:{task_id,content:'revise'}};
+  const next=bg.accept(follow);
+  assert.equal(next.mode,'activated');
+  const latest=bg.accept({...follow,id:'third',params:{task_id,content:'correct direction'}});
+  assert.equal(latest.mode,'steered');
+  assert.equal(latest.task_id,next.task_id);
+  const read={task_id:next.task_id};
+  assert.equal((await bg.output(read)).hint,undefined);
+  assert.equal((await bg.output({task_id})).output,'original');
+  assert.match((await bg.output(read)).hint,/30000/);
+  gate.resolve();
+  const result=await bg.output({...read,wait_ms:40000});
+  assert.equal(result.output,'revised');
+  assert.equal(result.wait_ms_clamped,true);
+  assert.equal(result.effective_wait_ms,30000);
+  assert.equal(result.hint,undefined);
+  assert.equal(runs,2);
+});
