@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {wakeRuntime} from './bunny-wake-runtime.mjs';
 import {createChief} from './bunny-chief.mjs';
-import {stateBlock,verdictGate} from './bunny-chief-state.mjs';
+import {verdictNotices,verdictGate} from './bunny-chief-verdict.mjs';
 import {handoffFiles,openHandoff,mainHelpers} from './bunny-evidence.mjs';
 
 test('coalesced background pulses defer to user work, clock deadlines continue, close prevents replay',async()=>{
@@ -33,7 +33,7 @@ test('review gate ties approval and claim to exact evidence, current project and
   const start=()=>createChief({tasks,gate:verdictGate(db,'owner'),check(){},inScope:id=>id==='a',
     review:async()=>({current:()=>true,reportKey:'k',revision,verdict,start:async()=>{revision='2';verdict='pass';}})});
   const chief=start();
-  assert.doesNotMatch(stateBlock(await chief.state()),/private|foreign/);
+  assert.doesNotMatch(JSON.stringify(await chief.state()),/private|foreign/);
   const create='assignment_create',claim='assignment_claim_verdict',close='assignment_summary';
   const grant=(action,p)=>({action,allow:true,targetVersion:p.body.version});
   const review={prompt:'check',review_of:{session_id:'a',report_key:'k'}};
@@ -41,13 +41,13 @@ test('review gate ties approval and claim to exact evidence, current project and
   const proposal=await chief.invoke(create,review);
   assert.equal((await chief.invoke(create,proposal.body,grant(create,proposal))).ok,true);
   revision='a'.repeat(64);
-  assert.match(stateBlock(await chief.state()),/<verdict-notice task="a"/);
+  assert.match(verdictNotices(await chief.state()),/<verdict-notice task="a"/);
   const args={sessionId:'a',summary:'verified'};
   assert.equal((await chief.invoke(close,args)).next,claim);
   assert.equal((await chief.invoke(claim,{session_id:'foreign'})).ok,false);
   assert.equal((await chief.invoke(claim,{session_id:'a'})).claimed,true);
   assert.equal(accepted,0);
-  assert.doesNotMatch(stateBlock(await start().state()),/<verdict-notice/);
+  assert.doesNotMatch(verdictNotices(await start().state()),/<verdict-notice/);
   const p=await start().invoke(close,args);
   revision='3';
   assert.equal((await chief.invoke(close,p.body,grant(close,p))).ok,false);
@@ -86,7 +86,7 @@ test('one concurrent helper can process three calls before its separate total bu
   assert.deepEqual(rows.map(r=>r.ok),[true,true,true,false]);
 });
 
-import {steeringWindow} from './bunny-chief-state.mjs';
+import {steeringWindow} from './bunny-chief-verdict.mjs';
 import {coordinate} from './bunny-actions.mjs';
 import {validatePermissionCard} from './bunny-permissions.mjs';
 

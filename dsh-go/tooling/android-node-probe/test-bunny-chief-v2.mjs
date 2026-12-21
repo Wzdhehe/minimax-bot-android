@@ -482,3 +482,57 @@ test('peer-only check sends no tools and rejects a fabricated action',async t=>{
   },()=>{}),/unexpected_action/);
   assert.equal(run.ask,undefined);
 });
+
+import {coordinatorState} from './bunny-chief-state.mjs';
+test('state baseline advances only on delivery, resets across project/model/history and omits raw data',()=>{
+  const state=coordinatorState();
+  const opts={scope:'p',model:{modelId:'m'},generation:0,settings:{auto_wake:1},
+    views:[{sessionId:'one',state:'running',title:'untrusted',preview:'never emit',updatedAtMs:3},
+      {sessionId:'bad</mcode-state>',state:'failed'},{sessionId:'two',state:'waiting_answer'}]};
+  const old=state.prepare(opts);
+  assert.match(old.text,/mode="full"/);
+  assert.doesNotMatch(old.text,/untrusted|never emit|bad/);
+  const same=state.prepare(opts);
+  assert.equal(same.text,old.text);
+  same.commit();
+  assert.equal(state.prepare(opts).text,'');
+  opts.views[0].state='completed';
+  const delta=state.prepare(opts);
+  assert.match(delta.text,/mode="delta"/);
+  assert.match(delta.text,/completed/);
+  assert.doesNotMatch(delta.text,/two/);
+  delta.commit();
+  old.commit();
+  assert.equal(state.prepare(opts).text,'');
+  assert.match(state.prepare({...opts,ledger:1}).text,/ledgerRevision":1/);
+  for(const change of [{generation:1},{model:{modelId:'m2'}},{scope:'other'}])
+    assert.match(state.prepare({...opts,...change}).text,/mode="full"/);
+  state.reset();
+  delta.commit();
+  assert.match(state.prepare(opts).text,/mode="full"/);
+  const large=state.prepare({...opts,views:Array.from({length:500},(_,i)=>({sessionId:'id'+i,state:'completed',updatedAtMs:i}))});
+  assert.match(large.text,/truncated":true/);
+  assert.match(large.text,/id499/);
+  assert.doesNotMatch(large.text,/id491/);
+});
+
+test('state is recomputed on follow-up, dropped before exceeding a model window',async t=>{
+  const f=world(t);
+  for(const huge of [false,true]){
+    let calls=0;
+    const run={model:{...f.model,contextWindow:16000},id:'state',snapshot:async()=>({
+      text:huge?'x'.repeat(150000):'<mcode-state mode="full">state-'+calls+'</mcode-state>',
+    })};
+    await coordinate(run,{input:[{role:'user',content:'检查任务'}],chief:f.chief,check(){},
+      client:{stream({request,onEvent}){
+        const system=JSON.stringify(request);
+        if(huge) assert.doesNotMatch(system,/x{200}/);
+        else assert.match(system,new RegExp('state-'+calls));
+        calls++;
+        onEvent({choices:[{delta:calls===1?{tool_calls:[{id:'list',function:{name:'session_list',arguments:'{}'}}]}:{content:'ok'}}]});
+      }},
+    },()=>{});
+    assert.equal(calls,2);
+    assert.equal(!!run.sentState,!huge);
+  }
+});
