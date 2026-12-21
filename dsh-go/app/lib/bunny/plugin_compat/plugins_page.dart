@@ -26,6 +26,7 @@ class BunnyPluginsPage extends StatefulWidget {
 
 class _Page extends State<BunnyPluginsPage> {
   List<PluginInfo> items = [];
+  String? failure;
   bool busy = false, failed = false;
   String tr(String cn, String en) => Localizations.localeOf(context).languageCode == 'zh' ? cn : en;
   @override
@@ -44,8 +45,16 @@ class _Page extends State<BunnyPluginsPage> {
       await action?.call();
       final updated = await widget.admin.list();
       if (mounted) setState(() => items = updated);
-    } catch (_) {
-      if (mounted) setState(() => failed = true);
+    } catch (e) {
+      if (mounted) setState(() {
+        failed = true;
+        failure = switch (e) {
+          StateError(message: 'PLUGIN_BUSY') => tr('正在更新插件，请稍后重试', 'Plugin update in progress. Retry shortly.'),
+          StateError(message: 'PLUGIN_SYNC_FAILED') => tr('同步失败，已恢复原配置', 'Sync failed. Previous configuration restored.'),
+          StateError(message: 'RUNTIME_RECOVERY_REQUIRED') => tr('插件运行时尚未恢复，请刷新', 'Plugin runtime unavailable. Reload to retry.'),
+          _ => null,
+        };
+      });
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -91,7 +100,7 @@ class _Page extends State<BunnyPluginsPage> {
           if (busy) const LinearProgressIndicator(),
           if (failed)
             ListTile(
-              title: Text(tr('操作失败或已拒绝', 'Operation failed or denied')),
+              title: Text(failure ?? tr('操作失败或已拒绝', 'Operation failed or denied')),
               trailing: TextButton(onPressed: () => refresh(), child: Text(tr('刷新', 'Reload'))),
             ),
           if (!busy && !failed && items.isEmpty)

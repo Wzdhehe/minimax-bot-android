@@ -539,3 +539,26 @@ test('hung hook fails closed and cancelling before transport emits no network ca
   c.abort();
   assert.equal((await f.search({ ...f.ctx, signal: c.signal })).error, 'cancelled');
 });
+
+test('finished sessions release MCP state even when cancelled, beyond 256 tasks',async t=>{
+  const f=await fixture(t);
+  await f.add();
+  const call={name:'tool_search',params:{service:'demo',query:'lookup'}};
+  for(let i=0;i<300;i++){
+    const ctx={...f.ctx,sessionId:'session'+i};
+    f.runtime.prepare(call,ctx);
+    await f.runtime.lifecycle('SessionEnd',{...ctx,signal:AbortSignal.abort()}).catch(()=>{});
+  }
+  assert.ok((await f.search()).ok);
+});
+test('explicit empty declaration denies all tools for manual and plugin services',async t=>{
+  const f=await fixture(t);
+  await f.add({declared:[]});
+  assert.deepEqual((await f.search()).result.data.tools,[]);
+  await f.runtime.syncPlugins([{name:'pkg',revision:'r',enabled:true,skills:[],servers:[
+    {name:'api',url:f.base+'/mcp',transport:'http',declared:[]}
+  ]}],f.ctx);
+  await f.manage('enable',{service:'pkg.api'});
+  const result=await f.runtime.invokeTool({name:'tool_search',params:{service:'pkg.api',query:'*'}},f.ctx);
+  assert.deepEqual(result.result.data.tools,[]);
+});

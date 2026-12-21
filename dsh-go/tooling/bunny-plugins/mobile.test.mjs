@@ -116,6 +116,8 @@ test("authorized update bound to installed version, bad digest and database roll
   db.exec("UPDATE bunny_mobile_plugins_v1 SET checksum='bad'");
   const recovered = await mobilePlugins(db);
   assert.deepEqual((await recovered.request({ op: "list" })).broken, [id]);
+  assert.deepEqual((await recovered.request({op:"versions",entries:[{name:"demo",version:"2.0.0"}]})).items,
+    [{action:"unavailable",reason:"broken"}]);
   await recovered.request({ op: "delete", id });
 });
 test("path traversal, size and corrupt manifest fail closed", async () => {
@@ -336,7 +338,7 @@ test("publication prepares privately, compensates sync and DB failures, quaranti
     if(fail){fail--;throw Error('sync');}
   });
   fail=1;
-  await assert.rejects(m.request(install('local',plugin())),/sync/);
+  await assert.rejects(m.request(install('local',plugin())),/PLUGIN_SYNC_FAILED/);
   assert.deepEqual(active,[]);
   assert.equal((await m.request({op:'list'})).items.length,0);
   const {id}=await m.request(install('local',plugin()));
@@ -353,7 +355,7 @@ test("publication prepares privately, compensates sync and DB failures, quaranti
   assert.ok(active[0].enabled && m.turn());
   db.exec('DROP TRIGGER reject');
   fail=1;
-  await assert.rejects(m.request(install('local',plugin('2.0.0'),{name:'demo',previous:'1.0.0'})),/sync/);
+  await assert.rejects(m.request(install('local',plugin('2.0.0'),{name:'demo',previous:'1.0.0'})),/PLUGIN_SYNC_FAILED/);
   assert.equal((await m.request({op:'list'})).items[0].version,'1.0.0');
   fail=2;
   await assert.rejects(m.request({op:'delete',id}),/RUNTIME_RECOVERY_REQUIRED/);
@@ -398,6 +400,7 @@ test('coordinator routes skill file tools through hooks and skill_run through Ub
       toolRuntime:{listTools:()=>[],skill(p,ctx,read){hooks++;return read(p);}},
       client:{async stream({request,onEvent}){
         assert.equal(request.tools.some(t=>t.function.name==='skill_run'),role==='task');
+        assert.ok(!request.tools.some(t=>t.function.name==='ubuntu_skill'));
         if(step===2)assert.match(JSON.stringify(request.messages),/fixture-reference/);
         const a=actions[step++];
         const delta=a?{tool_calls:[{index:0,id:'call'+step,function:{name:a[0],arguments:JSON.stringify(a[1])}}]}:{content:'done'};
@@ -421,7 +424,7 @@ test("runtime publication excludes concurrent tool calls and refuses to mutate a
   const pending=m.request(install('local',plugin()));
   await started.promise;
   assert.equal(m.available(),false);
-  await assert.rejects(host.guarded.listTools(),/RUNTIME_RECOVERY_REQUIRED/);
+  await assert.rejects(host.guarded.listTools(),/PLUGIN_BUSY/);
   sync.resolve();await pending;
   assert.deepEqual(await host.guarded.listTools(),[]);
 });
@@ -455,4 +458,31 @@ test("authorization expiring during publication restores the previous runtime",a
   })),/ARCHIVE_MISMATCH/);
   assert.deepEqual(active,[]);
   assert.equal((await m.request({op:'list'})).items.length,0);
+});
+
+test('standalone metadata must name the skill, never inherit the scratch directory',async()=>{
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  await assert.rejects(m.request(install('user',Buffer.from('---\nname: valid\n---\ntext'))),/INVALID_SKILL/);
+  for(const name of ['', '[]','123','false','null','{}','" "']){
+    await assert.rejects(m.request(install('user',Buffer.from('---\nname: '+name+'\ndescription: test\n---\ntext'))),/INVALID_SKILL/);
+  }
+  assert.ok((await m.request(install('user',Buffer.from('---\nname: input\ndescription: test\n---\ntext')))).id);
+});
+test('mobile rejects unsupported transports from the runtime and explains the installed subset',async()=>{
+  for(const [server,reason] of [
+    [{type:'streamable-http',url:'https://example.org/api',headers:{'X-Public':'example'}},'MCP_HEADERS'],
+    [{type:'streamable-http',url:'http://example.org/api'},'MCP_ENDPOINT'],
+    [{type:'stdio',command:'example'},'stdio'],
+  ]){
+    const m=await mobilePlugins(new DatabaseSync(':memory:'),true);
+    const manifest={schemaVersion:1,name:'demo',version:'1.0.0',author:'Test',description:'Demo',icon:'icon.png',category:'Other',exampleQueries:[],apps:[],skills:['skills/review/SKILL.md'],mcpServers:['tools.mcp.json']};
+    await m.request(install('local',plugin('1.0.0',{
+      '.minimax-plugin/plugin.json':strToU8(JSON.stringify(manifest)),
+      'tools.mcp.json':strToU8(JSON.stringify({schemaVersion:1,mcpServers:{api:server}}))
+    })));
+    const [row]=(await m.request({op:'list'})).items;
+    assert.ok(row.unsupported.includes(reason),JSON.stringify(row));
+    assert.deepEqual(row.servers,[]);
+    assert.deepEqual(m.runtimeSnapshot()[0].servers,[]);
+  }
 });

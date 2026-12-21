@@ -1,6 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 69e1208 审查修复 · 基于 fd21bd2
+
+- [逐项处理与剩余验收](qa/skill-market/README.md) 覆盖 BUG-1 至 BUG-10。技能导入、市场损坏提示、MCP 绑定与空白名单、任务释放、发布异常隔离和工具去重已更新。修改插件源码后先重建移动 bundle，再重建 Preview。
+- Node 联合回归 528 项、插件与运行时专项 69 项通过，集合有交叉。Flutter 插件专项 21 项通过。单独编译 McpMobileTest 及依赖，网络策略取自 BunnyWeb.kt 中的 PublicWeb 和 publicWebClient，JVM 3 项通过。Linux Preview 六组脚本通过。未构建 APK，未验真机、真实 OAuth、外部 MCP 或付费模型。
+
 ## Dispatch 与 Android MCP 集成 · 基于 69e1208
 
 - 合入 aa18827 增量包 full.patch。保留游标市场、技能资源与插件发布回滚，Android 连接器使用原生账号通道，插件启用不等于服务授权。新派工入口统一为 assignment_create。
@@ -211,7 +216,7 @@ B 报告的文件清单和 D 的 f76c0eb 在 bunny-actions.mjs、bunny-preview.m
 
 ## Bunny Preview · 插件市场、账号和 Skills 接线
 
-- 基于 5eb521a 依次合并 Plugins-Integration 的 main 和 wiring，22 个文件与包内副本一致。中国区设备码登录与刷新由 Main 处理，令牌限插件下载，保留原 BYOK、MMX 和 ASR。插件和 Skills 支持导入与启停，主聊和任务按需读取。未开放脚本、MCP 或 Hooks。
+- 基于 5eb521a 依次合并 Plugins-Integration 的 main 和 wiring，22 个文件与包内副本一致。中国区设备码登录与刷新由 Main 处理，令牌限插件下载，保留原 BYOK、MMX 和 ASR。插件和 Skills 支持导入与启停，主聊和任务按需读取。该历史版本未开放脚本、MCP 或 Hooks。当前能力见顶部交接。
 - 构建 Preview 前先按 dsh-go/tooling/bunny-plugins/README.md 生成移动模块和许可清单，再重建 staging。首次构建缺少稀疏检出的 code-review 技能，补齐同一上游提交后通过。
 - 移动插件 7 项、打包版 26 项、Flutter 插件和 MMX 13 项、账号 Kotlin/JVM 模拟及 Linux Preview 模拟集成通过。未构建 APK，未验证第三方设备码授权、实际 Keystore、受保护下载或真机登录。未接入订阅推理。
 

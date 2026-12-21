@@ -49,7 +49,9 @@ export function createToolRuntime({
       const rows = storage.load(value);
       ensure(Array.isArray(rows) && rows.length <= 128, 'service_limit');
       for (const row of rows) {
-        const s = normalize(row, value);
+        let s;
+        try { s = normalize(row, value); }
+        catch { continue; }
         services.set(keyOf(value, s.id), s);
       }
       loaded.add(value);
@@ -69,7 +71,7 @@ export function createToolRuntime({
     const url = endpoint(config.url, testLoopback),
       oauth = oauthConfig(config.oauth, testLoopback);
     const declared = config.declared;
-    if (declared) ensure(Array.isArray(declared) && declared.every(id));
+    if (declared !== undefined) ensure(Array.isArray(declared) && declared.every(id));
     if (config.plugin) ensure(id(config.plugin) && typeof config.revision === 'string');
     const key = keyOf(user, config.id, url, config.transport ?? 'http', oauth, config.plugin, config.revision);
     return {
@@ -405,20 +407,22 @@ export function createToolRuntime({
       return result;
     },
     async lifecycle(event, ctx) {
-      const scope = await checked(ctx, ctx.signal);
-      await hooks.emit(event, { scope }, ctx.signal);
+      // Release even when the owning context was cancelled or signed out.
       if (event === 'SessionEnd')
         for (const [k, v] of sessions)
           if (v.sessionId === ctx.sessionId) {
             v.controller.abort();
             sessions.delete(k);
           }
+      const scope = await checked(ctx, ctx.signal);
+      await hooks.emit(event, { scope }, ctx.signal);
     },
     async syncPlugins(items, ctx) {
       const user = await checked(ctx, ctx.signal),
         seen = new Set();
       for (const item of items) {
-        ensure(id(item.name) && typeof item.revision === 'string', 'invalid_plugin');
+        if (!item || !id(item.name) || typeof item.revision !== 'string' ||
+            !Array.isArray(item.servers ?? [])) continue;
         const k = keyOf(user, item.name),
           prior = plugins.get(k);
         seen.add(k);
@@ -439,7 +443,7 @@ export function createToolRuntime({
         hooks.configure(item.name, item.enabled ? (item.rules ?? []) : [], user);
         const servers = [];
         for (const entry of item.servers ?? []) {
-          if (!id(entry.name) || !['http', 'sse', 'streamable-http'].includes(entry.transport)) continue;
+          if (!id(entry?.name) || !['http', 'sse', 'streamable-http'].includes(entry.transport)) continue;
           const serviceId = item.name + '.' + entry.name;
           if (!id(serviceId)) continue;
           let config;
@@ -451,7 +455,7 @@ export function createToolRuntime({
                 revision: item.revision,
                 url: entry.url,
                 transport: entry.transport,
-                declared: entry.declared?.length ? entry.declared : undefined,
+                declared: entry.declared,
               },
               user,
             );

@@ -29,6 +29,25 @@ class MobileAdmin implements MarketAdmin, LocalUpdates, PagedMarket {
   Future<List<PluginInfo>> list() async {
     final result = await request('list');
     final rows = (result['items'] as List).cast<PluginInfo>();
+    // The Android account vault owns service state. A stale plugin revision
+    // or an OAuth registration without a grant is never ready for use.
+    final ready = <String>{};
+    if (result['remote'] == true && rows.any((r) => (r['servers'] as List).isNotEmpty)) {
+      try {
+        final sources = await items('mcpSources');
+        final native = await mcp('list');
+        for (final service in (native['services'] as List).whereType<Map>()) {
+          if (service['enabled'] != true ||
+              (service['requiresLogin'] == true && service['connected'] != true)) continue;
+          if (sources.any((source) => const ['id', 'plugin', 'revision', 'url', 'transport']
+              .every((k) => source[k] != null && source[k] == service[k]))) {
+            ready.add(jsonEncode([service['plugin'], service['revision'], service['id']]));
+          }
+        }
+      } catch (_) {
+        ready.clear();
+      }
+    }
     bool? ubuntu;
     if (rows.any((p) => (p['scriptCount'] ?? 0) > 0)) {
       try {
@@ -38,6 +57,11 @@ class MobileAdmin implements MarketAdmin, LocalUpdates, PagedMarket {
     }
     final live = MarketCompatibility(remote: result['remote'] == true, ubuntu: ubuntu);
     for (final row in rows) {
+      row['connected'] = [
+        if (row['enabled'] == true)
+          for (final name in row['servers'])
+            if (ready.contains(jsonEncode([row['name'], row['revision'], "${row['name']}.$name"]))) name,
+      ];
       row.addAll(
         live.describe(
           [
@@ -151,7 +175,10 @@ class MobileAdmin implements MarketAdmin, LocalUpdates, PagedMarket {
       );
       p['action'] = p['supported'] == true ? s['action'] : 'unavailable';
       if (s['previous'] != null) p['previous'] = s['previous'];
-      if (p['action'] == 'unavailable') p['unavailableReason'] = p['supported'] == true ? '版本不兼容' : '当前没有可执行的能力';
+      if (s['reason'] == 'broken') {
+        p['supported'] = false;
+        p['compatibility'] = p['unavailableReason'] = '已安装副本损坏，请先在技能中移除损坏记录';
+      } else if (p['action'] == 'unavailable') p['unavailableReason'] = p['supported'] == true ? '版本不兼容' : '当前没有可执行的能力';
     }
     return inputs;
   }

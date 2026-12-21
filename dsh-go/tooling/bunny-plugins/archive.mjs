@@ -137,9 +137,24 @@ export async function parsePackage(data, store, digest) {
         sourceExternal: true,
       };
     }));
-    const servers = pkg.mcpServers.filter(
-      (s) => s.resolvedServer.transport.type !== "stdio",
-    );
+    const rejected = new Set();
+    const servers = pkg.mcpServers.filter(s => {
+      const t = s.resolvedServer.transport;
+      let reason;
+      if (t.type === "stdio") reason = "stdio";
+      else if (!["http","streamable-http","sse"].includes(t.type)) reason = "MCP_TRANSPORT";
+      else if (Object.keys(t.headers ?? {}).length) reason = "MCP_HEADERS";
+      else if (!/^[a-zA-Z0-9_.-]{1,128}$/.test(pkg.name+"."+s.name) ||
+          s.declaredTools.some(tool=>!/^[a-zA-Z0-9_.-]{1,128}$/.test(tool.name))) reason = "MCP_NAME";
+      else {
+        try {
+          const url = new URL(t.url);
+          if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) reason = "MCP_ENDPOINT";
+        } catch { reason = "MCP_ENDPOINT"; }
+      }
+      if (reason) rejected.add(reason);
+      return !reason;
+    });
     const unsupported = [
       "agents",
       "hooks",
@@ -147,7 +162,7 @@ export async function parsePackage(data, store, digest) {
       "hostBindings",
       "miniapp",
     ].filter((k) => (Array.isArray(pkg[k]) ? pkg[k].length : pkg[k]));
-    if (servers.length !== pkg.mcpServers.length) unsupported.push("stdio");
+    unsupported.push(...rejected);
     return {
       skills,
       servers,

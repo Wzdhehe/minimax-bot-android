@@ -8,7 +8,7 @@ export function androidMcp(client,plugins,audit) {
   const sources=()=>plugins.runtimeSnapshot().filter(p=>p.enabled).flatMap(p=>
     p.servers.filter(s=>['sse','http','streamable-http'].includes(s.transport)).map(s=>({
       id:p.name+'.'+s.name,plugin:p.name,revision:p.revision,url:s.url,transport:s.transport,
-      ...(s.declared?.length?{declared:s.declared}:{})
+      ...(s.declared!==undefined?{declared:s.declared}:{})
     })).flatMap(s=>{try{return [{...s,url:endpoint(s.url)}]}catch{return []}}));
   function close(){epoch++;current?.runtime.close();current=null;}
   async function channel(model,command,signal){
@@ -29,7 +29,7 @@ export function androidMcp(client,plugins,audit) {
     const {owner,services}=snapshot;
     if(!id(owner)||!Array.isArray(services))return;
     const available=sources();
-    const rows=services.filter(s=>s.enabled && (!s.plugin || available.some(p=>
+    const rows=services.filter(s=>s && id(s.id) && s.enabled===true && (!s.plugin || available.some(p=>
       p.id===s.id && p.plugin===s.plugin && p.url===s.url && p.revision===s.revision && p.transport===s.transport)))
       .map(s=>({...s,declared:available.find(p=>p.plugin===s.plugin && p.id===s.id)?.declared}));
     const stamp=keyOf(owner,rows);
@@ -80,5 +80,5 @@ export function androidMcp(client,plugins,audit) {
     const {runtime}=entry;
     return {...runtime,invokeTool:(call,c)=>runtime.invokeTool(call,{...c,bridgeModel:run.model})};
   }
-  return {turn,sources,close};
+  return {turn,sources,close,endSession:ctx=>current?.runtime.lifecycle('SessionEnd',ctx)};
 }

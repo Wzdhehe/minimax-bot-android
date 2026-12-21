@@ -9,6 +9,27 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const channel = MethodChannel('minimax/bot-settings');
+  testWidgets('MCP readiness follows enabled service, revision and OAuth status', (tester) async {
+    final source = {'id':'sample.api','plugin':'sample','url':'https://example.org/','transport':'sse','revision':'r1'};
+    final service = <String,dynamic>{...source,'enabled':true,'requiresLogin':true,'connected':false};
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => {'services':[service]});
+    addTearDown(() => messenger.setMockMethodCallHandler(channel,null));
+    final admin = MobileAdmin((op,[args]) async => {
+      'remote':true,
+      'items':<Map<String,dynamic>>[if(args?['op']=='mcpSources') source else
+        {'name':'sample','enabled':true,'revision':'r1','skills':[], 'servers':['api'],'unsupported':[]}]
+    });
+    Future<dynamic> connected() async => (await admin.list()).single['connected'];
+    expect(await connected(), isEmpty);
+    service['connected']=true;
+    expect(await connected(), ['api']);
+    service['revision']='stale';
+    expect(await connected(), isEmpty);
+    service['revision']='r1';
+    service['enabled']=false;
+    expect(await connected(), isEmpty);
+  });
   testWidgets('Device prompt, open, poll and local sign-out', (tester) async {
     final ops = <String>[];
     final messenger = tester.binding.defaultBinaryMessenger;

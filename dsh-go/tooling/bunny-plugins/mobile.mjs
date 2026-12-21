@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import {fileTools,readFileTool} from './skill-files.mjs';
 import {marketCache} from './market-cache.mjs';
+import {parse as parseYaml} from "yaml";
 import semver from "semver";
 import { check, parsePackage, repository } from "./archive.mjs";
 import {
@@ -22,6 +23,12 @@ async function standalone(data, builtin = false) {
   check(data.length <= 131072, "SKILL_SIZE");
   const body = new TextDecoder("utf8", { fatal: true }).decode(data);
   check(/^---\r?\n/.test(body) && !body.includes("\0"), "INVALID_SKILL");
+  const header = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(body);
+  let fields;
+  try { fields = parseYaml(header?.[1] ?? "", {maxAliasCount:0}); }
+  catch { throw Error("INVALID_SKILL"); }
+  const name=fields?.name;
+  check(validName(name) && typeof fields.description==="string" && fields.description.trim(), "INVALID_SKILL");
   const root = await fs.mkdtemp("/scratch/import-");
   try {
     await fs.mkdir(root + "/input");
@@ -41,7 +48,7 @@ async function standalone(data, builtin = false) {
     );
     const [e] = snapshot.entries;
     check(
-      e && validName(e.name) && /^name\s*:/m.test(body.split(/\r?\n---/)[0]),
+      e && e.name === name,
       "INVALID_SKILL",
     );
     const content = reg.readByLocationUri(e.locationUri);
@@ -117,7 +124,11 @@ export async function mobilePlugins(db, remote = false, publish) {
     const previous=snapshot(records), candidate=snapshot(next);
     publishing=true;
     try {
-      await publish(candidate);
+      try { await publish(candidate); }
+      catch (e) {
+        if (e?.beforePublish) throw e;
+        throw Error("PLUGIN_SYNC_FAILED",{cause:e});
+      }
       write();
     } catch(error) {
       if(error?.beforePublish===true)throw error;
@@ -283,6 +294,7 @@ export async function mobilePlugins(db, remote = false, publish) {
           const current = records.get("plugin:" + name);
           if (!validName(name) || !semver.valid(version))
             return { action: "unavailable" };
+          if (broken.has("plugin:" + name)) return {action:"unavailable",reason:"broken"};
           if (!current) return { action: "install" };
           if (current.state.kind !== "market") return { action: "local" };
           return {
@@ -303,7 +315,7 @@ export async function mobilePlugins(db, remote = false, publish) {
             ...r.pkg.info,
             enabled: r.state.enabled,
             source: r.state.kind,
-            connected: [],
+            revision:r.state.digest || sha(r.state.bytes),
             mobile: true,
             added:r.state.added??[],
             scriptCount:r.pkg.skills.reduce((n,s)=>n+(s.resources?s.scripts?.size??0:0),0),
@@ -418,12 +430,13 @@ export async function mobilePlugins(db, remote = false, publish) {
   function snapshot(records) {
       return [...records].filter(([k])=>k.startsWith("plugin:")).map(([, {pkg,state}])=>({
         name:pkg.info.name, revision:state.digest || sha(state.bytes), enabled:state.enabled,
-        hooks:pkg.hooks,
+        hooks:[], // Package commands are not part of the Android execution profile.
         skills:pkg.skills.filter(s=>!state.disabled.includes(s.name)).map(s=>s.name),
         servers:pkg.servers.flatMap(s=>{
           const t=s.resolvedServer.transport;
           if(Object.keys(t.headers??{}).length)return [];
-          return [{name:s.name,url:t.url,transport:t.type,declared:s.declaredTools.map(tool=>tool.name)}];
+          const explicit = Object.hasOwn(JSON.parse(s.configJson), "tools");
+          return [{name:s.name,url:t.url,transport:t.type,...(explicit ? {declared:s.declaredTools.map(tool=>tool.name)} : {})}];
         }),
       }));
     }
@@ -432,6 +445,8 @@ export async function mobilePlugins(db, remote = false, publish) {
     turn,
     runtimeSnapshot:()=>snapshot(records),
     available:()=>!desynced&&!publishing,
+    failure:()=>publishing?"PLUGIN_BUSY":"RUNTIME_RECOVERY_REQUIRED",
+    quarantine:()=>{desynced=true;},
     request(a) {
       const result = queue.then(() => request(a));
       queue = result.catch(() => {});

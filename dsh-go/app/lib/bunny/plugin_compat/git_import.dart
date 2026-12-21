@@ -114,7 +114,8 @@ class _GitImportState extends State<GitImportPage> {
     } catch (e) {
       error = switch (e) {
         FormatException() => '请粘贴公开 GitHub 仓库或 tree 子目录链接',
-        StateError(message: 'LIMIT') => '仓库过大或已达导入上限，ZIP 最大 8 MiB',
+        StateError(message: 'SOURCE_LIMIT') => '最多保存 32 个 Git 来源，请先移除旧来源',
+        StateError(message: 'LIMIT') => '仓库超过导入限制，ZIP 最大 8 MiB',
         StateError(message: 'NO_MATCH') => skill ? '未找到 SKILL.md' : '未找到插件清单，请检查仓库目录',
         StateError(message: 'CONFLICT') => '已存在同名条目，未覆盖原内容',
         StateError(message: 'UNSUPPORTED') => '此插件没有当前设备可用的能力',
@@ -127,7 +128,7 @@ class _GitImportState extends State<GitImportPage> {
   }
 
   Future<void> save(List<String> values) async {
-    if (values.length > 32) throw StateError('LIMIT');
+    if (values.length > 32) throw StateError('SOURCE_LIMIT');
     if (!await (await SharedPreferences.getInstance()).setStringList(key, values)) throw const FileSystemException();
     sources = values;
   }

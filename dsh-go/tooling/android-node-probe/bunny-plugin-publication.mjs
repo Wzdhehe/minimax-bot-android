@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep new callers out while the candidate is being published or restored.
 // Do not hold the shared database open across an asynchronous hook.
-export function pluginPublication(runtime, available) {
+export function pluginPublication(runtime, available, failure=()=>"PLUGIN_BUSY") {
   let active = 0;
   const guarded = {};
   for (const name of ["listTools", "prepare", "invokeTool", "skill", "lifecycle", "manage"]) {
     if (typeof runtime[name] !== "function") continue;
     guarded[name] = async (...args) => {
-      if (!available()) throw Error("RUNTIME_RECOVERY_REQUIRED");
+      if (!available() && !(name==="lifecycle" && args[0]==="SessionEnd")) throw Error(failure());
       active++;
       try {
         return await runtime[name](...args);

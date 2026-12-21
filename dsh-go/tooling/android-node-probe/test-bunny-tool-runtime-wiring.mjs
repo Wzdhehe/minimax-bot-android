@@ -159,3 +159,13 @@ test('mobile package snapshot exposes safe declared tools and enabled skill tran
   await plugins.request({ op: 'enable', id, name: pkg.skills[0], enabled: false });
   assert.equal(plugins.runtimeSnapshot()[0].skills.length, 0);
 });
+
+test('a damaged MCP row never blocks loading healthy settings or impersonates another id',async()=>{
+  const {serviceStore}=await import('./bunny-tool-runtime-storage.mjs');
+  const db=new DatabaseSync(':memory:');
+  const store=serviceStore(db);
+  for(const id of ['ok','damaged','mismatch']) store.save({id,owner:'alice',url:'https://example.org',enabled:true});
+  db.exec("UPDATE bunny_mcp_services_v2 SET body='{' WHERE id='damaged'; UPDATE bunny_mcp_services_v2 SET body='{\"id\":\"ok\"}' WHERE id='mismatch'");
+  assert.deepEqual(store.load('alice').map(s=>s.id),['ok']);
+  db.close();
+});

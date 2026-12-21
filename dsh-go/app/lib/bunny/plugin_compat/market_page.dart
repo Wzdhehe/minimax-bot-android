@@ -230,7 +230,7 @@ class _Market extends State<BunnyMarketPage> {
               itemBuilder: (_) => const [
                 PopupMenuItem(enabled: false, child: Text('插件')),
                 PopupMenuItem(value: 'plugin', child: Text('从 Git 仓库导入插件')),
-                PopupMenuItem(value: 'market', child: Text('添加插件市场')),
+                PopupMenuItem(value: 'market', child: Text('管理 Git 插件来源')),
                 PopupMenuDivider(),
                 PopupMenuItem(enabled: false, child: Text('技能')),
                 PopupMenuItem(value: 'skill', child: Text('从 Git 仓库导入技能')),

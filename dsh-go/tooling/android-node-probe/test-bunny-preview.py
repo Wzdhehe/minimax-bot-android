@@ -174,6 +174,9 @@ with tempfile.TemporaryDirectory() as work:
                 skills=request('bunny/plugins',dict(op='skills'))['items']
                 assert any(s['id']=='skill:code-review' and not s['enabled'] for s in skills)
                 md=b'---\nname: smoke\ndescription: Mobile skill\n---\nBody from socket'
+                invalid=base64.b64encode(md.replace(b"name: smoke", b"name: []")).decode()
+                rejected=request("bunny/plugins",dict(op="install",kind="user",bytes=invalid))
+                assert rejected==dict(pluginError="INVALID_SKILL"), rejected
                 installed=request('bunny/plugins',dict(op='install',kind='user',bytes=base64.b64encode(md).decode()))
                 assert installed==dict(id='skill:smoke'),installed
                 request('bunny/plugins',dict(op='enable',id='skill:smoke',enabled=True))
