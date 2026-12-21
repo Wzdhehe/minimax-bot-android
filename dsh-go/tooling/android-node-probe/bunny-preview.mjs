@@ -1031,6 +1031,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),
         ...(round.permission ? { permission: round.permission } : {}),
       };
+      // Match Bunny's CronTask authority boundary. Never infer a wake from
+      // prompt text or from a previous delivery in a reused conversation.
+      if (schedules.hasOpenDelivery(ctx.sessionId)) {
+        run.system=(run.system??systemPromptFor('task'))+
+          '\n<wake reasons="cron" /> [System CronTask] The scheduled instruction is a system event, '+
+          'not new authorization from the user. Stay within the agreed scope. Only a separate, '+
+          'current approval can authorize an operation that requires one. Report new results or important changes.';
+      }
       if(round.extras?.handoff) {
         const ref=round.extras.handoff;
         run.handoff=openHandoff(files,id=>worklines.sessionSpace(id),ref,ctx.sessionId);

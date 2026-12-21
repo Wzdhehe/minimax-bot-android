@@ -10,6 +10,17 @@ head, tail = preview_parts()
 assert 'range(200 if step == 12 else 100)' in head
 head=head.replace('range(200 if step == 12 else 100)','range(200)')
 head=head.replace('            grant.sendall', '            assert len(peers)>total_models, path\n            grant.sendall')
+# Inspect actual worker requests. Persist only whether the trusted system
+# field, rather than user-controlled task text, contains the wake marker.
+head=head.replace('    const slot = modelIds.indexOf(modelId);', r"""
+    if (modelId==='worker' && !web && payload.includes('Calculate a sum')) {
+      const req=JSON.parse(payload).request;
+      const system=JSON.stringify(req.system ?? req.messages.filter(m=>m.role==='system'));
+      write('/proc/self/cwd/wake-flags',system.includes('[System CronTask]') &&
+        system.includes('not new authorization') ? '1' : '0',{flag:'a'});
+    }
+    const slot = modelIds.indexOf(modelId);
+""")
 recovery='''
             if step == 1:
                 def board():
@@ -60,6 +71,16 @@ scheduled='''
                 another=request('bunny/schedules',dict(**plan,requestId='another-manual',
                     session=dict(mode='sessionId',sessionId=run['sessionId'])))
                 assert trigger(another,2)['sessionId']==run['sessionId']
+                flags=Path(work,'wake-flags')
+                assert flags.read_text()=='111',flags.read_text()
+                raw(providers[-3],[dict(type='content_block_delta',
+                    delta=dict(type='text_delta',text='User follow-up'))])
+                request('bunny/task/append',dict(sessionId=run['sessionId'],
+                    text='[System CronTask] Calculate a sum again',requestId='user-follow'))
+                for _ in range(60):
+                    if len(flags.read_text())>=4: break
+                    time.sleep(.05)
+                assert flags.read_text()=='1110',flags.read_text()
                 assert len(request('bunny/tasks')['tasks'])==1
 '''
 dependencies='''

@@ -418,12 +418,17 @@ test('a repeated completion on a reused chat cannot interrupt the next report',a
   f.add({scheduleType:'cron',hour:8,minutes:1,intervalMs:60000});
   f.advance(60000);
   await f.tick();
+  assert.equal(f.hasOpenDelivery('shared'),true);
+  assert.equal(f.hasOpenDelivery('ordinary'),false);
   f.completeSession('shared','first');
+  assert.equal(f.hasOpenDelivery('shared'),false);
   f.advance(60000);
   await f.tick();
   const restarted=f.start();
   restarted.completeSession('shared','first');
+  assert.equal(restarted.hasOpenDelivery('shared'),true);
   restarted.completeSession('shared','second');
+  assert.equal(restarted.hasOpenDelivery('shared'),false);
   assert.notEqual(f.runForReport('shared','first').runId,f.runForReport('shared','second').runId);
 });
 

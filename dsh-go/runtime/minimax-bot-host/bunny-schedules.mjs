@@ -491,6 +491,9 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     },
     origin: request => origin.get(request),
     runForSession: id => bySession.get(id),
+    // A session can also receive ordinary user messages. A past cron origin
+    // alone never labels a new turn as a scheduled wake.
+    hasOpenDelivery: id => Boolean(openRun.get(id)),
     runForReport(id,key) {
       const row=byReport.get(key,id);
       if(row) return row;
