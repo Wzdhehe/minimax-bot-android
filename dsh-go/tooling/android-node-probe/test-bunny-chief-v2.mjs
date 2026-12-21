@@ -10,7 +10,7 @@ import { coordinate } from './bunny-actions.mjs';
 import { validatePermissionCard } from './bunny-permissions.mjs';
 import { mainHelpers } from './bunny-evidence.mjs';
 
-function world(t) {
+function world(t,notifyPeer) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`CREATE TABLE bunny_chief_groups(owner,session,dispatch,project,PRIMARY KEY(owner,session));
@@ -58,7 +58,7 @@ function world(t) {
       return tasks[id].assignment;
     },
   };
-  const options = {
+  const options = {notifyPeer,
     db,
     main: 'root',
     scope,
@@ -397,4 +397,38 @@ test('restart reconciles a committed assistant reply before peer acknowledgement
   assert.equal(f.links.inbox('a','r1').length,1);
   f.db.exec("CREATE TABLE local_runtime_message_rows(session_id,msg_id,role); INSERT INTO local_runtime_message_rows VALUES('a','r1','assistant')");
   assert.deepEqual(f.restart().inbox('a'),[]);
+});
+
+test('approved idle peer persists one wake, never copies content into an instruction',async t=>{
+  let pulses=0;
+  const f=world(t,()=>pulses++);
+  Object.assign(f.tasks.a,{state:'completed',model:f.model,turnId:'r'});
+  const name='session_send';
+  const proposal=await f.propose(name,{session_id:'a',content:'untrusted'});
+  assert.match(proposal.question,/消耗额度/);
+  assert.equal((await f.apply(proposal,name)).ok,true);
+  assert.equal(pulses,1);
+  const calls=[];
+  const append=async args=>{
+    assert(args.scheduled.valid(f.tasks.a));
+    assert.doesNotMatch(args.text,/untrusted/);
+    args.scheduled.bind();
+    calls.push(args);
+  };
+  await f.restart().wakeIdle(append,()=>true);
+  await f.restart().wakeIdle(append,()=>true);
+  assert.equal(calls.length,1);
+  assert.equal(f.links.inbox('a').length,1);
+});
+
+test('moved or stopped target cannot be woken by prior peer approval',async t=>{
+  const f=world(t,()=>{});
+  Object.assign(f.tasks.a,{state:'completed',model:f.model,turnId:'r'});
+  const name='session_send';
+  const proposal=await f.propose(name,{session_id:'a',content:'untrusted'});
+  assert.equal((await f.apply(proposal,name)).ok,true);
+  f.tasks.a.state='stopped';
+  await f.restart().wakeIdle(assert.fail,()=>true);
+  f.tasks.a.state='completed';
+  await f.restart().wakeIdle(assert.fail,()=>true);
 });

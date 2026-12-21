@@ -427,7 +427,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   return {
     handle, tick, now, followup, pendingFollowup,
     commitFollowup(body) {
-      check(body.op==='create' ? Boolean(body.followup) : body.op==='delete' && read(body.id)?.followup);
+      check(body.op==='create' ? Boolean(body.followup) : ['delete','reschedule'].includes(body.op) && read(body.id)?.followup);
       return change(body,true);
     },
     origin: request => origin.get(request),
@@ -448,9 +448,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       check(typeof sessionId==='string' && sessionId && bind.run(sessionId,runId,sessionId).changes===1);
       db.prepare('INSERT OR IGNORE INTO bunny_cron_reports(runId) VALUES(?)').run(runId);
     },
-    start() {
+    start({externalClock=false}={}) {
       if (timer || closed) return;
       for (const job of list()) if (job.status === 'unknown') track(reconcile(job));
+      if(externalClock) return;
       const poll = () => tick().catch(() => {});
       timer = setInterval(poll, 10000);
       timer.unref?.();

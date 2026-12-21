@@ -18,6 +18,7 @@ import {createBriefs} from '../../runtime/minimax-bot-host/bunny-briefs.mjs';
 import {createMaintenance} from '../../runtime/minimax-bot-host/bunny-maintenance.mjs';
 import {coordinatorTools} from './bunny-coordinator.mjs';
 import {mediaLookup,crossCheck} from './bunny-chief-knowledge.mjs';
+import {wakeRuntime} from './bunny-wake-runtime.mjs';
 import {chiefLinks} from './bunny-chief-links.mjs';
 import { createChief } from './bunny-chief.mjs';
 import { createUbuntuSessions } from './bunny-ubuntu-runtime.mjs';
@@ -720,7 +721,15 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const key = 'preview.coordinator';
   const assignmentRepo = api.createAssignmentTaskRepository({ db: store.db, sessions: main.db,
     storeHasData: () => store.hasData(), nowMs: now });
-  const links=chiefLinks({db:main.rawDb,main:mainSessionId,now,repo:assignmentRepo,
+  const wakes=wakeRuntime({
+    busy:()=>Boolean(current || saving || pendingTaskWrites || !enabled()),
+    handlers:{
+      clock:async()=>{wakes.request('clock',10000);await schedules.tick();},
+      peer:()=>links.wakeIdle(args=>tasks.append(args),()=>!closed && enabled() && !current && !saving),
+      reports:()=>chiefWake.drain(),
+    },
+  });
+  const links=chiefLinks({notifyPeer:()=>wakes.request('peer'),db:main.rawDb,main:mainSessionId,now,repo:assignmentRepo,
     scope:id=>worklines.sessionSpace(id),selected:()=>selection('task'),
     read:id=>tasks.getTask(id),finish:(...args)=>tasks.closeForSuccessor(...args),kick:()=>tasks.kick(),
     admit:({key,dispatch,project,model,goal,criteria,userWords})=>createTaskForRun({
@@ -1277,6 +1286,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
   });
   const chiefWake=createChiefWake({
+    requestWake:()=>wakes.request('reports',2000),
     cronFor:schedules.runForReport,
     autonomy:chiefControl,
     async supplement(id,valid){
@@ -1831,7 +1841,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   });
   await transport.listenServer(server);
   const pump = startBotFdIngress({ transport, next: connections.next, signal });
-  schedules.start();
+  schedules.start({externalClock:true});
+  wakes.request('clock');
+  wakes.request('peer');
   onReady();
   return { done: pump.done, async close() {
     if(toolRuntime){
@@ -1845,9 +1857,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     for (const item of deferredNotices.values()) clearTimeout(item.timer);
     deferredNotices.clear();
     upkeep.close();
+    const drained=wakes.close();
     await chiefWake.close();
     await reviews.close();
     await schedules.close();
+    await drained;
     await tasks.close();
     await taskExecutor.close();
     await codeExecutor.close();
