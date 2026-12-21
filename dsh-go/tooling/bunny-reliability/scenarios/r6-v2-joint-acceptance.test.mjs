@@ -131,5 +131,5 @@ test('R6 Chief dispatches CSV, verifies one artifact and preserves one summary t
 });
 for (const scenario of manifest.scenarios) {
   test('R6 BLOCKED - ' + scenario.id + ' ' + scenario.title,
-    { skip: 'BLOCKED: combined permission retry and mid-write crash recovery remain unverified' }, () => {});
+    { skip: 'BLOCKED: cross-session attachment reference and ambiguous in-flight write still require joint coverage' }, () => {});
 }

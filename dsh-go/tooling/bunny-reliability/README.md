@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Android 独立可靠性测试体系（R1–R6）
 
-> 合并后更新：下方统计与缺陷记录保留原始基线。R1 重复调用与 R4 长历史已改为正式断言。R6 已接入真实 Harness V2 重试边界测试和 Tool Runtime 发现前授权测试，Chief CSV 主流程可用 Linux Preview 和 SQLite 探针运行。完整十二步中的审批、失败重试和写入中断尚未串联验收。
+> 合并后更新：下方统计与缺陷记录保留原始基线。R1 重复调用与 R4 长历史已改为正式断言。R6 已接入真实 Harness V2 重试边界测试和 Tool Runtime 发现前授权测试，Chief CSV 主流程可用 Linux Preview 和 SQLite 探针运行。已串联审批竞争、编辑失败重试和待审批重启。按引用跨会话授权及写入结果未知的崩溃窗口尚未串联。
 
 基线提交：`68898b0bb605b4b540c357ca3786381be99f0ddd`（`Wzdhehe/minimax-bot-android` 的 `feat/t-plugins`）
 唯一新增内容：`dsh-go/tooling/bunny-reliability/`。不修改产品源码、现有测试、Flutter、Kotlin、JNI、Gradle、CI、上游 pin 或权限策略。
@@ -134,4 +134,6 @@ BUNNY_SQLITE_WRAPPER=/path/to/wrapper.cjs \
 node dsh-go/tooling/bunny-reliability/run-tests.mjs --only=r6 --verbose
 ```
 
-用例使用固定合成数据和本地模型套接字。主聊只读本地 CSV 后将两行内容写入派单说明，工作模型生成单份交付物。探针检查验证模型收到文件内容且无工具，汇总仅一次，提交后强杀进程并重启，再核对交付物和模型调用数。没有转发设备文件句柄，没有模拟真实模型推理准确度，未覆盖写入中途崩溃。
+用例使用合成 CSV 和本地模型套接字。主聊读取附件后把两行内容写入派单说明。工作模型创建草稿，两路提交同一批准，只有一路成功。第一次编辑找不到目标文本，原文件和版本保持不变。修正参数后产生新审批，进程在待审批时被强杀。重启后旧批准不可复用，新审批竞争仍只有一路成功。用例核对唯一文件及其版本、无工具复核的文件内容和单次汇总。再次强杀并重启后核对模型调用数和文件版本不变。
+
+原始十二步验收仍有未覆盖项。此处未将附件引用直接授权给工作会话，未在写入结果未知时强杀，也未模拟真实模型的推理准确度。
