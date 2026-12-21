@@ -1000,7 +1000,7 @@ console.log('PASS: staged send_to_user and immediate end_turn across four protoc
 // new delivery between pages. No model or notification service is needed.
 {
   const db=new DatabaseSync(':memory:');
-  const now=Date.UTC(2026,0,1);
+  let now=Date.UTC(2026,0,1);
   let calls=0;
   const schedules=createSchedules({db,now:()=>now,dispatch:async()=>({sessionId:'worker-'+(++calls)})});
   const plan=(name,args)=>prepareCron(schedules,name,args,{now,timezone:'UTC',hasWorker:true});
@@ -1023,21 +1023,21 @@ console.log('PASS: staged send_to_user and immediate end_turn across four protoc
   assert.equal(job().nextAtMs,Date.UTC(2026,0,31,8,15));
   assert.equal(job().weekday,undefined);
   const run=()=>schedules.handle({op:'runNow',id:cron_id,version:job().version});
-  const history=args=>plan('cron_read',{view:'runs',cron_id,limit:1,...args}).result;
-  assert.deepEqual(history().items,[]);
-  await run();await run();
+  const history=args=>schedules.listCronRuns({cronId:cron_id,limit:1,...args});
+  assert.deepEqual(history().runs,[]);
+  await run();now++;await run();
   const page=history();
-  assert.equal(page.items[0].session_id,'worker-2');
-  assert.equal(page.items[0].delivery_status,'delivered');
-  assert.ok(page.cursor);
+  assert.equal(page.runs[0].sessionId,'worker-2');
+  assert.equal(page.runs[0].deliveredAt,now);
+  assert.ok(page.nextCursor);
   assert.doesNotMatch(JSON.stringify(page),/private evidence|Changed/);
-  await run();
-  const last=history({cursor:page.cursor});
-  assert.equal(last.items[0].session_id,'worker-1');
-  assert.equal(last.cursor,undefined);
+  now++;await run();
+  const last=history({cursor:page.nextCursor});
+  assert.equal(last.runs[0].sessionId,'worker-1');
+  assert.equal(last.hasMore,false);
   const second=approve('cron_create',create('0 12 * * *'),'other');
-  for(const args of [{cron_id:undefined},{cron_id:'bad'},{limit:0},{limit:null},{cursor:'0'},
-      {cron_id:second.cron_id,cursor:page.cursor}]) assert.throws(()=>history(args),/invalid_schedule/);
+  for(const args of [{cronId:undefined},{cronId:'bad'},{limit:0},{limit:null},{cursor:'0'},
+      {cronId:second.cron_id,cursor:page.nextCursor}]) assert.throws(()=>history(args),/invalid_schedule/);
   assert.equal(calls,3);
   await schedules.close();
   db.close();

@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
+
 ## Skills 会话加载记录 · 集成基线 5c5b0ca
 
 - 直接复用官方 83d6ef82 的 ManagedSkillReceipts。[加载和清理规则](qa/skill-market/README.md) 覆盖主聊、任务、资源、脚本审批续跑、压缩与插件变动。重建 Preview 前重新生成插件 bundle。重启后要求重新读取技能，暂不从历史恢复。
@@ -38,6 +40,7 @@
 
 ## T-Bunny-Context-V2 · 集成记录
 
+- 同步 ba724ab 后直接复用官方 83d6ef82 的 createLocalMavisCronAdapter 和 parseOnceRunAtMs。支持按时区解析本地时间、组合时长，执行记录改为官方 response.sessions、触发来源、时间和分页格式。详见[定时任务官方对照](qa/cron-official-alignment.md)。Node 联合 534/534、移动模块 28/28、Flutter 计划及插件 41/41、重建后 Linux Preview 六组通过。未验 Android 或真实模型。
 - R6 新增主聊 CSV 中断分支。真实 Linux Preview 进入第二次编辑的回执写入前强杀进程，两次重启均仅一条 needs_review，旧批准拒绝、唯一文件内容与版本稳定、工作模型无重放、不复核或汇总为成功。可靠性 43 通过、1 项跨会话引用跳过，压力与基准通过。另验 Linux 官方迁移、双 FD、派单、SSE 取消与历史、快照及打包探针 6/6。合成数据和模型，不代表 Android 真机或真实服务。
 - 拆分受限 JS 执行器的墙钟超时与真实事件循环让出断言，前者保留 30ms 限制，后者通过检查点时钟验证实际调度。保留 4000 个共享字符串引用和 9000 个空值的扁平数组，减少测试准备中的解释器循环。未修改运行时及上限。与 Linux Preview 并跑，Node 联合 532/532，执行器两文件连续 12 轮均 43/43，Preview 通过。
 - 基于 222f924 重建技能 bundle，对照官方 agent-tools/src/cron/tool-defs.ts。主聊经审批支持单一星期和月日计划（无对应月日跳过），可修改、暂停与恢复。cron_read 的 runs 接受工作计划 ID，按计划分页且区分派发与完成，游标不能跨计划使用。仅限移动端支持的日、周、月及单次表达式，未开放任意 Cron。联合 Node 531/531、移动插件 24/24、Linux Preview 六组通过。未验 Android 设备与真实模型。

@@ -22,12 +22,14 @@ export {readAgentPluginPackage} from "./local-runtime-v2/src/service/plugin-syst
 export {defineRuntimeTool} from './agent-core/src/tools/define.ts';
 export {skillsExtension} from './agent-extension/src/skills.ts';
 export {buildPluginSkillRuntimeName} from './shared/src/plugin-skill-name.ts';
+export {createLocalMavisCronAdapter,parseOnceRunAtMs} from './agent-tools/src/desktop/local-mavis-cron-adapter.ts';
 export {ManagedSkillReceipts} from './shared/src/local-runtime-managed-skills.ts';
 export {SkillRegistry,renderAvailableSkillsCatalog} from './agent-modules/skills/src/registry.ts';
 export {McpNameRegistry,pluginMcpNameKey,configuredMcpNameKey} from './agent-modules/mcp/src/runtime/name-registry.ts';`,
     resolveDir: p,
   },
   alias: {
+    "@mavis/protocol": p + "protocol/src/runtime.ts",
     "@mavis/skills": p + "agent-modules/skills/src/registry.ts",
     "@mavis/config": p + "config/src",
     "@mavis/plugin-hooks": p + "agent-modules/plugin-hooks/src/index.ts",

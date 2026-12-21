@@ -451,3 +451,30 @@ test('unresolved schedule notices survive restart until explicit review, without
   assert.equal(f.events.length,2);
   assert.equal(calls,1);
 });
+
+test('cron run pages keep tied creation times stable, preserve interrupted status and isolate cursors',async()=>{
+  const f=fixture(async()=>{throw Error('bunny_assignment_outcome_unknown');});
+  const job=f.add({scheduleType:'cron',hour:8,minutes:1});
+  const other=f.add({scheduleType:'cron',hour:9,minutes:0});
+  await f.handle({...job,op:'runNow'});
+  const query={cronId:job.id,limit:1};
+  const [unknown]=f.listCronRuns(query).runs;
+  assert.equal(unknown.status,0);
+  assert.equal(unknown.errorCode,'needs_review');
+  assert.equal(unknown.triggerSource,0);
+  const current=f.list().find(row=>row.id===job.id);
+  const checked=f.handle({...current,op:'acknowledge'});
+  const ready=f.handle({...checked,op:'resume'});
+  await f.handle({...ready,op:'runNow'});
+  const page=f.listCronRuns(query);
+  const cursor=page.nextCursor;
+  const restarted=f.start();
+  const last=restarted.listCronRuns({...query,cursor});
+  assert.equal(last.hasMore,false);
+  assert.equal(page.runs[0].createdAt,last.runs[0].createdAt);
+  assert.ok(page.runs[0].runId>last.runs[0].runId);
+  assert.throws(()=>restarted.listCronRuns({cronId:other.id,cursor}),/invalid_schedule/);
+  await restarted.close();
+  await f.close();
+  f.db.close();
+});

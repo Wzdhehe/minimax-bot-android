@@ -658,3 +658,41 @@ test('official host capability versions are advisory only and required skills mu
   assert.ok(plan.unsupported.includes('inspect → desktop v2 (review)'));
   assert.ok(plan.added.includes('inspect → desktop v2 (review)'));
 });
+
+test('pinned desktop cron adapter reads mobile SQLite pages and parses zoned dates', async t=>{
+  const {createLocalMavisCronAdapter,parseOnceRunAtMs}=await import('./mobile.generated.mjs');
+  const {createSchedules}=await import('../../runtime/minimax-bot-host/bunny-schedules.mjs');
+  const {prepareCron}=await import('../android-node-probe/bunny-cron-tools.mjs');
+  const db=new DatabaseSync(':memory:');
+  let now=Date.UTC(2026,0,1);
+  const schedules=createSchedules({db,now:()=>now,dispatch:async()=>({sessionId:'worker'})});
+  t.after(async()=>{await schedules.close();db.close();});
+  const adapter=createLocalMavisCronAdapter({listCronRuns:schedules.listCronRuns});
+  schedules.listCronSessions=args=>adapter.listCronSessions(args);
+  schedules.parseOnceRunAtMs=parseOnceRunAtMs;
+  const propose=(name,args)=>prepareCron(schedules,name,args,{now,timezone:'Asia/Shanghai',hasWorker:true});
+  const plan=args=>propose('cron_create',{cron_name:'report',prompt:'secret data',kind:'task',...args}).body;
+  assert.equal(plan({at:'2026-01-01 09:00'}).runAtMs,now+3600000);
+  assert.equal(plan({after:'1h30m'}).runAtMs,now+5400000);
+  assert.throws(()=>plan({at:'2026-02-30 10:00'}),/invalid_schedule/);
+  const job=schedules.handle({...plan({schedule:'1 8 * * *'}),requestId:'cron'});
+  const history=(params={})=>propose('cron_read',{view:'runs',cron_id:job.id,limit:1,...params}).result;
+  assert.throws(()=>history({cron_id:'other'}),/invalid_schedule/);
+  await schedules.handle({op:'runNow',id:job.id,version:job.version});
+  now+=60000;
+  await schedules.tick();
+  const page=await history();
+  assert.equal(page.command,'cron sessions');
+  assert.equal(page.response.hasMore,true);
+  const [run]=page.response.sessions;
+  assert.deepEqual(run,{runId:run.runId,sessionId:'worker',triggerSource:'scheduled',
+    createdAt:now,deliveredAt:now,status:'delivered'});
+  const cursor=page.response.nextCursor;
+  assert.deepEqual(JSON.parse(Buffer.from(cursor,'base64url').toString()),{
+    version:1,kind:'runs',scope:{cronId:job.id},createdAtMs:now,id:run.runId});
+  const last=await history({cursor});
+  assert.equal(last.response.sessions[0].triggerSource,'manual');
+  assert.equal(last.response.hasMore,false);
+  assert.doesNotMatch(JSON.stringify(page),/secret data/);
+  await assert.rejects(history({cursor:'not-valid'}),/invalid_schedule/);
+});

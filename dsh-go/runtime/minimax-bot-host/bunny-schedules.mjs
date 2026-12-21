@@ -108,13 +108,59 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     CREATE TABLE IF NOT EXISTS bunny_cron_reports(runId TEXT PRIMARY KEY,reportKey TEXT UNIQUE)`);
   const byReport=db.prepare('SELECT r.* FROM bunny_cron_reports m JOIN bunny_cron_runs r USING(runId) WHERE m.reportKey=? AND r.sessionId=?');
   const openRun=db.prepare('SELECT r.runId FROM bunny_cron_runs r JOIN bunny_cron_reports m USING(runId) WHERE r.sessionId=? AND m.reportKey IS NULL ORDER BY r.rowid DESC LIMIT 1');
-  const history = db.prepare('SELECT * FROM bunny_cron_runs WHERE cronId=? ORDER BY scheduledFor DESC,rowid DESC LIMIT ?');
-  const anchor = db.prepare('SELECT scheduledFor,rowid FROM bunny_cron_runs WHERE cronId=? AND runId=?');
-  const older = db.prepare(`SELECT * FROM bunny_cron_runs WHERE cronId=? AND (scheduledFor,rowid)<(?,?)
-    ORDER BY scheduledFor DESC,rowid DESC LIMIT ?`);
+  // Mobile persists the same ordering keys as local-runtime-v2's CronRun
+  // repository. Old rows have only a scheduled time and the slot-derived ID.
+  const columns=new Set(db.prepare("PRAGMA table_info('bunny_cron_runs')").all().map(c=>c.name));
+  for(const key of ['createdAtMs','deliveredAtMs','failedAtMs','triggerSource']) {
+    if(!columns.has(key)) db.exec('ALTER TABLE bunny_cron_runs ADD COLUMN '+key+' INTEGER');
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS bunny_cron_page ON bunny_cron_runs(
+    cronId,coalesce(createdAtMs,scheduledFor) DESC,runId DESC)`);
+  const ordered=' ORDER BY coalesce(createdAtMs,scheduledFor) DESC,runId DESC LIMIT ?';
+  const history=db.prepare('SELECT * FROM bunny_cron_runs WHERE cronId=?'+ordered);
+  const older=db.prepare(`SELECT * FROM bunny_cron_runs WHERE cronId=?
+    AND (coalesce(createdAtMs,scheduledFor),runId)<(?,?)`+ordered);
+  // CronV2GeneratedClient.listCronRuns, consumed by createLocalMavisCronAdapter.
+  // Never grant model access to prompts, permissions or raw error bodies.
+  function listCronRuns({cronId,limit=50,cursor}) {
+    check(typeof cronId==='string' && read(cronId)?.kind==='task');
+    check(Number.isInteger(limit) && limit>=1 && limit<=100);
+    let rows;
+    if(cursor===undefined) rows=history.all(cronId,limit+1);
+    else {
+      check(typeof cursor==='string' && /^[A-Za-z0-9_-]{1,1024}$/.test(cursor));
+      let before;
+      try { before=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8')); }
+      catch { throw Error('invalid_schedule'); }
+      check(before?.version===1 && before.kind==='runs' && before.scope?.cronId===cronId &&
+        Number.isSafeInteger(before.createdAtMs) && before.createdAtMs>=0 &&
+        typeof before.id==='string' && before.id.length>0);
+      rows=older.all(cronId,before.createdAtMs,before.id,limit+1);
+    }
+    const hasMore=rows.length>limit;
+    const runs=rows.slice(0,limit).map(row=>{
+      const scheduled=backgroundRequestId('scheduled',cronId+':'+row.scheduledFor);
+      const failed=row.status==='failed' || row.status==='missed';
+      return {cronId,runId:row.runId,createdAt:row.createdAtMs??row.scheduledFor,
+        triggerSource:row.triggerSource??(row.runId===scheduled?1:0),
+        status:failed?2:row.status==='delivered'?1:0,
+        ...(row.sessionId!=null && {sessionId:row.sessionId}),
+        ...(row.deliveredAtMs!=null && {deliveredAt:row.deliveredAtMs}),
+        ...(row.failedAtMs!=null && {failedAt:row.failedAtMs}),
+        ...(row.status==='unknown' ? {errorCode:'needs_review'} :
+          failed ? {errorCode:row.reason??row.status} : {})};
+    });
+    const last=runs.at(-1);
+    return {runs,hasMore,...(hasMore && {nextCursor:Buffer.from(JSON.stringify({
+      version:1,kind:'runs',scope:{cronId},createdAtMs:last.createdAt,id:last.runId,
+    })).toString('base64url')})};
+  }
   const bySession = db.prepare('SELECT * FROM bunny_cron_runs WHERE sessionId=? ORDER BY scheduledFor DESC,rowid DESC LIMIT 1');
-  const recordRun = db.prepare(`INSERT INTO bunny_cron_runs VALUES(?,?,?,?,?,?)
+  const recordRun = db.prepare(`INSERT INTO bunny_cron_runs
+    (runId,cronId,scheduledFor,status,sessionId,reason,createdAtMs,triggerSource,deliveredAtMs,failedAtMs)
+    VALUES(?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(runId) DO UPDATE SET status=excluded.status,reason=excluded.reason,
+      deliveredAtMs=excluded.deliveredAtMs,failedAtMs=excluded.failedAtMs,
       sessionId=coalesce(excluded.sessionId,bunny_cron_runs.sessionId)
     WHERE bunny_cron_runs.status IN ('pending','unknown')`);
   const bind = db.prepare(`UPDATE bunny_cron_runs SET sessionId=?
@@ -130,7 +176,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     db.exec('SAVEPOINT cron_delivery');
     try {
       if (status!=='missed') recordOrigin.run(request,job.id,job.lastSlotMs);
-      check(recordRun.run(request,job.id,job.lastSlotMs,status,job.sessionId??null,job.reason??null).changes);
+      const stamp=now();
+      check(recordRun.run(request,job.id,job.lastSlotMs,status,job.sessionId??null,job.reason??null,
+        stamp,job.manualSlot?0:1,status==='delivered'?stamp:null,
+        status==='failed'||status==='missed'?stamp:null).changes);
       put.run(job.id,JSON.stringify(job));
       db.exec('RELEASE cron_delivery');
     } catch (error) {
@@ -162,21 +211,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     const {op, id, version} = body;
     if (op === 'runs') {
       check(typeof id === 'string' && read(id)?.kind === 'task');
-      if (body.limit === undefined && body.cursor === undefined) return {items:history.all(id,50)};
-      const {limit,cursor} = body;
-      check(Number.isInteger(limit) && limit>=1 && limit<=100);
-      // Bind the cursor to this schedule. New manual runs can share the same
-      // millisecond, so a timestamp or list index alone cannot resume a page.
-      let items;
-      if (cursor === undefined) items=history.all(id,limit+1);
-      else {
-        check(typeof cursor==='string' && cursor.length>0 && cursor.length<=128);
-        const row=anchor.get(id,cursor);
-        check(row);
-        items=older.all(id,row.scheduledFor,row.rowid,limit+1);
-      }
-      if (items.length<=limit) return {items};
-      return {items:items.slice(0,limit),cursor:items[limit-1].runId};
+      return {items:history.all(id,50)};
     }
     if (op === 'list') return {items:list().map(({followup,...job})=>followup?{...job,selfReminder:true}:job)};
     check(!body.followup || (approved && op==='create' && body.kind==='reminder' && body.scheduleType==='once' &&
@@ -445,7 +480,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     await Promise.allSettled(claimed);
   }
   return {
-    handle, tick, now, followup, pendingFollowup,
+    handle, tick, now, listCronRuns, followup, pendingFollowup,
     commitFollowup(body) {
       check(body.op==='create' ? Boolean(body.followup) : ['delete','reschedule'].includes(body.op) && read(body.id)?.followup);
       return change(body,true);

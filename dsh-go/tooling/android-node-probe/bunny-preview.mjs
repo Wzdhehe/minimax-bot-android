@@ -400,7 +400,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     main.rawDb.pragma('user_version = 1');
   })();
   else if (version !== 1) throw Error('preview_schema_unknown');
-  const { mobilePlugins } = await import('../bunny-plugins/mobile.generated.mjs');
+  const { mobilePlugins, createLocalMavisCronAdapter, parseOnceRunAtMs } = await import('../bunny-plugins/mobile.generated.mjs');
   if(!toolRuntime && toolHost) toolRuntime=createToolRuntime({...toolHost,
     storage:serviceStore(main.rawDb),testLoopback:false});
   const publication=toolRuntime?.syncPlugins ? pluginPublication(toolRuntime,()=>plugins.available(),()=>plugins.failure()) : null;
@@ -1311,6 +1311,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       return createTaskForRun({ prompt, latestUserText: prompt, callId: source, run: {id:'scheduled', worker, cron,spaceId:cron.projectId} });
     },
   });
+  // Provide only the read port. Schedule mutations still require an approved
+  // mobile permission bound to the exact definition revision.
+  const cronReader=createLocalMavisCronAdapter({listCronRuns:schedules.listCronRuns});
+  schedules.listCronSessions=args=>cronReader.listCronSessions(args);
+  schedules.parseOnceRunAtMs=parseOnceRunAtMs;
   const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId,
     scheduleOrigin: request => schedules.origin(request) });
   // Read only deliverables still attributed to the target task. Never

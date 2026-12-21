@@ -1877,7 +1877,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
               segments.splice(0, segments.length, '请确认以下定时安排。');
               return;
             }
-            result = proposal.result;
+            result = await proposal.result;
           }
         } catch (error) { result = {ok:false,error:cronError(error)}; }
         messages.push({role:'assistant',content:assistantText(),toolCall:{id:action.id,name:action.name,args:action.params}});

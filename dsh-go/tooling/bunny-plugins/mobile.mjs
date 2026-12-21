@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+export { createLocalMavisCronAdapter, parseOnceRunAtMs } from "./official.generated.mjs";
 import { createHash } from "node:crypto";
 import {fileTools,readFileTool} from './skill-files.mjs';
 import {marketCache} from './market-cache.mjs';
