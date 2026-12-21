@@ -393,6 +393,7 @@ export function createBunnyTaskScheduler({
   recordRoundEnded,
   recoverDispatch,
   resumeReadOnly,
+  validPeerWake,
   turnStatus,
   events,
   onTaskEnded,
@@ -709,6 +710,13 @@ export function createBunnyTaskScheduler({
         content = selectedInput.content;
         kind = selectedInput.kind;
         requestRef = selectedInput.requestRef;
+        if (selectedInput.queueRequestId.startsWith('peer-wake-') &&
+            (pendingInputs.length!==1 || view.assignment?.completion || !validPeerWake?.(view.sessionId,requestRef))) {
+          store.inputState(selectedInput.inputId,TASK_INPUT_STATES.cancelled,{nowMs:now()});
+          if (pendingInputs.length!==1) return true;
+          saveRuntime(view.sessionId,{state:TASK_STATES.completed,updatedAtMs:now()});
+          continue;
+        }
         if(selectedInput.queueRequestId.startsWith('resume-read-') &&
           (!resumeReadOnly?.(view.sessionId,requestRef,model) || pendingInputs.length!==1 ||
            selectedInput.permissionJson || selectedInput.extras)){
@@ -1090,7 +1098,7 @@ export function createBunnyTaskScheduler({
   // An interruption targets the displayed round and its exact input queue.
   // A stale tap must never stop the next turn or discard a later message.
   function editable(inputs) {
-    return inputs.filter(input => input.kind === TASK_INPUT_KINDS.append && input.state === TASK_INPUT_STATES.pending);
+    return inputs.filter(input => !input.queueRequestId.startsWith('peer-wake-') && input.kind === TASK_INPUT_KINDS.append && input.state === TASK_INPUT_STATES.pending);
   }
 
   const setPosition = rawDb.prepare('INSERT OR REPLACE INTO bunny_task_order VALUES (?,?)');
@@ -1258,7 +1266,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion, scheduled, onUserAppend } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion, rework, expectedVersion, scheduled, peerWake, onUserAppend } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1282,7 +1290,10 @@ export function createBunnyTaskScheduler({
           rounds.has(sessionId) || store.pendingInputCount(sessionId) || !rework.valid())) {
         throw failure('version_conflict');
       }
-      const queueRequestId = rework ? queueKey('review-rework', sessionId, rework.turnId) : queueKey('task-append', sessionId, id);
+      if (peerWake && (!expectedVersion || !requestId || extras || scheduled || rework || completion ||
+          runtime.state!==TASK_STATES.completed || rounds.has(sessionId) || store.pendingInputCount(sessionId) ||
+          !validPeerWake?.(sessionId,id))) throw failure('version_conflict');
+      const queueRequestId = peerWake ? queueKey('peer-wake',sessionId,id) : rework ? queueKey('review-rework', sessionId, rework.turnId) : queueKey('task-append', sessionId, id);
       const existing = store.inputByQueue(sessionId, queueRequestId);
       if (existing) {
         if (existing.kind === TASK_INPUT_KINDS.append && existing.content === content &&
@@ -1308,9 +1319,10 @@ export function createBunnyTaskScheduler({
         rework?.reserve?.();
         inserted = store.inputInsert({
           sessionId, kind: TASK_INPUT_KINDS.append, content, queueRequestId, extras,
+          ...(peerWake ? {requestRef:id} : {}),
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
-        if (!scheduled && !rework && !extras) onUserAppend?.(inserted);
+        if (!peerWake && !scheduled && !rework && !extras) onUserAppend?.(inserted);
         const nextState = WAITING_STATES.has(runtime.state)
           ? runtime.state
           : activeHere ? TASK_STATES.running : TASK_STATES.queued;
@@ -1702,6 +1714,7 @@ export function createBunnyTaskScheduler({
     if (!round || round.sessionId !== sessionId || round.finished) throw failure('bunny_task_unavailable');
     return {
       runId: round.id,
+      ...(round.queueRequestId.startsWith('peer-wake-')?{peerWake:round.requestRef}:{}),
       ...(round.queueRequestId.startsWith('resume-read-')?{recovery:round.requestRef}:{}),
       ...(round.extras ? { extras: cloneJson(round.extras) } : {}),
       kind: round.kind,

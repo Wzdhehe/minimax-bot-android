@@ -1575,9 +1575,10 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         if(run.browser) tools.push(run.browserVision?browserTool:textBrowserTool);
         if(!run.browserVision) delete frames.browser;
       }
-      if(agent==='task' && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
+      if(!run.peerOnly && agent==='task' && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
       const { segments: stepSegments, actions } = await streamOnce(model, messages,
         budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
+      if (run.peerOnly && actions.length) throw Error('unexpected_action');
       // A model can emit a tool the request did not advertise. Check before any side effect.
       if (agent==='assistant' && run.directOnly &&
           actions.some(a=>['assignment_create','background_task','bunny_task_space_create'].includes(a.name))) {
@@ -2152,7 +2153,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
     });
   }
 
-  const visible=run.recovery?requestTools.filter(t=>resumeTools.has(t.name)||t===pageTool):requestTools;
+  const visible=run.peerOnly?[]:run.recovery?requestTools.filter(t=>resumeTools.has(t.name)||t===pageTool):requestTools;
   await work(run.model, input, visible, run.file, role, 0);
   return segments;
 }

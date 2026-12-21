@@ -102,6 +102,25 @@ dependencies='''
                 usage=board()['usage']
                 assert usage['autoReview']==3 and usage['wake']==1,usage
                 assert replies.count('Done')==1,usage
+                action('session_send',dict(session_id=other,content='Check display size against the previous result'))
+                request('bunny/send',dict(text='继续转交资料核对',dispatchProject=childTask['worklineId']))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='session_send'
+                assert board()['usage']['task']==2
+                response('Reference submitted')
+                raw(providers[-4],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Reference checked'))])
+                request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                wait_for('completed')
+                for _ in range(60):
+                    page=request('bunny/task',dict(sessionId=other))
+                    if page['task']['state']=='completed' and any(e['payload'].get('text')=='Reference checked' for e in page['events']):
+                        break
+                    time.sleep(.1)
+                else:
+                    raise AssertionError((page['task']['state'],board()['usage']))
+                assert board()['usage']['task']==3
 '''
 for label,scenario in [('manual schedule reuse',scheduled), ('controlled recovery', recovery), ('project and dependencies', dependencies)]:
     exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})

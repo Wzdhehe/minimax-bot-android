@@ -722,6 +722,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     storeHasData: () => store.hasData(), nowMs: now });
   const links=chiefLinks({db:main.rawDb,main:mainSessionId,now,repo:assignmentRepo,
     scope:id=>worklines.sessionSpace(id),selected:()=>selection('task'),
+    autoWake:()=>enabled() && board.read().auto_wake,
+    wake:args=>tasks.append(args),
     read:id=>tasks.getTask(id),finish:(...args)=>tasks.closeForSuccessor(...args),kick:()=>tasks.kick(),
     admit:({key,dispatch,project,model,goal,criteria,userWords})=>createTaskForRun({
       handoff:key,callId:key,prompt:goal,latestUserText:userWords,doneWhen:criteria,
@@ -856,10 +858,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     void summaryClient.stream({providerId,modelId,web:{browser:'release',session,lease},
       signal:AbortSignal.timeout(5000),onEvent(){}}).catch(()=>{});
   }
+  const validPeerWake=(session,request)=>enabled() && board.read().auto_wake &&
+    links.inbox(session).some(item=>item.request===request);
   const taskExecutor = createBunnyTextExecutor({
     binding: models, streamPool:client=>streamPool(client,"task"), acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
     async coordinate(ctx) {
       const round = tasks.roundFor(ctx.sessionId);
+      if(round.peerWake && !validPeerWake(ctx.sessionId,round.peerWake)) throw Error('bunny_task_interrupted');
       if(round.recovery && !resumeReadOnly(ctx.sessionId,round.recovery,ctx.model))throw Error('bunny_task_interrupted');
       const checkpoint=receipts(ctx.sessionId);
       const media = taskMedia(round.extras, ctx.model);
@@ -876,7 +881,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const run = {
         id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
-        ...(round.recovery ? {} : {
+        peerOnly:Boolean(round.peerWake),
+        ...(round.recovery || round.peerWake ? {} : {
           ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
             signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
           ...await browserStatus(ctx.client,ctx.model,ctx.signal),
@@ -901,10 +907,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           mobileSkills: plugins.turn(), toolRuntime,
         ...ctx,
         progress:progress.open(ctx.sessionId,ctx.turnId,ctx.model,
-          !checkpoint.hint && !round.recovery && !round.extras && !round.permission && !media.file && !media.items.length &&
+          !checkpoint.hint && !round.recovery && !round.peerWake && !round.extras && !round.permission && !media.file && !media.items.length &&
           Boolean(board.read().auto_wake)),
         checkpoint,
-        children:round.recovery ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model),()=>board.read().child_limit,
+        children:round.recovery || round.peerWake ? null : agents.forTurn(ctx,board.read().child_limit,override('subagent',ctx.model),()=>board.read().child_limit,
           childScope(ctx.sessionId,null,()=>board.read().child_limit>0)),
         files: { store: files, taskSource: 'task:' + ctx.sessionId, attachments: { store: attachments, items: media.items,
           ...(localProvider ? { provider: localProvider } : {}) } },
@@ -1017,7 +1023,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         digest: claimed.digest, targetVersion: claimed.targetVersion,
         allow: claimed.decision === 'allow' };
     },
-    resumeReadOnly,
+    resumeReadOnly,validPeerWake,
     recoverDispatch: () => taskDispatcher.recoverPending({ processStartedAtMs }),
     turnStatus(sessionId, turnId) {
       try {

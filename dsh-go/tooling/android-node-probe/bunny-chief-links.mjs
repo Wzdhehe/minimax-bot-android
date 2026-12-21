@@ -12,7 +12,7 @@ const clean = (v, n) => typeof v === 'string' && v.trim() && v.length <= n && !/
 
 // The admission fence is persisted BEFORE opening the successor. A failed
 // or interrupted reservation must never leak into the scheduler's start queue.
-export function chiefLinks({ db, main, scope, selected, read, repo, admit, finish, kick, now = Date.now }) {
+export function chiefLinks({ db, main, scope, selected, read, repo, admit, finish, kick, wake, autoWake, now = Date.now }) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_chief_links(
     owner TEXT,old TEXT,request TEXT UNIQUE,child TEXT UNIQUE,project TEXT,dispatch TEXT,status TEXT,
     PRIMARY KEY(owner,old));
@@ -223,6 +223,8 @@ export function chiefLinks({ db, main, scope, selected, read, repo, admit, finis
           clean(t.assignment.userWords, 16000),
       );
     }
+    const immediate = Boolean(peer && wake && autoWake?.() && t.state==='completed' && t.turnId &&
+      !t.modelError && !t.pendingRequest && !t.queuedMessages?.length);
     const { version: prior, ...params } = args;
     const version = hash(
       name,
@@ -233,6 +235,7 @@ export function chiefLinks({ db, main, scope, selected, read, repo, admit, finis
       t.assignment.assignedAt,
       t.assignment.doneWhen,
       generation(old),
+      ...(peer ? [immediate] : []),
     );
     const valid = () => {
       check();
@@ -243,7 +246,7 @@ export function chiefLinks({ db, main, scope, selected, read, repo, admit, finis
       return {
         body: { ...params, version },
         question:
-          (peer ? '向任务发送参考消息（下轮读取）' : '接手任务，成功后关闭原任务 · ' + choice(model).join('/')) +
+          (peer ? (immediate ? '发送参考消息并唤醒空闲任务核对（不调用工具，可能产生模型费用）' : '向任务发送参考消息（下轮读取）') : '接手任务，成功后关闭原任务 · ' + choice(model).join('/')) +
           '\n' +
           old +
           ' · ' +
@@ -274,6 +277,14 @@ export function chiefLinks({ db, main, scope, selected, read, repo, admit, finis
           ).changes,
       );
       db.prepare('DELETE FROM bunny_chief_inbox WHERE owner=? AND created<=?').run(main, now() - 86400000);
+      // The approval is spent once stored. Never retry an ambiguous admission.
+      if (immediate) {
+        try {
+          const queued=await wake({sessionId:old,requestId:grant.requestId,expectedVersion:stamp(t),
+            peerWake:true,text:'请仅核对已批准转交的参考资料与本任务已有结论，简短报告影响。不要执行操作。'});
+          if (queued) return {ok:true,status:'wake_queued',session_id:old};
+        } catch { /* A newer user turn or changed setting leaves the reference in the inbox. */ }
+      }
       return { ok: true, status: 'stored_for_next_turn', session_id: old };
     }
     return takeover({
