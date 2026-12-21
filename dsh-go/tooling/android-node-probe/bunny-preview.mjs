@@ -517,6 +517,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         chiefControl.focus(id);
         patch(ctx.userId,{dispatchProject:id});
       };
+      run.skydive=board.skydive();
       run.mainBrowser=true;
       run.requireBrowserSkill=true;
       Object.assign(run,await browserStatus(ctx.client,run.model,ctx.signal));
@@ -947,6 +948,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...(round.systemPrompt ? { system: round.systemPrompt } : {}),
         ...(round.permission ? { permission: round.permission } : {}),
       };
+      run.skydive=board.skydive();
       run.browserLease=browserLeases.get(ctx.sessionId)?.lease ?? randomUUID();
       run.onBrowserCommand=()=>browserLeases.set(ctx.sessionId,{
         providerId:ctx.model.providerId,modelId:ctx.model.modelId,lease:run.browserLease,
@@ -1529,6 +1531,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
     }
     if (path === '/spaces') {
+      if (body?.op==='skydive') {
+        if (!onlyKeys(body,['op','enabled'])) throw Error('bunny_space_invalid');
+        return {skydive:board.skydive(body.enabled)};
+      }
       if (body?.op === 'list') {
         const snapshot = await board.list();
         const views = await tasks.listTasks({includePreview:true});

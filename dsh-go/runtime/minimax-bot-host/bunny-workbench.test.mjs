@@ -212,3 +212,15 @@ test('focused review refuses changed inputs before billing',async t=>{
   assert.equal(f.status().verdict,'pass');
   await assert.rejects(run(),/version_conflict/);
 });
+
+test('Skydive defaults off and survives reopening independently of space revisions',()=>{
+  const db=new DatabaseSync(':memory:');
+  const board=createWorkbench({db});
+  assert.equal(board.skydive(),false);
+  assert.equal(board.skydive(true),true);
+  assert.throws(()=>board.skydive('false'),/invalid/);
+  assert.equal(createWorkbench({db}).skydive(),true);
+  assert.equal(board.skydive(false),false);
+  assert.equal(board.read().revision,0);
+  db.close();
+});

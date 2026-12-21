@@ -21,7 +21,11 @@ head = head[:start]+"""
     }
 """+head[end:]
 scenario = r"""
+            if step==0:
+                assert request('bunny/spaces',dict(op='skydive')) == dict(skydive=False)
+                assert request('bunny/spaces',dict(op='skydive',enabled=True)) == dict(skydive=True)
             if step==1:
+                assert request('bunny/spaces',dict(op='skydive')) == dict(skydive=True)
 
                 def browser(**data):
                     target=providers.pop(0)
