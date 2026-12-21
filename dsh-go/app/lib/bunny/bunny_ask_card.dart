@@ -3,6 +3,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
+import 'bunny_browser.dart';
+import 'bunny_tasks.dart' show BunnyTaskRequest;
 import 'bunny_home.dart' show BunnyHome;
 import 'plugin_compat/mmx_dispatch.dart';
 
@@ -214,6 +216,21 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
       if (decision == null || payload == null || widget.onPermissionDecision == null || widget.busy) return;
       if (_picking) return;
       final id = widget.messageId;
+      if (_permission?['action'] == 'browser' && decision == 'allow') {
+        _picking = true;
+        try {
+          await BunnyBrowser.approve(BunnyBrowser.mainOwner, payload['requestId'] as String,
+            _steps.single['question'] as String,
+            () => mounted && !widget.busy && widget.messageId == id && _remaining > 0 && _status == 'pending' &&
+              _permission?['requestId'] == payload['requestId'] && _permission?['digest'] == payload['digest'],
+            () => widget.onPermissionDecision!(id, decision, payload));
+        } catch (_) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(_label('浏览器请求已失效或不可用','Browser request expired or unavailable'))));
+        } finally {
+          _picking = false;
+        }
+        return;
+      }
       if (_permission?['action'] == 'mmx' && decision == 'allow') {
         _picking = true;
         try {
@@ -413,6 +430,19 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
     final steps = _steps;
     final mode = BunnyHome.mediaMode(context);
     final question = steps.firstOrNull?['question'];
+    if (effective == 'pending' && _isStructuredPermission && !widget.busy && steps.length == 1 &&
+        widget.onPermissionDecision != null && question is String && permission?['action'] == 'browser') {
+      final payload = _permissionPayload('allow')!;
+      final id = widget.messageId;
+      final request = BunnyTaskRequest.fromMap({...widget.ask,'expiresAtMs':widget.ask['expiresAt']},
+          sessionId:BunnyBrowser.mainOwner);
+      return BunnyBrowserDispatch(key:ValueKey(request.requestId),request:request,question:question,mode:mode,
+        valid:()=>mounted && !widget.busy && !_picking && widget.messageId == id && _remaining>0 && _status=='pending' &&
+            _permission?['requestId']==payload['requestId'] && _permission?['digest']==payload['digest'] &&
+            BunnyHome.mediaMode(context)==mode,
+        resolve:()=>widget.onPermissionDecision!(id,'allow',payload),
+        fallback:_manual(context,colors,permission,effective,steps));
+    }
     if (effective == 'pending' && _isStructuredPermission && !widget.busy &&
         widget.onPermissionDecision != null && question is String &&
         automaticMmx(mode, '${permission?['action']}', question)) {

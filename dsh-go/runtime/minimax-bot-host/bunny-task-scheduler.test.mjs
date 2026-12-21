@@ -650,12 +650,16 @@ test('waiting requests survive restart and expired permissions fail closed', asy
   const restored = await second.getTask('task-a');
   assert.equal(restored.state, 'waiting_answer');
   assert.equal(restored.requestId, requestId);
+  assert.deepEqual(second.listWaitingTasks(), [{ sessionId: 'task-a', state: 'waiting_answer' }]);
+  assert.equal(second.hasActiveTasks(), true);
   assert.equal(schedulerStatus(second, requestId), 'pending');
   await second.answerRequest({ requestId, text: '重启后回答' });
   await waitFor(() => world.calls.submits.length === 2, 'answered round after restart');
   assert.equal(world.calls.submits[1].content, '重启后回答');
   world.finish(second, world.submissions[1]);
   await waitFor(async () => (await second.getTask('task-a')).state === 'completed', 'completion after restart');
+  assert.deepEqual(second.listWaitingTasks(), []);
+  assert.equal(second.hasActiveTasks(), false);
   await second.close();
 
   function schedulerStatus(sch, id) {

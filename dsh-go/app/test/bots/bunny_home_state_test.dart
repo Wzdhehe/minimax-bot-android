@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_attachments.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
+import 'package:dsh_app/bunny/bunny_browser.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,6 +45,59 @@ Map<String, dynamic> _permissionMessage(int now, {String status = 'pending', int
 }
 
 void main() {
+  for (final fail in [false, true]) {
+    testWidgets('browser chain: typed handback reaches main send, failure=$fail', (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final client = FakeBunnyClient();
+      if (fail) client.failSend = 'offline';
+      final native = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(BunnyBrowser.channel, (call) async {
+        native.add(call.method);
+        return true;
+      });
+      BunnyBrowser.state.value = {'task':BunnyBrowser.mainOwner,'host':'example.org',
+        'interactive':true,'manual':true,'phase':'ready'};
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(BunnyBrowser.channel, null);
+        BunnyBrowser.state.value = null;
+      });
+      await tester.pumpWidget(bunnyApp(BunnyHome(client:client,settings:await memorySettings())));
+      await tester.pumpAndSettle();
+      expect(find.byType(BunnyBrowserCard), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('bunny.draft')), '继续浏览');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('bunny.send')));
+      await tester.pump();
+      expect(client.sentBodies.single['text'],contains('browser inspect'));
+      expect(native.where((m)=>m.startsWith('browser')), ['browserReturn',if (fail) 'browserTake']);
+      expect(client.calls.where((c)=>c.$1.startsWith('task/append')),isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+  testWidgets('browser chain: main send failure revokes native permission', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final client = FakeBunnyClient()..failSend='offline';
+    final row=_permissionMessage(DateTime.now().millisecondsSinceEpoch);
+    row['ask']['permission']['action']='browser';
+    row['ask']['permission']['requestId']='perm_browser-0004';
+    row['ask']['steps'][0]['question']='Browser · https://example.com\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。';
+    client.state['messages']=[row];
+    final native=<String>[];
+    final messenger=tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(BunnyBrowser.channel,(call) async {
+      native.add(call.method);
+      if (call.method=='browserSettings') return {'enabled':true,'publicAuto':true};
+      return true;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(BunnyBrowser.channel,null));
+    await tester.pumpWidget(bunnyApp(BunnyHome(client:client,settings:await memorySettings())));
+    for (int i=0;i<10;i++) { await tester.pump(const Duration(milliseconds:100)); }
+    expect(client.sentBodies.single['permission']['requestId'],'perm_browser-0004');
+    expect(native,containsAllInOrder(['browserApprove','browserRevoke']));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final kind in ['answer', 'ask', 'permission']) {
     testWidgets('new user and $kind rows animate, initial history stays still', (tester) async {
       final client = FakeBunnyClient();
@@ -118,6 +172,49 @@ void main() {
       lessThan(tester.getTopLeft(find.text('新回答')).dy),
     );
     expect(find.byKey(const Key('bunny.loadOlder')), findsNothing);
+  });
+
+  testWidgets('older attachment supports setting and clearing a reaction and editing its saved caption', (tester) async {
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      {'id': 'new', 'role': 'assistant', 'text': '最新回复'},
+    ];
+    client.state['nextCursor'] = 'before';
+    client.older = [
+      {'id': 'old', 'role': 'user', 'text': '附件', 'file': 'notes.txt', 'read': true},
+    ];
+    client.handler = (action, body) async => action == 'recall' ? {'__handled__': true, 'ok': true} : {};
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: await memorySettings())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.loadOlder')));
+    await tester.pumpAndSettle();
+    final bubble = find.byKey(const Key('bunny.bubble.old'));
+    Future<void> choose(String label) async {
+      await tester.ensureVisible(bubble);
+      await tester.longPress(bubble);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+    await choose('👍');
+    expect(find.descendant(of: bubble, matching: find.text('👍')), findsOneWidget);
+    await choose('👍');
+    expect(find.text('👍'), findsNothing);
+    await choose('附件搜索描述');
+    final field = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextFormField));
+    await tester.enterText(field, '  会议记录  ');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: bubble, matching: find.text('会议记录')), findsOneWidget);
+    await choose('附件搜索描述');
+    expect(tester.widget<TextFormField>(field).initialValue, '会议记录');
+    await tester.enterText(field, '');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('会议记录'), findsNothing);
+    final edits = client.calls.where((c) => c.$1 == 'recall').map((c) => c.$2!);
+    expect(edits.map((e) => e['value']), ['👍', '', '会议记录', '']);
+    expect(edits.every((e) => e['id'] == 'old'), isTrue);
   });
 
   testWidgets('failed turn shows error and retries the previous message', (tester) async {

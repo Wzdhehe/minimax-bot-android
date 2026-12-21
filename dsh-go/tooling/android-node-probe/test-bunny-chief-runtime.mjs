@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {wakeRuntime} from './bunny-wake-runtime.mjs';
 import {createChief} from './bunny-chief.mjs';
-import {verdictNotices,verdictGate} from './bunny-chief-verdict.mjs';
+import {verdictNotices} from './bunny-chief-verdict.mjs';
 import {handoffFiles,openHandoff,mainHelpers} from './bunny-evidence.mjs';
 
 test('coalesced background pulses defer to user work, clock deadlines continue, close prevents replay',async()=>{
@@ -30,14 +30,15 @@ test('review gate ties approval and claim to exact evidence, current project and
   let revision='1',verdict=null,accepted=0;
   const tasks={listTasks:async()=>[task,{...task,sessionId:'foreign'}],getTask:async()=>task,
     accept:async(id,v,summary,valid)=>{assert(valid());accepted++;}};
-  const start=()=>createChief({tasks,gate:verdictGate(db,'owner'),check(){},inScope:id=>id==='a',
-    review:async()=>({current:()=>true,reportKey:'k',revision,verdict,start:async()=>{revision='2';verdict='pass';}})});
+  let receipt;
+  const start=()=>createChief({tasks,check(){},inScope:id=>id==='a',
+    review:async()=>({current:()=>true,reportKey:'k',revision,verdict,reviewer:['p','m'],gate:verdict?(receipt===revision?'claimed':'unread'):null,claim(){receipt=revision;return {claimed:true};},requestReview:async()=>{revision='2';verdict='pass';}})});
   const chief=start();
   assert.doesNotMatch(JSON.stringify(await chief.state()),/private|foreign/);
   const create='assignment_create',claim='assignment_claim_verdict',close='assignment_summary';
-  const grant=(action,p)=>({action,allow:true,targetVersion:p.body.version});
-  const review={prompt:'check',review_of:{session_id:'a',report_key:'k'}};
-  assert.equal((await chief.invoke(create,{...review,review_of:{...review.review_of,report_key:'bad'}})).ok,false);
+  const grant=(action,p)=>({action,allow:true,source:{kind:"main"},targetVersion:p.body.version});
+  const review={prompt:'check',review_of:'a',report_key:'k'};
+  assert.equal((await chief.invoke(create,{...review,report_key:'bad'})).ok,false);
   const proposal=await chief.invoke(create,review);
   assert.equal((await chief.invoke(create,proposal.body,grant(create,proposal))).ok,true);
   revision='a'.repeat(64);

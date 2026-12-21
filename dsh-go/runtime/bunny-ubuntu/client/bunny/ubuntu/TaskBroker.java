@@ -352,11 +352,33 @@ public final class TaskBroker implements AutoCloseable {
         }
         return execute(s,q.getString("approval"),cancelled);
     }
+    // A scheduled callback can already be running when cancel(false) returns.
+    // Each execution owns its guard, even when the next command reuses the slot.
+    static final class RunWatch implements Runnable {
+        private final Object monitor;
+        private final BooleanSupplier cancelled;
+        private final long deadline;
+        private final java.util.function.Consumer<String> stop;
+        private boolean armed=true;
+
+        RunWatch(Object monitor,BooleanSupplier cancelled,long deadline,java.util.function.Consumer<String> stop){
+            this.monitor=monitor;this.cancelled=cancelled;this.deadline=deadline;this.stop=stop;
+        }
+        void disarm(){
+            synchronized(monitor){armed=false;}
+        }
+        @Override public void run(){
+            boolean cancel=cancelled.getAsBoolean();
+            synchronized(monitor){
+                if(!armed || (!cancel && now()<deadline))return;
+                armed=false;
+                stop.accept(cancel?"cancelled":"timeout");
+            }
+        }
+    }
     private JSONObject execute(Slot s,String id,BooleanSupplier cancelled) throws Exception {
-        ScheduledFuture<?> watch=watchdog.scheduleWithFixedDelay(()->{
-            if(cancelled.getAsBoolean())retire(s,"cancelled");
-            else if(now()>=s.deadline)retire(s,"timeout");
-        },50,50,TimeUnit.MILLISECONDS);
+        RunWatch guard=new RunWatch(this,cancelled,s.deadline,why->retire(s,why));
+        ScheduledFuture<?> watch=watchdog.scheduleWithFixedDelay(guard,50,50,TimeUnit.MILLISECONDS);
         try {
             if(s.guest==null){
                 List<Guest.Input> files=new ArrayList<>();
@@ -378,6 +400,8 @@ public final class TaskBroker implements AutoCloseable {
             require(size>0 && size<=(s.artifact==null?524288:32L<<20),"output_limit");
             synchronized(this){
                 require(s.stopped==null && !cancelled.getAsBoolean(),"cancelled");
+                require(now()<s.deadline,"timeout");
+                guard.disarm();
                 s.resultId=id;
                 return result().put("bytes",size).put("sha256",hex(md.digest()));
             }
@@ -388,6 +412,7 @@ public final class TaskBroker implements AutoCloseable {
             if(s.stopped!=null)throw new IOException(s.stopped);
             retire(s,"worker_failed");throw e;
         } finally {
+            guard.disarm();
             watch.cancel(false);
             synchronized(this){
                 s.running=false;s.used=now();

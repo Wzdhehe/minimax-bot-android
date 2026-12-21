@@ -97,6 +97,10 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_reviews(
     session_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, verdict TEXT NOT NULL,
     reason TEXT NOT NULL, at_ms INTEGER NOT NULL)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_verdict_receipts(
+    session_id TEXT PRIMARY KEY, turn_id TEXT NOT NULL, claimed_revision TEXT)`);
+  const receipt=db.prepare('SELECT turn_id,claimed_revision FROM bunny_verdict_receipts WHERE session_id=?');
+  const mark=db.prepare('INSERT OR REPLACE INTO bunny_verdict_receipts VALUES(?,?,?)');
   const saved = db.prepare('SELECT rowid AS revision,* FROM bunny_reviews WHERE session_id=?');
   const save = db.prepare('INSERT OR REPLACE INTO bunny_reviews VALUES(?,?,?,?,?)');
   const active = new Map();
@@ -117,6 +121,24 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     const row = saved.get(task.sessionId);
     return row?.fingerprint === fingerprint ? {verdict:row.verdict,reason:row.reason,at:row.at_ms} : null;
   }
+  // Only the current review can be acknowledged. Reading it never approves
+  // the work, modifies its outcome or confers permission to close a task.
+  function gate(task,items) {
+    const id=task.sessionId;
+    const prior=receipt.get(id);
+    const review=status(task,items);
+    if (!review) return prior?.turn_id===task.turnId ? 'stale' : null;
+    if (['checking','error'].includes(review.verdict)) return review.verdict;
+    return prior?.turn_id===task.turnId && prior.claimed_revision===revision(task,items) ? 'claimed' : 'unread';
+  }
+  function claim(task,expected) {
+    const items=files(task.sessionId);
+    if (closed || active.has(task.sessionId) || expected!==revision(task,items) ||
+        !['unread','claimed'].includes(gate(task,items))) throw Error('version_conflict');
+    const result=status(task,items);
+    mark.run(task.sessionId,task.turnId,expected);
+    return {outcome:result.verdict,reason:result.reason,turnId:task.turnId,revision:expected};
+  }
   async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources,onPass,focus,expectedRevision}={}) {
     if (closed || !turnId || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw Error('bunny_task_invalid');
     const task = await getTask(id);
@@ -124,16 +146,18 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       throw Error('version_conflict');
     // createStreamPool queues reviews behind active native streams.
     const items = files(id);
-    if(expectedRevision && (expectedRevision!==revision(task,items) || !valid())) throw Error('version_conflict');
     const fingerprint = key(task,items);
+    if (expectedRevision!==undefined && (active.has(id) || revision(task,items)!==expectedRevision))
+      throw Error('version_conflict');
     const previous = active.get(id);
     if (previous?.fingerprint === fingerprint) return wait ? previous.done : undefined;
     if (previous) previous.controller.abort();
     if (automatic && status(task,items)) return;
     const recent = events.list(id,{afterSeq:Math.max(0,task.latestSeq-100),limit:100}).events;
     const answer = recent.findLast(e=>e.type==='message.assistant' && e.payload.turnId===turnId);
-    const user = recent.filter(e=>e.type==='message.user').slice(-3);
-    let incomplete = !answer?.payload.text?.trim() || !!answer.truncated || items.length>8 ||
+    const instructions = recent.filter(e=>e.type==='message.user');
+    const user = instructions.slice(-8);
+    let incomplete = instructions.length>user.length || !answer?.payload.text?.trim() || !!answer.truncated || items.length>8 ||
       user.some(e=>e.truncated || e.payload.file || e.payload.quote) ||
       items.some(item=>typeof item.text !== 'string');
     function clip(text,limit) {
@@ -142,13 +166,13 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       return text.slice(0,limit);
     }
     const evidence = {
+      ...(focus ? {reviewFocus:clip(focus,1200)} : {}),
       request:clip(task.userWords,2000), goal:clip(task.goal,2500),
       criteria:clip((task.doneWhen ?? []).join('\n'),1800),
       recent:user.map(e=>clip(e.payload.text,1200)),
       answer:clip(answer?.payload.text,6000),
       files:items.slice(0,8).map(item=>({name:item.name, text:clip(item.text,1800)})),
     };
-    if (focus) evidence.reviewFocus=focus;
     if (sources) evidence.sources=sources(recent,turnId,evidence.answer);
     const controller = new AbortController();
     const entry = {fingerprint,controller};
@@ -168,7 +192,15 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       if (closed || controller.signal.aborted) return;
       const latest = await getTask(id);
       if (!closed && active.get(id)===entry && !controller.signal.aborted && valid() && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
-        save.run(id,fingerprint,verdict,reason,now());
+        db.exec('SAVEPOINT bunny_verdict');
+        try {
+          save.run(id,fingerprint,verdict,reason,now());
+          mark.run(id,turnId,null);
+          db.exec('RELEASE bunny_verdict');
+        } catch(error) {
+          db.exec('ROLLBACK TO bunny_verdict; RELEASE bunny_verdict');
+          throw error;
+        }
         if (!automatic && verdict==='pass') onPass?.(id);
         if (automatic && allowRework && (verdict==='revise' || missing(verdict,reason)) && !incomplete && rework) {
           // Retire this review before the next turn can publish its own result.
@@ -184,7 +216,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     for (const job of active.values()) job.controller.abort();
     await Promise.all([...active.values()].map(job=>job.done));
   }
-  return {start,status,revision,hasRecord:id=>Boolean(saved.get(id)),close,reviewing:id=>active.has(id)};
+  return {start,status,revision,gate,claim,close,reviewing:id=>active.has(id)};
 }
 
 // NativeModelChannel admits four concurrent streams per owner. Coordinate all

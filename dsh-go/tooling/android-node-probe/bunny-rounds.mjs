@@ -19,6 +19,10 @@ Use [name](#bunny/space/ID), [name](#bunny/cron/ID) or [name](#bunny/task/ID) on
 const exempt = new Set([
   'send_to_user',
   'assignment_create',
+  'assignment_claim_verdict',
+  'assignment_send',
+  'assignment_summary',
+  'self_reminder',
   'background_task',
   'remember',
   'work_ledger',

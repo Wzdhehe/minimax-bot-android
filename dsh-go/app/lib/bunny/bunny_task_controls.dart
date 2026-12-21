@@ -348,7 +348,7 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
         fallback:_manual(context,theme,colors,zh,request),
       );
     }
-    if (_canAct && widget.pending && !_busy && bunnyBrowserAutomatic(mode, request, question)) {
+    if (_canAct && widget.pending && !_busy && bunnyBrowserAutomatic('auto', request, question)) {
       return BunnyBrowserDispatch(
         key: ValueKey(request.requestId), request: request, question: question, mode: mode,
         valid: () => mounted && _canAct && widget.pending && !_busy && widget.request.requestId == request.requestId &&
@@ -675,6 +675,19 @@ class BunnyPhonePrompts {
       if (!valid() || ModalRoute.of(context)?.isCurrent != true || !_shown.add(id)) return;
       if (_shown.length > 256) _shown.remove(_shown.first);
       final zh = Localizations.localeOf(context).languageCode == 'zh';
+      bool foreground() => valid() && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.of(context)?.isCurrent == true;
+      if (request.permissionRisk == 'high' && request.permissionExpiresAtMs > 0 && request.expiresAtMs > 0 &&
+          foreground() && await BunnyPhone.automatic(text)) {
+        if (!foreground()) return;
+        try {
+          await BunnyPhone.submitOnce(context, id, text, foreground, () => submit(id, 'allow'));
+        } catch (_) {
+          // Never retry a possibly consumed grant. Keep the task card available.
+        }
+        return;
+      }
+      if (!context.mounted || !valid() || ModalRoute.of(context)?.isCurrent != true) return;
       final choice = await showDialog<String>(
         context: context,
         useRootNavigator: false,

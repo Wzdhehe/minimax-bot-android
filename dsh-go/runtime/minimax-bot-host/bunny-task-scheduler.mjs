@@ -143,6 +143,7 @@ function createStore(rawDb, now) {
   }
   try {
     rawDb.exec(RUNTIME_DDL);
+    rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_RUNTIME_TABLE}_inbox ON ${TASK_RUNTIME_TABLE} (state, session_id)`);
     rawDb.exec(INPUTS_DDL);
     rawDb.exec(`CREATE TABLE IF NOT EXISTS bunny_task_input_extras (
       input_id INTEGER PRIMARY KEY REFERENCES ${TASK_INPUTS_TABLE}(input_id) ON DELETE CASCADE,
@@ -152,6 +153,7 @@ function createStore(rawDb, now) {
       input_id INTEGER PRIMARY KEY REFERENCES ${TASK_INPUTS_TABLE}(input_id) ON DELETE CASCADE,
       position INTEGER NOT NULL)`);
     rawDb.exec(REQUESTS_DDL);
+    rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_REQUESTS_TABLE}_expiry ON ${TASK_REQUESTS_TABLE} (status, expires_at_ms)`);
     rawDb.exec(`CREATE INDEX IF NOT EXISTS ${TASK_REQUESTS_TABLE}_pending ON ${TASK_REQUESTS_TABLE} (session_id, status)`);
   } catch {
     throw failure('bunny_task_unavailable');
@@ -208,6 +210,10 @@ function createStore(rawDb, now) {
     SET outcome = ?, version = version + 1 WHERE request_id = ?`);
   const expireRequest = rawDb.prepare(`UPDATE ${TASK_REQUESTS_TABLE}
     SET status = ?, resolved_at_ms = ?, version = version + 1 WHERE request_id = ? AND status = ?`);
+  const waiting = rawDb.prepare(`SELECT session_id AS sessionId, state FROM ${TASK_RUNTIME_TABLE}
+    WHERE state IN ('waiting_answer', 'waiting_approval')`);
+  const active = rawDb.prepare(`SELECT 1 FROM ${TASK_RUNTIME_TABLE}
+    WHERE state IN ('queued', 'running', 'waiting_answer', 'waiting_approval') LIMIT 1`);
   const listExpiredRequests = rawDb.prepare(`SELECT * FROM ${TASK_REQUESTS_TABLE}
     WHERE status IN (?, ?) AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?`);
   const cancelSessionRequests = rawDb.prepare(`UPDATE ${TASK_REQUESTS_TABLE}
@@ -346,6 +352,8 @@ function createStore(rawDb, now) {
     expireRequest(requestId, status, resolvedAtMs, statusBefore = TASK_REQUEST_STATUSES.pending) {
       return expireRequest.run(status, resolvedAtMs, requestId, statusBefore).changes === 1;
     },
+    waitingTasks() { return waiting.all().map(row => ({ ...row })); },
+    hasActiveTasks() { return Boolean(active.get()); },
     expiredRequests(nowMs) {
       return listExpiredRequests.all(TASK_REQUEST_STATUSES.pending, TASK_REQUEST_STATUSES.skipped, nowMs).map(requestRow);
     },
@@ -1824,6 +1832,11 @@ export function createBunnyTaskScheduler({
       return withControl(async () => { if (!closed) await pumpLocked(); });
     },
     listRequests,
+    listWaitingTasks() {
+      expireRequestsLocked();
+      return store.waitingTasks();
+    },
+    hasActiveTasks() { return store.hasActiveTasks(); },
     listTasks,
     noteReply,
     noteRun,

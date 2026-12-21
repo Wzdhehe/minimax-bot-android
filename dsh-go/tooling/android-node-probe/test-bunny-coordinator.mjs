@@ -160,5 +160,6 @@ test('parallel calls count once, nested calls count sequentially, writes and del
   round('session_list');
   assert.equal(b.blocked, true);
   round('bunny_task_space_context_write');
+  round('assignment_claim_verdict','assignment_summary','assignment_send','self_reminder');
   assert.throws(() => round('session_list'), /tool_loop_limit/);
 });

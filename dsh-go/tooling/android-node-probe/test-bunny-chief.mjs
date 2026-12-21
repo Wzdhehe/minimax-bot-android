@@ -339,3 +339,91 @@ test('usage follows admission day, counts provider maxima once and separates com
   assert.equal(restored.total,1);
   assert.deepEqual(restored.compaction,{turns:8,transcript:1500,summary:240});
 });
+
+test('assignment_claim_verdict reads the current outcome without accepting or bypassing scoped approval',async()=>{
+  let gate='unread',allowed=true,accepted=0,claims=0;
+  const task={sessionId:'job',title:'job',state:'completed',turnId:'turn',updatedAtMs:3};
+  const chief=createChief({tasks:{getTask:async()=>task,accept:()=>{accepted++;}},
+    inScope:()=>allowed,check(){},review:async()=>({verdict:'pass',gate,revision:'v1',current:()=>true,
+      claim(){claims++;gate='claimed';return {outcome:'pass',reason:'checked'};}})});
+  const claim=()=>chief.invoke('assignment_claim_verdict',{session_id:'job'});
+  const args={sessionId:'job',summary:'done'};
+  const summary=()=>chief.invoke('assignment_summary',args);
+  assert.equal((await summary()).error,'ASSIGNMENT_VERDICT_REQUIRED');
+  assert.equal((await chief.invoke('session_get',{sessionId:'job'})).verdictState,'unread');
+  allowed=false;
+  assert.equal((await claim()).ok,false);
+  assert.equal(claims,0);
+  allowed=true;
+  assert.equal((await claim()).reason,'checked');
+  assert.equal(accepted,0);
+  const {body}=await summary();
+  assert.equal(accepted,0);
+  const approve=()=>chief.invoke('assignment_summary',body,{action:'assignment_summary',allow:true,targetVersion:body.version});
+  gate='stale';
+  assert.equal((await approve()).ok,false);
+  assert.equal((await claim()).ok,false);
+  assert.equal(accepted,0);
+  gate='claimed';
+  assert.equal((await approve()).ok,true);
+  assert.equal(accepted,1);
+});
+
+test('review_of binds the exact report, focus, selected reviewer and approval',async()=>{
+  let calls=0,reviewer=['native','a'];
+  const task={sessionId:'job',state:'completed',title:'job',turnId:'turn'};
+  const chief=createChief({tasks:{getTask:async()=>task},inScope:()=>true,check(){},
+    review:async()=>({revision:'v1',current:()=>true,gate:'unread',reportKey:'key',reviewer,
+      requestReview:async focus=>{assert.equal(focus,'check amount');calls++;}})});
+  const action='assignment_create',args={review_of:'job',prompt:'check amount'};
+  for(const extra of [{report_key:'stale'},{takes_over:'other'},{depends_on:['other']}]){
+    assert.equal((await chief.invoke(action,{...args,...extra})).ok,false);
+  }
+  const {body}=await chief.invoke(action,args);
+  assert.equal(body.report_key,'key');
+  const apply=(params=body)=>chief.invoke(action,params,{action,source:{kind:'main'},allow:true,targetVersion:body.version});
+  assert.equal((await apply({...body,prompt:'changed'})).ok,false);
+  reviewer=['native','b'];
+  assert.equal((await apply()).ok,false);
+  assert.equal(calls,0);
+  reviewer=['native','a'];
+  assert.equal((await apply()).next,'assignment_claim_verdict');
+  assert.equal(calls,1);
+});
+
+test('wake commits only the synthesized evidence with the reply, across restarts',async t=>{
+  const {db,start,deliver}=await fixture(t);
+  db.exec('CREATE TABLE receipts(key TEXT PRIMARY KEY)');
+  const record=keys=>{ for(const key of keys) db.prepare('INSERT INTO receipts VALUES(?)').run(key); };
+  const receipts=()=>db.prepare('SELECT key FROM receipts ORDER BY key').all().map(row=>row.key);
+  const first=start({markDelivered:record});
+  deliver('a1');deliver('b1');deliver('a2');
+  await first.drain();
+  assert.deepEqual(receipts(),['a1','a2']);
+  assert.equal(first.reply('a2'),'assessment');
+  await first.close();
+  const second=start({markDelivered:keys=>{record(keys);throw Error('write failed');}});
+  await second.drain();
+  assert.match(second.reply('b1'),/综合核验中断/);
+  assert.deepEqual(receipts(),['a1','a2']);
+  await second.close();
+  const third=start({markDelivered:record,assess:async()=>{throw Error('offline');}});
+  deliver('c1');
+  await third.drain();
+  assert.match(third.reply('c1'),/综合核验中断/);
+  assert.deepEqual(receipts(),['a1','a2']);
+  assert.equal(third.reply('a2'),'assessment');
+});
+
+test('deleting a report during synthesis leaves no delivery receipt or reply',async t=>{
+  const {db,start,deliver}=await fixture(t);
+  const marked=[];
+  const wake=start({markDelivered:keys=>marked.push(...keys),assess:async()=>{
+    db.exec("DELETE FROM preview_messages WHERE id='a1'");
+    return 'late';
+  }});
+  deliver('a1');
+  await wake.drain();
+  assert.deepEqual(marked,[]);
+  assert.equal(wake.reply('a1'),undefined);
+});

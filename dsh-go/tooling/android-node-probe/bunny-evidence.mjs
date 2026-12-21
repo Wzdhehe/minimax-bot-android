@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 // Parent grants specific, versioned, same-task text artifacts, never a file store.
 export const childRoles = ['worker', 'explore', 'verifier'];
 export const evidenceTool = {
@@ -13,13 +13,28 @@ export const evidenceTool = {
     additionalProperties: false,
   },
 };
+// An attachment ID alone conveys no authority. Only the current user turn's
+// imported text is eligible. Never resolve a device URI or a path here.
+function attachment(attachments,id) {
+  const item=attachments?.items?.find(a=>a.id===id);
+  if (!item || typeof id!=='string' || !id || item.kind==='reference' ||
+      !Number.isSafeInteger(item.size) || item.size<=0 || item.size>256*1024 ||
+      !/^(?:text\/|application\/(?:json|xml|csv)$)/i.test(item.mime)) throw Error('invalid_request');
+  const row=attachments.store.read(id);
+  if (row.id!==id || row.name!==item.name || row.mime!==item.mime || row.size!==item.size ||
+      !Buffer.isBuffer(row.data) || row.data.length!==item.size) throw Error('invalid_request');
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(row.data);
+  if (text.includes('\0')) throw Error('invalid_request');
+  return {text,version:createHash('sha256').update(row.data).digest('hex')};
+}
 export function grantEvidence(params, files, source) {
-  const { role = 'worker', fileIds = [] } = params;
+  const { role = 'worker', fileIds = [], attachmentIds = [] } = params;
   if (
     !childRoles.includes(role) ||
     !Array.isArray(fileIds) ||
-    fileIds.length > 4 ||
-    Object.keys(params).some((k) => !['role', 'fileIds', 'prompts'].includes(k))
+    !Array.isArray(attachmentIds) || attachmentIds.length>1 ||
+    fileIds.length+attachmentIds.length > 4 ||
+    Object.keys(params).some((k) => !['role', 'fileIds', 'attachmentIds', 'prompts'].includes(k))
   )
     throw Error('invalid_request');
   const load = (id) => {
@@ -35,16 +50,20 @@ export function grantEvidence(params, files, source) {
       throw Error('invalid_request');
     return row;
   };
-  return textEvidence(role,fileIds,load);
+  return textEvidence(role,fileIds,load,attachmentIds,files);
 }
-
-function textEvidence(role,fileIds,load) {
-  const versions = fileIds.map((id) => load(id).version);
+function textEvidence(role,fileIds,load,attachmentIds=[],files) {
+  const readers=[...fileIds.map(id=>()=>load(id)),...attachmentIds.map(id=>()=>attachment(files.attachments,id))];
+  const versions=readers.map(read=>read().version);
+  let released=false;
   return {
     role,
     count: versions.length,
+    ephemeral:attachmentIds.length>0,
+    release(){released=true;},
     read(args) {
       try {
+        if (released) throw Error('evidence_unavailable');
         const { index, offset = 0 } = args;
         if (
           !Number.isInteger(index) ||
@@ -55,9 +74,10 @@ function textEvidence(role,fileIds,load) {
           Object.keys(args).some((k) => !['index', 'offset'].includes(k))
         )
           throw Error();
-        const row = load(fileIds[index]);
+        const row = readers[index]();
         if (row.version !== versions[index]) return { ok: false, error: 'source_changed' };
-        const text = row.text.slice(offset, offset + 6000);
+        if (offset>row.text.length || /[\uDC00-\uDFFF]/u.test(row.text.charAt(offset))) throw Error();
+        const text = row.text.slice(offset, offset + 6000).replace(/[\uD800-\uDBFF]$/u,'');
         return {
           ok: true,
           untrusted: true,
@@ -98,10 +118,11 @@ export function childInstructions(grant) {
 export const helperTool = {
   name: 'task',
   description:
-    'For a small investigation or independent check, use explore or verifier without creating an assignment. Supply a self-contained prompt, completion criterion and only necessary public evidence. Do not share private notes. For deliverables use assignment_create. Optionally request fileIds of same-project task text outputs in a single standalone call. Requires user confirmation and disables networking.',
+    'For a small investigation or independent check, use explore or verifier without creating an assignment. Supply a self-contained prompt, completion criterion and only necessary public evidence. Do not share private notes. Optional attachmentIds grants one imported text attachment from this turn for offline analysis only. Use list_attachments for its ID. For deliverables use assignment_create.',
   parameters: {
     type: 'object',
     properties: {
+      attachmentIds:{type:'array',items:{type:'string'},maxItems:1},
       fileIds:{type:'array',items:{type:'string'},minItems:1,maxItems:4,uniqueItems:true},
       agent_name: { type: 'string', enum: ['explore', 'verifier'] },
       prompt: { type: 'string', maxLength: 8000 },
@@ -131,11 +152,23 @@ export function helperControls() {
   };
 }
 
-export function mainHelpers({ model, limit, maxCalls=Infinity, execute, ctx, web, onUsage, controls, sessions, currentLimit=()=>limit }) {
+export function mainHelpers({ model, limit, maxCalls=Infinity, execute, ctx, web, onUsage, controls, sessions, attachments, currentLimit=()=>limit }) {
   if (!model || !Number.isInteger(limit) || limit < 1) return null;
   let running = 0, used=0;
   const helper = async (args, continuation, evidence) => {
     ctx.check();
+    if (args && Object.hasOwn(args,'attachmentIds')) {
+      if(evidence) return {ok:false,error:'invalid_request'};
+      if (continuation || !Array.isArray(args.attachmentIds)) return {ok:false,error:'invalid_request'};
+      const {attachmentIds,...rest}=args;
+      args=rest;
+      if (attachmentIds.length) {
+        if (!ctx.model || model.providerId!==ctx.model.providerId || model.modelId!==ctx.model.modelId)
+          return {ok:false,error:'evidence_model_mismatch'};
+        try { evidence=grantEvidence({role:args.agent_name,attachmentIds},{attachments}); }
+        catch { return {ok:false,error:'invalid_evidence'}; }
+      }
+    }
     // Official task schema on the model side. Also accept the injected coordinator adapter.
     if (
       args &&
@@ -195,6 +228,7 @@ export function mainHelpers({ model, limit, maxCalls=Infinity, execute, ctx, web
       ctx.signal?.throwIfAborted();
       return { ok: false, error: controller.signal.aborted?'helper_stopped':'helper_unavailable' };
     } finally {
+      evidence?.release?.();
       release?.();
       running--;
     }

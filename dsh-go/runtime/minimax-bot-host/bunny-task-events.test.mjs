@@ -651,7 +651,8 @@ test('pending request inbox lists only waiting tasks with projected ask and perm
   };
   const query = createBunnyTaskQuery({
     tasks: {
-      async listTasks() {
+      async listTasks() { assert.fail('inbox must not enumerate historical tasks'); },
+      async listWaitingTasks() {
         return [
           { sessionId: 'task-ask', title: '提问任务', state: 'waiting_answer', updatedAtMs: 1200, space: { id: 'space-1', name: '默认空间' } },
           { sessionId: 'task-skipped', title: '跳过但可答', state: 'waiting_answer', updatedAtMs: 1100 },

@@ -67,7 +67,7 @@ internal object BunnyBrowser {
     private var settings:android.content.SharedPreferences? = null
     private val enabled get() = settings?.getBoolean("enabled",true)==true
     private val vision get() = settings?.getBoolean("vision",true)==true
-    private fun preferences() = mapOf("enabled" to enabled,"vision" to vision)
+    private fun preferences() = mapOf("enabled" to enabled,"vision" to vision,"publicAuto" to (enabled && settings?.contains("enabled")==true))
 
     fun register(binding:FlutterPlugin.FlutterPluginBinding) {
         settings=binding.applicationContext.getSharedPreferences("bunny_browser",Context.MODE_PRIVATE)

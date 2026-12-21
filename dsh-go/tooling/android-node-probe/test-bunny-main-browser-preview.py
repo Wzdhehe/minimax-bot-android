@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Reuse the socketpair bootstrap with a separate simulated native browser."""
+from pathlib import Path
+
+fixture = Path(__file__).with_name('test-bunny-preview.py')
+src = fixture.read_text()
+head = src[:src.index('            if step == 11:')].replace('range(15):','range(2):')
+tail = src[src.index("            child.stdin.write(b'q')"):src.index("print('PASS:")]
+head = head.replace("['worker'] * 6","['worker'] * 16")
+head = head.replace('const read = io.', 'const browserLog=[]; const read = io.')
+start = head.index("    if (web?.browser === 'status')")
+end = head.index("    if (web?.phone", start)
+head = head[:start]+"""
+    if (web?.browser) {
+      if (modelId!=='assistant') throw Error('wrong_role');
+      browserLog.push(JSON.stringify(web)); write('/proc/self/cwd/browser-log', browserLog.join(String.fromCharCode(10)));
+      if (web.browser==='release') throw Error('fixture_end');
+      const index=modelIds.indexOf('assistant');
+      modelIds.splice(index,1);
+      return providers.splice(index,1)[0];
+    }
+"""+head[end:]
+scenario = r"""
+            if step==1:
+
+                def browser(**data):
+                    target=providers.pop(0)
+                    raw(target,[dict(web=dict(browser=True,**data))],False)
+                    target.sendall(b'data: [DONE]\n\n')
+                    target.shutdown(socket.SHUT_WR)
+                browser(enabled=True,vision=False)
+                action('skill',dict(name='control-in-app-browser'))
+                action('browser',dict(action='navigate',url='example.com'))
+                request('bunny/send',dict(text='用内置浏览器打开 example.com，标题是什么？'))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='browser' and card['risk']=='high' and card['expiresAt']>0,card
+                decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                browser(enabled=True,vision=False)
+                browser(ok=True,text='ready')
+                action('browser',dict(action='inspect'))
+                browser(ok=True,text='Example Domain')
+                response('Example Domain')
+                request('bunny/send',decision)
+                assert 'Example Domain' in wait_for('completed')['messages'][-1]['text']
+                request('bunny/send',decision,expect=409)
+                calls=[json.loads(line) for line in Path(work,'browser-log').read_text().splitlines()]
+                assert [c['browser'] for c in calls]==['status','status','navigate','inspect'],calls
+                nav,inspect=calls[-2:]
+                assert nav['approval']==card['requestId'] and nav['session']==inspect['session']=='bunny_main'
+                assert nav['lease']==inspect['lease']
+                assert not request('bunny/spaces',dict(op='list'))['tasks']
+"""
+exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
+print('PASS: main chat direct skill, one-shot approval, navigate, inspect, no assignments')

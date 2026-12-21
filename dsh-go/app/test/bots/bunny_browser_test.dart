@@ -22,9 +22,11 @@ void main() {
     BunnyBrowser.state.value = null;
   });
   testWidgets('approval binds the host label and original task before submitting', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     const question = 'Browser · 点击同站链接 e1_2';
     const id = 'perm_test12345';
     messenger.setMockMethodCallHandler(BunnyBrowser.channel, (call) async {
+      if (call.method == 'browserSettings') return {'enabled':true,'publicAuto':false};
       if (call.method == 'browserTarget') {
         expect(call.arguments, {'task': 'a', 'ref': 'e1_2'});
         return 'Docs';
@@ -60,6 +62,15 @@ void main() {
     await tester.tap(find.byKey(const Key('bunny.task.request.allow.$id')));
     await tester.pumpAndSettle();
     expect(calls, ['browserApprove', 'allow']);
+  });
+  test('main handback resumes the original conversation without task endpoints', () async {
+    BunnyBrowser.state.value={'task':BunnyBrowser.mainOwner,'manual':true,'interactive':true};
+    await BunnyBrowser.resume(BunnyBrowser.mainOwner,(action,[body]) async {
+      calls.add(action);
+      if(action=='browserMainResume') expect(body?['text'],contains('browser inspect'));
+      return {};
+    },true);
+    expect(calls,['browserMainCancel','browserReturn','browserMainResume']);
   });
   test('no stale grants survive failed submission', () async {
     await expectLater(

@@ -18,7 +18,6 @@ import {createBriefs} from '../../runtime/minimax-bot-host/bunny-briefs.mjs';
 import {createMaintenance} from '../../runtime/minimax-bot-host/bunny-maintenance.mjs';
 import {coordinatorTools} from './bunny-coordinator.mjs';
 import {mediaLookup,crossCheck} from './bunny-chief-knowledge.mjs';
-import {verdictGate} from './bunny-chief-verdict.mjs';
 import {wakeRuntime} from './bunny-wake-runtime.mjs';
 import {coordinatorState} from './bunny-chief-state.mjs';
 import {chiefLinks} from './bunny-chief-links.mjs';
@@ -27,8 +26,8 @@ import { createUbuntuSessions } from './bunny-ubuntu-runtime.mjs';
 import {checkEvidence,followupLedger,reviewBridge,observedSources} from './bunny-chief-evidence.mjs';
 import {wakeCalls} from './bunny-chief-calls.mjs';
 import {autonomy,wakeContract,dispatchKey} from './bunny-chief-autonomy.mjs';
-import {routeProject,directOnly} from './bunny-chief-projects.mjs';
-import { browserStatus } from './bunny-browser.mjs';
+import {dispatchProject} from './bunny-chief-projects.mjs';
+import { browserStatus, MAIN_BROWSER } from './bunny-browser.mjs';
 import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
@@ -339,7 +338,7 @@ export function createPreviewSendController({
       if (claimed) {
         permission = {
           requestId: claimed.requestId,
-          ...(['session_send','assignment_create','assignment_replan'].includes(claimed.action)?{source:claimed.source}:{}),
+          ...(['session_send','assignment_create','assignment_replan','bunny_task_space_create'].includes(claimed.action)?{source:claimed.source}:{}),
           action: claimed.action,
           params: claimed.params,
           digest: claimed.digest,
@@ -348,8 +347,6 @@ export function createPreviewSendController({
         };
       }
       const run = { id: runId, read: false, model, worker, quote, file: file,
-        // Old cards have no routing provenance. Never expand their authority.
-        directOnly: askId ? meta(askId)?.directOnly !== false : directOnly(body.text),
         ...(typeof body.timezone === 'string' ? {timezone:body.timezone} : {}),
         attachments: runAttachments, permissionMode: permissionMode(),
         ...(permission ? { permission } : {}) };
@@ -512,6 +509,22 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const run = current;
       run.userId = ctx.userId;
       run.source = { kind: 'main', sessionId: mainSessionId, runId: run.id, userMessageId: ctx.userId };
+      const recent=chiefControl.recent();
+      run.selectProject=async id=>{
+        const project=dispatchProject((await board.list()).spaces,id,run.spaceId);
+        ctx.check();
+        run.spaceId=id;
+        run.dispatchProject=project;
+        chiefControl.focus(id);
+        patch(ctx.userId,{dispatchProject:id});
+      };
+      run.mainBrowser=true;
+      run.requireBrowserSkill=true;
+      Object.assign(run,await browserStatus(ctx.client,run.model,ctx.signal));
+      run.browserLease=browserLeases.get(MAIN_BROWSER)?.lease ?? randomUUID();
+      run.onBrowserCommand=()=>browserLeases.set(MAIN_BROWSER,{
+        providerId:run.model.providerId,modelId:run.model.modelId,lease:run.browserLease,
+      });
       const segmentStart=briefs.firstAfterReset(mainSessionId,null,ctx.userId);
       const record = () => patch(ctx.userId, {
         dispatchProject:run.spaceId??undefined,
@@ -571,6 +584,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const childProject=run.spaceId;
       const hints=[];
+      if (!run.spaceId && recent && (await board.list()).spaces.some(s=>s.id===recent && s.name!=='内部空间'))
+        run.system=(run.system??systemPromptFor('assistant'))+'\nRecent project ID (context only, verify the same goal via bunny_task_space_list before reuse): '+JSON.stringify(recent);
       const seen=api.readBunnySetting(store.db,'preview.chiefHints')??{};
       if (!seen.welcome) hints.push(['welcome','When helpful, briefly explain how to delegate a first task.']);
       if (run.spaceId && !seen.space) hints.push(['space','Mention the editable brief in the project menu once.']);
@@ -584,7 +599,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
           createTask: createTaskForRun, schedules, notes, recall,
-          helpers:mainHelpers({ctx,
+          helpers:mainHelpers({ctx,attachments:{items:run.attachments??[],store:attachments},
             sessions:childScope(mainSessionId,childProject,()=>board.read().child_limit>0 && run.spaceId===childProject),
             limit:board.read().child_limit,currentLimit:()=>board.read().child_limit,model:override('subagent',run.worker??run.model),
             execute:executeLeaf,controls,onUsage:meter.helperUsage,web:run.permissionMode==='bypassPermissions' ? async (name,params,signal)=>{
@@ -596,7 +611,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
             await ctx.publish(parts);
             run.progress=(run.progress??0)+parts.length;
           },
-          chief:createChief({tasks,gate,recall,links,plans:chiefControl,
+          chief:createChief({tasks,recall,links,plans:chiefControl,
             handoff(ids,target,version){
               const project=run.spaceId??defaultSpace;
               const scope=id=>worklines.sessionSpace(id);
@@ -628,21 +643,34 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
               const space=worklines.sessionSpace(id);
               return run.spaceId ? space===run.spaceId : !space || space===defaultSpace;
             },
-            async review(t) {
+            async review(t,verification) {
               if (t.state!=='completed') return null;
               const page=await taskQuery.getTask({sessionId:t.sessionId,limit:1});
               const items=taskFiles(t.sessionId);
               const revision=reviews.revision(page.task,items);
-              const status=reviews.status(page.task,items);
-              const last=taskEvents.list(t.sessionId,{afterSeq:Math.max(0,page.task.latestSeq-1),limit:1}).events.at(-1);
+              let request;
+              if (verification) {
+                const model=override('review',await selection('assistant'));
+                const last=taskEvents.list(t.sessionId,{afterSeq:Math.max(0,page.task.latestSeq-1),limit:1}).events.at(-1);
+                const reportKey=last?.type==='task.ended' && last.roundId && main.rawDb.prepare(
+                  "SELECT report_key FROM bunny_task_reports WHERE session_id=? AND dedupe_key=? AND state='completed'"
+                ).get(t.sessionId,'task:ended:round:'+last.roundId)?.report_key;
+                if (model && reportKey) request={
+                  reportKey,reviewer:[model.providerId,model.modelId],
+                  async requestReview(focus) {
+                    const valid=()=>enabled() && (worklines.sessionSpace(t.sessionId)??defaultSpace)===(run.spaceId??defaultSpace) && !ctx.signal.aborted && taskEvents.latestSeq(t.sessionId)===page.task.latestSeq;
+                    await reviews.start(t.sessionId,t.turnId,{valid,expectedRevision:revision,focus,wait:true,sources:observedSources});
+                    ctx.check();
+                    const gate=reviews.gate(page.task,taskFiles(t.sessionId));
+                    if (!valid() || !['unread','claimed'].includes(gate)) throw Error('version_conflict');
+                  },
+                };
+              }
               return {
-                verdict:status?.verdict ?? (reviews.hasRecord(t.sessionId)?'stale':null),
-                reason:status?.reason,
-                reportKey:main.rawDb.prepare('SELECT report_key FROM bunny_task_reports WHERE main_session_id=? AND session_id=? AND dedupe_key=?')
-                  .get(mainSessionId,t.sessionId,'task:ended:round:'+last?.roundId)?.report_key,
-                start:focus=>reviews.start(t.sessionId,t.turnId,{focus,wait:true,sources:observedSources,
-                  expectedRevision:revision,valid:()=>enabled() && (worklines.sessionSpace(t.sessionId)??defaultSpace)===(run.spaceId??defaultSpace),
-                  onPass:id=>{if(board.read().auto_wake && chiefControl.needsVerdict(id)) chiefWake.recheck(id);}}),
+                ...request,
+                verdict:reviews.status(page.task,items)?.verdict ?? null,
+                gate:reviews.gate(page.task,items),
+                claim:()=>reviews.claim(page.task,revision),
                 revision,
                 current:()=>taskEvents.latestSeq(t.sessionId)===page.task.latestSeq &&
                   revision===reviews.revision(page.task,taskFiles(t.sessionId)),
@@ -678,9 +706,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (current.ask) {
         fields.ask = current.ask;
-        fields.directOnly = current.directOnly === true;
-        if (current.ask.permission?.action==='bunny_task_space_create' && current.projectRoute?.proposal &&
-            current.ask.permission.params.goal===current.projectRoute.proposal.goal) fields.autoProject=true;
         mainQuestions.add(id);
       }
       // Always rewrite files, clearing it to undefined when this turn created
@@ -755,7 +780,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const key = 'preview.coordinator';
   const assignmentRepo = api.createAssignmentTaskRepository({ db: store.db, sessions: main.db,
     storeHasData: () => store.hasData(), nowMs: now });
-  const gate=verdictGate(main.rawDb,mainSessionId);
   const wakes=wakeRuntime({
     busy:()=>Boolean(current || saving || pendingTaskWrites || !enabled()),
     handlers:{
@@ -935,7 +959,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...(round.recovery || round.peerWake ? {} : {
           ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
             signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
-          ...await browserStatus(ctx.client,ctx.model,ctx.signal),
+          requireBrowserSkill:true, ...await browserStatus(ctx.client,ctx.model,ctx.signal),
           refreshBrowser:()=>browserStatus(ctx.client,ctx.model,ctx.signal),
           ...(round.permission?.action === 'phone_flow' && round.permission.allow
             ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),
@@ -1389,10 +1413,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     inspect:bridge.inspect,
     db:main.rawDb,main:mainSessionId,now,scope:id=>worklines.sessionSpace(id),
     artifacts:(key,id)=>deliveredFiles(key,id).map(f=>f.name),
+    markDelivered:taskReports.markModelDelivered,
     onResult(batch,silent) {
-      if (batch.length===1 && schedules.runForReport(batch[0].id,batch[0].key) && chiefWake.reply(batch[0].key)) {
-        try { taskReports.markModelDelivered([batch[0].key]); } catch { /* card stays authoritative */ }
-      }
       const announce=!silent && batch.every(row=>deferredNotices.has(row.key)) ? batch.at(-1).key : null;
       for (const row of batch) releaseNotice(row.key,row.key!==announce);
     },
@@ -1494,9 +1516,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     attachments, localProvider, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run,body) {
-      run.projectRoute=body.dispatchProject?undefined:body.route;
-      if (body.askId && run.permission?.allow && run.permission.action==='bunny_task_space_create' &&
-          meta(body.askId)?.autoProject) run.dispatchWords=run.permission.params.goal;
+      // A project approval resumes the original user turn. Never use the
+      // approval label or a model-generated project goal as the user's words.
+      if (run.permission?.allow && run.permission.action==='bunny_task_space_create') {
+        const id = run.permission.source?.userMessageId;
+        if (typeof id==='string') {
+          const row = main.rawDb.prepare("SELECT data_json FROM local_runtime_message_rows WHERE session_id=? AND msg_id=? AND role='user'").get(mainSessionId,id);
+          const text = row && JSON.parse(row.data_json).msg_content;
+          if (typeof text==='string') run.dispatchWords=text.slice(0,16000);
+        }
+      }
       run.dispatchProject=body.dispatchProject;
       run.spaceId=run.dispatchProject?.id??null;
       if(run.spaceId)chiefControl.focus(run.spaceId);
@@ -1525,7 +1554,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     try { await taskReports.flushPending(); } catch { /* pending reports retry on the next poll */ }
     await recall.sweep().catch(()=>{});
     const requests = await taskQuery.listPendingRequests();
-    return { mainSessionId, requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
+    return { mainSessionId, active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
     if (path === '/plugins') {
@@ -1582,6 +1611,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
             contextStore.invalidateHistory(mainSessionId,contextStore.generation(mainSessionId),true);
             chiefControl.focus(null);
             const result=briefs.reset(mainSessionId,state.selected);
+            releaseBrowser(MAIN_BROWSER);
             usageAnchors.invalidate(mainSessionId);
             main.rawDb.exec('RELEASE fresh_segment');
             return result;
@@ -1863,8 +1893,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if (!project) throw Error('bunny_space_invalid');
         return await sendController({...body,dispatchProject:project});
       }
-      const route=body?.askId?{}:routeProject(body?.text,(await board.list()).spaces,undefined,chiefControl.recent());
-      return await sendController({...body,dispatchProject:route.project,route});
+      return await sendController(body);
     } finally { saving = false; }
   }
   const transport = createBotFdTransport();

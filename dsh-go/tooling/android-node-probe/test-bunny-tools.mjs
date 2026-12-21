@@ -15,8 +15,8 @@ const ALL_NAMES = [
   ...CRON_NAMES, 'remember', 'work_ledger', 'conversation_search', 'conversation_read',
   'bunny_task_space_list','bunny_task_space_get','bunny_task_space_create','bunny_task_space_update',
   'bunny_task_space_context_read','bunny_task_space_context_write','bunny_task_model_list','bunny_task_model_set',
-  'send_to_user','media_description_search','assignment_replan','session_send','assignment_claim_verdict','assignment_create','session_list','session_get','session_messages',
-  'assignment_send','assignment_stop','assignment_cancel','assignment_summary',
+  'send_to_user','media_description_search','assignment_replan','session_send','assignment_create','session_list','session_get','session_messages',
+  'assignment_send','assignment_stop','assignment_cancel','assignment_claim_verdict','assignment_summary',
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
@@ -50,7 +50,7 @@ const assistantBase = [...CRON_NAMES, 'ask_user', 'run_code', ...DELIVERABLE_NAM
 assert.deepEqual(names(toolsForRequest({ role: 'assistant' })), assistantBase);
 assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true })), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true })), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
-assert.deepEqual(names(toolsForRequest({ role: 'assistant', greeting: true, hasWorker: true, hasAttachments: true })), ['ask_user', 'background_task']);
+assert.deepEqual(names(toolsForRequest({ role: 'assistant', greeting: true, hasWorker: true, hasAttachments: true })), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasAttachments: true })), [...assistantBase, ...ATTACHMENT_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'worker' })), ['run_code', ...DELIVERABLE_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'worker', hasAttachments: true })), ['run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
@@ -87,12 +87,12 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
   assert.equal(partial.background_task.availability.assistant.exposed, false);
   assert.equal(partial.background_task.availability.assistant.reason, 'worker-model-required');
   assert.equal(partial.deliver_file.availability.assistant.exposed, true);
-  assert.deepEqual(partial.deliver_file.requires.assistant, ['model', 'not-greeting']);
+  assert.deepEqual(partial.deliver_file.requires.assistant, ['model']);
   assert.equal(partial.run_code.availability.assistant.exposed, true);
   assert.equal(partial.run_code.availability.worker.exposed, false);
   assert.equal(partial.run_code.availability.worker.reason, 'worker-model-required');
   assert.deepEqual(partial.run_code.roles, ['assistant', 'worker', 'task']);
-  assert.deepEqual(partial.run_code.requires.assistant, ['model', 'not-greeting']);
+  assert.deepEqual(partial.run_code.requires.assistant, ['model']);
   for (const code of ['reply_limit', 'tool_failed', 'unexpected_action', 'approval_required', 'tool_not_allowed', 'tool_limit']) {
     assert.ok(partial.run_code.errors.includes(code), 'run_code errors include ' + code);
   }
@@ -115,9 +115,9 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
   }
   const greeting = toolCatalog({ assistantSelected: true, workerSelected: true, hasAttachments: true, greeting: true });
   const greetingDeliver = Object.fromEntries(greeting.items.map(item => [item.name, item]));
-  assert.equal(greetingDeliver.deliver_file.availability.assistant.reason, 'greeting-hidden');
+  assert.equal(greetingDeliver.deliver_file.availability.assistant.reason, null);
   assert.equal(greetingDeliver.deliver_file.availability.worker.exposed, true);
-  assert.equal(greetingDeliver.run_code.availability.assistant.reason, 'greeting-hidden');
+  assert.equal(greetingDeliver.run_code.availability.assistant.reason, null);
   assert.equal(greetingDeliver.run_code.availability.worker.exposed, true);
 }
 
@@ -175,7 +175,7 @@ for (const apiFormat of formats) {
   assertPlainTools(delegated, apiFormat);
 
   const greeting = payload(model, msgs, toolsForRequest({ role: 'assistant', greeting: true, hasWorker: true, hasAttachments: true }), null, 'assistant');
-  assert.deepEqual(requestToolNames(greeting, apiFormat), ['ask_user', 'background_task'], apiFormat);
+  assert.deepEqual(requestToolNames(greeting, apiFormat), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES], apiFormat);
   assertPlainTools(greeting, apiFormat);
 
   const worker = payload(model, msgs, toolsForRequest({ role: 'worker', hasAttachments: true }), null, 'worker');
@@ -285,7 +285,7 @@ for (const apiFormat of formats) {
   const greetingClient = scriptedClient([textEvents(apiFormat, 'hi')]);
   const greetingRun = { id: 'rg-' + apiFormat, model, read: false, worker: null };
   await coordinate(greetingRun, { client: greetingClient, input: [{ role: 'user', content: 'hello' }], check() {} }, () => {});
-  assert.deepEqual(requestToolNames(greetingClient.requests[0], apiFormat), ['ask_user'], apiFormat);
+  assert.deepEqual(requestToolNames(greetingClient.requests[0], apiFormat), assistantBase, apiFormat);
 }
 
 for (const apiFormat of formats) {
@@ -398,7 +398,7 @@ for (const apiFormat of formats) {
       return { status: 'accepted', sessionId: 'mvs_task1', title: 'Write a report' };
     },
   }, () => {});
-  assert.deepEqual(segments, ['Started the task.']);
+  assert.deepEqual(segments, ['后台任务已登记：[查看任务](#bunny/task/mvs_task1)']);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].prompt, 'Write a report');
   assert.equal(calls[0].callId, 'tool_1');
@@ -434,7 +434,7 @@ for (const apiFormat of formats) {
   const segments = await coordinate(run, { client, input: [{ role: 'user', content: 'task brief' }], check() {} }, () => {});
   assert.deepEqual(segments, ['task done']);
   const request = client.requests[0];
-  assert.ok(request.system.startsWith('TASK_REMINDER_SYSTEM\nExternal web results'));
+  assert.ok(request.system.startsWith('TASK_REMINDER_SYSTEM'));
   assert.deepEqual(requestToolNames(request, 'anthropic-messages'), ['ask_user', 'run_code', ...DELIVERABLE_NAMES]);
 }
 {

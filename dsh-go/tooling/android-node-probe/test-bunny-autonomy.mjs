@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { autonomy, readWake, failureKind, dispatchKey } from './bunny-chief-autonomy.mjs';
 import { createChiefWake } from './bunny-chief-wake.mjs';
-import { directOnly, routeProject } from './bunny-chief-projects.mjs';
+import { dispatchProject } from './bunny-chief-projects.mjs';
 import { chiefTools } from './bunny-chief.mjs';
 
 function setup(t) {
@@ -212,7 +212,7 @@ test('moving, stopping or switching off review blocks dependency release', async
   await release();
   assert.equal(f.created.length, 0);
 });
-test('continuation reuses last valid scope, named goal and explicit selection override; no new task tool', (t) => {
+test('structured project scope requires a valid id and honors explicit selection; no new task tool', (t) => {
   const f = setup(t);
   const spaces = [
     { id: 'p', goal: '手机价格调研', name: '选手机' },
@@ -220,13 +220,9 @@ test('continuation reuses last valid scope, named goal and explicit selection ov
   ];
   f.chief.focus('p');
   const recent = autonomy(f.config).recent();
-  for (const words of ['继续', '再补充两款', '接着完善', '调研三款手机的报价'])
-    assert.equal(routeProject(words, spaces, undefined, recent).project.id, 'p');
-  assert.equal(routeProject('继续对比相机', spaces, undefined, recent).project.id, 'q');
-  assert.equal(routeProject('继续', spaces, 'q', recent).project.id, 'q');
-  assert.equal(routeProject('继续', [], undefined, recent).project, undefined);
-  for (const text of ['你好', '什么是机器学习', '1+1', '今天几号', '项目有几个？', '不要派发任务'])
-    assert.ok(directOnly(text));
+  assert.equal(dispatchProject(spaces,recent).id,'p');
+  assert.throws(()=>dispatchProject(spaces,'q',recent));
+  assert.throws(()=>dispatchProject([],recent));
   assert.ok(!chiefTools.some((t) => t.name === 'task'));
   assert.ok(chiefTools.find((t) => t.name === 'assignment_create').parameters.properties.depends_on);
 });

@@ -352,13 +352,13 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
     db.exec('BEGIN IMMEDIATE');
     try {
       const {state,messages,events,fingerprint}=cleanupPlan(p.scope,views,p.task);
+      const exists=table=>db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
       check(fingerprint===p.fingerprint,'version_conflict');
       for (const {session,generation} of state) {
         contextStore.invalidateHistory(session,generation,true);
         db.prepare('DELETE FROM preview_messages WHERE id IN (SELECT msg_id FROM '+messageTable+' WHERE session_id=?)').run(session);
         db.prepare('DELETE FROM '+messageTable+' WHERE session_id=?').run(session);
         if (session===main) {
-          const exists=table=>db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
           if (exists('bunny_mobile_segments')) db.prepare('DELETE FROM bunny_mobile_segments WHERE session=?').run(session);
           if (exists('bunny_memory_review')) db.exec('DELETE FROM bunny_memory_review');
           if (exists('bunny_candidates')) db.exec('DELETE FROM bunny_candidates');
@@ -372,6 +372,7 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
           db.prepare('DELETE FROM bunny_task_events WHERE session_id=?').run(session);
           if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_reviews'").get())
             db.prepare('DELETE FROM bunny_reviews WHERE session_id=?').run(session);
+          if (exists('bunny_verdict_receipts')) db.prepare('DELETE FROM bunny_verdict_receipts WHERE session_id=?').run(session);
           if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_children'").get())
             db.prepare('DELETE FROM bunny_children WHERE session_id=?').run(session);
           db.prepare('DELETE FROM bunny_task_input_extras WHERE input_id IN (SELECT input_id FROM bunny_task_inputs WHERE session_id=?)').run(session);

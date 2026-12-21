@@ -3,13 +3,40 @@ package bunny.ubuntu;
 
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.*;
 import org.json.*;
 
 /** Native policy fixture. No VM or UI simulation is claimed as a device result. */
 public final class Grants {
     static void check(boolean b){if(!b)throw new AssertionError();}
     static final String EMPTY="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    static void delayedWatch() throws Exception {
+        Object monitor=new Object();
+        List<String> stopped=new ArrayList<>();
+        for(boolean cancel:new boolean[]{false,true}){
+            CountDownLatch checked=new CountDownLatch(1);
+            TaskBroker.RunWatch old=new TaskBroker.RunWatch(monitor,()->{
+                checked.countDown();
+                return cancel;
+            },0,stopped::add);
+            Thread tick=new Thread(old);
+            synchronized(monitor){
+                tick.start();
+                check(checked.await(5,TimeUnit.SECONDS));
+                old.disarm(); // successful commit while tick waits for the broker
+            }
+            tick.join(5000);
+            check(!tick.isAlive() && stopped.isEmpty());
+            TaskBroker.RunWatch current=new TaskBroker.RunWatch(monitor,()->cancel,0,stopped::add);
+            old.run();
+            current.run();
+            current.run();
+            check(stopped.equals(List.of(cancel?"cancelled":"timeout")));
+            stopped.clear();
+        }
+    }
     public static void main(String[] args)throws Exception{
+        delayedWatch();
         check(!TaskBroker.pressureEvictable(29999,false,false));
         check(!TaskBroker.pressureEvictable(30001,true,false));
         check(!TaskBroker.pressureEvictable(30001,false,true));

@@ -43,6 +43,34 @@ void main() {
     expect(builds, 0);
   });
 
+  testWidgets('idle inbox backs off, skips covered home and restores active cadence', (tester) async {
+    final client = FakeBunnyClient();
+    client.state['inbox']['active'] = false;
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: await memorySettings())));
+    await tester.pumpAndSettle();
+    int count() => client.calls.where((c) => c.$1 == 'task/inbox').length;
+    Future<void> ticks(int n) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pump();
+      }
+    }
+    final start = count();
+    await ticks(15);
+    expect(count() - start, 5); // 4, 12, 28, 44, 60
+    final navigator = Navigator.of(tester.element(find.byType(BunnyHome)));
+    unawaited(navigator.push(PageRouteBuilder<void>(pageBuilder: (_, _, _) => const SizedBox())));
+    await tester.pumpAndSettle();
+    final covered = count();
+    await ticks(8);
+    expect(count(), covered);
+    client.state['inbox']['active'] = true;
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await ticks(3);
+    expect(count() - covered, 3);
+  });
+
   testWidgets('unchanged chat backs off and catches terminal state on resume', (tester) async {
     final client = FakeBunnyClient();
     client.state['active'] = {'id': 'run-1', 'read': true, 'progress': 0};

@@ -62,7 +62,7 @@ dependencies='''
                 def board():
                     return request('bunny/spaces',dict(op='list'))
                 request('bunny/spaces',dict(op='settings',slots=2,autoWake=True,autoReview=True,autoRework=True,revision=board()['revision']))
-                action('assignment_create',dict(prompt='Investigate phone A',done_when=['check evidence']))
+                action('bunny_task_space_create',dict(name='手机规格',goal='分别调研三款手机规格'))
                 request('bunny/send',dict(text='分别调研三款手机规格'))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
@@ -102,6 +102,32 @@ dependencies='''
                 usage=board()['usage']
                 assert usage['autoReview']==3 and usage['wake']==1,usage
                 assert replies.count('Done')==1,usage
+                # The first acceptance attempt must not open a card before reading the verdict.
+                action('assignment_summary',dict(sessionId=other,summary='Checked size'))
+                action('assignment_claim_verdict',dict(session_id=other))
+                action('assignment_summary',dict(sessionId=other,summary='Checked size'))
+                request('bunny/send',dict(text='继续核对验收',dispatchProject=childTask['worklineId']))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='assignment_summary'
+                response('Keep it open')
+                request('bunny/send',dict(text='Deny',askId=row['id'],permission=dict(decision='deny',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                wait_for('completed')
+                action('assignment_create',dict(review_of=other,prompt='Recheck evidence for the display size'))
+                request('bunny/send',dict(text='继续独立复核屏幕尺寸',dispatchProject=childTask['worklineId']))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='assignment_create' and card['params']['review_of']==other
+                assert card['params']['report_key']
+                assert board()['usage']['review']==0
+                response(json.dumps(dict(verdict='pass',reason='Reviewed size')))
+                response('Rechecked')
+                request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                wait_for('completed')
+                assert board()['usage']['review']==1,board()['usage']
+                assert len(board()['tasks'])==2
                 action('session_send',dict(session_id=other,content='Check display size against the previous result'))
                 request('bunny/send',dict(text='继续转交资料核对',dispatchProject=childTask['worklineId']))
                 row=wait_for('completed')['messages'][-1]

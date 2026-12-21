@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_ask_card.dart';
 import 'package:flutter/material.dart';
+import 'package:dsh_app/bunny/bunny_browser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'bunny_test_support.dart';
@@ -48,6 +49,28 @@ Map<String, dynamic> _permissionAsk(DateTime base, Map<String, dynamic> permissi
 };
 
 void main() {
+  testWidgets('main browser: explicit setting issues a single native grant, then submits approval', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final calls=<String>[];
+    final messenger=tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(BunnyBrowser.channel,(call) async {
+      calls.add(call.method);
+      if(call.method=='browserSettings')return {'enabled':true,'publicAuto':true};
+      expect(call.arguments['task'],'bunny_main');
+      expect(call.arguments['id'],'perm_main_browser');
+      return true;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(BunnyBrowser.channel,null));
+    final base=DateTime.now();
+    final ask=_permissionAsk(base,_permission(base,action:'browser',requestId:'perm_main_browser'))
+      ..addAll(_steps('Browser · https://example.com\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。'));
+    await tester.pumpWidget(bunnyApp(Scaffold(body:BunnyAskCard(messageId:'a',ask:ask,
+      onSkip:(id)async{},onAnswer:(id,text)async{},onPermissionDecision:(id,d,p)async{calls.add(d);}))));
+    await tester.pump();
+    await tester.pump();
+    expect(calls,['browserSettings','browserApprove','allow']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('pending countdown can skip, expired question cannot reopen', (tester) async {
     final base = DateTime(2026, 12, 15, 10, 0);
     final now = DateTime(2026, 12, 15, 10, 0, 5);
