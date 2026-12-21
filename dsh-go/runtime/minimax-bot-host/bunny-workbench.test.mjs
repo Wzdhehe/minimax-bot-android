@@ -163,3 +163,36 @@ test('approval revisions change on identical re-review and on file replacement',
     assert.notEqual(second,stamp());
   } finally {await f.review.close();f.db.close();}
 });
+
+test('claim is durable and binds an exact review, file version and task turn',async t=>{
+  const f=fixture(async()=>verdict);
+  t.after(()=>f.db.close());
+  const items=[f.file],id='a';
+  assert.equal(f.review.gate(f.task,items),null);
+  await f.review.start(id,'turn',{wait:true});
+  const first=f.review.revision(f.task,items);
+  assert.equal(f.review.gate(f.task,items),'unread');
+  assert.equal(f.review.claim(f.task,first).reason,'ok');
+  const restored=createIndependentReview({db:f.db,files:()=>items});
+  assert.equal(restored.gate(f.task,items),'claimed');
+  assert.equal(restored.claim(f.task,first).outcome,'pass');
+  await f.review.start(id,'turn',{wait:true});
+  assert.equal(restored.gate(f.task,items),'unread');
+  assert.throws(()=>restored.claim(f.task,first),/version_conflict/);
+  f.file.version='v2';
+  assert.equal(restored.gate(f.task,items),'stale');
+  assert.throws(()=>restored.claim(f.task,restored.revision(f.task,items)),/version_conflict/);
+  f.task.turnId='new';
+  assert.equal(restored.gate(f.task,items),null);
+});
+
+test('a long series of steering corrections cannot earn a pass with omitted requirements',async t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const task={sessionId:'t',turnId:'r',latestSeq:10,state:'completed'};
+  const events={list:()=>({events:[...Array.from({length:9},(_,i)=>({type:'message.user',payload:{text:'correction '+i}})),
+    {type:'message.assistant',payload:{turnId:'r',text:'answer'}}]})};
+  const reviews=createIndependentReview({db,files:()=>[],getTask:()=>task,events,ask:async()=>verdict});
+  await reviews.start('t','r',{wait:true});
+  assert.equal(reviews.status(task,[]).verdict,'partial');
+});

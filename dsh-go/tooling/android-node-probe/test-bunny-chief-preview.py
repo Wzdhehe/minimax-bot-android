@@ -102,6 +102,18 @@ dependencies='''
                 usage=board()['usage']
                 assert usage['autoReview']==3 and usage['wake']==1,usage
                 assert replies.count('Done')==1,usage
+                # The first acceptance attempt must not open a card before reading the verdict.
+                action('assignment_summary',dict(sessionId=other,summary='Checked size'))
+                action('assignment_claim_verdict',dict(session_id=other))
+                action('assignment_summary',dict(sessionId=other,summary='Checked size'))
+                request('bunny/send',dict(text='继续核对验收',dispatchProject=childTask['worklineId']))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='assignment_summary'
+                response('Keep it open')
+                request('bunny/send',dict(text='Deny',askId=row['id'],permission=dict(decision='deny',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                wait_for('completed')
                 action('session_send',dict(session_id=other,content='Check display size against the previous result'))
                 request('bunny/send',dict(text='继续转交资料核对',dispatchProject=childTask['worklineId']))
                 row=wait_for('completed')['messages'][-1]

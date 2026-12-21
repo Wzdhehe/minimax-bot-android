@@ -339,3 +339,32 @@ test('usage follows admission day, counts provider maxima once and separates com
   assert.equal(restored.total,1);
   assert.deepEqual(restored.compaction,{turns:8,transcript:1500,summary:240});
 });
+
+test('assignment_claim_verdict reads the current outcome without accepting or bypassing scoped approval',async()=>{
+  let gate='unread',allowed=true,accepted=0,claims=0;
+  const task={sessionId:'job',title:'job',state:'completed',turnId:'turn',updatedAtMs:3};
+  const chief=createChief({tasks:{getTask:async()=>task,accept:()=>{accepted++;}},
+    inScope:()=>allowed,check(){},review:async()=>({verdict:'pass',gate,revision:'v1',current:()=>true,
+      claim(){claims++;gate='claimed';return {outcome:'pass',reason:'checked'};}})});
+  const claim=()=>chief.invoke('assignment_claim_verdict',{session_id:'job'});
+  const args={sessionId:'job',summary:'done'};
+  const summary=()=>chief.invoke('assignment_summary',args);
+  assert.equal((await summary()).error,'ASSIGNMENT_VERDICT_REQUIRED');
+  assert.equal((await chief.invoke('session_get',{sessionId:'job'})).verdictState,'unread');
+  allowed=false;
+  assert.equal((await claim()).ok,false);
+  assert.equal(claims,0);
+  allowed=true;
+  assert.equal((await claim()).reason,'checked');
+  assert.equal(accepted,0);
+  const {body}=await summary();
+  assert.equal(accepted,0);
+  const approve=()=>chief.invoke('assignment_summary',body,{action:'assignment_summary',allow:true,targetVersion:body.version});
+  gate='stale';
+  assert.equal((await approve()).ok,false);
+  assert.equal((await claim()).ok,false);
+  assert.equal(accepted,0);
+  gate='claimed';
+  assert.equal((await approve()).ok,true);
+  assert.equal(accepted,1);
+});

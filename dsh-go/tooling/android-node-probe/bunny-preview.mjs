@@ -624,6 +624,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
               const revision=reviews.revision(page.task,items);
               return {
                 verdict:reviews.status(page.task,items)?.verdict ?? null,
+                gate:reviews.gate(page.task,items),
+                claim:()=>reviews.claim(page.task,revision),
                 revision,
                 current:()=>taskEvents.latestSeq(t.sessionId)===page.task.latestSeq &&
                   revision===reviews.revision(page.task,taskFiles(t.sessionId)),

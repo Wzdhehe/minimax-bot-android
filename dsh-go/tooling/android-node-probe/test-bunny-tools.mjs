@@ -16,7 +16,7 @@ const ALL_NAMES = [
   'bunny_task_space_list','bunny_task_space_get','bunny_task_space_create','bunny_task_space_update',
   'bunny_task_space_context_read','bunny_task_space_context_write','bunny_task_model_list','bunny_task_model_set',
   'send_to_user','media_description_search','assignment_replan','session_send','assignment_create','session_list','session_get','session_messages',
-  'assignment_send','assignment_stop','assignment_cancel','assignment_summary',
+  'assignment_send','assignment_stop','assignment_cancel','assignment_claim_verdict','assignment_summary',
   'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
