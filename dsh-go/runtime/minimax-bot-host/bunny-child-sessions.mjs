@@ -144,6 +144,6 @@ export function createChildSessions(db, generation, {recover=false}={}) {
       ]);
       return {id:row.id,role:row.role,pairs:row.pairs,history};
     }
-    return {record,append,output,recent,query,valid,fork,journal};
+    return {record,append,output,recent,query,valid,fork,journal,scopeKey:JSON.stringify(key)};
   };
 }

@@ -10,7 +10,8 @@ const validText=(s,n)=>typeof s==='string' && s.trim() && s.length<=n && !s.incl
 // One supervisor per owning model turn. No credentials, file references,
 // client callbacks or live jobs are serialized. Receipts survive interrupted turns.
 export function backgroundTurns({sessions,helpers,children,signal,check}) {
-  const jobs=new Map(), admitted=new Map(), notices=[];
+  const host=helpers?.host;
+  const jobs=host?.jobs??new Map(), admitted=new Map(), notices=[];
   const journal=sessions.journal, reads=new Map();
   let delivered=[],closed=false;
   // A failed model stream must not swallow a completion. Only settle the
@@ -31,7 +32,7 @@ export function backgroundTurns({sessions,helpers,children,signal,check}) {
       history:prior?.history??[],signal:controller.signal,criterion:description,
       admit(){journal?.start(id,role,prior?.id);jobs.set(id,job);},
       take(){
-        guard();
+        if(host) host.check(); else guard();
         controller.signal.throwIfAborted();
         const items=job.queue.splice(0);
         job.accepted.push(...items);
@@ -42,7 +43,7 @@ export function backgroundTurns({sessions,helpers,children,signal,check}) {
     // The actual helper owns concurrency accounting. Admission is synchronous
     // and occurs only after validation and the live slot check.
     const call=helpers
-      ? helpers({subagent_type:role,prompt,done_when:description},continuation)
+      ? (host?.helper??helpers)({subagent_type:role,prompt,done_when:description},continuation)
       : children.delegate([prompt],{role,count:0},continuation);
     job.done=Promise.resolve(call).then(value=>{
       const result=value?.results?.[0]??value;
@@ -51,9 +52,10 @@ export function backgroundTurns({sessions,helpers,children,signal,check}) {
       job.status=controller.signal.aborted?'canceled':ok?'succeeded':'failed';
       job.queue.length=job.accepted.length=0;
       if(jobs.has(id)) journal?.finish(id,job.status);
-      if(!closed && jobs.has(id)) notices.push({task_id:id,status:job.status});
+      if(!host && !closed && jobs.has(id)) notices.push({task_id:id,status:job.status});
     });
     if(!jobs.has(id)) return {ok:false,error:'child_not_admitted'};
+    host?.track(job);
     return {ok:true,mode:'activated',task_id:id,status:'running'};
   }
   function accept(call) {
@@ -78,6 +80,7 @@ export function backgroundTurns({sessions,helpers,children,signal,check}) {
         if(job.sealed || job.controller.signal.aborted) return {ok:false,error:'child_finishing'};
         if([...job.accepted,...job.queue,a.content].join('\n').length>8000) return {ok:false,error:'steering_limit'};
         job.queue.push(a.content.trim());
+        host?.adopt(job.id);
         reply={ok:true,mode:'steered',task_id:job.id,status:'running'};
       } else {
         const prior=sessions.fork(latest);
@@ -155,12 +158,19 @@ export function backgroundTurns({sessions,helpers,children,signal,check}) {
     job.controller.abort();
     return {ok:true,task_id:job.id,status:'stopping'};
   }
+  function refresh(){
+    if(!host || !valid()) return;
+    notices.length=0;
+    for(const {task_id,status} of journal.list(true))
+      if(!delivered.includes(task_id)) notices.push({task_id,status});
+  }
   return {accept,query,output,stop,owns:id=>jobs.has(id),
     acknowledge(){
       if(delivered.length) journal?.acknowledge(delivered);
       delivered=[];
     },
     reminder(){
+      refresh();
       if(!notices.length || !valid()) return '';
       delivered.push(...notices.map(n=>n.task_id));
       return '\n<background-task-finished>'+JSON.stringify(notices.splice(0))+
@@ -168,12 +178,14 @@ export function backgroundTurns({sessions,helpers,children,signal,check}) {
     },
     async beforeFinish(){
       const pending=running();
-      if(pending.length) await Promise.all(pending.map(j=>j.done));
+      if(pending.length && !host?.detachable()) await Promise.all(pending.map(j=>j.done));
+      refresh();
       check();
       return notices.length>0 && valid();
     },
     async close(){
       closed=true;
+      if(host){host.release();return;}
       const pending=running();
       for(const j of pending) j.controller.abort();
       await Promise.all(pending.map(j=>j.done));

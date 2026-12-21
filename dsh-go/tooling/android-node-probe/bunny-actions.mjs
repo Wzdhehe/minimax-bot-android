@@ -2249,7 +2249,8 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       properties.run_in_background={type:'boolean',enum:[true]};
     }
     requestTools.push({...helperTool,description:
-      'Offline explore and verifier run in the background by default. Omit run_in_background for parallel work. No attachments, network or writes in background. A completion reminder wakes this turn. Read task_output for evidence. '+
+      'Offline explore and verifier run in the background by default. Omit run_in_background for parallel work. No attachments, network or writes in background. Read task_output for evidence. '+
+      (helpers?.host?'You may end the turn while work runs. Say what remains pending. The host follows up after completion. Do not claim results before reading them. ':'A completion reminder wakes this turn. ')+
       (role==='task'?'For synchronous work use subagents.':'Set run_in_background=false for a single synchronous response. Evidence requires synchronous access. '+helperTool.description),
       parameters:{...helperTool.parameters,properties}},
       {name:'task_query',description:'List private helper handles in this scope, or query one by task_id.',

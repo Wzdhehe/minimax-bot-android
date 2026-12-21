@@ -92,6 +92,9 @@ const bindings = {
     if (payload.includes('Verified ALPHA') && payload.includes('already executed') && !payload.includes('closed'))
       throw Error('closure_missing');
     if (payload.includes('Task operation not confirmed')) throw Error('closure_failed');
+    if (payload.includes('Give the user a concise follow-up') &&
+        (!payload.includes('leaf-evidence-789') || payload.includes('independent-parent-789') ||
+         payload.includes('assignment_create'))) throw Error('bad_leaf_wake');
     const slot = modelIds.indexOf(modelId);
     if(providerId!=='native' || slot < 0) throw Error();
     const workers = modelIds.filter(id => id === 'worker').length;
@@ -120,13 +123,13 @@ with tempfile.TemporaryDirectory() as work:
     descriptor = Path(work, 'descriptor')
     Path(work, 'libmbot_sqlite_probe.so').symlink_to(addon.resolve())
     inline_b64 = base64.b64encode(b'hello').decode()
-    for step in range(15):
+    for step in ([15] if os.environ.get('BUNNY_HELPER_ONLY')=='1' else range(16)):
         descriptor.write_text(json.dumps(dict(entryPath='/mbot-code/runtime.mjs', port=45123, token=token,
         pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2', broker=None, catalog=dict(
             providers=[] if not step else [dict(providerId='native', enabled=True, name='Test', models=['assistant','worker'],
                             apiFormat='anthropic-messages')]))))
         descriptor.chmod(0o600)
-        db = [os.open(Path(work, str(i)), os.O_CREAT | os.O_RDWR, 0o600) for i in range(8)]
+        db = [os.open(Path(work, ('helpers-' if step==15 else '')+str(i)), os.O_CREAT | os.O_RDWR, 0o600) for i in range(8)]
         desc = os.open(descriptor, os.O_RDONLY)
         # Three worker sockets are reserved for attachment assertions.
         ids=model_ids+(['worker','worker'] if step == 12 else [])
@@ -192,7 +195,10 @@ with tempfile.TemporaryDirectory() as work:
                 request('bunny/permission', dict(mode='auto'))
                 assert request('bunny/permission', dict(mode='follow'), expect=409) == dict(error='preview_unavailable')
                 assert request('bunny/state')['permission'] == 'auto'
-            if step in (1, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14):
+            if step in (1, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14, 15):
+                if step == 15:
+                    request('bunny/permission',dict(mode='auto'))
+                    state=request('bunny/state')
                 if step == 1:
                     # Foreground fixtures expect immediate task notifications.
                     initial=request('bunny/spaces',dict(op='list'))
@@ -239,6 +245,25 @@ with tempfile.TemporaryDirectory() as work:
                     assert current.get('terminal') == status, current.get('terminal')
                     return current
 
+            if step == 15:
+                assert request('bunny/spaces',dict(op='list'))['autoWake']
+                action('task',dict(agent_name='explore',prompt='offline comparison',description='check evidence'))
+                response('Investigation pending')
+                request('bunny/send',dict(text='independent-parent-789'))
+                parent=wait_for('completed')
+                assert parent['messages'][-1]['text']=='Investigation pending'
+                assert request('bunny/progress')['helpers']
+                response('Scoped result delivered')
+                raw(providers[-6],[dict(type='content_block_delta',
+                    delta=dict(type='text_delta',text='leaf-evidence-789'))])
+                for _ in range(40):
+                    time.sleep(.05)
+                    rows=request('bunny/state')['messages']
+                    if rows[-1]['text']=='Scoped result delivered': break
+                assert [r['text'] for r in rows]==['independent-parent-789','Investigation pending','Scoped result delivered'],rows
+                assert rows[-1]['role']=='assistant'
+                assert not request('bunny/progress').get('helpers')
+                print('PASS: detached leaf, main turn finished first, isolated automatic follow-up')
             if step == 11:
                 def board(op='list', **args):
                     return request('bunny/spaces',dict(op=op,**args))
@@ -973,4 +998,4 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
-print('PASS: Linux SIGKILL read-only recovery, Android bootstrap on Linux, task interrupt and resume, local search and model citations, protected cards, local copy cleanup, trash restore across restart and purge, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')
+if os.environ.get('BUNNY_HELPER_ONLY')!='1': print('PASS: Linux SIGKILL read-only recovery, Android bootstrap on Linux, task interrupt and resume, local search and model citations, protected cards, local copy cleanup, trash restore across restart and purge, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

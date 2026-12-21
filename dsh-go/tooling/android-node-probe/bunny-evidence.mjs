@@ -152,7 +152,7 @@ export function helperControls() {
   };
 }
 
-export function mainHelpers({ model, limit, maxCalls=Infinity, execute, ctx, web, onUsage, controls, sessions, attachments, currentLimit=()=>limit }) {
+export function mainHelpers({ host, model, limit, maxCalls=Infinity, execute, ctx, web, onUsage, controls, sessions, attachments, currentLimit=()=>limit }) {
   if (!model || !Number.isInteger(limit) || limit < 1) return null;
   let running = 0, used=0;
   const helper = async (args, continuation, evidence) => {
@@ -190,7 +190,7 @@ export function mainHelpers({ model, limit, maxCalls=Infinity, execute, ctx, web
       args.done_when.length > 500
     )
       return { ok: false, error: 'invalid_request' };
-    if (running >= Math.min(limit,currentLimit())) return { ok: false, error: 'child_limit' };
+    if (Math.max(running,controls?.list?.().length??0) >= Math.min(limit,currentLimit())) return { ok: false, error: 'child_limit' };
     if(used>=maxCalls) return {ok:false,error:'child_budget'};
     running++;
     used++;
@@ -236,6 +236,7 @@ export function mainHelpers({ model, limit, maxCalls=Infinity, execute, ctx, web
     }
   };
   helper.sessions=sessions;
+  if(host) helper.host=host;
   return helper;
 }
 
