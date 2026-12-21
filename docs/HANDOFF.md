@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-21 · 主聊直接使用手机和浏览器
+
+- 主聊按当前插件可用状态分别注册 phone_flow 和 browser。移除强制派工提示，用户选定的应用可直接在主聊发起单次授权。未启用、未连接、忙碌时不提供手机工具。只读 peer、恢复轮与子助手不获此入口。Skydive 只影响批量操作偏好。
+- 主聊手机卡先取得原生一次性授权，提交失败撤销待执行授权。审批文字统一为当前会话模型，更新后旧文案的待批卡需重新发起。手机仍需开启插件、选择应用并连接无障碍。浏览器沿用原有技能、审批与接管规则。
+- Node 专项 57/57（含两插件四种组合），Flutter Ask、Phone、Browser、Home State 51/51。Linux Preview 模拟主聊和派工手机点击、重复批准拒绝、主聊与任务浏览器。未构建 APK，未跑 Android 真机、Kotlin/JVM 或真实模型。
+
 ## 2026-12-21 · Skydive 多步操作偏好
 
 - 设置 → 设备中的 Skydive 默认关闭，独立保存到 Bunny 工作库，下一轮读取。参考 [DSH CUA Turbo](https://github.com/howtomakeaname/dsh-skydive/tree/86c9c05f777438dacb00210996091431c24b98db) 的批量操作思路，未安装 macOS 插件。
