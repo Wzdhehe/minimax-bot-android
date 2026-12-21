@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {checkedWakeSummary} from './bunny-dispatch-receipts.mjs';
 import {deliveryJournal} from './bunny-chief-delivery.mjs';
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
@@ -217,6 +218,7 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
       }
       if(!valid())return;
       if(execute)reply=await execute(reply,id=>versions.delete(id));
+      else reply=checkedWakeSummary(reply,data);
       if (!valid()) return;
       if (data[0].dependencyError)
         reply=[reply?.trim()==='[SILENT]'?'':reply,data[0].dependencyError].filter(Boolean).join('\n');

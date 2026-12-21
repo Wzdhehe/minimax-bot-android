@@ -41,6 +41,7 @@ internal class NativeModelBroker(
     private val streamTimeoutMs: Long = 10 * 60_000,
     private val web: BunnyWeb? = null,
     private val mmx: MmxGate? = null,
+    private val mcp: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val ubuntu: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val browser: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val phone: ((JSONObject, String?, () -> Boolean) -> JSONObject)? = null,
@@ -146,6 +147,14 @@ internal class NativeModelBroker(
                 socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
                 event(socket,JSONObject().put("web",result).toString())
                 event(socket,"[DONE]")
+                return
+            }
+            if (request.web?.has("mcp") == true) {
+                require(request.web.length()==1)
+                val result = requireNotNull(mcp)(request.web) { cancellation.cancelled.get() }
+                socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
+                event(socket, JSONObject().put("web", result).toString())
+                event(socket, "[DONE]")
                 return
             }
             if (request.web?.has("ubuntu") == true) {

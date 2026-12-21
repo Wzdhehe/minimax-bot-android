@@ -172,3 +172,30 @@ test('Skydive prefers grouped steps only for available tools without changing pe
     assert.deepEqual(catalogs[1],catalogs[2]);
   }
 });
+test('one public contract, legacy call normalized, host renders missing link',async()=>{
+  const r=await main([tool('background_task',{prompt:'check'}),say('稍后汇总。')]);
+  const names=r.requests[0].tools.map(t=>t.function.name);
+  assert.equal(names.filter(n=>n==='assignment_create').length,1);
+  assert.ok(!names.includes('background_task'));
+  assert.equal(r.created.length,1);
+  assert.match(r.result,/#bunny\/task\/mvs_real/);
+});
+test('unsupported reports blocked on both output paths; explanatory text survives',async()=>{
+  for (const t of ['三项工作都交给后台了，稍后汇总。','三个调研任务都在跑了。','The jobs are running.']) {
+    for(const event of [say(t),tool('send_to_user',{content:[t],end_turn:true})]){
+      const r=await main([event]);
+      assert.match(r.result,/未取得/);
+      assert.equal(r.created.length,0);
+    }
+  }
+  for(const t of ['已派发是什么意思？','“已派发”表示任务已登记。','我没有派发任务。'])assert.equal((await main([say(t)])).result,t);
+});
+test('legacy and canonical requests share the first host outcome including uncertain failures',async()=>{
+  const legacy=tool('background_task',{prompt:requestText});
+  for(const create of [()=>({status:'accepted',sessionId:'mvs_real',reused:true}),()=>{throw Error('unknown')}]) {
+    const r=await main([legacy,assign,say('已经派发完成')],{create});
+    assert.equal(r.created.length,1);
+    assert.match(r.result,/已复用现有任务|未取得/);
+    assert.doesNotMatch(r.result,/后台任务已登记|已经派发完成/);
+  }
+});

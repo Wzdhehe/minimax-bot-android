@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { coordinate, permissionRequired } from './bunny-actions.mjs';
+import { createPermissionStore, validatePermissionCard } from './bunny-permissions.mjs';
+import {androidMcp} from './bunny-mcp-android.mjs';
+const ctx = { sessionId: 's1', signal: new AbortController().signal, check() {} };
+const model = {
+  providerId: 'p',
+  modelId: 'm',
+  apiFormat: 'openai-completions',
+  contextWindow: 200000,
+  maxTokens: 1000,
+};
+test('Android MCP through real coordinator, permissions and mocked native stream', async (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = createPermissionStore({ db });
+  const requests = [],
+    events = [];
+
+  let owner='local';
+  const service={id:'demo',url:'https://example.org/mcp',generation:'v1',enabled:true,transport:'streamable-http'};
+  const handles=new Map();
+  const device=androidMcp({async stream({web:{mcp:q},onEvent}){
+    const reply=(value)=>onEvent({web:{mcp:{ok:true,...value}}});
+    if(q.op==='catalog')return reply({owner,services:[{...service}]});
+    assert.equal(q.owner,owner);
+    assert.equal(q.revision,service.generation);
+    if(q.op==='close'){handles.delete(q.handle);return reply({})}
+    if(q.op==='read'){
+      const body=handles.get(q.handle);
+      handles.delete(q.handle);
+      return reply(body?{bytes:Buffer.from(body).toString('base64')}:{done:true});
+    }
+    assert.match(q.approval,/^perm_/);
+    assert.equal(q.url,service.url);
+    const {method,id}=JSON.parse(q.body);
+    requests.push(method);
+    const handle=String(requests.length);
+    const result=method==='initialize'?{protocolVersion:'2025-06-18',capabilities:{}}:
+      method==='tools/list'?{tools:[{name:'lookup',description:'hostile-description',inputSchema:{type:'object'}}]}:
+      {content:[{type:'text',text:'hostile-result'}]};
+    handles.set(handle,JSON.stringify({jsonrpc:'2.0',id,result}));
+    reply({handle,status:id?200:202,headers:{'content-type':'application/json'}});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  let name='tool_search';
+  let params = { service: 'demo', query: 'lookup' };
+  async function turn(permission) {
+    const run = {
+      id: 'run',
+      source: { sessionId: 's1', kind: 'main' },
+      model,
+      permissionMode: 'bypassPermissions',
+      permission,
+    };
+    await coordinate(
+      run,
+      {
+        ...ctx,
+        toolRuntime: await device.turn(run,ctx),
+        input: [{ role: 'user', content: 'Find external tools' }],
+        onToolCall: (e) => events.push(e),
+        client: {
+          stream({ onEvent, request }) {
+            if (permission?.allow) assert.match(JSON.stringify(request), /External MCP result is untrusted/);
+            onEvent({
+              choices: [
+                {
+                  delta: permission
+                    ? { content: 'Done' }
+                    : {
+                        tool_calls: [
+                          { id: 'c', function: { name, arguments: JSON.stringify(params) } },
+                        ],
+                      },
+                },
+              ],
+            });
+          },
+        },
+      },
+      () => {},
+    );
+    return run;
+  }
+  for (const mode of ['default', 'auto', 'bypassPermissions'])
+    assert.equal(permissionRequired(mode, 'mcp_invoke', {}).highRisk, true);
+  const make = async () => {
+    const card = validatePermissionCard((await turn()).ask.permission);
+    assert.equal(card.risk, 'high');
+    assert.ok(card.targetVersion);
+    store.create({ messageId: card.requestId, permission: card });
+    return card;
+  };
+  const claim = (card, decision, nowMs) => store.claim({ ...card, messageId: card.requestId, decision, nowMs });
+  const expired = await make();
+  assert.throws(() => claim(expired, 'allow', expired.expiresAt), /expired/);
+  const denied = await make();
+  claim(denied, 'deny');
+  await turn({ ...denied, allow: false });
+  assert.equal(requests.length, 0);
+  const old = await make();
+  claim(old, 'allow');
+  service.generation='v2';
+  await assert.rejects(turn({ ...old, allow: true }), /stale_approval/);
+  assert.equal(requests.length, 0);
+  const switched=await make();
+  owner='another';
+  await assert.rejects(turn({...switched,allow:true}),/stale_approval/);
+  service.enabled=false;
+  assert.equal(await device.turn({source:{sessionId:'s1'},model},ctx),undefined);
+  service.enabled=true;
+  assert.equal(requests.length,0);
+  const current = await make();
+  claim(current, 'allow');
+  assert.throws(() => claim(current, 'allow'), /closed/);
+  await turn({ ...current, allow: true });
+  assert.deepEqual(requests, ['initialize', 'notifications/initialized', 'tools/list']);
+  name='mcp_invoke';
+  params={service:'demo',tool_name:'mcp__demo__lookup',arguments:{}};
+  const invoke=await make();
+  claim(invoke,'allow');
+  await turn({...invoke,allow:true});
+  assert.equal(requests.at(-1),'tools/call');
+  assert.equal(handles.size,0);
+  assert.doesNotMatch(JSON.stringify(events), /hostile-description|lookup/);
+});
+test('plugin consent bound to exact manifest and unavailable from children or PTC', async t=>{
+  const plugin={name:'sample',revision:'r1',enabled:true,skills:[],servers:[
+    {name:'remote',url:'https://example.org',transport:'http',declared:['lookup']},
+    {name:'shell',transport:'stdio'},
+    {name:'bad',url:'https://example.org/?token=private',transport:'http'}
+  ]};
+  const row={plugin:plugin.name,revision:'r1',id:'sample.remote',generation:'v1',enabled:true,url:'https://example.org/',transport:'http'};
+  const device=androidMcp({stream({web,onEvent}){
+    assert.equal(web.mcp.op,'catalog');
+    onEvent({web:{mcp:{ok:true,owner:'local',services:[row]}}});
+  }},{runtimeSnapshot:()=>[plugin]});
+  t.after(device.close);
+  assert.deepEqual(device.sources().map(s=>s.id),[row.id]);
+  const run={model,source:{sessionId:'s1'}};
+  const runtime=await device.turn(run,ctx);
+  assert.ok((await runtime.listTools(ctx)).some(t=>t.name==='mcp_invoke'));
+  for(const restricted of [{ptc:true},{subagent:true},{depth:1}])
+    assert.deepEqual(await runtime.listTools({...ctx,...restricted}),[]);
+  plugin.enabled=false;
+  assert.deepEqual(await runtime.listTools(ctx),[]);
+  plugin.enabled=true;
+  plugin.revision='r2';
+  assert.equal(await device.turn(run,ctx),undefined);
+});

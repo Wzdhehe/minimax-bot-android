@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package io.github.ccch1mneyyy.dsh_app.accounts
+
+import io.github.ccch1mneyyy.dsh_app.model.PublicWeb
+import java.net.URI
+import java.net.URLEncoder
+import java.net.URLDecoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.UUID
+import org.json.JSONObject
+
+internal const val MCP_CALLBACK = "io.github.bunny.mobile://oauth/mcp"
+private fun b64(bytes:ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+private fun nonce() = b64(ByteArray(32).also { SecureRandom().nextBytes(it) })
+private fun version() = UUID.randomUUID().toString()
+private fun endpoint(text:String):String {
+    PublicWeb.host(text)
+    val uri=URI(text)
+    require(uri.rawQuery==null && uri.normalize()==uri && !text.contains('\\'))
+    return if (uri.rawPath.isEmpty()) "$text/" else text
+}
+
+// Public-client OAuth only. The application owns all secrets, including the
+// pending verifier. Changes are committed atomically in a separate vault.
+internal class McpRegistry(
+    private val disk:Vault, private val profile:()->String,
+    private val post:(String,Map<String,String>)->JSONObject,
+    private val now:()->Long=System::currentTimeMillis
+) {
+    private var root=disk.read() ?: JSONObject()
+    private fun change(owner:String, id:String, item:JSONObject?) {
+        check(owner==profile())
+        val next=JSONObject(root.toString())
+        val list=next.optJSONObject(owner) ?: JSONObject()
+        if(item==null) list.remove(id) else list.put(id,item)
+        require(list.length()<=32)
+        next.put(owner,list)
+        disk.write(next)
+        root=next
+    }
+    private fun row(owner:String,id:String):JSONObject {
+        check(owner==profile())
+        return JSONObject(root.getJSONObject(owner).getJSONObject(id).toString())
+    }
+    @Synchronized fun catalog(ui:Boolean):Map<String,Any>{
+        val owner=profile()
+        val list=root.optJSONObject(owner) ?: JSONObject()
+        val items=list.keys().asSequence().map { id->
+            val s=list.getJSONObject(id)
+            val result=mutableMapOf<String,Any>()
+            for(k in listOf("id","url","transport","generation","enabled","plugin","revision"))
+                if(s.has(k))result[k]=s.get(k)
+            if(ui){
+                result["requiresLogin"]=s.has("clientId")
+                result["connected"]=s.has("access")
+                result["canRevoke"]=s.has("revoke")
+                result["pending"]=s.optLong("until")>now()
+            }else if(s.has("clientId") && !s.has("access"))result["enabled"]=false
+            result
+        }.toList()
+        return mapOf("owner" to owner,"services" to items)
+    }
+    private fun exchange(s:JSONObject,fields:Map<String,String>){
+        val result=post(s.getString("token"),fields+mapOf("client_id" to s.getString("clientId"),"resource" to s.getString("url")))
+        require(result.optString("token_type","Bearer").equals("Bearer",true))
+        val access=result.getString("access_token")
+        require(access.matches(Regex("[!-~]{1,8192}")))
+        s.put("access",access)
+        if(result.has("refresh_token")){
+            val refresh=result.getString("refresh_token")
+            require(refresh.matches(Regex("[!-~]{1,8192}")))
+            s.put("refresh",refresh)
+        }
+        val seconds=result.optLong("expires_in",3600)
+        require(seconds>0)
+        s.put("expires",now()+seconds.coerceAtMost(31536000)*1000)
+    }
+    private fun refresh(s:JSONObject)=exchange(s,mapOf("grant_type" to "refresh_token","refresh_token" to s.getString("refresh")))
+    @Synchronized fun control(args:Map<*,*>):String? {
+        val owner=profile()
+        check(owner==args["owner"])
+        val id=args["id"] as String
+        require(id.matches(Regex("[A-Za-z0-9_.-]{1,128}")))
+        val op=args["op"] as String
+        if(op=="add"){
+            require(root.optJSONObject(owner)?.has(id)!=true)
+            val url=endpoint(args["url"] as String)
+            val transport=args["transport"] as String
+            require(transport in listOf("sse","http","streamable-http"))
+            val s=JSONObject().put("id",id).put("url",url).put("transport",transport)
+                .put("generation",version()).put("enabled",true)
+            if(args["plugin"]!=null){
+                s.put("plugin",args["plugin"] as String).put("revision",args["revision"] as String)
+            }
+            if(args["clientId"]!=null){
+                val client=args["clientId"] as String
+                require(client.matches(Regex("[!-~]{1,512}")))
+                s.put("clientId",client)
+                for(k in listOf("authorize","token","revoke")){
+                    if(k=="revoke" && args[k]==null) continue
+                    s.put(k,endpoint(args[k] as String))
+                }
+                val scope=args["scope"] as? String ?: ""
+                require(scope.matches(Regex("[ -~]{0,512}")))
+                s.put("scope",scope)
+            }
+            change(owner,id,s)
+            return null
+        }
+        val s=row(owner,id)
+        check(s.getString("generation")==args["generation"])
+        when(op){
+            "remove" -> {require(!s.has("access"));change(owner,id,null);return null}
+            "disable","enable" -> s.put("enabled",op=="enable")
+            "login" -> {
+                require(s.getBoolean("enabled") && !s.has("access"))
+                val verifier=nonce()
+                val state=nonce()
+                val q=mapOf("client_id" to s.getString("clientId"),"response_type" to "code",
+                    "redirect_uri" to MCP_CALLBACK,"scope" to s.getString("scope"),
+                    "resource" to s.getString("url"),"state" to state,
+                    "code_challenge_method" to "S256",
+                    "code_challenge" to b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
+                change(owner,id,s.put("verifier",verifier).put("state",state).put("until",now()+300000))
+                return s.getString("authorize")+"?"+q.entries.joinToString("&"){it.key+"="+URLEncoder.encode(it.value,"UTF-8")}
+            }
+            "refresh" -> {require(s.getBoolean("enabled"));refresh(s)}
+            "revoke","forget" -> {
+                if(op=="revoke"){
+                    for(k in listOf("refresh","access"))if(s.has(k))
+                        post(s.getString("revoke"),mapOf("client_id" to s.getString("clientId"),"token" to s.getString(k)))
+                }
+                for(k in listOf("access","refresh","expires"))s.remove(k)
+            }
+            else -> error("unsupported")
+        }
+        for(k in listOf("state","until","verifier"))s.remove(k)
+        change(owner,id,s.put("generation",version()))
+        return null
+    }
+    @Synchronized fun complete(url:String){
+        require(url.length<8192 && url.substringBefore('?')==MCP_CALLBACK && URI(url).rawFragment==null)
+        val fields=mutableMapOf<String,String>()
+        for(pair in URI(url).rawQuery.split('&')){
+            val key=URLDecoder.decode(pair.substringBefore('='),"UTF-8")
+            require(fields.put(key,URLDecoder.decode(pair.substringAfter('=',""),"UTF-8"))==null)
+        }
+        val state=fields.getValue("state")
+        val code=fields.getValue("code")
+        require(state.isNotEmpty() && code.isNotBlank() && !fields.containsKey("error"))
+        val owner=profile()
+        val list=root.getJSONObject(owner)
+        val id=list.keys().asSequence().single{list.getJSONObject(it).optString("state")==state}
+        val s=row(owner,id)
+        require(s.getBoolean("enabled") && s.getLong("until")>now())
+        val verifier=s.getString("verifier")
+        for(k in listOf("state","until","verifier"))s.remove(k)
+        change(owner,id,JSONObject(s.toString()))
+        exchange(s,mapOf("grant_type" to "authorization_code","redirect_uri" to MCP_CALLBACK,
+            "code" to code,"code_verifier" to verifier))
+        change(owner,id,s.put("generation",version()))
+    }
+    @Synchronized fun service(owner:String,id:String,generation:String,access:Boolean=false):JSONObject {
+        val s=row(owner,id)
+        require(s.getString("generation")==generation && s.getBoolean("enabled"))
+        if(access && s.has("clientId")){
+            require(s.has("access"))
+            if(s.getLong("expires")<=now()+15000){refresh(s);change(owner,id,s)}
+        }
+        return s
+    }
+}

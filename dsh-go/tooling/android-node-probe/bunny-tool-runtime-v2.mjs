@@ -229,7 +229,7 @@ export function createToolRuntime({
     return {
       guard,
       signal: stop,
-      request,
+      request:(url,init)=>request(url,init,{service:s.id,endpoint:s.url,owner:s.owner,action,model:ctx.bridgeModel,approval:ctx.permission?.requestId}),
       changed() {
         if (session) {
           session.found = null;

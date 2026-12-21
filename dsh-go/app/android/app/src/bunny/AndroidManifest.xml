@@ -8,6 +8,15 @@
         </intent>
     </queries>
     <application>
+        <activity android:name=".accounts.McpCallbackActivity" android:exported="true"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="io.github.bunny.mobile" android:host="oauth" android:path="/mcp"/>
+            </intent-filter>
+        </activity>
         <service android:name="bunny.ubuntu.WorkerService" android:exported="false"
             android:process=":ubuntu_guest" android:isolatedProcess="true"
             android:enabled="${ubuntuEnabled}" android:stopWithTask="true"/>

@@ -4,7 +4,7 @@ from pathlib import Path
 # No external model clients. Fail closed if the upstream fixture changes.
 fixture = Path(__file__).resolve().with_name('test-bunny-preview.py')
 src=fixture.read_text()
-head=src[:src.index('            if step == 11:')].replace('range(15):','range(2):')
+head=src[:src.index('            if step == 11:')].replace('range(16)):','range(2)):')
 # The dependency scenario now checks receipts, a second review and peer
 # delivery. Reserve enough one-shot HTTP sockets without borrowing model FDs.
 assert 'range(200 if step == 12 else 100)' in head
@@ -36,7 +36,7 @@ recovery='''
                 assert request('bunny/task',dict(sessionId=sid))['task']['state']=='completed'
                 assert board()['usage']['rework']==1
 '''
-tail=src[src.index("            child.stdin.write(b'q')"):src.index("print('PASS:")]
+tail=src[src.index("            child.stdin.write(b'q')"):src.index("if os.environ.get('BUNNY_HELPER_ONLY')!=")]
 scheduled='''
             if step == 1:
                 def trigger(mode,ordinal):

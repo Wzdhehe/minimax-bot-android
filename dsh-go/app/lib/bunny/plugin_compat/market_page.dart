@@ -262,7 +262,7 @@ class _Market extends State<BunnyMarketPage> {
                   : tab == 2
                   ? KeyedSubtree(key: ValueKey(revision), child: widget.skills?.call(context) ?? _Skills(widget.admin))
                   : tab == 1
-                  ? BunnyPluginsPage(key: ValueKey(revision), admin: widget.admin)
+                  ? BunnyPluginsPage(key: ValueKey(revision), admin: widget.admin, openConnectors: widget.connectors == null ? null : () => setState(() => tab = 3))
                   : RefreshIndicator(
                       onRefresh: reload,
                       child: ListView.builder(

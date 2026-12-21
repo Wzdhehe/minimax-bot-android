@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'package:flutter/material.dart';
+import 'mobile_bridge.dart';
+import 'plugins_page.dart';
+
+class MobileMcpPage extends StatefulWidget {
+  const MobileMcpPage({super.key,required this.admin});
+  final MobileAdmin admin;
+  @override
+  State<MobileMcpPage> createState()=>_McpState();
+}
+
+class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
+  bool busy=false, failed=false, reload=false;
+  PluginInfo data={};
+  List<PluginInfo> sources=[];
+  @override void initState(){
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    load();
+  }
+  @override void dispose(){
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.resumed)load();
+  }
+  Future<void> load([String op='list',PluginInfo fields=const {}]) async {
+    if(busy){if(op=='list')reload=true;return;}
+    setState((){busy=true;failed=false;});
+    try{
+      data=await widget.admin.mcp(op,fields);
+      try{sources=await widget.admin.items('mcpSources');}catch(_){sources=[];}
+    }catch(_){failed=true;}
+    finally{
+      if(mounted){
+        setState(()=>busy=false);
+        if(reload){reload=false;load();}
+      }
+    }
+  }
+  Future<void> add([PluginInfo? preset]) async {
+    final owner=data['owner'];
+    final args=await showDialog<PluginInfo>(context:context,builder:(_)=>_AddService(preset));
+    if(mounted && args!=null)await load('add',{...args,'owner':owner});
+  }
+  Future<void> act(String op,String label,PluginInfo row)async{
+    final fields={'id':row['id'],'owner':data['owner'],'generation':row['generation']};
+    if(['remove','forget','revoke'].contains(op)){
+      final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+        title:Text('$label · ${row['id']}'),
+        content:Text(op=='forget'?'仅清除本机凭据，服务端授权仍可能有效。':'确认对该服务执行此操作？'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('取消')),
+          FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(label))]));
+      if(!mounted || yes!=true)return;
+    }
+    await load(op,fields);
+  }
+  Widget service(PluginInfo row){
+    final enabled=row['enabled']==true, connected=row['connected']==true;
+    final stale=row['plugin']!=null && !sources.any((s)=>s['id']==row['id'] && s['revision']==row['revision']);
+    Widget action(String op,String label)=>TextButton(onPressed:busy?null:()=>act(op,label,row),child:Text(label));
+    return Card(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      SwitchListTile(title:Text(row['id']),subtitle:Text("${row['transport']} · ${row['url']}"),value:enabled,
+        onChanged:busy?null:(v)=>act(v?'enable':'disable','',row)),
+      if(stale)const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('插件已停用或版本变化，请核对插件后重新配置。')),
+      Wrap(children:[
+        if(enabled && !stale && row['requiresLogin']==true && !connected)action('login',row['pending']==true?'重新授权':'登录授权'),
+        if(connected)...[
+          if(enabled && !stale)action('refresh','刷新授权'),
+          if(row['canRevoke']==true)action('revoke','撤销授权'),
+          action('forget','清除本机授权')
+        ]else action('remove','删除')
+      ])
+    ]));
+  }
+  @override Widget build(BuildContext context){
+    final rows=(data['services'] as List? ?? []).cast<PluginInfo>();
+    return ListView(padding:const EdgeInsets.all(16),children:[
+      Row(children:[Expanded(child:Text('远程 MCP',style:Theme.of(context).textTheme.titleLarge)),
+        IconButton(tooltip:'刷新',onPressed:busy?null:()=>load(),icon:const Icon(Icons.refresh)),
+        FilledButton(onPressed:busy||data['owner']==null?null:()=>add(),child:const Text('添加服务'))]),
+      const SizedBox(height:12),
+      const Text('仅连接可信的公网 HTTPS 服务。工具发现和调用均需单独审批。'),
+      if(busy)const LinearProgressIndicator(),
+      if(failed)const Text('操作未完成，请刷新并核对服务地址、账号和授权状态。'),
+      ...rows.map(service),
+      for(final s in sources)if(!rows.any((r)=>r['id']==s['id']))
+        ListTile(title:Text(s['id']),subtitle:Text(s['url']),trailing:TextButton(onPressed:busy?null:()=>add(s),child:const Text('配置')))
+    ]);
+  }
+}
+class _AddService extends StatefulWidget{
+  const _AddService(this.preset);
+  final PluginInfo? preset;
+  @override State<_AddService> createState()=>_FormState();
+}
+class _FormState extends State<_AddService>{
+  final key=GlobalKey<FormState>();
+  late final PluginInfo values={'transport':'streamable-http',...?widget.preset};
+  bool auth=false;
+  Widget input(String name,String label,{bool optional=false,bool url=false})=>TextFormField(
+    decoration:InputDecoration(labelText:label),initialValue:values[name],autocorrect:false,
+    readOnly:widget.preset!=null && (name=='url'||name=='id'),
+    validator:(raw){
+      final v=raw?.trim()??'';
+      if(v.isEmpty)return optional?null:'必填';
+      if(name=='id'&&!RegExp(r'^[a-zA-Z0-9_.-]{1,128}$').hasMatch(v))return '限英文、数字、点、横线和下划线';
+      if(url){
+        final u=Uri.tryParse(v);
+        if(u==null||u.scheme!='https'||u.host.isEmpty||u.port!=443||u.hasFragment||u.hasQuery||u.userInfo.isNotEmpty)return '请输入不含参数的 HTTPS 地址';
+      }
+      return null;
+    },onSaved:(v){if(v!.trim().isNotEmpty)values[name]=v.trim();});
+  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('添加 MCP 服务'),scrollable:true,
+    content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[
+      input('id','服务标识'),input('url','服务地址',url:true),
+      if(widget.preset==null)DropdownButtonFormField<String>(initialValue:values['transport'],
+        items:const [DropdownMenuItem(value:'streamable-http',child:Text('Streamable HTTP')),DropdownMenuItem(value:'sse',child:Text('SSE'))],
+        onChanged:(v)=>values['transport']=v),
+      SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('OAuth 2.0'),value:auth,onChanged:(v)=>setState(()=>auth=v)),
+      if(auth)...[
+        const Text('请在服务商处注册公共客户端，回调地址为'),
+        const SelectableText('io.github.bunny.mobile://oauth/mcp'),
+        input('clientId','Client ID'),input('authorize','授权地址',url:true),
+        input('token','令牌地址',url:true),input('revoke','撤销地址（可选）',optional:true,url:true),input('scope','Scope（可选）',optional:true)
+      ]
+    ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('取消')),
+      FilledButton(onPressed:(){if(key.currentState!.validate()){key.currentState!.save();Navigator.pop(context,values);}},child:const Text('保存并启用'))]);
+}

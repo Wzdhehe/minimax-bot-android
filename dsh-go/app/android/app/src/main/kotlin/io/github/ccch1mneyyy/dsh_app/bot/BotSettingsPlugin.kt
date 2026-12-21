@@ -25,6 +25,15 @@ class BotSettingsPlugin : FlutterPlugin {
                     result.success(app.packageManager.getPackageInfo(app.packageName, 0).versionName)
                     return@setMethodCallHandler
                 }
+                if (preview && call.method == "bunnyMcp") {
+                    accounts.execute {
+                        try {
+                            result.success(io.github.ccch1mneyyy.dsh_app.accounts.BunnyMcp.settings(
+                                binding.applicationContext,call.arguments as Map<*,*>))
+                        } catch (_:Exception) {result.error("mcp_failed","MCP operation unavailable",null)}
+                    }
+                    return@setMethodCallHandler
+                }
                 if (preview && call.method == "bunnyAccount") {
                     val args = call.arguments as? Map<*,*> ?: emptyMap<String,Any>()
                     accounts.execute {

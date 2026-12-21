@@ -15,9 +15,9 @@ const ALL_NAMES = [
   ...CRON_NAMES, 'remember', 'work_ledger', 'conversation_search', 'conversation_read',
   'bunny_task_space_list','bunny_task_space_get','bunny_task_space_create','bunny_task_space_update',
   'bunny_task_space_context_read','bunny_task_space_context_write','bunny_task_model_list','bunny_task_model_set',
-  'send_to_user','media_description_search','assignment_replan','session_send','assignment_create','session_list','session_get','session_messages',
+  'send_to_user','media_description_search','assignment_replan','session_send','session_list','session_get','session_messages',
   'assignment_send','assignment_stop','assignment_cancel','assignment_claim_verdict','assignment_summary',
-  'ask_user', 'background_task', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
+  'ask_user', 'assignment_create', 'run_code', ...FILE_NAMES, 'deliver_file', 'list_deliverables',
   'search_files', 'read_deliverable', 'edit_deliverable',
   'rename_deliverable', 'move_deliverable', 'rename_folder', 'move_folder',
   'delete_deliverable', 'delete_folder', 'list_attachments', 'read_attachment',
@@ -48,30 +48,28 @@ assert.ok(plainAssistant.every(tool => JSON.stringify(Object.keys(tool).sort()) 
 const names = list => list.map(tool => tool.name);
 const assistantBase = [...CRON_NAMES, 'ask_user', 'run_code', ...DELIVERABLE_NAMES];
 assert.deepEqual(names(toolsForRequest({ role: 'assistant' })), assistantBase);
-assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true })), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES]);
-assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true })), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
-assert.deepEqual(names(toolsForRequest({ role: 'assistant', greeting: true, hasWorker: true, hasAttachments: true })), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
+assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true })), [...CRON_NAMES, 'ask_user', 'assignment_create', 'run_code', ...DELIVERABLE_NAMES]);
+assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true })), [...CRON_NAMES, 'ask_user', 'assignment_create', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
+assert.deepEqual(names(toolsForRequest({ role: 'assistant', greeting: true, hasWorker: true, hasAttachments: true })), [...CRON_NAMES, 'ask_user', 'assignment_create', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'assistant', hasAttachments: true })), [...assistantBase, ...ATTACHMENT_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'worker' })), ['run_code', ...DELIVERABLE_NAMES]);
 assert.deepEqual(names(toolsForRequest({ role: 'worker', hasAttachments: true })), ['run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES]);
-assert.ok(!names(toolsForRequest({ role: 'worker', hasAttachments: true })).includes('background_task'));
+assert.ok(!names(toolsForRequest({ role: 'worker', hasAttachments: true })).includes('assignment_create'));
 assert.ok(!names(toolsForRequest({ role: 'worker' })).includes('ask_user'));
 const taskBase = ['ask_user', 'run_code', ...DELIVERABLE_NAMES];
 assert.deepEqual(names(toolsForRequest({ role: 'task' })), taskBase);
 assert.deepEqual(names(toolsForRequest({ role: 'task', hasAttachments: true })), [...taskBase, ...ATTACHMENT_NAMES]);
-assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includes('background_task'));
+assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includes('assignment_create'));
 
-// A dispatch must come from a real background_task result, never from prose.
+// A dispatch must come from a real assignment_create result, never from prose.
 {
-  const backgroundTask = TOOL_REGISTRY.find(tool => tool.name === 'background_task');
-  assert.match(backgroundTask.description, /must call this tool to dispatch/);
-  assert.match(backgroundTask.description, /never claim a task was dispatched or write a taskId unless this tool returned ok:true and taskId/);
-  const assistantPrompt = systemPromptFor('assistant');
-  assert.match(assistantPrompt, /call the background_task tool/);
-  assert.match(assistantPrompt, /only mention a taskId returned by that tool/);
-  assert.match(assistantPrompt, /never claim a task was dispatched or invent a taskId/);
-  assert.ok(!systemPromptFor('task').includes('background_task'));
-  assert.ok(!systemPromptFor('worker').includes('background_task'));
+  const backgroundTask = TOOL_REGISTRY.find(tool => tool.name === 'assignment_create');
+  assert.match(backgroundTask.description,/sessionId/);
+  assert.match(systemPromptFor('assistant'), /call the assignment_create tool/);
+  assert.doesNotMatch(systemPromptFor('assistant'), /background_task/);
+  assert.equal(TOOL_REGISTRY.filter(t=>t.name==='assignment_create').length,1);
+  assert.ok(!systemPromptFor('task').includes('assignment_create'));
+  assert.ok(!systemPromptFor('worker').includes('assignment_create'));
 }
 
 {
@@ -79,13 +77,13 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
   assert.equal(empty.items.length, 29);
   const byName = Object.fromEntries(empty.items.map(item => [item.name, item]));
   assert.equal(byName.ask_user.availability.assistant.reason, 'assistant-model-required');
-  assert.equal(byName.background_task.availability.assistant.reason, 'assistant-model-required');
+  assert.equal(byName.assignment_create.availability.assistant.reason, 'assistant-model-required');
   assert.equal(byName.deliver_file.availability.assistant.reason, 'assistant-model-required');
   const assistantOnly = toolCatalog({ assistantSelected: true });
   const partial = Object.fromEntries(assistantOnly.items.map(item => [item.name, item]));
   assert.equal(partial.ask_user.availability.assistant.exposed, true);
-  assert.equal(partial.background_task.availability.assistant.exposed, false);
-  assert.equal(partial.background_task.availability.assistant.reason, 'worker-model-required');
+  assert.equal(partial.assignment_create.availability.assistant.exposed, false);
+  assert.equal(partial.assignment_create.availability.assistant.reason, 'worker-model-required');
   assert.equal(partial.deliver_file.availability.assistant.exposed, true);
   assert.deepEqual(partial.deliver_file.requires.assistant, ['model']);
   assert.equal(partial.run_code.availability.assistant.exposed, true);
@@ -109,7 +107,7 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
   assert.equal(partial.edit_deliverable.availability.worker.reason, 'worker-model-required');
   const full = toolCatalog({ assistantSelected: true, workerSelected: true, hasAttachments: true });
   assert.equal(full.items.find(item => item.name === 'ask_user').availability.task.exposed, true);
-  assert.equal(full.items.find(item => item.name === 'background_task').roles.includes('task'), false);
+  assert.equal(full.items.find(item => item.name === 'assignment_create').roles.includes('task'), false);
   for (const item of full.items) {
     for (const role of item.roles) assert.equal(item.availability[role].exposed, true, `${item.name}:${role}`);
   }
@@ -171,11 +169,11 @@ for (const apiFormat of formats) {
   assertPlainTools(base, apiFormat);
 
   const delegated = payload(model, msgs, toolsForRequest({ role: 'assistant', hasWorker: true, hasAttachments: true }), null, 'assistant');
-  assert.deepEqual(requestToolNames(delegated, apiFormat), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES], apiFormat);
+  assert.deepEqual(requestToolNames(delegated, apiFormat), [...CRON_NAMES, 'ask_user', 'assignment_create', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES], apiFormat);
   assertPlainTools(delegated, apiFormat);
 
   const greeting = payload(model, msgs, toolsForRequest({ role: 'assistant', greeting: true, hasWorker: true, hasAttachments: true }), null, 'assistant');
-  assert.deepEqual(requestToolNames(greeting, apiFormat), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES], apiFormat);
+  assert.deepEqual(requestToolNames(greeting, apiFormat), [...CRON_NAMES, 'ask_user', 'assignment_create', 'run_code', ...DELIVERABLE_NAMES, ...ATTACHMENT_NAMES], apiFormat);
   assertPlainTools(greeting, apiFormat);
 
   const worker = payload(model, msgs, toolsForRequest({ role: 'worker', hasAttachments: true }), null, 'worker');
@@ -384,7 +382,7 @@ for (const apiFormat of formats) {
 {
   const model = modelFor('anthropic-messages');
   const client = scriptedClient([
-    toolEvents('anthropic-messages', 'background_task', { prompt: 'Write a report' }),
+    toolEvents('anthropic-messages', 'assignment_create', { prompt: 'Write a report' }),
     textEvents('anthropic-messages', 'Started the task.'),
   ]);
   const calls = [];
@@ -406,14 +404,14 @@ for (const apiFormat of formats) {
   assert.equal(calls[0].run, run);
   assert.equal(calls[0].run.worker.providerId, 'p');
   assert.equal(client.requests.length, 2);
-  assert.deepEqual(requestToolNames(client.requests[0], 'anthropic-messages'), [...CRON_NAMES, 'ask_user', 'background_task', 'run_code', ...DELIVERABLE_NAMES]);
+  assert.deepEqual(requestToolNames(client.requests[0], 'anthropic-messages'), [...CRON_NAMES, 'ask_user', 'assignment_create', 'run_code', ...DELIVERABLE_NAMES]);
   const dispatched = JSON.parse(client.requests[1].messages.at(-1).content[0].content);
-  assert.deepEqual(dispatched, { ok: true, taskId: 'mvs_task1', title: 'Write a report', status: 'queued' });
+  assert.deepEqual(dispatched, { ok: true, taskId: 'mvs_task1', sessionId:'mvs_task1', url:'#bunny/task/mvs_task1', title: 'Write a report', status: 'queued' });
 }
 {
   const model = modelFor('openai-completions');
   const client = scriptedClient([
-    toolEvents('openai-completions', 'background_task', { prompt: 'Do work' }),
+    toolEvents('openai-completions', 'assignment_create', { prompt: 'Do work' }),
     textEvents('openai-completions', 'Task could not start.'),
   ]);
   const run = { id: 'r-task-fail', model, read: false, worker: { providerId: 'p', modelId: 'w', apiFormat: 'openai-completions' } };
@@ -423,7 +421,7 @@ for (const apiFormat of formats) {
     check() {},
     async createTask() { throw Error('bunny_model_unavailable'); },
   }, () => {});
-  assert.deepEqual(segments, ['Task could not start.']);
+  assert.equal(segments[0], 'Task could not start.'); assert.match(segments[1], /未取得/);
   const failed = JSON.parse(client.requests[1].messages.at(-1).content);
   assert.deepEqual(failed, { ok: false, error: 'bunny_model_unavailable' });
 }

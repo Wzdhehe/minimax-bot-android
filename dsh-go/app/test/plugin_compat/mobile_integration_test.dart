@@ -77,7 +77,7 @@ void main() {
     expect(find.byType(Image), findsNothing);
     expect(find.text('退出并清除本机登录'), findsOneWidget);
   });
-  testWidgets('Public pages are merged; only version metadata reaches Node', (tester) async {
+  testWidgets('Catalog pages use explicit cursors and project version metadata', (tester) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       final next = call.arguments['cursor'] == '';
@@ -96,18 +96,21 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final admin = MobileAdmin((action, [args]) async {
       expect(action, 'plugins');
+      if (args?['op'] == 'marketPage') return {};
       expect(args!['op'], 'versions');
       expect(args['entries'][0].keys, unorderedEquals(['name', 'version']));
       return {
         'items': [
           {'action': 'install'},
-          {'action': 'install'},
         ],
       };
     });
-    final list = (await admin.catalog())['plugins'];
-    expect(list[0]['action'], 'install');
-    expect(list[1]['action'], 'unavailable');
+    final first = await admin.catalog();
+    expect(first['plugins'].single['action'], 'install');
+    expect(first['next'], 'next');
+    final second = await admin.page(first['next']);
+    expect(second['plugins'].single['action'], 'unavailable');
+    expect(second['next'], isEmpty);
   });
   testWidgets('Skill listing and switching do not load the body', (tester) async {
     var enabled = false;

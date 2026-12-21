@@ -17,8 +17,9 @@ abstract interface class LocalUpdates {
 }
 
 class BunnyPluginsPage extends StatefulWidget {
-  const BunnyPluginsPage({super.key, required this.admin});
+  const BunnyPluginsPage({super.key, this.openConnectors, required this.admin});
   final PluginAdmin admin;
+  final VoidCallback? openConnectors;
   @override
   State<BunnyPluginsPage> createState() => _Page();
 }
@@ -81,8 +82,8 @@ class _Page extends State<BunnyPluginsPage> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
               tr(
-                '新插件默认停用。启用后模型可以读取技能和参考资料。脚本需通过 Ubuntu 授权。',
-                'New plugins start disabled. Skills and references are readable when enabled. Scripts require Ubuntu authorization.',
+                '新插件默认停用。启用后模型可以读取技能和参考资料。脚本需通过 Ubuntu 授权。远程 MCP 需在连接器中单独配置。',
+                'New plugins start disabled. Skills and references are readable when enabled. Scripts require Ubuntu authorization. Configure remote MCP separately in Connectors.',
               ),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
@@ -141,9 +142,9 @@ class _Page extends State<BunnyPluginsPage> {
               leading: const Icon(Icons.hub_outlined),
               title: Text(server),
               trailing: TextButton(
-                onPressed: !enabled || busy || item["mobile"] == true
+                onPressed: !enabled || busy
                     ? null
-                    : () => refresh(() => widget.admin.connect(name, server)),
+                    : widget.openConnectors ?? () => refresh(() => widget.admin.connect(name, server)),
                 child: Text(values('connected').contains(server) ? tr('重新连接', 'Reconnect') : tr('连接', 'Connect')),
               ),
             ),

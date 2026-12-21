@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {checkedWakeSummary} from './bunny-dispatch-receipts.mjs';
 import { createHash } from 'node:crypto';
+const validChild=id=>typeof id==='string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 const digest = (...x) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export function dispatchKey(space, prompt, checks) {
   return digest(space ?? null, prompt.normalize('NFKC').trim().replace(/\s+/gu, ' '), checks ?? []);
@@ -133,7 +135,7 @@ export function autonomy({
       async execute() {
         if (!check()) return;
         if (name === 'assignment_send') {
-          await append({
+          const resumed=await append({
             sessionId: id,
             text: '临时故障后继续原任务。仅执行原始要求，所有审批保持有效。',
             rework: {
@@ -146,7 +148,8 @@ export function autonomy({
               },
             },
           });
-          return '已在原任务继续';
+          if(resumed?.sessionId!==id || !resumed.requestId || resumed.reused) throw Error('unconfirmed');
+          return '已在原任务继续排队，尚未确认执行';
         }
         // One compact replacement per original goal, including if replacement fails.
         const lineage = digest(
@@ -160,7 +163,9 @@ export function autonomy({
         if(replace){
           const result=await replace({old:id,project,key,valid:check,userWords:task.userWords,
             criteria:task.doneWhen,goal:'仅按原目标分步处理，控制上下文长度。不得扩大权限。\n'+task.goal});
-          return result?.ok?'已接手至 '+result.sessionId:undefined;
+          if(result?.ok!==true || result.takes_over!==id || !validChild(result.sessionId) ||
+             result.sessionId===id || (scope(result.sessionId)??null)!==project) throw Error('unconfirmed');
+          return '已接手至 [查看任务](#bunny/task/'+result.sessionId+')';
         }
         const replacement = await create({
           group,
@@ -171,7 +176,9 @@ export function autonomy({
           prompt: '仅按原目标分步处理，控制上下文长度。不得扩大权限。\n' + task.goal,
           valid: check,
         });
-        if (replacement?.sessionId && same(replacement.sessionId, group, project)) {
+        if(replacement?.status!=='accepted' || !validChild(replacement.sessionId) || replacement.sessionId===id ||
+            !same(replacement.sessionId,group,project)) throw Error('unconfirmed');
+        {
           for (const p of plans()) {
             const ids = JSON.parse(p.parents);
             if (p.dispatch === group && p.project === project && ids.includes(id))
@@ -182,7 +189,7 @@ export function autonomy({
               );
           }
         }
-        return '已重新派发精简任务';
+        return (replacement.reused?'已复用任务':'精简任务已登记')+' [查看任务](#bunny/task/'+replacement.sessionId+')';
       },
     };
   }
@@ -319,6 +326,8 @@ export function autonomy({
             prompt: payload.prompt + suffix,
             valid: check,
           });
+          if(child?.status!=='accepted' || !validChild(child.sessionId) || ids.includes(child.sessionId) ||
+              !same(child.sessionId,group,project)) throw Error('unconfirmed');
           retire(p.key, 'claimed');
           if(child?.sessionId)
             db.prepare('INSERT OR IGNORE INTO bunny_chief_edges VALUES(?,?,?,?,?)').run(main,child.sessionId,p.key,p.parents,project);
@@ -358,7 +367,7 @@ export function autonomy({
             results.push('任务状态已变化或执行结果未确认，请检查原任务。');
           }
         }
-        return results.length ? results.join('\n') : summary;
+        return results.length ? results.join('\n') : checkedWakeSummary(summary,rows);
       };
     },
   };

@@ -46,10 +46,15 @@ function setup(t) {
       assert.ok(x.rework.valid());
       x.rework.reserve();
       sent.push(x);
+      return {sessionId:x.sessionId,requestId:"queue-1",reused:false};
     },
     create: async (x) => {
       assert.ok(x.valid());
       created.push(x);
+      const sessionId="new"+created.length;
+      projects[sessionId]=x.project;
+      wake.track(sessionId,x.group);
+      return {sessionId,status:"accepted"};
     },
   };
   const chief = autonomy(config);
@@ -367,4 +372,16 @@ for(const verdict of ['revise','pass','changed']) test('only actual parents are 
     assert.deepEqual(calls,[['A','B']]);
     assert.equal(f.created.length,verdict==='pass'?1:0);
   } finally {await wake.close();}
+});
+test('wake rejects unsupported summary, empty replacement and missing dependency receipt',async t=>{
+  const f=setup(t);
+  const a=autonomy({...f.config,create:async()=>undefined});
+  a.fault('C','r','context_length_exceeded');
+  const exec=await a.prepare([failed()],'g','p',valid);
+  assert.match(await exec('已重新派发精简任务'),/未取得/);
+  assert.match(await exec(plan('assignment_create','C')),/未确认/);
+  a.defer(pending);
+  const rows=[passed('A'),passed('B')];
+  assert.equal(await a.release(rows,'g','p',valid),false);
+  assert.match(rows[0].dependencyError,/未确认/);
 });

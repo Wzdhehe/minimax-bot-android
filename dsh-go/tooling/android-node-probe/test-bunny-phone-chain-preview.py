@@ -4,8 +4,8 @@ from pathlib import Path
 
 fixture = Path(__file__).with_name('test-bunny-preview.py')
 src = fixture.read_text()
-head = src[:src.index('            if step == 11:')].replace('range(15):','range(2):')
-tail = src[src.index("            child.stdin.write(b'q')"):src.index("print('PASS:")]
+head = src[:src.index('            if step == 11:')].replace('range(16)):','range(2)):')
+tail = src[src.index("            child.stdin.write(b'q')"):src.index("if os.environ.get('BUNNY_HELPER_ONLY')!=")]
 head = head.replace("['worker'] * 6","['worker'] * 12")
 head = head.replace('const read = io.', 'const phoneLog=[]; const read = io.')
 start = head.index("    if (web?.browser === 'status')")

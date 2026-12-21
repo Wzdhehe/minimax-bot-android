@@ -66,7 +66,15 @@ class MobileAdmin implements MarketAdmin, LocalUpdates, PagedMarket {
   }
 
   @override
-  Future<void> connect(String name, String server) async => throw UnsupportedError('MCP');
+  Future<void> connect(String name, String server) async {
+    final data=await mcp('list');
+    final row=(data['services'] as List).cast<PluginInfo>().singleWhere((s)=>s['plugin']==name && s['id']=='$name.$server', orElse:()=>throw StateError('mcp_registration_required'));
+    await mcp('enable',{'owner':data['owner'],'id':row['id'],'generation':row['generation']});
+  }
+  Future<PluginInfo> mcp(String op,[PluginInfo fields=const {}]) async {
+    final data=await _channel.invokeMapMethod('bunnyMcp',{...fields,'op':op});
+    return jsonDecode(jsonEncode(data)) as PluginInfo;
+  }
   Future<Uint8List?> pick(bool skill) async {
     final file = await FilePicker.pickFile();
     if (file == null) return null;

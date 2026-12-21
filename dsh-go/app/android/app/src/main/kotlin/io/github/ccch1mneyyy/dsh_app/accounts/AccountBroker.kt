@@ -18,9 +18,8 @@ import okhttp3.*
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
-private class AndroidVault(ctx:Context):Vault {
-    private val file=AtomicFile(File(ctx.noBackupFilesDir,"bunny-subscription.cn"))
-    private val alias="bunny.mcode.cn.v1"
+internal class AndroidVault(ctx:Context, private val alias:String="bunny.mcode.cn.v1", fileName:String="bunny-subscription.cn"):Vault {
+    private val file=AtomicFile(File(ctx.noBackupFilesDir,fileName))
     private fun cipher(write:Boolean, iv:ByteArray?=null):Cipher {
         val store=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val key=store.getKey(alias,null) as? SecretKey ?: run {
@@ -98,6 +97,7 @@ internal object AccountBroker {
         }
     }
 
+    fun mcpProfile(ctx:Context)=account(ctx).let { s-> synchronized(s){ if(s.signedIn()) "profile-"+s.active else "local" } }
     fun signedIn(ctx:Context)=account(ctx).let {s->synchronized(s){s.signedIn()}}
     private fun json(req:Request):JSONObject {
         val obj=JSONObject(String(fetch(req),Charsets.UTF_8))
