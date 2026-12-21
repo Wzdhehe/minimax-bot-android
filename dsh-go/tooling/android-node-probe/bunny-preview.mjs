@@ -5,6 +5,7 @@ import {
   permissionDigest, coordinate, quoteOf, fileOf, toolCatalog, payload, requestByteLength, systemPromptFor, toolsForRequest,
   PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES, MODEL_REQUEST_MAX_BYTES,
 } from './bunny-actions.mjs';
+import {pluginPublication} from './bunny-plugin-publication.mjs';
 import {progressStore} from './bunny-harness-v2.mjs';
 import {shortTitle} from '../../runtime/minimax-bot-host/bunny-history-directory.mjs';
 import {createToolRuntime} from './bunny-tool-runtime-v2.mjs';
@@ -401,7 +402,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const { mobilePlugins } = await import('../bunny-plugins/mobile.generated.mjs');
   if(!toolRuntime && toolHost) toolRuntime=createToolRuntime({...toolHost,
     storage:serviceStore(main.rawDb),testLoopback:false});
-  const plugins = await mobilePlugins(main.rawDb,Boolean(toolRuntime));
+  const publication=toolRuntime?.syncPlugins ? pluginPublication(toolRuntime,()=>plugins.available()) : null;
+  const plugins=await mobilePlugins(main.rawDb,Boolean(publication),
+    publication ? snapshot=>publication.publish(snapshot,runtimeCtx) : undefined);
+  if(publication) toolRuntime=publication.guarded;
   const notes = createBunnyNotes({ db: main.rawDb, now });
   const briefs=createBriefs(main.rawDb,now,id=>worklines.sessionSpace(id));
   const files = createDeliverableStore({ db: main.rawDb });
@@ -754,7 +758,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   if (typeof mainView?.sessionId !== 'string' || !mainView.sessionId) throw Error('preview_main_unavailable');
   mainSessionId = mainView.sessionId;
   const runtimeCtx={sessionId:mainSessionId,signal,check:()=>enabled()};
-  const syncRemote=()=>toolRuntime?.syncPlugins?.(plugins.runtimeSnapshot(),runtimeCtx);
+  const syncRemote=()=>publication?.publish(plugins.runtimeSnapshot(),runtimeCtx);
   if(toolRuntime){
     await syncRemote();
     await toolRuntime.lifecycle?.('SessionStart',runtimeCtx);
@@ -1606,13 +1610,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (path === '/plugins') {
       try {
         if(body?.op==='mcp' && toolRuntime)return await toolRuntime.manage(body.request,runtimeCtx);
-        const result=await plugins.request(body);
-        if(['install','enable','delete'].includes(body?.op) || (body?.op==='repository' && body.confirm))await syncRemote();
-        return result;
+        return await plugins.request(body);
       }
       catch (e) {
         return {pluginError: ['NO_MATCH','INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
-          'PLUGIN_DISABLED','TREE_MISMATCH','ARCHIVE_MISMATCH','SKILL_CONFLICT'].includes(e.message)
+          'PLUGIN_BUSY','RUNTIME_RECOVERY_REQUIRED','PLUGIN_DISABLED','TREE_MISMATCH','ARCHIVE_MISMATCH','SKILL_CONFLICT'].includes(e.message)
           ? e.message : 'INVALID_PACKAGE'};
       }
     }

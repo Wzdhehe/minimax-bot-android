@@ -1731,6 +1731,11 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       check();
       if(index && agent==='task' && run.takeSteering && await steer()) continue stepsLoop;
       const action=actions[index];
+      // Canonicalize before permission signatures, planning or replay.
+      if(action.name==='skill_run'){
+        if(agent!=='task'||depth||!run.ubuntu?.tools.some(t=>t.name==='ubuntu_skill'))throw Error('tool_not_allowed');
+        action.name='ubuntu_skill';
+      }
       if(agent==='task' && action.name==='read_tool_page'){
         const sequence=++toolSequence;
         emitToolCall({phase:'started',sequence,name:action.name});
@@ -2027,7 +2032,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           if(taskPTC && !canRead(toolName)) return JSON.stringify({ok:false,error:'tool_not_allowed'});
           if (typeof toolName !== 'string' || !toolName) return JSON.stringify({ ok: false, error: 'invalid_request' });
           if (signal?.aborted) return JSON.stringify({ ok: false, error: 'aborted' });
-          if (isRemote(toolName) || isUbuntu(toolName) || toolName === 'skill' || isChief(toolName) || toolName === 'browser' || toolName === 'phone_flow' || toolName === 'mmx' || isNote(toolName) || isHistoryTool(toolName) || isWeb(toolName) || isSchedule(toolName) || toolName === 'run_code' || toolName === 'ask_user' || toolName === 'background_task') {
+          if (isRemote(toolName) || isUbuntu(toolName) || toolName === 'skill' || toolName.startsWith('skill_') || isChief(toolName) || toolName === 'browser' || toolName === 'phone_flow' || toolName === 'mmx' || isNote(toolName) || isHistoryTool(toolName) || isWeb(toolName) || isSchedule(toolName) || toolName === 'run_code' || toolName === 'ask_user' || toolName === 'background_task') {
             return JSON.stringify({ ok: false, error: 'tool_not_allowed' });
           }
           if (!tools.some(tool => tool.name === toolName)) return JSON.stringify({ ok: false, error: 'unexpected_action' });
@@ -2186,6 +2191,10 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         if (action.name==='skill' && action.params.name===browserSkill && needsGuide && run.browser && browserOwner(run)) {
           guideLoaded=true;
           result=JSON.stringify({ok:true,name:browserSkill,content:browserGuide});
+        } else if (['skill_list_files','skill_read_file'].includes(action.name)) {
+          if(depth || !mobileSkills?.file) throw Error('tool_not_allowed');
+          const read=p=>mobileSkills.file(action.name,p);
+          result=toolRuntime?.skill ? await toolRuntime.skill(action.params,remoteCtx,read) : read(action.params);
         } else if (action.name==='skill' && !mobileSkills) result='{"ok":false,"error":"unknown_skill"}';
         else result = action.name === 'skill' ? (toolRuntime?.skill
           ? await toolRuntime.skill(action.params,remoteCtx,p=>mobileSkills.read(p))
@@ -2270,6 +2279,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       parameters:object({task_id:string,offset:{type:'integer',minimum:0},wait_ms:{type:'integer',minimum:0}},['task_id']),
     });
   }
+  if(mobileSkills?.fileTools) requestTools.push(...mobileSkills.fileTools);
   if (mobileSkills || (needsGuide && run.browser && browserOwner(run))) requestTools.push(mobileSkills?.tool??skillTool);
   // A final screenshot remains leased until this model request consumes it.
   // The next plan still requires a new approval bound to the original app.
@@ -2284,6 +2294,8 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
     }
   }
   if (role === 'task' && run.ubuntu) {
+    const script=run.ubuntu.tools.find(t=>t.name==='ubuntu_skill');
+    if(script && mobileSkills) requestTools.push({...script,name:'skill_run'});
     for (const tool of run.ubuntu.tools) if (!requestTools.some(t=>t.name===tool.name)) requestTools.push(tool);
   }
   if (browserOwner(run) && run.browser) requestTools.push(run.browserVision===false ? textBrowserTool : browserTool);
