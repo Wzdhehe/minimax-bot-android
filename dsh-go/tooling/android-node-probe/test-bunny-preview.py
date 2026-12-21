@@ -334,6 +334,7 @@ with tempfile.TemporaryDirectory() as work:
                 action('session_list',{})
                 action('session_get',dict(sessionId=other))
                 action('session_messages',dict(sessionId=other))
+                action('assignment_claim_verdict',dict(session_id=other))
                 action('assignment_summary',dict(sessionId=other,summary='Verified ALPHA'))
                 request('bunny/send',dict(text='Check the completed work and close it',dispatchProject=project))
                 row=wait_for('completed')['messages'][-1]
