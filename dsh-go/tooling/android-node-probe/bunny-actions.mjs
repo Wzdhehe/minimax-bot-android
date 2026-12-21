@@ -25,7 +25,8 @@ import {
 
 import {newBudget,chiefPrompt} from './bunny-rounds.mjs';
 import {verdictNotices} from './bunny-chief-verdict.mjs';
-import { chiefTools, isChief } from './bunny-chief.mjs';
+import { storedCriterion } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
+import { chiefTools, isChief, creationArgs } from './bunny-chief.mjs';
 import {cacheTokens,streamSafely,pageTool,resultPages,resumeTools} from './bunny-harness-v2.mjs';
 import {executionWindow,compactSteps} from './bunny-harness.mjs';
 import {evidenceTool,grantEvidence,borrowHandoff,childRoles,helperTool} from './bunny-evidence.mjs';
@@ -1133,6 +1134,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
   // Keep the first outcome even on an uncertain failure. A second tool name
   // or call ID must not replay a write within the same user turn.
   const attemptedAssignments = new Map();
+  const requestKeys = new Map();
   let guideLoaded = run.permission?.action==='browser' && run.permission.allow;
   const needsGuide = !!run.requireBrowserSkill;
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
@@ -1805,7 +1807,17 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       }
       if (isChief(action.name) && (action.name !== 'assignment_create' || Object.hasOwn(action.params,'takes_over') || Object.hasOwn(action.params,'review_of'))) {
         if (!chief || agent !== 'assistant' || depth !== 0) throw Error('unexpected_action');
-        let result=await chief.invoke(action.name,action.params);
+        let result;
+        if(action.name==='assignment_create'){
+          try {
+            const {params}=creationArgs(action.params,run.dispatchWords??latestUserText);
+            // Reviews and replacements use the original task's criteria.
+            const {done_when,...control}=params;
+            if(done_when!==undefined && (!Array.isArray(done_when) || !done_when.length ||
+              done_when.length>8 || done_when.some(c=>!storedCriterion(c)))) throw Error('bunny_task_invalid');
+            result=await chief.invoke(action.name,control);
+          } catch { result={ok:false,error:'bunny_task_invalid'}; }
+        } else result=await chief.invoke(action.name,action.params);
         receipts.observed(action.name,result);
         check();
         if (result.body && !run.permission) {
@@ -1991,21 +2003,25 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       if (action.name === 'assignment_create') {
         if (Object.hasOwn(action.params,'takes_over')) throw Error('unexpected_action');
         if (!run.worker || depth > 0 || agent === 'task') throw Error('unexpected_action');
-        const prompt = clean(action.params.prompt, typeof createTask === 'function' ? 16000 : 32000);
         if (typeof createTask === 'function') {
           let result;
           try {
-            if(Object.keys(action.params).some(k=>
+            const {params,title,requestId}=creationArgs(action.params,run.dispatchWords??latestUserText);
+            const prompt=clean(params.prompt,16000);
+            if(Object.keys(params).some(k=>
               !['prompt','purpose','space_id','done_when','doneWhen','depends_on'].includes(k))) throw Error('bunny_task_invalid');
-            const {purpose,space_id,done_when,doneWhen}=action.params;
+            const {purpose,space_id,done_when,doneWhen}=params;
             if ((done_when!==undefined && doneWhen!==undefined) ||
                 (purpose!==undefined && (typeof purpose!=='string' || !purpose.trim() || purpose.length>500)))
               throw Error('bunny_task_invalid');
             const checks = doneWhen??done_when;
             if (checks !== undefined && (!Array.isArray(checks) || checks.length > 8 ||
-                checks.some(item=>typeof item !== 'string' || !item.trim() || item.length > 500 || item.includes('⟦check:'))))
+                !checks.length || checks.some(item=>{
+                  if(JSON.stringify(item).includes('⟦check:')) return true;
+                  return storedCriterion(item).length>(typeof item==='string'?500:2000);
+                })))
               throw Error('bunny_task_invalid');
-            const parents=action.params.depends_on;
+            const parents=params.depends_on;
             if(parents!==undefined && (action.name!=='assignment_create'||!Array.isArray(parents)||!parents.length||
               parents.some(id=>typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(id))))throw Error('bunny_task_invalid');
             if (space_id!==undefined && !run.spaceId && run.selectProject && action.name==='assignment_create') {
@@ -2015,9 +2031,13 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
             if (space_id!==undefined && space_id!==run.spaceId) throw Error('bunny_task_invalid');
             const goal=purpose?prompt+'\nPurpose: '+purpose:prompt;
             const key=JSON.stringify([run.spaceId,goal,parents,checks??[]]);
+            if(requestId!==undefined){
+              if(requestKeys.has(requestId) && requestKeys.get(requestId)!==key) throw Error('bunny_task_invalid');
+              requestKeys.set(requestId,key);
+            }
             if(!attemptedAssignments.has(key)) {
               attemptedAssignments.set(key,Promise.resolve().then(()=>createTask({
-                ...(parents?{parents}:{}),prompt:goal,callId:action.id,run,latestUserText,
+                ...(parents?{parents}:{}),...(title?{title:title.trim()}:{}),prompt:goal,callId:action.id,run,latestUserText,
                 ...(checks?.length ? {doneWhen:checks} : {})
               })));
             }
@@ -2025,7 +2045,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
             const accepted=receipts.record(created);
             result = created?.status==='waiting_for_dependencies' ? JSON.stringify({ok:true,...created}) :
               accepted
-              ? JSON.stringify({ ok: true, taskId: created.sessionId, sessionId:created.sessionId,
+              ? JSON.stringify({ ok: true, taskId: created.sessionId, ...(action.params.content!==undefined?{session_id:created.sessionId}:{}), sessionId:created.sessionId,
                   url:'#bunny/task/'+created.sessionId, title: typeof created.title === 'string' ? created.title : '', status: created.reused?'existing':'queued', ...(created.reused?{reused:true}:{}) })
               : JSON.stringify({ ok: false, error: 'bunny_task_unavailable' });
           } catch (error) {
@@ -2038,6 +2058,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
           continue;
         }
+        const prompt=clean(action.params.prompt??action.params.content,32000);
         let legacyPrompt = prompt;
         const attached = turnFiles?.attachments?.items ?? [];
         if (attached.length) {

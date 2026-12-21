@@ -1545,10 +1545,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     invalidate:(id=mainSessionId)=>{plugins.clearSession(id);usageAnchors.invalidate(id);},
     filesMeta:ids=>files.filesMeta(ids),
   });
-  async function createTaskForRun({ prompt, callId, run: mainRun, latestUserText, doneWhen, parents, handoff }) {
+  async function createTaskForRun({ prompt, title:requestedTitle, callId, run: mainRun, latestUserText, doneWhen, parents, handoff }) {
     if(parents){
       return chiefControl.defer({group:mainRun.id,project:mainRun.spaceId??worklines.sessionSpace(parents[0])??null,
-        parents,prompt,latestUserText:mainRun.dispatchWords??latestUserText,doneWhen});
+        parents,prompt,title:requestedTitle,latestUserText:mainRun.dispatchWords??latestUserText,doneWhen});
     }
     const workerRun = mainRun?.worker;
     if (!workerRun || typeof workerRun.providerId !== 'string' || !workerRun.providerId ||
@@ -1557,7 +1557,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       ...(typeof workerRun.effort === 'string' && workerRun.effort ? { effort: workerRun.effort } : {}),
       ...(Number.isSafeInteger(workerRun.contextWindow) ? { contextWindow: workerRun.contextWindow } : {}),
       ...(Number.isSafeInteger(workerRun.maxTokens) ? { maxTokens: workerRun.maxTokens } : {}) };
-    const title = mainRun.cron?.cronName || shortTitle(prompt,mainRun.dispatchWords??latestUserText,prompt.split('\nPurpose: ').at(1)) || '后台任务';
+    const title = mainRun.cron?.cronName || requestedTitle || shortTitle(prompt,mainRun.dispatchWords??latestUserText,prompt.split('\nPurpose: ').at(1)) || '后台任务';
     const created = await assignments.create({
       callerSessionId: mainSessionId, title, content: prompt,
       ...(mainRun.spaceId ? {space:mainRun.spaceId} : {}),
