@@ -28,15 +28,16 @@ export function createChildSessions(db, generation) {
       if (!valid()) return {};
       const id=previous?.id??randomUUID();
       const answer=safeText(text,MAX_BYTES);
-      const output=(previous ? previous.output+'\n' : '')+answer;
+      const output=(previous && !previous.fork ? previous.output+'\n' : '')+answer;
       if (Buffer.byteLength(output)>MAX_BYTES || text.length>MAX_BYTES)
         return {continuation_error:'child_output_limit'};
       const pairs=previous ? JSON.parse(previous.pairs) : [];
       // Keep the original objective and recent complete exchanges. Larger
       // results remain accessible by byte offset without reinjecting them.
-      pairs.push([crop(safeText(prompt,8000),1500),crop(answer,3000)]);
+      const instructions=[prompt,...(previous?.corrections??[])].join('\n');
+      pairs.push([crop(safeText(instructions,16000),1500),crop(answer,3000)]);
       if (pairs.length>4) pairs.splice(1,pairs.length-4);
-      if (previous) {
+      if (previous && !previous.fork) {
         const changed=db.prepare(`UPDATE bunny_child_context SET pairs=?,output=?,revision=revision+1,web=?
           WHERE id=? AND owner=? AND project=? AND epoch=? AND revision=?`)
           .run(JSON.stringify(pairs),output,Number(web && !!previous.web),id,...key,previous.revision);
@@ -132,6 +133,14 @@ export function createChildSessions(db, generation) {
         .filter(row=>args.status===undefined || row.status===args.status);
       return {ok:true,untrusted:true,tasks};
     }
-    return {record,append,output,recent,query};
+    function fork(id) {
+      const row=get(id);
+      if(!row || busy.has(id)) return;
+      const history=JSON.parse(row.pairs).flatMap(([user,answer])=>[
+        {role:'user',content:user},{role:'assistant',content:answer},
+      ]);
+      return {role:row.role,pairs:row.pairs,history};
+    }
+    return {record,append,output,recent,query,valid,fork};
   };
 }

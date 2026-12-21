@@ -190,13 +190,15 @@ export function mainHelpers({ model, limit, execute, ctx, web, onUsage, controls
     running++;
     const role = args.subagent_type;
     const controller=new AbortController();
-    const signal=ctx.signal ? AbortSignal.any([ctx.signal,controller.signal]) : controller.signal;
+    const signal=AbortSignal.any([ctx.signal,controller.signal,continuation?.signal].filter(Boolean));
     const check=()=>{ctx.check(); signal.throwIfAborted();};
     const release=controls?.register(role,controller);
     try {
+      check();
+      continuation?.admit?.();
       const allowedWeb=!evidence && web && (!continuation || continuation.previous.web);
       const result = await execute({
-        history:continuation?.history,
+        steering:continuation,history:continuation?.history,
         model,
         prompt: args.prompt + '\nCompletion criterion: ' + args.done_when,
         grant: evidence ?? { role, web:allowedWeb && ((name,params)=>{check();return web(name,params,signal);}) },

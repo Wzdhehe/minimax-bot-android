@@ -27,7 +27,8 @@ export function createSubagents({ db, execute }) {
     child.controller.abort();
   }
   async function run(ctx, prompt, model, grant, sessions, continuation) {
-    const { sessionId, turnId, signal } = ctx;
+    const { sessionId, turnId } = ctx;
+    const signal=continuation?.signal ? AbortSignal.any([ctx.signal,continuation.signal]) : ctx.signal;
     const controller = new AbortController();
     const cancel = () => controller.abort();
     const id = randomUUID();
@@ -46,7 +47,9 @@ export function createSubagents({ db, execute }) {
     };
     try {
       check();
+      continuation?.admit?.();
       const text = await execute({
+        steering:continuation,
         model, prompt, grant, history:continuation?.history, signal:controller.signal, check,
         onUsage(usage,cached,retries) {
           check();
