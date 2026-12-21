@@ -126,3 +126,18 @@ test('approved helper evidence is offline, has no continuation handle and requir
   await invoke({...run,ask:null,permission});
   assert.equal(calls,1);
 });
+
+test('a model flag cannot reopen a stopped review or close without a user-requested fresh verdict',async()=>{
+  let gate='stopped',rechecked=false;
+  const chief=createChief({tasks:{getTask:async()=>({sessionId:'a',title:'t',state:'completed',turnId:'r'})},
+    inScope:()=>true,check(){},review:async()=>({gate,verdict:gate==='claimed'?'pass':'stopped',
+      current:()=>true,revision:'r',rechecked,requestReview(){assert.fail();},reportKey:'report',reviewer:['p','m']})});
+  const close=user_asked_recheck=>chief.invoke('assignment_summary',{sessionId:'a',summary:'ok',user_asked_recheck});
+  assert.equal((await close(true)).ok,false);
+  assert.equal((await chief.invoke('assignment_create',{review_of:'a',prompt:'check'})).ok,false);
+  gate='claimed';
+  assert.equal((await close(true)).ok,false);
+  rechecked=true;
+  assert.equal((await close(false)).ok,false);
+  assert.ok((await close(true)).body);
+});

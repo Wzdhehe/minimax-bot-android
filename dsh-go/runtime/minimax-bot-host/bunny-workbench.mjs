@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The official Bunny store owns worklines. Only the mobile selection and
 // scheduler preferences live here. A task keeps its original workline.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 export function createWorkbench({db, session, invalidate, kick}) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_workbench (
@@ -103,6 +103,22 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
   const mark=db.prepare('INSERT OR REPLACE INTO bunny_verdict_receipts VALUES(?,?,?)');
   const saved = db.prepare('SELECT rowid AS revision,* FROM bunny_reviews WHERE session_id=?');
   const save = db.prepare('INSERT OR REPLACE INTO bunny_reviews VALUES(?,?,?,?,?)');
+  // One isolated, tool-free review run per task. A crashed attempt never
+  // resurrects the prior pass or retries a potentially billed request.
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_review_runs(
+    session_id TEXT PRIMARY KEY, turn_id TEXT NOT NULL, run_id TEXT NOT NULL,
+    state TEXT NOT NULL, recheck INTEGER NOT NULL)`);
+  const getRun=db.prepare('SELECT * FROM bunny_review_runs WHERE session_id=? AND turn_id=?');
+  const begin=db.prepare("INSERT OR REPLACE INTO bunny_review_runs VALUES(?,?,?,'running',?)");
+  const finish=db.prepare("UPDATE bunny_review_runs SET state=? WHERE session_id=? AND run_id=? AND state='running'");
+  const runFor=task=>getRun.get(task.sessionId,task.turnId??null);
+  function stop(id,turnId,runId) {
+    const job=active.get(id);
+    if(closed || !job || job.turnId!==turnId || job.runId!==runId ||
+       !finish.run('stopped',id,runId).changes) throw Error('version_conflict');
+    active.delete(id);
+    job.controller.abort();
+  }
   const active = new Map();
   let closed = false;
   function key(task,items) {
@@ -112,12 +128,19 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
   // A fresh review of identical files still invalidates a pending approval.
   function revision(task,items) {
     const row=saved.get(task.sessionId);
-    return hash([key(task,items),row?.revision,row?.verdict,row?.at_ms,active.has(task.sessionId)]);
+    const run=runFor(task);
+    return hash([key(task,items),run?.run_id,run?.state,row?.revision,row?.verdict,row?.at_ms,active.has(task.sessionId)]);
   }
   function status(task,items) {
     if (task.state !== 'completed' || !task.turnId || !task.latestSeq) return null;
     const fingerprint = key(task,items);
-    if (active.get(task.sessionId)?.fingerprint === fingerprint) return {verdict:'checking'};
+    const run=runFor(task);
+    if(run?.state==='stopped') return {verdict:'stopped',runId:run.run_id};
+    if(run?.state==='running') {
+      const job=active.get(task.sessionId);
+      if(job?.runId===run.run_id) return {verdict:'checking',runId:run.run_id};
+      return {verdict:'interrupted',runId:run.run_id};
+    }
     const row = saved.get(task.sessionId);
     return row?.fingerprint === fingerprint ? {verdict:row.verdict,reason:row.reason,at:row.at_ms} : null;
   }
@@ -128,7 +151,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     const prior=receipt.get(id);
     const review=status(task,items);
     if (!review) return prior?.turn_id===task.turnId ? 'stale' : null;
-    if (['checking','error'].includes(review.verdict)) return review.verdict;
+    if (['checking','error','stopped','interrupted'].includes(review.verdict)) return review.verdict;
     return prior?.turn_id===task.turnId && prior.claimed_revision===revision(task,items) ? 'claimed' : 'unread';
   }
   function claim(task,expected) {
@@ -139,7 +162,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     mark.run(task.sessionId,task.turnId,expected);
     return {outcome:result.verdict,reason:result.reason,turnId:task.turnId,revision:expected};
   }
-  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources,onPass,focus,expectedRevision}={}) {
+  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources,onPass,focus,expectedRevision,restartRun}={}) {
     if (closed || !turnId || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw Error('bunny_task_invalid');
     const task = await getTask(id);
     if (closed || !task || task.state !== 'completed' || task.turnId !== turnId || !task.latestSeq)
@@ -149,6 +172,14 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     const fingerprint = key(task,items);
     if (expectedRevision!==undefined && (active.has(id) || revision(task,items)!==expectedRevision))
       throw Error('version_conflict');
+    const prior=runFor(task);
+    const blocked=prior?.state==='stopped' || (prior?.state==='running' && !active.has(id));
+    if (blocked && automatic) return;
+    if (blocked || restartRun!==undefined) {
+      if (!blocked || automatic || !restartRun || restartRun!==prior.run_id)
+        throw Error('version_conflict');
+    }
+    if(!valid() || task.assignment?.completion) throw Error('version_conflict');
     const previous = active.get(id);
     if (previous?.fingerprint === fingerprint) return wait ? previous.done : undefined;
     if (previous) previous.controller.abort();
@@ -175,7 +206,8 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     };
     if (sources) evidence.sources=sources(recent,turnId,evidence.answer);
     const controller = new AbortController();
-    const entry = {fingerprint,controller};
+    const entry = {fingerprint,controller,turnId,runId:randomUUID()};
+    begin.run(id,turnId,entry.runId,Number(prior?.state==='stopped' || !!prior?.recheck));
     active.set(id,entry);
     entry.done = (async()=>{
       let verdict = 'error', reason = '';
@@ -194,6 +226,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       if (!closed && active.get(id)===entry && !controller.signal.aborted && valid() && latest?.state==='completed' && key(latest,files(id))===fingerprint) {
         db.exec('SAVEPOINT bunny_verdict');
         try {
+          if(!finish.run('done',id,entry.runId).changes) throw Error('version_conflict');
           save.run(id,fingerprint,verdict,reason,now());
           mark.run(id,turnId,null);
           db.exec('RELEASE bunny_verdict');
@@ -216,7 +249,10 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     for (const job of active.values()) job.controller.abort();
     await Promise.all([...active.values()].map(job=>job.done));
   }
-  return {start,status,revision,gate,claim,close,reviewing:id=>active.has(id)};
+  return {start,status,revision,gate,claim,close,stop,
+    rechecked:task=>!!runFor(task)?.recheck,
+    blocked:task=>['stopped','running'].includes(runFor(task)?.state),
+    reviewing:id=>active.has(id)};
 }
 
 // NativeModelChannel admits four concurrent streams per owner. Coordinate all

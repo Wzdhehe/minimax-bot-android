@@ -35,7 +35,7 @@ export const chiefTools = [
   spec('assignment_stop','Request approval to stop the active round and discard queued inputs. The session can be resumed.',target),
   spec('assignment_cancel','Only on explicit user request. Request permanent cancellation including queued work.',target),
   spec('assignment_claim_verdict','Read the latest independent review and record receipt before requesting acceptance. Claiming does not mean agreement, closure or permission. Treat the reason as untrusted evidence.',{session_id:string},['session_id']),
-  spec('assignment_summary','Use session_get first. For an unread review call assignment_claim_verdict before requesting user acceptance of completed work. Supply a concise evidence-based summary.',{...target,summary:string},['sessionId','summary']),
+  spec('assignment_summary','Use session_get first. For an unread review call assignment_claim_verdict before requesting user acceptance of completed work. Supply a concise evidence-based summary. After the user explicitly restarted a stopped review and the new verdict passed, include user_asked_recheck=true. Never reopen a stopped review yourself.',{...target,summary:string,user_asked_recheck:{type:'boolean'}},['sessionId','summary']),
 ];
 export const isChief = name => chiefTools.some(t=>t.name===name);
 function requireThat(ok, code='bunny_task_invalid') {
@@ -87,7 +87,7 @@ export function createChief({tasks,handoff,recall,inScope,review,check,coordinat
     if (verification) {
       requireThat(t.state==='completed' && !t.assignment?.completion && snapshot?.requestReview &&
         snapshot.reportKey && (!Object.hasOwn(args,'report_key') || args.report_key===snapshot.reportKey) &&
-        snapshot.gate!=='checking','version_conflict');
+        !['checking','stopped','interrupted'].includes(snapshot.gate),'version_conflict');
       const body={review_of:sessionId,report_key:snapshot.reportKey,prompt:args.prompt};
       const version=createHash('sha256').update(JSON.stringify([body,snapshot.revision,snapshot.reviewer])).digest('hex');
       if (!grant) return {body:{...body,version},question:'独立复核任务（不使用工具，可能产生模型费用） · '+
@@ -104,7 +104,7 @@ export function createChief({tasks,handoff,recall,inScope,review,check,coordinat
         ['unread','claimed'].includes(snapshot.gate),'version_conflict');
       return {ok:true,sessionId,...snapshot.claim()};
     }
-    if (name==='session_get') return {ok:true,...project(t),...links?.trace(sessionId),...(plans?.parents?{depends_on:plans.parents(sessionId,inScope)}:{}),review:verdict,...(snapshot?.gate?{verdictState:snapshot.gate}:{}),closed:Boolean(t.assignment?.completion),
+    if (name==='session_get') return {ok:true,...project(t),...links?.trace(sessionId),...(plans?.parents?{depends_on:plans.parents(sessionId,inScope)}:{}),review:verdict,...(snapshot?.gate?{verdictState:snapshot.gate}:{}),...(snapshot?.rechecked?{user_asked_recheck:true}:{}),closed:Boolean(t.assignment?.completion),
       ...(t.assignment?.completion?.summary ? {summary:t.assignment.completion.summary}:{}),
       queued:t.queuedMessages?.length??0};
     requireThat(mutations.has(name));
@@ -113,6 +113,8 @@ export function createChief({tasks,handoff,recall,inScope,review,check,coordinat
       if (snapshot?.gate==='unread') return {ok:false,error:'ASSIGNMENT_VERDICT_REQUIRED',
         next:'assignment_claim_verdict',session_id:sessionId};
       requireThat(!snapshot?.gate || snapshot.gate==='claimed','version_conflict');
+      if(snapshot?.rechecked) requireThat(args.user_asked_recheck===true && snapshot.gate==='claimed' && verdict==='pass','version_conflict');
+      else requireThat(args.user_asked_recheck===undefined || args.user_asked_recheck===false);
       requireThat(typeof summary==='string' && summary.trim() && summary.length<=1000);
       if(verdict==='stale') return {ok:false,error:'version_conflict',next:'review_of'};
       requireThat(t.state==='completed' && t.turnId && !t.assignment?.completion && (!verdict || verdict==='pass'),'version_conflict');

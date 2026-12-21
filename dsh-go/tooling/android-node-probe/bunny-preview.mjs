@@ -669,6 +669,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
               return {
                 ...request,
                 verdict:reviews.status(page.task,items)?.verdict ?? null,
+                rechecked:reviews.rechecked(page.task),
                 gate:reviews.gate(page.task,items),
                 claim:()=>reviews.claim(page.task,revision),
                 revision,
@@ -1381,7 +1382,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     autonomy:chiefControl,
     async supplement(id,valid){
       const task=await tasks.getTask(id);
-      const allowed=()=>valid() && enabled() && !current && !saving && !pendingTaskWrites &&
+      const allowed=()=>valid() && task && !reviews.blocked(task) && enabled() && !current && !saving && !pendingTaskWrites &&
         board.read().auto_wake && board.read().auto_review && board.read().auto_rework;
       if(!allowed() || task?.state!=='completed' || !task.turnId || task.assignment?.completion) return false;
       const reason='仅核对原结论与同组证据的冲突，复查原有来源、时间和单位。不得执行外部操作、重复交付或扩展授权。';
@@ -1642,8 +1643,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       return {accepted:true};
     }
     if (path === '/review') {
-      if (!onlyKeys(body,['sessionId','turnId'])) throw Error('bunny_task_invalid');
-      await reviews.start(body.sessionId, body.turnId, {sources:observedSources,onPass(id) {
+      if (!onlyKeys(body,['sessionId','turnId','op','runId']) ||
+          (body.op!==undefined && (!['stop','restart'].includes(body.op) || typeof body.runId!=='string')) ||
+          (body.op===undefined && body.runId!==undefined)) throw Error('bunny_task_invalid');
+      if(body.op==='stop'){
+        reviews.stop(body.sessionId,body.turnId,body.runId);
+        return {accepted:true};
+      }
+      await reviews.start(body.sessionId, body.turnId, {restartRun:body.runId,sources:observedSources,onPass(id) {
         if (board.read().auto_wake && board.read().auto_review && chiefControl.needsVerdict(id))
           chiefWake.recheck(id);
       }});

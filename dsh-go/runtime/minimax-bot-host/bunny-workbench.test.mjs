@@ -212,3 +212,50 @@ test('focused review refuses changed inputs before billing',async t=>{
   assert.equal(f.status().verdict,'pass');
   await assert.rejects(run(),/version_conflict/);
 });
+
+test('stop invalidates a prior pass, rejects delayed replies and needs an explicit one-use restart',async t=>{
+  const delayed=Promise.withResolvers();
+  let calls=0,signal;
+  const f=fixture(async(_,input,s)=>{signal=s;return ++calls===2?delayed.promise:verdict;});
+  t.after(async()=>{await f.review.close();f.db.close();});
+  const run=options=>f.review.start('a','turn',options);
+  const revision=()=>f.review.revision(f.task,[f.file]);
+  await run({wait:true});
+  const old=revision();
+  f.review.claim(f.task,old);
+  await run({});
+  const {runId}=f.status();
+  assert.throws(()=>f.review.stop('a','wrong',runId),/version_conflict/);
+  f.review.stop('a','turn',runId);
+  assert(signal.aborted);
+  delayed.resolve(verdict);
+  await flush();
+  assert.equal(f.status().verdict,'stopped');
+  assert.throws(()=>f.review.claim(f.task,old),/version_conflict/);
+  await run({automatic:true});
+  await assert.rejects(run({}),/version_conflict/);
+  await assert.rejects(run({restartRun:'wrong'}),/version_conflict/);
+  assert.equal(calls,2);
+  await Promise.all([run({restartRun:runId,wait:true}),assert.rejects(run({restartRun:runId}),/version_conflict/)]);
+  assert.equal(calls,3);
+  assert.equal(f.review.rechecked(f.task),true);
+  assert.equal(f.review.gate(f.task,[f.file]),'unread');
+  assert.notEqual(revision(),old);
+  assert.throws(()=>f.review.stop('a','turn',runId),/version_conflict/);
+});
+
+test('review restart after process loss cannot revive an old verdict or bill automatically',async t=>{
+  const f=fixture(async()=>verdict);
+  t.after(()=>f.db.close());
+  await f.review.start('a','turn',{wait:true});
+  f.db.prepare("UPDATE bunny_review_runs SET state='running'").run();
+  let attempts=0;
+  const recovered=createIndependentReview({db:f.db,events:{list:()=>({events:[]})},
+    files:()=>[f.file],getTask:()=>f.task,ask:async()=>{attempts++;return verdict;}});
+  assert.equal(recovered.gate(f.task,[f.file]),'interrupted');
+  await recovered.start('a','turn',{automatic:true});
+  assert.equal(attempts,0);
+  await recovered.start('a','turn',{restartRun:recovered.status(f.task,[f.file]).runId,wait:true});
+  assert.equal(attempts,1);
+  assert.equal(recovered.gate(f.task,[f.file]),'unread');
+});

@@ -372,6 +372,7 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
           db.prepare('DELETE FROM bunny_task_events WHERE session_id=?').run(session);
           if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_reviews'").get())
             db.prepare('DELETE FROM bunny_reviews WHERE session_id=?').run(session);
+          if (exists('bunny_review_runs')) db.prepare('DELETE FROM bunny_review_runs WHERE session_id=?').run(session);
           if (exists('bunny_verdict_receipts')) db.prepare('DELETE FROM bunny_verdict_receipts WHERE session_id=?').run(session);
           if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_children'").get())
             db.prepare('DELETE FROM bunny_children WHERE session_id=?').run(session);
