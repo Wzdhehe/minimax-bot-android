@@ -1,13 +1,41 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """R6 Chief slice. Pinned Linux Preview and local model socket pairs only."""
-from pathlib import Path
-
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'android-node-probe'))
 from preview_fixture import fixture, preview_parts
 
-head, tail = preview_parts(steps=4)
+interrupt = sys.argv[-1] == '--interrupt-edit'
+if interrupt:
+    sys.argv.pop()
+head, tail = preview_parts(steps=5 if interrupt else 4)
+# Only the disposable child for the corrected approval gets a fault hook.
+# Keep the actual addon, WAL, permission store, scheduler and bundle unchanged.
+fault_hook = """
+const prepare = module.exports.prototype.prepare;
+module.exports.prototype.prepare = function(sql, ...args) {
+  const stmt = prepare.call(this, sql, ...args);
+  if (sql.includes('UPDATE preview_permission_requests') && sql.includes('outcome=?, result_json=?')) {
+    return {run(...values) {
+      if (values[0] === 'executed') process.kill(process.pid, 'SIGKILL');
+      return stmt.run(...values);
+    }};
+  }
+  return stmt;
+};
+"""
+if interrupt:
+    before_spawn = '        child = subprocess.Popen('
+    assert head.count(before_spawn) == 1
+    head = head.replace(before_spawn, """
+        if step == 2:
+            original_wrapper = wrapper
+            wrapper = Path(work, 'crash-wrapper.cjs')
+            wrapper.write_text(original_wrapper.read_text() + fault_hook)
+        if step == 3:
+            wrapper = original_wrapper
+""" + before_spawn)
 assert head.count("['worker'] * 6") == 1
 head = head.replace("['worker'] * 6", "['worker'] * 10")
 # Inspect the real model boundary. Record only booleans from the synthetic rows.
@@ -101,6 +129,13 @@ scenario = r"""
                 assert pending()==second
                 assert contents()['version']==original['version'] and contents()['text']==draft
                 approve(first,409)
+                if interrupt:
+                    try:
+                        approve(second)
+                    except (ConnectionResetError, http.client.RemoteDisconnected):
+                        pass
+                    assert child.wait(timeout=5) == -9
+                    continue
                 response(json.dumps(dict(verdict='pass',reason='17 plus 25 is 42 across two rows')))
                 response(final)
                 raw(providers[-10],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Saved units.csv with 2 rows, 42 units'))])
@@ -149,10 +184,35 @@ scenario = r"""
                 child.kill()
                 assert child.wait(timeout=5)==-9
                 continue
-            if step == 3:
+            if interrupt and step in (3, 4):
+                page=request('bunny/task',dict(sessionId=sid))
+                assert page['task']['state']=='failed',page['task']['state']
+                outcomes=[e['payload'].get('outcome') for e in page['events']]
+                assert outcomes.count('needs_review')==1 and 'executed' not in outcomes,outcomes
+                assert [f['id'] for f in request('bunny/files',dict(op='list'))['files']]==[key]
+                assert not request('bunny/task/inbox')['requests']
+                approve(second,409)
+                output=contents()
+                assert output['text']==total and output['source']=='task:'+sid
+                assert output['version']!=original['version']
+                if step==3:
+                    interrupted_version=output['version']
+                    child.kill()
+                    assert child.wait(timeout=5)==-9
+                    continue
+                time.sleep(2.5)
+                assert contents()['version']==interrupted_version
+                observations=[json.loads(line) for line in Path(work,'csv-observations').read_text().splitlines()]
+                assert sum(o['modelId']=='worker' for o in observations)==3,observations
+                assert not any(o['review'] for o in observations)
+                assert not any(m.get('chiefReply') for m in request('bunny/state')['messages'])
+            elif step == 3:
                 # After the wake coalescing window any replay would consume a new model call.
                 time.sleep(2.5)
                 verify()
 """
-exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
-print('PASS: R6 Chief CSV dispatch, approval races, failed edit, SIGKILL while waiting, corrected edit, one summary and restart')
+exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture),'interrupt':interrupt,'fault_hook':fault_hook})
+if interrupt:
+    print('PASS: R6 interrupted CSV edit needs review after two restarts')
+else:
+    print('PASS: R6 Chief CSV dispatch, approval races, failed edit, SIGKILL while waiting, corrected edit, one summary and restart')

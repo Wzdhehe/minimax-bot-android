@@ -120,16 +120,23 @@ test('R6 Tool Runtime checks live approval before remote discovery', async t => 
 });
 
 const previewInputs = ['BUNNY_PREVIEW_BUNDLE','BUNNY_SQLITE_ADDON','BUNNY_SQLITE_WRAPPER'].map(key=>process.env[key]);
-test('R6 Chief dispatches CSV, verifies one artifact and preserves one summary through restart', {
-  skip: previewInputs.every(value=>!value) ? 'BLOCKED: Linux Preview bundle and SQLite probe required (see README)' : false,
-},()=>{
-  assert.ok(previewInputs.every(value=>value && existsSync(value)), 'missing Preview or SQLite path');
-  const script=join(REPO_ROOT,manifest.modules.chief_v2.previewTest);
-  const log=execFileSync('python3',[script,...previewInputs],{encoding:'utf8',timeout:45000,
-    env:{...process.env,PYTHONOPTIMIZE:'0'}});
-  assert.match(log,/PASS: R6 Chief CSV dispatch/);
-});
+for (const [name,args,expected] of [
+  ['R6 Chief dispatches CSV, verifies one artifact and preserves one summary through restart',
+    [], /PASS: R6 Chief CSV dispatch/],
+  ['R6 interrupted CSV edit requires review without replay after two restarts',
+    ['--interrupt-edit'], /PASS: R6 interrupted CSV edit needs review after two restarts/],
+]) {
+  test(name, {
+    skip: previewInputs.every(value=>!value) ? 'BLOCKED: Linux Preview bundle and SQLite probe required (see README)' : false,
+  },()=>{
+    assert.ok(previewInputs.every(value=>value && existsSync(value)), 'missing Preview or SQLite path');
+    const script=join(REPO_ROOT,manifest.modules.chief_v2.previewTest);
+    const log=execFileSync('python3',[script,...previewInputs,...args],{encoding:'utf8',timeout:45000,
+      env:{...process.env,PYTHONOPTIMIZE:'0'}});
+    assert.match(log,expected);
+  });
+}
 for (const scenario of manifest.scenarios) {
   test('R6 BLOCKED - ' + scenario.id + ' ' + scenario.title,
-    { skip: 'BLOCKED: cross-session attachment reference and ambiguous in-flight write still require joint coverage' }, () => {});
+    { skip: 'BLOCKED: cross-session attachment reference still requires joint coverage' }, () => {});
 }
