@@ -3,6 +3,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class BunnyPhone {
+  static bool ordinary(String text, Map state) {
+    if (state['version'] == null || state['enabled'] != true || state['connected'] != true || state['busy'] != false ||
+        state['app'] is! String || text.length > 490) return false;
+    final lines = text.split('\n');
+    if (lines.length < 2 || lines.length > 10 ||
+        lines.removeLast() != '本次将打开应用并向任务模型提供可见文字。只允许这一次？') return false;
+    final header = lines.removeAt(0).split(' · ');
+    if (header.length != 3 || header[0] != 'Phone Use' || header[1] != state['app'] ||
+        !const {'observe','act','apply','watch'}.contains(header[2]) ||
+        (header[2]=='observe') != lines.isEmpty) return false;
+    final safe = RegExp(r'^(?:(?:滚动「(?:up|down)」)|(?:等待|核对)「[^「」]+」|点击「(?:搜索|查找|返回|下一页|上一页|更多|首页|Search|Find|Back|Next|Previous|Home)」|填入「(?:搜索|查找|Search|Find)」 ←「[^「」]+」)$',caseSensitive:false);
+    final sensitive = RegExp(r'登录|验证码|密码|付款|支付|转账|授权|发送|提交|删除|购买|login|sign.in|password|passcode|verify|payment|checkout|submit|delete|otp',caseSensitive:false);
+    for (var i=0;i<lines.length;i++) {
+      if (!lines[i].startsWith('${i+1}. ') || !safe.hasMatch(lines[i].substring(3)) || sensitive.hasMatch(lines[i])) return false;
+    }
+    return true;
+  }
+
+  static Future<bool> automatic(String text) async {
+    try {
+      final state = await channel.invokeMapMethod('phoneState');
+      return state != null && ordinary(text,state);
+    } catch (_) {
+      return false;
+    }
+  }
+
   static const channel = MethodChannel('minimax/bot-settings');
 
   static Future<void> submitOnce(
@@ -115,8 +142,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                   'Stop control and clear the selected app. Your blocked list and chat history will remain.',
                 )
               : t(
-                  '授权后可读取所选应用的文字、点击、填写和滚动。每批都需批准。文字可能留在任务记录。Android 14 及以上的图片输入模型还会收到该窗口截图，本批内不逐张询问。请避开隐私内容，可随时点浮窗停止。',
-                  'Approve each plan to read labels, tap, fill or scroll in one app. Labels can remain in history. On Android 14+, image-capable task models may receive window screenshots within the approved plan without further prompts. Avoid private data. Tap Stop to interrupt.',
+                  '授权后可读取所选应用的文字、点击、填写和滚动。普通查看、滚动和搜索可自动执行。截图外发需确认。文字可能留在任务记录。Android 14 及以上的图片输入模型还会收到该窗口截图，本批内不逐张询问。请避开隐私内容，可随时点浮窗停止。',
+                  'Allow automatic reading, scrolling and search in one app. Sharing screenshots requires approval. Labels can remain in history. On Android 14+, image-capable task models may receive window screenshots within the approved plan without further prompts. Avoid private data. Tap Stop to interrupt.',
                 ),
         ),
         actions: [
@@ -441,8 +468,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                       padding: const EdgeInsets.all(12),
                       child: Text(
                         t(
-                          '即使开启完全访问，每批操作仍需你确认。停用后会断开无障碍服务。',
-                          'Each plan needs approval even with full access. Disabling disconnects accessibility.',
+                          '普通查看、滚动和搜索可自动执行，敏感操作仍需确认或接管。停用后会断开无障碍服务。',
+                          'Reading, scrolling and search can run automatically. Sensitive actions need approval or takeover. Disabling disconnects accessibility.',
                         ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),

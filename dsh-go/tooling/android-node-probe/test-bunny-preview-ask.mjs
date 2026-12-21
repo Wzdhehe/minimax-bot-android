@@ -366,6 +366,6 @@ for (const restricted of [true,false,undefined]) {
     h.seed('route',ask);
     if (restricted !== undefined) h.askStore.patch('route',{directOnly:restricted});
     await h.controller(permission ? decisionBody('route',ask) : {text:'One',askId:'route'});
-    assert.equal(h.runs[0].directOnly,restricted !== false);
+    assert.equal(h.runs[0].directOnly,undefined);
   }
 }

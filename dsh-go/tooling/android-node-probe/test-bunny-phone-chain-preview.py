@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Reuse the socketpair bootstrap with a separate simulated native phone."""
+from pathlib import Path
+
+fixture = Path(__file__).with_name('test-bunny-preview.py')
+src = fixture.read_text()
+head = src[:src.index('            if step == 11:')].replace('range(15):','range(2):')
+tail = src[src.index("            child.stdin.write(b'q')"):src.index("print('PASS:")]
+head = head.replace("['worker'] * 6","['worker'] * 12")
+head = head.replace('const read = io.', 'const phoneLog=[]; const read = io.')
+start = head.index("    if (web?.browser === 'status')")
+end = head.index("    if (web?.mmx", start)
+head = head[:start]+"""
+    if (web?.browser) throw Error('browser_unavailable');
+    if (web?.phone) {
+      if (modelId!=='worker') throw Error('wrong_role');
+      phoneLog.push(JSON.stringify(web)); write('/proc/self/cwd/phone-log', phoneLog.join(String.fromCharCode(10)));
+      if (web.phone==='release') throw Error('fixture_end');
+      const index=modelIds.indexOf('worker');
+      modelIds.splice(index,1);
+      return providers.splice(index,1)[0];
+    }
+"""+head[end:]
+scenario = r"""
+            if step==1:
+                def main(text):
+                    request('bunny/send',dict(text=text))
+                    return wait_for('completed')['messages'][-1]['text']
+                response('Earlier conversation')
+                main('Hello')
+                action('assignment_create',dict(prompt='Use Phone Use to tap Search in the selected app'))
+                response('Dispatched task mvs_wrong')
+                workers=providers[-12:]
+                def phone(**data):
+                    target=workers.pop(0)
+                    raw(target,[dict(web=dict(phone=True,**data))],False)
+                    target.sendall(b'data: [DONE]\n\n')
+                    target.shutdown(socket.SHUT_WR)
+                phone(ok=True,app='demo.app',vision=False)
+                action('phone_flow',dict(app='demo.app',mode='act',steps=[dict(op='tap',target='Search')]),target=workers.pop(0))
+                reply=main('Delegate a background task to tap Search in the selected app using Phone Use.')
+                row,=request('bunny/spaces',dict(op='list'))['tasks']
+                sid=row['id']
+                assert sid in reply and 'mvs_wrong' not in reply,reply
+                def wait_task(state):
+                    for _ in range(35):
+                        detail=request('bunny/task',dict(sessionId=sid))
+                        if detail['task']['state']==state: return detail
+                        time.sleep(.1)
+                    raise AssertionError((state,detail['task']['state']))
+                pending=wait_task('waiting_approval')['task']['pendingRequest']
+                assert pending['kind']=='permission' and pending['permission']['action']=='phone_flow'
+                assert pending['permission']['risk']=='high' and pending['permission']['expiresAt']>0 and pending['expiresAtMs']>0
+                assert pending['steps'][0]['question']=='Phone Use · demo.app · act\n1. 点击「Search」\n本次将打开应用并向任务模型提供可见文字。只允许这一次？'
+                log=Path(work,'phone-log')
+                assert [json.loads(line)['phone'] for line in log.read_text().splitlines()]==['status']
+                for _ in range(3): phone(ok=True,app='demo.app',screen=['Search'],session='lease')
+                phone(ok=True,app='demo.app',vision=False)
+                raw(workers.pop(0),[dict(type='content_block_delta',delta=dict(type='text_delta',text='Search tapped'))])
+                request('bunny/task/permission',dict(requestId=pending['requestId'],decision='allow'))
+                detail=wait_task('completed')
+                calls=[json.loads(line) for line in log.read_text().splitlines()]
+                assert [c['phone'] for c in calls]==['status','start','step','end','status'],[c['phone'] for c in calls]
+                assert calls[1]['approval']==pending['requestId']
+                assert calls[2]['session']=='lease' and calls[2]['index']==1
+                assert len(request('bunny/spaces',dict(op='list'))['tasks'])==1
+"""
+exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
+print('PASS: old chat, real assignment receipt, one approval, simulated Phone Use tap')

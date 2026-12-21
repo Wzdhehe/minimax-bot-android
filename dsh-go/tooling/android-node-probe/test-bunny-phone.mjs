@@ -225,8 +225,8 @@ test('window image requires explicit model input and native availability',async(
   }
 });
 
-test('tool advertises automatic image input and binds the recipient, ignoring model-supplied overrides',async()=>{
-  for (const enabled of [true,false]) {
+test('tool offers optional image input and binds the recipient, ignoring model-supplied overrides',async()=>{
+  for (const enabled of [true,false]) for(const screenshot of [true,false]) {
     const run={role:'task',model:visionModel,phoneApp:app,phoneVision:enabled,permissionMode:'bypassPermissions',
       source:{kind:'task',sessionId:'s'}};
     const client=native(null,({request,onEvent})=>{
@@ -234,12 +234,12 @@ test('tool advertises automatic image input and binds the recipient, ignoring mo
       assert.equal(tool.description.includes('window screenshot'),enabled);
       assert.ok(!tool.parameters.properties.vision);
       onEvent({choices:[{delta:{tool_calls:[{id:'ask',function:{name:'phone_flow',
-        arguments:JSON.stringify({...visionPlan,vision:'untrusted / override'})}}]}}]});
+        arguments:JSON.stringify({...visionPlan,screenshot,vision:'untrusted / override'})}}]}}]});
     });
     await coordinate(run,{client,input:input(),check(){}},()=>{});
     validatePermissionCard(run.ask.permission);
-    assert.equal(run.ask.permission.params.vision,enabled?vision:undefined);
-    assert.equal(run.ask.steps[0].question.includes('窗口截图发送给 p / m'),enabled);
+    assert.equal(run.ask.permission.params.vision,enabled && screenshot?vision:undefined);
+    assert.equal(run.ask.steps[0].question.includes('窗口截图发送给 p / m'),enabled && screenshot);
     assert.equal(client.calls.length,0);
   }
 });

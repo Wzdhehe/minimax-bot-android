@@ -1244,14 +1244,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final browserTask = _browserTask;
     if (widget.taskChat == null && _dispatchProject == null && attachment == null && replyQuote == null &&
         BunnyBrowser.isResume(text, browserTask)) {
-      setState(() => sending = true);
+      // Main handback sends through _sendPayload, which owns its own busy state.
+      final taskHandback = browserTask != BunnyBrowser.mainOwner;
+      if (taskHandback) setState(() => sending = true);
       try {
-        await BunnyBrowser.resume(browserTask!, _taskCall, Localizations.localeOf(context).languageCode == 'zh');
+        await BunnyBrowser.resume(browserTask!, _browserCall, Localizations.localeOf(context).languageCode == 'zh');
         if (mounted && draft.text.trim() == text) draft.clear();
       } catch (_) {
         if (mounted) _showError(lookupL10n(Localizations.localeOf(context)).bunnyBrowserResumeError);
       } finally {
-        if (mounted) setState(() => sending = false);
+        if (taskHandback && mounted) setState(() => sending = false);
       }
       return;
     }
@@ -1294,8 +1296,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await _sendPayload(payload, clearComposer: true);
   }
 
-  Future<void> _sendPayload(Map<String, dynamic> payload, {bool clearComposer = false, String? replaceId}) async {
-    if (!ready || sending || waiting) return;
+  Future<void> _sendPayload(Map<String, dynamic> payload, {bool clearComposer = false, String? replaceId, bool propagateFailure = false}) async {
+    if (!ready || sending || waiting) {
+      if (propagateFailure) throw StateError('busy');
+      return;
+    }
     final text = '${payload['text'] ?? ''}';
     if (text.trim().isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -1377,6 +1382,22 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       if (!mounted) return;
       final errorCode = error is BunnyAttachmentException ? error.code : null;
+      // A retry must acquire a fresh native grant or transfer ownership again.
+      // Do not leave a generic retry bubble for either operation.
+      if (propagateFailure) {
+        setState(() {
+          messages.removeWhere((row) => row['id'] == localId);
+          _payloads.remove(localId);
+          if (identical(_lastPayload, savedPayload)) _lastPayload = null;
+          sending = false;
+          waiting = false;
+          _activeId = null;
+        });
+        if (errorCode == 'permission_expired' || errorCode == 'ask_state_changed') {
+          unawaited(_load(reconnect: false));
+        }
+        rethrow;
+      }
       if (errorCode == 'permission_expired' || errorCode == 'ask_state_changed') {
         setState(() {
           messages.removeWhere((row) => '${row['id']}' == localId);
@@ -1442,6 +1463,30 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _sendPayload(payload, replaceId: '${row['id']}');
   }
 
+  Future<Map<String,dynamic>> _browserCall(String action,[Map<String,dynamic>? body]) async {
+    if (!mounted) throw StateError('closed');
+    if (action == 'browserMainStop') {
+      await _stop();
+    } else if (action == 'browserMainResume') {
+      if (!ready || sending || waiting) throw StateError('busy');
+      await _sendPayload({'text':body!['text']}, propagateFailure:true);
+    } else if (action == 'browserMainCancel') {
+      // Close the stale card without starting a separate model turn.
+      for (final row in messages.toList().reversed) {
+        final ask = row['ask'];
+        if (ask is! Map || ask['status'] != 'pending') continue;
+        final p = ask['permission'];
+        if (p is! Map || p['action'] != 'browser') continue;
+        await client.call('skip', {'askId': row['id']});
+        if (!mounted) throw StateError('closed');
+        setState(() => row['ask'] = {...ask, 'status': 'skipped'});
+      }
+    } else {
+      return _taskCall(action,body);
+    }
+    return {};
+  }
+
   Future<void> _stop() async {
     final id = _activeId;
     if (id == null) return;
@@ -1477,10 +1522,14 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await _sendPayload({'text': text, 'askId': id});
   }
 
-  Future<void> _answerPermission(String id, String decision, Map<String, dynamic> permission) async {
-    if (sending || waiting || !ready) return;
+  Future<void> _answerPermission(String id, String decision, Map<String, dynamic> permission,
+      {bool browserGrant = false}) async {
+    if (sending || waiting || !ready) {
+      if (browserGrant) throw StateError('busy');
+      return;
+    }
     final text = decision == 'allow' ? label('允许', 'Allow') : label('拒绝', 'Deny');
-    await _sendPayload({'text': text, 'askId': id, 'permission': permission});
+    await _sendPayload({'text': text, 'askId': id, 'permission': permission}, propagateFailure: browserGrant);
   }
 
   Map<String, dynamic>? _assistantModelEntry() {
@@ -2324,7 +2373,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               },
               onPermissionDecision: (id, decision, permission) {
                 closeDetail?.call();
-                return _answerPermission(id, decision, permission);
+                return _answerPermission(id, decision, permission,
+                    browserGrant: decision == 'allow' && ask['permission'] is Map &&
+                        ask['permission']['action'] == 'browser');
               },
               busy: sending || waiting,
             ),
@@ -3279,7 +3330,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                             final requestEntry = row['_taskRequest'];
                                             final Widget child;
                                             if (row['_browser'] == true) {
-                                              child = BunnyBrowserCard(task: browserTask!, call: _taskCall);
+                                              child = BunnyBrowserCard(task: browserTask!, call: _browserCall);
                                             } else if (requestEntry is BunnyTaskInboxEntry) {
                                               child = _taskRequestBubble(requestEntry);
                                             } else if (row['_thinking'] == true) {

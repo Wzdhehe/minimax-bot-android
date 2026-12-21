@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import 'bunny_tasks.dart';
 
 class BunnyBrowser {
+  static const mainOwner = 'bunny_main';
   static const channel = MethodChannel('minimax/bot-settings');
   static const _events = MethodChannel('minimax/browser-events');
   static final state = ValueNotifier<Map?>(null);
@@ -46,6 +47,10 @@ class BunnyBrowser {
 
   static Future<void> cancelPending(String task, BunnyTaskCall call) async {
     if (state.value?['interactive'] != true || state.value?['task'] != task) return;
+    if (task == mainOwner) {
+      await call('browserMainCancel');
+      return;
+    }
     final result = await call('task', {'sessionId': task});
     final raw = result['task'];
     if (raw is! Map || raw['sessionId'] != task) throw StateError('task_changed');
@@ -67,7 +72,7 @@ class BunnyBrowser {
       await cancelPending(task, call);
       await channel.invokeMethod('browserReturn', args);
       try {
-        await call('task/append', {
+        await call(task == mainOwner ? 'browserMainResume' : 'task/append', {
           'sessionId': task,
           'text': zh
               ? '我已交还浏览器，请先用 browser inspect 读取当前页面，再继续原任务，不要重复之前的操作。'
@@ -143,7 +148,7 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
         );
         if (yes != true || !mounted) return;
         await BunnyBrowser.closeTask(task);
-        await call('task/stop', {'sessionId': task});
+        await call(task == BunnyBrowser.mainOwner ? 'browserMainStop' : 'task/stop', {'sessionId': task});
       } else if (name != 'Open') {
         if (name == 'Close' && BunnyBrowser.state.value?['manual'] != true) {
           await BunnyBrowser.channel.invokeMethod('browserTake', args);
@@ -410,6 +415,7 @@ bool bunnyBrowserAutomatic(String mode, BunnyTaskRequest r, String question) {
       (r.steps.isNotEmpty && r.steps.single.question != question)) {
     return false;
   }
+  if (RegExp(r'sign[ _-]?in|login|captcha|password|token|auth|checkout|pay|bank|logout|delete|submit|send|purchase|支付|银行|登录|密码|验证码|删除|提交|发送|购买', caseSensitive: false).hasMatch(question)) return false;
   if (RegExp(r'^Browser · (?:后退|前进|重新加载)\n仅限当前网站的公开页面$').hasMatch(question)) return true;
   if (RegExp(r'^Browser · (?:点击同站链接 e\d{1,10}_\d{1,4}|(?:填写搜索框|选择选项) e\d{1,10}_\d{1,4}「[^「」\r\n]{1,100}」)$')
       .hasMatch(question)) {
@@ -476,9 +482,19 @@ class _BrowserDispatchState extends State<BunnyBrowserDispatch> with WidgetsBind
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed && ModalRoute.of(context)?.isCurrent == true;
   Future<void> dispatch(Duration _) async {
     scheduled = false;
-    if (!mounted || !foreground) return;
+    if (!mounted || !foreground || dispatched) return;
     final item = widget;
     final r = item.request;
+    dispatched = true;
+    if (!const {'auto', 'bypassPermissions'}.contains(item.mode)) {
+      try {
+        final prefs = await BunnyBrowser.channel.invokeMapMethod('browserSettings');
+        if (prefs?['enabled'] != true || prefs?['publicAuto'] != true) throw StateError('manual');
+      } catch (_) {
+        if (mounted) setState(() => failed = true);
+        return;
+      }
+    }
     bool valid() =>
         mounted &&
         foreground &&
@@ -488,12 +504,11 @@ class _BrowserDispatchState extends State<BunnyBrowserDispatch> with WidgetsBind
         widget.mode == item.mode &&
         BunnyBrowser.state.value?['manual'] != true &&
         item.valid() &&
-        bunnyBrowserAutomatic(item.mode, widget.request, item.question);
+        bunnyBrowserAutomatic('auto', widget.request, item.question);
     if (!valid() || !_attempted.add(r.requestId)) {
       if (mounted) setState(() => failed = true);
       return;
     }
-    dispatched = true;
     if (_attempted.length > 512) _attempted.remove(_attempted.first);
     try {
       await BunnyBrowser.approve(r.sessionId, r.requestId, item.question, valid, item.resolve);
@@ -504,7 +519,7 @@ class _BrowserDispatchState extends State<BunnyBrowserDispatch> with WidgetsBind
 
   @override
   Widget build(BuildContext context) {
-    if (failed || !bunnyBrowserAutomatic(widget.mode, widget.request, widget.question)) return widget.fallback;
+    if (failed || !bunnyBrowserAutomatic('auto', widget.request, widget.question)) return widget.fallback;
     if (!dispatched && !scheduled && ModalRoute.isCurrentOf(context) == true) {
       scheduled = true;
       WidgetsBinding.instance.addPostFrameCallback(dispatch);
@@ -520,7 +535,7 @@ class BunnyBrowserSettings extends StatefulWidget {
 }
 
 class _BunnyBrowserSettingsState extends State<BunnyBrowserSettings> {
-  bool busy = false, failed = false, enabled = false, vision = false;
+  bool busy = false, failed = false, enabled = false, vision = false, publicAuto = false;
 
   @override
   void initState() {
@@ -541,6 +556,7 @@ class _BunnyBrowserSettingsState extends State<BunnyBrowserSettings> {
         {'key': key, 'value': value},
       );
       enabled = result!['enabled']!;
+      publicAuto = result['publicAuto'] == true;
       vision = result['vision']!;
       failed = false;
       if (mounted && key == 'clear') {
@@ -584,7 +600,13 @@ class _BunnyBrowserSettingsState extends State<BunnyBrowserSettings> {
                           key: const Key('browser.enabled'),
                           value: enabled,
                           title: Text(l.bunnyNavBrowser),
-                          subtitle: Text(l.bunnyNavBrowserHint),
+                          subtitle: Text(enabled && !publicAuto
+                              ? (Localizations.localeOf(context).languageCode == 'zh'
+                                  ? '沿用原审批模式。关闭再开启后，公开浏览将自动批准。'
+                                  : 'Using previous approval settings. Switch off and on to enable automatic public browsing.')
+                              : Localizations.localeOf(context).languageCode == 'zh'
+                              ? '开启后，Bunny 和任务可自动浏览公开网页。登录请接管，图像外发另行确认。'
+                              : 'Enable automatic public browsing for Bunny and tasks. Take over for login. Image sharing requires confirmation.'),
                           onChanged: busy ? null : (v) => update('enabled', v),
                         ),
                         const Divider(height: 1, indent: 16, endIndent: 16),

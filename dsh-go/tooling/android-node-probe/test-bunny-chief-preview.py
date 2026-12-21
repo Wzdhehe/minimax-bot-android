@@ -62,7 +62,7 @@ dependencies='''
                 def board():
                     return request('bunny/spaces',dict(op='list'))
                 request('bunny/spaces',dict(op='settings',slots=2,autoWake=True,autoReview=True,autoRework=True,revision=board()['revision']))
-                action('assignment_create',dict(prompt='Investigate phone A',done_when=['check evidence']))
+                action('bunny_task_space_create',dict(name='手机规格',goal='分别调研三款手机规格'))
                 request('bunny/send',dict(text='分别调研三款手机规格'))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']

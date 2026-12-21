@@ -9,7 +9,7 @@ import { createIndependentReview, createWorkbench } from '../../runtime/minimax-
 import { createChiefWake } from './bunny-chief-wake.mjs';
 import { createChief } from './bunny-chief.mjs';
 import { checkEvidence, followupLedger, reviewBridge, observedSources } from './bunny-chief-evidence.mjs';
-import { routeProject } from './bunny-chief-projects.mjs';
+import { dispatchProject } from './bunny-chief-projects.mjs';
 import { coordinatorTools } from './bunny-coordinator.mjs';
 import { coordinate } from './bunny-actions.mjs';
 import { validatePermissionCard } from './bunny-permissions.mjs';
@@ -267,21 +267,14 @@ test('phones A supported, B asks original session for price source, C failed, X 
   );
 });
 
-test('explicit > matching goal > proposed project, ambiguity and chat never create', () => {
+test('project binding accepts only a structured non-internal project id', () => {
   const spaces = [
     { id: 'p', name: '购物', goal: '手机价格调研' },
     { id: 'q', name: '其他', goal: '台式机' },
     { id: 'i', name: '内部空间' },
   ];
-  const text = '请调研三款手机价格';
-  assert.equal(routeProject(text, spaces, 'q').project.id, 'q');
-  assert.throws(() => routeProject(text, spaces, 'i'));
-  assert.throws(() => routeProject(text, spaces, 'deleted'));
-  assert.equal(routeProject(text, spaces).project.id, 'p');
-  assert.ok(routeProject(text, []).proposal);
-  assert.ok(routeProject(text, [...spaces, { ...spaces[0], id: 'z' }]).ambiguous);
-  for (const text of ['你好', '聊聊天吧', '不要创建项目，调研三款手机', '今天天气怎么样'])
-    assert.deepEqual(routeProject(text, spaces), {});
+  assert.equal(dispatchProject(spaces,'q').id,'q');
+  for (const bad of ['i','deleted','请调研三款手机价格',undefined]) assert.throws(()=>dispatchProject(spaces,bad));
 });
 
 test('creation goes through a real approval, denied/stale grant cannot dispatch; approved assignments share project', async () => {
@@ -314,7 +307,7 @@ test('creation goes through a real approval, denied/stale grant cannot dispatch;
       permission,
       id: 'root',
       source: { kind: 'main', sessionId: 'root' },
-      projectRoute: permission ? {} : routeProject(text, spaces),
+
     };
     const chief = createChief({
       check() {},
@@ -340,8 +333,8 @@ test('creation goes through a real approval, denied/stale grant cannot dispatch;
                             {
                               id: 't' + n,
                               function: {
-                                name: 'assignment_create',
-                                arguments: JSON.stringify({ prompt: 'phone ' + n }),
+                                name: permission ? 'assignment_create' : 'bunny_task_space_create',
+                                arguments: JSON.stringify(permission ? {prompt:'phone '+n} : {name:'手机',goal:text}),
                               },
                             },
                           ],

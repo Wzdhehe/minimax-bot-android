@@ -7,6 +7,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('ordinary Phone Use requires matching active app and excludes sensitive or visual plans', () {
+    const state={'app':'demo.app','enabled':true,'connected':true,'version':'1','busy':false};
+    String plan(String steps) => 'Phone Use · demo.app · act\n$steps\n本次将打开应用并向任务模型提供可见文字。只允许这一次？';
+    final valid=plan('1. 点击「搜索」\n2. 滚动「down」');
+    expect(BunnyPhone.ordinary(valid,state),isTrue);
+    for(final key in state.keys) {
+      expect(BunnyPhone.ordinary(valid,{...state,key:null}),isFalse);
+    }
+    for(final step in ['1. 点击「登录」','1. 点击「支付」','1. 填入「密码」 ←「abc」','1. 点击「搜索」\n本次可将所选应用窗口截图发送给 p / m，不再逐张询问。']) {
+      expect(BunnyPhone.ordinary(plan(step),state),isFalse);
+    }
+  });
   testWidgets('settings switch shares consent and blocked targets stay unselected', (tester) async {
     final state = <String, dynamic>{'blocked': <String>[]};
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -75,6 +87,30 @@ void main() {
     expect(state['enabled'], isFalse);
   });
 
+  testWidgets('ordinary observation uses a single native grant in foreground', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final messenger=tester.binding.defaultBinaryMessenger;
+    final log=<String>[];
+    messenger.setMockMethodCallHandler(BunnyPhone.channel,(call) async {
+      log.add(call.method);
+      if(call.method=='phoneState')return {'app':'demo.app','enabled':true,'connected':true,'version':'1','busy':false};
+      return true;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(BunnyPhone.channel,null));
+    final req=BunnyTaskRequest.fromMap({
+      'requestId':'perm_abcdefgh','kind':'permission','status':'pending',
+      'question':'Phone Use · demo.app · observe\n本次将打开应用并向任务模型提供可见文字。只允许这一次？',
+      'permission':{'action':'phone_flow','risk':'high','expiresAt':DateTime.now().millisecondsSinceEpoch+60000},
+    },sessionId:'s');
+    final prompts=BunnyPhonePrompts();
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(c){
+      prompts.offer(c,req,'Observe',()=>req,(id,d)async{log.add(d);});
+      return const SizedBox();
+    }))));
+    await tester.pumpAndSettle();
+    expect(log,['phoneState','phoneApprove','allow']);
+    expect(find.byType(AlertDialog),findsNothing);
+  });
   testWidgets('phone prompt requires explicit one-time consent, ignores stale, dismissed and repeated requests', (
     tester,
   ) async {

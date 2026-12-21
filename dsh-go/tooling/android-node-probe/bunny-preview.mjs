@@ -25,8 +25,8 @@ import { createUbuntuSessions } from './bunny-ubuntu-runtime.mjs';
 import {checkEvidence,followupLedger,reviewBridge,observedSources} from './bunny-chief-evidence.mjs';
 import {wakeCalls} from './bunny-chief-calls.mjs';
 import {autonomy,wakeContract,dispatchKey} from './bunny-chief-autonomy.mjs';
-import {routeProject,directOnly} from './bunny-chief-projects.mjs';
-import { browserStatus } from './bunny-browser.mjs';
+import {dispatchProject} from './bunny-chief-projects.mjs';
+import { browserStatus, MAIN_BROWSER } from './bunny-browser.mjs';
 import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
@@ -337,7 +337,7 @@ export function createPreviewSendController({
       if (claimed) {
         permission = {
           requestId: claimed.requestId,
-          ...(['session_send','assignment_create','assignment_replan'].includes(claimed.action)?{source:claimed.source}:{}),
+          ...(['session_send','assignment_create','assignment_replan','bunny_task_space_create'].includes(claimed.action)?{source:claimed.source}:{}),
           action: claimed.action,
           params: claimed.params,
           digest: claimed.digest,
@@ -346,8 +346,6 @@ export function createPreviewSendController({
         };
       }
       const run = { id: runId, read: false, model, worker, quote, file: file,
-        // Old cards have no routing provenance. Never expand their authority.
-        directOnly: askId ? meta(askId)?.directOnly !== false : directOnly(body.text),
         ...(typeof body.timezone === 'string' ? {timezone:body.timezone} : {}),
         attachments: runAttachments, permissionMode: permissionMode(),
         ...(permission ? { permission } : {}) };
@@ -510,6 +508,22 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const run = current;
       run.userId = ctx.userId;
       run.source = { kind: 'main', sessionId: mainSessionId, runId: run.id, userMessageId: ctx.userId };
+      const recent=chiefControl.recent();
+      run.selectProject=async id=>{
+        const project=dispatchProject((await board.list()).spaces,id,run.spaceId);
+        ctx.check();
+        run.spaceId=id;
+        run.dispatchProject=project;
+        chiefControl.focus(id);
+        patch(ctx.userId,{dispatchProject:id});
+      };
+      run.mainBrowser=true;
+      run.requireBrowserSkill=true;
+      Object.assign(run,await browserStatus(ctx.client,run.model,ctx.signal));
+      run.browserLease=browserLeases.get(MAIN_BROWSER)?.lease ?? randomUUID();
+      run.onBrowserCommand=()=>browserLeases.set(MAIN_BROWSER,{
+        providerId:run.model.providerId,modelId:run.model.modelId,lease:run.browserLease,
+      });
       const segmentStart=briefs.firstAfterReset(mainSessionId,null,ctx.userId);
       const record = () => patch(ctx.userId, {
         dispatchProject:run.spaceId??undefined,
@@ -569,6 +583,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const childProject=run.spaceId;
       const hints=[];
+      if (!run.spaceId && recent && (await board.list()).spaces.some(s=>s.id===recent && s.name!=='内部空间'))
+        run.system=(run.system??systemPromptFor('assistant'))+'\nRecent project ID (context only, verify the same goal via bunny_task_space_list before reuse): '+JSON.stringify(recent);
       const seen=api.readBunnySetting(store.db,'preview.chiefHints')??{};
       if (!seen.welcome) hints.push(['welcome','When helpful, briefly explain how to delegate a first task.']);
       if (run.spaceId && !seen.space) hints.push(['space','Mention the editable brief in the project menu once.']);
@@ -680,9 +696,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (current.ask) {
         fields.ask = current.ask;
-        fields.directOnly = current.directOnly === true;
-        if (current.ask.permission?.action==='bunny_task_space_create' && current.projectRoute?.proposal &&
-            current.ask.permission.params.goal===current.projectRoute.proposal.goal) fields.autoProject=true;
         mainQuestions.add(id);
       }
       // Always rewrite files, clearing it to undefined when this turn created
@@ -924,7 +937,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...(round.recovery || round.peerWake ? {} : {
           ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
             signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
-          ...await browserStatus(ctx.client,ctx.model,ctx.signal),
+          requireBrowserSkill:true, ...await browserStatus(ctx.client,ctx.model,ctx.signal),
           refreshBrowser:()=>browserStatus(ctx.client,ctx.model,ctx.signal),
           ...(round.permission?.action === 'phone_flow' && round.permission.allow
             ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),
@@ -1463,9 +1476,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     attachments, localProvider, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run,body) {
-      run.projectRoute=body.dispatchProject?undefined:body.route;
-      if (body.askId && run.permission?.allow && run.permission.action==='bunny_task_space_create' &&
-          meta(body.askId)?.autoProject) run.dispatchWords=run.permission.params.goal;
+      // A project approval resumes the original user turn. Never use the
+      // approval label or a model-generated project goal as the user's words.
+      if (run.permission?.allow && run.permission.action==='bunny_task_space_create') {
+        const id = run.permission.source?.userMessageId;
+        if (typeof id==='string') {
+          const row = main.rawDb.prepare("SELECT data_json FROM local_runtime_message_rows WHERE session_id=? AND msg_id=? AND role='user'").get(mainSessionId,id);
+          const text = row && JSON.parse(row.data_json).msg_content;
+          if (typeof text==='string') run.dispatchWords=text.slice(0,16000);
+        }
+      }
       run.dispatchProject=body.dispatchProject;
       run.spaceId=run.dispatchProject?.id??null;
       if(run.spaceId)chiefControl.focus(run.spaceId);
@@ -1551,6 +1571,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
             contextStore.invalidateHistory(mainSessionId,contextStore.generation(mainSessionId),true);
             chiefControl.focus(null);
             const result=briefs.reset(mainSessionId,state.selected);
+            releaseBrowser(MAIN_BROWSER);
             usageAnchors.invalidate(mainSessionId);
             main.rawDb.exec('RELEASE fresh_segment');
             return result;
@@ -1832,8 +1853,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if (!project) throw Error('bunny_space_invalid');
         return await sendController({...body,dispatchProject:project});
       }
-      const route=body?.askId?{}:routeProject(body?.text,(await board.list()).spaces,undefined,chiefControl.recent());
-      return await sendController({...body,dispatchProject:route.project,route});
+      return await sendController(body);
     } finally { saving = false; }
   }
   const transport = createBotFdTransport();
