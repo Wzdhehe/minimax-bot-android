@@ -117,13 +117,14 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
     const row = saved.get(task.sessionId);
     return row?.fingerprint === fingerprint ? {verdict:row.verdict,reason:row.reason,at:row.at_ms} : null;
   }
-  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources,onPass}={}) {
+  async function start(id,turnId,{automatic=false,allowRework=false,valid=()=>true,missing=()=>false,wait=false,sources,onPass,focus,expectedRevision}={}) {
     if (closed || !turnId || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw Error('bunny_task_invalid');
     const task = await getTask(id);
     if (closed || !task || task.state !== 'completed' || task.turnId !== turnId || !task.latestSeq)
       throw Error('version_conflict');
     // createStreamPool queues reviews behind active native streams.
     const items = files(id);
+    if(expectedRevision && (expectedRevision!==revision(task,items) || !valid())) throw Error('version_conflict');
     const fingerprint = key(task,items);
     const previous = active.get(id);
     if (previous?.fingerprint === fingerprint) return wait ? previous.done : undefined;
@@ -147,6 +148,7 @@ export function createIndependentReview({db,events,getTask,files,ask,rework,now=
       answer:clip(answer?.payload.text,6000),
       files:items.slice(0,8).map(item=>({name:item.name, text:clip(item.text,1800)})),
     };
+    if (focus) evidence.reviewFocus=focus;
     if (sources) evidence.sources=sources(recent,turnId,evidence.answer);
     const controller = new AbortController();
     const entry = {fingerprint,controller};

@@ -391,6 +391,7 @@ export function createBunnyTaskScheduler({
   createPermission,
   claimPermission,
   recordRoundEnded,
+  onSteer,
   recoverDispatch,
   resumeReadOnly,
   turnStatus,
@@ -1164,6 +1165,14 @@ export function createBunnyTaskScheduler({
             (advance && !snapshot.queuedMessages.length)) throw failure('version_conflict');
         const inputs = store.pendingInputs(sessionId);
         if (advance && !editable(inputs)[index]) throw failure('version_conflict');
+        const selected=advance && editable(inputs)[index];
+        if (selected && onSteer && !selected.extras && !round.permission &&
+            !round.queueRequestId.startsWith('resume-read-')) {
+          // Keep the durable input queued until the tool loop actually takes it.
+          // If this turn ends first, normal append delivery still owns it.
+          (round.steering??=new Set()).add(selected.inputId);
+          return;
+        }
         const aborted = await ingress.abort(sessionId, 'user_stop', round.turnId);
         if (aborted !== true && !(round.itemId && await ingress.cancelQueued(sessionId, round.itemId))) {
           throw failure('bunny_task_busy');
@@ -1722,6 +1731,24 @@ export function createBunnyTaskScheduler({
     append,
     answerRequest,
     interrupt, changeQueue, accept,
+    takeSteering(sessionId,turnId) {
+      if (!rounds.get(sessionId)?.steering?.size) return [];
+      return withControl(async()=>{
+        const round=rounds.get(sessionId);
+        if (!round || round.finished || round.interrupting || round.turnId!==turnId ||
+            round.cancelRequested || closed || !round.steering) return [];
+        const items=editable(store.pendingInputs(sessionId)).filter(i=>round.steering.has(i.inputId));
+        const item=items[0];
+        if (!item) return [];
+        store.atomic(()=>{
+          if(!onSteer(sessionId,{roundId:round.id,turnId,kind:'steer',
+              messageId:'steer-'+item.inputId,text:item.content})) throw failure('bunny_task_unavailable');
+          store.inputState(item.inputId,TASK_INPUT_STATES.done,{turnId,nowMs:now()});
+        });
+        round.steering.delete(item.inputId);
+        return [item.content];
+      });
+    },
     // Admission is already durable but fenced. Serialize the final CAS with
     // user append, cancellation and restart without taking over a live round.
     closeForSuccessor(id,version,child,valid) {
