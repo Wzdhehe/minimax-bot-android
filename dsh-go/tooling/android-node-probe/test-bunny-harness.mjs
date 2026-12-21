@@ -697,3 +697,39 @@ test('two compactions preserve prior page references without copying prior prose
   pages.clear();
   assert.equal(JSON.parse(pages.page(first)).ok,false);
 });
+
+test('attachment evidence requires the current imported text, revalidates bytes and expires with the helper',async()=>{
+  const item={id:'file',name:'a.txt',mime:'text/plain',size:6004};
+  const items=[item];
+  let data=Buffer.from('a'.repeat(5999)+'🐰b');
+  const attachments={items,store:{read(id){assert.equal(id,item.id);return {...item,data};}}};
+  const read=()=>grantEvidence({attachmentIds:['file']},{attachments});
+  const grant=read();
+  assert.equal(grant.read({index:0}).nextOffset,5999);
+  assert.equal(grant.read({index:0,offset:5999}).text,'🐰b');
+  assert.equal(grant.read({index:0,offset:6000}).ok,false);
+  data=Buffer.alloc(item.size,65);
+  assert.equal(grant.read({index:0}).error,'source_changed');
+  items.length=0;
+  assert.throws(read);
+  for(const patch of [{kind:'reference'},{mime:'image/png'},{size:262145}]){
+    items[0]={...item,...patch};
+    assert.throws(read);
+  }
+  items[0]=item;
+  let held;
+  const helper=mainHelpers({ctx:{model,check(){}},model,attachments,limit:1,web:()=>assert.fail(),
+    sessions:{record(){assert.fail('grant must not become a continuation');}},
+    execute:async({grant})=>{
+      held=grant;
+      assert.equal(grant.web,undefined);
+      return grant.read({index:0}).text.slice(0,3);
+    }});
+  const params={agent_name:'verifier',prompt:'verify',description:'check',attachmentIds:['file']};
+  const result=await helper(params);
+  assert.equal(result.result,'AAA');
+  assert.equal(result.task_id,undefined);
+  assert.equal(held.read({index:0}).ok,false);
+  assert.equal((await helper({...params,attachmentIds:['other']})).error,'invalid_evidence');
+  assert.equal((await mainHelpers({ctx:{model,check(){}},model:{...model,providerId:'elsewhere'},limit:1,attachments})(params)).error,'evidence_model_mismatch');
+});

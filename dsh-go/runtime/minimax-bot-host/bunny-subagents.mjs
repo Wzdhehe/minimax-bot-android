@@ -31,7 +31,7 @@ export function createSubagents({ db, execute }) {
     const controller = new AbortController();
     const cancel = () => controller.abort();
     const id = randomUUID();
-    const detail = {role:grant?.role??'worker',prompt:safeText(prompt, 800), model:model.modelId,
+    const detail = {role:grant?.role??'worker',prompt:grant?.ephemeral ? '' : safeText(prompt, 800), model:model.modelId,
       effort:model.effort, contextWindow:model.contextWindow, tools:[], summaries:[]};
     insert.run(id, sessionId, turnId, JSON.stringify(detail));
     signal.addEventListener('abort', cancel, {once:true});
@@ -66,7 +66,7 @@ export function createSubagents({ db, execute }) {
           }});
         }},
         onThinking({text}) {
-          if (!controller.signal.aborted && detail.summaries.length < 4) {
+          if (!grant?.ephemeral && !controller.signal.aborted && detail.summaries.length < 4) {
             detail.summaries.push(safeText(text, 600));
             save();
           }
@@ -75,8 +75,8 @@ export function createSubagents({ db, execute }) {
           if (controller.signal.aborted || event.sequence > 32) return;
           const item = detail.tools[event.sequence - 1] ??= {name:event.name};
           item.status = event.status ?? 'running';
-          if (event.args?.script) item.script = safeText(event.args.script, 360);
-          if (event.result && event.name!=='read_evidence') item.result = safeText(event.result, 480);
+          if (!grant?.ephemeral && event.args?.script) item.script = safeText(event.args.script, 360);
+          if (!grant?.ephemeral && event.result && event.name!=='read_evidence') item.result = safeText(event.result, 480);
           save();
         },
       });
@@ -85,7 +85,7 @@ export function createSubagents({ db, execute }) {
       // Persist only the UI preview. Give the parent a bounded, sanitized
       // turn-local result, never the raw transcript or the child's grant.
       const cleaned = safeText(text, Number.MAX_SAFE_INTEGER);
-      detail.result = safeText(cleaned, 4000);
+      if (!grant?.ephemeral) detail.result = safeText(cleaned, 4000);
       detail.truncated = cleaned.length > 4000;
       const limit = 32768;
       output = {...sessions?.record({role:detail.role,prompt,text:cleaned,previous:continuation?.previous}),
@@ -112,6 +112,10 @@ export function createSubagents({ db, execute }) {
     return {sessions,limit:budget(), async delegate(prompts,grant,continuation) {
       ctx.check();
       if (!model) return {ok:false,error:'bunny_model_unavailable'};
+      if (grant?.ephemeral) {
+        if (continuation || grant.web || !ctx.model || model.providerId!==ctx.model.providerId ||
+            model.modelId!==ctx.model.modelId) return {ok:false,error:'evidence_model_mismatch'};
+      }
       if (!Array.isArray(prompts) || !prompts.length || prompts.length > limit ||
           prompts.some(p=>typeof p !== 'string' || !p.trim() || p.length > 8000)) {
         return {ok:false,error:'invalid_prompts',limit};
@@ -119,7 +123,7 @@ export function createSubagents({ db, execute }) {
       const remaining = budget();
       if (prompts.length > remaining) return {ok:false,error:'child_limit',remaining};
       // Reserve the entire batch synchronously before yielding the event loop.
-      const results = await Promise.all(prompts.map(p=>run(ctx,p.trim(),model,grant,sessions,continuation)));
+      const results = await Promise.all(prompts.map(p=>run(ctx,p.trim(),model,grant,grant?.ephemeral ? undefined : sessions,continuation)));
       ctx.check();
       return {ok:results.every(r=>r.status==='completed'),results};
     }};

@@ -121,3 +121,20 @@ test('new work observes lower concurrency and a disabled child setting immediate
   limit=0;
   assert.equal((await parent.delegate(['z'])).error,'child_limit');
 });
+
+test('current attachment checks cannot transfer to a different model or leave child content for reuse',async()=>{
+  const {agents,ctx,db}=fixture(async({onThinking,onToolCall})=>{
+    onThinking({text:'private'});
+    onToolCall({sequence:1,name:'run_code',args:{script:'private'},result:'private'});
+    return 'private result';
+  });
+  ctx.model=model;
+  const evidence={ephemeral:true,count:1,role:'verifier'};
+  const wrong=agents.forTurn(ctx,1,{...model,modelId:'other'});
+  assert.equal((await wrong.delegate(['check'],evidence)).error,'evidence_model_mismatch');
+  const parent=agents.forTurn(ctx,1,model,()=>1,{record:()=>assert.fail('saved evidence')});
+  const result=await parent.delegate(['private prompt'],evidence);
+  assert.equal(result.results[0].result,'private result');
+  assert.doesNotMatch(JSON.stringify(agents.list('a')),/private/);
+  db.close();
+});

@@ -65,9 +65,14 @@ for (const [apiFormat, fixture] of Object.entries(usageEvents)) {
   }, () => {});
   assert.deepEqual(segments, ['ok'], apiFormat);
   assert.equal(usage.size, 1, apiFormat + ' records one anchor');
+  // Tool-specific guidance is part of the exact system prompt on the wire.
+  const request = client.requests[0];
+  const system = request.system ?? request.instructions ??
+    request.systemInstruction?.parts[0].text ?? request.messages[0].content;
+  assert.ok(system.startsWith(systemPromptFor('assistant')));
   const anchor = usage.get({
-    sessionId: 'sess', model, effort: model.effort, system: systemPromptFor('assistant'),
-    tools: toolsForRequest({ role: 'assistant', greeting: true }), contextLimit: model.contextWindow,
+    sessionId: 'sess', model, effort: model.effort, system,
+    tools: toolsForRequest({ role: 'assistant' }), contextLimit: model.contextWindow,
   });
   assert.ok(anchor, apiFormat + ' anchor key matches');
   assert.equal(anchor.inputTokens, 200, apiFormat + ' input usage');
@@ -75,8 +80,8 @@ for (const [apiFormat, fixture] of Object.entries(usageEvents)) {
   assert.equal(anchor.messageCount, 1);
   // Different session or model never reads this anchor.
   assert.equal(usage.get({
-    sessionId: 'other', model, effort: model.effort, system: systemPromptFor('assistant'),
-    tools: toolsForRequest({ role: 'assistant', greeting: true }), contextLimit: model.contextWindow,
+    sessionId: 'other', model, effort: model.effort, system,
+    tools: toolsForRequest({ role: 'assistant' }), contextLimit: model.contextWindow,
   }), null);
 }
 

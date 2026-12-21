@@ -598,7 +598,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
           createTask: createTaskForRun, schedules, notes, recall,
-          helpers:mainHelpers({ctx,
+          helpers:mainHelpers({ctx,attachments:{items:run.attachments??[],store:attachments},
             sessions:childScope(mainSessionId,childProject,()=>board.read().child_limit>0 && run.spaceId===childProject),
             limit:board.read().child_limit,currentLimit:()=>board.read().child_limit,model:override('subagent',run.worker??run.model),
             execute:executeLeaf,controls,onUsage:meter.helperUsage,web:run.permissionMode==='bypassPermissions' ? async (name,params,signal)=>{
