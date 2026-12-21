@@ -35,6 +35,10 @@ export function grantEvidence(params, files, source) {
       throw Error('invalid_request');
     return row;
   };
+  return textEvidence(role,fileIds,load);
+}
+
+function textEvidence(role,fileIds,load) {
   const versions = fileIds.map((id) => load(id).version);
   return {
     role,
@@ -222,8 +226,8 @@ export function openHandoff(store,scope,grant,target,role='worker') {
       throw Error('version_conflict');
   };
   validate();
-  return grantEvidence({role,fileIds:ids},{store:{read(id){
+  return textEvidence(role,ids,id=>{
     validate();
-    return {...store.read(id),source:'task:'+target};
-  }}},{kind:'task',sessionId:target});
+    return store.read(id);
+  });
 }

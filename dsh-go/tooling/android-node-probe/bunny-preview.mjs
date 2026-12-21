@@ -18,7 +18,7 @@ import {createBriefs} from '../../runtime/minimax-bot-host/bunny-briefs.mjs';
 import {createMaintenance} from '../../runtime/minimax-bot-host/bunny-maintenance.mjs';
 import {coordinatorTools} from './bunny-coordinator.mjs';
 import {mediaLookup,crossCheck} from './bunny-chief-knowledge.mjs';
-import {verdictGate} from './bunny-chief-state.mjs';
+import {verdictGate,steeringWindow} from './bunny-chief-state.mjs';
 import {wakeRuntime} from './bunny-wake-runtime.mjs';
 import {chiefLinks} from './bunny-chief-links.mjs';
 import { createChief } from './bunny-chief.mjs';
@@ -618,12 +618,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
               const page=await taskQuery.getTask({sessionId:t.sessionId,limit:1});
               const items=taskFiles(t.sessionId);
               const revision=reviews.revision(page.task,items);
+              const status=reviews.status(page.task,items);
+              const last=taskEvents.list(t.sessionId,{afterSeq:Math.max(0,page.task.latestSeq-1),limit:1}).events.at(-1);
               return {
-                verdict:reviews.status(page.task,items)?.verdict ?? null,
-                reason:reviews.status(page.task,items)?.reason,
+                verdict:status?.verdict ?? (reviews.hasRecord(t.sessionId)?'stale':null),
+                reason:status?.reason,
                 reportKey:main.rawDb.prepare('SELECT report_key FROM bunny_task_reports WHERE main_session_id=? AND session_id=? AND dedupe_key=?')
-                  .get(mainSessionId,t.sessionId,'task:ended:round:'+page.events.at(-1)?.roundId)?.report_key,
-                start:focus=>reviews.start(t.sessionId,t.turnId,{focus,sources:observedSources,
+                  .get(mainSessionId,t.sessionId,'task:ended:round:'+last?.roundId)?.report_key,
+                start:focus=>reviews.start(t.sessionId,t.turnId,{focus,wait:true,sources:observedSources,
                   expectedRevision:revision,valid:()=>enabled() && (worklines.sessionSpace(t.sessionId)??defaultSpace)===(run.spaceId??defaultSpace),
                   onPass:id=>{if(board.read().auto_wake && chiefControl.needsVerdict(id)) chiefWake.recheck(id);}}),
                 revision,
@@ -883,6 +885,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       signal:AbortSignal.timeout(5000),onEvent(){}}).catch(()=>{});
   }
   const taskExecutor = createBunnyTextExecutor({
+    segmentWindow:id=>steeringWindow(main.rawDb,id),
     binding: models, streamPool:client=>streamPool(client,"task"), acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
     async coordinate(ctx) {
       const round = tasks.roundFor(ctx.sessionId);

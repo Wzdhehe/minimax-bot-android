@@ -82,3 +82,60 @@ test('one concurrent helper can process three calls before its separate total bu
   assert.equal(peak,1);
   assert.deepEqual(rows.map(r=>r.ok),[true,true,true,false]);
 });
+
+import {steeringWindow} from './bunny-chief-state.mjs';
+import {coordinate} from './bunny-actions.mjs';
+import {validatePermissionCard} from './bunny-permissions.mjs';
+
+test('steering history only changes the matching user input and never crosses sessions',t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec('CREATE TABLE bunny_task_events(session_id,type,dedupe_key,payload_json,seq)');
+  for(const [id,text] of [['a','first'],['b','private'],['a','second']]){
+    db.prepare("INSERT INTO bunny_task_events VALUES(?,'message.user','message:steer-1',?,?)")
+      .run(id,JSON.stringify({turnId:'r',kind:'steer',text}),text==='first'?1:2);
+  }
+  const history=[{role:'user',bunnyTurn:'r',msg_content:'start'},
+    {role:'assistant',bunnyTurn:'r',msg_content:'answer'},
+    {role:'user',bunnyTurn:'s',msg_content:'other'}];
+  const result=steeringWindow(db,'a')(history);
+  assert.deepEqual(result.map(m=>m.msg_content),['start\nfirst\nsecond','answer','other']);
+  assert.equal(history[0].msg_content,'start');
+});
+
+test('approved helper evidence is offline, has no continuation handle and requires a fresh card after edits',async()=>{
+  const model={providerId:'p',modelId:'m',apiFormat:'openai-completions',contextWindow:200000,maxTokens:1000};
+  const row={source:'task:a',version:'1',name:'doc',text:'private evidence'};
+  const store={read:()=>row},scope=()=> 'p';
+  const chief={handoff(ids,target){
+    const ref=handoffFiles(store,scope,'p',ids,target);
+    return {version:row.version,names:['doc'],open:()=>openHandoff(store,scope,ref,target)};
+  }};
+  let calls=0;
+  const helpers=mainHelpers({limit:1,model,ctx:{check(){}},web:assert.fail,sessions:{record:assert.fail,recent:()=>[]},
+    execute:async({grant})=>{
+      calls++;
+      assert.equal(grant.web,undefined);
+      assert.equal(grant.read({index:0}).text,row.text);
+      return 'verified';
+    }});
+  const params={agent_name:'verifier',prompt:'compare',description:'review',fileIds:['x']};
+  const run={model,worker:model,id:'main',permissionMode:'bypassPermissions',source:{kind:'main',sessionId:'root'}};
+  const invoke=r=>coordinate(r,{input:[{role:'user',content:'review evidence'}],chief,helpers,check(){},
+    client:{stream({onEvent}){
+      const delta=r.permission?{content:'done'}:{tool_calls:[{id:'tool',function:{name:'task',arguments:JSON.stringify(params)}}]};
+      onEvent({choices:[{delta}]});
+    }}},()=>{});
+  await invoke(run);
+  const card=run.ask.permission;
+  validatePermissionCard(card);
+  assert.equal(card.risk,'high');
+  assert.equal(calls,0);
+  const permission={...card,allow:true};
+  row.version='2';
+  await assert.rejects(invoke({...run,ask:null,permission}),/version_conflict/);
+  assert.equal(calls,0);
+  row.version='1';
+  await invoke({...run,ask:null,permission});
+  assert.equal(calls,1);
+});

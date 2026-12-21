@@ -97,7 +97,12 @@ export function createChief({tasks,gate,handoff,recall,inScope,review,check,coor
       requireThat(grant.action===name && grant.allow===true && grant.targetVersion===snapshot.revision &&
         args.version===snapshot.revision && args.title===t.title.slice(0,160),'version_conflict');
       await snapshot.start(args.prompt);
-      return {ok:true,review_of:sessionId,status:'review_requested'};
+      check();
+      requireThat(inScope(sessionId),'version_conflict');
+      const done=await review(t);
+      requireThat(inScope(sessionId) && done?.current() && done.revision!==snapshot.revision &&
+        done.verdict && !['stale','error','checking'].includes(done.verdict),'version_conflict');
+      return {ok:true,review_of:sessionId,status:'verdict_ready',next:'assignment_claim_verdict'};
     }
     if (name==='session_get') return {ok:true,...project(t),...links?.trace(sessionId),...(plans?.parents?{depends_on:plans.parents(sessionId,inScope)}:{}),review:verdict,...(gate && verdict?{reason:snapshot.reason,claimed:gate.claimed(sessionId,snapshot.revision)}:{}),closed:Boolean(t.assignment?.completion),
       ...(t.assignment?.completion?.summary ? {summary:t.assignment.completion.summary}:{}),
@@ -106,6 +111,7 @@ export function createChief({tasks,gate,handoff,recall,inScope,review,check,coor
     if (name==='assignment_send') requireThat(typeof text==='string' && text.trim() && text.length<=2000 && t.state!=='cancelled');
     else if (name==='assignment_summary') {
       requireThat(typeof summary==='string' && summary.trim() && summary.length<=1000);
+      if(verdict==='stale') return {ok:false,error:'version_conflict',next:'review_of'};
       requireThat(t.state==='completed' && t.turnId && !t.assignment?.completion && (!verdict || verdict==='pass'),'version_conflict');
       if(gate && verdict && !gate.claimed(sessionId,snapshot.revision))
         return {ok:false,error:'ASSIGNMENT_CONCLUSION_NOT_RECORDED',next:'assignment_claim_verdict'};
