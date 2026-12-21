@@ -289,3 +289,170 @@ test("repository discovery scopes plugins and standalone skills, confirms exact 
   }
   db.close();
 });
+
+test("read-only files work without scripts, are bounded, and expire on revocation",async()=>{
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  const {id}=await m.request(install('local',plugin('1.0.0',{
+    'skills/review/references/help.md':strToU8('one\n二\nthree'),
+    'skills/review/assets/logo.png':new Uint8Array([0,255]),
+  })));
+  await m.request(enabled(id));
+  const turn=m.turn(), name='demo:review';
+  const read=(path,more={})=>JSON.parse(turn.file('skill_read_file',{name,path,...more}));
+  assert.deepEqual(JSON.parse(turn.file('skill_list_files',{name})).files,['SKILL.md','assets/logo.png','references/help.md']);
+  assert.equal(read('references/help.md',{offset:2,limit:1}).content,'二');
+  assert.equal(read('references/help.md',{offset:2,limit:1}).next_offset,3);
+  assert.equal(read('assets/logo.png').error,'binary_entry');
+  for(const path of ['../SKILL.md','/etc/passwd','references/../SKILL.md','references\\help.md'])assert.equal(read(path).ok,false);
+  assert.equal(read('SKILL.md',{limit:201}).ok,false);
+  assert.match(read('SKILL.md').content,/Unique/);
+  await m.request(enabled(id,false));
+  assert.equal(read('SKILL.md').error,'SKILL_UNAVAILABLE');
+});
+
+test("upgrade preserves disabled skills and announces newly bundled scripts after restart",async()=>{
+  const db=new DatabaseSync(':memory:');
+  const m=await mobilePlugins(db);
+  const {id}=await m.request(install('local',plugin()));
+  await m.request(enabled(id));
+  await m.request({...enabled(id,false),name:'demo:review'});
+  await m.request(install('local',plugin('2.0.0',{'skills/review/scripts/report.py':strToU8('print(1)')}),{previous:'1.0.0',name:'demo'}));
+  const reopened=await mobilePlugins(db);
+  const info=(await reopened.request({op:'list'})).items[0];
+  assert.equal(info.enabled,false);
+  assert.deepEqual(info.added,['demo:review/report.py']);
+  await reopened.request(enabled(id));
+  assert.equal(reopened.turn(),null);
+  await reopened.request({...enabled(id),name:'demo:review'});
+  assert.ok(reopened.turn());
+});
+
+test("publication prepares privately, compensates sync and DB failures, quarantines failed restore",async()=>{
+  const db=new DatabaseSync(':memory:');
+  let active=[],fail=0,wait;
+  const m=await mobilePlugins(db,true,async snapshot=>{
+    active=snapshot;
+    if(wait)await wait.promise;
+    if(fail){fail--;throw Error('sync');}
+  });
+  fail=1;
+  await assert.rejects(m.request(install('local',plugin())),/sync/);
+  assert.deepEqual(active,[]);
+  assert.equal((await m.request({op:'list'})).items.length,0);
+  const {id}=await m.request(install('local',plugin()));
+  wait=Promise.withResolvers();
+  const change=m.request(enabled(id));
+  await new Promise(r=>setImmediate(r));
+  assert.equal(m.available(),false);
+  assert.equal(m.turn(),null);
+  wait.resolve();wait=null;
+  await change;
+  const prev=m.turn();
+  db.exec("CREATE TRIGGER reject BEFORE INSERT ON bunny_mobile_plugins_v1 BEGIN SELECT RAISE(ABORT,'full'); END");
+  await assert.rejects(m.request(enabled(id,false)),/full/);
+  assert.ok(active[0].enabled && m.turn());
+  db.exec('DROP TRIGGER reject');
+  fail=1;
+  await assert.rejects(m.request(install('local',plugin('2.0.0'),{name:'demo',previous:'1.0.0'})),/sync/);
+  assert.equal((await m.request({op:'list'})).items[0].version,'1.0.0');
+  fail=2;
+  await assert.rejects(m.request({op:'delete',id}),/RUNTIME_RECOVERY_REQUIRED/);
+  assert.equal(m.turn(),null);
+  assert.equal(JSON.parse(prev.read({name:'demo:review'})).ok,false);
+  assert.equal((await m.request({op:'list'})).items.length,1);
+  assert.ok(active[0].enabled && (await mobilePlugins(db)).turn());
+});
+
+test('SQLite market cache excludes download grants and preserves last good page',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const m=await mobilePlugins(db);
+  const entry={name:'demo',version:'1.0.0',capabilities:{skill_count:2,secret:'forbidden'},token:'forbidden'};
+  const query={op:'marketPage',cursor:''};
+  await m.request({...query,page:{plugins:[entry],download_url:'forbidden'}});
+  await assert.rejects(m.request({...query,page:{plugins:[],has_more:true}}));
+  const result=await (await mobilePlugins(db)).request(query);
+  assert.equal(result.page.plugins[0].capabilities.skill_count,2);
+  assert.doesNotMatch(JSON.stringify(result),/forbidden/);
+  for(let i=0;i<25;i++)await m.request({...query,cursor:String(i),page:{plugins:[]}});
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM bunny_market_public_v1').get().n,20);
+  assert.ok((await m.request(query)).page);
+});
+
+test('coordinator routes skill file tools through hooks and skill_run through Ubuntu planning',async()=>{
+  const {coordinate}=await import('../android-node-probe/bunny-actions.mjs');
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  const {id}=await m.request(install('local',plugin('1.0.0',{
+    'skills/review/references/help.md':strToU8('fixture-reference'),
+    'skills/review/scripts/report.py':strToU8('print(42)'),
+  })));
+  await m.request(enabled(id));
+  const model={providerId:'p',modelId:'m',apiFormat:'openai-completions',contextWindow:64000};
+  for(const role of ['assistant','task']){
+    let step=0,hooks=0,planned=0;
+    const run={role,model,id:'run',permissionMode:'bypassPermissions',source:{kind:role,sessionId:'s'}};
+    if(role==='task')run.ubuntu={tools:[{name:'ubuntu_skill',description:'offline',parameters:{type:'object'}}],
+      async plan(p){planned++;assert.equal(p.action,'ubuntu_skill');return 'version';},execute:assert.fail};
+    const actions=[['skill_list_files',{name:'demo:review'}],['skill_read_file',{name:'demo:review',path:'references/help.md'}]];
+    if(role==='task') actions.push(['skill_run',{skill:'demo:review',script:'report.py'}]);
+    await coordinate(run,{mobileSkills:m.turn(),check(){},input:[{role:'user',content:'use skill'}],
+      toolRuntime:{listTools:()=>[],skill(p,ctx,read){hooks++;return read(p);}},
+      client:{async stream({request,onEvent}){
+        assert.equal(request.tools.some(t=>t.function.name==='skill_run'),role==='task');
+        if(step===2)assert.match(JSON.stringify(request.messages),/fixture-reference/);
+        const a=actions[step++];
+        const delta=a?{tool_calls:[{index:0,id:'call'+step,function:{name:a[0],arguments:JSON.stringify(a[1])}}]}:{content:'done'};
+        onEvent({choices:[{delta}]});
+      }}},()=>{});
+    assert.equal(hooks,2);
+    if(role==='task'){assert.equal(planned,1);assert.equal(run.ask.permission.action,'ubuntu_skill');}
+  }
+});
+
+test("runtime publication excludes concurrent tool calls and refuses to mutate a busy host",{timeout:5000},async()=>{
+  const {pluginPublication}=await import('../android-node-probe/bunny-plugin-publication.mjs');
+  const gate=Promise.withResolvers(),sync=Promise.withResolvers(),started=Promise.withResolvers();
+  let m;
+  const host=pluginPublication({listTools:()=>gate.promise,syncPlugins:()=>{started.resolve();return sync.promise;}},()=>m.available());
+  m=await mobilePlugins(new DatabaseSync(':memory:'),true,host.publish);
+  const running=host.guarded.listTools();
+  await assert.rejects(m.request(install('local',plugin())),/PLUGIN_BUSY/);
+  assert.ok(m.available());
+  gate.resolve([]);await running;
+  const pending=m.request(install('local',plugin()));
+  await started.promise;
+  assert.equal(m.available(),false);
+  await assert.rejects(host.guarded.listTools(),/RUNTIME_RECOVERY_REQUIRED/);
+  sync.resolve();await pending;
+  assert.deepEqual(await host.guarded.listTools(),[]);
+});
+
+test('Unicode reference fallback cannot grant a script bundle or leak into settings',async()=>{
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  const {id}=await m.request(install('local',plugin('1.0.0',{
+    'skills/review/references/报价 说明.md':strToU8('按季度'),
+    'skills/review/scripts/go.sh':strToU8('echo demo'),
+  })));
+  await m.request(enabled(id));
+  const t=m.turn();
+  const page=JSON.parse(t.file('skill_read_file',{name:'demo:review',path:'references/报价 说明.md'}));
+  assert.equal(page.content,'按季度');
+  assert.equal(t.bundle('demo:review','go.sh'),undefined);
+  assert.doesNotMatch(JSON.stringify(await m.request({op:'skills'})),/documents|base64/);
+});
+
+test("authorization expiring during publication restores the previous runtime",async t=>{
+  const start=Date.now();
+  let now=start;
+  t.mock.method(Date,'now',()=>now);
+  const db=new DatabaseSync(':memory:');
+  let active;
+  const m=await mobilePlugins(db,true,async rows=>{active=rows;now+=2000;});
+  const bytes=plugin();
+  await assert.rejects(m.request(install('market',bytes,{
+    name:'demo',version:'1.0.0',expires:start+1000,
+    sha:createHash('sha256').update(bytes).digest('hex'),
+    digest:parsePluginArchive(bytes).digest.contentDigest,
+  })),/ARCHIVE_MISMATCH/);
+  assert.deepEqual(active,[]);
+  assert.equal((await m.request({op:'list'})).items.length,0);
+});
