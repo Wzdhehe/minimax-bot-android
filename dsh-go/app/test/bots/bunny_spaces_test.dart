@@ -100,4 +100,27 @@ void main() {
     expect(find.byKey(const Key('bunny.review')),findsNothing);
     expect(find.byType(OutlinedButton),findsNothing);
   });
+  testWidgets('stop is immediate and a fresh review requires explicit confirmation', (tester) async {
+    final calls = <Map<String,dynamic>>[];
+    Future<void> show(String status) => tester.pumpWidget(bunnyApp(Scaffold(
+      body: BunnyReviewPanel(
+        task: BunnyTaskModel(sessionId:'task',state:'completed',title:'Check',turnId:'turn',
+          review:{'verdict':status,'runId':'run'}),
+        call: (name,[body]) async { expect(name,'review'); calls.add(body!); return {}; },
+        refresh: () async {},
+      ),
+    )));
+    final button = find.byKey(const Key('bunny.review.action'));
+    await show('checking');
+    await tester.tap(button);
+    await tester.pump();
+    expect(calls.single,{'sessionId':'task','turnId':'turn','runId':'run','op':'stop'});
+    await show('stopped');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(calls,hasLength(1));
+    await tester.tap(find.byKey(const Key('bunny.review.confirm')));
+    await tester.pumpAndSettle();
+    expect(calls.last['op'],'restart');
+  });
 }
