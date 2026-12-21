@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## 2026-12-21 · 主聊浏览器与 Chief 联合合并
+
+- 仅应用 Bunny-Main-Browser 的 full.patch，基于 f9aa070 合并。主聊使用独立 bunny_main 租约，支持页面预览、接管与交还。任务浏览器保留独立审批路径。保留 Chief 的只读 peer 限制、运行中追加指令、接手和独立复核审批。
+- 项目由显式选择或模型提议创建。审批续轮按来源消息 ID 在同一主聊读取用户原话，避免把批准按钮文字当作派工要求。Linux 用例改为显式提议项目，在申请验收前读取当前复核结论，保留原有断言。
+- 宿主复验通过。Node 联合 462/462、过期 Ask 专项、Flutter browser/phone/ask_card/home_state 48/48、Chromium DOM 14/14。混跑时曾有一次 JS callTool 时限相关断言失败，未放宽限制，单独跑联合套件通过。
+- Linux Preview 使用模拟模型和浏览器、手机桥，Chief、主聊浏览器、派工浏览器、手机操控与完整 Preview 五组均通过。未构建 APK，未复验 Kotlin/JVM、Android 真机 WebView 接管、无障碍点击或付费模型。
+
 ## T-Bunny-Context-V2 · 集成记录
 
 - Verdict 第二阶段。主聊可请求 assignment_create(review_of, prompt, report_key?)，绑定报告、复核版本、模型及核对重点，审批后才调用无工具复核。按官方 round-budget 豁免领取回执、请求验收、任务补充和回访写入。Node 435/435，Linux Chief 四组通过。移动端仍用独立请求，不创建新的核验会话。
