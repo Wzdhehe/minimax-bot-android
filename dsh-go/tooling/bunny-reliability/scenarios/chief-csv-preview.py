@@ -2,11 +2,14 @@
 """R6 Chief slice. Pinned Linux Preview and local model socket pairs only."""
 from pathlib import Path
 
-fixture = Path(__file__).resolve().parents[2] / 'android-node-probe/test-bunny-preview.py'
-source = fixture.read_text()
-head = source[:source.index('            if step == 11:')]
-assert 'range(15):' in head
-head = head.replace('range(15):', 'range(4):').replace("['worker'] * 6", "['worker'] * 10")
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'android-node-probe'))
+from preview_fixture import fixture, preview_parts
+
+head, tail = preview_parts(steps=4)
+assert head.count("['worker'] * 6") == 1
+head = head.replace("['worker'] * 6", "['worker'] * 10")
 # Inspect the real model boundary. Record only booleans from the synthetic rows.
 marker = "    const slot = modelIds.indexOf(modelId);"
 assert head.count(marker)==1
@@ -21,7 +24,6 @@ head = head.replace(marker, """
       summary:payload.includes('Synthesize these background task reports')
     })+'\\n',{flag:'a'});
 """ + marker)
-tail = source[source.index("            child.stdin.write(b'q')"):source.index("print('PASS:")]
 scenario = r"""
             if step == 1:
                 def board():

@@ -253,6 +253,7 @@ with tempfile.TemporaryDirectory() as work:
                     assert current.get('terminal') == status, current.get('terminal')
                     return current
 
+            # preview:cases
             if step == 15:
                 assert request('bunny/spaces',dict(op='list'))['autoWake']
                 action('task',dict(agent_name='explore',prompt='offline comparison',description='check evidence'))
@@ -1000,6 +1001,7 @@ with tempfile.TemporaryDirectory() as work:
             if step == 2:
                 for _ in range(65):
                     assert request('bunny/state')['permission'] == 'auto'
+            # preview:cleanup
             child.stdin.write(b'q')
             grant.close()
             child.stdin.flush()
@@ -1012,4 +1014,5 @@ with tempfile.TemporaryDirectory() as work:
                 child.wait()
             for a,b in pairs:
                 a.close()
+# preview:result
 if os.environ.get('BUNNY_HELPER_ONLY')!='1': print('PASS: Linux SIGKILL read-only recovery, Android bootstrap on Linux, task interrupt and resume, local search and model citations, protected cards, local copy cleanup, trash restore across restart and purge, note approvals, source and restart, approved web search and fetch, worker write/read and artifact source, approved path edits, empty catalog, probe, task report and quoted file follow-up, multi-bubble, deliver files, ask answer, read, quote, stop, next, restart')

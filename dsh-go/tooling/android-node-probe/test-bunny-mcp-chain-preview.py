@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Android bootstrap and real JS permission store with simulated native FDs."""
 from pathlib import Path
-fixture = Path(__file__).with_name('test-bunny-preview.py')
-src = fixture.read_text()
-head = src[:src.index('            if step == 15:',src.index('def wait_for(status)'))].replace('range(16)):', 'range(2)):').replace("['assistant'] * 25","['assistant'] * 48")
-tail = src[src.index("            child.stdin.write(b'q')"):src.index("if os.environ.get('BUNNY_HELPER_ONLY')!=")]
+from preview_fixture import fixture, preview_parts
+
+head, tail = preview_parts()
+head = head.replace("['assistant'] * 25","['assistant'] * 48")
 head=head.replace('const modelIds =','let counter=0;const modelIds =')
 start = head.index("    if (web?.browser === 'status')")
 head=head[:start]+"""

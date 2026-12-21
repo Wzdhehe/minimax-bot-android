@@ -2,10 +2,9 @@
 """Reuse the socketpair bootstrap with a separate simulated native browser."""
 from pathlib import Path
 
-fixture = Path(__file__).with_name('test-bunny-preview.py')
-src = fixture.read_text()
-head = src[:src.index('            if step == 11:')].replace('range(16)):','range(2)):')
-tail = src[src.index("            child.stdin.write(b'q')"):src.index("if os.environ.get('BUNNY_HELPER_ONLY')!=")]
+from preview_fixture import fixture, preview_parts
+
+head, tail = preview_parts()
 head = head.replace("['worker'] * 6","['worker'] * 16")
 head = head.replace('const read = io.', 'const browserLog=[]; const read = io.')
 start = head.index("    if (web?.browser === 'status')")
