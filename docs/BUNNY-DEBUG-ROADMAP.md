@@ -3,6 +3,7 @@
 
 ## T-Bunny-Context-V2 · 集成记录
 
+- cron_read 的 list、detail、runs 均调用官方桌面适配器，按官方创建顺序与作用域翻页。列表省略指令正文，详情按 ID 回读。支持周期计划创建即暂停，布尔字符串按官方精确转换。官方 Bunny 主聊唤醒与现有移动端独立任务的区别已记入[官方对照](qa/cron-official-alignment.md)，本次未改任务执行归属。Node 联合 534/534、移动模块 28/28、Linux Preview 六组通过。
 - 同步 ba724ab 后直接复用官方 83d6ef82 的 createLocalMavisCronAdapter 和 parseOnceRunAtMs。支持按时区解析本地时间、组合时长，执行记录改为官方 response.sessions、触发来源、时间和分页格式。详见[定时任务官方对照](qa/cron-official-alignment.md)。Node 联合 534/534、移动模块 28/28、Flutter 计划及插件 41/41、重建后 Linux Preview 六组通过。未验 Android 或真实模型。
 - R6 新增主聊 CSV 中断分支。真实 Linux Preview 进入第二次编辑的回执写入前强杀进程，两次重启均仅一条 needs_review，旧批准拒绝、唯一文件内容与版本稳定、工作模型无重放、不复核或汇总为成功。可靠性 43 通过、1 项跨会话引用跳过，压力与基准通过。另验 Linux 官方迁移、双 FD、派单、SSE 取消与历史、快照及打包探针 6/6。合成数据和模型，不代表 Android 真机或真实服务。
 - 拆分受限 JS 执行器的墙钟超时与真实事件循环让出断言，前者保留 30ms 限制，后者通过检查点时钟验证实际调度。保留 4000 个共享字符串引用和 9000 个空值的扁平数组，减少测试准备中的解释器循环。未修改运行时及上限。与 Linux Preview 并跑，Node 联合 532/532，执行器两文件连续 12 轮均 43/43，Preview 通过。

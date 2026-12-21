@@ -272,6 +272,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     if (scheduleType === 'cron') check(Number.isInteger(hour) && hour >= 0 && hour < 24 &&
       Number.isInteger(minutes) && minutes >= 0 && minutes < 60);
     const job = {id: previous?.id ?? randomUUID(), version: previous?.version ?? 0,
+      createdAtMs:previous ? previous.createdAtMs??0 : now(),
       kind, prompt: body.prompt.trim(), timezone, scheduleType, disabled: false, status: 'ready',
       session: {mode:'new'}, ...(scheduleType === 'once' ? {runAtMs, schedule:'once'} :
         {schedule: minutes + ' ' + hour + ' * * *'})};
@@ -328,10 +329,12 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       job.nextAtMs = at;
       return save(job);
     }
+    const startPaused=body.enabled===false;
+    if (body.enabled!==undefined) check(scheduleType==='cron' && typeof body.enabled==='boolean');
     const digest = createHash('sha256').update(JSON.stringify([kind, job.prompt, timezone,
       scheduleType, job.runAtMs, job.schedule, ...(job.title ? [job.title] : []), ...(job.followup ? [job.followup] : []),
       ...(job.intervalMs ? [job.intervalMs] : []), ...(job.session.mode!=='new' ? [job.session] : []),
-      ...(job.model ? [job.model] : []), ...(job.projectId ? [job.projectId] : [])])).digest('hex');
+      ...(job.model ? [job.model] : []), ...(job.projectId ? [job.projectId] : []), ...(startPaused ? [{enabled:false}] : [])])).digest('hex');
     const prior = receipt.get(body.requestId);
     if (prior) {
       const existing = read(prior.job);
@@ -340,6 +343,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     }
     check(list().length < 100);
     job.nextAtMs = next(job, now());
+    if(startPaused) Object.assign(job,{status:'paused',disabled:true,nextAtMs:null});
     db.exec('SAVEPOINT schedule_create');
     try {
       if(job.followup && pendingFollowup(job.followup.session)) throw Error('SELF_REMINDER_EXISTS');

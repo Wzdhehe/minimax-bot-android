@@ -783,7 +783,7 @@ with tempfile.TemporaryDirectory() as work:
                 assert paused['status'] == 'paused' and paused['schedule'] == '0 11 31 * *'
                 assert paused['monthDay'] == 31 and 'weekday' not in paused
                 assert paused['disabled'] and paused['nextAtMs'] is None
-                approve(propose('cron_update', dict(cron_id=job['id'], enabled=True)))
+                approve(propose('cron_update', dict(cron_id=job['id'], enabled='true')))
                 assert plans()[0]['status'] == 'ready' and plans()[0]['nextAtMs'] is not None
                 approve(propose('cron_delete', dict(cron_id=job['id'])))
                 assert not plans()

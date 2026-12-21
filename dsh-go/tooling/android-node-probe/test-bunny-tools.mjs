@@ -723,6 +723,8 @@ for (const apiFormat of formats) {
   const now = Date.UTC(2026,0,1);
   const db = new DatabaseSync(':memory:');
   const schedules = createSchedules({db,now:()=>now});
+  const {createLocalMavisCronAdapter,parseOnceRunAtMs}=await import('../bunny-plugins/mobile.generated.mjs');
+  Object.assign(schedules,{createLocalMavisCronAdapter,parseOnceRunAtMs});
   const proposal = (name, params, hasWorker = false) =>
     prepareCron(schedules,name,params,{timezone:'Asia/Shanghai',now,hasWorker});
   const base = {kind:'reminder',cron_name:'Mail',prompt:'Check mail',after:'10m'};
@@ -739,11 +741,11 @@ for (const apiFormat of formats) {
   assert.throws(()=>proposal('cron_create',{...once,at:'2026-02-30T10:00+08:00'}),/invalid_schedule/);
   assert.throws(()=>proposal('cron_create',{...once,schedule:'*/5 * * * *'}),/invalid_schedule/);
   assert.equal(proposal('cron_create',{...once,at:'2026-01-01T10:00+08:00'}).body.runAtMs,now+7200000);
-  assert.deepEqual(proposal('cron_read',{view:'list'}).result.items,[]);
+  assert.deepEqual((await proposal('cron_read',{view:'list'}).result).response.tasks,[]);
   const decision = {action:'cron_create',params:body,requestId:'perm_once',targetVersion:null,allow:true};
   const {cron_id} = commitCron(schedules,decision);
   assert.equal(commitCron(schedules,decision).cron_id,cron_id);
-  assert.equal(proposal('cron_read',{view:'detail',cron_id}).result.item.prompt,base.prompt);
+  assert.equal((await proposal('cron_read',{view:'detail',cron_id}).result).response.task.prompt,base.prompt);
   const modify = enabled => {
     const {body} = proposal('cron_update',{cron_id,enabled});
     return commitCron(schedules,{action:'cron_update',params:body,allow:true,
@@ -1038,6 +1040,15 @@ console.log('PASS: staged send_to_user and immediate end_turn across four protoc
   const second=approve('cron_create',create('0 12 * * *'),'other');
   for(const args of [{cronId:undefined},{cronId:'bad'},{limit:0},{limit:null},{cursor:'0'},
       {cronId:second.cron_id,cursor:page.nextCursor}]) assert.throws(()=>history(args),/invalid_schedule/);
+  const recurring={kind:'task',cron_name:'paused',prompt:'check',schedule:'15 8 * * *'};
+  for(const value of ['False',0,null,'on']) assert.throws(()=>plan('cron_create',{...recurring,enabled:value}),/invalid_schedule/);
+  const paused=plan('cron_create',{...recurring,enabled:'false'});
+  assert.match(paused.question,/新建并暂停/);
+  const receipt=approve('cron_create',paused,'paused1');
+  assert.equal(receipt.status,'paused');
+  assert.throws(()=>approve('cron_create',plan('cron_create',recurring),'paused1'),/version_conflict/);
+  const resume=plan('cron_update',{cron_id:receipt.cron_id,enabled:'true'});
+  assert.equal(approve('cron_update',resume,'resumed').status,'ready');
   assert.equal(calls,3);
   await schedules.close();
   db.close();
