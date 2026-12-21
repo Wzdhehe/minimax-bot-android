@@ -618,6 +618,28 @@ void main() {
     });
   }
 
+  testWidgets('recovery distinguishes an uncertain approval from an earlier failed action', (tester) async {
+    final events = [
+      taskEvent(seq: 1, type: 'round.started', roundId: 'r', payload: {'kind': 'permission'}),
+      taskEvent(seq: 2, type: 'round.ended', roundId: 'r', payload: {'status': 'completed', 'outcome': 'failed'}),
+      taskEvent(seq: 3, type: 'task.ended', payload: {
+        'state': 'failed',
+        'error': 'bunny_task_interrupted',
+        'recovered': true,
+        'outcome': 'needs_review',
+      }),
+    ];
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      call: (action, [body]) async => detailResponse(taskDetail(state: 'failed', latestSeq: 3), events),
+      sessionId: 'task-1',
+      settings: await memorySettings(),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('请先核对结果'), findsOneWidget);
+    expect(find.text('获批操作执行失败'), findsOneWidget);
+    expect(find.text('获批操作已执行'), findsNothing);
+  });
+
   testWidgets('task detail replays header, tools, artifacts, requests and timestamps', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(430, 2400);

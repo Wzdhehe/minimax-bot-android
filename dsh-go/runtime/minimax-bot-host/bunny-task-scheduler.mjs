@@ -398,6 +398,7 @@ export function createBunnyTaskScheduler({
   permissionMode,
   createPermission,
   claimPermission,
+  readPermission,
   recordRoundEnded,
   recoverDispatch,
   resumeReadOnly,
@@ -700,6 +701,20 @@ export function createBunnyTaskScheduler({
     return { view, errorCode };
   }
 
+  // The permission store settles interrupted claims before the task queue
+  // starts. A saved input is not proof that the operation can still run.
+  function permissionReceipt(sessionId, requestId) {
+    if (!readPermission) return;
+    let row;
+    try { row = readPermission(requestId); } catch { return; }
+    if (row?.requestId === requestId && row.source?.kind === 'task' &&
+        row.source.sessionId === sessionId) return row;
+  }
+  function settledOutcome(row) {
+    return row?.status === 'completed' && ['executed','failed','denied'].includes(row.outcome)
+      ? row.outcome : 'needs_review';
+  }
+
   async function startNextTaskLocked() {
     let views;
     try { views = await tasks.listTasks({ callerSessionId: mainSessionId }); }
@@ -798,6 +813,27 @@ export function createBunnyTaskScheduler({
               dedupeKey: 'task:ended:input:' + selectedInput.inputId,
             });
             continue;
+          }
+          if (permission.allow && readPermission) {
+            const receipt = permissionReceipt(view.sessionId, requestRef);
+            if (receipt?.status !== 'claimed' || receipt.decision !== 'allow' ||
+                permission.requestId !== requestRef || permission.digest !== receipt.digest ||
+                permission.action !== receipt.action || permission.targetVersion !== (receipt.targetVersion ?? null)) {
+              const outcome = settledOutcome(receipt);
+              const updatedAtMs = now();
+              store.atomic(() => {
+                store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: updatedAtMs });
+                store.requestOutcome(requestRef, outcome);
+                saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: 'bunny_task_interrupted',
+                  inputId: null, requestId: null, updatedAtMs });
+              });
+              recordTaskEnded(view.sessionId, TASK_STATES.failed, {
+                error: 'bunny_task_interrupted', extra: { recovered:true, outcome },
+                dedupeKey: 'task:ended:approval:' + selectedInput.inputId,
+              });
+              continue;
+            }
+            permission.params = receipt.params;
           }
         }
       }
@@ -1008,8 +1044,12 @@ export function createBunnyTaskScheduler({
         if (round.requestRef && round.kind === TASK_INPUT_KINDS.permission) {
           const request = store.request(round.requestRef);
           if (request) {
-            const outcome = round.permissionOutcome?.outcome
-              ?? (request.decision === 'deny' ? 'denied' : status === 'completed' ? 'executed' : 'failed');
+            // An aborted model reply can follow a committed tool write.
+            // Prefer the durable receipt over inference from the model turn.
+            const outcome = readPermission
+              ? settledOutcome(permissionReceipt(round.sessionId, request.requestId))
+              : round.permissionOutcome?.outcome
+                ?? (request.decision === 'deny' ? 'denied' : status === 'completed' ? 'executed' : 'failed');
             store.requestOutcome(request.requestId, outcome);
             roundOutcome = outcome;
           }
@@ -1636,6 +1676,11 @@ export function createBunnyTaskScheduler({
         }
         const steered=row.turnId && settleSteer.run(actual==='completed'?'done':'failed',timestamp,row.sessionId,row.turnId,row.turnId).changes;
         const input = row.inputId ? store.input(row.inputId) : undefined;
+        let recoveredOutcome;
+        if (input?.kind === TASK_INPUT_KINDS.permission && input.requestRef && readPermission) {
+          recoveredOutcome = settledOutcome(permissionReceipt(row.sessionId, input.requestRef));
+          store.requestOutcome(input.requestRef, recoveredOutcome);
+        }
         if (input && input.queueItemId && actual !== 'completed') {
           try {
             const removed = await ingress.cancelQueued(row.sessionId, input.queueItemId);
@@ -1678,6 +1723,7 @@ export function createBunnyTaskScheduler({
           dedupeKey: 'task:ended:recovered:' + (row.turnId ?? row.sessionId),
           extra: {
             recovered: true,
+            ...(recoveredOutcome ? {outcome:recoveredOutcome} : {}),
             ...(row.turnId ? { turnId: row.turnId } : {}),
           },
         });

@@ -245,6 +245,7 @@ function createWorld() {
       releaseInput: options.releaseInput,
       createPermission: ports.createPermission,
       claimPermission: ports.claimPermission,
+      readPermission: options.readPermission,
     });
   }
 
@@ -1327,3 +1328,51 @@ test('restart after steering receipt never repeats the input or resumes using ou
   assert.equal((await next.getTask(sessionId)).state,'failed');
   await next.close();
 });
+
+test('a queued approval already marked uncertain on restart is not executed',async()=>{
+  const w=createWorld();
+  w.addTask('task-a',{queuedAt:100});
+  w.addTask('task-b',{queuedAt:101});
+  const first=w.scheduler({concurrency:()=>1});
+  await first.kick();
+  const ask=permissionAsk({createdAt:w.now,sessionId:'task-a'});
+  w.finish(first,w.submissions[0],'completed',{ask});
+  await waitFor(()=>w.calls.submits.length===2,'second task holds the slot');
+  const requestId=ask.permission.requestId;
+  await first.resolvePermission({requestId,decision:'allow'});
+  assert.equal((await first.getTask('task-a')).state,'queued');
+  assert.equal(w.calls.submits.length,2);
+  // The host permission store recovers claimed actions before scheduling.
+  Object.assign(w.permissionRecords.get(requestId),{status:'completed',outcome:'needs_review'});
+  const second=w.scheduler({readPermission:id=>w.permissionRecords.get(id)});
+  await second.recover();
+  assert.equal(w.calls.submits.length,2);
+  assert.equal(second.listRequests('task-a')[0].outcome,'needs_review');
+  assert.equal((await second.getTask('task-a')).state,'failed');
+  await second.kick();
+  assert.equal(w.calls.submits.length,2);
+  await second.close();
+});
+
+for (const outcome of ['needs_review','executed','failed']) {
+  test('interrupted approved turn retains the authoritative result: '+outcome,async()=>{
+    const w=createWorld();
+    w.addTask('task-a',{queuedAt:100});
+    const readPermission=id=>w.permissionRecords.get(id);
+    const first=w.scheduler({readPermission});
+    await first.kick();
+    const ask=permissionAsk({createdAt:w.now,sessionId:'task-a'});
+    w.finish(first,w.submissions[0],'completed',{ask});
+    await waitFor(async()=>(await first.getTask('task-a')).state==='waiting_approval');
+    const requestId=ask.permission.requestId;
+    await first.resolvePermission({requestId,decision:'allow'});
+    assert.equal(w.calls.submits.length,2);
+    assert.equal(first.roundFor('task-a').permission.action,'deliver_file');
+    Object.assign(readPermission(requestId),{status:'completed',outcome});
+    const second=w.scheduler({readPermission});
+    await second.recover();
+    assert.equal(second.listRequests('task-a')[0].outcome,outcome);
+    assert.equal(w.calls.submits.length,2);
+    await second.close();
+  });
+}

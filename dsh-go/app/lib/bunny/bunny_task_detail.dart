@@ -1223,6 +1223,11 @@ class _StageRow extends StatelessWidget {
                 Text(duration, style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
             ],
           ),
+          if (_actionOutcome(stage.outcome, zh) case final message?)
+            Padding(
+              padding: const EdgeInsets.only(left: 21, top: 2),
+              child: Text(message, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+            ),
           if (error != null)
             Padding(
               padding: const EdgeInsets.only(left: 21, top: 2),
@@ -1236,6 +1241,16 @@ class _StageRow extends StatelessWidget {
     );
   }
 }
+
+String? _actionOutcome(String? outcome, bool zh) => switch (outcome) {
+  'needs_review' => zh
+      ? '无法确认获批操作是否已执行。请先核对结果，再决定是否重试。'
+      : 'The approved action may have run. Check the result before retrying.',
+  'executed' => zh ? '获批操作已执行' : 'The approved action ran.',
+  'failed' => zh ? '获批操作执行失败' : 'The approved action failed.',
+  'denied' => zh ? '操作已拒绝，未执行' : 'The action was denied and did not run.',
+  _ => null,
+};
 
 class _TerminalCard extends StatelessWidget {
   const _TerminalCard({required this.terminal, required this.seq, required this.zh});
@@ -1293,6 +1308,11 @@ class _TerminalCard extends StatelessWidget {
                   bunnyTaskRunErrorText(error, zh),
                   style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant, height: 1.35),
                 ),
+              ),
+            if (_actionOutcome(terminal.outcome, zh) case final message?)
+              Padding(
+                padding: const EdgeInsets.only(left: 24, top: 4),
+                child: Text(message, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
               ),
             if (reasonText != null)
               Padding(

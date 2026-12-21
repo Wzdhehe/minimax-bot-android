@@ -1118,6 +1118,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     createPermission({ messageId, permission: card, nowMs }) {
       return permissions.create({ messageId, permission: card, nowMs });
     },
+    readPermission: permissions.get,
     claimPermission({ request, ask, decision, nowMs }) {
       const card = validatePermissionCard(ask?.permission);
       const record = permissions.get(card.requestId);
