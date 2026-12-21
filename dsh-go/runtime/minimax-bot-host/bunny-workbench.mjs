@@ -90,7 +90,17 @@ export function createWorkbench({db, session, invalidate, kick}) {
     }
     return getMode.get()?.enabled===1;
   }
-  return {read,list,change,skydive};
+  db.exec('CREATE TABLE IF NOT EXISTS bunny_ptc (singleton INTEGER PRIMARY KEY CHECK(singleton=1), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)))');
+  const getPtc=db.prepare('SELECT enabled FROM bunny_ptc WHERE singleton=1');
+  const setPtc=db.prepare('INSERT OR REPLACE INTO bunny_ptc VALUES(1,?)');
+  function ptc(enabled) {
+    if (enabled !== undefined) {
+      if (typeof enabled !== 'boolean') throw Error('bunny_space_invalid');
+      setPtc.run(Number(enabled));
+    }
+    return (getPtc.get()?.enabled ?? 1)===1;
+  }
+  return {read,list,change,skydive,ptc};
 }
 
 const hash = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');

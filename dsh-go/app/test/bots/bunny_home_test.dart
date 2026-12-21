@@ -12,7 +12,12 @@ void main() {
   testWidgets('settings route separates provider keys and stores task preferences', (tester) async {
     final client = FakeBunnyClient();
     var enabled = false;
+    var ptc = true;
     client.handler = (action, body) async {
+      if (action == 'spaces' && body?['op'] == 'ptc') {
+        ptc = body?['enabled'] as bool? ?? ptc;
+        return {'__handled__': true, 'ptc': ptc};
+      }
       if (action == 'spaces' && body?['op'] == 'skydive') {
         enabled = body?['enabled'] as bool? ?? enabled;
         return {'__handled__': true, 'skydive': enabled};
@@ -36,6 +41,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(enabled, isTrue);
     expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    final ptcTile = find.byKey(const Key('bunny.preferences.ptc'));
+    await tester.ensureVisible(ptcTile);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(ptcTile).value, isTrue);
+    await tester.tap(ptcTile);
+    await tester.pumpAndSettle();
+    expect(ptc, isFalse);
+    expect(enabled, isTrue);
+    expect(tester.widget<SwitchListTile>(ptcTile).value, isFalse);
     expect(await settings.immediateSend(), isFalse);
     await tester.ensureVisible(find.text('立即发送'));
     await tester.pumpAndSettle();

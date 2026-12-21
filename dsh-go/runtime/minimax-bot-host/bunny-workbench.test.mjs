@@ -271,3 +271,15 @@ test('Skydive defaults off and survives reopening independently of space revisio
   assert.equal(board.read().revision,0);
   db.close();
 });
+
+test('PTC persists independently of Skydive and rejects non-boolean settings',()=>{
+  const db=new DatabaseSync(':memory:');
+  const board=createWorkbench({db});
+  assert.equal(board.ptc(),true);
+  assert.equal(board.ptc(false),false);
+  board.skydive(true);
+  assert.equal(createWorkbench({db}).ptc(),false);
+  assert.throws(()=>board.ptc(1),/bunny_space_invalid/);
+  assert.equal(board.skydive(),true);
+  db.close();
+});

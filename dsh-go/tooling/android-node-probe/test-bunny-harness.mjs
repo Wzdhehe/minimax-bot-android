@@ -736,3 +736,158 @@ test('attachment evidence requires the current imported text, revalidates bytes 
   assert.equal((await helper({...params,attachmentIds:['other']})).error,'invalid_evidence');
   assert.equal((await mainHelpers({ctx:{model,check(){}},model:{...model,providerId:'elsewhere'},limit:1,attachments})(params)).error,'evidence_model_mismatch');
 });
+
+const ptcResults=f=>f.events.filter(e=>e.name==='run_code'&&e.phase==='finished').map(e=>JSON.parse(e.result));
+test('PTC code uses the same scoped read API on main and task, ordered results and session copies',async()=>{
+  for(const role of ['assistant','task']){
+    const f=setup([
+      call('run_code',{description:'compute',code:`const [a,b]=await Promise.all([tools.read({path:'a.txt'}),tools.read({path:'b.txt'})]);
+        store('pair',[a.output,b.data.text],'demo');return [a.isError,b.isError];`}),
+      call('run_code',{code:"const pair=load('pair');pair[0]='changed';return load('pair');"}),done
+    ],role);
+    f.run.ptcStore=new Map();
+    for(const n of ['a','b'])f.store.deliver({name:n+'.txt',content:n,source:'task:A'});
+    await f.start();
+    const [first,second]=ptcResults(f);
+    assert.deepEqual(first.result,[false,false],JSON.stringify(first.error));
+    assert.equal(first.ptc.calls,2);
+    assert.deepEqual(second.result,['a','b']);
+    const def=f.requests[0].tools.find(t=>t.function.name==='run_code').function;
+    assert.deepEqual(def.parameters.required,['code']);
+    assert.match(def.description,/await tools/);
+    f.db.close();
+  }
+});
+test('PTC web waits overlap with a bounded peak and require both original and live permissions',async()=>{
+  for(const allowed of [false,true]){
+    const code="const rows=await Promise.all(["+[0,1,2,3].map(i=>"tools.web_fetch({url:'https://example.org/"+i+"'})").join(',')+"]);return rows.map(r=>r.error||r.output);";
+    const f=setup([call('run_code',{code}),done]);
+    f.run.permissionMode='bypassPermissions';
+    f.run.currentPermission=()=>allowed?'bypassPermissions':'default';
+    let count=0;
+    f.options.web=async({url},emit)=>{
+      count++;
+      await new Promise(resolve=>setTimeout(resolve,url.endsWith('0')?45:15));
+      emit({web:{untrusted:true,source:url,content:url.at(-1)}});
+    };
+    await f.start();
+    const [out]=ptcResults(f);
+    assert.deepEqual(out.result,allowed?['0','1','2','3']:Array(4).fill('approval_required'),JSON.stringify(out.error));
+    assert.equal(count,allowed?4:0);
+    if(allowed)assert.equal(out.ptc.peak,3);
+    f.db.close();
+  }
+});
+test('PTC disabled rejects legacy batches and code bridges while plain scripts work',async()=>{
+  const f=setup([call('run_code',{code:'return await tools.read({});'}),
+    call('run_code',{script:'return 1',sources:[{name:'list_deliverables',params:{}}]}),
+    call('run_code',{script:'return [typeof tools,typeof callTool,2+3];'}),done]);
+  f.run.ptc=false;
+  await f.start();
+  const [a,b,c]=ptcResults(f);
+  assert.equal(a.error.code,'ptc_disabled');
+  assert.equal(b.error.code,'ptc_disabled');
+  assert.deepEqual(c.result,['undefined','undefined',5]);
+  assert.doesNotMatch(JSON.stringify(f.requests[0]),/callTool|await tools|orchestrate/);
+  f.db.close();
+});
+test('PTC leaves can read granted evidence only and cannot spawn or reach the workspace',async()=>{
+  const f=setup([call('run_code',{code:"const r=await tools.read_evidence({index:0}); return [r.data.text,typeof tools.task,typeof tools.read,typeof store];"}),done],'child');
+  const file=f.store.deliver({name:'ok.txt',content:'grant',source:'task:A'});
+  f.run.grant=grantEvidence({role:'verifier',fileIds:[file.id]},f.options.files,{kind:'task',sessionId:'A'});
+  await f.start();
+  assert.deepEqual(ptcResults(f)[0].result,['grant','undefined','undefined','undefined']);
+  f.db.close();
+});
+test('PTC rejects browser, MCP, Ubuntu, scripts, nested agents and writes even in elevated mode',async()=>{
+  const blocked=['bash','python','ubuntu_read','ubuntu_export','pip_install','skill_run','browser','phone_flow','mcp_invoke','task','assignment_create','write','run_code'];
+  const f=setup([call('run_code',{code:"return "+JSON.stringify(blocked)+".map(k=>JSON.parse(callTool(k,{})).error);"}),done]);
+  f.run.permissionMode='bypassPermissions';
+  f.run.ubuntu={tools:[{name:'bash',description:'x',parameters:{type:'object'}}],plan:assert.fail,execute:assert.fail};
+  await f.start();
+  assert.deepEqual(ptcResults(f)[0].result,blocked.map(()=>'tool_not_allowed'));
+  assert.equal(f.events.filter(e=>e.parentSequence).length,0);
+  f.db.close();
+});
+
+test('PTC slow reads do not consume compute time, wall timeout aborts and drops staged cache',async()=>{
+  const executor=createBunnyCodeExecutor({limits:{timeoutMs:60}});
+  const cache=new Map();
+  let aborted=false;
+  const callTool=async(name,p,signal)=>{
+    await new Promise(resolve=>{
+      const timer=setTimeout(resolve,120);
+      signal.addEventListener('abort',()=>{aborted=true;clearTimeout(timer);resolve();},{once:true});
+    });
+    return '{"ok":true,"text":"ok"}';
+  };
+  callTool.ptc={names:['read'],parallel:['read'],cache,enabled:()=>true};
+  const run=async(code,timeout_ms)=>JSON.parse(await executeBunnyCodeTool({
+    executor,params:{code,timeout_ms},kind:'tool_orchestration',callTool,
+  }));
+  try{
+    const a=await run("return (await tools.read({})).output;",2000);
+    assert.equal(a.result,'ok');
+    assert.ok(a.ptc.waitMs>=100);
+    const b=await run("store('lost',1);return await tools.read({});",30);
+    assert.equal(b.error.code,'timeout');
+    assert.equal(aborted,true);
+    assert.equal(cache.has('lost'),false);
+    const c=await run("store('kept',1);throw 'expected';",2000);
+    assert.equal(c.error.code,'runtime_error');
+    assert.equal(cache.get('kept'),'1');
+    assert.equal((await run('return 1;',3600001)).error.code,'invalid_request');
+  }finally{await executor.close();}
+});
+
+test('PTC rejects mixed batches before I/O and never exceeds its total call allowance',async()=>{
+  const f=setup([
+    call('run_code',{code:'return await Promise.all([tools.list_deliverables({}),tools.bash({})]);'}),
+    call('run_code',{code:"await tools.list_deliverables({});return (await Promise.all(["+Array(32).fill('tools.list_deliverables({})').join(',')+"])).map(r=>r.error);"}),
+    done,
+  ]);
+  await f.start();
+  const [a,b]=ptcResults(f);
+  assert.equal(a.ok,false);
+  assert.equal(a.ptc.calls,0);
+  assert.equal(b.ptc.calls,32,JSON.stringify(b.error));
+  assert.equal(b.result.at(-1),'tool_limit');
+  f.db.close();
+});
+
+test('PTC skill file reads honor scoped receipt checks and exact hook names',async()=>{
+  const f=setup([call('run_code',{code:`const before=await tools.skill_read_file({name:'demo',path:'ref'});
+    const skill=await tools.skill({name:'demo'});
+    const after=await tools.skill_read_file({name:'demo',path:'ref'});
+    return [before.error,skill.output,after.output];`}),done]);
+  let loaded=false;
+  const hooks=[];
+  f.options.mobileSkills={tool:{name:'skill',parameters:{}},fileTools:[{name:'skill_read_file',parameters:{}}],
+    async load(p,invoke){const result=await invoke(()=>JSON.stringify({ok:true,content:'intro'}));loaded=true;return result;},
+    file(){return JSON.stringify(loaded?{ok:true,content:'detail'}:{ok:false,error:'SKILL_REQUIRED'});}};
+  f.options.toolRuntime={listTools:()=>[],async skill(p,ctx,read,name){hooks.push(name);return read(p);}};
+  await f.start();
+  assert.deepEqual(ptcResults(f)[0].result,['SKILL_REQUIRED','intro','detail']);
+  assert.deepEqual(hooks,['skill_read_file','skill','skill_read_file']);
+  f.db.close();
+});
+
+test('PTC switch revocation blocks remaining calls, publication and cache commit',async()=>{
+  const f=setup([call('run_code',{code:`store('a','secret');writeOutput('blocked','x');
+    await tools.web_search({query:'public'});return await tools.web_search({query:'later'});`}),done]);
+  let permitted=true, count=0;
+  f.run.ptcStore=new Map();
+  f.run.ptcEnabled=()=>permitted;
+  f.run.permissionMode='bypassPermissions';
+  f.options.web=async(_,emit)=>{
+    count++;
+    permitted=false;
+    emit({web:{source:'search',untrusted:true,organic:[]}});
+  };
+  await f.start();
+  assert.equal(count,1);
+  assert.equal(ptcResults(f)[0].error.code,'ptc_disabled');
+  assert.equal(f.run.ptcStore.size,0);
+  assert.equal(f.store.list({}).files.length,0);
+  f.db.close();
+});

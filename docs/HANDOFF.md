@@ -3,6 +3,12 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## PTC 与设置开关 · 基于 83eb462
+
+- [移动端 PTC 适配与范围](BUNNY-ROADMAP.md)。默认开启，独立于 Skydive。保留直接工具和审批入口。主聊、任务支持受控并行读取和会话缓存，子 Agent 仅可读显式授权的证据或网页。浏览器、MCP、Ubuntu 和手机操作维持独立流程。
+- 固定官方源码补齐 agent-tools 与 protocol 稀疏路径并重建插件模块后，Node 联合回归 542 项通过。重建前旧生成物缺少 createLocalMavisCronAdapter。Flutter bunny_home_test.dart 10 项通过，使用 TMPDIR=/dev/shm/bunnyptc 解决临时盘不足，DSH_TEST_FONT_DIR=/tmp/fonts 提供测试字体。
+- Linux Preview 主聊浏览器、重启和 Chief 脚本通过。最终收紧撤销检查和调整提示词后重新构建并复跑主聊浏览器，覆盖两个开关的独立持久化。未构建 APK，未验模拟器、真机或真实模型。节省字节仅是估算，尚未验证实际 token 和功耗。
+
 ## Skills 会话加载记录 · 集成基线 5c5b0ca
 
 - 直接复用官方 83d6ef82 的 ManagedSkillReceipts。[加载和清理规则](qa/skill-market/README.md) 覆盖主聊、任务、资源、脚本审批续跑、压缩与插件变动。重建 Preview 前重新生成插件 bundle。重启后要求重新读取技能，暂不从历史恢复。

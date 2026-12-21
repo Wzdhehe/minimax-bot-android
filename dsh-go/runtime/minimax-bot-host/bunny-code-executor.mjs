@@ -457,7 +457,7 @@ export function createBunnyCodeExecutor(options = {}) {
         timer = setTimeout(() => {
           timedOut = true;
           resolve({ kind: 'timeout' });
-        }, validated.limits.timeoutMs);
+        }, validated.callTool?.ptc?.wallMs ?? validated.limits.timeoutMs);
       });
 
       let raw = null;

@@ -448,7 +448,7 @@ class Runtime {
       return undefined;
     }));
 
-    define('writeOutput', native('writeOutput', async (args, loc) => {
+    if (!this.callTool?.ptc?.leaf) define('writeOutput', native('writeOutput', async (args, loc) => {
       const rawName = args[0];
       const rawContent = args[1];
       const name = cleanCodePath(rawName);
@@ -470,7 +470,7 @@ class Runtime {
     }));
 
     if (this.callTool) {
-      define('callTool', native('callTool', async (args, loc) => {
+      const prepare = (args, loc) => {
         const name = args[0];
         if (typeof name !== 'string' || !name || name.length > 64) {
           this.fail('TypeError', 'Tool name must be a non-empty string', loc);
@@ -495,21 +495,103 @@ class Runtime {
           if (error instanceof LimitError || error instanceof ScriptRuntimeError) throw error;
           throw new ScriptRuntimeError('TypeError', 'Tool parameters must be JSON values', loc);
         }
-        const wait = this.tick();
-        if (wait) await wait;
-        if (this.signal && this.signal.aborted) throw new LimitError('aborted');
-        let resultText;
-        try {
-          resultText = await this.callTool(name, params);
-        } catch (error) {
-          if (error instanceof LimitError) throw error;
-          resultText = JSON.stringify({ ok: false, error: 'tool_failed' });
+        return { name, params };
+      };
+      const waitFor = async (operation) => {
+        await this.checkpoint();
+        const start = this.clock();
+        try { return await operation(); }
+        finally {
+          const end = this.clock();
+          this.startedAt += Math.max(0, end - start);
+          this.sliceStart = end;
+          if (this.signal?.aborted) throw new LimitError('aborted');
         }
-        if (this.signal && this.signal.aborted) throw new LimitError('aborted');
-        if (typeof resultText !== 'string') this.fail('TypeError', 'Tool returned an invalid result', loc);
-        if (codeByteLength(resultText) > 262144) this.fail('RangeError', 'Tool result is too large', loc);
-        return this.chargeString(resultText);
+      };
+      const invoke = async ({name, params}, loc) => {
+        if (this.signal?.aborted) throw new LimitError('aborted');
+        let text;
+        try { text = await this.callTool(name, params, this.signal); }
+        catch (error) {
+          if (error instanceof LimitError) throw error;
+          text = '{"ok":false,"error":"tool_failed"}';
+        }
+        if (typeof text !== 'string') this.fail('TypeError', 'Tool returned an invalid result', loc);
+        if (codeByteLength(text) > 262144) this.fail('RangeError', 'Tool result is too large', loc);
+        return this.chargeString(text);
+      };
+      define('callTool', native('callTool', async (args, loc) => {
+        const call = prepare(args, loc);
+        return waitFor(() => invoke(call, loc));
       }));
+      const ptc = this.callTool.ptc;
+      if (ptc) {
+        const project = (text, loc) => {
+          const data = JSON.parse(text);
+          const output = [data?.output,data?.text,data?.content].find(v=>typeof v==='string') ?? text;
+          return this.jsonToRuntime({ok:data?.ok !== false,isError:data?.ok === false,output,data,error:data?.error ?? null},loc);
+        };
+        const tools = Object.create(null);
+        for (const name of ptc.names) {
+          if (BLOCKED_NAMES.has(name)) continue;
+          tools[name] = native('tools.'+name,async(args,loc)=>{
+            const call = prepare([name,...args],loc);
+            return project(await waitFor(()=>invoke(call,loc)),loc);
+          });
+        }
+        define('tools',freezeObjectFn(this,tools));
+        // Evaluate arguments serially. Only normalized host reads overlap, never AST evaluation.
+        this.parallel = async (node, env, loc) => {
+          const list=node.arguments[0];
+          if (node.arguments.length!==1 || list?.type!=='ArrayExpression' || list.elements.length>32)
+            this.fail('TypeError','Promise.all requires an array of up to 32 direct tool reads',loc);
+          for (const item of list.elements) {
+            const m=item?.callee;
+            if (item?.type!=='CallExpression' || m?.type!=='MemberExpression' || m.computed ||
+                m.object.type!=='Identifier' || m.object.name!=='tools' || !ptc.parallel.includes(m.property) ||
+                item.arguments.length>1 || item.arguments[0]?.type==='SpreadElement')
+              this.fail('TypeError','Only authorized read tools may run in parallel',loc);
+          }
+          const calls=[];
+          for (const item of list.elements) {
+            const params=item.arguments.length ? await this.evalExpr(item.arguments[0],env) : undefined;
+            calls.push(prepare([item.callee.property,params],loc));
+          }
+          const texts=[];
+          let next=0;
+          const worker=async()=>{
+            while(next<calls.length){
+              const index=next++;
+              texts[index]=await invoke(calls[index],loc);
+            }
+          };
+          await waitFor(async()=>{
+            const completed=await Promise.allSettled(Array.from({length:Math.min(3,calls.length)},worker));
+            const failure=completed.find(r=>r.status==='rejected');
+            if(failure)throw failure.reason;
+          });
+          return this.createArray(texts.map(text=>project(text,loc)));
+        };
+        if(ptc.cache){
+          const key = (k,loc)=>{
+            if(typeof k!=='string'||!k.length||k.length>128)this.fail('TypeError','Invalid cache key',loc);
+            return k;
+          };
+          define('store',native('store',async([k,value,desc],loc)=>{
+            if(desc!==undefined && (typeof desc!=='string'||desc.length>256))this.fail('TypeError','Invalid description',loc);
+            if (!ptc.enabled())this.fail('Error','PTC disabled',loc);
+            const json=JSON.stringify(this.runtimeToToolValue(value,new Set(),loc,0,{bytes:0,nodes:0}));
+            if(typeof json!=='string'||!ptc.cache.put(key(k,loc),json))this.fail('RangeError','Session store limit',loc);
+          }));
+          define('load',native('load',async([k],loc)=>{
+            if(!ptc.enabled())this.fail('Error','PTC disabled',loc);
+            const json=ptc.cache.get(key(k,loc));
+            if(json===undefined)return undefined;
+            this.charge(json.length*2);
+            return this.jsonToRuntime(JSON.parse(json),loc);
+          }));
+        }
+      }
     }
 
     const parseIntFn = native('parseInt', async (args, loc) => {
@@ -1515,6 +1597,9 @@ class Runtime {
         return this.getMember(object, key, loc);
       }
       case 'CallExpression': {
+        if (this.parallel && node.callee.type==='MemberExpression' && !node.callee.computed &&
+            node.callee.object.type==='Identifier' && node.callee.object.name==='Promise' && node.callee.property==='all')
+          return this.parallel(node,env,loc);
         const callee = await this.evalExprRaw(node.callee, env);
         if (callee === OPTIONAL) return OPTIONAL;
         if (node.optional && (callee === null || callee === undefined)) return OPTIONAL;
@@ -1545,6 +1630,7 @@ class Runtime {
           return this.typeofValue(value);
         }
         const value = await this.evalExpr(node.argument, env);
+        if (node.operator === 'await') return value;
         if (node.operator === 'typeof') return this.typeofValue(value);
         if (node.operator === '!') return !this.truthy(value);
         if (node.operator === 'void') return undefined;
@@ -2171,6 +2257,7 @@ class Runtime {
           returned = true;
         } else throw error;
       }
+      if (this.callTool?.ptc) await this.checkpoint();
       let result = completion;
       if (!returned) {
         const binding = this.globalEnv.vars.get('result');
@@ -2261,7 +2348,7 @@ function freezeObjectFn(runtime, object) {
 export async function executeJavaScript(context) {
   const parsed = (() => {
     try {
-      return parseJavaScript(context.code, { maxBytes: context.maxScriptBytes ?? 65536 });
+      return parseJavaScript(context.code, { ptc:!!context.callTool?.ptc, maxBytes: context.maxScriptBytes ?? 65536 });
     } catch (error) {
       if (error instanceof JsSyntaxError) {
         return { syntaxError: error };

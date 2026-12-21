@@ -129,10 +129,20 @@
 | read / grep / glob | 读取用户授权资料、按名称和内容找文件 | 同一文件接口，限任务授权集。ZIP 先列目录，按项读取，文档内指令不能授予新权限 |
 | write / edit | 生成资料和小范围修订 | 多文件编辑先给差异，再校验版本和发布。覆盖、移动、删除按风险审批 |
 | web_search / web_fetch | 可搜索、获取正文并给出处 | 后续独立接搜索服务与原生网络代理。只传必要查询，不携带对话凭据，阻止私网、危险重定向和超大响应 |
-| run_code | 编排已授权的查、读、计算与保存（C3 已实现受限串行 `callTool`；并行独立只读操作尚未支持） | 每个子调用仍校验权限。工具编排（`tool_orchestration`）与运行用户脚本（`script_execution`）分开记录；`writeOutput` 仅成功时发布，`callTool` 副作用即时生效且脚本失败/取消不回滚、不附加到本轮文件卡 |
+| run_code | 编排已授权的查、读、计算与保存，支持 PTC 批量并行读取，详见下文 | 每个子调用仍校验权限。工具编排（`tool_orchestration`）与运行用户脚本（`script_execution`）分开记录；`writeOutput` 仅成功时发布，`callTool` 副作用即时生效且脚本失败/取消不回滚、不附加到本轮文件卡 |
 | bash / 命令行、Python、Node、git、npm、pip | 可派发、看环境能力和执行结果 | 首批先做离线 JS 计算。下一步独立 Python 运行环境，再评估依赖、Git 和非交互命令。桌面 PATH、PowerShell 和电脑盘符不能直接移植 |
 | task / verifier / skill | 创建、追加、核对、停止、按需加载能力 | 独立只读复核会话只拿输入摘要、输出和完成标准，无写工具。技能需声明能力，不能借技能扩大授权 |
 | 浏览器、桌面操控、完整交互终端 | 不显示不存在的入口 | 后续独立评估。当前不引入手机遥控，不把 App 主进程变成 shell |
+
+### PTC 移动端适配
+
+对照 MiniMax-AI/minimax-code 83d6ef82 的 packages/config/src/ptc-turn.ts 和 packages/harness/src/agent-host 下的 ptc-turn-catalog.ts、run-code-description.ts、subcall-scheduler.ts。保留移动端受限 JS 解释器，不接入宿主 eval。
+
+- 设置中的 PTC 默认开启，与 Skydive 独立保存。开启后从下一轮生成工具目录，关闭会阻止在途脚本发起新的子调用并清空缓存。已发出的请求可能完成。旧版主聊 script 仍保留逐项审批的串行交付物操作。
+- 主聊和任务共用读取目录，按本轮实际授权筛选。保留直接工具入口以兼容旧模型与审批流程。网页读取继续受原生网络策略及权限模式限制。技能加载及文件读取复用同会话加载记录和 Hooks。子 Agent 只获得父级明确授予的证据和网页读取权限。
+- run_code 接受 code、description 和 timeout_ms。受限语法支持 await tools.read(...)、显式数组 Promise.all，返回 output、data、isError。单次最多 32 个子调用，最多 3 个并行读取，按输入顺序返回。计算预算 2 秒，总时限默认 120 秒、最多 1 小时。端侧实际时间仍受外层任务取消和 Android 生命周期限制。
+- store/load 使用会话内存中的 JSON 副本，最多 32 个会话，每会话 32 项、256 KiB。成功或普通脚本异常后提交，超时或停止丢弃。重启后不恢复。ptc 结果报告调用数、峰值、等待时间和中间数据量，节省量按结果字节粗估，不能推算计费 token。
+- P2 暂缓。浏览器、Phone Use、MCP、Ubuntu、skill_run 和递归派工均不进入 PTC 目录。后续评估只读适配器时仍须逐调用校验授权、租约与会话版本。
 
 **代码执行边界**　不要在持有数据库、模型 FD 或宿主桥的 Node 进程中直接 eval。建议单独 Android 隔离 UID 服务运行受限解释器，只传脚本和获准输入。默认无网络、无任意宿主目录、无凭据。执行器退出后由宿主验证输出并发布。脚本执行、代码生成、宿主工具编排分别记结果。2026-12-17：C2 已按语言级解释器实现（无 `eval`/`Function`/`node:vm`，协作让出事件循环、只读输入、暂存输出二次校验），并经 `5ad9715` 加固（格式化/复制/迭代预算、UTF-8 字节预算、解析深度与 AST 深度、块级作用域、扩展 runtime 结果强制净化与原子提交）；独立 Android 隔离 UID 服务与设备验收仍未实现，当前模块不等同于 OS 进程隔离。2026-12-17：C3（`39fed13`）已接入工作模型、任务与主助手 `run_code`：受限 JS 错误反馈、修复重跑、成功后暂存输出原子发布为新交付物（不覆盖），失败/取消不发布暂存输出、不向本轮附加子调用新建文件；主助手仅在 `tool_orchestration` 下获得串行 `callTool`（每子调用校验当前工具白名单与权限模式，需审批返回 `approval_required`，嵌套拒绝，上限 32 次，参数遍历即受 64 KiB 字节/8192 节点预算，结果上限 256 KiB），工作模型/任务脚本无 `callTool`；`callTool` 的 `deliver_file` 立即写入且不受暂存 16 文件/256 KiB 配额约束；Flutter 产物查看器与任务详情可打开产物并跳回来源任务；Windows 主机与探针测试通过，Flutter 测试、Linux 集成、设备与独立 UID 服务仍待验。
 

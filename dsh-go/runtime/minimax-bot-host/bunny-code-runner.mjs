@@ -126,7 +126,8 @@ function normalizeInputs(params, store, kind) {
 }
 
 export async function executeBunnyCodeTool(options = {}) {
-  const { executor, store, params, signal, source } = options;
+  const { executor, store, signal, source } = options;
+  let params=options.params;
   const kind = options.kind === undefined ? 'script_execution' : options.kind;
   if (!KINDS.has(kind)) return requestError('script_execution', 'invalid_request', 'Unknown run_code kind');
   if (!executor || typeof executor.execute !== 'function') return requestError(kind, 'bunny_code_unavailable', 'Code execution is unavailable');
@@ -134,7 +135,16 @@ export async function executeBunnyCodeTool(options = {}) {
     return requestError(kind, 'bunny_code_unavailable', 'Code execution is unavailable');
   }
   if (!isPlainObject(params)) return requestError(kind, 'invalid_request', 'Arguments must be a JSON object');
-  const allowed = new Set(['script', 'inputs', 'inputIds', 'folder']);
+  const ptc = kind === 'tool_orchestration' && options.callTool.ptc;
+  const wallMs = params.timeout_ms ?? 120000;
+  if (ptc && (!Number.isSafeInteger(wallMs) || wallMs < 1 || wallMs > 3600000))
+    return requestError(kind,'invalid_request','timeout_ms must be 1..3600000');
+  if (ptc && Object.hasOwn(params,'code')) {
+    if (Object.hasOwn(params,'script')) return requestError(kind,'invalid_request','Use code or script');
+    const {code,...rest}=params;
+    params={...rest,script:code};
+  }
+  const allowed = new Set(['script', 'inputs', 'inputIds', 'folder', ...(ptc ? ['timeout_ms','description'] : [])]);
   if (Object.keys(params).some(key => !allowed.has(key))) return requestError(kind, 'invalid_request', 'Unknown run_code field');
   if (typeof params.script !== 'string') return requestError(kind, 'invalid_request', 'script must be a string');
   if (codeByteLength(params.script) > CODE_EXECUTOR_LIMITS.maxScriptBytes) {
@@ -155,20 +165,36 @@ export async function executeBunnyCodeTool(options = {}) {
   if (prepared.error) return prepared.error;
 
   const toolCalls = [];
-  let bridge;
+  let bridge, waiting=0, waitStart=0, waitMs=0, childBytes=0, peak=0;
+  const staged=new Map();
+  const cache=ptc?.cache && {
+    get:key=>staged.get(key) ?? ptc.cache.get(key),
+    put(key,value) {
+      const entries=new Map([...ptc.cache,...staged,[key,value]]);
+      if(entries.size>32 || [...entries.values()].reduce((n,v)=>n+codeByteLength(v),0)>262144)return false;
+      staged.set(key,value);
+      return true;
+    },
+  };
   if (kind === 'tool_orchestration') {
     const hostCall = options.callTool;
-    bridge = async (name, toolParams) => {
+    bridge = async (name, toolParams, childSignal) => {
       if (toolCalls.length >= CODE_TOOL_LIMITS.maxToolCalls) {
         return JSON.stringify({ ok: false, error: 'tool_limit' });
       }
+      const entry = { name: typeof name === 'string' ? name.slice(0,64) : '', ok:false };
+      toolCalls.push(entry);
+      const started=Date.now();
+      if(!waiting++)waitStart=started;
+      peak=Math.max(peak,waiting);
       let text;
       try {
-        text = await hostCall(name, toolParams);
+        text = await hostCall(name, toolParams, childSignal);
       } catch (error) {
         const code = typeof error?.message === 'string' && /^[a-z0-9_]{1,64}$/.test(error.message) ? error.message : 'tool_failed';
         text = JSON.stringify({ ok: false, error: code });
       }
+      if (!--waiting) waitMs+=Date.now()-waitStart;
       if (typeof text !== 'string') text = JSON.stringify({ ok: false, error: 'tool_failed' });
       let ok = false;
       let errorCode;
@@ -182,11 +208,12 @@ export async function executeBunnyCodeTool(options = {}) {
       } catch {
         errorCode = 'tool_failed';
       }
-      const entry = { name: typeof name === 'string' ? name.slice(0, 64) : '', ok };
+      entry.ok=ok;
+      childBytes+=codeByteLength(text);
       if (!ok) entry.error = errorCode;
-      toolCalls.push(entry);
       return text;
     };
+    if(ptc) bridge.ptc={...ptc,wallMs,cache};
   }
 
   let record;
@@ -202,6 +229,13 @@ export async function executeBunnyCodeTool(options = {}) {
     if (error?.code === 'bunny_code_unavailable') return requestError(kind, 'bunny_code_unavailable', 'Code execution is unavailable');
     return requestError(kind, 'invalid_request', 'Code request is invalid or too large');
   }
+  if (ptc && !ptc.enabled()) {
+    executor.discard?.(record.runId);
+    return requestError(kind,'ptc_disabled','PTC disabled during execution');
+  }
+  if(cache && !signal?.aborted && (record.ok || record.error?.code==='runtime_error')){
+    for(const [key,value] of staged)ptc.cache.set(key,value);
+  }
   const base = {
     runId: record.runId,
     runtime: record.runtime,
@@ -209,6 +243,9 @@ export async function executeBunnyCodeTool(options = {}) {
     result: record.result,
     stdout: record.stdout,
     usage: record.usage,
+    ...(ptc ? {ptc:{calls:toolCalls.length,peak,elapsedMs:record.durationMs,
+      waitMs:waiting ? waitMs+Date.now()-waitStart : waitMs,childBytes,
+      estimatedBytesSaved:Math.max(0,childBytes-codeByteLength(JSON.stringify([record.result,record.stdout,toolCalls])))}} : {}),
     inputs: prepared.meta,
     ...(kind === 'tool_orchestration' ? { toolCalls: [...toolCalls] } : {}),
   };

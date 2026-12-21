@@ -422,6 +422,19 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const codeSource = source => source?.kind === 'task' && typeof source.sessionId === 'string' && source.sessionId
     ? 'task:' + source.sessionId
     : (source?.kind === 'main' && typeof source.sessionId === 'string' && source.sessionId ? 'main:' + source.sessionId : 'code');
+  const ptcCache = new Map();
+  let ptcEpoch=0;
+  function ptcGuard(){
+    const epoch=ptcEpoch;
+    return ()=>epoch===ptcEpoch && board.ptc();
+  }
+  function ptcStore(sessionId) {
+    if (!ptcCache.has(sessionId)) {
+      if (ptcCache.size>=32) ptcCache.delete(ptcCache.keys().next().value);
+      ptcCache.set(sessionId,new Map());
+    }
+    return ptcCache.get(sessionId);
+  }
   const codeRunner = {
     run: (params, options) => executeBunnyCodeTool({
       executor: codeExecutor, store: options?.outputStore??files, params,
@@ -534,6 +547,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         patch(ctx.userId,{dispatchProject:id});
       };
       run.skydive=board.skydive();
+      run.ptc=board.ptc();
+      run.ptcEnabled=ptcGuard();
+      if (run.ptc) run.ptcStore=ptcStore(run.source.sessionId);
       run.mainBrowser=true;
       run.mainPhone=true;
       if (!(run.permission?.action==='phone_flow' && run.permission.allow)) {
@@ -562,7 +578,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       record();
       upkeep.touch();
       const defaultSpace = !run.spaceId ? (await session.listSpaces()).find(s=>s.name==='内部空间')?.id : null;
-      if (segmentStart) { plugins.clearSession(mainSessionId); liveState.reset(); }
+      if (segmentStart) { run.ptcStore?.clear(); plugins.clearSession(mainSessionId); liveState.reset(); }
       run.snapshot=async (model,ledger)=>{
         const views=await tasks.listTasks();
         ctx.check();
@@ -761,6 +777,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     invalidate() {
       context.abort(mainSessionId);
       contextStore.invalidateHistory(mainSessionId,contextStore.generation(mainSessionId),true);
+      ptcCache.delete(mainSessionId);
       plugins.clearSession(mainSessionId);
       usageAnchors.invalidate(mainSessionId);
     },
@@ -950,10 +967,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   async function executeLeaf({model,prompt,grant,steering,history=[],client,check,signal,onThinking,onToolCall,onUsage}) {
       // Only the parent may issue a capability. A missing web grant means offline.
       const parts = await coordinate({
-        role:'child',model,grant,steering,system:childInstructions(grant),
+        role:'child',model,grant,steering,system:childInstructions(grant),ptc:board.ptc(),ptcEnabled:ptcGuard(),
       }, {
         client,signal,check,onThinking,onToolCall,onUsage,input:[...history,{role:'user',content:prompt}],
-        code:{run:(params)=>executeBunnyCodeTool({executor:codeExecutor,signal,params})},
+        code:{run:(params,o)=>executeBunnyCodeTool({executor:codeExecutor,signal,params,kind:o.kind,callTool:o.callTool})},
       },()=>{});
       return parts.join('\n');
   }
@@ -1048,6 +1065,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         run.permissionMode='default';
       }
       run.skydive=board.skydive();
+      run.ptc=board.ptc();
+      run.ptcEnabled=ptcGuard();
+      if (run.ptc) run.ptcStore=ptcStore(run.source.sessionId);
       run.browserLease=browserLeases.get(ctx.sessionId)?.lease ?? randomUUID();
       run.onBrowserCommand=()=>browserLeases.set(ctx.sessionId,{
         providerId:ctx.model.providerId,modelId:ctx.model.modelId,lease:run.browserLease,
@@ -1200,6 +1220,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     releaseInput: extras => taskGrant('finish', extras),
     onTaskEnded: payload => {
       upkeep.touch();
+      ptcCache.delete(payload.sessionId);
       plugins.clearSession(payload.sessionId);
       releaseBrowser(payload.sessionId);
       const ended={...runtimeCtx,sessionId:payload.sessionId};
@@ -1542,7 +1563,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }).availableInputTokens;
     },
     busy:()=>Boolean(current || saving || closed || pendingTaskWrites || context.hasInflight(mainSessionId)),
-    invalidate:(id=mainSessionId)=>{plugins.clearSession(id);usageAnchors.invalidate(id);},
+    invalidate:(id=mainSessionId)=>{ptcCache.delete(id);plugins.clearSession(id);usageAnchors.invalidate(id);},
     filesMeta:ids=>files.filesMeta(ids),
   });
   async function createTaskForRun({ prompt, callId, run: mainRun, latestUserText, doneWhen, parents, handoff }) {
@@ -1654,6 +1675,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
     }
     if (path === '/spaces') {
+      if (body?.op==='ptc') {
+        if (!onlyKeys(body,['op','enabled'])) throw Error('bunny_space_invalid');
+        const ptc=board.ptc(body.enabled);
+        if (!ptc && body.enabled===false) { ptcEpoch++; for(const values of ptcCache.values()) values.clear(); ptcCache.clear(); }
+        return {ptc};
+      }
       if (body?.op==='skydive') {
         if (!onlyKeys(body,['op','enabled'])) throw Error('bunny_space_invalid');
         return {skydive:board.skydive(body.enabled)};
@@ -1686,6 +1713,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           chiefWake.moved(task.sessionId); links.moved(task.sessionId);
           chiefControl.invalidate(task.sessionId);
           contextStore.invalidateHistory(task.sessionId,contextStore.generation(task.sessionId),true);
+          ptcCache.delete(task.sessionId);
           plugins.clearSession(task.sessionId);
           usageAnchors.invalidate(task.sessionId);
           return {ok:true};
@@ -1700,6 +1728,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
             chiefControl.focus(null);
             const result=briefs.reset(mainSessionId,state.selected);
             releaseBrowser(MAIN_BROWSER);
+            ptcCache.delete(mainSessionId);
             plugins.clearSession(mainSessionId);
             usageAnchors.invalidate(mainSessionId);
             main.rawDb.exec('RELEASE fresh_segment');

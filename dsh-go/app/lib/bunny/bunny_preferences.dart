@@ -22,6 +22,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
     super.initState();
     unawaited(_read());
     unawaited(_readSkydive());
+    unawaited(_readPtc());
   }
 
   bool? skydive;
@@ -47,6 +48,33 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
       if (mounted) setState(() => skydive = value);
     } catch (_) {
       await _readSkydive();
+      rethrow;
+    }
+  });
+
+  bool? ptc;
+  bool ptcFailed = false;
+
+  Future<void> _readPtc() async {
+    try {
+      final result = await home._taskCall('spaces', {'op': 'ptc'});
+      final enabled = result['ptc'] as bool;
+      if (mounted) setState(() {
+        ptc = enabled;
+        ptcFailed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => ptcFailed = true);
+    }
+  }
+
+  Future<void> _setPtc(bool value) => _run(() async {
+    try {
+      final result = await home._taskCall('spaces', {'op': 'ptc', 'enabled': value});
+      if (result['ptc'] != value) throw const FormatException();
+      if (mounted) setState(() => ptc = value);
+    } catch (_) {
+      await _readPtc();
       rethrow;
     }
   });
@@ -301,6 +329,19 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                               : 'Prefer grouped browser and phone steps. Existing approvals still apply.'),
                       value: skydive ?? false,
                       onChanged: busy || skydive == null || skydiveFailed ? null : _setSkydive,
+                    ),
+                    SwitchListTile.adaptive(
+                      key: const Key('bunny.preferences.ptc'),
+                      secondary: const Icon(Icons.data_object),
+                      title: Text(Localizations.localeOf(context).languageCode == 'zh'
+                          ? '程序化工具调用（PTC）' : 'Programmatic tool calling (PTC)'),
+                      subtitle: ptcFailed
+                          ? TextButton(onPressed: _readPtc, child: Text(Localizations.localeOf(context).languageCode == 'zh' ? '读取失败，点按重试' : 'Could not load. Tap to retry'))
+                          : Text(Localizations.localeOf(context).languageCode == 'zh'
+                              ? '允许脚本批量读取已授权的数据。关闭后仍可离线计算。独立于 Skydive。'
+                              : 'Let scripts batch authorized reads. Offline calculations remain available when off. Independent of Skydive.'),
+                      value: ptc ?? false,
+                      onChanged: busy || ptc == null || ptcFailed ? null : _setPtc,
                     ),
                     tile('ubuntu', Icons.terminal_rounded, l.ubuntuTitle, action: () => open(const UbuntuPage())),
                   ]),

@@ -445,6 +445,7 @@ class Parser {
   constructor(tokens, options = {}) {
     this.tokens = tokens;
     this.i = 0;
+    this.ptc = options.ptc === true;
     this.maxNodes = options.maxNodes ?? JS_PARSER_LIMITS.maxNodes;
     this.maxDepth = options.maxDepth ?? JS_PARSER_LIMITS.maxDepth;
     this.nodeCount = 0;
@@ -556,7 +557,7 @@ class Parser {
         return this.parseBlock();
       }
       if (token.type === 'name') {
-        if (UNSUPPORTED_WORDS.has(token.value)) this.unsupported("keyword '" + token.value + "'", token);
+        if (UNSUPPORTED_WORDS.has(token.value) && !(this.ptc && token.value === "await")) this.unsupported("keyword '" + token.value + "'", token);
         if (token.value === 'let' || token.value === 'const' || token.value === 'var') {
           return this.parseVariableStatement();
         }
@@ -574,7 +575,7 @@ class Parser {
         }
         if (token.value === 'true' || token.value === 'false' || token.value === 'null') {
           // fall through to expression statement (literal expression)
-        } else if (KEYWORDS.has(token.value) && token.value !== 'typeof' && token.value !== 'void' && token.value !== 'in') {
+        } else if (KEYWORDS.has(token.value) && !(this.ptc && token.value === 'await') && token.value !== 'typeof' && token.value !== 'void' && token.value !== 'in') {
           this.error("Unexpected '" + token.value + "'", token);
         }
       }
@@ -1094,6 +1095,10 @@ class Parser {
       const argument = this.parseUnary();
       return this.make('UnaryExpression', { operator: token.value, argument }, token);
     }
+    if (this.ptc && token.type === 'name' && token.value === 'await') {
+      this.next();
+      return this.make('UnaryExpression', { operator: 'await', argument: this.parseUnary() }, token);
+    }
     if (token.type === 'name' && (token.value === 'typeof' || token.value === 'void')) {
       this.next();
       const argument = this.parseUnary();
@@ -1194,7 +1199,7 @@ class Parser {
         const expressions = [];
         for (const part of token.expressions) {
           const nested = new Tokenizer(part.source, part.line, part.column).tokenize();
-          const parser = new Parser(nested, { maxNodes: this.maxNodes - this.nodeCount, maxDepth: this.maxDepth });
+          const parser = new Parser(nested, { ptc:this.ptc, maxNodes: this.maxNodes - this.nodeCount, maxDepth: this.maxDepth });
           const expression = parser.parseExpression();
           if (!parser.check('eof')) parser.error('Unexpected token in template expression');
           this.nodeCount += parser.nodeCount;
