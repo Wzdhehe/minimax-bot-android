@@ -267,3 +267,25 @@ export function openHandoff(store,scope,grant,target,role='worker') {
     return store.read(id);
   });
 }
+
+// A child may read a subset of the task's grant only during this batch.
+// Closing the loan must leave the task's own paged reader usable.
+export function borrowHandoff(params,allowed,parent) {
+  const {role='worker',fileIds:ids,attachmentIds=[]}=params;
+  if (!childRoles.includes(role) || !Array.isArray(ids) || !ids.length || ids.length>4 ||
+      new Set(ids).size!==ids.length || ids.some(id=>!allowed.includes(id)) ||
+      !Array.isArray(attachmentIds) || attachmentIds.length ||
+      Object.keys(params).some(k=>!['prompts','role','fileIds','attachmentIds'].includes(k)))
+    throw Error('invalid_request');
+  const indexes=ids.map(id=>allowed.indexOf(id));
+  let released=false;
+  return {role,ephemeral:true,count:indexes.length,
+    release(){ released=true; },
+    read(args) {
+      if (released || !Number.isInteger(args?.index) || args.index<0 || args.index>=indexes.length)
+        return {ok:false,error:'evidence_unavailable'};
+      const page=parent.read({...args,index:indexes[args.index]});
+      return page.ok ? {...page,index:args.index} : page;
+    },
+  };
+}

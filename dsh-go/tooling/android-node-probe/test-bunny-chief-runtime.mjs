@@ -5,7 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {wakeRuntime} from './bunny-wake-runtime.mjs';
 import {createChief} from './bunny-chief.mjs';
 import {verdictNotices} from './bunny-chief-verdict.mjs';
-import {handoffFiles,openHandoff,mainHelpers} from './bunny-evidence.mjs';
+import {borrowHandoff,handoffFiles,openHandoff,mainHelpers} from './bunny-evidence.mjs';
 
 test('coalesced background pulses defer to user work, clock deadlines continue, close prevents replay',async()=>{
   let time=0,busy=true;
@@ -158,4 +158,33 @@ test('official assignment inputs normalize to one versioned mobile grant and rej
   assert.deepEqual(card,await chief.invoke('assignment_summary',{sessionId:'a',summary:'checked'}));
   assert.equal((await summarize([item,item])).ok,false);
   assert.equal((await summarize([{...item,deliverables:['unverified']}])).ok,false);
+});
+
+test('delegated handoffs are scoped to one batch, never persisted or passed to another model',async t=>{
+  const {createSubagents}=await import('../../runtime/minimax-bot-host/bunny-subagents.mjs');
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const scope=()=> 'project',ids=['a','b'];
+  const files={read:id=>({name:id,source:'task:origin',version:'1',text:'private '+id})};
+  const parent=openHandoff(files,scope,handoffFiles(files,scope,'project',ids,'job'),'job');
+  const args={role:'verifier',fileIds:['b']};
+  for(const bad of [{fileIds:['a','a']},{fileIds:['c']},{attachmentIds:['other']},{web:true}])
+    assert.throws(()=>borrowHandoff({...args,...bad},ids,parent));
+  const grant=borrowHandoff(args,ids,parent);
+  const model={modelId:'m',providerId:'p'};
+  const ctx={sessionId:'job',turnId:'r',model,signal:new AbortController().signal,check(){}};
+  const agents=createSubagents({db,execute:async({grant})=>{
+    assert.equal(grant.read({index:1}).ok,false);
+    const page=grant.read({index:0});
+    assert.equal(page.index,0);
+    return page.text;
+  }});
+  const run=m=>agents.forTurn(ctx,1,m,()=>1,{record:assert.fail}).delegate(['check'],grant);
+  assert.equal((await run({...model,providerId:'other'})).error,'evidence_model_mismatch');
+  const result=await run(model);
+  assert.equal(result.results[0].result,'private b');
+  assert.doesNotMatch(JSON.stringify(agents.list('job')),/private/);
+  grant.release();
+  assert.equal(grant.read({index:0}).ok,false);
+  assert.equal(parent.read({index:1}).text,'private b');
 });
