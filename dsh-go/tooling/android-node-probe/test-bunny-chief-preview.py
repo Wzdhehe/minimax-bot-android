@@ -21,7 +21,8 @@ recovery='''
                 wait_for('completed')
                 sid,=[t['id'] for t in board()['tasks'] if t['state']=='running']
                 action('assignment_send',dict(sessionId=sid))
-                raw(providers[-6],[dict(type='error',error=dict(type='rate_limit_error',code='rate_limit_exceeded'))])
+                # An SSE error is terminal. The consumer can close immediately, before a success trailer.
+                raw(providers[-6],[dict(type='error',error=dict(type='rate_limit_error',code='rate_limit_exceeded'))], finish=False)
                 time.sleep(3.1)
                 page=request('bunny/task',dict(sessionId=sid))
                 print('Recovery',page['task']['state'],[(e['type'],e['payload'].get('kind')) for e in page['events']],flush=True)

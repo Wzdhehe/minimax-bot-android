@@ -2,13 +2,13 @@
 
 ## 当前 Android Preview 能力
 
-独立技能需要有效的 YAML name 和 description。启用后可读技能和参考文件，脚本须经 Ubuntu 执行审批。包内命令 Hooks 与 stdio 禁用。远程 MCP 支持 HTTPS 上的 HTTP 流和 SSE，拒绝插件自带静态请求头。插件启用后还需到连接器单独配置服务及所需的 OAuth。Android 主进程持有账号授权，工具调用另行审批。更改版本或停用后，旧绑定不能继续调用。显式空工具列表禁止全部工具。
+独立技能需要有效的 YAML name 和 description。启用后模型须先单独调用 skill。读取成功的记录按会话隔离，参考文件和脚本均检查该记录。脚本须经 Ubuntu 执行审批。包内命令 Hooks 与 stdio 禁用。远程 MCP 支持 HTTPS 上的 HTTP 流和 SSE，拒绝插件自带静态请求头。插件启用后还需到连接器单独配置服务及所需的 OAuth。Android 主进程持有账号授权，工具调用另行审批。更改版本或停用后，旧绑定不能继续调用。显式空工具列表禁止全部工具。
 
 下方旧版独立模块的接口及网络约束仅用于历史对照。
 
 ## 当前 Preview 构建入口
 
-在生成 Preview 之前，按下方构建说明设置 OFFICIAL 和 WEBUI 两个固定版本的干净检出。若使用稀疏检出，OFFICIAL 还须包含 packages/local-runtime/assets/skills/code-review/SKILL.md。运行以下命令。
+在生成 Preview 之前，按下方构建说明设置 OFFICIAL 和 WEBUI 两个固定版本的干净检出。若使用稀疏检出，OFFICIAL 还须包含 packages/local-runtime/assets/skills/code-review/SKILL.md 和 packages/shared/src/local-runtime-managed-skills.ts。运行以下命令。
 
 ```sh
 cd dsh-go/tooling/bunny-plugins

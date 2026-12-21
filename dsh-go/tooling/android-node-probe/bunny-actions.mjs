@@ -1201,7 +1201,9 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           if(planned.version!==grant.targetVersion)throw Error('stale_approval');
           result=JSON.stringify(await toolRuntime.invokeTool(call,{...remoteCtx,permission:grant}));
         } else if (isUbuntu(run.permission.action)) {
-          result = run.role==='task' && run.ubuntu
+          if (run.permission.action==='ubuntu_skill' && !mobileSkills?.loaded(run.permission.params.skill)) {
+            result='{"ok":false,"error":"SKILL_REQUIRED"}';
+          } else result = run.role==='task' && run.ubuntu
             ? await run.ubuntu.execute(run.permission)
             : '{"ok":false,"error":"workspace_lost"}';
           if (run.permission.action==='ubuntu_export' && !resultFailed(result)) addCreatedFile(JSON.parse(result).id);
@@ -1357,7 +1359,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
     tools = tools.filter(tool => visibleTool(tool, noteContext, recall));
     const priorChildren=tools.some(t=>t.name==='task_output') ?
       (agent==='assistant' ? helpers?.sessions : children?.sessions)?.recent() : null;
-    const system = (typeof run.system === 'string' ? run.system : systemPromptFor(agent)) +
+    const buildSystem = () => (typeof run.system === 'string' ? run.system : systemPromptFor(agent)) +
       (tools.some(t => t.name === 'skill') ? (mobileSkills?.prompt??'') : '') +
       (noteContext?.system ?? '') +
       (frames.children && agent!=='worker' ? frames.children.reminder() : '') +
@@ -1396,7 +1398,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
     let plan,plannedSystem;
     for(;;) {
       try {
-        plannedSystem=system+reminders+(snapshot?.text??'')+notices;
+        plannedSystem=buildSystem()+reminders+(snapshot?.text??'')+notices;
         plan=planRequest(model,messages,tools,file,agent,{usage,sessionId,system:plannedSystem,optionalState:!!(snapshot?.text||notices)});
         break;
       } catch(error) {
@@ -1407,6 +1409,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         }
         if(!execution || !['context_window_too_small','request_too_large'].includes(error.message) ||
            !compactSteps(messages)) throw error;
+        mobileSkills?.clearLoaded();
       }
     }
     const request = plan.request;
@@ -1617,7 +1620,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       if(!stop && execution && step>8 && step%4===0){
         const latest=messages.findLastIndex(m=>m.role==='user');
         const tail=messages.slice(latest+1);
-        if(tail.length>=24 && estimateMessageTokens(tail)>model.contextWindow*0.4)compactSteps(messages);
+        if(tail.length>=24 && estimateMessageTokens(tail)>model.contextWindow*0.4 && compactSteps(messages)) mobileSkills?.clearLoaded();
       }
       if(stop && agent==='task') {
         const last=messages.at(-1);
@@ -1669,6 +1672,12 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           actions.some(a=>['assignment_create','bunny_task_space_create'].includes(a.name))) {
         segments.splice(0,segments.length,'这条消息无需派发任务。');
         return;
+      }
+      if (actions.length>1 && mobileSkills && actions.some(a=>a.name==='skill' && a.params.name!==browserSkill)) {
+        for(const a of actions) messages.push(
+          {role:'assistant',content:'',toolCall:{id:a.id,name:a.name,args:a.params}},
+          {role:'tool',toolCallId:a.id,name:a.name,content:'{"ok":false,"error":"standalone_skill_step_required"}'});
+        continue;
       }
       if (actions.length>1 && actions.some(a=>a.name==='browser' || (a.name==='skill' && a.params.name===browserSkill))) {
         for(const a of actions) messages.push(
@@ -1736,6 +1745,11 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       // Canonicalize before permission signatures, planning or replay.
       if(action.name==='skill_run'){
         if(agent!=='task'||depth||!run.ubuntu?.tools.some(t=>t.name==='ubuntu_skill'))throw Error('tool_not_allowed');
+        if (!mobileSkills?.loaded(action.params.skill)) {
+          messages.push({role:'assistant',content:assistantText(),toolCall:{id:action.id,name:action.name,args:action.params}},
+            {role:'tool',toolCallId:action.id,name:action.name,content:JSON.stringify({ok:false,error:'SKILL_REQUIRED',skill:action.params.skill})});
+          continue;
+        }
         action.name='ubuntu_skill';
       }
       if(agent==='task' && action.name==='read_tool_page'){
@@ -2205,9 +2219,8 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           const read=p=>mobileSkills.file(action.name,p);
           result=toolRuntime?.skill ? await toolRuntime.skill(action.params,remoteCtx,read) : read(action.params);
         } else if (action.name==='skill' && !mobileSkills) result='{"ok":false,"error":"unknown_skill"}';
-        else result = action.name === 'skill' ? (toolRuntime?.skill
-          ? await toolRuntime.skill(action.params,remoteCtx,p=>mobileSkills.read(p))
-          : mobileSkills.read(action.params)) : action.name === 'browser'
+        else result = action.name === 'skill' ? await mobileSkills.load(action.params, read =>
+          toolRuntime?.skill ? toolRuntime.skill(action.params,remoteCtx,read) : read(action.params)) : action.name === 'browser'
           ? await browserResult(run,client,signal,action.params)
           : await executeDeliverable(action.name, action.params, turnFiles, createdFiles,
           { targetVersion: executionVersion, zipBudget: attachmentBudget });

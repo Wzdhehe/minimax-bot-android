@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # 当前开发状态与验收基线
 
+## Skills 会话加载记录 · 集成基线 5c5b0ca
+
+- 直接复用官方 83d6ef82 的 ManagedSkillReceipts。[加载和清理规则](qa/skill-market/README.md) 覆盖主聊、任务、资源、脚本审批续跑、压缩与插件变动。重建 Preview 前重新生成插件 bundle。重启后要求重新读取技能，暂不从历史恢复。
+- 初次测试工作树缺少 re2js，复用 2.11.0 后构建通过。插件与工具 71 项通过。Node 联合测试与 Preview 并跑时两个 JS 执行器断言失败（定时器 ticks=0、大数组未返回 RangeError），原样单独重跑 528/528。高负载稳定性仍需观察。
+- Linux Preview 六组脚本通过，含 Chief 单独复跑。模拟限流时出现 BrokenPipeError，测试端改为只发终态错误，避免随后写成功帧。未调用真实模型，未运行 Android 或 APK 验收。同步保留 5c5b0ca 的 Flutter 定时任务更新，本阶段未复跑 Flutter。
+
 ## 69e1208 审查修复 · 基于 fd21bd2
 
 - [逐项处理与剩余验收](qa/skill-market/README.md) 覆盖 BUG-1 至 BUG-10。技能导入、市场损坏提示、MCP 绑定与空白名单、任务释放、发布异常隔离和工具去重已更新。修改插件源码后先重建移动 bundle，再重建 Preview。

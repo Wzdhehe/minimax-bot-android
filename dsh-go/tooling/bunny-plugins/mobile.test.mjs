@@ -7,6 +7,11 @@ import { zipSync, strToU8 } from "fflate";
 import { mobilePlugins } from "./mobile.generated.mjs";
 import { parsePluginArchive } from "./official.generated.mjs";
 
+async function loadSkill(turn, name='demo:review') {
+  const args = {name};
+  const result = await turn.load(args, read => read(args));
+  assert.equal(JSON.parse(result).ok, true);
+}
 const md =
   "---\nname: review\ndescription: Inspect data\n---\nUnique test body.";
 function plugin(version = "1.0.0", extra = {}) {
@@ -217,10 +222,14 @@ test("local upgrade cannot replace a different plugin or replay an old version",
     previous: "1.0.0",
     name: "demo",
   });
+  await loadSkill(m.turn("upgrade"));
   await assert.rejects(m.request({ ...update, name: "other" }), /CONFLICT/);
+  assert.deepEqual(m.turn("upgrade").loadedSkills(),["demo:review"]);
   assert.ok(m.turn());
   await m.request(update);
   assert.equal(m.turn(), null);
+  await m.request(enabled(id));
+  assert.deepEqual(m.turn("upgrade").loadedSkills(),[]);
   await assert.rejects(m.request(update), /CONFLICT/);
 });
 
@@ -236,6 +245,7 @@ test("only enabled skill scripts with a bounded source are readable", async () =
   assert.ok((await m.request({op:"skills"})).items.every(s=>!("scripts" in s)));
   const t=m.turn();
   assert.deepEqual(JSON.parse(t.read({name:"demo:review"})).ubuntu_scripts,["sum.py"]);
+  await loadSkill(t);
   assert.equal(t.script("demo:review","sum.py"),"print(42)");
   assert.equal(t.script("demo:review","../sum.py"),undefined);
   await m.request(enabled("plugin:demo",false));
@@ -256,6 +266,7 @@ test('only the enabled skill can resolve its helper and resources, absent from t
   })));
   await m.request(enabled('plugin:demo'));
   const t=m.turn();
+  await loadSkill(t);
   const b=t.bundle('demo:review','main.py');
   assert.deepEqual(b.files.map(f=>f.path),['assets/icon.png','requirements.txt','scripts/lib/helper.py','templates/data.json']);
   assert.equal(b.source,'import helper');
@@ -301,6 +312,8 @@ test("read-only files work without scripts, are bounded, and expire on revocatio
   await m.request(enabled(id));
   const turn=m.turn(), name='demo:review';
   const read=(path,more={})=>JSON.parse(turn.file('skill_read_file',{name,path,...more}));
+  assert.equal(read('SKILL.md').error,'SKILL_REQUIRED');
+  await loadSkill(turn);
   assert.deepEqual(JSON.parse(turn.file('skill_list_files',{name})).files,['SKILL.md','assets/logo.png','references/help.md']);
   assert.equal(read('references/help.md',{offset:2,limit:1}).content,'二');
   assert.equal(read('references/help.md',{offset:2,limit:1}).next_offset,3);
@@ -394,19 +407,21 @@ test('coordinator routes skill file tools through hooks and skill_run through Ub
     const run={role,model,id:'run',permissionMode:'bypassPermissions',source:{kind:role,sessionId:'s'}};
     if(role==='task')run.ubuntu={tools:[{name:'ubuntu_skill',description:'offline',parameters:{type:'object'}}],
       async plan(p){planned++;assert.equal(p.action,'ubuntu_skill');return 'version';},execute:assert.fail};
-    const actions=[['skill_list_files',{name:'demo:review'}],['skill_read_file',{name:'demo:review',path:'references/help.md'}]];
+    const actions=[['skill',{name:'demo:review'}],['skill_list_files',{name:'demo:review'}],['skill_read_file',{name:'demo:review',path:'references/help.md'}]];
     if(role==='task') actions.push(['skill_run',{skill:'demo:review',script:'report.py'}]);
-    await coordinate(run,{mobileSkills:m.turn(),check(){},input:[{role:'user',content:'use skill'}],
+    if(role==='task') actions.unshift(['skill_run',{skill:'demo:review',script:'report.py'}]);
+    await coordinate(run,{mobileSkills:m.turn(role),check(){},input:[{role:'user',content:'use skill'}],
       toolRuntime:{listTools:()=>[],skill(p,ctx,read){hooks++;return read(p);}},
       client:{async stream({request,onEvent}){
         assert.equal(request.tools.some(t=>t.function.name==='skill_run'),role==='task');
         assert.ok(!request.tools.some(t=>t.function.name==='ubuntu_skill'));
-        if(step===2)assert.match(JSON.stringify(request.messages),/fixture-reference/);
+        if(role==='task' && step===1) assert.match(JSON.stringify(request.messages),/SKILL_REQUIRED/);
+        if(step===(role==='task'?4:3))assert.match(JSON.stringify(request.messages),/fixture-reference/);
         const a=actions[step++];
         const delta=a?{tool_calls:[{index:0,id:'call'+step,function:{name:a[0],arguments:JSON.stringify(a[1])}}]}:{content:'done'};
         onEvent({choices:[{delta}]});
       }}},()=>{});
-    assert.equal(hooks,2);
+    assert.equal(hooks,3);
     if(role==='task'){assert.equal(planned,1);assert.equal(run.ask.permission.action,'ubuntu_skill');}
   }
 });
@@ -437,6 +452,7 @@ test('Unicode reference fallback cannot grant a script bundle or leak into setti
   })));
   await m.request(enabled(id));
   const t=m.turn();
+  await loadSkill(t);
   const page=JSON.parse(t.file('skill_read_file',{name:'demo:review',path:'references/报价 说明.md'}));
   assert.equal(page.content,'按季度');
   assert.equal(t.bundle('demo:review','go.sh'),undefined);
@@ -485,4 +501,89 @@ test('mobile rejects unsupported transports from the runtime and explains the in
     assert.deepEqual(row.servers,[]);
     assert.deepEqual(m.runtimeSnapshot()[0].servers,[]);
   }
+});
+
+test('managed receipts are session scoped and revoked on reset, plugin change and restart',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const m=await mobilePlugins(db), name='demo:review';
+  const {id}=await m.request(install('local',plugin('1.0.0',{
+    'skills/review/scripts/go.sh':strToU8('echo ok'),
+  })));
+  await m.request(enabled(id));
+  const first=m.turn('one');
+  assert.equal(first.bundle(name,'go.sh'),undefined);
+  assert.equal(JSON.parse(first.read({name})).ok,true);
+  assert.deepEqual(first.loadedSkills(),[]);
+  await loadSkill(first);
+  assert.deepEqual(m.turn('one').loadedSkills(),[name]);
+  assert.equal(m.turn('one').bundle(name,'go.sh').source,'echo ok');
+  assert.equal(m.turn('two').bundle(name,'go.sh'),undefined);
+  assert.deepEqual((await mobilePlugins(db)).turn('one').loadedSkills(),[]);
+  await loadSkill(m.turn('two'));
+  m.clearSession('one');
+  assert.equal(first.loaded(name),false);
+  assert.deepEqual(m.turn('two').loadedSkills(),[name]);
+  await m.request(enabled(id,false));
+  await m.request(enabled(id));
+  assert.deepEqual(m.turn('two').loadedSkills(),[]);
+  assert.equal(JSON.parse(await first.load({name},read=>read({name}))).error,'SKILL_UNAVAILABLE');
+  assert.deepEqual(m.turn('one').loadedSkills(),[]);
+  db.close();
+});
+
+test('post-hook failure, fabricated response and reset during load cannot mint a skill receipt',async()=>{
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  const {id}=await m.request(install('local',plugin()));
+  await m.request(enabled(id));
+  const t=m.turn('s'), args={name:'demo:review'};
+  await assert.rejects(t.load(args,read=>{read(args);throw Error('denied');}),/denied/);
+  await t.load(args,()=>JSON.stringify({ok:true,...args}));
+  await t.load(args,read=>{const result=read(args);m.clearSession('s');return result;});
+  assert.deepEqual(t.loadedSkills(),[]);
+});
+
+test('approval continuation checks the current session receipt before calling Ubuntu',async()=>{
+  const {coordinate}=await import('../android-node-probe/bunny-actions.mjs');
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  const {id}=await m.request(install('local',plugin('1.0.0',{
+    'skills/review/scripts/go.sh':strToU8('echo ok'),
+  })));
+  await m.request(enabled(id));
+  const model={providerId:'p',modelId:'m',apiFormat:'openai-completions',contextWindow:64000};
+  for (const reset of [false,true]) {
+    const sessionId='resume'+reset;
+    await loadSkill(m.turn(sessionId));
+    if (reset) m.clearSession(sessionId);
+    let executions=0, outcome;
+    const run={role:'task',id:'resume',model,source:{kind:'task',sessionId},
+      permission:{action:'ubuntu_skill',allow:true,requestId:'request',params:{skill:'demo:review',script:'go.sh'}},
+      ubuntu:{tools:[],async execute(){executions++;return '{"ok":true}';}}};
+    await coordinate(run,{sessionId,mobileSkills:m.turn(sessionId),check(){},
+      input:[{role:'user',content:'yes'}],
+      onPermissionOutcome(_id,status,result){outcome={status,...JSON.parse(result)};},
+      client:{async stream({onEvent}){onEvent({choices:[{delta:{content:'done'}}]});}}},()=>{});
+    assert.equal(executions,reset ? 0 : 1);
+    assert.deepEqual(outcome,reset ? {status:'failed',ok:false,error:'SKILL_REQUIRED'} : {status:'executed',ok:true});
+  }
+});
+
+test('skill and dependent call in one model response cannot open the gate',async()=>{
+  const {coordinate}=await import('../android-node-probe/bunny-actions.mjs');
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  const {id}=await m.request(install('local',plugin()));
+  await m.request(enabled(id));
+  let step=0;
+  const model={providerId:'p',modelId:'m',apiFormat:'openai-completions',contextWindow:64000};
+  await coordinate({role:'assistant',id:'batch',model},{mobileSkills:m.turn('s'),check(){},
+    input:[{role:'user',content:'test'}],client:{async stream({request,onEvent}){
+      if(step++===0)onEvent({choices:[{delta:{tool_calls:['skill','skill_list_files'].map((name,index)=>({
+        index,id:'c'+index,function:{name,arguments:'{"name":"demo:review"}'},
+      }))}}]});
+      else {
+        assert.match(JSON.stringify(request.messages),/standalone_skill_step_required/);
+        onEvent({choices:[{delta:{content:'done'}}]});
+      }
+    }}},()=>{});
+  assert.equal(step,2);
+  assert.deepEqual(m.turn('s').loadedSkills(),[]);
 });

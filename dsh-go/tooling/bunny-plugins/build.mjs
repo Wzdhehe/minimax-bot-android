@@ -22,6 +22,7 @@ export {readAgentPluginPackage} from "./local-runtime-v2/src/service/plugin-syst
 export {defineRuntimeTool} from './agent-core/src/tools/define.ts';
 export {skillsExtension} from './agent-extension/src/skills.ts';
 export {buildPluginSkillRuntimeName} from './shared/src/plugin-skill-name.ts';
+export {ManagedSkillReceipts} from './shared/src/local-runtime-managed-skills.ts';
 export {SkillRegistry,renderAvailableSkillsCatalog} from './agent-modules/skills/src/registry.ts';
 export {McpNameRegistry,pluginMcpNameKey,configuredMcpNameKey} from './agent-modules/mcp/src/runtime/name-registry.ts';`,
     resolveDir: p,
