@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Android 独立可靠性测试体系（R1–R6）
 
-> 合并后更新：下方统计与缺陷记录保留原始基线。R1 重复调用与 R4 长历史已改为正式断言。R6 已接入真实 Harness V2 重试边界测试和 Tool Runtime 发现前授权测试，Chief V2 和十二步联测仍待接入。
+> 合并后更新：下方统计与缺陷记录保留原始基线。R1 重复调用与 R4 长历史已改为正式断言。R6 已接入真实 Harness V2 重试边界测试和 Tool Runtime 发现前授权测试，Chief CSV 主流程可用 Linux Preview 和 SQLite 探针运行。完整十二步中的审批、失败重试和写入中断尚未串联验收。
 
 基线提交：`68898b0bb605b4b540c357ca3786381be99f0ddd`（`Wzdhehe/minimax-bot-android` 的 `feat/t-plugins`）
 唯一新增内容：`dsh-go/tooling/bunny-reliability/`。不修改产品源码、现有测试、Flutter、Kotlin、JNI、Gradle、CI、上游 pin 或权限策略。
@@ -122,3 +122,16 @@ node dsh-go/tooling/bunny-reliability/stress/soak.mjs --cycles=3 --rounds=10 --t
 - 新测试放在 `scenarios/*.test.mjs`，使用 `node:test` 与 `node:assert/strict`，文件名以 `rN-` 开头可被 `run-tests.mjs` 自动发现。
 - 所有新增 `.mjs` 文件首行使用 `// SPDX-License-Identifier: AGPL-3.0-only`；Markdown 使用对应 HTML 注释；JSON 无注释，因此用 `"spdxLicense": "AGPL-3.0-only"` 字段标注。
 - 如需接入新的产品模块，先在真实源码中确认导出路径与语义；缺少接口时按 R6 方式记录 `BLOCKED` 与接线需求，禁止复制产品实现。
+
+## R6 Chief CSV 联测
+
+在仓库根目录指定本次源码生成的 Linux Preview 目录、SQLite 探针及配套包装脚本。三个路径均未提供时跳过该用例，部分提供或路径错误会失败。
+
+```bash
+BUNNY_PREVIEW_BUNDLE=/path/to/preview \
+BUNNY_SQLITE_ADDON=/path/to/libmbot_sqlite_probe.so \
+BUNNY_SQLITE_WRAPPER=/path/to/wrapper.cjs \
+node dsh-go/tooling/bunny-reliability/run-tests.mjs --only=r6 --verbose
+```
+
+用例使用固定合成数据和本地模型套接字。主聊只读本地 CSV 后将两行内容写入派单说明，工作模型生成单份交付物。探针检查验证模型收到文件内容且无工具，汇总仅一次，提交后强杀进程并重启，再核对交付物和模型调用数。没有转发设备文件句柄，没有模拟真实模型推理准确度，未覆盖写入中途崩溃。

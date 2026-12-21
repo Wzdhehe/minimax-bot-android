@@ -75,6 +75,7 @@
     },
     "chief_v2": {
       "label": "Chief V2",
+      "previewTest": "dsh-go/tooling/bunny-reliability/scenarios/chief-csv-preview.py",
       "status": "BLOCKED",
       "presentInBaseline": false,
       "baselineEvidence": [

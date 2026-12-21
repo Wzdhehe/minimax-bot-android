@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// R6: reserved joint acceptance scenarios for Harness V2, Tool Runtime and
-// Chief V2. These modules are not merged into baseline 68898b0, so every
-// scenario is BLOCKED: the manifest records wiring requirements and
-// acceptance criteria only, without inventing any V2 API name.
+// The manifest preserves historical gaps. Live checks below bind current modules.
 import test from 'node:test';
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -121,12 +119,17 @@ test('R6 Tool Runtime checks live approval before remote discovery', async t => 
   assert.ok(calls>0);
 });
 
-for (const key of moduleKeys.filter(key => key === 'chief_v2')) {
-  const mod = manifest.modules[key];
-  test('R6 BLOCKED - ' + mod.label + ' joint acceptance cannot run before merge',
-    { skip: 'BLOCKED: ' + mod.gap }, () => {});
-}
+const previewInputs = ['BUNNY_PREVIEW_BUNDLE','BUNNY_SQLITE_ADDON','BUNNY_SQLITE_WRAPPER'].map(key=>process.env[key]);
+test('R6 Chief dispatches CSV, verifies one artifact and preserves one summary through restart', {
+  skip: previewInputs.every(value=>!value) ? 'BLOCKED: Linux Preview bundle and SQLite probe required (see README)' : false,
+},()=>{
+  assert.ok(previewInputs.every(value=>value && existsSync(value)), 'missing Preview or SQLite path');
+  const script=join(REPO_ROOT,manifest.modules.chief_v2.previewTest);
+  const log=execFileSync('python3',[script,...previewInputs],{encoding:'utf8',timeout:45000,
+    env:{...process.env,PYTHONOPTIMIZE:'0'}});
+  assert.match(log,/PASS: R6 Chief CSV dispatch/);
+});
 for (const scenario of manifest.scenarios) {
   test('R6 BLOCKED - ' + scenario.id + ' ' + scenario.title,
-    { skip: 'BLOCKED by ' + scenario.blockedBy.join(', ') + '; see fixtures/r6-v2-acceptance.json' }, () => {});
+    { skip: 'BLOCKED: combined permission retry and mid-write crash recovery remain unverified' }, () => {});
 }
