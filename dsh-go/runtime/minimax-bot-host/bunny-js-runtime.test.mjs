@@ -312,6 +312,26 @@ test('result sanitization bounds strings, drops functions and marks cycles', asy
   assert.match(truncated.result.a, /\.\.\.$/);
 });
 
+test('a running script gives the real event loop a turn before timing out', async () => {
+  // Advance interpreter time at checkpoints. CPU contention can consume a
+  // short wall deadline before the first slice, which tests no yield at all.
+  let now = 0;
+  let ran = false;
+  const runtime = createJavaScriptRuntime({ clock: () => ++now });
+  const turn = setImmediate(() => { ran = true; });
+  try {
+    const record = await runtime.execute({
+      script: 'while (true) {}',
+      limits: { timeoutMs: 30, sliceMs: 4 },
+    });
+    assert.equal(record.error.code, 'timeout');
+    assert.ok(record.usage.steps > 0);
+    assert.ok(ran, 'the default scheduler must yield to the host event loop');
+  } finally {
+    clearImmediate(turn);
+  }
+});
+
 test('abort signal, fake clock timeout and array length limits are enforced', async () => {
   const controller = new AbortController();
   controller.abort();
@@ -547,13 +567,23 @@ test('optional host callTool bridge is opt-in, validated and bounded', async () 
   // Shared large strings and oversized arrays are rejected during traversal,
   // before JSON.stringify can allocate a huge host string or reach the host.
   const callsBeforeBudget = calls.length;
-  const sharedLarge = await exec("const s = 'x'.repeat(60000); const a = []; for (let i = 0; i < 4000; i++) a.push(s); return callTool('echo', { a });");
+  // Build the same flat inputs in logarithmic interpreter iterations so
+  // a busy host tests the argument budget rather than the wall deadline.
+  const sharedLarge = await exec(`
+    let a = ['x'.repeat(60000)];
+    while (a.length < 4000) a = a.concat(a);
+    return callTool('echo', { a: a.slice(0, 4000) });
+  `);
   assert.equal(sharedLarge.ok, false);
   assert.equal(sharedLarge.error.code, 'runtime_error');
   assert.equal(sharedLarge.error.name, 'RangeError');
   assert.match(sharedLarge.error.message, /too large/);
   assert.equal(calls.length, callsBeforeBudget, 'oversized shared strings never reach the host');
-  const tooManyNodes = await exec("const a = []; for (let i = 0; i < 9000; i++) a.push(null); return callTool('echo', { a });");
+  const tooManyNodes = await exec(`
+    let a = [null];
+    while (a.length < 9000) a = a.concat(a);
+    return callTool('echo', { a: a.slice(0, 9000) });
+  `);
   assert.equal(tooManyNodes.ok, false);
   assert.equal(tooManyNodes.error.name, 'RangeError');
   assert.match(tooManyNodes.error.message, /too large/);
