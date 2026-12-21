@@ -5483,6 +5483,18 @@ abstract class L10n {
   /// **'用模型整理记忆建议'**
   String get bunnyMemoryModel;
 
+  /// No description provided for @bunnyRankBriefs.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型精简项目进展'**
+  String get bunnyRankBriefs;
+
+  /// No description provided for @bunnyRankBriefsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'空闲时将各项目自动生成的任务标题和进展摘录发给当前主聊模型，筛选长简报中的重点。可能产生费用。手写简报不发送，原文不修改。'**
+  String get bunnyRankBriefsHint;
+
   /// No description provided for @bunnyMemoryModelHint.
   ///
   /// In zh, this message translates to:

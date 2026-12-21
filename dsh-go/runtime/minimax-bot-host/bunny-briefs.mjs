@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Android projection of the Bunny context.md contract. No external file paths.
+import {createBriefRank} from './bunny-brief-rank.mjs';
 import {digestEvents} from './bunny-event-digest.mjs';
 export const headings = ['最新进展', '推进建议', '约定', '已定事项', '进展', '待定问题', '下一步'];
 const editable = new Set(['已定事项', '进展', '下一步']);
@@ -51,7 +52,7 @@ export function tidySections(sections) {
 
 // The full editable document stays intact. Reserve room for every populated
 // heading, then distribute unused space so decisions and open issues survive.
-export function briefExcerpt(sections) {
+export function briefExcerpt(sections, tracking={}) {
   const active=headings.filter(h=>sections[h]?.trim());
   const fragments=new Map();
   let left=3100;
@@ -59,6 +60,27 @@ export function briefExcerpt(sections) {
     const budget=Math.floor(left/(active.length-index));
     const text=sections[h].trim();
     const front=Math.floor(budget*0.65);
+    const suffix=tracking[h]?.suffix;
+    // The generated suffix is newest-first. With a long manual prefix,
+    // naive head/tail truncation shows only the oldest generated events.
+    const generated=suffix && !tracking[h]?.locked && sections[h].endsWith(suffix)
+      ? suffix.trim() : '';
+    const manual=generated ? sections[h].slice(0,-suffix.length).trim() : '';
+    if (text.length>budget && manual && generated && manual.length>front) {
+      const prefix=manual.slice(0,front).replace(/[\uD800-\uDBFF]$/u,'');
+      const room=budget-prefix.length-3;
+      const lines=[];
+      for (const line of generated.split('\n')) {
+        if (lines.join('\n').length+line.length+Number(lines.length>0)>room) break;
+        lines.push(line);
+      }
+      if (lines.length) {
+        const excerpt=prefix+'…\n'+lines.join('\n')+(lines.join('\n')===generated?'':'…');
+        fragments.set(h,excerpt);
+        left-=excerpt.length;
+        continue;
+      }
+    }
     const clipped=text.length<=budget ? text : text.slice(0,front).replace(/[\uD800-\uDBFF]$/u,'')+
       '…'+text.slice(front+1-budget).replace(/^[\uDC00-\uDFFF]/u,'');
     fragments.set(h,clipped);
@@ -197,5 +219,11 @@ export function createBriefs(db, now = Date.now, scope) {
       .get(session, cutoff.boundary, space ?? null);
     return next?.msg_id === id;
   }
-  return { read, write, tidy, reset, window, firstAfterReset, excerpt:briefExcerpt };
+  const ranking=createBriefRank(db,now,read,tracking);
+  function excerpt(sections,space,revision) {
+    if(!space || get.get(space)?.rev!==revision) return briefExcerpt(sections);
+    const view=ranking.project(space,revision,sections,tracking(space,revision));
+    return briefExcerpt(view.sections,view.state);
+  }
+  return { read, write, tidy, reset, window, firstAfterReset, excerpt, ranking };
 }

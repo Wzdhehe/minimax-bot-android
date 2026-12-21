@@ -106,7 +106,7 @@ test('approved helper evidence is offline, has no continuation handle and requir
       assert.equal(grant.read({index:0}).text,row.text);
       return 'verified';
     }});
-  const params={agent_name:'verifier',prompt:'compare',description:'review',fileIds:['x']};
+  const params={agent_name:'verifier',prompt:'compare',description:'review',run_in_background:false,fileIds:['x']};
   const run={model,worker:model,id:'main',permissionMode:'bypassPermissions',source:{kind:'main',sessionId:'root'}};
   const invoke=r=>coordinate(r,{input:[{role:'user',content:'review evidence'}],chief,helpers,check(){},
     client:{stream({onEvent}){

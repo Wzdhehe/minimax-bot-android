@@ -168,3 +168,20 @@ test('a waiting read rechecks history deletion before returning',async t=>{
   await run;
   assert.equal((await page).error,'child_unavailable');
 });
+test('query scopes metadata across restarts and lists active continuations without exposing text',async t=>{
+  const {db,store,scope,sessions}=fixture(t);
+  const {task_id}=sessions.record({role:'verifier',prompt:'private prompt',text:'private reply'});
+  const child=createChildSessions(db,store.generation)('main','project',()=>true);
+  const result=child.query({status:'succeeded'});
+  assert.equal(result.tasks[0].task_id,task_id);
+  assert.doesNotMatch(JSON.stringify(result),/private/);
+  assert.equal(child.query({status:'unknown'}).error,'invalid_request');
+  assert.equal(scope('main','other',()=>true).query({task_id}).error,'child_unavailable');
+  assert.deepEqual(scope('foreign','project',()=>true).query().tasks,[]);
+  assert.equal(scope('main','project',()=>false).query().error,'child_unavailable');
+  await child.append({task_id,content:'more'},async()=>{
+    assert.equal(child.query({status:'running'}).tasks[0].task_id,task_id);
+    return {ok:false};
+  });
+  assert.deepEqual(child.query({status:'running'}).tasks,[]);
+});

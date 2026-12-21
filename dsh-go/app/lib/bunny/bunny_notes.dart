@@ -200,6 +200,15 @@ class _BunnyNotesPageState extends State<BunnyNotesPage> {
             value: snapshot!['semantic'] == true,
             onChanged: busy ? null : (enabled) => load({'op': 'semantic', 'enabled': enabled}),
           ),
+          if (snapshot!['canRankBriefs'] == true)
+            SwitchListTile(
+              key: const Key('notes.rankBriefs'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.bunnyRankBriefs),
+              subtitle: Text(s.bunnyRankBriefsHint),
+              value: snapshot!['rankBriefs'] == true,
+              onChanged: busy ? null : (enabled) => load({'op': 'rankBriefs', 'enabled': enabled}),
+            ),
           TextButton(onPressed: busy ? null : () => load({'op': 'tidy'}), child: Text(s.bunnyChiefNoteScan)),
           if ((snapshot!['duplicates'] as List? ?? []).isNotEmpty)
             Text("${s.bunnyChiefDuplicate} · ${(snapshot!['duplicates'] as List).join('、')}"),

@@ -2981,6 +2981,12 @@ class L10nZh extends L10n {
   String get bunnyMemoryModel => '用模型整理记忆建议';
 
   @override
+  String get bunnyRankBriefs => '模型精简项目进展';
+
+  @override
+  String get bunnyRankBriefsHint => '空闲时将各项目自动生成的任务标题和进展摘录发给当前主聊模型，筛选长简报中的重点。可能产生费用。手写简报不发送，原文不修改。';
+
+  @override
   String get bunnyMemoryModelHint => '将新筛选的个人陈述和已保存的偏好发给主聊模型，识别长期偏好与更正。可能产生费用。';
 
   @override

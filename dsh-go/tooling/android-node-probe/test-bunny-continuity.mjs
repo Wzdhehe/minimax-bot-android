@@ -568,3 +568,39 @@ test('equivalent short-answer preferences collapse but a correction requires app
   assert.match(act('list').candidates[0].text,/替换.*简短.*详细/);
   assert.match(f.notes.context().system,/简短/);
 });
+
+test('idle classification drains remaining rows even when a model takes longer than the retry delay',async t=>{
+  const f=fixture(t);
+  const op=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+  op('toggle',{enabled:true});
+  op('semantic',{enabled:true});
+  for(let i=0;i<13;i++) f.add('personal'+i,'我看报告时只想读摘要'+String.fromCharCode(65+i));
+  const calls=[];
+  const gate=Promise.withResolvers();
+  f.classify=async({statements})=>{
+    calls.push(statements.length);
+    if(calls.length===1) await new Promise(resolve=>setTimeout(resolve,1100));
+    else gate.resolve();
+    return '[]';
+  };
+  op('tidy');
+  await f.upkeep.review();
+  let timeout;
+  try { await Promise.race([gate.promise,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('batch stranded')),4000);})]); }
+  finally { clearTimeout(timeout); }
+  assert.deepEqual(calls,[12,1]);
+});
+
+test('brief excerpt keeps the latest generated progress ahead of older events after a long manual prefix',t=>{
+  const f=fixture(t);
+  const manual='手工'.repeat(1400);
+  const suffix='\n- newest\n'+('- older details\n'.repeat(58)).trim();
+  const sections=Object.fromEntries(['最新进展','推进建议','约定','已定事项','进展','待定问题','下一步'].map(h=>[h,'约束'.repeat(800)]));
+  sections['进展']=manual+suffix;
+  f.db.prepare("INSERT INTO bunny_mobile_briefs VALUES('p',1,?,1)").run(JSON.stringify(sections));
+  f.db.prepare("INSERT INTO bunny_brief_auto VALUES('p',1,?)").run(JSON.stringify({'进展':{suffix}}));
+  const excerpt=f.briefs.excerpt(sections,'p',1);
+  assert.match(excerpt,/手工.*…\n- newest/);
+  assert.ok(excerpt.length<=3200);
+  assert.equal(f.briefs.read('p',false).sections['进展'],manual+suffix);
+});

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 const idle = 30 * 60_000;
 import { preference, memoryStatement, sensitive, normalized as norm, meaning, matches, topic } from './bunny-preferences.mjs';
 export { preference };
-export function createMaintenance({ db, session, notes, briefs, now = Date.now, busy, classify }) {
+export function createMaintenance({ db, session, notes, briefs, now = Date.now, busy, classify, rankBriefs }) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_candidates(id TEXT PRIMARY KEY,digest TEXT);
     CREATE TABLE IF NOT EXISTS bunny_upkeep(singleton INTEGER PRIMARY KEY, cursor INTEGER,last INTEGER);
     INSERT OR IGNORE INTO bunny_upkeep VALUES(1,0,0)`);
@@ -81,8 +81,10 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     const batch=pending.map(row=>({...row,text:sourceText(row.id)})).filter(row=>
       row.text && hash(row.text)===row.digest && memoryStatement(row.text) && !notes.wasForgotten(row.text));
     for (const row of pending) db.prepare('DELETE FROM bunny_memory_review WHERE id=?').run(row.id);
-    if (pending.length===12) touch(1000);
-    if (!batch.length) return;
+    if (!batch.length) {
+      if (pending.length===12) touch(1000);
+      return;
+    }
     const prior=saved.items.filter(item=>item.kind==='memory' && !sensitive(item.key+' '+item.text));
     const controller=active=new AbortController();
     try {
@@ -91,8 +93,10 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
         previous:prior.map(item=>item.text),signal}));
       if (closed || signal.aborted || busy() || notes.handle({op:'list'}).version!==saved.version ||
           !Array.isArray(result) || result.length>batch.length) return;
+      // Candidate row order determines which correction wins. A classifier
+      // can return indexes in any order, so restore source order first.
       const chosen=new Set();
-      for (const pick of result) {
+      for (const pick of result.filter(p=>Number.isInteger(p?.index)).sort((a,b)=>a.index-b.index)) {
         if (!pick || !Number.isInteger(pick.index) || !batch[pick.index] || chosen.has(pick.index) ||
             Object.keys(pick).some(key=>!['index','replace'].includes(key)) || !Array.isArray(pick.replace) ||
             pick.replace.length>prior.length || pick.replace.some(i=>!Number.isInteger(i)||!prior[i])) continue;
@@ -107,7 +111,14 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       trim();
     } catch {
       // The batch was claimed before the call. Do not rebill an uncertain request.
-    } finally {active=undefined;}
+    } finally {
+      active=undefined;
+      // Arming before the network call can lose the next batch if that
+      // timer fires while this request is still active. A user touch aborts
+      // this controller and owns the new idle deadline.
+      if (!closed && !controller.signal.aborted && pending.length===12 &&
+          db.prepare('SELECT 1 FROM bunny_memory_review WHERE merge_json IS NULL LIMIT 1').get()) touch(1000);
+    }
 
   }
   function trim() {
@@ -147,6 +158,17 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     }
     return result;
   }
+  async function prioritize() {
+    if(!rankBriefs || !briefs.ranking || closed || active || busy()) return;
+    const saved=notes.handle({op:'list'});
+    if(!saved.enabled || !saved.rankBriefs) return;
+    const controller=active=new AbortController();
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]);
+    const valid=()=>!closed && !signal.aborted && !busy() && saved.version===notes.handle({op:'list'}).version;
+    try {await briefs.ranking.rank(rankBriefs,signal,valid);}
+    catch { /* Preserve the local projection on timeout or invalid output. */ }
+    finally {active=undefined;}
+  }
   let timer;
   function touch(delay = idle) {
     if (delay===idle) active?.abort();
@@ -154,7 +176,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     timer = setTimeout(() => {
       try {
         if (busy()) touch(60000);
-        else { sweep(); void review().catch(()=>{}); }
+        else { sweep(); void review().then(prioritize).catch(()=>{}); }
       } catch {
         /* An unavailable DB must never break the foreground chat. */
       }
@@ -207,7 +229,13 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
         trim();
       }
     } else {
+      if (body.op==='rankBriefs' && !rankBriefs) throw Error('invalid_note');
       notes.handle(body);
+      if (body.op==='rankBriefs' || body.op==='toggle') {
+        active?.abort();
+        briefs.ranking?.clear();
+        touch();
+      }
       if (body.op === 'toggle' || body.op==='semantic') {
         active?.abort();
         db.exec('DELETE FROM bunny_memory_review');
@@ -223,8 +251,8 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     const duplicates = memories
       .filter((m, i) => memories.slice(0, i).some((v) => norm(v.text) === norm(m.text)))
       .map((i) => i.key);
-    return { ...saved, duplicates, candidates: saved.enabled ? candidates(saved.items).map(({id,text,key})=>({id,text,key})) : [] };
+    return { ...saved, ...(rankBriefs?{canRankBriefs:true}:{}), duplicates, candidates: saved.enabled ? candidates(saved.items).map(({id,text,key})=>({id,text,key})) : [] };
   }
   touch();
-  return { handle, touch, sweep, review, capture, taskSource:id=>id.startsWith(sourcePrefix) ? sourceText(id) : undefined, close: () => {closed=true;active?.abort();clearTimeout(timer);} };
+  return { handle, touch, sweep, review, prioritize, capture, taskSource:id=>id.startsWith(sourcePrefix) ? sourceText(id) : undefined, close: () => {closed=true;active?.abort();clearTimeout(timer);} };
 }
