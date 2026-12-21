@@ -878,6 +878,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     links.inbox(session).some(item=>item.request===request);
   const taskExecutor = createBunnyTextExecutor({
     binding: models, streamPool:client=>streamPool(client,"task"), acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
+    restoreSteering:(id,turns)=>tasks.restoreSteering(id,turns),
     async coordinate(ctx) {
       const round = tasks.roundFor(ctx.sessionId);
       if(round.peerWake && !validPeerWake(ctx.sessionId,round.peerWake)) throw Error('bunny_task_interrupted');
@@ -898,6 +899,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const run = {
         id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
         peerOnly:Boolean(round.peerWake),
+        takeSteering:()=>tasks.takeSteering(ctx.sessionId,round.runId),
         ...(round.recovery || round.peerWake ? {} : {
           ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:plugins.turn()?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
             signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
@@ -1039,7 +1041,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         digest: claimed.digest, targetVersion: claimed.targetVersion,
         allow: claimed.decision === 'allow' };
     },
-    resumeReadOnly,validPeerWake,
+    resumeReadOnly,validPeerWake,liveSteering:true,
     recoverDispatch: () => taskDispatcher.recoverPending({ processStartedAtMs }),
     turnStatus(sessionId, turnId) {
       try {

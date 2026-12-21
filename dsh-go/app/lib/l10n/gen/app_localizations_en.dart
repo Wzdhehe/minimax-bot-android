@@ -4032,7 +4032,7 @@ class L10nEn extends L10n {
 
   @override
   String get bunnyPrefNowInfo =>
-      'Interrupt the current reply and send the new message first. Messages still queue during approvals and questions.';
+      'Plain text joins the current turn after the active model or tool step. Attachments and approval continuations may restart the turn. Messages queue while waiting for approval or an answer.';
 
   @override
   String get bunnyPrefWaitInfo => 'Send in order after the current reply. Drag to reorder or steer at any time.';

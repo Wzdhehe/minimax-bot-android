@@ -94,7 +94,7 @@ export function delta(format, event) {
 }
 
 export function createBunnyTextExecutor({
-  binding, streamPool = client => client, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, onFailure, wake, usage, context, segmentWindow,
+  binding, streamPool = client => client, acceptance, messages, enabled, onDelta, coordinate, onReply, onUserMessage, onFailure, wake, usage, context, segmentWindow, restoreSteering,
 }) {
   const client = streamPool(createNativeProbeClient(binding, 600_000));
   const pending = new Map();
@@ -176,6 +176,7 @@ export function createBunnyTextExecutor({
         if (pageIndex >= HISTORY_MAX_PAGES || rowsLoaded >= HISTORY_MAX_MESSAGES) break;
       }
       const turns = extractTurns(windowRows(pages.flat()), spaceId);
+      restoreSteering?.(sessionId,turns);
       let history = turns.flatMap(turn => turn.messages);
       const identity = { bunnyTurn: turnId, bunnySpace: space?.id ?? null };
       const committed = await messages.commitUserMessage({ sessionId, turnId, source: 'api',

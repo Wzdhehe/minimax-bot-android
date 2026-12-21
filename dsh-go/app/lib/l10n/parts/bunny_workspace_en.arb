@@ -79,7 +79,7 @@
   "bunnyPrefSendMode": "Messages during a task",
   "bunnyPrefWait": "Queue",
   "bunnyPrefNow": "Send now",
-  "bunnyPrefNowInfo": "Interrupt the current reply and send the new message first. Messages still queue during approvals and questions.",
+  "bunnyPrefNowInfo": "Plain text joins the current turn after the active model or tool step. Attachments and approval continuations may restart the turn. Messages queue while waiting for approval or an answer.",
   "bunnyPrefWaitInfo": "Send in order after the current reply. Drag to reorder or steer at any time.",
   "bunnyPrefArchive": "Auto-archive tasks",
   "bunnyPrefArchiveInfo": "Group finished tasks by last activity. View them in the sidebar.",

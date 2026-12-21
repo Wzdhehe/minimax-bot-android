@@ -1135,7 +1135,7 @@ export async function coordinate(run, options, markRead) {
 }
 
 async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
-  const latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
+  let latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
   const remoteCtx={sessionId:sessionId??run.source?.sessionId,signal,check,role:run.role??'assistant'};
   const prepareRemote=async call=>toolRuntime.prepare ? toolRuntime.prepare(call,remoteCtx) :
@@ -1553,7 +1553,17 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
     const budget=chief && agent==='assistant' ? newBudget() : null;
     // The chief's investigation budget does not apply to assignments or leaves.
     const steps = budget ? 18 : execution ? Infinity : MAX_TOOL_STEPS;
-    for (let step = 0; step < steps; step++) {
+    async function steer() {
+      if(agent!=='task' || !run.takeSteering) return false;
+      const additions=await run.takeSteering();
+      check();
+      if(!additions.length) return false;
+      latestUserText=additions.join('\n\n');
+      messages.push({role:'user',content:latestUserText});
+      return true;
+    }
+    stepsLoop: for (let step = 0; step < steps; step++) {
+      if (agent==='task' && run.takeSteering) await steer();
       check();
       const stop=execution?.before(messages);
       // Preserve complete turns in the existing semantic compactor. Here we
@@ -1590,6 +1600,8 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       if(!run.peerOnly && agent==='task' && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
       const { segments: stepSegments, actions } = await streamOnce(model, messages,
         budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
+      // A reply planned before the correction must not execute stale tool calls.
+      if(agent==='task' && run.takeSteering && await steer()) continue;
       if (run.peerOnly && actions.length) throw Error('unexpected_action');
       // A model can emit a tool the request did not advertise. Check before any side effect.
       if (agent==='assistant' && run.directOnly &&
@@ -1658,6 +1670,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       // an approval, a write, an Ask or any other tool boundary.
       for (let index=0; index<actions.length; index++) {
       check();
+      if(index && agent==='task' && run.takeSteering && await steer()) continue stepsLoop;
       const action=actions[index];
       if(agent==='task' && action.name==='read_tool_page'){
         const sequence=++toolSequence;

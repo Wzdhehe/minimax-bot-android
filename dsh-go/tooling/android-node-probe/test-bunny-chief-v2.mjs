@@ -503,3 +503,24 @@ test('state is recomputed on follow-up, dropped before exceeding a model window'
     assert.equal(!!run.sentState,!huge);
   }
 });
+
+test('steering during a model call discards its stale action and sends the correction in the same turn',async t=>{
+  const f=world(t);
+  let pending=[],calls=0;
+  const run={role:'task',model:f.model,id:'steer',takeSteering:()=>pending.splice(0)};
+  const result=await coordinate(run,{input:[{role:'user',content:'initial'}],check(){},
+    client:{stream({request,onEvent}){
+      if(++calls===1){
+        pending.push('corrected');
+        onEvent({choices:[{delta:{tool_calls:[{id:'obsolete',function:{name:'ask_user',arguments:'{}'}}]}}]});
+      }else{
+        assert.match(JSON.stringify(request),/initial.*corrected/);
+        assert.doesNotMatch(JSON.stringify(request),/obsolete/);
+        onEvent({choices:[{delta:{content:'revised'}}]});
+      }
+    }},
+  },()=>{});
+  assert.equal(calls,2);
+  assert.deepEqual(result,['revised']);
+  assert.equal(run.ask,undefined);
+});
