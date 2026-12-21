@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:dsh_app/bot/bot_material.dart';
 import '../../bot/bot_settings_hub.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

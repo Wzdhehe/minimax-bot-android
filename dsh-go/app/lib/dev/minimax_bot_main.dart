@@ -5,7 +5,7 @@
 // assuming a port, and it shows the state plainly when no service is
 // running.
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/material.dart';
+import 'package:dsh_app/bot/bot_material.dart';
 
 import '../bot/bot_controller.dart';
 import '../bot/bot_home.dart';

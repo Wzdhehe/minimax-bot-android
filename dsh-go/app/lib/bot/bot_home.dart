@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:dsh_app/bot/bot_material.dart';
 import 'package:mbot_settings/mbot_settings.dart';
 
 import '../l10n/l10n.dart';

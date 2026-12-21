@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import 'package:flutter/material.dart';
+import 'package:dsh_app/bot/bot_material.dart';
 
 /// A neutral canvas for the colorful first-party Bot artwork. Keep the
 /// existing app's typography, locale, accessibility and light/dark preference.

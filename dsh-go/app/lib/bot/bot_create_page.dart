@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/material.dart';
+import 'package:dsh_app/bot/bot_material.dart';
 
 import '../l10n/l10n.dart';
 import 'bot_avatar.dart';

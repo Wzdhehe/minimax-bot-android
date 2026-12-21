@@ -2,7 +2,7 @@
 import 'package:dsh_app/bot/bot_settings_hub.dart';
 import 'package:dsh_app/bot/bot_runtime_endpoint.dart';
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/material.dart';
+import 'package:dsh_app/bot/bot_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mbot_settings/mbot_settings.dart';
