@@ -58,6 +58,42 @@ void main() {
     expect(calls.last, {'op': 'semantic', 'enabled': true, 'version': 2});
     expect(tester.widget<SwitchListTile>(control).value, isTrue);
   });
+  testWidgets('project brief ranking requires its own opt-in and current version', (tester) async {
+    final calls = <Map<String, dynamic>>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BunnyNotesPage(
+          call: (action, [body]) async {
+            calls.add(body!);
+            return {
+              'enabled': calls.length > 1,
+              'canRankBriefs': true,
+              'rankBriefs': body['op'] == 'rankBriefs' && body['enabled'] == true,
+              'version': calls.length,
+              'items': [],
+            };
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final ranking = find.byKey(const Key('notes.rankBriefs'));
+    expect(ranking, findsNothing);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(ranking);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(ranking).value, isFalse);
+    await tester.tap(ranking);
+    await tester.pumpAndSettle();
+    expect(calls.last, {'op': 'rankBriefs', 'enabled': true, 'version': 2});
+    expect(tester.widget<SwitchListTile>(ranking).value, isTrue);
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('notes.semantic'))).value, isFalse);
+    await tester.tap(ranking);
+    await tester.pumpAndSettle();
+    expect(calls.last, {'op': 'rankBriefs', 'enabled': false, 'version': 3});
+    expect(tester.widget<SwitchListTile>(ranking).value, isFalse);
+  });
   testWidgets('Ledger works with memory off, stale response requires refresh', (tester) async {
     final calls = <Map<String, dynamic>>[];
     await tester.pumpWidget(

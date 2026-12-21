@@ -210,7 +210,8 @@ void main() {
     final low = find.byKey(const Key('bunny.effort.low'));
     final high = find.byKey(const Key('bunny.effort.high'));
     final max = find.byKey(const Key('bunny.effort.max'));
-    await tester.tap(low);
+    // Preset markers ignore pointer events. The track receives the tap.
+    await tester.tapAt(tester.getCenter(low));
     await tester.pump(const Duration(milliseconds: 260));
     expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, 'low');
 
@@ -278,10 +279,10 @@ void main() {
     final maxX = tester.getCenter(find.byKey(const Key('bunny.effort.max'))).dx;
     expect(lowX < mediumX && mediumX < highX && highX < xhighX && xhighX < maxX, isTrue);
     expect(find.text('512K'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('bunny.effort.low')));
+    await tester.tapAt(tester.getCenter(find.byKey(const Key('bunny.effort.low'))));
     await tester.pump(const Duration(milliseconds: 120));
     expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, 'low');
-    await tester.tap(find.byKey(const Key('bunny.effort.high')));
+    await tester.tapAt(tester.getCenter(find.byKey(const Key('bunny.effort.high'))));
     await tester.pump(const Duration(milliseconds: 120));
     expect(tester.widget<Text>(find.byKey(const Key('bunny.effort.current'))).data, 'high');
     expect(find.text('低'), findsNothing);
