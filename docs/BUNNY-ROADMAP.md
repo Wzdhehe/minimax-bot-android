@@ -139,6 +139,7 @@
 对照 MiniMax-AI/minimax-code 83d6ef82 的 packages/config/src/ptc-turn.ts 和 packages/harness/src/agent-host 下的 ptc-turn-catalog.ts、run-code-description.ts、subcall-scheduler.ts。保留移动端受限 JS 解释器，不接入宿主 eval。
 
 - 设置中的 PTC 默认开启，与 Skydive 独立保存。开启后从下一轮生成工具目录，关闭会阻止在途脚本发起新的子调用并清空缓存。已发出的请求可能完成。旧版主聊 script 仍保留逐项审批的串行交付物操作。
+- 主聊和任务预估上下文时按 PTC 开关生成 run_code 参数。切换后旧工具定义对应的模型用量不可复用。预估阶段无法预知最终授权目录，发出请求前仍按本轮实际可见工具计算。
 - 主聊和任务共用读取目录，按本轮实际授权筛选。保留直接工具入口以兼容旧模型与审批流程。网页读取继续受原生网络策略及权限模式限制。技能加载及文件读取复用同会话加载记录和 Hooks。子 Agent 只获得父级明确授予的证据和网页读取权限。
 - run_code 接受 code、description 和 timeout_ms。受限语法支持 await tools.read(...)、显式数组 Promise.all，返回 output、data、isError。单次最多 32 个子调用，最多 3 个并行读取，按输入顺序返回。计算预算 2 秒，总时限默认 120 秒、最多 1 小时。端侧实际时间仍受外层任务取消和 Android 生命周期限制。
 - store/load 使用会话内存中的 JSON 副本，最多 32 个会话，每会话 32 项、256 KiB。成功或普通脚本异常后提交，超时或停止丢弃。重启后不恢复。ptc 结果报告调用数、峰值、等待时间和中间数据量，节省量按结果字节粗估，不能推算计费 token。
