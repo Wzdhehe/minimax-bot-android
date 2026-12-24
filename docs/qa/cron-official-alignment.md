@@ -8,6 +8,7 @@
 | 单次时间 | `packages/agent-tools/src/shared/cron-schedule-input.ts` | Preview 直接调用 `parseOnceRunAtMs`，支持组合时长和指定时区的本地时间。额外拒绝无效日历日期和超出安全范围的时间。未注入官方模块的独立宿主测试仅支持基础格式。 |
 | 列表和详情 | `packages/agent-tools/src/desktop/local-mavis-cron-adapter.ts` | 调用官方 listCrons 和 getCron。列表按创建时间和 ID 倒序翻页，详情才包含任务正文。兼容旧记录没有创建时刻的情况，保持稳定排序。当前只接入 Bunny。 |
 | 创建时暂停 | `packages/agent-tools/src/desktop/local-cron-tools.ts` | 周期计划接受 enabled=false，审批标明新建并暂停。兼容布尔值及精确的字符串 true 和 false。单次计划在创建后单独暂停。 |
+| 审批后回执 | `packages/agent-tools/src/desktop/local-mavis-cron-adapter.ts` 和 `packages/agent-tools/src/cron/tool-defs.ts` | 创建和更新按已提交快照复用官方 getCron 生成 response.task。单次计划返回冻结的 runAtMs，删除返回 response.success。保留移动端 cron_id 和 status。格式转换失败仅返回原回执，不重试写入。 |
 | 执行记录 | `packages/agent-tools/src/desktop/local-mavis-cron-adapter.ts` 和 `local-mavis.ts` | 复用 `createLocalMavisCronAdapter().listCronSessions`，输出 `cron sessions` 和 `response.sessions`。仅向适配器提供查询权限。主聊变更仍要求审批。 |
 | 分页 | `packages/local-runtime-v2/src/service/cron/orchestration/cron.service.ts` 和 `adapters/run.repository.ts` | 本机按创建时间、运行 ID 倒序读取。游标携带版本、任务范围与两个排序键。新记录保存实际创建、派发或失败时间。旧记录缺失创建时间时使用计划时刻，不补造派发时间。 |
 | 暂停 | `packages/local-runtime-v2/src/service/cron/orchestration/lifecycle.ts` | 编辑没有显式启用时保持暂停。恢复跳过不确定的旧时段。 |

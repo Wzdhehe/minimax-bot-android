@@ -2,7 +2,7 @@
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
 import {
-  permissionDigest, coordinate, quoteOf, fileOf, toolCatalog, payload, requestByteLength, systemPromptFor, toolsForRequest,
+  permissionDigest, coordinate, quoteOf, fileOf, toolCatalog, payload, requestByteLength, systemPromptFor, toolsForBudget,
   PERMISSION_TTL_MS, MODEL_IMAGE_MAX_BYTES, MODEL_REQUEST_MAX_BYTES,
 } from './bunny-actions.mjs';
 import {pluginPublication} from './bunny-plugin-publication.mjs';
@@ -503,8 +503,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const saved = mainChat ? notes.context() : undefined;
       return computeContextBudget({
         model, effort: model.effort, system: systemPromptFor(role) + (saved?.system ?? ''),
-        tools: toolsForRequest({ role, chief:mainChat, recall:mainChat, notes:saved,
-          hasWorker:mainChat, hasAttachments:true }),
+        tools: toolsForBudget({ role, chief:mainChat, recall:mainChat, notes:saved,
+          hasWorker:mainChat, hasAttachments:true },board.ptc()),
         attachments: null, latestUser, contextLimit: model.contextWindow,
       });
     },
@@ -1559,7 +1559,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       return computeContextBudget({
         model, effort:model.effort, contextLimit:model.contextWindow,
         system:systemPromptFor(role)+(noteContext?.system??''),
-        tools:toolsForRequest({role,notes:noteContext,chief:!task,recall:!task,hasWorker:true,hasAttachments:true}),
+        tools:toolsForBudget({role,notes:noteContext,chief:!task,recall:!task,hasWorker:true,hasAttachments:true},board.ptc()),
       }).availableInputTokens;
     },
     busy:()=>Boolean(current || saving || closed || pendingTaskWrites || context.hasInflight(mainSessionId)),

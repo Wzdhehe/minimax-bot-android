@@ -743,16 +743,27 @@ for (const apiFormat of formats) {
   assert.equal(proposal('cron_create',{...once,at:'2026-01-01T10:00+08:00'}).body.runAtMs,now+7200000);
   assert.deepEqual((await proposal('cron_read',{view:'list'}).result).response.tasks,[]);
   const decision = {action:'cron_create',params:body,requestId:'perm_once',targetVersion:null,allow:true};
-  const {cron_id} = commitCron(schedules,decision);
-  assert.equal(commitCron(schedules,decision).cron_id,cron_id);
+  const created = await commitCron(schedules,decision);
+  const {cron_id} = created;
+  assert.equal(created.command,'cron once');
+  assert.equal(created.response.runAtMs,now+600000);
+  assert.equal(created.response.cronName,'Mail');
+  assert.equal(created.response.agentName,'bunny');
+  assert.deepEqual(created.response.task,(await proposal('cron_read',{view:'detail',cron_id}).result).response.task);
+  assert.equal((await commitCron(schedules,decision)).cron_id,cron_id);
+  const broken={...schedules,createLocalMavisCronAdapter(){throw Error('offline')}};
+  assert.deepEqual(await commitCron(broken,decision),{ok:true,cron_id,status:'ready'});
   assert.equal((await proposal('cron_read',{view:'detail',cron_id}).result).response.task.prompt,base.prompt);
   const modify = enabled => {
     const {body} = proposal('cron_update',{cron_id,enabled});
     return commitCron(schedules,{action:'cron_update',params:body,allow:true,
       targetVersion:String(body.version),requestId:'perm_update'});
   };
-  assert.equal(modify(false).status,'paused');
-  assert.equal(modify(true).status,'ready');
+  const paused=await modify(false);
+  assert.equal(paused.command,'cron update');
+  assert.equal(paused.response.task.enabled,false);
+  assert.equal(paused.status,'paused');
+  assert.equal((await modify(true)).status,'ready');
   const model = modelFor('anthropic-messages');
   for (const permissionMode of ['default','auto','bypassPermissions']) {
     const run = {model,permissionMode,timezone:'Asia/Shanghai',source:{kind:'main',sessionId:'root'}};
@@ -764,6 +775,15 @@ for (const apiFormat of formats) {
       {...ctx,client:scriptedClient([textEvents(model.apiFormat,'Cancelled')])},()=>{});
     assert.equal(schedules.handle({op:'list'}).items.length,1);
   }
+  const deletion=proposal('cron_delete',{cron_id});
+  const deleted=await commitCron(schedules,{action:'cron_delete',params:deletion.body,
+    requestId:'delete',targetVersion:String(deletion.body.version),allow:true});
+  assert.equal(deleted.command,'cron delete');
+  assert.deepEqual(deleted.response,{success:true});
+  const daily=proposal('cron_create',{...once,schedule:'0 8 * * *',enabled:false});
+  const recurring=await commitCron(schedules,{...decision,params:daily.body,requestId:'daily'});
+  assert.equal(recurring.command,'cron create');
+  assert.equal(recurring.response.task.status,'paused');
   await schedules.close();
   db.close();
 }

@@ -204,6 +204,14 @@ function visibleTool(tool, notes, recall) {
   return tool.name !== 'work_ledger' || Boolean(notes);
 }
 
+// Preflight estimates need the same PTC schema as the final visible tools.
+// At dispatch, configure only after filtering by the current grants.
+export function toolsForBudget(options, ptc) {
+  const tools = toolsForRequest(options);
+  configurePtc(tools, options.role, ptc);
+  return tools;
+}
+
 export function toolsForRequest({ role, chief, notes, recall, hasWorker = false, hasAttachments = false }) {
   return TOOL_REGISTRY.filter(tool => (chief || tool.name==='assignment_create' || !isChief(tool.name)) && visibleTool(tool, notes, recall) && tool.roles.includes(role)).filter(tool => {
     const required = tool.requires[role] ?? [];
@@ -1249,7 +1257,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         } else if (isSchedule(run.permission.action)) {
           try {
             if (run.role === 'task') throw Error('invalid_schedule');
-            result = JSON.stringify(commitCron(schedules, run.permission));
+            result = JSON.stringify(await commitCron(schedules, run.permission));
           } catch (error) {
             result = JSON.stringify({ok:false,error:cronError(error)});
           }

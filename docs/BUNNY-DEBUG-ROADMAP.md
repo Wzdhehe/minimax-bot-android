@@ -3,6 +3,7 @@
 
 ## T-Bunny-Context-V2 · 集成记录
 
+- 基于 ecc2bec 修复 PTC 开关与上下文预估工具参数不一致，四种模型协议验证开关两态及切换后旧用量记录失效。定时创建、修改回执复用官方适配器投影已提交快照，删除返回 success，保留原移动端字段，转换失败不重写。Node 544/544 通过，Flutter 和新版 Linux Preview 联验中。
 - 同步官方 Bunny 的 cron 系统事件提示，依据当前尚未交回报告的运行记录识别，不信任消息前缀。Linux Preview 核对连续三次调度、一条普通用户追加，系统标记依次为 1110。未改变授权设置或既有任务唤醒路径。Node 534/534、Linux Preview 六组通过、可靠性 43 通过 1 跳过，未验真机或真实模型。
 - cron_read 的 list、detail、runs 均调用官方桌面适配器，按官方创建顺序与作用域翻页。列表省略指令正文，详情按 ID 回读。支持周期计划创建即暂停，布尔字符串按官方精确转换。官方 Bunny 主聊唤醒与现有移动端独立任务的区别已记入[官方对照](qa/cron-official-alignment.md)，本次未改任务执行归属。Node 联合 534/534、移动模块 28/28、Linux Preview 六组通过。
 - 同步 ba724ab 后直接复用官方 83d6ef82 的 createLocalMavisCronAdapter 和 parseOnceRunAtMs。支持按时区解析本地时间、组合时长，执行记录改为官方 response.sessions、触发来源、时间和分页格式。详见[定时任务官方对照](qa/cron-official-alignment.md)。Node 联合 534/534、移动模块 28/28、Flutter 计划及插件 41/41、重建后 Linux Preview 六组通过。未验 Android 或真实模型。

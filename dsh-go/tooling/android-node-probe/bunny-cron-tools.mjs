@@ -243,5 +243,23 @@ export function commitCron(schedules, permission) {
   check(create ? targetVersion === null : String(params.version) === targetVersion);
   const input={...params,...(create ? {requestId} : {})};
   const job = action==='self_reminder' ? schedules.commitFollowup(input) : schedules.handle(input);
-  return {ok:true,cron_id:job.id ?? params.id,status:job.status ?? (params.op==='reschedule'?'ready':'deleted')};
+  const receipt={ok:true,cron_id:job.id ?? params.id,status:job.status ?? (params.op==='reschedule'?'ready':'deleted')};
+  if(action==='self_reminder' || !schedules.createLocalMavisCronAdapter) return receipt;
+  if(action==='cron_delete') return {...receipt,command:'cron delete',response:{success:true}};
+  return describeCommitted(schedules,job,create,receipt);
+}
+
+// Project the committed snapshot through the same official adapter as cron_read.
+// Never reparse a relative date or replay a write if formatting fails.
+async function describeCommitted(schedules,job,create,receipt) {
+  const once=create && job.scheduleType==='once';
+  const command=create?(once?'cron once':'cron create'):'cron update';
+  try {
+    const {response:{task}}=await cronRead(schedules,{view:'detail'},[job],job,{});
+    const response=once?{task,agentName:task.agentName,cronName:task.cronName,
+      runAtMs:job.runAtMs,...(job.session?.sessionId && {sessionId:job.session.sessionId})}:{task};
+    return {...receipt,command,response};
+  } catch {
+    return receipt;
+  }
 }

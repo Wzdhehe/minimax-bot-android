@@ -3,7 +3,7 @@
 // conservative fallback on missing/malformed usage, per-session anchors and
 // model-switch recalibration without cross-model reuse.
 import assert from 'node:assert/strict';
-import { coordinate, systemPromptFor, toolsForRequest } from './bunny-actions.mjs';
+import { coordinate, systemPromptFor, toolsForBudget } from './bunny-actions.mjs';
 import { createUsageAnchorStore } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 
 function clientFor(steps) {
@@ -55,11 +55,11 @@ const usageEvents = {
   },
 };
 
-for (const [apiFormat, fixture] of Object.entries(usageEvents)) {
+for (const ptc of [true,false]) for (const [apiFormat, fixture] of Object.entries(usageEvents)) {
   const model = modelFor(apiFormat, { maxTokens: 4096 });
   const usage = createUsageAnchorStore();
   const client = clientFor([fixture.events]);
-  const run = { id: 'r-' + apiFormat, model, read: false, worker: null };
+  const run = { id: 'r-' + apiFormat, ptc, model, read: false, worker: null };
   const segments = await coordinate(run, {
     client, input: [{ role: 'user', content: 'hello' }], check() {}, usage, sessionId: 'sess',
   }, () => {});
@@ -72,16 +72,20 @@ for (const [apiFormat, fixture] of Object.entries(usageEvents)) {
   assert.ok(system.startsWith(systemPromptFor('assistant')));
   const anchor = usage.get({
     sessionId: 'sess', model, effort: model.effort, system,
-    tools: toolsForRequest({ role: 'assistant' }), contextLimit: model.contextWindow,
+    tools: toolsForBudget({ role: 'assistant' }, ptc), contextLimit: model.contextWindow,
   });
   assert.ok(anchor, apiFormat + ' anchor key matches');
   assert.equal(anchor.inputTokens, 200, apiFormat + ' input usage');
   assert.equal(anchor.outputTokens, 20, apiFormat + ' output usage');
   assert.equal(anchor.messageCount, 1);
+  assert.equal(usage.get({
+    sessionId: 'sess', model, effort: model.effort, system,
+    tools: toolsForBudget({ role: 'assistant' }, !ptc), contextLimit: model.contextWindow,
+  }), null, apiFormat + ' changing PTC invalidates the anchor');
   // Different session or model never reads this anchor.
   assert.equal(usage.get({
     sessionId: 'other', model, effort: model.effort, system,
-    tools: toolsForRequest({ role: 'assistant' }), contextLimit: model.contextWindow,
+    tools: toolsForBudget({ role: 'assistant' }, ptc), contextLimit: model.contextWindow,
   }), null);
 }
 
