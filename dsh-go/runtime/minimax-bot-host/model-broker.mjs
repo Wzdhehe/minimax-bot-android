@@ -52,12 +52,21 @@ function parseSseFrames(buffer) {
     const frame = buffer.slice(0, index);
     if (frame.length > MAX_FRAME_CHARS) throw new BrokerError('broker_invalid_response');
     buffer = buffer.slice(index + 2);
-    for (const line of frame.split('\n')) {
+    const lines = frame.split('\n');
+    const id = lines.find(line => line.startsWith('id:'))?.slice(3).trim();
+    const identified = id && id.length<=256 && lines.filter(line=>line.startsWith('data:')).length===1;
+    for (const line of lines) {
       if (!line.startsWith('data:')) continue;
       const data = line.slice(5).trim();
       if (!data) continue;
       if (data === '[DONE]') { events.push({ done: true }); continue; }
-      try { events.push({ payload: JSON.parse(data) }); }
+      try {
+        const payload = JSON.parse(data);
+        // Transport identity stays out of enumerable provider data and logs.
+        if (identified && payload && typeof payload==='object')
+          Object.defineProperty(payload,Symbol.for('bunny.sse.id'),{value:id});
+        events.push({payload});
+      }
       catch { events.push({ invalid: true }); }
     }
     index = buffer.indexOf('\n\n');
@@ -146,7 +155,7 @@ export async function consumeModelBrokerResponse(response, { signal, onEvent } =
       }
       if (signal?.aborted) throw new BrokerError('broker_cancelled');
       if (chunk.done) break;
-      buffer += decoder.decode(chunk.value, { stream: true });
+      buffer = (buffer + decoder.decode(chunk.value, { stream: true })).replace(/\r\n/g, '\n');
       const { events, rest } = parseSseFrames(buffer);
       buffer = rest;
       if (buffer.length > MAX_FRAME_CHARS) throw new BrokerError('broker_invalid_response');

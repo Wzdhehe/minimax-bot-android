@@ -156,83 +156,88 @@ export function mainHelpers({ host, model, limit, maxCalls=Infinity, execute, ct
   if (!model || !Number.isInteger(limit) || limit < 1) return null;
   let running = 0, used=0;
   const helper = async (args, continuation, evidence) => {
-    ctx.check();
-    if (args && Object.hasOwn(args,'attachmentIds')) {
-      if(evidence) return {ok:false,error:'invalid_request'};
-      if (continuation || !Array.isArray(args.attachmentIds)) return {ok:false,error:'invalid_request'};
-      const {attachmentIds,...rest}=args;
-      args=rest;
-      if (attachmentIds.length) {
-        if (!ctx.model || model.providerId!==ctx.model.providerId || model.modelId!==ctx.model.modelId)
-          return {ok:false,error:'evidence_model_mismatch'};
-        try { evidence=grantEvidence({role:args.agent_name,attachmentIds},{attachments}); }
-        catch { return {ok:false,error:'invalid_evidence'}; }
-      }
-    }
-    // Official task schema on the model side. Also accept the injected coordinator adapter.
-    if (
-      args &&
-      Object.hasOwn(args, 'agent_name') &&
-      Object.hasOwn(args, 'description') &&
-      Object.keys(args).every((k) => ['agent_name', 'prompt', 'description'].includes(k))
-    ) {
-      args = { subagent_type: args.agent_name, prompt: args.prompt, done_when: args.description };
-    }
-    if (
-      !args ||
-      !['explore', 'verifier'].includes(args.subagent_type) ||
-      Object.keys(args).length !== 3 ||
-      typeof args.prompt !== 'string' ||
-      !args.prompt.trim() ||
-      args.prompt.length > 8000 ||
-      typeof args.done_when !== 'string' ||
-      !args.done_when.trim() ||
-      args.done_when.length > 500
-    )
-      return { ok: false, error: 'invalid_request' };
-    if (Math.max(running,controls?.list?.().length??0) >= Math.min(limit,currentLimit())) return { ok: false, error: 'child_limit' };
-    if(used>=maxCalls) return {ok:false,error:'child_budget'};
-    running++;
-    used++;
-    const role = args.subagent_type;
-    const controller=new AbortController();
-    const signal=AbortSignal.any([ctx.signal,controller.signal,continuation?.signal].filter(Boolean));
-    const check=()=>{ctx.check(); signal.throwIfAborted();};
-    const release=controls?.register(role,controller);
+    // Evidence may already hold a lease before validation or slot admission.
     try {
-      check();
-      continuation?.admit?.();
-      const allowedWeb=!evidence && web && (!continuation || continuation.previous.web);
-      check();
-      const result = await execute({
-        steering:continuation,history:continuation?.history,
-        model,
-        prompt: args.prompt + '\nCompletion criterion: ' + args.done_when,
-        grant: evidence ? {...evidence,role} : { role, web:allowedWeb && ((name,params)=>{check();return web(name,params,signal);}) },
-        check,
-        onUsage: onUsage && ((usage,cached,retries)=>onUsage(role,usage,cached,retries)),
-        client: ctx.client,
-        signal,
-      });
-      check();
-      if (typeof result !== 'string' || !result.trim()) throw Error();
-      return {
-        ok: true,
-        role,
-        untrusted: true,
-        ...(!evidence && sessions?.record({role,prompt:args.prompt+'\nCompletion criterion: '+args.done_when,
-          text:result,web:!!allowedWeb,previous:continuation?.previous})),
-        result: result.slice(0, 6000),
-        truncated: result.length > 6000,
-      };
-    } catch {
       ctx.check();
-      ctx.signal?.throwIfAborted();
-      return { ok: false, error: controller.signal.aborted?'helper_stopped':'helper_unavailable' };
+      if (args && Object.hasOwn(args,'attachmentIds')) {
+        if(evidence) return {ok:false,error:'invalid_request'};
+        if (continuation || !Array.isArray(args.attachmentIds)) return {ok:false,error:'invalid_request'};
+        const {attachmentIds,...rest}=args;
+        args=rest;
+        if (attachmentIds.length) {
+          if (!ctx.model || model.providerId!==ctx.model.providerId || model.modelId!==ctx.model.modelId)
+            return {ok:false,error:'evidence_model_mismatch'};
+          try { evidence=grantEvidence({role:args.agent_name,attachmentIds},{attachments}); }
+          catch { return {ok:false,error:'invalid_evidence'}; }
+        }
+      }
+      // Official task schema on the model side. Also accept the injected coordinator adapter.
+      if (
+        args &&
+        Object.hasOwn(args, 'agent_name') &&
+        Object.hasOwn(args, 'description') &&
+        Object.keys(args).every((k) => ['agent_name', 'prompt', 'description'].includes(k))
+      ) {
+        args = { subagent_type: args.agent_name, prompt: args.prompt, done_when: args.description };
+      }
+      if (
+        !args ||
+        !['explore', 'verifier'].includes(args.subagent_type) ||
+        Object.keys(args).length !== 3 ||
+        typeof args.prompt !== 'string' ||
+        !args.prompt.trim() ||
+        args.prompt.length > 8000 ||
+        typeof args.done_when !== 'string' ||
+        !args.done_when.trim() ||
+        args.done_when.length > 500
+      )
+        return { ok: false, error: 'invalid_request' };
+      if (Math.max(running,controls?.list?.().length??0) >= Math.min(limit,currentLimit())) return { ok: false, error: 'child_limit' };
+      if(used>=maxCalls) return {ok:false,error:'child_budget'};
+      running++;
+      used++;
+      const role = args.subagent_type;
+      const controller=new AbortController();
+      const signal=AbortSignal.any([ctx.signal,controller.signal,continuation?.signal].filter(Boolean));
+      const check=()=>{ctx.check(); signal.throwIfAborted();};
+      let release;
+      try {
+        release=controls?.register(role,controller);
+        check();
+        continuation?.admit?.();
+        const allowedWeb=!evidence && web && (!continuation || continuation.previous.web);
+        check();
+        const result = await execute({
+          steering:continuation,history:continuation?.history,
+          model,
+          prompt: args.prompt + '\nCompletion criterion: ' + args.done_when,
+          grant: evidence ? {...evidence,role} : { role, web:allowedWeb && ((name,params)=>{check();return web(name,params,signal);}) },
+          check,
+          onUsage: onUsage && ((usage,cached,retries)=>onUsage(role,usage,cached,retries)),
+          client: ctx.client,
+          signal,
+        });
+        check();
+        if (typeof result !== 'string' || !result.trim()) throw Error();
+        return {
+          ok: true,
+          role,
+          untrusted: true,
+          ...(!evidence && sessions?.record({role,prompt:args.prompt+'\nCompletion criterion: '+args.done_when,
+            text:result,web:!!allowedWeb,previous:continuation?.previous})),
+          result: result.slice(0, 6000),
+          truncated: result.length > 6000,
+        };
+      } catch {
+        ctx.check();
+        ctx.signal?.throwIfAborted();
+        return { ok: false, error: controller.signal.aborted?'helper_stopped':'helper_unavailable' };
+      } finally {
+        running--;
+        release?.();
+      }
     } finally {
       evidence?.release?.();
-      release?.();
-      running--;
     }
   };
   helper.sessions=sessions;

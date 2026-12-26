@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHash, randomUUID } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
+export {streamSafely} from './bunny-stream-v3.mjs';
 
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const identity = (model) => hash([model.providerId, model.modelId, model.apiFormat]);
+const identity = (model) => hash([model.providerId, model.modelId, model.apiFormat, model.contextWindow, model.maxTokens, model.effort]);
 const reads = new Set(['read_deliverable', 'list_deliverables', 'search_files', 'read', 'glob', 'grep']);
 export const resumeTools = new Set([...reads, 'ask_user']);
 const validCount = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
@@ -22,6 +22,13 @@ export function progressStore(db, now = Date.now) {
     PRIMARY KEY(session,model))`);
   db.prepare('DELETE FROM bunny_progress_v2 WHERE updated<?').run(now() - 86400000);
   db.prepare('DELETE FROM bunny_usage_v2 WHERE updated<?').run(now() - 30 * 86400000);
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_context_cost_v3(
+    session TEXT NOT NULL, model TEXT NOT NULL, planned INTEGER NOT NULL, fixed INTEGER NOT NULL,
+    peak INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(session,model))`);
+  db.prepare('DELETE FROM bunny_context_cost_v3 WHERE updated<?').run(now()-30*86400000);
+  const costs=db.prepare(`INSERT INTO bunny_context_cost_v3 VALUES(?,?,?,?,?,?)
+    ON CONFLICT(session,model) DO UPDATE SET planned=planned+excluded.planned,
+    fixed=fixed+excluded.fixed,peak=max(peak,excluded.peak),updated=excluded.updated`);
   const get = db.prepare('SELECT * FROM bunny_progress_v2 WHERE session=?');
   const update = db.prepare(
     'UPDATE bunny_progress_v2 SET phase=?,safe=?,steps=?,updated=? WHERE session=? AND turn=?',
@@ -49,7 +56,12 @@ export function progressStore(db, now = Date.now) {
     totals(session) {
       return db
         .prepare(
-          'SELECT model,calls,reported,input,output,cached,retries FROM bunny_usage_v2 WHERE session=?',
+          `SELECT u.model,calls,reported,input,output,cached,retries,
+          CASE WHEN input>0 THEN 1.0*cached/input END AS cacheHitRatio,
+          c.planned AS estimatedInputTokens,c.fixed AS estimatedFixedTokens,
+          c.peak AS peakEstimatedInputTokens FROM bunny_usage_v2 u
+          LEFT JOIN bunny_context_cost_v3 c ON c.session=u.session AND c.model=u.model
+          WHERE u.session=?`,
         )
         .all(session);
     },
@@ -76,7 +88,11 @@ export function progressStore(db, now = Date.now) {
             phase('result');
           }
         },
-        usage(u, cached, retries) {
+        usage(u, cached, retries, plan) {
+          if (plan) {
+            const input=validCount(plan.estimatedInputTokens);
+            costs.run(session,key,input,validCount(plan.fixedTokens),input,now());
+          }
           record.run(
             session,
             key,
@@ -105,48 +121,6 @@ export function cacheTokens(e) {
       u?.input_tokens_details?.cached_tokens ??
       e?.usageMetadata?.cachedContentTokenCount,
   );
-}
-
-const transient = new Set([
-  '429',
-  '502',
-  '503',
-  '504',
-  'rate_limit_error',
-  'overloaded_error',
-  'server_error',
-  'ECONNRESET',
-  'EAI_AGAIN',
-  'ETIMEDOUT',
-]);
-// Only retry before any provider event. Never resubmit a frame, a tool or a partial stream.
-export async function streamSafely(client, options, enabled, check, sleep = delay) {
-  let seen = false;
-  for (let retries = 0; ; retries++) {
-    check();
-    try {
-      await client.stream({
-        ...options,
-        onEvent(e) {
-          seen = true;
-          return options.onEvent(e);
-        },
-      });
-      return retries;
-    } catch (error) {
-      // Preserve the broker cancellation code instead of masking it with AbortError.
-      if (error?.code === "broker_cancelled") throw error;
-      check();
-      if (
-        !enabled ||
-        seen ||
-        retries >= 2 ||
-        !transient.has(String(error?.code ?? error?.status ?? error?.message))
-      )
-        throw error;
-      await sleep(400 * 2 ** retries, undefined, { signal: options.signal });
-    }
-  }
 }
 
 export const pageTool = {
@@ -194,7 +168,7 @@ export function resultPages() {
     },
     page,
     store(name, body) {
-      if ((!reads.has(name) && name!=='subagents') || typeof body !== 'string' || body.length < 12288 || body.length * 2 > cap)
+      if ((!reads.has(name) && !['subagents','run_code','web_fetch','web_search'].includes(name)) || typeof body !== 'string' || body.length < 12288 || body.length * 2 > cap)
         return body;
       try {
         if (JSON.parse(body)?.ok === false && name!=='subagents') return body;

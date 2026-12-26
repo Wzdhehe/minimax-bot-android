@@ -1535,10 +1535,10 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           }
         }
       }
-    } }, Boolean(execution && !request.mbot_phone_frame && !request.mbot_browser_frame && !file),check);
+    } }, Boolean((execution || agent==='assistant') && !request.mbot_phone_frame && !request.mbot_browser_frame && !file && !run.permission),check);
     if (agent==='assistant') run.sentState=snapshot;
     progress?.received();
-    progress?.usage(streamedUsage,cached,retries);
+    progress?.usage(streamedUsage,cached,retries,plan);
     onUsage?.(streamedUsage,cached,retries);
     const thinkingText = thinking.trim();
     if (thinkingText && typeof onThinking === 'function') {
@@ -1612,7 +1612,15 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       }
       entry.params = params;
     }
-    return { segments: blocks, actions };
+    // One provider call id must never dispatch twice in a single response.
+    const unique = new Map();
+    for (const entry of actions) {
+      const prior = unique.get(entry.id);
+      if (prior && (prior.name!==entry.name || entry.overflow || prior.overflow ||
+          JSON.stringify(prior.params)!==JSON.stringify(entry.params))) throw Error('invalid_action');
+      if (!prior) unique.set(entry.id,entry);
+    }
+    return { segments: blocks, actions:[...unique.values()] };
   }
 
   const execution=['task','child'].includes(run.role)?executionWindow(run.role):null;
@@ -1672,7 +1680,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         }
         if(!run.browserVision) delete frames.browser;
       }
-      if(!run.peerOnly && agent==='task' && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
+      if(!run.peerOnly && (agent==='task' || agent==='assistant') && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
       const { segments: stepSegments, actions } = await streamOnce(model, messages,
         budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
       if(!depth) frames.children?.acknowledge();
@@ -1775,7 +1783,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         }
         action.name='ubuntu_skill';
       }
-      if(agent==='task' && action.name==='read_tool_page'){
+      if((agent==='task' || agent==='assistant') && action.name==='read_tool_page'){
         const sequence=++toolSequence;
         emitToolCall({phase:'started',sequence,name:action.name});
         const content=pages.page(action.params);
@@ -2183,7 +2191,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
         emitToolCall({ phase: 'finished', sequence, name: action.name, status: failed ? 'failed' : 'completed',
           ...(failed && typeof parsed?.error?.code === 'string' ? { error: parsed.error.code } : {}), result });
         messages.push({ role: 'assistant', content: assistantText(), toolCall: { id: action.id, name: action.name, args: action.params } });
-        messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: result });
+        messages.push({ role: 'tool', toolCallId: action.id, name: action.name, content: (agent==='task' || agent==='assistant') ? pages.store(action.name,result) : result });
         continue;
       }
       if (action.name==='browser' && needsGuide && !guideLoaded) {

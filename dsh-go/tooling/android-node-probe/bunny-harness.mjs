@@ -17,6 +17,12 @@ const guarded = new Set([
   'rename_folder',
 ]);
 const signature = (name, args) => {
+  // PTC code and the legacy script alias can publish the same new file.
+  // Preserve the legacy digest so upgrades still recognize old receipts.
+  if (name === 'run_code' && typeof args?.code === 'string') {
+    const {code, description, timeout_ms, ...rest} = args;
+    args = {...rest,script:code};
+  }
   if (
     !guarded.has(name) &&
     !(name === 'run_code' && typeof args?.script === 'string' && args.script.includes('writeOutput'))
@@ -54,8 +60,12 @@ export function taskCheckpoints(db, now = Date.now) {
   db.prepare('DELETE FROM bunny_commit_v2 WHERE updated<=?').run(now() - ttl);
   return (session) => {
     if (typeof session !== 'string' || !session) throw Error('invalid_request');
-    const past = JSON.parse(read.get(session, now() - ttl)?.receipts ?? '[]');
-    if (!Array.isArray(past)) throw Error('invalid_task_receipts');
+    let past;
+    try { past = JSON.parse(read.get(session, now() - ttl)?.receipts ?? '[]'); }
+    catch { throw Error('invalid_task_receipts'); }
+    if (!Array.isArray(past) || past.length>24 || !past.every(r=>r &&
+        typeof r.tool==='string' && typeof r.status==='string' &&
+        (r.digest==null || /^[a-f0-9]{64}$/.test(r.digest)))) throw Error('invalid_task_receipts');
     const history = past.slice(-24);
     let artifactCount = 0;
     let active;
@@ -199,6 +209,7 @@ function fingerprint(messages) {
       if (value?.runtime === 'javascript') {
         delete value.runId;
         delete value.usage;
+        delete value.ptc; // Timing and byte savings are not evidence of progress.
         body = JSON.stringify(value);
       }
     } catch {}
@@ -271,12 +282,15 @@ export function compactSteps(messages) {
   if (pairs.length <= 4) return false;
   const count = Math.min(8, pairs.length - 4);
   const retained = messages[start + count * 2];
-  const retainedLabels = [...(priorLabels.get(messages[start]) ?? []),...pairs.slice(0,count)].slice(-32);
-  priorLabels.set(retained,retainedLabels);
+  const prior = priorLabels.get(messages[start]);
+  const retainedLabels = [...(prior?.labels ?? []),...pairs.slice(0,count)].slice(-32);
+  const removed = (prior?.removed ?? 0) + count;
+  const failed = (prior?.failed ?? 0) + pairs.slice(0,count).filter(x=>x.includes('(failed)')).length;
+  priorLabels.set(retained,{labels:retainedLabels,removed,failed});
   retained.content =
     '[Older tool exchanges removed: ' +
     retainedLabels.join(', ') +
-    '. Verify state before further work.]\n' +
+    '. Total removed: ' + removed + ', failed: ' + failed + '. Verify state before further work.]\n' +
     (retained.content || '');
   messages.splice(start, count * 2);
   return true;

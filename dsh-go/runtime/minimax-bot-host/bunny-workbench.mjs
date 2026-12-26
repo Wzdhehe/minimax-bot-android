@@ -290,6 +290,7 @@ export function createStreamPool(meter) {
     }
   }
   return (client,category) => ({
+    queuesStreams: true,
     async stream(input) {
       const {signal} = input;
       signal?.throwIfAborted();

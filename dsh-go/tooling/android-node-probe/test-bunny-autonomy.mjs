@@ -385,3 +385,15 @@ test('wake rejects unsupported summary, empty replacement and missing dependency
   assert.equal(await a.release(rows,'g','p',valid),false);
   assert.match(rows[0].dependencyError,/未确认/);
 });
+
+test('V3 dependency hint isolates failed parents and keeps the passed sibling',async t=>{
+  const f=setup(t);
+  f.chief.defer(pending);
+  const rows=[passed('A'),{...failed(),id:'B'}];
+  assert.equal(await f.chief.release(rows,'g','p',valid),false);
+  assert.deepEqual(rows[0].waitingFor,['B']);
+  assert.match(rows[0].dependencyError,/执行失败/);
+  assert.equal(f.created.length,0);
+  assert.equal(await f.chief.release([passed('A'),passed('B')],'g','p',valid),true);
+  assert.equal(f.created.length,1);
+});

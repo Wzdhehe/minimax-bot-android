@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {createHash} from 'node:crypto';
 import {checkedWakeSummary} from './bunny-dispatch-receipts.mjs';
 import {deliveryJournal} from './bunny-chief-delivery.mjs';
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
@@ -152,7 +153,9 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
       const comparisons=new Map();
       const verify=async (items,live)=>{
         if (!compare || !live()) return;
-        const ids=JSON.stringify(items.map(item=>item.id).sort());
+        const ids=createHash('sha256').update(JSON.stringify(items.map(item=>[
+          item.id,item.state,item.report,item.files,item.review,autonomy?.sequence?.(item.id),
+        ]).sort((a,b)=>a[0].localeCompare(b[0])))).digest('hex');
         if (!comparisons.has(ids)) comparisons.set(ids,await compare(items,signal,live));
         return comparisons.get(ids);
       };

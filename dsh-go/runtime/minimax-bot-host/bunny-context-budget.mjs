@@ -364,7 +364,7 @@ function anchorKey({ sessionId, model, effort, system, tools, contextLimit }) {
   if (!systemHash || !toolsHash) return null;
   return JSON.stringify([
     sessionId, model.providerId, model.modelId, model.apiFormat,
-    normalized.effort ?? '', normalized.rank, window.windowTokens, systemHash, toolsHash,
+    normalized.effort ?? '', normalized.rank, window.windowTokens, model.maxTokens ?? null, systemHash, toolsHash,
   ]);
 }
 

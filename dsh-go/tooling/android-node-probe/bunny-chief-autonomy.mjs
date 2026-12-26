@@ -13,7 +13,7 @@ export const wakeContract =
 export function failureKind(error) {
   const code = String(error?.code ?? error?.type ?? error?.status ?? error?.message ?? error);
   if (
-    /^(?:429|502|503|504|ETIMEDOUT|ECONNRESET|EAI_AGAIN|rate_limit_error|rate_limit_exceeded|overloaded_error|server_error|network_timeout|bunny_model_timeout)$/.test(
+    /^(?:408|429|502|503|504|ETIMEDOUT|ECONNRESET|EAI_AGAIN|rate_limit_error|rate_limit_exceeded|overloaded_error|server_error|network_timeout|bunny_model_timeout|broker_stream_failed)$/.test(
       code,
     )
   )
@@ -284,7 +284,13 @@ export function autonomy({
           !checks.every((r) => r?.state === 'completed' && r.review?.verdict === 'pass' && !r.review.superseded)
         ) {
           if (rows.length) {
-            rows[0].waitingFor = ids;
+            const waiting = ids.filter((id,i)=>{
+              const r=checks[i];
+              return r?.state!=='completed' || r.review?.verdict!=='pass' || r.review.superseded;
+            });
+            rows[0].waitingFor = [...new Set([...(rows[0].waitingFor??[]),...waiting])];
+            if (checks.some(r=>r?.state==='failed'))
+              rows[0].dependencyError='前置任务执行失败，后续任务仍在等待。请检查失败原因，必要时调整依赖。';
             if (checks.some(r=>r?.review?.verdict==='not_reviewed'))
               rows[0].dependencyError='前置任务尚未复核，请在对应任务中手动复核，通过后继续。';
           }

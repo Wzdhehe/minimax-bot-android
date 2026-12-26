@@ -33,8 +33,10 @@ recovery='''
                 sid,=[t['id'] for t in board()['tasks'] if t['state']=='running']
                 action('assignment_send',dict(sessionId=sid))
                 # An SSE error is terminal. The consumer can close immediately, before a success trailer.
-                raw(providers[-6],[dict(type='error',error=dict(type='rate_limit_error',code='rate_limit_exceeded'))], finish=False)
-                time.sleep(3.1)
+                # Exhaust two pre-commit retries before the Chief receives the failure.
+                for slot in (-8,-7,-6):
+                    raw(providers[slot],[dict(type='error',error=dict(type='rate_limit_error',code='rate_limit_exceeded'))], finish=False)
+                time.sleep(4.5)
                 page=request('bunny/task',dict(sessionId=sid))
                 print('Recovery',page['task']['state'],[(e['type'],e['payload'].get('kind')) for e in page['events']],flush=True)
                 assert page['task']['state']=='running',[(m.get('chiefReply'),m.get('failure')) for m in request('bunny/state')['messages']]
@@ -224,5 +226,7 @@ steering='''
                 assert board()['usage']['review']==2
 '''
 for label,scenario in [('live steering',steering), ('manual schedule reuse',scheduled), ('controlled recovery', recovery), ('project and dependencies', dependencies)]:
-    exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
+    # Reserve two extra worker FDs only for this fault injection.
+    prefix=head.replace("ids=model_ids+", "ids=model_ids+['worker']*2+") if label=='controlled recovery' else head
+    exec(compile(prefix+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
     print('PASS:', label)

@@ -57,7 +57,7 @@ function setup(steps, role = 'task') {
         onEvent({ choices: [{ delta }] });
       },
     },
-    code: { run: (params, o) => executeBunnyCodeTool({ executor, store, params, source: 'task:A', ...o }) },
+    code: { run: (params, o) => executeBunnyCodeTool({ executor, store: o.outputStore ?? store, params, source: 'task:A', ...o }) },
     onToolCall: (e) => events.push(e),
   };
   return {
@@ -370,15 +370,15 @@ test('turn scoped paging preserves Unicode, excludes attachments and invalidates
   assert.equal(JSON.parse(p.page(first)).ok, false);
 });
 
-test('tool page becomes visible only after an actual large result', async () => {
-  const f = setup([done]);
+for (const role of ['assistant','task']) test(role+' tool page becomes visible only after an actual large result', async () => {
+  const f = setup([done],role);
   const file = f.store.deliver({ name: 'big.txt', content: 'x'.repeat(20000), source: 'task:A' });
   let n = 0;
   f.options.client.stream = async ({ request, onEvent }) => {
     const visible = request.tools.some((t) => t.function.name === 'read_tool_page');
     assert.equal(visible, n > 0);
     let delta;
-    if (n === 0) delta = call('read_deliverable', { id: file.id });
+    if (n === 0) delta = role==='assistant' ? call('run_code',{code:'return "x".repeat(16000);'}) : call('read_deliverable', { id: file.id });
     else if (n === 1) {
       const p = JSON.parse(request.messages.at(-1).content);
       assert.equal(p.nextOffset, 4096);
@@ -890,4 +890,127 @@ test('PTC switch revocation blocks remaining calls, publication and cache commit
   assert.equal(f.run.ptcStore.size,0);
   assert.equal(f.store.list({}).files.length,0);
   f.db.close();
+});
+
+test('V3 PTC publication is pinned through interruption and ignores display metadata', async () => {
+  const code='writeOutput("v3.txt","proof");return 1;';
+  const f=setup([call('run_code',{code,description:'first'}),Error('disconnect')]);
+  const cp=taskCheckpoints(f.db);
+  f.options.checkpoint=cp('s');
+  await assert.rejects(f.start(),/disconnect/);
+  const [row]=f.store.list({}).files;
+  assert.ok(row);
+  const resumed=cp('s');
+  assert.equal(resumed.conflict('run_code',{code,description:'second',timeout_ms:2000}),true);
+  assert.deepEqual(resumed.verify(f.store,'run_code',{script:code}),[row.id]);
+  assert.equal(resumed.conflict('run_code',{code:'return 1'}),false);
+  f.db.close();
+});
+
+test('V3 conflict in one streamed invocation id stops before any file write',async()=>{
+  for (const same of [true,false]) {
+    const calls=['first',same?'first':'second'].map((content,index)=>({
+      id:'duplicate',index,function:{name:'deliver_file',arguments:JSON.stringify({name:'one.txt',content})},
+    }));
+    const f=setup([{tool_calls:calls},done]);
+    if(same) await f.start();
+    else await assert.rejects(f.start(),/invalid_action/);
+    assert.equal(f.store.list({}).files.length,same?1:0);
+    f.db.close();
+  }
+});
+
+test('V3 provider replay uses event identity, never the shared response id or repeated text',async()=>{
+  const received=[];
+  const stream=events=>streamSafely({async stream({onEvent}){for(const e of events)onEvent(e);}},
+    {onEvent:e=>received.push(e.delta)},true,()=>{});
+  const a={id:'response',delta:'ha',sequence_number:0};
+  await stream([a,a,{...a,sequence_number:1},{id:'response',delta:'ha'},{id:'response',delta:'ha'}]);
+  assert.deepEqual(received,['ha','ha','ha','ha']);
+  await assert.rejects(stream([a,{...a,delta:'x'}]),/conflicting_stream_event/);
+});
+
+test('V3 retry respects Retry-After and suppresses late callbacks after an idle timeout',async()=>{
+  let count=0;
+  const waits=[],events=[];
+  const retries=await streamSafely({async stream({onEvent,signal}){
+    if (++count===1) return onEvent({error:{code:'rate_limit_exceeded',retry_after_ms:1234}});
+    if (count===2) {
+      await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+      onEvent({delta:'late'});
+      return;
+    }
+    onEvent({delta:'ok'});
+  }},{onEvent:e=>events.push(e.delta)},true,()=>{},async ms=>waits.push(ms),15);
+  assert.equal(retries,2);
+  assert.deepEqual(waits,[1234,800]);
+  assert.deepEqual(events,['ok']);
+  await assert.rejects(streamSafely({async stream(){
+    throw Object.assign(Error('slow'),{status:429,headers:{'retry-after':'90'}});
+  }},{},true,()=>{},assert.fail),/slow/);
+});
+
+test('V3 model window changes invalidate recovery and isolate cache and cost estimates',()=>{
+  const db=new DatabaseSync(':memory:'),store=progressStore(db);
+  const smaller={...model,contextWindow:8192};
+  const first=store.open('s','turn',model,true);
+  first.event({phase:'started',name:'read'});
+  first.event({phase:'finished',name:'read',status:'completed'});
+  first.before();
+  assert.equal(store.eligible('s','turn',smaller),false);
+  first.usage({inputTokens:10,outputTokens:8},6,1,{estimatedInputTokens:20,fixedTokens:4});
+  store.open('s','turn2',smaller,true).usage(null,0,0,{estimatedInputTokens:9,fixedTokens:2});
+  const rows=store.totals('s').sort((a,b)=>b.input-a.input);
+  assert.deepEqual(rows.map(x=>x.cacheHitRatio),[0.6,null]);
+  assert.deepEqual(rows.map(x=>x.estimatedFixedTokens),[4,2]);
+  assert.deepEqual(rows.map(x=>x.peakEstimatedInputTokens),[20,9]);
+  db.close();
+});
+
+test('V3 oversized computation results page by handle, never retain raw attachments',()=>{
+  const pages=resultPages();
+  const body=JSON.stringify({ok:true,result:'x'.repeat(18000)});
+  const first=JSON.parse(pages.store('run_code',body));
+  assert.equal(first.nextOffset,4096);
+  assert.equal(pages.store('read_attachment',body),body);
+  pages.clear();
+  assert.equal(JSON.parse(pages.page(first)).ok,false);
+});
+
+test('V3 a rejected helper releases its evidence without taking another slot',async()=>{
+  let released=0;
+  const helper=mainHelpers({model,ctx:{check(){}},limit:1,currentLimit:()=>0,execute:assert.fail});
+  const result=await helper({subagent_type:'explore',prompt:'p',done_when:'d'},undefined,
+    {release(){released++}});
+  assert.equal(result.error,'child_limit');
+  assert.equal(released,1);
+});
+
+test('V3 SSE transport ids suppress replays without modifying provider JSON',async()=>{
+  const {consumeModelBrokerResponse}=await import('../../runtime/minimax-bot-host/model-broker.mjs');
+  const frame='id: 123\r\ndata: {"id":"answer","delta":"ha"}\r\n\r\n';
+  const response=new Response(frame+frame+frame.replace('123','124')+'data: [DONE]\n\n',
+    {headers:{'content-type':'text/event-stream','x-mbot-broker-protocol':'1'}});
+  const events=[];
+  await streamSafely({stream:o=>consumeModelBrokerResponse(response,o)},
+    {onEvent:e=>events.push(JSON.stringify(e))},true,()=>{});
+  assert.deepEqual(events,['{"id":"answer","delta":"ha"}','{"id":"answer","delta":"ha"}']);
+});
+
+test('V3 output limit switch invalidates a provider anchor at the same context window',async()=>{
+  const {createUsageAnchorStore}=await import('../../runtime/minimax-bot-host/bunny-context-budget.mjs');
+  const usage=createUsageAnchorStore();
+  const q={sessionId:'s',model,system:'short',tools:[]};
+  assert.ok(usage.record({...q,inputTokens:4000,messageCount:1,messagesHash:'a'}));
+  assert.equal(usage.get(q).inputTokens,4000);
+  assert.equal(usage.get({...q,model:{...model,maxTokens:1024}}),null);
+});
+
+test('V3 cancelled parent cannot start queued work or strand the helper lease',async()=>{
+  const ctrl=new AbortController();
+  ctrl.abort();
+  let freed=0;
+  const helper=mainHelpers({model,ctx:{check(){ctrl.signal.throwIfAborted()}},limit:1,execute:assert.fail});
+  await assert.rejects(helper({},null,{release(){freed++}}),/abort/i);
+  assert.equal(freed,1);
 });
