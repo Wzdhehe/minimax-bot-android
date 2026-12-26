@@ -90,6 +90,7 @@ export function estimateMessageTokens(messages) {
   for (const message of messages) {
     if (!message || typeof message !== 'object') continue;
     total += MESSAGE_OVERHEAD_TOKENS;
+    if(message.bunnyMinute) total+=estimateTokens('<agent-context>date: '+message.bunnyMinute+'</agent-context>\n');
     if (message.content !== undefined && message.content !== null) {
       total += estimateTokens(message.content);
     }

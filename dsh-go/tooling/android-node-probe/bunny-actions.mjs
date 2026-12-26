@@ -21,7 +21,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createZipBudget, listZipEntries, readZipEntry } from './bunny-attachments.mjs';
 import { createLocalFileReader } from './bunny-local-files.mjs';
 import {
-  computeContextBudget, estimateMessageTokens, extractUsage, hashMessages, mergeUsage,
+  computeContextBudget, estimateMessageTokens, MEDIA_TOKEN_STAND_IN, extractUsage, hashMessages, mergeUsage,
   omitOldestLargeToolOutput, projectAnchorInputTokens, resolveOutputLimit, resolveRequestOutputLimit,
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 
@@ -744,6 +744,11 @@ export function planRequest(model, messages, tools, file, agent = 'assistant', c
   const usage = context?.usage;
   const sessionId = context?.sessionId;
   if (!Array.isArray(messages)) throw Error('invalid_request');
+  const kind=file?.media??file?.kind;
+  if (['image','video','pdf'].includes(kind) &&
+      ((Array.isArray(model.inputs) && !model.inputs.includes(kind)) ||
+       (file.ref && model.apiFormat!=='anthropic-messages') ||
+       (kind==='pdf' && model.apiFormat==='openai-completions'))) throw Error('unsupported_file');
   const dated=messages.some(m=>m.bunnyMinute);
   messages=projectFacts(messages);
   const requestTools = Array.isArray(tools) ? tools : [];
@@ -757,6 +762,11 @@ export function planRequest(model, messages, tools, file, agent = 'assistant', c
     latestUser: lastUser ? { role: 'user', content: lastUser.content } : undefined,
     contextLimit: model.contextWindow,
   });
+  if(context.frame){
+    budget.attachmentTokens+=MEDIA_TOKEN_STAND_IN;
+    budget.fixedTokens+=MEDIA_TOKEN_STAND_IN;
+    budget.availableInputTokens=Math.max(0,budget.availableInputTokens-MEDIA_TOKEN_STAND_IN);
+  }
   const totalInputCapacity = budget.windowTokens - budget.outputReserveTokens - budget.safetyTokens;
   let anchor = null;
   if (usage && sessionId) {
@@ -786,6 +796,7 @@ export function planRequest(model, messages, tools, file, agent = 'assistant', c
     const candidate = payload(model, messages, requestTools, file, agent, {
       maxOutputTokens: output.maxOutputTokens, system:wireSystem, reminder, dated,
     });
+    if(context.frame) Object.assign(candidate,context.frame);
     if (requestByteLength(model, candidate) > MODEL_REQUEST_MAX_BYTES) {
       if (!context?.optionalState && omitOldestLargeToolOutput(messages)) continue;
       throw Error('request_too_large');
@@ -1158,10 +1169,11 @@ export async function coordinate(run, options, markRead) {
   }
 }
 
-async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
+async function coordinateTurn(run, { refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
   const spaceFacts=hasSpace && input[0]?.role==='system' ? input[0].content : '';
   if (turnFacts || spaceFacts) input=input.slice(spaceFacts?1:0).map(m=>({...m}));
   if(turnFacts && input.at(-1)?.role==='user') Object.assign(input.at(-1),turnFacts);
+  let historyCount=Math.max(0,input.length-1);
   let latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   const phoneOwner = !run.recovery && !run.peerOnly && (run.role==='task' ||
     ((run.role??'assistant')==='assistant' && run.mainPhone && run.source?.kind==='main' && !!run.source.sessionId));
@@ -1351,7 +1363,8 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
   let callSeq = 0;
   const nextCallId = () => 'call_' + (++callSeq);
 
-  async function streamOnce(model, messages, tools, file, agent) {
+  async function streamOnce(model, messages, tools, file, agent, retry) {
+    const initialTools=tools;
     let current = null;
     const visual=(agent==='assistant'||agent==='task') && run.widgetsEnabled?.()===true;
     run.widgetDraft=null;
@@ -1417,7 +1430,8 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
     noteContext = agent === 'assistant' ? notes?.context(latestUserText) : undefined;
     tools = tools.filter(tool => visibleTool(tool, noteContext, recall));
     // Keep the original script schema intact in case PTC is revoked mid-turn.
-    if (agent !== 'worker' && ptcAllowed()) {
+    const usePtc=agent !== 'worker' && ptcAllowed();
+    if (usePtc) {
       tools = tools.map(t=>t.name==='run_code' ? {...t} : t);
       configurePtc(tools,agent,true);
     }
@@ -1425,7 +1439,7 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
       (agent==='assistant' ? helpers?.sessions : children?.sessions)?.recent() : null;
     // Consume notices once per step, not once per budget/compaction pass.
     // Keep stable tool guidance ahead of volatile reminders for prefix caching.
-    const childNotice=frames.children && agent!=='worker' ? frames.children.reminder() : '';
+    const childNotice=retry?.childNotice ?? (frames.children && agent!=='worker' ? frames.children.reminder() : '');
     const has = name=>tools.some(t=>t.name===name);
     const skydive=(has('browser') || has('phone_flow')) && (run.skydiveEnabled?.() ?? run.skydive);
     const base = agent!=='worker' && typeof run.system==='string' ? run.system : systemPromptFor(agent);
@@ -1467,11 +1481,14 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
       catch { /* Optional notices must not block a user reply. */ }
       check();
     }
+    const frame=browserOwner(run) && frames.browser ? {mbot_browser_frame:frames.browser} :
+      agent==='task' && frames.ref ? {mbot_phone_frame:frames.ref} : null;
     let plan;
+    let attemptedRefit=false;
     for(;;) {
+      const reminder=turnState+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
       try {
-        const reminder=turnState+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
-        plan=planRequest(model,projectWidgets(messages),tools,file,agent,{usage,sessionId,system:plannedSystem,reminder,optionalState:!!(snapshot?.text||notices)});
+        plan=planRequest(model,projectWidgets(messages),tools,file,agent,{usage,sessionId,frame,system:plannedSystem,reminder,optionalState:!!(snapshot?.text||notices)});
         break;
       } catch(error) {
         if((snapshot?.text||notices) && ['context_window_too_small','request_too_large'].includes(error.message)) {
@@ -1479,9 +1496,41 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
           snapshot=undefined;
           continue;
         }
+        if(!attemptedRefit && messages===input && refitHistory && historyCount &&
+           ['context_window_too_small','request_too_large'].includes(error.message)){
+          attemptedRefit=true;
+          const prefix=messages.slice(0,historyCount);
+          const live=projectFacts(messages.slice(historyCount));
+          const limits=computeContextBudget({model,effort:model.effort,system:plannedSystem+turnReminder(reminder),
+            tools,attachments:file,contextLimit:model.contextWindow});
+          const cost=estimateMessageTokens(prefix);
+          let limit=limits.availableInputTokens-estimateMessageTokens(live)-(frame?MEDIA_TOKEN_STAND_IN:0);
+          if(error.message==='request_too_large'){
+            const tail=payload(model,live,tools,file,agent,{system:plannedSystem,reminder:turnReminder(reminder)});
+            const bytesLeft=MODEL_REQUEST_MAX_BYTES-requestByteLength(model,{...tail,...frame});
+            limit=Math.min(limit,Math.floor(cost*bytesLeft/Math.max(1,Buffer.byteLength(JSON.stringify(projectFacts(prefix))))));
+          }
+          limit=Math.min(limit,cost-1);
+          if(limit>0){
+            const replacement=await refitHistory(limit);
+            check();
+            if(Array.isArray(replacement) && replacement.length && estimateMessageTokens(replacement)<cost){
+              messages.splice(0,historyCount,...replacement);
+              historyCount=replacement.length;
+              continue;
+            }
+          }
+        }
         if(!execution || !['context_window_too_small','request_too_large'].includes(error.message) ||
            !await compactTurn(messages)) throw error;
       }
+    }
+    // An awaited state read or emergency summary may outlive revocation.
+    // Rebuild once from the pre-PTC schemas, without consuming notices twice.
+    if ((usePtc && !ptcAllowed()) || (agent==='assistant' && notes &&
+        notes.context(latestUserText)?.version!==noteContext?.version)) {
+      if(retry) throw Error('version_conflict');
+      return streamOnce(model,messages,initialTools,file,agent,{childNotice});
     }
     const request = plan.request;
     if (browserOwner(run) && frames.browser) {

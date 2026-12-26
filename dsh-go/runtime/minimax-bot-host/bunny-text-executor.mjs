@@ -222,7 +222,16 @@ export function createBunnyTextExecutor({
       }
       let segments = [];
       if (coordinate) {
-        const value = await coordinate({ client, input, turnFacts:facts, hasSpace:!!space, signal, check, turnId, replyId, publish, userId: delivery.userMessageId,
+        // Only the completed, space-scoped prefix can be replanned. No raw
+        // attachments, approvals or in-flight tool records enter the summary.
+        const refitHistory=context && turns.length ? async historyLimit=>{
+          check();
+          const prepared=await context.prepareTurn({sessionId,spaceId,model,turns,latestUser:entry.text,
+            signal,historyComplete,historyLimit});
+          check();
+          return prepared.history;
+        } : undefined;
+        const value = await coordinate({ client, input, refitHistory, turnFacts:facts, hasSpace:!!space, signal, check, turnId, replyId, publish, userId: delivery.userMessageId,
           sessionId, usage, model: entry.model });
         segments = Array.isArray(value) ? value : [value];
       } else {

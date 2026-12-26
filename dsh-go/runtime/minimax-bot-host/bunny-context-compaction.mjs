@@ -4,7 +4,7 @@
 // history stays untouched in the official message repository.
 import { createHash } from 'node:crypto';
 import {
-  computeContextBudget, estimateMessageTokens, estimateTokens, hashText,
+  computeContextBudget, estimateMessageTokens, estimateTokens, hashText, RETAINED_TARGET_RATIO, TRIGGER_RATIO,
 } from './bunny-context-budget.mjs';
 import { NOTE_CLOSE_REASONS, NOTE_KINDS } from './bunny-context-store.mjs';
 
@@ -467,6 +467,9 @@ export function planSegmentCompaction({
     // summaryBudget.availableInputTokens already excludes the protocol system
     // prompt and request wrapper from computeContextBudget.
     if (trial > summaryBudget.availableInputTokens) break;
+    // Leave room for provider wrappers and per-message framing. The bridge
+    // still checks the exact serialized body before dispatch.
+    if (Buffer.byteLength(JSON.stringify([protocol,nextTranscript.transcript,control]))>960*1024) break;
     fitTurns = nextTurns;
     fitTranscript = nextTranscript;
     fitControl = control;
@@ -697,7 +700,7 @@ export function createContextCompactor({
   }
 
   async function prepareTurn({
-    sessionId, spaceId, model, turns, latestUser, signal, historyComplete = true, task = false,
+    sessionId, spaceId, model, turns, latestUser, signal, historyComplete = true, task = false, historyLimit,
   } = {}) {
     if (closed) throw Error('context_closed');
     if (!Array.isArray(turns)) throw Error('context_turns_invalid');
@@ -723,10 +726,18 @@ export function createContextCompactor({
       };
       let { storedSummary, activeNotes } = readState();
       let split = splitFor(storedSummary, activeNotes);
-      const budget = await estimateBudget({ sessionId, spaceId, model, latestUser });
+      let budget = await estimateBudget({ sessionId, spaceId, model, latestUser });
       if (signal?.aborted) throw Error('bunny_turn_closed');
       if ((store.generation?.(sessionId) ?? 0) !== expectedGeneration) throw Error('bunny_turn_closed');
       const latestTokens = estimateMessageTokens([{ role: 'user', content: latestUser ?? '' }]);
+      // Final tools, attachments and live scratch may consume more space than
+      // the preliminary estimate. Never enlarge the original admission limit.
+      if(Number.isSafeInteger(historyLimit) && historyLimit>0){
+        const availableInputTokens=Math.min(budget.availableInputTokens,historyLimit+latestTokens);
+        budget={...budget,availableInputTokens,
+          triggerTokens:Math.min(budget.triggerTokens,Math.floor(availableInputTokens*TRIGGER_RATIO)),
+          retainedTargetTokens:Math.min(budget.retainedTargetTokens,Math.floor(availableInputTokens*RETAINED_TARGET_RATIO))};
+      }
       let estimatedTokens = estimateMessageTokens(split.history) + latestTokens;
       const resultFor = (compaction, plan) => ({
         history: split.history,

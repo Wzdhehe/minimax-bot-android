@@ -627,3 +627,23 @@ test('a corrupt checkpoint cannot overwrite another session, and failed compacti
   assert.equal(store.getSummary('worker').summaryText,'private');
   db.close();
 });
+
+test('live schema pressure tightens admission on the same model without deleting history',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const turns=Array.from({length:100},(_,i)=>makeTurn(i,{user:'交付 CSV '+i+' 字'.repeat(60)}));
+  const original=structuredClone(turns);
+  const calls=[];
+  const c=createContextCompactor({store:createContextStore({db}),estimateBudget:computeContextBudget,
+    requestSummary:async args=>{calls.push(args.model.modelId);return validOutput({first:'交付 CSV'});}});
+  const args={sessionId:'schema',model,turns,latestUser:'继续'};
+  assert.equal((await c.prepareTurn(args)).compaction.status,'not_needed');
+  const result=await c.prepareTurn({...args,historyLimit:5000});
+  assert.equal(result.compaction.status,'committed');
+  assert.ok(calls.length>0);
+  assert.ok(estimateMessageTokens(result.history)<=5000);
+  assert.match(result.history[0].content,/交付 CSV/);
+  assert.deepEqual(result.history.slice(-2),turns.at(-1).messages);
+  assert.deepEqual(turns,original);
+  await c.close();
+  db.close();
+});

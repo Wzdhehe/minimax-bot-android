@@ -38,3 +38,18 @@ for(const apiFormat of formats)test(apiFormat+' immutable facts and transient pr
   assert.doesNotMatch(second,/OLD_NOTE/);
   assert.ok(history[0].content.startsWith('hello <'));
 });
+
+for(const apiFormat of formats)test(apiFormat+' re-admits media, effort and live frames at each window',()=>{
+  for(const contextWindow of [1000000,128000,32000]){
+    const model={providerId:'fixture',modelId:'m',apiFormat,contextWindow,maxTokens:2048,inputs:['text']};
+    const history=[{role:'user',content:'keep the decision'}];
+    const plain=planRequest(model,history,[]);
+    const high=planRequest({...model,effort:'high'},history,[],null,'assistant',{frame:{mbot_phone_frame:'frame'}});
+    assert.equal(high.budget.windowTokens,contextWindow);
+    assert.ok(high.budget.thinkingReserveTokens>plain.budget.thinkingReserveTokens);
+    assert.ok(high.estimatedInputTokens>=plain.estimatedInputTokens+4800);
+    assert.equal(high.request.mbot_phone_frame,'frame');
+    assert.throws(()=>planRequest(model,history,[],{kind:'image',data:'x'}),/unsupported_file/);
+    assert.throws(()=>planRequest(model,history,[],null,'assistant',{frame:{mbot_browser_frame:'x'.repeat(1048576)}}),/request_too_large/);
+  }
+});

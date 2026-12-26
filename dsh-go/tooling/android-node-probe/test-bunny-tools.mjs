@@ -1180,3 +1180,34 @@ for(const apiFormat of formats){
     assert.ok(!requestToolNames(last,apiFormat).includes(tool));
   }
 }
+
+for(const apiFormat of formats){
+  const model={...modelFor(apiFormat),contextWindow:32000};
+  const client=scriptedClient([textEvents(apiFormat,'ok')]);
+  const input=[{role:'user',content:'keep CSV'},{role:'assistant',content:'字'.repeat(64000)},
+    {role:'user',content:'latest instruction'}];
+  const original=structuredClone(input);
+  let calls=0;
+  await coordinate({model},{client,input,turnFacts:{},check(){},refitHistory:async limit=>{
+    assert.ok(limit>0 && limit<model.contextWindow);
+    calls++;
+    return [{role:'system',content:'retained decision: keep CSV'}];
+  }},()=>{});
+  assert.equal(calls,1);
+  assert.equal(client.requests.length,1);
+  assert.match(JSON.stringify(client.requests[0]),/retained decision: keep CSV/);
+  assert.match(JSON.stringify(client.requests[0]),/latest instruction/);
+  assert.deepEqual(input,original);
+}
+
+{
+  let version=1;
+  const model=modelFor('anthropic-messages');
+  const client=scriptedClient([textEvents(model.apiFormat,'ok')]);
+  await coordinate({model,snapshot:async()=>{version=2;return {text:'state'};}},
+    {client,input:[{role:'user',content:'test'}],check(){},
+      notes:{context:()=>({version,enabled:version===1,system:version===1?'FORGOTTEN_DURING_SNAPSHOT':''})}},()=>{});
+  assert.equal(client.requests.length,1);
+  assert.doesNotMatch(JSON.stringify(client.requests),/FORGOTTEN_DURING_SNAPSHOT/);
+  assert.ok(!client.requests[0].tools.some(t=>t.name==='remember'));
+}
