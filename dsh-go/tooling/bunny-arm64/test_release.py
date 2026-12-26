@@ -28,6 +28,11 @@ class Release(unittest.TestCase):
         r.extract(self.path,dest,r.sha(self.path))
         self.assertEqual(dest.read_bytes(),b'test')
 
+    def test_hex_engine_names(self):
+        self.assertEqual(r.category('lib/arm64-v8a/libu2a.so'),'QEMU / bridge')
+        self.assertEqual(r.category('lib/arm64-v8a/libu8d.so'),'QEMU / bridge')
+        self.assertEqual(r.category('lib/arm64-v8a/libui.so'),'Other native')
+
     def test_payload(self):
         names = ['lib/arm64-v8a/libnode.so','assets/ubuntu/kernel.dat','assets/ubuntu/root.dat']
         for extra in ['lib/x86/libx.so','assets/other.apk','key.jks','extra/root.dat','../foo','backup.whl']:

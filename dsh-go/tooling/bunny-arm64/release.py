@@ -117,7 +117,7 @@ def category(path):
     if name in ('kernel_blob.bin','libapp.so','vm_snapshot_data','isolate_snapshot_data'): return 'Dart'
     if name == 'libnode.so': return 'Android Node.js'
     if 'sqlite' in name.lower(): return 'SQLite'
-    if name.startswith('libbunny') or re.fullmatch(r'libu\d\d.so',name): return 'QEMU / bridge'
+    if name.startswith('libbunny') or re.fullmatch(r'libu[0-9a-f]{2}\.so',name): return 'QEMU / bridge'
     if path == 'assets/ubuntu/kernel.dat': return 'Ubuntu Kernel'
     if path == 'assets/ubuntu/root.dat': return 'Ubuntu rootfs (includes Python and guest Node)'
     if path.startswith('assets/mbot/'): return 'Bunny Runtime'

@@ -143,3 +143,49 @@ jobs:
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$TARGET" --title "Bunny Mobile ARM64 Preview ${TARGET:0:12}" --notes-file TEST-REPORT.md "$apk" SHA256SUMS.txt BUILD-INFO.json APK-SIZE-REPORT.md TEST-REPORT.md
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets | jq -e --arg name "$apk" --arg digest "sha256:$digest" --argjson size "$(stat -c%s "$apk")" '.assets | length==5 and any(.[]; .name==$name and .digest==$digest and .size==$size)'
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
+  correct-report:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/t-plugins' && github.repository_id == '1442982636' && startsWith(github.event.head_commit.message, 'Correct 678a2f631fc3 size report')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Restore two verified reports after correcting hexadecimal library names
+        run: |
+          set -euo pipefail
+          tag=bunny-preview-20261226-678a2f631fc3-51950515210-1
+          gh release download "$tag"
+          cat >APK-SIZE-REPORT.md <<'EOF'
+          # APK size
+
+          | Module | APK bytes |
+          |---|---:|
+          | Android Node.js | 110933856 |
+          | Bunny Runtime | 2843465 |
+          | Dart | 63924514 |
+          | Flutter Engine | 38076776 |
+          | Other | 14861141 |
+          | Other native | 33206128 |
+          | QEMU / bridge | 69081272 |
+          | SQLite | 4227704 |
+          | UI / static | 5195091 |
+          | Ubuntu Kernel | 9557449 |
+          | Ubuntu rootfs (includes Python and guest Node) | 125675927 |
+          | ZIP / alignment / signature | 821322 |
+
+          Download and minimum installed APK footprint 478404645 bytes.
+          First extraction estimate up to 9289598 bytes for bundled mbot assets, excluding user data and ART.
+          Python shares the compressed rootfs. Guest kernel and root cache estimate 153 MiB. Temporary disks depend on inputs.
+          Corrected after public APK readback. QEMU includes all hexadecimal libuXX dependency names. The CI artifact originally counted 14664136 of these bytes under Other native. No APK bytes changed.
+          EOF
+          cat >SHA256SUMS.txt <<'EOF'
+          3d774cade818238356a03c73570256968cac3f7f3d36544d60f8a4072c28a2a1  APK-SIZE-REPORT.md
+          0edc19228940c2b9f38ae720fb555a8a12f6379fb5a81d25c7a64e02de46f655  BUILD-INFO.json
+          fbe5f00f4329d00f1d9c0ce8bf3e69675c6ce21c03dbe65f009785e60af3fb5e  Bunny-Mobile-ARM64-Preview-678a2f631fc3.apk
+          c589bcbdc8930be54918c78a8b22199bf55a29db787b13f56771ded9281f9a1f  TEST-REPORT.md
+          EOF
+          sha256sum --strict -c SHA256SUMS.txt
+          gh release upload "$tag" APK-SIZE-REPORT.md SHA256SUMS.txt
