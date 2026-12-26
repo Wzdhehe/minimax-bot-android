@@ -1406,3 +1406,35 @@ for(const mode of ['steer','queue','disabled','stale']) test('Chief approved ass
   assert.deepEqual(await s.takeSteering(sessionId,run),[]);
   assert.equal((await s.getTask(sessionId)).queuedMessages.length,mode==='steer'?0:1);
 });
+
+test('D: stop during approval retains instructions, recovery waits for explicit resume once',async()=>{
+  const w=createWorld(),sessionId='task-a',text='禁止浏览器，改用已有资料';
+  w.addTask(sessionId,{queuedAt:100});
+  const s=w.scheduler();
+  await s.kick();
+  const ask=permissionAsk({createdAt:w.now,sessionId});
+  w.finish(s,w.submissions[0],'completed',{ask});
+  await waitFor(async()=>!!(await s.getTask(sessionId)).pendingRequest,'approval');
+  await s.append({sessionId,text,requestId:'d1',onUserAppend(){}});
+  assert.deepEqual(s.userGuidance(sessionId),[text]);
+  assert.deepEqual(s.userGuidance('other'),[]);
+  const view=await s.getTask(sessionId);
+  assert.deepEqual(view.queuedMessages,[text]);
+  await s.interrupt({sessionId,version:view.interruptVersion});
+  await assert.rejects(s.resolvePermission({requestId:ask.permission.requestId,decision:'allow'}),/closed/);
+  const cold=w.scheduler();
+  await cold.recover();
+  const stopped=await cold.getTask(sessionId);
+  assert.equal(w.submissions.length,1);
+  assert.deepEqual(stopped.queuedMessages,[text]);
+  assert.deepEqual(stopped.queuedHeld,[true]);
+  assert.deepEqual(cold.userGuidance(sessionId),[]);
+  const action={sessionId,version:stopped.interruptVersion,advance:true};
+  await cold.interrupt(action);
+  assert.deepEqual(cold.userGuidance(sessionId),[text]);
+  await assert.rejects(cold.interrupt(action),/version_conflict/);
+  assert.equal(w.submissions.length,2);
+  assert.equal(w.calls.stages.at(-1).text,text);
+  w.finish(cold,w.submissions[1]);
+  await cold.close();
+});

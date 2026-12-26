@@ -55,6 +55,7 @@ export const TASK_INPUT_KINDS = Object.freeze({
 
 export const TASK_INPUT_STATES = Object.freeze({
   pending: 'pending',
+  held: 'held',
   submitting: 'submitting',
   submitted: 'submitted',
   done: 'done',
@@ -182,6 +183,8 @@ function createStore(rawDb, now) {
     WHERE session_id = ? AND state IN (?, ?)
     ORDER BY CASE kind WHEN 'answer' THEN 0 WHEN 'permission' THEN 0 ELSE 1 END,
       COALESCE((SELECT position FROM bunny_task_order WHERE input_id=${TASK_INPUTS_TABLE}.input_id), input_id), input_id`);
+  const held = rawDb.prepare(`SELECT * FROM ${TASK_INPUTS_TABLE}
+    WHERE session_id=? AND state='held' ORDER BY input_id`);
   const countPendingInputs = rawDb.prepare(`SELECT COUNT(*) AS total FROM ${TASK_INPUTS_TABLE}
     WHERE session_id = ? AND state IN (?, ?)`);
   const updateInputState = rawDb.prepare(`UPDATE ${TASK_INPUTS_TABLE}
@@ -304,6 +307,15 @@ function createStore(rawDb, now) {
         row.queueItemId ?? null, row.turnId ?? null, row.createdAtMs, row.updatedAtMs);
       if (row.extras) putExtras.run(Number(result.lastInsertRowid), JSON.stringify(row.extras));
       return this.input(Number(result.lastInsertRowid));
+    },
+    heldInputs(sessionId) { return held.all(sessionId).map(inputRow); },
+    holdAppends(sessionId, nowMs) {
+      for (const input of this.pendingInputs(sessionId)) {
+        if (input.state === 'pending' && input.kind === TASK_INPUT_KINDS.append &&
+            input.queueRequestId.startsWith('task-append-')) {
+          this.inputState(input.inputId, TASK_INPUT_STATES.held, {nowMs});
+        }
+      }
     },
     pendingInputs(sessionId) {
       return listPendingInputs.all(sessionId, TASK_INPUT_STATES.pending, TASK_INPUT_STATES.submitting).map(inputRow);
@@ -428,6 +440,11 @@ export function createBunnyTaskScheduler({
   const store = createStore(rawDb, now);
   // A receipt references the original queue row. No second copy of user text.
   rawDb.exec('CREATE TABLE IF NOT EXISTS bunny_task_steering(input_id INTEGER UNIQUE NOT NULL,turn_id TEXT NOT NULL)');
+  // Mark only the UI append path. Never infer user policy from peer, scheduled or Chief text.
+  rawDb.exec('CREATE TABLE IF NOT EXISTS bunny_user_guidance(input_id INTEGER PRIMARY KEY REFERENCES bunny_task_inputs(input_id) ON DELETE CASCADE)');
+  const markGuidance=rawDb.prepare('INSERT INTO bunny_user_guidance VALUES(?)');
+  const guidance=rawDb.prepare(`SELECT i.content FROM bunny_task_inputs i JOIN bunny_user_guidance g USING(input_id)
+    WHERE i.session_id=? AND i.state NOT IN ('cancelled','held') ORDER BY i.input_id`);
   const recordSteer=rawDb.prepare('INSERT INTO bunny_task_steering VALUES(?,?)');
   const settleSteer=rawDb.prepare(`UPDATE bunny_task_inputs SET state=?,updated_at_ms=?
     WHERE session_id=? AND turn_id=? AND state='submitted'
@@ -681,6 +698,7 @@ export function createBunnyTaskScheduler({
     const marker = store.pendingInputs(view.sessionId)[0]?.queueRequestId
       ?? view.assignment?.pendingStart?.queuedAt ?? timestamp;
     store.atomic(() => {
+      store.holdAppends(view.sessionId, timestamp);
       store.failPendingInputs(view.sessionId, timestamp);
       saveRuntime(view.sessionId, {
         state: TASK_STATES.failed, error: errorCode, requestId: null, inputId: null, updatedAtMs: timestamp,
@@ -886,7 +904,10 @@ export function createBunnyTaskScheduler({
       } catch (error) {
         const code = error?.message === 'bunny_submission_unavailable' || error?.message === 'bunny_model_unavailable'
           ? 'bunny_model_unavailable' : 'bunny_task_unavailable';
-        if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: now() });
+        store.holdAppends(view.sessionId, now());
+        if (selectedInput) store.inputState(selectedInput.inputId,
+          selectedInput.queueRequestId.startsWith('task-append-') ? TASK_INPUT_STATES.held : TASK_INPUT_STATES.failed,
+          { nowMs: now() });
         saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: code, inputId: null, requestId: null, updatedAtMs: now() });
         recordTaskEnded(view.sessionId, TASK_STATES.failed, {
           error: code, roundId: round.id, dedupeKey: 'task:ended:round:' + round.id,
@@ -922,6 +943,7 @@ export function createBunnyTaskScheduler({
         try { release(); } catch {}
         const code = typeof error?.message === 'string' && /^bunny_[a-z_]+$/.test(error.message)
           ? error.message : 'bunny_task_unavailable';
+        store.holdAppends(view.sessionId, now());
         if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: now() });
         saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: code, requestId: null, inputId: null, updatedAtMs: now() });
         recordTaskEvent(view.sessionId, TASK_EVENT_TYPES.roundEnded, {
@@ -1102,6 +1124,7 @@ export function createBunnyTaskScheduler({
             terminalError = 'bunny_task_request_unavailable';
           }
         } else {
+          if (status === 'failed') store.holdAppends(round.sessionId, timestamp);
           const continuing = status !== 'failed' && store.pendingInputCount(round.sessionId) > 0;
           const nextState = continuing ? TASK_STATES.queued : status === 'completed' ? TASK_STATES.completed
             : status === 'aborted' ? TASK_STATES.stopped : TASK_STATES.failed;
@@ -1199,7 +1222,7 @@ export function createBunnyTaskScheduler({
   // An interruption targets the displayed round and its exact input queue.
   // A stale tap must never stop the next turn or discard a later message.
   function editable(inputs) {
-    return inputs.filter(input => !input.queueRequestId.startsWith('peer-wake-') && input.kind === TASK_INPUT_KINDS.append && input.state === TASK_INPUT_STATES.pending);
+    return inputs.filter(input => !input.queueRequestId.startsWith('peer-wake-') && input.kind === TASK_INPUT_KINDS.append && [TASK_INPUT_STATES.pending,TASK_INPUT_STATES.held].includes(input.state));
   }
 
   const setPosition = rawDb.prepare('INSERT OR REPLACE INTO bunny_task_order VALUES (?,?)');
@@ -1214,14 +1237,17 @@ export function createBunnyTaskScheduler({
   }
 
   function controlSnapshot(view, runtime) {
+    const saved = store.heldInputs(view.sessionId);
     if (![TASK_STATES.queued, TASK_STATES.running].includes(runtime.state) &&
-        !WAITING_STATES.has(runtime.state)) return {};
-    const inputs = store.pendingInputs(view.sessionId);
+        !WAITING_STATES.has(runtime.state) &&
+        !(saved.length && ['failed','stopped','completed'].includes(runtime.state))) return {};
+    const inputs = [...store.pendingInputs(view.sessionId), ...saved];
     const version = queueKey('interrupt', view.sessionId, runtime.state, runtime.turnId,
       runtime.requestId, runtime.updatedAtMs, view.assignment?.pendingStart?.queuedAt,
-      ...inputs.map(input => input.inputId));
+      ...inputs.map(input => input.state + ':' + input.inputId));
     return {
       interruptVersion: version,
+      queuedHeld: editable(inputs).map(input => input.state === TASK_INPUT_STATES.held),
       queuedMessages: editable(inputs).map(input => input.content.slice(0, 240)),
       queuedFiles: editable(inputs).map(input => input.extras?.name ?? ''),
     };
@@ -1235,9 +1261,10 @@ export function createBunnyTaskScheduler({
       const runtime = ensureRuntime(view);
       if (controlSnapshot(view, runtime).interruptVersion !== version) throw failure('version_conflict');
       const inputs = store.pendingInputs(sessionId);
-      const input = editable(inputs)[index];
+      const input = editable([...inputs,...store.heldInputs(sessionId)])[index];
       if (!input) throw failure('version_conflict');
       if (op === 'move') {
+        if (input.state === 'held') throw failure('version_conflict');
         move(inputs, index, to);
         return { moved:true };
       }
@@ -1245,7 +1272,7 @@ export function createBunnyTaskScheduler({
       const timestamp = now();
       store.atomic(() => {
         store.inputState(input.inputId, TASK_INPUT_STATES.cancelled, { nowMs:timestamp });
-        if (runtime.state === TASK_STATES.queued && inputs.length === 1 && !view.assignment?.pendingStart) {
+        if (input.state !== 'held' && runtime.state === TASK_STATES.queued && inputs.length === 1 && !view.assignment?.pendingStart) {
           saveRuntime(sessionId, { state:TASK_STATES.stopped, updatedAtMs:timestamp, inputId:null });
         }
       });
@@ -1266,6 +1293,18 @@ export function createBunnyTaskScheduler({
       const snapshot = controlSnapshot(view, runtime);
       if (version !== snapshot.interruptVersion) throw failure('version_conflict');
       const timestamp = now();
+      if (advance && snapshot.queuedHeld[index]) {
+        if (!Number.isInteger(index) || !['failed','stopped','completed'].includes(runtime.state) ||
+            rounds.has(sessionId) || view.assignment?.completion?.state === 'cancelled' ||
+            view.assignment?.completion?.state === 'taken_over') throw failure('version_conflict');
+        const item = editable([...store.pendingInputs(sessionId),...store.heldInputs(sessionId)])[index];
+        store.atomic(()=>{
+          store.inputState(item.inputId, TASK_INPUT_STATES.pending, {nowMs:timestamp});
+          saveRuntime(sessionId,{state:TASK_STATES.queued,error:null,updatedAtMs:timestamp});
+        });
+        await pumpLocked();
+        return;
+      }
       if (runtime.state === TASK_STATES.running) {
         const round = rounds.get(sessionId);
         if (!round || round.sessionId !== sessionId || round.turnId !== runtime.turnId ||
@@ -1273,7 +1312,7 @@ export function createBunnyTaskScheduler({
             (advance && !snapshot.queuedMessages.length)) throw failure('version_conflict');
         const inputs = store.pendingInputs(sessionId);
         const selected=advance && editable(inputs)[index];
-        if (advance && !selected) throw failure('version_conflict');
+        if (advance && (!selected || round.permission)) throw failure('version_conflict');
         if (selected && !selected.extras && selected.queueRequestId.startsWith('task-append-') && canSteer(round)) {
           (round.steerIds??=new Set()).add(selected.inputId);
           return;
@@ -1284,7 +1323,10 @@ export function createBunnyTaskScheduler({
         }
         if (advance && index !== 0) move(inputs, index, 0);
         round.interrupting = true;
-        if (!advance) store.cancelPendingInputs(sessionId, timestamp);
+        if (!advance) store.atomic(()=>{
+          store.holdAppends(sessionId, timestamp);
+          store.cancelPendingInputs(sessionId, timestamp);
+        });
         settling = round.settled;
         // finishRound owns the terminal state. Do not wait under the control lock.
         return;
@@ -1295,6 +1337,7 @@ export function createBunnyTaskScheduler({
       }
       const request = runtime.requestId && store.request(runtime.requestId);
       store.atomic(() => {
+        store.holdAppends(sessionId, timestamp);
         store.cancelPendingInputs(sessionId, timestamp);
         store.cancelSessionRequests(sessionId, timestamp);
         saveRuntime(sessionId, { state: TASK_STATES.stopped, error: null,
@@ -1409,7 +1452,7 @@ export function createBunnyTaskScheduler({
         }
         throw failure('bunny_task_invalid');
       }
-      if (store.pendingInputCount(sessionId) >= TASK_LIMITS.pendingInputs) throw failure('bunny_task_busy');
+      if (store.pendingInputCount(sessionId) + store.heldInputs(sessionId).length >= TASK_LIMITS.pendingInputs) throw failure('bunny_task_busy');
       const timestamp = now();
       const activeHere = rounds.has(sessionId);
       const immediate = interruptVersion && activeHere && runtime.state === TASK_STATES.running &&
@@ -1429,7 +1472,10 @@ export function createBunnyTaskScheduler({
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
         if (peerWake) onPeerQueued?.(view);
-        if (!peerWake && !scheduled && !rework && !extras) onUserAppend?.(inserted);
+        if (!peerWake && !scheduled && !rework && onUserAppend) {
+          markGuidance.run(inserted.inputId);
+          if (!extras) onUserAppend(inserted);
+        }
         const nextState = WAITING_STATES.has(runtime.state)
           ? runtime.state
           : activeHere ? TASK_STATES.running : TASK_STATES.queued;
@@ -1447,9 +1493,9 @@ export function createBunnyTaskScheduler({
           (active.steerIds??=new Set()).add(inserted.inputId);
           return {sessionId,requestId:id,kind:TASK_INPUT_KINDS.append,reused:false,advanced:true,steering:'pending'};
         }
-        if (!immediate) return {sessionId,requestId:id,kind:TASK_INPUT_KINDS.append,reused:false};
+        if (!immediate || active?.permission) return {sessionId,requestId:id,kind:TASK_INPUT_KINDS.append,reused:false};
         const snapshot = controlSnapshot(view, runtime);
-        steer = { sessionId, version:snapshot.interruptVersion, advance:true, index:snapshot.queuedMessages.length - 1 };
+        steer = { sessionId, version:snapshot.interruptVersion, advance:true, index:editable(store.pendingInputs(sessionId)).findIndex(i=>i.inputId===inserted.inputId) };
       }
       await pumpLocked();
       return { sessionId, requestId: id, kind: TASK_INPUT_KINDS.append, reused: false };
@@ -1861,6 +1907,7 @@ export function createBunnyTaskScheduler({
     append,
     answerRequest,
     interrupt, changeQueue, accept, takeSteering, restoreSteering,
+    userGuidance: sessionId => guidance.all(sessionId).map(row=>row.content),
     // Admission is already durable but fenced. Serialize the final CAS with
     // user append, cancellation and restart without taking over a live round.
     closeForSuccessor(id,version,child,valid) {

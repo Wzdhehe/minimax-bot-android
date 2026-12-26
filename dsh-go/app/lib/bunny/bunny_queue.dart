@@ -21,6 +21,8 @@ class _TaskQueue extends StatelessWidget {
     final l = lookupL10n(Localizations.localeOf(context));
     final messages = task.queuedMessages;
     final available = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom;
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final canResume = const {'stopped','failed','completed'}.contains(task.state);
     final canSteer = task.state == 'running' && task.pendingRequest == null;
     final muted = colors.onSurfaceVariant;
     final rows = available < 500
@@ -61,13 +63,14 @@ class _TaskQueue extends StatelessWidget {
                     if (from != to && !busy) action(from, 'move', to);
                   },
                   itemBuilder: (context, i) {
+                    final held = i < task.queuedHeld.length && task.queuedHeld[i];
                     final file = i < task.queuedFiles.length ? task.queuedFiles[i] : '';
                     return Row(
                       key: ValueKey('queue.$i'),
                       children: [
                         ReorderableDragStartListener(
                           index: i,
-                          enabled: !busy && messages.length > 1,
+                          enabled: !busy && messages.length > 1 && !task.queuedHeld.contains(true),
                           child: Tooltip(
                             message: l.bunnyPrefReorder,
                             child: SizedBox(
@@ -98,14 +101,14 @@ class _TaskQueue extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              messages[i],
+                              held && !canResume ? (zh ? '已暂停 · ' : 'Paused · ') + messages[i] : messages[i],
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                             ),
                           ),
                         ),
-                        if (canSteer)
+                        if (held ? canResume : canSteer)
                           TextButton.icon(
                             key: Key(i == 0 ? 'bunny.task.advance' : 'bunny.task.advance.$i'),
                             style: TextButton.styleFrom(
@@ -115,7 +118,7 @@ class _TaskQueue extends StatelessWidget {
                             ),
                             onPressed: busy ? null : () => advance(i),
                             icon: const Icon(Icons.subdirectory_arrow_right_rounded, size: 17),
-                            label: Tooltip(message: l.bunnyPrefNow, child: Text(l.bunnyPrefSteer)),
+                            label: held ? Text(zh ? '恢复发送' : 'Resume') : Tooltip(message: l.bunnyPrefNow, child: Text(l.bunnyPrefSteer)),
                           ),
                         IconButton(
                           key: Key('bunny.queue.cancel.$i'),

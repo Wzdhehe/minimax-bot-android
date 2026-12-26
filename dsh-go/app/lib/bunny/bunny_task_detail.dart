@@ -257,7 +257,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           content: Text(
             [
               labels.bunnyWorkspaceStopHint,
-              if (queued > 0) labels.bunnyWorkspaceDrop(queued),
+              if (queued > 0) zh ? '待发要求将暂停，恢复发送后才执行。' : 'Queued instructions will wait for you to resume them.',
               if (task.pendingRequest != null) labels.bunnyWorkspaceCloseRequest,
             ].join('\n'),
           ),

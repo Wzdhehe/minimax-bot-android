@@ -113,6 +113,31 @@ Widget sidebarHarness(Widget child, {bool dark = false, double width = 320, doub
 );
 
 void main() {
+
+  testWidgets('D held instruction resumes once with displayed version', (tester) async {
+    final stops = <Map<String,dynamic>>[];
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      sessionId:'task-1', settings:await memorySettings(),
+      call:(action,[body]) async {
+        if(action=='task/stop') stops.add(body!);
+        if(action=='task') return detailResponse({
+          ...taskDetail(state:'stopped'),
+          if(stops.isEmpty) ...{
+            'interruptVersion':'held-1','queuedHeld':[true],'queuedMessages':['禁止浏览器'],
+          },
+        },[]);
+        return {};
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('禁止浏览器'),findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.task.advance')));
+    await tester.pumpAndSettle();
+    expect(stops.single['version'],'held-1');
+    expect(stops.single['advance'],true);
+    expect(find.byKey(const Key('bunny.task.queue')),findsNothing);
+  });
+
   test('legacy timed out asks are closed like expired approvals', () {
     const ask = BunnyTaskRequest(sessionId:'t', requestId:'a', kind:'ask', status:'skipped');
     expect(bunnyTaskRequestStatusLabel(ask,true),'已过期');

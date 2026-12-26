@@ -653,6 +653,7 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
     const task = projectSummary(view, latest);
     if (identifier(view.interruptVersion)) {
       task.interruptVersion = view.interruptVersion;
+      if (Array.isArray(view.queuedHeld)) task.queuedHeld = view.queuedHeld.slice(0,32).map(v=>v===true);
       if (Array.isArray(view.queuedFiles)) task.queuedFiles = view.queuedFiles.slice(0, 32).map(v => safeText(v, 160));
       task.queuedMessages = Array.isArray(view.queuedMessages)
         ? view.queuedMessages.slice(0, 32).filter(v => typeof v === 'string').map(v => safeText(v, 240)) : [];

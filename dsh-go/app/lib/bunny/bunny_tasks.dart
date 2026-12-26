@@ -171,6 +171,7 @@ class BunnyTaskModel {
     this.doneWhen = const [],
     this.interruptVersion,
     this.queuedMessages = const [],
+    this.queuedHeld = const [],
     this.queuedFiles = const [],
     this.assignedAtMs = 0,
     this.scheduledAtMs = 0,
@@ -226,6 +227,7 @@ class BunnyTaskModel {
       userWords: _nonEmpty(map['userWords']),
       doneWhen: doneWhen,
       interruptVersion: _nonEmpty(map['interruptVersion']),
+      queuedHeld: (map['queuedHeld'] as List? ?? const []).take(32).map((v) => v == true).toList(),
       queuedFiles: (map['queuedFiles'] as List? ?? const []).whereType<String>().take(32).toList(),
       queuedMessages: (map['queuedMessages'] as List? ?? const []).whereType<String>().take(32).toList(),
       assignedAtMs: _positiveInt(map['assignedAtMs']),
@@ -257,6 +259,7 @@ class BunnyTaskModel {
   final List<String> doneWhen;
   final String? interruptVersion;
   final List<String> queuedMessages;
+  final List<bool> queuedHeld;
   final List<String> queuedFiles;
   final int assignedAtMs;
   final int scheduledAtMs;
