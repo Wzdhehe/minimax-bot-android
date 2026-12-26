@@ -71,6 +71,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _syncTimer(state);
     if (state == AppLifecycleState.resumed) {
       _checkNotifications();
       _refreshVisible();
@@ -81,7 +82,7 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != null && state != AppLifecycleState.resumed) return;
     // A lost mutation response is ambiguous. Only reread the list, even on resume.
-    if (!_editing && mounted && ModalRoute.of(context)?.isCurrent == true) refresh();
+    if (_visible && !_editing && mounted && ModalRoute.of(context)?.isCurrent == true) refresh();
   }
 
   final _notify = NotifyChannel();
@@ -97,7 +98,26 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
     WidgetsBinding.instance.addObserver(this);
     _checkNotifications();
     refresh();
-    timer = Timer.periodic(const Duration(seconds: 12), (_) => _refreshVisible());
+  }
+
+  bool _visible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wasVisible = _visible;
+    _visible = TickerMode.valuesOf(context).enabled;
+    _syncTimer(WidgetsBinding.instance.lifecycleState);
+    if (!wasVisible && _visible) _refreshVisible();
+  }
+
+  void _syncTimer(AppLifecycleState? state) {
+    if (!_visible || (state != null && state != AppLifecycleState.resumed)) {
+      timer?.cancel();
+      timer = null;
+      return;
+    }
+    timer ??= Timer.periodic(const Duration(seconds: 12), (_) => _refreshVisible());
   }
 
   @override

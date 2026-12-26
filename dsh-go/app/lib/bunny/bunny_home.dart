@@ -376,6 +376,33 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   final _progressPace = BunnyPollPace();
   Timer? _taskInboxTimer;
   int _taskInboxSeconds = 4;
+  int _confirmedIdle = 0;
+  bool _covered = false;
+  bool _progressInFlight = false;
+  bool _inboxTrailing = false;
+  int _visibilityEpoch = 0;
+
+  bool get _canPoll => !_backgrounded && !_covered;
+  bool get _canTrackTurn => _canPoll || _localTurnAuthorized;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.taskChat != null) return;
+    final covered = !TickerMode.valuesOf(context).enabled;
+    if (covered == _covered) return;
+    _covered = covered;
+    _visibilityEpoch++;
+    if (covered) {
+      if (!_localTurnAuthorized) pollTimer?.cancel();
+      _taskInboxTimer?.cancel();
+    } else if (_canPoll && data != null && !failed) {
+      _confirmedIdle = 0;
+      _taskInboxSeconds = 4;
+      _scheduleTaskInbox();
+      if (waiting && !busy && !sending) _poll(generation, _activeId, immediate: true);
+    }
+  }
   StreamSubscription<NotifyTap>? _noticeTaps;
   final _pendingNotices = <NotifyTap>[];
   bool _navigatingNotice = false;
@@ -556,6 +583,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     bunnyLog.record('lifecycle', state.name);
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _backgrounded = true;
+      _visibilityEpoch++;
       // Authorized turns rely on terminal detection to release local files.
       if (!_localTurnAuthorized) pollTimer?.cancel();
       _taskInboxTimer?.cancel();
@@ -564,12 +592,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
     if (state != AppLifecycleState.resumed || !_backgrounded) return;
     _backgrounded = false;
+    if (_covered && !_localTurnAuthorized) return;
     // Coming back may have missed terminal state while the process was paused.
     // Refresh through the merge path so loaded older pages and the anchor stay.
-    if (mounted && data != null && !busy && !sending) unawaited(_load(reconnect: false));
+    if (mounted && data != null && !busy && !sending) {
+      unawaited(_load(reconnect: false, refreshInbox: false));
+    }
+    // A slow history read must not hold up task approvals.
     if (mounted && data != null && !failed) {
+      _confirmedIdle = 0;
       _taskInboxSeconds = 4;
-      _scheduleTaskInbox();
       unawaited(_refreshTaskInbox());
     }
   }
@@ -698,7 +730,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _load({bool reconnect = true}) async {
+  Future<void> _load({bool reconnect = true, bool refreshInbox = true}) async {
     if (sending) return;
     pollTimer?.cancel();
     final id = ++generation;
@@ -865,9 +897,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _openNoticeWhenReady();
       _progressPace.observe(changed: true);
       if (activeId != null) _poll(id, activeId);
-      _taskInboxSeconds = 4;
-      _scheduleTaskInbox();
-      unawaited(_refreshTaskInbox());
+      if (refreshInbox) {
+        _confirmedIdle = 0;
+        _taskInboxSeconds = 4;
+        unawaited(_refreshTaskInbox());
+      }
     } catch (_) {
       if (mounted && id == generation) {
         setState(() {
@@ -908,15 +942,21 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
   }
 
-  void _poll(int id, String? turnId) {
+  void _poll(int id, String? turnId, {bool immediate = false}) {
     pollTimer?.cancel();
-    if (_backgrounded && !_localTurnAuthorized) return;
+    if (!_canTrackTurn) return;
     final delay = _localTurnAuthorized ? const Duration(milliseconds: 350) : _progressPace.delay(350, 700);
-    pollTimer = Timer(delay, () async {
-      if (!mounted || id != generation) return;
+    pollTimer = Timer(immediate ? Duration.zero : delay, () async {
+      if (!mounted || id != generation || !_canTrackTurn) return;
+      if (_progressInFlight) {
+        _poll(id, turnId);
+        return;
+      }
+      final epoch = _visibilityEpoch;
+      _progressInFlight = true;
       try {
         final progress = await client.call('progress');
-        if (!mounted || id != generation) return;
+        if (!mounted || id != generation || (!_localTurnAuthorized && epoch != _visibilityEpoch)) return;
         final active = progress['active'];
         if (active == null) {
           await _load(reconnect: false);
@@ -937,41 +977,47 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         if (read != activeRead) setState(() => activeRead = read);
         _poll(id, turnId);
       } catch (_) {
-        if (mounted && id == generation) {
+        if (mounted && id == generation && (_localTurnAuthorized || epoch == _visibilityEpoch)) {
           setState(() {
             failed = true;
             waiting = false;
             _activeId = null;
           });
         }
+      } finally {
+        _progressInFlight = false;
       }
     });
   }
 
 
-  void _scheduleTaskInbox() {
+  void _scheduleTaskInbox({bool immediate = false}) {
     _taskInboxTimer?.cancel();
     _taskInboxTimer = null;
-    if (!mounted || _backgrounded || data == null || failed) return;
-    _taskInboxTimer = Timer(Duration(seconds: _taskInboxSeconds), () {
+    if (!mounted || !_canPoll || data == null || failed) return;
+    _taskInboxTimer = Timer(immediate ? Duration.zero : Duration(seconds: _taskInboxSeconds), () {
       if (!mounted) return;
       if (ModalRoute.of(context)?.isCurrent == false) {
         _taskInboxSeconds = 4;
         _scheduleTaskInbox();
         return;
       }
-      unawaited(_refreshTaskInbox().whenComplete(() {
-        if (mounted && !_backgrounded && data != null && !failed) _scheduleTaskInbox();
-      }));
+      unawaited(_refreshTaskInbox());
     });
   }
 
   Future<void> _refreshTaskInbox() async {
-    if (_taskInboxFetching || _backgrounded || data == null || failed) return;
+    if (!mounted || !_canPoll || data == null || failed) return;
+    if (_taskInboxFetching) {
+      _inboxTrailing = true;
+      return;
+    }
+    final epoch = _visibilityEpoch;
+    _taskInboxTimer?.cancel();
     _taskInboxFetching = true;
     try {
       final response = await client.call('task/inbox');
-      if (!mounted || data == null || failed) return;
+      if (!mounted || !_canPoll || epoch != _visibilityEpoch || data == null || failed) return;
       final inbox = bunnyParseTaskInbox(response);
       final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}:${inbox.reports.replies}';
       final baseline = _taskReportBaseline;
@@ -982,7 +1028,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       ];
       // Older runtimes omit active. Only back off after confirmed idle polls.
       final idle = response['active'] == false && inbox.requests.isEmpty && !changed && !busy && !sending;
-      _taskInboxSeconds = idle && baseline != null ? (_taskInboxSeconds < 16 ? _taskInboxSeconds * 2 : 16) : 4;
+      _confirmedIdle = idle && baseline != null && !waiting ? _confirmedIdle + 1 : 0;
+      _taskInboxSeconds = _confirmedIdle >= 5 ? 30
+          : _confirmedIdle >= 2 ? 16
+          : _confirmedIdle == 1 ? 8 : 4;
       if (requests.isNotEmpty && baseline != null) {
         final known = _taskRequests.map((entry) => entry.request.requestId).toSet();
         for (final entry in requests) {
@@ -996,14 +1045,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (baseline == null) {
         _taskReportBaseline = signature;
       } else if (changed && !sending && !busy) {
-        await _load(reconnect: false);
+        await _load(reconnect: false, refreshInbox: false);
         if (mounted && !failed) _taskReportBaseline = signature;
       }
     } catch (_) {
+      _confirmedIdle = 0;
       _taskInboxSeconds = 4;
       // Keep the last pending cards; the next poll or action retries.
     } finally {
       _taskInboxFetching = false;
+      _scheduleTaskInbox(immediate: _inboxTrailing);
+      _inboxTrailing = false;
     }
   }
 
@@ -1995,10 +2047,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     await _reloadMessages();
-    if (!mounted) return;
-    _taskInboxSeconds = 4;
-    _scheduleTaskInbox();
-    unawaited(_refreshTaskInbox());
   }
 
   Future<void> _openPlugins() async {

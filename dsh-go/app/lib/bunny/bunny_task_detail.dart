@@ -100,11 +100,26 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   final _tailPace = BunnyPollPace();
   final _tailSnapshot = BunnyPollSnapshot();
   bool _hidden = false;
+  bool _covered = false;
+  int _visibilityEpoch = 0;
+  bool _tailDue = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covered = !TickerMode.valuesOf(context).enabled;
+    if (covered == _covered) return;
+    _covered = covered;
+    _visibilityEpoch++;
+    _pollTimer?.cancel();
+    if (!covered && !_hidden) _schedulePoll(immediate: true);
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _hidden = true;
+      _visibilityEpoch++;
       _pollTimer?.cancel();
     } else if (state == AppLifecycleState.resumed && _hidden) {
       _hidden = false;
@@ -524,7 +539,11 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   void _schedulePoll({bool immediate = false}) {
     _pollTimer?.cancel();
     final task = _task;
-    if (!mounted || _hidden || task == null || (!_isActive(task.state) && task.review?['verdict'] != 'checking')) return;
+    if (!mounted || _hidden || _covered || task == null || (!_isActive(task.state) && task.review?['verdict'] != 'checking')) return;
+    if (immediate && _polling) {
+      _tailDue = true;
+      return;
+    }
     final delay = task.state == 'running'
         ? _tailPace.delay(_live == null ? 650 : 280, 1000)
         : const Duration(seconds: 3);
@@ -534,17 +553,18 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
 
   Future<void> _refreshTail() async {
-    if (_hidden || _loading) return;
+    if (!mounted || _hidden || _covered || _loading) return;
     if (_polling || _loadingMore) {
       _schedulePoll();
       return;
     }
     final generation = _generation;
+    final epoch = _visibilityEpoch;
     _polling = true;
     try {
       final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor});
+      if (!mounted || generation != _generation || epoch != _visibilityEpoch) return;
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
-      if (!mounted || generation != _generation) return;
       final events = parsed['events'] as List<Map<String, dynamic>>;
       final changed = _observeTail(response, parsed) || events.isNotEmpty;
       _tailPace.observe(changed: changed);
@@ -565,7 +585,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       // Keep the last good replay; the next one-shot poll retries while active.
     } finally {
       _polling = false;
-      if (mounted && generation == _generation) _schedulePoll();
+      if (mounted && generation == _generation) _schedulePoll(immediate: _tailDue);
+      _tailDue = false;
     }
   }
 
