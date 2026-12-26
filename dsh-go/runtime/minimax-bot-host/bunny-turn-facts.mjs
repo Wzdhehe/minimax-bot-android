@@ -18,11 +18,14 @@ export function escapeEnvelopes(value){
   return typeof value==='string' ? value.replace(/<(?=\/?(?:system-reminder|agent-context|mcode-state)\b)/gi,'&lt;') : value;
 }
 export function projectFacts(messages){
+  let previous;
   return messages.map(m=>{
     const {bunnyMinute,...row}=m;
     const content=escapeEnvelopes(row.content);
-    if(row.role==='user' && clockFields(bunnyMinute).bunnyMinute)
+    if(row.role==='user' && previous!==bunnyMinute && clockFields(bunnyMinute).bunnyMinute){
+      previous=bunnyMinute;
       return {...row,content:'<agent-context>date: '+bunnyMinute+'</agent-context>\n'+content};
+    }
     return content===row.content && bunnyMinute===undefined ? m : {...row,content};
   });
 }

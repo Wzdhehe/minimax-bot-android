@@ -72,3 +72,30 @@ test('session scoped discovery is deterministic and never restores missing or ch
   initial.search({query:'folder'});
   assert.equal(cache.open('main','B').size,0);
 });
+
+import {checkpointRequest,checkpointToolCall} from './bunny-checkpoint.mjs';
+test('checkpoint shares completed prefix only and discards every provider tool attempt',async()=>{
+  const rows=[{role:'user',content:'goal',bunnyMinute:a},{role:'assistant',content:'got it'}];
+  const shared={system:'stable',tools:[{name:'read'}],history:rows};
+  const args={shared,system:'checkpoint protocol',messages:[...rows,{role:'user',content:'control'}]};
+  for(const event of [{content_block:{type:'tool_use'}},{choices:[{delta:{tool_calls:[{}]}}]},
+    {item:{type:'function_call'}},{candidates:[{content:{parts:[{functionCall:{}}]}}]}]){
+    const calls=[];
+    const result=await checkpointRequest(args,async request=>{
+      calls.push(request);
+      if(request.checkpointTools && checkpointToolCall(event)) throw Error('checkpoint_tool_call');
+      return 'isolated';
+    },x=>x);
+    assert.equal(result,'isolated');
+    assert.equal(calls.length,2);
+    assert.deepEqual(calls[0].messages.slice(0,-1),projectFacts(rows));
+    assert.deepEqual(calls[0].checkpointTools,shared.tools);
+    assert.equal(calls[1].checkpointTools,undefined);
+    assert.equal(calls[1].system,args.system);
+  }
+});
+test('same minute only appears once and survives suffix replacement',()=>{
+  const rows=[a,a,b,b].map(bunnyMinute=>({role:'user',bunnyMinute,content:'x'}));
+  assert.deepEqual(projectFacts(rows).map(r=>r.content.includes('date:')),[true,false,true,false]);
+  assert.ok(projectFacts(rows.slice(1))[0].content.includes(a));
+});

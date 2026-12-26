@@ -87,10 +87,14 @@ export function estimateTokens(value) {
 export function estimateMessageTokens(messages) {
   if (!Array.isArray(messages)) return 0;
   let total = 0;
+  let previousMinute;
   for (const message of messages) {
     if (!message || typeof message !== 'object') continue;
     total += MESSAGE_OVERHEAD_TOKENS;
-    if(message.bunnyMinute) total+=estimateTokens('<agent-context>date: '+message.bunnyMinute+'</agent-context>\n');
+    if(message.bunnyMinute && message.bunnyMinute!==previousMinute){
+      previousMinute=message.bunnyMinute;
+      total+=estimateTokens('<agent-context>date: '+message.bunnyMinute+'</agent-context>\n');
+    }
     if (message.content !== undefined && message.content !== null) {
       total += estimateTokens(message.content);
     }

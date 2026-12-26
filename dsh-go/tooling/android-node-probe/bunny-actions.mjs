@@ -1515,7 +1515,10 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
           }
           limit=Math.min(limit,cost-1);
           if(limit>0){
-            const replacement=await refitHistory(limit);
+            const shared=!run.system && !run.permission && !run.recovery && !run.peerOnly &&
+              !tools.some(t=>isRemote(t.name)||t.name==='phone_flow'||t.name==='skill'||isUbuntu(t.name)) ?
+              {system:plannedSystem,tools} : undefined;
+            const replacement=await refitHistory(limit,shared);
             check();
             if(Array.isArray(replacement) && replacement.length && estimateMessageTokens(replacement)<cost){
               messages.splice(0,historyCount,...replacement);

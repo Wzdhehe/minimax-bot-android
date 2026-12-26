@@ -540,6 +540,7 @@ export function createContextCompactor({
       typeof estimateBudget !== 'function') throw Error('context_compactor_invalid');
   if (!Number.isFinite(summaryTimeoutMs) || summaryTimeoutMs < 1) throw Error('context_compactor_invalid');
   const inflight = new Map();
+  const failures = new Map();
   const locks = new Map();
   const tasks = new Set();
   let closed = false;
@@ -619,6 +620,11 @@ export function createContextCompactor({
         const pending = Promise.resolve().then(() => requestSummary({
           model,
           system: plan.protocol,
+          // Only a first checkpoint with an exact completed-turn prefix.
+          // Subsequent segments already depend on the prior ledger.
+          ...(state.sharedPrefix && !plan.expectedVersion && !plan.usableSummary ? {shared:{
+            ...state.sharedPrefix,history:rawTurnMessages(plan.rawTurns.slice(0,plan.coveredTurnsCount))
+          }} : {}),
           messages: [...plan.transcriptMessages, { role: 'user', content: plan.controlText }],
           maxOutputTokens: plan.summaryBudgetTokens,
           signal,
@@ -684,14 +690,26 @@ export function createContextCompactor({
     }
   }
 
-  function startCompaction({ sessionId, model, plan, expectedGeneration }) {
+  function startCompaction({ sessionId, model, plan, expectedGeneration, sharedPrefix }) {
     const existing = inflight.get(sessionId);
     if (existing) return existing.promise;
     if (closed) return Promise.resolve({ status: 'failed', reason: 'aborted' });
     const controller = new AbortController();
-    const state = { controller, timedOut: false, expectedGeneration };
+    const state = { controller, timedOut: false, expectedGeneration, sharedPrefix };
     const promise = runCompaction({ sessionId, model, plan, state })
       .catch(() => ({ status: 'failed', reason: 'internal' }))
+      .then(result=>{
+        if(result.status==='committed') failures.delete(sessionId);
+        else if(result.status==='failed' && result.reason!=='aborted' && !closed){
+          const key=JSON.stringify([expectedGeneration,plan.summaryModel,plan.expectedVersion]);
+          const last=failures.get(sessionId);
+          const delay=last?.key===key?Math.min(60000,last.delay*2):2000;
+          failures.delete(sessionId);
+          if(failures.size>=64) failures.delete(failures.keys().next().value);
+          failures.set(sessionId,{key,delay,until:now()+delay});
+        }
+        return result;
+      })
       .finally(() => {
         if (inflight.get(sessionId)?.controller === controller) inflight.delete(sessionId);
       });
@@ -700,7 +718,7 @@ export function createContextCompactor({
   }
 
   async function prepareTurn({
-    sessionId, spaceId, model, turns, latestUser, signal, historyComplete = true, task = false, historyLimit,
+    sessionId, spaceId, model, turns, latestUser, signal, historyComplete = true, task = false, historyLimit, sharedPrefix,
   } = {}) {
     if (closed) throw Error('context_closed');
     if (!Array.isArray(turns)) throw Error('context_turns_invalid');
@@ -765,6 +783,9 @@ export function createContextCompactor({
           }, plan);
         }
         if (closed) throw Error('context_closed');
+        const last=failures.get(sessionId);
+        if(last && last.until>now() && last.key===JSON.stringify([expectedGeneration,plan.summaryModel,plan.expectedVersion]))
+          return resultFor({status:'deferred',reason:'backoff'},plan);
         startCompaction({ sessionId, model, plan, expectedGeneration });
         return resultFor({ status: 'scheduled' }, plan);
       }
@@ -787,7 +808,7 @@ export function createContextCompactor({
           break;
         }
         const beforeVersion = storedSummary?.version ?? 0;
-        const promise = startCompaction({ sessionId, model, plan, expectedGeneration });
+        const promise = startCompaction({ sessionId, model, plan, expectedGeneration, sharedPrefix });
         const result = await waitWithSignal(promise, signal);
         attempts++;
         if (signal?.aborted || closed) {
@@ -828,6 +849,7 @@ export function createContextCompactor({
       await Promise.allSettled([...tasks]);
     }
     inflight.clear();
+    failures.clear();
   }
 
   function cutoffFor(sessionId) {

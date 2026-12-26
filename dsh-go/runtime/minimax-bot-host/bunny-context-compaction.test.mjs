@@ -647,3 +647,21 @@ test('live schema pressure tightens admission on the same model without deleting
   await c.close();
   db.close();
 });
+
+test('background failure backs off, urgent new work bypasses the delay',async()=>{
+  const db=new DatabaseSync(':memory:');
+  let calls=0;
+  const c=createContextCompactor({store:createContextStore({db}),estimateBudget:async()=>budget,now:()=>10000,
+    requestSummary:async()=>{if(++calls===1)throw Error('offline');return validOutput();}});
+  const turns=[];
+  while(estimateMessageTokens(turns.flatMap(t=>t.messages))<4800) turns.push(makeTurn(turns.length));
+  const args={sessionId:'cooldown',model,turns,latestUser:'continue'};
+  assert.equal((await c.prepareTurn(args)).compaction.status,'scheduled');
+  while(c.pendingCount()) await new Promise(r=>setImmediate(r));
+  assert.equal((await c.prepareTurn(args)).compaction.reason,'backoff');
+  assert.equal(calls,1);
+  const urgent=await c.prepareTurn({...args,historyLimit:3800});
+  assert.equal(urgent.compaction.status,'committed');
+  assert.ok(calls>=2);
+  await c.close();db.close();
+});

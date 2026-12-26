@@ -224,10 +224,10 @@ export function createBunnyTextExecutor({
       if (coordinate) {
         // Only the completed, space-scoped prefix can be replanned. No raw
         // attachments, approvals or in-flight tool records enter the summary.
-        const refitHistory=context && turns.length ? async historyLimit=>{
+        const refitHistory=context && turns.length ? async (historyLimit,sharedPrefix)=>{
           check();
           const prepared=await context.prepareTurn({sessionId,spaceId,model,turns,latestUser:entry.text,
-            signal,historyComplete,historyLimit});
+            signal,historyComplete,historyLimit,sharedPrefix});
           check();
           return prepared.history;
         } : undefined;

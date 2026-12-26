@@ -51,6 +51,7 @@ import { createSubagents } from '../../runtime/minimax-bot-host/bunny-subagents.
 import { createWorkbench, createIndependentReview, createStreamPool } from '../../runtime/minimax-bot-host/bunny-workbench.mjs';
 import { createBunnyAssignments, criterionText } from '../../runtime/minimax-bot-host/bunny-assignments.mjs';
 import { createBunnyHistory } from '../../runtime/minimax-bot-host/bunny-history.mjs';
+import {checkpointRequest,checkpointToolCall} from './bunny-checkpoint.mjs';
 import {discoveryCache} from './bunny-deferred-tools.mjs';
 import { createBunnyNotes } from '../../runtime/minimax-bot-host/bunny-notes.mjs';
 import { createFollowup } from './bunny-followup.mjs';
@@ -470,8 +471,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const controls=helperControls();
   const streamPool = createStreamPool(meter);
   const summaryClient = streamPool(createNativeProbeClient(models, 300_000));
-  async function requestSummary({ model, system, messages, maxOutputTokens, signal, reviewing=false, chiefKind="compact", recovery }) {
-    const tools=recovery?.tools??[];
+  async function requestSummary({ model, system, messages, maxOutputTokens, signal, reviewing=false, chiefKind="compact", recovery, checkpointTools }) {
+    const tools=checkpointTools??recovery?.tools??[];
     const summaryModel = reviewing ? model : { ...model, effort: 'none' };
     const budget = computeContextBudget({
       model: summaryModel, effort: summaryModel.effort, system, tools, attachments: null,
@@ -481,6 +482,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const request = payload(summaryModel, messages, tools, null, 'assistant', { system, maxOutputTokens });
     if (requestByteLength(summaryModel, request) > MODEL_REQUEST_MAX_BYTES) throw Error('request_too_large');
     let text = '';
+    let called=false;
     await summaryClient.stream({chiefKind,apiFormat:model.apiFormat,
       providerId: model.providerId, modelId: model.modelId, request, signal,
       async onEvent(event) {
@@ -488,6 +490,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
             event.type === 'response.failed' || event.type === 'response.incomplete') {
           throw Error('bunny_model_failed');
         }
+        if(checkpointTools && checkpointToolCall(event)) called=true;
         recovery?.accept(event);
         const part = delta(model.apiFormat, event);
         if (typeof part !== 'string' || !part) return;
@@ -495,6 +498,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         text += part;
       },
     });
+    if(called) throw Error('checkpoint_tool_call');
     return recovery ? recovery.finish(text) : text;
   }
   const widgets=widgetHost(main.rawDb);
@@ -509,7 +513,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   }
   const context = createContextCompactor({
     store: contextStore,
-    requestSummary:args=>requestSummary({...args,messages:projectWidgets(args.messages)}),
+    requestSummary:args=>checkpointRequest(args,requestSummary,projectWidgets),
     estimateBudget: async ({ sessionId, model, latestUser }) => {
       const mainChat = sessionId === mainSessionId;
       const role = mainChat ? 'assistant' : 'task';
