@@ -46,3 +46,24 @@ Flutter widget、本地合成响应。按挂载后稳定窗口计数，单次事
 ## 五分钟内的界面复验
 
 固定亮度、相同网络与电源条件，在两个版本分别做同一流程。0–1 分钟停留空主聊，1–2 分钟用测试数据观察运行中任务与待批提示，2–3 分钟进入任务详情、滚动和返回，3–4 分钟切后台再回到前台，检查审批、通知和末条消息，最后 40 秒在设置导出脱敏诊断，重启前完成。只使用已有测试任务，不批准敏感操作。对照 requests、frameStages、uiProcessSamples、runtimeTrace.samples，查 UI/raster 超帧、CPU 增量和 RSS 趋势。帧率、耗电、温度、系统杀进程、实际 QEMU 启动和审批通知到屏延迟均 UNKNOWN。电量需另做等时长长测。
+
+## 宿主、通知和 Ubuntu
+
+对照同一官方 SHA 的 packages/local-runtime-v2/src/infra/scheduler/index.ts（restoreTimer、createTimer、stop），仅需执行的计划持有时钟，定时器 unref，停止时释放。移动端保留 SQLite、Android 唤醒和合并时钟，不为每个任务增加原生闹钟。
+
+* bunny-wake-runtime.mjs 按种类记最早到期时间，单 timer、同类互斥，clock 不被模型占用阻塞，close 清空并等待在途操作。原 bunny-preview.mjs 在 2.5 s 后无条件每 10 s 重排，空计划 600 s 理论 60 次。改为 bunny-schedules.mjs 在启动查一次，只有可执行计划才按原 10 s 续排。用 tick 已读快照，外部调用前重排，末个任务退出最多一次收尾检查。新建、启用、编辑、回访改期后唤醒。模拟 600 s 无计划启动检查 1 次，继续空闲 0/min。显式唤醒、网络恢复、系统通知查询另计。
+* BunnyNotifications.kt 首次 1 s，随后固定延迟 5 s。通知仍查待办和 wakeState，BunnyBackground.sync 负责系统计划。没有关闭原生提醒或降低频率。该路径仍会查询 SQLite，不能把上述数字解读为整个进程的唤醒次数。
+* bunny-preview.mjs 只在任务路径连接 ubuntuSessions，终态释放。bunny-ubuntu-runtime.mjs 的 status 不启动 Guest。TaskBroker.java 在 run 路径按需 factory.open，运行中不参与空闲释放，120 s 空闲回收，有压力时检查 30 s 和传输/审批条件。Linux Preview 在原生桥入口先记异常调用再拒绝，三轮普通聊天、progress 和 inbox 的 Ubuntu 请求及模拟 QEMU 启动数均 0。没有实际启动 Android Worker 或测量设备进程。
+
+## 回归命令
+
+从仓库根执行。Flutter 3.47.9 离线解析，test_api 0.7.12 与仓库锁文件有差异，未提交本机锁文件和生成代码。Node v24.22.3 使用已有依赖和 Linux SQLite 探针。以下均为宿主测试，Flutter 96、Node 164、Linux Preview 两个脚本通过，各组失败 0、跳过 0。
+
+```bash
+export PATH=/workspace/flutter/bin:$PATH DSH_TEST_FONT_DIR=/workspace/fonts FLUTTER_SUPPRESS_ANALYTICS=true
+(cd dsh-go/app; HOME=/workspace/fhome flutter test --no-pub --reporter expanded --concurrency=1 test/bots/bunny_performance_test.dart test/bots/bunny_poll_wiring_test.dart test/bots/bunny_poll_policy_test.dart test/bots/bunny_{tasks,schedules,notifications,motion,diagnostics}_test.dart test/bots/bunny_home_test.dart)
+h=dsh-go/runtime/minimax-bot-host
+m=dsh-go/tooling/android-node-probe
+node --test --test-concurrency=2 $h/bunny-{background*,sched*,task*,workbench*}.test.mjs $m/test-bunny-{chief-runtime,continuity,permission-decisions}.mjs dsh-go/runtime/bunny-ubuntu/test/broker/*.test.mjs
+cd $m; node test-bunny-store.mjs --preview /workspace/runtimeA3 /workspace/pin16 && for x in performance background; do python test-bunny-$x-preview.py /workspace/runtimeA3 /workspace/sqlite16/libmbot_sqlite_probe.so /workspace/repo/dsh-go/tooling/android-node-probe/build/sqlite-probe/wrapper.cjs || exit; done
+```

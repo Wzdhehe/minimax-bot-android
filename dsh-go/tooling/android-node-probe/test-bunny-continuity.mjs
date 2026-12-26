@@ -326,10 +326,15 @@ for(const status of ['missed','reviewed']) test(status+' check requires explicit
   }
   const job=f.items()[0];
   assert.equal(job.status,status);
+  const timers=[];
+  f.s.start({externalClock:true,requestClock:delay=>timers.push(delay)});
+  await f.s.tick();
+  assert.deepEqual(timers,[2500]);
   const patch={op:'reschedule',id:job.id,version:job.version,runAtMs:f.clock+900000};
   assert.throws(()=>f.s.handle({...patch,prompt:'changed'}));
   f.s.handle(patch);
   assert.throws(()=>f.s.handle(patch),/version_conflict/);
+  assert.deepEqual(timers,[2500,0]);
   await f.restart();
   await f.s.tick();
   assert.equal(f.visits,0);

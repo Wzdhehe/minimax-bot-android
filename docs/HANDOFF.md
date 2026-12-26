@@ -1135,3 +1135,7 @@ flowchart LR
 ## V4 A · 前台轮询与隐藏页面
 
 基于 02ed295，保留协调者诊断和审批接线。可见性代次、慢读合并、长空闲退避和动画暂停见 [A 报告](qa/bunny-v4-performance.md)。Flutter 96 通过，失败/跳过 0。未构建 APK，帧耗、温度和耗电待设备对照。
+
+## V4 A · 宿主时钟与启动边界
+
+接 e37bb36。空定时队列不再持续每 10 秒扫描，新增或恢复计划会重启外部时钟。通知、显式唤醒、运行中任务和独立 UID 保持原逻辑。Node 164、Linux Preview 2 通过，失败/跳过 0。模拟聊天三轮 Ubuntu 桥接 0，Android 进程与电池未测。[命令与真机复验](qa/bunny-v4-performance.md)

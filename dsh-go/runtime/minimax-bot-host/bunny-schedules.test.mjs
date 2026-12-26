@@ -483,3 +483,47 @@ test('cron run pages keep tied creation times stable, preserve interrupted statu
   await f.close();
   f.db.close();
 });
+
+test('external clock sleeps through ten idle minutes, restarts on create and resume, and drains on delete', async () => {
+  const f = fixture();
+  let due = Infinity, elapsed = 0, reads = 0;
+  const arm = delay => { due = Math.min(due, elapsed + delay); };
+  const schedules = f.start();
+  schedules.start({externalClock:true, requestClock:arm});
+  assert.equal(due, 2500);
+  async function run(ms) {
+    for (const end = elapsed + ms; elapsed < end;) {
+      const step = Math.min(end, due) - elapsed;
+      f.advance(step);
+      elapsed += step;
+      if (elapsed === due) {
+        due = Infinity;
+        assert.ok(++reads < 200, 'unexpected hot loop');
+        await schedules.tick();
+      }
+    }
+  }
+  await run(600000);
+  assert.equal(reads, 1);
+  const job = schedules.handle({op:'create', requestId:randomUUID(), kind:'task', timezone:'UTC',
+    prompt:'test', scheduleType:'once', runAtMs:f.now()+60000});
+  assert.ok(due <= elapsed + 10000);
+  await run(20000);
+  assert.ok(reads >= 3);
+  const paused = schedules.handle({...job,op:'pause'});
+  await run(10000);
+  assert.equal(due, Infinity);
+  schedules.handle({...paused,op:'resume'});
+  await run(30000);
+  assert.equal(f.list()[0].status, 'submitted');
+  await run(10000);
+  assert.equal(due, Infinity);
+  const future = schedules.handle({op:'create', requestId:randomUUID(),kind:'reminder',timezone:'UTC',
+    prompt:'later',scheduleType:'once',runAtMs:f.now()+60000});
+  schedules.handle({...future,op:'delete'});
+  await run(10000);
+  assert.equal(due, Infinity);
+  await schedules.close();
+  await f.close();
+  f.db.close();
+});

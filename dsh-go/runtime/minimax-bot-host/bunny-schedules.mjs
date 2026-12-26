@@ -206,7 +206,15 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   const paused = job => job.status === 'paused' || (job.scheduleType === 'cron' &&
     job.disabled === true && job.nextAtMs == null && ['submitted','reviewed'].includes(job.status));
   function handle(body) { return change(body,false); }
+  let requestClock;
   function change(body,approved) {
+    const result = applyChange(body,approved);
+    // An idle external clock has no timer. Only admitted changes can restart it.
+    // Follow-up reschedule returns an id/version receipt, not a full job.
+    if (!closed && (result?.nextAtMs != null || body.op === 'reschedule')) requestClock?.(0);
+    return result;
+  }
+  function applyChange(body,approved) {
     check(body && typeof body === 'object');
     const {op, id, version} = body;
     if (op === 'runs') {
@@ -473,7 +481,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     const time = now();
     const claimed = [];
     // Snapshot the clock and persist every claim before awaiting external work.
-    for (const job of manual ? [manual] : list()) {
+    const jobs = manual ? [manual] : list();
+    // Arm before awaiting dispatch. At most one final scan after the last slot.
+    if (!manual && jobs.some(job => !job.disabled && job.nextAtMs != null)) requestClock?.(10000);
+    for (const job of jobs) {
       if (job.disabled || job.status === 'dispatching' || job.nextAtMs == null || (!manual && job.nextAtMs > time)) continue;
       // Offline time never consumes the single approved fetch. Ordinary local
       // alarms still run; keep the pre-existing late-execution cutoffs.
@@ -558,10 +569,14 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       check(typeof sessionId==='string' && sessionId && bind.run(sessionId,runId,sessionId).changes===1);
       db.prepare('INSERT OR IGNORE INTO bunny_cron_reports(runId) VALUES(?)').run(runId);
     },
-    start({externalClock=false}={}) {
+    start({externalClock=false, requestClock:arm}={}) {
       if (timer || closed) return;
       for (const job of list()) if (job.status === 'unknown') track(reconcile(job));
-      if(externalClock) return;
+      if (externalClock) {
+        requestClock = arm;
+        requestClock?.(2500);
+        return;
+      }
       const poll = () => tick().catch(() => {});
       timer = setInterval(poll, 10000);
       timer.unref?.();

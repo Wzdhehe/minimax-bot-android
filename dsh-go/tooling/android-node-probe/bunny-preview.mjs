@@ -886,7 +886,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const wakes=wakeRuntime({
     busy:()=>Boolean(current || saving || pendingTaskWrites || !enabled()),
     handlers:{
-      clock:async()=>{wakes.request('clock',10000);await schedules.tick();},
+      clock:()=>schedules.tick(),
       peer:()=>links.wakeIdle(args=>tasks.append(args),()=>!closed && enabled() && !current && !saving),
       helpers:()=>leaves.drain(),
       reports:()=>chiefWake.drain(),
@@ -2152,8 +2152,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   });
   await transport.listenServer(server);
   const pump = startBotFdIngress({ transport, next: connections.next, signal });
-  schedules.start({externalClock:true});
-  wakes.request('clock',2500);
+  schedules.start({externalClock:true,requestClock:delay=>wakes.request('clock',delay)});
   wakes.request('peer');
   onReady();
   return { done: pump.done, async close() {
