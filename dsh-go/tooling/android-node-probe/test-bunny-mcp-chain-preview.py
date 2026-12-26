@@ -5,6 +5,8 @@ from preview_fixture import fixture, preview_parts
 
 head, tail = preview_parts()
 head = head.replace("['assistant'] * 25","['assistant'] * 48")
+# Extra approval turns need separate HTTP sockets in addition to the model FDs.
+head=head.replace("range(200 if step == 12 else 100)", "range(180)")
 head=head.replace('const modelIds =','let counter=0;const modelIds =')
 start = head.index("    if (web?.browser === 'status')")
 head=head[:start]+"""
@@ -121,6 +123,28 @@ scenario=r"""
                 reads=[q for q in (json.loads(f.read_text()) for f in Path(work).glob('mcp-[0-9]*')) if q['op']=='calendar']
                 assert len(reads)==1 and reads[0]['approval']==card['requestId'],reads
                 request('bunny/send',decision,expect=409)
+                for name,op,args in [('android_clock_read','clock',{}),
+                        ('android_location_get','location',{}),
+                        ('android_alarm_set','alarm',dict(at='2026-03-02T07:15',label='coffee'))]:
+                    reply(owner='local',services=[],clock=local,location=local)
+                    action(name,args)
+                    request('bunny/send',dict(text='Check device '+op))
+                    row=wait_for('completed')['messages'][-1]
+                    card=row['ask']['permission']
+                    assert card['action']==name and card['targetVersion']
+                    decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                        **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                    reply(owner='local',services=[],clock=local,location=local)
+                    reply(data='private-device-result')
+                    response('Checked '+op)
+                    request('bunny/send',decision)
+                    transcript=wait_for('completed')['messages']
+                    assert 'Checked '+op in transcript[-1]['text'],transcript[-1]
+                    assert 'private-device-result' not in json.dumps(transcript)
+                    request('bunny/send',decision,expect=409)
+                    calls=[q for q in (json.loads(f.read_text()) for f in Path(work).glob('mcp-[0-9]*')) if q['op']==op]
+                    assert len(calls)==1 and calls[0]['approval']==card['requestId'],calls
+                    assert all(calls[0][k]==v for k,v in args.items())
 """
 exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
-print('PASS: Linux Android bootstrap MCP catalog, approval, native stream, discovery, read-only calendar and duplicate rejection')
+print('PASS: Linux Android bootstrap MCP catalog, approval, native stream, discovery, calendar, clock, alarm, location and duplicate rejection')
