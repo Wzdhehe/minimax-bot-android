@@ -27,3 +27,11 @@
 [比对运行](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/51947571581) 对两次不同提交构建分别检查仓库、生产输入、外层摘要、ZIP 成员、来源树、版本、Android API 26、16 KiB、依赖、Node ABI 137、full ICU 与两份上游许可 Git blob。排除 build-info.json 后 1104 项逐项相同。第二次使用编译缓存，不能视作独立冷编译。原始 artifact 于 2027-01-02 12:19 UTC 到期，过期后须重新构建、复核并锁定。compare_run 可指定第二次运行，仅比对，无发布权限。
 
 Termux 两个旧链接失效。使用官方 termux-packages 密钥 CC72CF8BA7DBFA0182877D045A897D96E57CF20C 验证 2026-12-26 06:42 UTC 的 InRelease，核对 aarch64 Packages 摘要 a977be3283600ea39f7e37358cab32f87d1523ecb6817c7ba4d09606395f9f6f 及两个包字节。更新 liblz4 1.12.0 与 libslirp 4.9.9。70 个 ELF 合计 69043232 字节，非 APK 压缩占用。
+
+## 发布后复验
+
+直链回读与 GitHub Asset 摘要及原构建记录一致。ZIP CRC、单架构、原生库无相同字节副本、libnode.so、许可证、签名、合并清单和 ELF 对齐通过静态检查。二进制扫描中的 11 段 PEM 与锁定的 Termux libgnutls 原包逐项相符，未发现开发者签名密钥。Dart 字符串误报来自 ask、disk、task 和 mask。此检查不能发现所有秘密。四个库命中调试节字符串，未剥离，后续需在源头验证优化后再重新审阅。Flutter 提示部分插件推荐 NDK 28，宿主仍按已核准生产链使用 27.3.13750724。
+
+合并清单含网络、前台服务、唤醒、开机接收、安装包请求、请求忽略电池优化、录音、位置、日历和闹钟等能力。声明不等于授权。Phone Use 服务默认禁用且须系统绑定权限。Node 和备份服务、Ubuntu Worker 非导出、隔离进程。Worker 检查调用 UID 和死亡通知，Node 授权由宿主传递 FD。浏览器禁用 file/content 和混合内容。仍需设备核查密钥存储、导出组件调用、权限拒绝、诊断脱敏、临时文件和进程退出。仅使用测试账号。
+
+[报告复验](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/51952497235) 已更正原 Actions 备用报告将 14664136 字节十六进制编号依赖分入其他原生库的问题。GitHub Release 的校验清单随报告同步更新，APK 与原构建完全一致。

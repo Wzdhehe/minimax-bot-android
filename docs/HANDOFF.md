@@ -11,7 +11,9 @@
 
 ## T-Bunny-ARM64-SingleAPK-Release-V1
 
-[单 APK 构建与小米 14 验收](qa/ARM64-SINGLE-APK.md)。新增手动 Preview 流程及验包测试，保留 Node 原准入和 Ubuntu 强制内置。源码运行 51928171802 仅用于候选验证，原始归档未找到，尚无 APK 或真机通过结论。
+[构建 51950515210](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/51950515210) 已从 678a2f631fc315f32f5b8d75d2788c0c080f8e4f 生成并发布 [ARM64 Debug Preview](https://github.com/Wzdhehe/minimax-bot-android/releases/tag/bunny-preview-20261226-678a2f631fc3-51950515210-1)。公开直链回读 478404645 字节，SHA-256 fbe5f00f4329d00f1d9c0ce8bf3e69675c6ce21c03dbe65f009785e60af3fb5e。84 个 ARM64 库，静态 16 KiB 验包通过。临时签名，无覆盖升级保证。
+
+[单 APK 构建、来源复核与小米 14 验收](qa/ARM64-SINGLE-APK.md)。使用 source_run 51928171802，旧手工 ZIP 已被复核后的 Actions 候选替代。旧文档中的手工摘要仅适用于历史版本。使用 Release 更正后的体积表。手机独立 UID、模型、WebView、Ubuntu 启动及后台未验，勿作正式版使用。
 
 ## T-Bunny-Context-Engineering-V3
 
