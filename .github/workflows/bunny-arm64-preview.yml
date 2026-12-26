@@ -50,6 +50,12 @@ jobs:
           echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
           python3 -B "$A/gate.py" pins
           python3 -B -m unittest discover -s "$A" -p 'test_release*.py'
+      - name: Verify producer identity and both archive digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B "$P/verify-arm64-source-run.py" "$NODE_RUN" > "$RUNNER_TEMP/source.json"
+          python3 -B "$A/release.py" inputs
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.22.2
@@ -82,12 +88,6 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Verify Flutter lock, pinned plugins and Bunny runtime bundle
         run: bash "$A/dependencies.sh"
-      - name: Verify producer identity and both archive digests
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 -B "$P/verify-arm64-source-run.py" "$NODE_RUN" > "$RUNNER_TEMP/source.json"
-          python3 -B "$A/release.py" inputs
       - name: Build and inspect single Preview APK
         run: bash "$A/release.sh"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

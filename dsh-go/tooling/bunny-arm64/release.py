@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -44,16 +45,42 @@ def extract(outer, target, expected):
             shutil.copyfileobj(src, dst)
 
 
+def review(candidate, info, record, pin):
+    """Review only. No persistent outputs, no effect on the committed admission record."""
+    print('Archive bytes',candidate.stat().st_size,'sha256',sha(candidate),flush=True)
+    print('Source run',info['runId'],info['commit'],info['outerArtifactSha256'],flush=True)
+    with tempfile.TemporaryDirectory() as scratch, zipfile.ZipFile(candidate) as package:
+        members = gate.consumer.safe_members(package)
+        require(package.testzip() is None, 'candidate_crc')
+        for name, blob in [('LICENSE','9cc3315dd388a004c225620b30c5806bba3151d5'),
+                           ('LICENSE-nodejs-mobile','1449f766be059b2b5509d188c7a95d0f8cc223d1')]:
+            actual = subprocess.check_output(['git','hash-object','--stdin'],input=package.read(name))
+            print(name,actual.decode().strip(),flush=True)
+            require(actual.decode().strip()==blob,'upstream_license_changed')
+        root=Path(scratch)
+        gate.consumer.extract(package,members,root)
+        lib=root/'verified-jni'/gate.ABI/'libnode.so'
+        headers=root/'node-headers'
+        print('Library',sha(lib),'config',sha(headers/'config.gypi'),flush=True)
+        print('ELF',gate.consumer.check_android_elf(lib,gate.SYSTEM),flush=True)
+        gate.consumer.check_headers(headers,record)
+        require(sha(lib)==record['librarySha256'],'independent_library_review_required')
+        expected=dict(record,producer=dict(record['producer'],commit=info['commit']))
+        gate.consumer.check_metadata(json.loads(package.read('build-info.json')),expected,pin)
+        print('Unchanged library, ICU configuration, versions, licenses and producer inputs',flush=True)
+
+
 def inputs(tmp):
     info = json.loads((tmp/'source.json').read_text())
     artifact = tmp/'artifact.zip'
     with artifact.open('xb') as dst:
         subprocess.run(['gh','api',f"repos/{info['repository']}/actions/artifacts/{info['artifactId']}/zip"],
-                       check=True,stdout=dst)
+                       check=True,stdout=dst,stderr=subprocess.DEVNULL)
     candidate = tmp/'node.zip'
     extract(artifact, candidate, info['outerArtifactSha256'])
     record, pin = gate.provenance()
     print('Candidate SHA256', sha(candidate), 'reviewed', record['archiveSha256'], flush=True)
+    review(candidate, info, record, pin)
     gate.inspect_archive(candidate, record, pin)
     sql = json.loads((PROBE/'sqlite-runtime-pin.json').read_text())
     require(sql['url'].startswith('https://registry.npmjs.org/better-sqlite3/'), 'sqlite_source')
