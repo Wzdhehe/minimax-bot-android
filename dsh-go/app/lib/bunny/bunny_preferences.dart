@@ -419,7 +419,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                   section(l.bunnyNavAbout, [
                     tile('diagnostics', Icons.description_outlined,
                       home.label('导出诊断日志', 'Export diagnostics'),
-                      action: () => exportBunnyLog(context),
+                      action: () => exportBunnyLog(context, runtimeTrace: home.client._diagnostics),
                     ),
                     tile(
                       'licenses',

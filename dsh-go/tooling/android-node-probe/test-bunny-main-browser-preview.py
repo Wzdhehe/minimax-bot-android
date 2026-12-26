@@ -53,6 +53,10 @@ scenario = r"""
                 request('bunny/send',decision)
                 assert 'Example Domain' in wait_for('completed')['messages'][-1]['text']
                 request('bunny/send',decision,expect=409)
+                diag=request('bunny/diagnostics')
+                assert any(r['stage']=='approval' and r['status']=='allowed' for r in diag['events']),diag
+                assert any(r.get('tool')=='browser' and r['status']=='completed' for r in diag['events'])
+                assert 'example.com' not in json.dumps(diag) and card['requestId'] not in json.dumps(diag)
                 calls=[json.loads(line) for line in Path(work,'browser-log').read_text().splitlines()]
                 assert [c['browser'] for c in calls]==['status','status','status','navigate','inspect','status'],calls
                 nav,inspect=calls[3:5]

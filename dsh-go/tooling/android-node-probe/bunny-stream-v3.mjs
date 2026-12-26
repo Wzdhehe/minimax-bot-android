@@ -57,7 +57,7 @@ export async function streamSafely(client, options, enabled, check, sleep=delay,
 async function streamAttempts(client, options, enabled, check, sleep, idleMs) {
   // Only a transactional consumer can discard an incomplete attempt. A callback
   // must never reach the transport, which also serves ordinary non-replayable streams.
-  const {discardAttempt, ...transport} = options;
+  const {discardAttempt, onDiagnosticRetry, ...transport} = options;
   for(let retries=0;;retries++) {
     check();
     options.signal?.throwIfAborted();
@@ -115,6 +115,7 @@ async function streamAttempts(client, options, enabled, check, sleep, idleMs) {
     const ms=pause(failure,retries);
     if (ms===null) throw failure;
     if (seen) discardAttempt();
+    onDiagnosticRetry?.(failure);
     await sleep(ms,undefined,{signal:options.signal});
   }
 }

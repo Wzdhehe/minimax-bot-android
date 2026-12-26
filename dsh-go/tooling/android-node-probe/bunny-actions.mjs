@@ -1152,7 +1152,7 @@ function deliverTargetState(store, params) {
 
 import {backgroundTurns} from '../../runtime/minimax-bot-host/bunny-background-turns.mjs';
 export async function coordinate(run, options, markRead) {
-  const frames = {};
+  const frames = {trace:options.diagnostics?.begin(run)};
   const checkpoint=run.role==='task'?options.checkpoint:null;
   try {
     const lifecycle=run.role!=='child' && options.toolRuntime?.lifecycle;
@@ -1161,7 +1161,11 @@ export async function coordinate(run, options, markRead) {
     const result=await coordinateTurn(run,options,markRead,frames);
     if(lifecycle && !run.ask)await lifecycle('Stop',ctx);
     if(!run.ask) checkpoint?.finish();
+    frames.trace?.finish(run.ask?.permission?'awaiting_approval':run.ask?'awaiting_user':'completed');
     return result;
+  } catch (error) {
+    frames.trace?.finish(options.signal?.aborted?'aborted':'failed',error);
+    throw error;
   } finally {
     run.widgetDraft=null;
     await frames.children?.close();
@@ -1227,6 +1231,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
   let toolSequence = 0;
   let thinkingStep = 0;
   function emitToolCall(event) {
+    frames.trace?.tool(event);
     if(isRemote(event.name)) event={...event,args:undefined,description:undefined,result:undefined};
     if(!event.parentSequence && run.role==='task') {
       progress?.event(event);
@@ -1554,7 +1559,9 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
     let streamedUsage = null;
     let cached=0;
     progress?.before();
+    const trace=frames.trace?.model();
     const retries=await streamSafely(client,{ ...model, request, signal,
+      onDiagnosticRetry:trace?.retry,
       // No tool or assistant text has been published by streamOnce yet.
       // Discard just this model step, keeping previous committed results.
       discardAttempt() {
@@ -1572,6 +1579,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
         thinkingTruncated=false;
       },
       onEvent(e) {
+      trace?.event(e);
       cached=Math.max(cached,cacheTokens(e));
       check();
       if (!e || e.error || e.type === 'error' || e.type === 'response.failed' || e.type === 'response.incomplete') {
@@ -1661,7 +1669,11 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
           }
         }
       }
-    } }, Boolean((execution || agent==='assistant') && !request.mbot_phone_frame && !request.mbot_browser_frame && !file && !turnFiles.attachments?.items?.length && !run.permission),check);
+    } }, Boolean((execution || agent==='assistant') && !request.mbot_phone_frame && !request.mbot_browser_frame && !file && !turnFiles.attachments?.items?.length && !run.permission),check).catch(error=>{
+      trace?.finish(error);
+      throw error;
+    });
+    trace?.finish();
     if (agent==='assistant') run.sentState=snapshot;
     progress?.received();
     progress?.usage(streamedUsage,cached,retries,plan);

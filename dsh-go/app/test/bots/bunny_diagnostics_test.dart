@@ -34,10 +34,16 @@ void main() {
   testWidgets('context metrics export only bounded counters and known labels', (tester) async {
     final log = BunnyLog();
     log.observeContext({
-      'count': 2, 'secret': 'secret',
+      'count': 2,
+      'secret': 'secret',
       'samples': List.filled(30, {
-        'role': 'task', 'change': 'secret', 'input': 30, 'output': -1,
-        'cacheRead': 'secret', 'body': 'secret', 'elapsedMs': 7,
+        'role': 'task',
+        'change': 'secret',
+        'input': 30,
+        'output': -1,
+        'cacheRead': 'secret',
+        'body': 'secret',
+        'elapsedMs': 7,
       }),
     });
     final text = await log.report();
@@ -143,5 +149,57 @@ void main() {
     expect(find.text('保存文件'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('separate failures, bounded trace and performance counters survive polling', (tester) async {
+    final log = BunnyLog();
+    log.observeState({
+      'terminal': 'failed',
+      'messages': [
+        {'role': 'user', 'failure': 'provider_timeout'},
+      ],
+    });
+    log.browser({'phase': 'network', 'url': 'secret'});
+    for (var i = 0; i < 230; i++) {
+      log.record(i.isEven ? 'state' : 'task', 'ok');
+    }
+    log.request('state', 22, failed: true);
+    log.frameSample(20000, 300);
+    final row = {
+      'stage': 'model',
+      'code': 'provider_timeout',
+      'status': 'failed',
+      'role': 'assistant',
+      'mode': 'secret',
+      'args': 'secret',
+      'tool': 'secret',
+      'step': -1,
+      'ms': 12,
+    };
+    final text = await log.report(
+      runtimeTrace: () async => {
+        'events': List.filled(105, row),
+        'failures': [row],
+        'samples': [
+          {'cpuMs': 2, 'raw': 'secret'},
+        ],
+      },
+    );
+    expect(text, isNot(contains('secret')));
+    final data = jsonDecode(text);
+    expect(data['recentFailures'][0]['result'], 'provider_timeout');
+    expect(data['recentFailures'][1]['result'], 'network');
+    expect(data['runtimeTrace']['events'], hasLength(96));
+    expect(data['runtimeTrace']['failures'][0]['code'], 'provider_timeout');
+    expect(data['runtimeTrace']['failures'][0]['step'], isNull);
+    expect(data['runtimeTrace']['samples'][0]['cpuMs'], 2);
+    expect(data['requests']['state']['exceptions'], 1);
+    expect(data['frameStages']['over16667Us'], 1);
+  });
+
+  testWidgets('runtime trace failure does not prevent export', (tester) async {
+    final text = await BunnyLog().report(runtimeTrace: () async => throw Exception('secret'));
+    expect(text, isNot(contains('secret')));
+    expect(jsonDecode(text)['runtimeTrace']['available'], false);
   });
 }

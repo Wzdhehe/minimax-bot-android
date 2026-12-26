@@ -80,11 +80,12 @@ class BunnyClient {
 
   Future<T> _trace<T>(String action, Future<T> Function() work) async {
     final clock = Stopwatch()..start();
+    var threw = false;
     try {
       final result = await work();
       Object? code = 'ok';
       if (result is Map && action == 'state') {
-        bunnyLog.observeContext(result['contextMetrics']);
+        bunnyLog.observeState(result);
         code = result['terminal'] ?? 'ok';
       }
       if (result is Map && action == 'task') {
@@ -96,6 +97,7 @@ class BunnyClient {
       }
       return result;
     } catch (e) {
+      threw = true;
       bunnyLog.record(action, switch (e) {
         TimeoutException() => 'timeout',
         SocketException() => 'offline',
@@ -108,7 +110,14 @@ class BunnyClient {
         _ => 'failed',
       }, ms:clock.elapsedMilliseconds);
       rethrow;
+    } finally {
+      bunnyLog.request(action, clock.elapsedMilliseconds, failed: threw);
     }
+  }
+
+  Future<Object?> _diagnostics() async {
+    if (_base == null || _auth == null) return null;
+    return _request('diagnostics', null);
   }
 
   Future<void> _connect() async {
@@ -526,6 +535,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _refreshSettings();
       return;
     }
+    bunnyLog.watchFrames();
     WidgetsBinding.instance.addObserver(this);
     _browserTask = BunnyBrowser.state.value?['task'] as String?;
     BunnyBrowser.watch();
@@ -566,6 +576,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   String? _browserTask;
   void _browserChanged() {
+    bunnyLog.browser(BunnyBrowser.state.value);
     final task = BunnyBrowser.state.value?['task'] as String?;
     if (!mounted || _browserTask == task) return;
     setState(() => _browserTask = task);
@@ -574,6 +585,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (widget.taskChat == null) bunnyLog.unwatchFrames();
     BunnyBrowser.state.removeListener(_browserChanged);
     WidgetsBinding.instance.removeObserver(this);
     _noticeTaps?.cancel();
@@ -3356,7 +3368,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                       child: Text(label('重试', 'Retry')),
                                     ),
                                     TextButton(
-                                      onPressed: () => exportBunnyLog(context),
+                                      onPressed: () => exportBunnyLog(context, runtimeTrace: client._diagnostics),
                                       child: Text(label('导出诊断日志', 'Export diagnostics')),
                                     ),
                                   ],

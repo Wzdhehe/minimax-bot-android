@@ -3,6 +3,14 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## 小米 14 诊断导出第二版
+
+设置与启动失败页均可导出。保留 v1 顶层字段，diagnosticsRevision 为 2。先看 recentFailures 和 runtimeTrace.failures，按 turn 和 seq 对照 runtimeTrace.events 中的权限模式、审批、工具执行和模型重试。无法映射的错误标为 unknown。运行时不可达仍能导出本地记录。仅保留当前进程的有界记录，复现后重启前导出。
+
+requests、frameStages、uiProcessSamples、runtimeTrace.samples 用于比较请求量、慢帧阶段、CPU 累计值和 RSS。采样由现有活动和导出触发。系统电量与热状态属于整机，进程数据不可简单相加。未新增权限或后台定时器。受认证的本地诊断接口仅返回白名单事件，不带消息、工具参数、URL、凭据和原始异常。
+
+宿主 Node 635 项、Flutter 诊断 7 项与主页 10 项、Kotlin/JVM 4 项、Linux Preview 主聊浏览器集成通过。Dart 分析有 8 条 info。尚未构建 APK 或实测小米功耗、系统计数器及真机链路。
+
 ## 小米 14 首轮反馈任务分配
 
 真机基线 678a2f631fc3。独立任务书按 [A 性能](qa/bunny-v4-assignments/A-performance.md)、[B 审批](qa/bunny-v4-assignments/B-permission.md)、[C 浏览器](qa/bunny-v4-assignments/C-browser.md)、[D 聊天](qa/bunny-v4-assignments/D-chat.md)、[MCode 回归](qa/bunny-v4-assignments/MCode-QA.md) 划分。诊断采集与导出由协调者负责。任务分配不代表已完成。
