@@ -10,6 +10,7 @@ checkout() {
   git -C "$3" checkout -q --detach FETCH_HEAD
   test "$(git -C "$3" rev-parse HEAD)" = "$2"
 }
+checkout MiniMax-AI/minimax-code 787f87af8420e55fb7f3c51e254db696e6eb3ab2 "$RUNNER_TEMP/runtime-source"
 checkout MiniMax-AI/minimax-code 83d6ef829e74471eef2ab0adfac9fad361c71967 "$OFFICIAL"
 checkout mcode-webui/minimax-code 78ff70e617f6a778b799f2759d4b362de9fa512f "$WEBUI"
 for tool in model-sdk-probe mobile-runtime-bundle bunny-plugins; do
@@ -33,5 +34,5 @@ import os,sys
 from pathlib import Path
 sys.path.insert(0,sys.argv[1])
 import gate
-gate.common.bundle_preview(gate.common.sources(None),Path(os.environ['RUNNER_TEMP'])/'bundle-check')
+gate.common.bundle_preview(gate.common.sources(Path(os.environ['RUNNER_TEMP'])/'runtime-source'),Path(os.environ['RUNNER_TEMP'])/'bundle-check')
 CHECK

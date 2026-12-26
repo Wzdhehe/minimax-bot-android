@@ -3,7 +3,7 @@
 set -euo pipefail
 : "${ANDROID_HOME:?}" "${RUNNER_TEMP:?}" "${A:?}" "${U:?}"
 export ORG_GRADLE_PROJECT_mbotPython="$(command -v python3)"
-python3 -B "$A/gate.py" prepare --sdk "$ANDROID_HOME" --node "$RUNNER_TEMP/node.zip" --sqlite "$RUNNER_TEMP/sqlite.tgz"
+python3 -B "$A/gate.py" prepare --source "$RUNNER_TEMP/runtime-source" --sdk "$ANDROID_HOME" --node "$RUNNER_TEMP/node.zip" --sqlite "$RUNNER_TEMP/sqlite.tgz"
 python3 -B "$A/gate.py" verify --sdk "$ANDROID_HOME"
 python3 -B "$U/assemble.py" --build-apk
 apk=dsh-go/app/build/app/outputs/flutter-apk/app-arm64-debug.apk
