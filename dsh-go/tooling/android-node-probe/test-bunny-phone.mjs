@@ -325,3 +325,16 @@ test('main chat exposes only ready device plugins, no worker required',async()=>
     }}},()=>{});
   }
 });
+
+test('long presses and horizontal scrolling are distinct exact approvals',async()=>{
+  const plan={app,mode:'apply',steps:[{op:'long_press',target:'Options'},{op:'scroll',target:'right'},{op:'expect',target:'Page'}]};
+  assert.equal(phoneQuestion(plan),'Phone Use · demo.app · apply\n1. 长按「Options」\n2. 滚动「right」\n3. 核对「Page」\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？');
+  const c=native(2);
+  const result=JSON.parse(await runPhone(c,model,null,{...permission,params:plan}));
+  assert.deepEqual(result.completed,[1]);
+  assert.equal(result.attempted,2);
+  assert.deepEqual(c.calls.map(x=>x.phone),['start','step','step','end']);
+  for(const step of [{op:'long_press',target:'Password'},{op:'scroll',target:'diagonal'},{op:'long_press',target:'Options',x:20}])
+    assert.equal(phoneQuestion({...plan,steps:[step]}),null);
+  assert.equal(phoneQuestion({...plan,mode:'watch'}),null);
+});

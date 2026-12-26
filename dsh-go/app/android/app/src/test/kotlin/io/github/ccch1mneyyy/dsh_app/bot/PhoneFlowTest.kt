@@ -39,6 +39,19 @@ class PhoneFlowTest {
     private fun approve() = gate.approve(id,PhonePlan(plan).question,app!!)
     private fun send(data:JSONObject) = gate.handle(data,{app},{surface},{cancelled})
     private fun step(i:Int,key:String="session1") = send(JSONObject().put("phone","step").put("session",key).put("index",i))
+    @Test fun horizontalScrollAndLongPressBindExactActions() {
+        val steps = plan.getJSONArray("steps")
+        steps.getJSONObject(0).put("op","long_press")
+        steps.getJSONObject(1).put("op","scroll").put("target","left")
+        assertTrue(PhonePlan(plan).question.contains("1. 长按「Search」\n2. 滚动「left」"))
+        approve()
+        steps.getJSONObject(0).put("op","tap")
+        assertFalse(send(start).getBoolean("ok"))
+        assertTrue(calls.isEmpty())
+        steps.getJSONObject(1).put("target","diagonal")
+        assertThrows(PhoneStop::class.java) { PhonePlan(plan) }
+    }
+
     @Test fun revokeOnlyPendingMatchingGrantAndRetry() {
         val question = PhonePlan(plan).question
         approve()
@@ -344,6 +357,8 @@ class PhoneSafetyTest {
     }
     @Test fun markerStaysInTargetAndIndicatesFingerMotion() {
         fun travel(op: String, target: String, height: Float) = PhoneTrace.travel(PhoneStep(op,target),height,2f)
+        assertEquals(-56f,travel("scroll","right",100f),.01f)
+        assertEquals(56f,travel("scroll","left",100f),.01f)
         assertEquals(0f,travel("tap","ok",48f),0f)
         assertEquals(-56f,travel("scroll","down",100f),.01f)
         assertEquals(56f,travel("scroll","up",100f),.01f)

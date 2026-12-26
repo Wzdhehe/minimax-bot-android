@@ -19,6 +19,12 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.ScreenMask
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
+private fun horizontalAction(target: String): Node.AccessibilityAction? = when (target) {
+    "left" -> Node.AccessibilityAction.ACTION_SCROLL_LEFT
+    "right" -> Node.AccessibilityAction.ACTION_SCROLL_RIGHT
+    else -> null
+}
+
 private val protectedAction = Regex("删除|移除|清空|发送|提交|下单|购买|转账|授权|允许|分享|发布|确认|安装|卸载|拨打|delete|remove|clear all|send|submit|buy|purchase|transfer|allow|share|publish|confirm|install|call now", RegexOption.IGNORE_CASE)
 
 // Coalesce changes during a scan into one trailing scan, including a late login sheet.
@@ -248,7 +254,8 @@ class BunnyPhoneService : AccessibilityService() {
                 view = snapshot(app)
                 ensurePhone(view.window == window,"window_changed")
                 matches = view.items.filter {
-                    if (step.op == "scroll") it.node.isScrollable
+                    if (step.op == "scroll") it.node.isScrollable &&
+                        (horizontalAction(step.target)?.let { action -> it.node.actionList.contains(action) } ?: true)
                     else it.label == step.target && it.label != "[redacted]" && (step.op != "input" || it.editable)
                 }
                 if (step.point != null) {
@@ -293,10 +300,13 @@ class BunnyPhoneService : AccessibilityService() {
             check()
             val accepted = when (step.op) {
                 "tap" -> node.isClickable && node.performAction(Node.ACTION_CLICK)
+                "long_press" -> !node.isEditable && node.isLongClickable && node.performAction(Node.ACTION_LONG_CLICK)
                 "input" -> node.isEditable && node.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
                     putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.value)
                 })
-                "scroll" -> node.performAction(if (step.target=="down") Node.ACTION_SCROLL_FORWARD else Node.ACTION_SCROLL_BACKWARD)
+                "scroll" -> node.isScrollable && (horizontalAction(step.target)?.let { action ->
+                    node.actionList.contains(action) && node.performAction(action.id)
+                } ?: node.performAction(if (step.target=="down") Node.ACTION_SCROLL_FORWARD else Node.ACTION_SCROLL_BACKWARD))
                 else -> false
             }
             ensurePhone(accepted,"action_rejected")
@@ -325,7 +335,7 @@ class BunnyPhoneService : AccessibilityService() {
                     if (after.window == window && node.refresh() && !node.isPassword && node.text?.toString()==step.value)
                         return verified(after)
                 } else if (after.labels() != before || after.window != window ||
-                    (item.editable && node.refresh() && node.isFocused)) {
+                    (step.op == "tap" && item.editable && node.refresh() && node.isFocused)) {
                     return verified(after)
                 }
             } while (SystemClock.elapsedRealtime()<deadline)

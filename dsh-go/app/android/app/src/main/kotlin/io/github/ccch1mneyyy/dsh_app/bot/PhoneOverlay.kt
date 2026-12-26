@@ -95,6 +95,7 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
         private val box = Rect()
         private var start = -1L
         private var travel = 0f
+        private var horizontal = false
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
 
         fun play(bounds: Rect, step: PhoneStep) {
@@ -103,7 +104,8 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
             box.set(bounds)
             box.offset(-origin[0],-origin[1])
             if (!box.intersect(0,0,width,height)) return
-            travel = PhoneTrace.travel(step,box.height().toFloat(),d)
+            horizontal = step.op == "scroll" && step.target in setOf("left","right")
+            travel = PhoneTrace.travel(step,(if (horizontal) box.width() else box.height()).toFloat(),d)
             start = SystemClock.uptimeMillis()
             invalidate()
         }
@@ -112,6 +114,8 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
             if (start < 0) return
             val t = (SystemClock.uptimeMillis()-start)/PhoneTrace.DURATION.toFloat()
             if (t >= 1f) { start = -1; return }
+            val save = canvas.save()
+            if (horizontal) canvas.rotate(-90f,box.exactCenterX(),box.exactCenterY())
             val x = box.exactCenterX()
             val origin = box.exactCenterY() - travel/2
             val y = origin + travel*(1-(1-t)*(1-t))
@@ -134,6 +138,7 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
                 brush.style = Paint.Style.FILL
                 canvas.drawCircle(x,y,7*d+extra/2,brush)
             }
+            canvas.restoreToCount(save)
             postInvalidateOnAnimation()
         }
     }
@@ -141,7 +146,7 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
 
 internal object PhoneTrace {
     const val DURATION = 430L
-    // Android scroll actions are semantic. Illustrate a vertical finger motion in the node.
+    // Android scroll actions are semantic. Illustrate finger motion in the node.
     fun travel(step: PhoneStep, height: Float, density: Float): Float =
-        if (step.op != "scroll") 0f else minOf(height * .56f,180*density) * if (step.target == "down") -1 else 1
+        if (step.op != "scroll") 0f else minOf(height * .56f,180*density) * if (step.target == "down" || step.target == "right") -1 else 1
 }

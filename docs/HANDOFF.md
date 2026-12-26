@@ -1187,3 +1187,8 @@ flutter test --no-pub --concurrency=1 -r expanded test/bots/bunny_browser_test.d
 基于 abd1ea367cf55d8355aed3834847d57ac7d1f98d，代码阶段止于 67ea14fd。正式进度按宿主消息 ID 落库，区分组件草稿和最终回复。同轮重复进度与尾部回声去重，项目审批后沿用原始 user_words。已派工但模型失败时保留宿主任务链接。结果未知只核对记录，禁止重放旧审批。任务停止、失败和审批过期时暂停未消费要求，通过 queuedHeld 和原版本号显式恢复。带引用或附件的用户限制在提交前交给 C 的 routes.user。详细失败码进轮次事件，保留 Chief 恢复所需状态码。
 
 Linux 宿主 Node 联合 614 通过，4 个 Preview 脚本通过。Flutter 十个文件 138 通过、3 失败、0 跳过。原始 abd1ea36 单独复现相同三项旧审批测试失败，均在 bunny_home_state_test.dart 查找旧的先选后提交或跳过控件。B 的新面板 10 项通过。未改低旧断言，请 B 与协调者对照新的单击、过期及最小化协议迁移。未构建 APK，未使用真实模型或用户设备，小米旧日志不足以判定具体错误。官方对照、命令、交叉验收与 SHA 见 D 组增量包。
+
+## Phone Use · 控件手势
+
+从 098cd39 开始。参考 DeftHand e1232773 的 AgentGestureToolCatalog 和 TapElementToolHandler 行为，独立实现 long_press、scroll left/right，使用系统控件动作和已有窗口复核。未复制 GPL 源码。仅长按唯一的非编辑、可长按控件，横向滚动需目标声明方向，均逐批确认。保留截图命中校验、应用绑定、敏感页保护、停止与单次授权。
+Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin PhoneFlowTest 22 通过。Kotlin 使用本地 API 35 类库与已有 broker 编译产物，无 APK 或真机。需验证厂商自绘控件与长按菜单。

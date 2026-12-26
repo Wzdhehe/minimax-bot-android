@@ -12,6 +12,9 @@ void main() {
     String plan(String steps) => 'Phone Use · demo.app · act\n$steps\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？';
     final valid=plan('1. 点击「搜索」\n2. 滚动「down」');
     expect(BunnyPhone.ordinary(valid,state),isTrue);
+    for (final step in ['1. 长按「搜索」','1. 滚动「left」','1. 滚动「right」']) {
+      expect(BunnyPhone.ordinary(plan(step),state),isFalse);
+    }
     for(final key in state.keys) {
       expect(BunnyPhone.ordinary(valid,{...state,key:null}),isFalse);
     }

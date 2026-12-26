@@ -57,9 +57,10 @@ internal class PhonePlan(json: JSONObject) {
             ensurePhone(value == null || !PhoneSafety.sensitiveValue(value),"protected_action")
             ensurePhone(!select || value == null)
             ensurePhone(mode != "watch" || op in setOf("expect","wait"))
-            ensurePhone(op != "scroll" || target in setOf("up","down"))
+            ensurePhone(op != "scroll" || target in setOf("up","down","left","right"))
             val title = when (op) {
                 "tap" -> "点击"
+                "long_press" -> "长按"
                 "input" -> "填入"
                 "scroll" -> "滚动"
                 "wait" -> "等待"
