@@ -35,3 +35,16 @@ Flutter 独立组件 3/3 通过。覆盖切换计划、零余额、额度、市�
 独立模块 `dart analyze lib/bunny/plugin_compat test/plugin_compat` 无问题，`flutter test --no-pub --concurrency=1 test/plugin_compat` 9/9。涵盖五种命令、未知格式、Phone Use 隔离、重复卡片、串行选文件、取消、过期页面及异常不重试。
 
 基线 018e95946d3f4de83101becc50b0d8be2a009d09 的独立临时副本应用 wiring/mmx-policy.patch 后，运行 `flutter test --no-pub --concurrency=1 test/bots/{mmx_mode,bunny_ask_card,bunny_mmx,bunny_tasks}_test.dart` 51/51。主聊模拟原生通道验证完全访问下生图仅授权一次并传回相同请求 ID 和摘要。使用本地已有 Flutter 依赖及辅助包，国际化生成文件取自基线。未进行真机、付费请求、后台执行或登录代理联调。未构建 APK。
+
+## Codex D 插件与连接器
+
+基线 12fc47ee893a50bad7b8d2d49e935d56d11b819b，独立分支 feat/d-plugin-connectors。依次合并 a44a245、bebd152、d91c505。共享接线可单独导出 `git diff --binary d91c505^ d91c505 > wiring.patch`。合入整个分支后请勿重复应用。按 README 重新生成移动插件包和 Preview。
+
+对照 MiniMax-AI/minimax-code 83d6ef829e74471eef2ab0adfac9fad361c71967 的 docs/plugins/package-format-v1.md、marketplace-v1.schema.json、github-source.ts、github-plugin-importer.ts 与 MCP oauth/discovery.ts。WebUI 保持 78ff70e617f6a778b799f2759d4b362de9fa512f。未调整产品 runtime pin。
+
+- Node 24 构建后，test.mjs、mobile.test.mjs 与四组 probe 测试（mcp-android、tool-runtime-v2、tool-runtime-wiring、tools）共 83 项通过。TEST_BUNDLE=1 另复跑 26 项通过，有重叠。覆盖本地 HTTP/SSE 测试服务、Resources、Prompts、OAuth、工具审批及变更失效。
+- 使用 Dart 匿名下载 vercel-labs/agent-skills@18e8440f8e9eebe072fe1617bf19af957e942a97。初次因根目录 CLAUDE.md 符号链接拒绝，限定普通技能文本后 9 项均在内存数据库完成导入、核对默认关闭、删除。未执行脚本。GitLab gitlab-org/project-templates/express@aa488509eb87aaf3f3516332511853df0b382c86 仅验证按 SHA 下载。
+- Flutter test/plugin_compat 26 项通过。Dart analyze 有 28 条 info，无 error 或 warning。首次稀疏检出缺少测试支持与本地依赖，补齐后复跑。
+- JVM McpMobileTest 和 CalendarWindowTest 共 7 项通过。用 Android 13 Robolectric 类库、ZXing 3.5.3、OkHttp 和 BunnyWeb.kt 提取的 PublicWeb 与 publicWebClient 编译 accounts 包。覆盖日历跨夏令时与全天边界、过期、刷新、撤销故障和传输约束。
+- Linux test-bunny-mcp-chain-preview.py 通过。模拟模型和 Native 流，真实 SQLite、目录安装更新停用删除及审批消费。基于 c59bab12a459534ea211ef05ccc9771f78f7c6f9 的临时 Git 合并树无冲突，另跑 26 项 probe 及同一 Preview 脚本通过。
+- 未构建 APK、未调用付费模型。设备验收需检查系统拒绝与授权、开启后才出现日历工具、审批前切号或关闭后拒绝、重复/跨时区日程，确认无写入。另用测试账号验证系统浏览器 OAuth 回调、Keystore 重启持久化、实际服务的刷新与撤销、SSE 断线及工具权限。动态客户端注册、任意 Git 主机、MiniApp、命令 Hooks 和 stdio 均未开放。
