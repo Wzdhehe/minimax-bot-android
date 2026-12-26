@@ -32,7 +32,7 @@ import {checkEvidence,followupLedger,reviewBridge,observedSources} from './bunny
 import {wakeCalls} from './bunny-chief-calls.mjs';
 import {autonomy,wakeContract,dispatchKey} from './bunny-chief-autonomy.mjs';
 import {dispatchProject} from './bunny-chief-projects.mjs';
-import { browserStatus, MAIN_BROWSER } from './bunny-browser.mjs';
+import { browserPolicy, browserStatus, MAIN_BROWSER } from './bunny-browser.mjs';
 import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
@@ -593,10 +593,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (!(run.permission?.action==='phone_flow' && run.permission.allow)) {
         Object.assign(run,await phoneStatus(ctx.client,run.model,ctx.signal));
       }
-      run.refreshBrowser=()=>browserStatus(ctx.client,ctx.model,ctx.signal);
+      bindBrowser(run,ctx,MAIN_BROWSER,'main');
       run.refreshPhone=()=>phoneStatus(ctx.client,ctx.model,ctx.signal);
       run.requireBrowserSkill=true;
-      Object.assign(run,await browserStatus(ctx.client,run.model,ctx.signal));
+      Object.assign(run,await run.refreshBrowser());
       run.browserLease=browserLeases.get(MAIN_BROWSER)?.lease ?? randomUUID();
       run.onBrowserCommand=()=>browserLeases.set(MAIN_BROWSER,{
         providerId:run.model.providerId,modelId:run.model.modelId,lease:run.browserLease,
@@ -1040,6 +1040,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const ubuntuSessions = createUbuntuSessions();
   // A grant or Ask can span rounds. Retire only on a terminal scheduler event.
   const browserLeases = new Map();
+  const routes=browserPolicy(main.rawDb);
+  function bindBrowser(run,ctx,owner,key) {
+    run.browserAllowed=()=>routes.allowed(key);
+    run.blockBrowser=()=>routes.block(key);
+    run.refreshBrowser=()=>routes.status(key,()=>browserStatus(ctx.client,ctx.model,ctx.signal));
+    run.onBrowserClosed=()=>{
+      if(browserLeases.get(owner)?.lease===run.browserLease)browserLeases.delete(owner);
+      run.browser=false;
+      run.refreshBrowser=null;
+    };
+  }
   function releaseBrowser(session) {
     const owner = browserLeases.get(session);
     browserLeases.delete(session);
@@ -1082,9 +1093,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...(round.recovery || round.peerWake ? {} : {
           ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:taskSkills?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
             signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
-          requireBrowserSkill:true, ...await browserStatus(ctx.client,ctx.model,ctx.signal),
+          requireBrowserSkill:true, ...await routes.status(ctx.sessionId,()=>browserStatus(ctx.client,ctx.model,ctx.signal)),
           refreshPhone:()=>phoneStatus(ctx.client,ctx.model,ctx.signal),
-          refreshBrowser:()=>browserStatus(ctx.client,ctx.model,ctx.signal),
+
           ...(round.permission?.action === 'phone_flow' && round.permission.allow
             ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),
         }),
@@ -1113,6 +1124,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       run.ptc=board.ptc();
       run.ptcEnabled=ptcGuard();
       if (run.ptc) run.ptcStore=ptcStore(run.source.sessionId);
+      if(!round.recovery && !round.peerWake)bindBrowser(run,ctx,ctx.sessionId,ctx.sessionId);
       run.browserLease=browserLeases.get(ctx.sessionId)?.lease ?? randomUUID();
       run.onBrowserCommand=()=>browserLeases.set(ctx.sessionId,{
         providerId:ctx.model.providerId,modelId:ctx.model.modelId,lease:run.browserLease,
@@ -1657,6 +1669,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ? callId : dispatchKey(mainRun.spaceId,prompt,doneWhen)),
       model,
     });
+    if(created?.sessionId && !created.reused && !mainRun.autonomous && !mainRun.cron)
+      routes.inherit(created.sessionId,'main');
     // Bind before kick: even a fast worker can report before dispatch resolves.
     if (mainRun.cron && created?.sessionId) schedules.bindSession(mainRun.cron.runId, created.sessionId);
     if (!handoff && created?.sessionId && !created.reused) chiefWake.track(created.sessionId,mainRun.id);
@@ -1684,6 +1698,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     attachments, localProvider, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run,body) {
+      if(!run.permission && (!body.askId || /浏览器|browser/i.test(body.text))) {
+        routes.user('main',body.text);
+        if(routes.denied('main')) {
+          for(const owner of browserLeases.keys())releaseBrowser(owner);
+        } else if(!routes.allowed('main'))releaseBrowser(MAIN_BROWSER);
+      }
       run.widgetsEnabled=widgets.enabled;
       leaves.supersede();
       // A project approval resumes the original user turn. Never use the
@@ -1704,6 +1724,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
     onFinish(run, status) {
       run.leaves?.finish(status==='completed' && !run.ask);
+      if(status!=='completed' && run.browserLease===browserLeases.get(MAIN_BROWSER)?.lease)releaseBrowser(MAIN_BROWSER);
       if (current === run) { terminal = status; current = undefined; if (!closed) upkeep.touch(); }
       if (status === 'completed' && !run.ask && run.replyId) notice({id:run.replyId, kind:'chat', sessionId:mainSessionId});
       if (run.userId) patch(run.userId, { turn: status });
@@ -2004,12 +2025,19 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if (Number.isSafeInteger(file.size)) extras.fileSize = file.size;
       }
       const result=await tasks.append({
-        onUserAppend:upkeep.capture,
+        onUserAppend:inserted=>{
+          routes.user(body.sessionId,body.text);
+          upkeep.capture(inserted);
+        },
         ...(Object.keys(extras).length ? { extras } : {}),
         sessionId: body.sessionId, text: body.text, interruptVersion:body.interruptVersion,
         ...(body.requestId !== undefined ? { requestId: body.requestId } : {}),
       });
-      if (!result.reused) links.invalidate(body.sessionId);
+      if (!result.reused) {
+        if(Object.keys(extras).length)routes.user(body.sessionId,body.text);
+        if(!routes.allowed(body.sessionId))releaseBrowser(body.sessionId);
+        links.invalidate(body.sessionId);
+      }
       return result;
     }
     if (path === '/task/stop') {
@@ -2174,6 +2202,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     await reviews.close();
     await schedules.close();
     await drained;
+    for(const owner of browserLeases.keys())releaseBrowser(owner);
     await tasks.close();
     await taskExecutor.close();
     await codeExecutor.close();

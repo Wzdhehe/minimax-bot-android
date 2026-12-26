@@ -29,6 +29,11 @@ scenario = r"""
                 assert request('bunny/spaces',dict(op='ptc')) == dict(ptc=False)
                 assert request('bunny/spaces',dict(op='skydive')) == dict(skydive=True)
 
+                for text in ['今年国考报名时间', '不要使用内置浏览器，查考试公告', '继续']:
+                    response('Data only')
+                    request('bunny/send',dict(text=text))
+                    assert 'Data only' in wait_for('completed')['messages'][-1]['text']
+                    assert not Path(work,'browser-log').exists()
                 def browser(**data):
                     target=providers.pop(0)
                     raw(target,[dict(web=dict(browser=True,**data))],False)
