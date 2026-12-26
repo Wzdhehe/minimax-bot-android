@@ -32210,7 +32210,7 @@ abstract class L10n {
   /// No description provided for @ubuntuLimits.
   ///
   /// In zh, this message translates to:
-  /// **'本机离线运行。询问模式逐次确认，其他模式可为当前任务授权。一次运行一个环境，最多等候 60 秒。通常空闲 120 秒释放，系统内存不足时可提前至 30 秒。单次执行最长 5 分钟。'**
+  /// **'本机离线运行。询问模式逐次确认，其他模式可为当前任务授权。一次运行一个环境，最多等候 60 秒。授权执行时启动，任务结束或空闲 45 秒释放，系统内存不足时可提前至 30 秒。单次执行最长 5 分钟。'**
   String get ubuntuLimits;
 
   /// No description provided for @ubuntuCache.

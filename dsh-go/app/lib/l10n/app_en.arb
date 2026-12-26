@@ -5353,7 +5353,7 @@
   "ubuntuRunning": "Running environments",
   "ubuntuPending": "Reserved",
   "ubuntuClear": "Clear image cache",
-  "ubuntuLimits": "Offline. Ask mode confirms every action. Other modes support task consent. One workspace at a time. Queue limit 60 seconds. Idle release after 120 seconds, or as early as 30 seconds under memory pressure. Commands time out after 5 minutes.",
+  "ubuntuLimits": "Offline. Ask mode confirms every action. Other modes support task consent. One workspace at a time. Queue limit 60 seconds. Starts on approved execution. Released at task end or after 45 seconds idle, or as early as 30 seconds under memory pressure. Commands time out after 5 minutes.",
   "ubuntuCache": "After clearing the cache, the next run extracts the image from the app without downloading.",
   "ubuntuBinary": "Open this file in another app or share it.",
   "ubuntuInputs": "Task files",

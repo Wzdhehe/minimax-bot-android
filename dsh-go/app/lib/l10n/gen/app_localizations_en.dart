@@ -18434,7 +18434,7 @@ class L10nEn extends L10n {
 
   @override
   String get ubuntuLimits =>
-      'Offline. Ask mode confirms every action. Other modes support task consent. One workspace at a time. Queue limit 60 seconds. Idle release after 120 seconds, or as early as 30 seconds under memory pressure. Commands time out after 5 minutes.';
+      'Offline. Ask mode confirms every action. Other modes support task consent. One workspace at a time. Queue limit 60 seconds. Starts on approved execution. Released at task end or after 45 seconds idle, or as early as 30 seconds under memory pressure. Commands time out after 5 minutes.';
 
   @override
   String get ubuntuCache =>

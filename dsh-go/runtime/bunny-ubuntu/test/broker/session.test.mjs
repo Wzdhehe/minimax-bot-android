@@ -75,3 +75,43 @@ test('expired picker lease requests reselection and accepts a fresh file',async(
   await (await f.connect()).plan(card);
   assert.equal(f.sends.filter(op=>op==='append').length,2);
 });
+
+test('status does not open a workspace, first denial releases only its own pending lease',async()=>{
+  const f=fixture();
+  for(let n=0;n<10;n++)await f.connect();
+  assert.deepEqual(f.sends,Array(10).fill('status'));
+  const first=await f.connect();
+  const targetVersion=await first.plan(card);
+  const next=await f.connect();
+  await next.denied({...card,targetVersion:'stale'});
+  assert(!f.sends.includes('release'));
+  await next.denied({...card,targetVersion});
+  await f.sessions.release('t');
+  assert.deepEqual(f.sends.slice(11),['open','plan','status','release']);
+  assert(!f.sends.includes('run'));
+});
+
+test('task end during native admission releases a late lease before uploading or planning',async()=>{
+  const sessions=createUbuntuSessions(), sent=[];
+  const client={async stream({web,onEvent}){
+    sent.push(web.ubuntu);
+    if(web.ubuntu==='open')await sessions.release('t');
+    if(web.ubuntu==='release')assert.equal(web.lease,'late');
+    onEvent({web:{ok:true,ubuntu:true,available:true,lease:web.ubuntu==='open'?'late':''}});
+  }};
+  const task=await sessions.connect({client,model:{},session:'t',attachments:{items:[]}});
+  await assert.rejects(task.plan(card),/abort/i);
+  assert.deepEqual(sent,['status','open','release']);
+});
+
+test('first plan failure immediately frees the slot without an execution',async()=>{
+  const sessions=createUbuntuSessions(), sent=[];
+  const client={async stream({web,onEvent}){
+    sent.push(web.ubuntu);
+    if(web.ubuntu==='plan')throw Error('invalid_request');
+    onEvent({web:{ok:true,ubuntu:true,available:true,lease:web.ubuntu==='open'?'first':''}});
+  }};
+  const task=await sessions.connect({client,model:{},session:'t',attachments:{items:[]}});
+  await assert.rejects(task.plan(card),/invalid_request/);
+  assert.deepEqual(sent,['status','open','plan','release']);
+});

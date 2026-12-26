@@ -1347,6 +1347,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
     } else {
       result = JSON.stringify({ ok: false, error: 'permission_denied' });
       outcome = 'denied';
+      if(isUbuntu(run.permission.action))await run.ubuntu?.denied?.(run.permission);
       emitToolCall({ phase: 'finished', sequence, name: run.permission.action, status: 'denied', result,
         ...(permissionRequestId ? { permissionRequestId } : {}) });
       input.at(-1).content = 'The user denied permission for this action; it was not executed. Do not retry unless asked.\nUser reply: ' +

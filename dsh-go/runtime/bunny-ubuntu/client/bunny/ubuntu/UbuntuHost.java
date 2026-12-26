@@ -18,19 +18,32 @@ public final class UbuntuHost {
     private static volatile String last="";
     private UbuntuHost(){}
     private static Path root(Context c){return c.getNoBackupFilesDir().toPath().resolve("ubuntu-v2");}
-    private static synchronized TaskBroker broker(Context c) throws Exception {
+    private static String checkedApk;
+    private static void checkBundle(Context c) throws IOException {
         if(!c.getPackageName().endsWith(".bunny.preview") || Build.VERSION.SDK_INT<29 ||
             !Process.is64Bit() || !Build.SUPPORTED_ABIS[0].equals("arm64-v8a")
             || Process.myUid()!=c.getApplicationInfo().uid)throw new IOException("unsupported_device");
-        if(current==null){
-            try(ZipFile apk=new ZipFile(c.getApplicationInfo().sourceDir)){
+        String path=c.getApplicationInfo().sourceDir;
+        if(!path.equals(checkedApk)){
+            try(ZipFile apk=new ZipFile(path)){
                 for(String name:new String[]{"assets/ubuntu/boot.json","assets/ubuntu/root.dat",
                     "assets/ubuntu/kernel.dat","lib/arm64-v8a/libbunny_vm_bridge.so","lib/arm64-v8a/libbunny-qemu.so"})
                     if(apk.getEntry(name)==null)throw new IOException("not_bundled");
             }
-            WorkerClient client=new WorkerClient(c);
+            checkedApk=path;
+        }
+    }
+    // A capability query must not initialize transfer/cache directories, bind a
+    // service or retain a worker. Synchronize with open and shutdown.
+    private static synchronized TaskBroker broker(Context c,boolean probe) throws Exception {
+        checkBundle(c);
+        if(current==null && !probe){
+            Context app=c.getApplicationContext();
             ActivityManager am=c.getApplicationContext().getSystemService(ActivityManager.class);
-            current=new TaskBroker(root(c).resolve("transfer"),client::begin,()->{
+            current=new TaskBroker(root(c).resolve("transfer"),(inputs,stop)->{
+                if(stop.getAsBoolean())throw new InterruptedIOException("cancelled");
+                return new WorkerClient(app).begin(inputs,stop);
+            },()->{
                 if(am==null)return false;
                 ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
                 am.getMemoryInfo(info);
@@ -45,7 +58,9 @@ public final class UbuntuHost {
     }
     public static JSONObject command(Context c,JSONObject body,BooleanSupplier cancelled) {
         try {
-            JSONObject r=broker(c).command(body,cancelled);
+            TaskBroker b=broker(c,"status".equals(body.optString("ubuntu")));
+            if(b==null)return TaskBroker.idleStatus(body);
+            JSONObject r=b.command(body,cancelled);
             if(!r.optBoolean("ok"))last=r.optString("error","worker_failed");
             else if("run".equals(body.optString("ubuntu")))last="";
             return r;
@@ -60,7 +75,7 @@ public final class UbuntuHost {
         TaskBroker b;
         if(current==null && (op.equals("automatic") || op.equals("grantTask") || op.equals("review") || op.equals("approve") || op.equals("revoke")))
             throw new IOException("approval_expired");
-        try { b=broker(c); }
+        try { b=broker(c,op.equals("status") || op.equals("release")); }
         catch(Exception e){
             if(!"status".equals(op))throw e;
             m.put("available",false); m.put("error",reason(e));return m;
@@ -71,7 +86,7 @@ public final class UbuntuHost {
             case "grantTask": b.grantTask(session,id,proof,mode);return m;
             case "approve": b.approve(session,id,proof);return m;
             case "revoke": b.revoke(session,id);return m;
-            case "release": b.release();break;
+            case "release": if(b!=null)b.release();break;
             case "clear": b.clearCache(root(c).resolve("cache"));break;
             case "status": break;
             default: throw new IOException("unknown_operation");
@@ -87,7 +102,7 @@ public final class UbuntuHost {
                 }
             }
         }
-        m.put("available",true);m.put("running",b.running());m.put("occupied",b.occupied());
+        m.put("available",true);m.put("running",b!=null && b.running());m.put("occupied",b!=null && b.occupied());
         m.put("bytes",bytes);m.put("error",last);m.put("ubuntu","24.04.5");m.put("python","3.12.15");
         return m;
     }

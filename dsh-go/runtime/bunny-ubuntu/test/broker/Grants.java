@@ -35,31 +35,41 @@ public final class Grants {
             stopped.clear();
         }
     }
-    static void appendAfterApproval() throws Exception {
+    static void appendAfterApproval(boolean waitForIdle,boolean pressure) throws Exception {
         Path dir=Files.createTempDirectory("guest-append");
         Cache cache=new Cache(dir);
         var image=new Cache.Spec("Image",2,CacheTest.sha("42".getBytes()));
         var root=new Cache.Spec("root.zst",2,image.sha256);
         cache.install(image,()->new java.io.ByteArrayInputStream("42".getBytes()),()->false);
         var writes=new java.io.ByteArrayOutputStream();
+        var stopped=new CountDownLatch(1);
+        var starts=new java.util.concurrent.atomic.AtomicInteger();
         var engine=new Guest.Engine(){
-            public void start(Path k,Path r){check(writes.size()==0);}
+            public void start(Path k,Path r){check(writes.size()==0 && starts.incrementAndGet()==1);}
             public java.io.InputStream output(){
                 return new java.io.ByteArrayInputStream(
                     "BUNNY3\nACK\n=NDI=\nEND\nACK\nIMPORTED\nACK\n=NDM=\nEND\n".getBytes());
             }
             public java.io.OutputStream input(){return writes;}
-            public void stop(){}
+            public void stop(){stopped.countDown();}
         };
-        try(TaskBroker b=new TaskBroker(dir,(files,stop)->new Guest(engine,dir,cache,image,root,List.of(),files))){
+        try(TaskBroker b=new TaskBroker(dir,(files,stop)->new Guest(engine,dir,cache,image,root,List.of(),files),()->pressure && starts.get()>0)){
             String task="task",id="perm_01234567";
             JSONObject q=new JSONObject().put("session",task).put("ubuntu","open").put("inputs",new JSONArray());
+            var probe=new JSONObject().put("session",task).put("ubuntu","status");
+            check(TaskBroker.idleStatus(probe).getString("lease").isEmpty());
+            check(!TaskBroker.idleStatus(new JSONObject()).getBoolean("ok"));
+            for(int n=0;n<100;n++)check(!b.command(probe,()->false).getBoolean("occupied"));
+            check(!b.occupied() && !b.running());
+            check(!b.command(q,()->true).getBoolean("ok") && !b.occupied());
             q.put("lease",b.command(q,()->false).getString("lease"));
             q.put("ubuntu","plan").put("mode","auto").put("approval",id).put("digest",EMPTY)
                 .put("timeoutMs",10000).put("text","{\"name\":\"python\",\"args\":{}}");
             check(b.command(q,()->false).getBoolean("ok"));
             String proof=b.review(task,id).get("proof");
+            check(starts.get()==0 && !b.running());
             b.grantTask(task,id,proof,"auto");
+            check(starts.get()==0 && !b.running());
             check(b.command(q.put("ubuntu","run"),()->false).getInt("bytes")==2);
             check(b.command(q.put("ubuntu","take").put("offset",0),()->false).getString("data").equals("NDI="));
             q.put("inputs",new JSONArray().put(new JSONObject().put("alias","new.csv").put("title","new.csv").put("size",2)));
@@ -77,11 +87,26 @@ public final class Grants {
             check(writes.toString().contains("@new.csv 2 "+image.sha256+"\n42"));
             check(b.command(q.put("ubuntu","take"),()->false).getString("data").equals("NDM="));
             check(b.command(q.put("ubuntu","extend"),()->false).getString("error").equals("duplicate_alias"));
+            check(starts.get()==1 && b.running());
+            if(waitForIdle){
+                long start=System.nanoTime();
+                for(int i=0;i<(pressure?2:4);i++){
+                    check(!stopped.await(10,TimeUnit.SECONDS));
+                    check(b.command(probe,()->false).getString("lease").equals(q.getString("lease")));
+                }
+                check(stopped.await(pressure?13:8,TimeUnit.SECONDS));
+                long ms=TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start);
+                check(pressure ? ms>=29000 && ms<33000 : ms>=44000 && ms<48000);
+                System.out.println("PASS idle shutdown after "+ms+" ms without renewal by status");
+            }else b.release();
+            check(!b.occupied() && !b.running() && stopped.getCount()==0);
+            check(b.command(q.put("ubuntu","run"),()->false).getString("error").equals("workspace_lost"));
+            check(starts.get()==1);
         }finally{Files.delete(dir.resolve(image.sha256));Files.delete(dir);}
     }
     public static void main(String[] args)throws Exception{
         delayedWatch();
-        appendAfterApproval();
+        appendAfterApproval(args.length>0 && args[0].equals("--idle"),args.length>1 && args[1].equals("--pressure"));
         check(!TaskBroker.pressureEvictable(29999,false,false));
         check(!TaskBroker.pressureEvictable(30001,true,false));
         check(!TaskBroker.pressureEvictable(30001,false,true));

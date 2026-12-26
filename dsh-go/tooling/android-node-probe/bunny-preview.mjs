@@ -1333,6 +1333,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     events: taskEvents,
     releaseInput: extras => taskGrant('finish', extras),
     onTaskEnded: payload => {
+      void ubuntuSessions.release(payload.sessionId);
       upkeep.touch();
       ptcCache.delete(payload.sessionId);
       discovery.clear(payload.sessionId); plugins.clearSession(payload.sessionId);
@@ -1341,7 +1342,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       void Promise.resolve().then(()=>deviceMcp ? deviceMcp.endSession(ended) :
         toolRuntime?.lifecycle?.('SessionEnd',ended)).catch(()=>{});
       schedules.completeSession(payload.sessionId,taskReportKey(payload.sessionId,payload.dedupeKey,payload.state));
-      void ubuntuSessions.release(payload.sessionId);
       return taskReports ? taskReports.deliver(payload) : false;
     },
     now,

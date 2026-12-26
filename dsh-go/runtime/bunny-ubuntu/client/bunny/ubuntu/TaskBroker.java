@@ -18,7 +18,7 @@ public final class TaskBroker implements AutoCloseable {
         Guest open(List<Guest.Input> inputs, BooleanSupplier stopped) throws Exception;
     }
     private static final int CHUNK = 49152;
-    private static final long IDLE = 120000;
+    private static final long IDLE = 45000, PRESSURE = 30000, TRANSFER = 120000, APPROVAL = 60000;
     private static final Set<String> OPERATIONS = new HashSet<>(Arrays.asList(
         "bash","python","pip_install","read","write","edit","glob","grep","unzip","export","skill"));
     private final Factory factory;
@@ -35,10 +35,11 @@ public final class TaskBroker implements AutoCloseable {
         return constrained;
     }
     private final Path staging;
-    private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+    private final ScheduledThreadPoolExecutor watchdog = new ScheduledThreadPoolExecutor(1,r -> {
         Thread t = new Thread(r, "ubuntu-lease"); t.setDaemon(true); return t;
     });
     private Slot active;
+    private long generation;
     private ScheduledFuture<?> expiry;
     private boolean closed;
     private static long now() { return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()); }
@@ -103,6 +104,9 @@ public final class TaskBroker implements AutoCloseable {
         this(dir,factory,()->false);
     }
     public TaskBroker(Path dir, Factory factory, BooleanSupplier pressure) throws IOException {
+        watchdog.setRemoveOnCancelPolicy(true);
+        watchdog.setKeepAliveTime(TRANSFER,TimeUnit.MILLISECONDS);
+        watchdog.allowCoreThreadTimeOut(true);
         this.pressure=pressure;
         this.factory=factory;
         staging=Files.createDirectories(dir);
@@ -160,16 +164,50 @@ public final class TaskBroker implements AutoCloseable {
         try { Files.deleteIfExists(p); } catch(IOException ignored) { /* reap on restart */ }
     }
     static boolean pressureEvictable(long idle,boolean transferring,boolean awaiting){
-        return idle>=30000 && !transferring && !awaiting;
+        return idle>=PRESSURE && !transferring && !awaiting;
+    }
+    // Uploads and unread output retain the transport deadline. Only a
+    // quiescent workspace gets the shorter idle window. Status never renews it.
+    private static boolean transferring(Slot s){
+        return s.digest==null || s.resultId!=null && s.lastBlock==null;
+    }
+    private long nextCheck(Slot s,long time){
+        if(s.approval!=null)return s.expires;
+        boolean transfer=transferring(s);
+        long due=s.used+(transfer?TRANSFER:IDLE);
+        if(!transfer && s.guest!=null && time<s.used+PRESSURE)due=s.used+PRESSURE;
+        if(s.lastBlock!=null)due=Math.min(due,s.replayUntil);
+        return due;
+    }
+    private void cancelExpiry(){
+        generation++;
+        if(expiry!=null)expiry.cancel(false);
+        expiry=null;
+    }
+    // One wakeup per deadline, never a periodic tick. A late callback must
+    // not cancel a replacement timer or retire another task.
+    private void armExpiry(Slot s){
+        if(s.running || s!=active || closed)return;
+        cancelExpiry();
+        long token=generation, t=now();
+        expiry=watchdog.schedule(()->{
+            synchronized(TaskBroker.this){
+                if(token!=generation || active!=s || s.running)return;
+                expire();
+                if(active==s)armExpiry(s);
+            }
+        },Math.max(1,nextCheck(s,t)-t),TimeUnit.MILLISECONDS);
     }
     private synchronized void expire() {
         Slot s=active;
         if(s==null || s.running)return;
         long time=now(), idle=time-s.used;
         if(s.lastBlock!=null && time>=s.replayUntil)s.forgetResult();
-        // Never evict an in-flight command, uploading task, result transfer or pending card.
-        if(idle>=IDLE || s.guest!=null && (s.guest.isClosed() ||
-            pressureEvictable(idle,s.resultId!=null,time<s.expires) && underPressure()))
+        boolean transfer=transferring(s);
+        boolean awaiting=s.approval!=null;
+        if((awaiting ? time>=s.expires : idle>=(transfer?TRANSFER:IDLE)) ||
+            s.guest!=null && (s.guest.isClosed() ||
+            pressureEvictable(idle,transfer,awaiting) && underPressure()))
             retire(s,"expired");
     }
     private synchronized void retire(Slot s,String why) {
@@ -179,8 +217,7 @@ public final class TaskBroker implements AutoCloseable {
         for(Part part:s.parts) discard(part.file); discard(s.output);
         if(!s.running){
             active=null;
-            if(expiry!=null)expiry.cancel(false);
-            expiry=null;
+            cancelExpiry();
         }
     }
     public synchronized void release() { if(active!=null)retire(active,"cancelled"); }
@@ -244,6 +281,11 @@ public final class TaskBroker implements AutoCloseable {
     private static JSONObject result() throws Exception {
         return new JSONObject().put("ubuntu",true).put("ok",true);
     }
+    static JSONObject idleStatus(JSONObject q) throws Exception {
+        if(!q.optString("session").matches("[A-Za-z0-9_.:-]{1,160}"))
+            return result().put("ok",false).put("error","invalid_session");
+        return result().put("available",true).put("occupied",false).put("lease","").put("inputs",0);
+    }
     public JSONObject command(JSONObject q,BooleanSupplier cancelled) throws Exception {
         try { return dispatch(q,cancelled); }
         catch(Exception e) {
@@ -260,17 +302,19 @@ public final class TaskBroker implements AutoCloseable {
             require(!closed,"disabled");
             expire();
             s=active;
+            if(op.equals("status") && s==null)return idleStatus(q);
             if(op.equals("status"))return result().put("available",true)
-                .put("occupied",s!=null && !s.task.equals(task))
-                .put("lease",s!=null && s.task.equals(task)?s.key:"")
-                .put("inputs",s!=null && s.task.equals(task)?s.parts.size():0);
+                .put("occupied",!s.task.equals(task))
+                .put("lease",s.task.equals(task)?s.key:"")
+                .put("inputs",s.task.equals(task)?s.parts.size():0);
             if(op.equals("open")) {
+                require(!cancelled.getAsBoolean(),"cancelled");
                 require(s==null,"busy");
                 require(!underPressure(),"memory_pressure");
                 Slot fresh=new Slot(task,q.getJSONArray("inputs"),staging);
                 require(staging.toFile().getUsableSpace()>2*fresh.size+(256L<<20),"insufficient_space");
                 active=fresh;
-                expiry=watchdog.scheduleWithFixedDelay(this::expire,1,1,TimeUnit.SECONDS);
+                armExpiry(fresh);
                 return result().put("lease",active.key);
             }
             require(s!=null && s.task.equals(task) && s.key.equals(q.getString("lease")) && s.stopped==null,"workspace_lost");
@@ -333,7 +377,8 @@ public final class TaskBroker implements AutoCloseable {
                 String extra=name.equals("skill")?skillReview(parsed.getJSONObject("args")):"";
                 s.forgetResult();
                 s.approval=id;s.text=text;s.timeout=timeout;s.artifact=artifact;
-                s.granted=false;s.used=now();s.expires=now()+60000;
+                s.granted=false;s.used=now();s.expires=s.used+APPROVAL;
+                armExpiry(s);
                 s.proof=UUID.randomUUID().toString();
                 s.operation=name;
                 s.policy=q.optString("mode","default");
@@ -365,6 +410,7 @@ public final class TaskBroker implements AutoCloseable {
                     String block=Base64.getEncoder().encodeToString(part);
                     if(in.getFilePointer()==in.length()){
                         s.lastBlock=block;s.lastOffset=pos;s.replayUntil=now()+15000;
+                        armExpiry(s);
                         discard(s.output);
                     }
                     return result().put("data",block);
@@ -373,6 +419,7 @@ public final class TaskBroker implements AutoCloseable {
             require(op.equals("run"),"unknown_operation");
             pending(task,q.getString("approval"));
             require(s.granted && s.text.equals(q.getString("text")) && s.timeout==q.getInt("timeoutMs"),"approval_changed");
+            cancelExpiry();
             s.running=true;s.granted=false;s.approval=null;s.expires=0;s.resultId=null;s.deadline=now()+s.timeout;
         }
         return execute(s,q.getString("approval"),cancelled);
@@ -448,6 +495,7 @@ public final class TaskBroker implements AutoCloseable {
             synchronized(this){
                 s.running=false;s.used=now();
                 if(s.stopped!=null)retire(s,s.stopped);
+                else armExpiry(s);
             }
         }
     }
