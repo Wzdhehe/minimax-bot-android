@@ -716,3 +716,63 @@ test('pinned desktop cron adapter reads mobile SQLite pages and parses zoned dat
   assert.equal(detail.response.task.prompt,'secret data');
   assert.equal(detail.response.task.status,'paused');
 });
+
+test("repository update binds host, path, revision and commit and disables the new version",async()=>{
+  const db=new DatabaseSync(":memory:"), m=await mobilePlugins(db);
+  const pack=(version,commit)=>({op:"repository",kind:"local",repo:"alice/repo",host:"github.com",commit:commit.repeat(40),path:"tool",
+    bytes:Buffer.from(zipSync({
+      "repo/tool/plugin.json":strToU8(JSON.stringify({$schema:"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",name:"portable",version,description:"Test"})),
+      "repo/tool/skills/review/SKILL.md":strToU8(md)
+    })).toString("base64")});
+  const a=pack("1.0.0","a"),b=pack("2.0.0","b");
+  const {id}=await m.request({...a,confirm:(await m.request(a)).digest});
+  await m.request(enabled(id));
+  const plan=await m.request(b);
+  assert.equal(plan.previous,"1.0.0");
+  const next={...b,confirm:plan.digest,expectedRevision:plan.revision};
+  for(const bad of [{host:"gitlab.com"},{repo:"mallory/repo"},{expectedRevision:"stale"},{commit:a.commit}])
+    await assert.rejects(m.request({...next,...bad}),/CONFLICT/);
+  assert.equal((await m.request({op:"list"})).items[0].enabled,true);
+  await m.request(next);
+  const row=(await (await mobilePlugins(db)).request({op:"list"})).items[0];
+  assert.equal(row.version,"2.0.0");
+  assert.equal(row.enabled,false);
+  assert.equal(row.git.commit,b.commit);
+  await assert.rejects(m.request(next),/CONFLICT/);
+  db.close();
+});
+
+test("official V1 marketplace restricts selection to declared roots, preserves order and never auto-installs",async()=>{
+  const db=new DatabaseSync(":memory:"),m=await mobilePlugins(db);
+  const a={name:"demo",path:"plugins/demo",deliveryTargets:["desktop"],installationPolicy:"DEFAULT_INSTALLED_UNREMOVABLE"};
+  const b={name:"beta",path:"plugins/beta",deliveryTargets:["cloud"]};
+  const pack=plugins=>({op:"repository",kind:"local",bytes:Buffer.from(zipSync({
+    "repo/.minimax-plugin/marketplace.json":strToU8(JSON.stringify({schemaVersion:1,plugins})),
+    "repo/plugins/demo/.minimax-plugin/plugin.json":strToU8('{"name":"demo"}'),
+    "repo/plugins/beta/.minimax-plugin/plugin.json":strToU8('{"name":"beta"}'),
+    "repo/examples/hidden/plugin.json":strToU8("{}")
+  })).toString("base64")});
+  const catalog=await m.request(pack([a,b]));
+  assert.deepEqual(catalog.items,[a.path,b.path]);
+  assert.deepEqual(catalog.targets[b.path],["cloud"]);
+  await assert.rejects(m.request({...pack([a,b]),path:"examples/hidden"}));
+  for(const invalid of [[a,a],[{...a,deliveryTargets:["android"]}],[{...a,path:"../demo"}],[{...b,name:"another"}],[{...b,url:"https://evil.example"}]])
+    await assert.rejects(m.request(pack(invalid)),/INVALID_CATALOG/);
+  assert.equal((await m.request({op:"list"})).items.length,0);
+  db.close();
+});
+
+test("text-only repository import never follows symlinks or rejects unrelated link metadata",async()=>{
+  const db=new DatabaseSync(":memory:"),m=await mobilePlugins(db);
+  const scan=(link)=>{
+    const zip=Buffer.from(zipSync({"r/CLAUDE.md":strToU8("AGENTS.md"),"r/demo/SKILL.md":strToU8(md)}));
+    const marker=Buffer.from([80,75,1,2]);
+    const offset=link?zip.lastIndexOf(marker):zip.indexOf(marker);
+    zip.writeUInt32LE(0xa1ff0000,offset+38);
+    return {op:"repository",kind:"user",path:"demo",bytes:zip.toString("base64")};
+  };
+  assert.equal((await m.request(scan(false))).name,"review");
+  await assert.rejects(m.request(scan(true)),/INVALID_PACKAGE/);
+  await assert.rejects(m.request({...scan(false),kind:"local"}),/INVALID_PACKAGE/);
+  db.close();
+});

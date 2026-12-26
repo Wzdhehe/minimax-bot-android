@@ -14,6 +14,10 @@ abstract interface class PluginAdmin {
 
 typedef UpdateDecision = Future<bool> Function(PluginInfo plan);
 
+abstract interface class GitUpdates {
+  Future<void> updateRepository(PluginInfo item, UpdateDecision decide);
+}
+
 abstract interface class ReviewedUpdates {
   Future<bool> reviewUpdate(String name, String version, bool local, UpdateDecision decide);
 }
@@ -28,6 +32,7 @@ Future<bool> confirmPluginUpdate(BuildContext context, PluginInfo plan) async {
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if(plan['commit']!=null)SelectableText('Git · ${plan['commit']}'),
           for (final entry in const {
             'added': '新增能力',
             'removed': '移除能力',
@@ -84,6 +89,7 @@ class _Page extends State<BunnyPluginsPage> {
       if (mounted) setState(() {
         failed = true;
         failure = switch (e) {
+          StateError(message: 'CONFLICT') => tr('未找到同源更高版本，或插件已变更，请刷新后核对。','No newer matching version, or the plugin changed. Refresh and check the source.'),
           StateError(message: 'PLUGIN_BUSY') => tr('正在更新插件，请稍后重试', 'Plugin update in progress. Retry shortly.'),
           StateError(message: 'PLUGIN_SYNC_FAILED') => tr('同步失败，已恢复原配置', 'Sync failed. Previous configuration restored.'),
           StateError(message: 'RUNTIME_RECOVERY_REQUIRED') => tr('插件运行时尚未恢复，请刷新', 'Plugin runtime unavailable. Reload to retry.'),
@@ -161,7 +167,7 @@ class _Page extends State<BunnyPluginsPage> {
         children: [
           SwitchListTile(
             title: Text(item['title'] as String),
-            subtitle: Text("$name · ${item['version']} · ${item['source'] == 'market' ? 'MiniMax' : '本地'}"),
+            subtitle: Text("$name · ${item['version']} · ${item['git']!=null ? "${item['git']['host']}/${item['git']['repo']} @ ${item['git']['commit'].substring(0,8)}" : item['source'] == 'market' ? 'MiniMax' : '本地'}"),
             value: enabled,
             onChanged:
                 busy ||
@@ -198,7 +204,15 @@ class _Page extends State<BunnyPluginsPage> {
               title: Text(tr('未加载的能力或诊断', 'Unavailable or skipped')),
               subtitle: Text([...blocked, ...issues].join(', ')),
             ),
-          if (item['source'] == 'local' && widget.admin is LocalUpdates)
+          if(item['git']!=null && widget.admin is GitUpdates)
+            ListTile(
+              leading:const Icon(Icons.sync),
+              title:Text(tr('从原仓库检查更新','Check repository for updates')),
+              subtitle:Text('${item['git']['ref']} · ${item['git']['path']}'),
+              onTap:busy?null:()=>refresh(()=>(widget.admin as GitUpdates).updateRepository(item,
+                (plan)=>confirmPluginUpdate(context,plan))),
+            )
+          else if (item['source'] == 'local' && widget.admin is LocalUpdates)
             ListTile(
               leading: const Icon(Icons.upgrade),
               title: Text(tr('选择新版 ZIP', 'Select newer ZIP')),
