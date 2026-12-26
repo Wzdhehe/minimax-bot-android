@@ -1687,7 +1687,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   async function state() {
     const assistant = await selection('assistant');
     const task = await selection('task');
-    return { preview:true, widgetsEnabled:widgets.enabled(), models:available, assistant, task,
+    return { preview:true, contextMetrics:meter.diagnostics(), widgetsEnabled:widgets.enabled(), models:available, assistant, task,
       subagent:override('subagent',null),review:override('review',null),
       subagentUnavailable:override('subagent',true) === null,
       reviewUnavailable:override('review',true) === null,

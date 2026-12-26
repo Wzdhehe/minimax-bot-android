@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {escapeEnvelopes,projectFacts} from '../../runtime/minimax-bot-host/bunny-turn-facts.mjs';
+import {tagPlan} from './bunny-context-metrics.mjs';
 import {disclose} from './bunny-deferred-tools.mjs';
 import {widgetGuide,projectWidgets} from '../bunny-widgets/runtime.mjs';
 // Structured assistant actions for the preview runtime. The model can ask the
@@ -1488,8 +1489,9 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       agent==='task' && frames.ref ? {mbot_phone_frame:frames.ref} : null;
     let plan;
     let attemptedRefit=false;
+    let reminder;
     for(;;) {
-      const reminder=turnState+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
+      reminder=turnState+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
       try {
         plan=planRequest(model,projectWidgets(messages),tools,file,agent,{usage,sessionId,frame,system:plannedSystem,reminder,optionalState:!!(snapshot?.text||notices)});
         break;
@@ -1539,6 +1541,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       return streamOnce(model,messages,initialTools,file,agent,{childNotice});
     }
     const request = plan.request;
+    tagPlan(request,sessionId,agent,plan,plannedSystem,turnReminder(reminder));
     if (browserOwner(run) && frames.browser) {
       if (frames.ref) throw Error('mixed_frame_sources');
       request.mbot_browser_frame = frames.browser;

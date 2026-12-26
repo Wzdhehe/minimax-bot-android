@@ -83,7 +83,10 @@ class BunnyClient {
     try {
       final result = await work();
       Object? code = 'ok';
-      if (result is Map && action == 'state') code = result['terminal'] ?? 'ok';
+      if (result is Map && action == 'state') {
+        bunnyLog.observeContext(result['contextMetrics']);
+        code = result['terminal'] ?? 'ok';
+      }
       if (result is Map && action == 'task') {
         if (result['task'] is Map) code = result['task']['state'];
         bunnyLog.observeTools(result['events']);

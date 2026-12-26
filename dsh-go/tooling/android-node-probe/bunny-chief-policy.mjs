@@ -2,6 +2,7 @@
 // Charge only actual stream admissions. A rework is a separate unit counted
 // atomically with its queue insertion. No prompts, model keys or file names.
 import {extractUsage,mergeUsage} from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
+import {contextMetrics} from './bunny-context-metrics.mjs';
 import {cacheTokens} from './bunny-harness-v2.mjs';
 
 export function createChiefMeter(db,settings,now=Date.now) {
@@ -32,17 +33,22 @@ export function createChiefMeter(db,settings,now=Date.now) {
     output=output+excluded.output,cached=cached+excluded.cached`);
   // Sum once per admitted provider request, including partial streams.
   // No local estimate fills gaps when a provider omits usage.
+  const metrics=contextMetrics();
   function observe(kind,request) {
     if (!kind || !request.apiFormat || typeof request.onEvent!=='function') return;
+    let diagnostic;
+    try { diagnostic=metrics.start(kind,request); } catch {}
     const date=day(), original=request.onEvent;
     let usage=null, cached=0;
     request.onEvent=event=>{
+      try { diagnostic?.event(event); } catch {}
       const part=extractUsage(request.apiFormat,event);
       if (part) usage=mergeUsage(usage,part);
       cached=Math.max(cached,cacheTokens(event));
       return original(event);
     };
     return ()=>{
+      try { diagnostic?.finish(usage); } catch {}
       if (!usage) return;
       const input=usage.inputTokens??0;
       try { tally.run(date,kind,input,usage.outputTokens??0,Math.min(input,cached)); }
@@ -50,6 +56,7 @@ export function createChiefMeter(db,settings,now=Date.now) {
     };
   }
   function compacted({turns,transcript,summary}) {
+    metrics.compacted({transcript,summary});
     db.prepare(`INSERT INTO bunny_compaction_counts VALUES(?,?,?,?) ON CONFLICT(day)
       DO UPDATE SET turns=turns+excluded.turns,transcript=transcript+excluded.transcript,
       summary=summary+excluded.summary`).run(day(),turns,transcript,summary);
@@ -78,7 +85,7 @@ export function createChiefMeter(db,settings,now=Date.now) {
     if (!allowed(kind)) throw Error('chief_automation_disabled');
     increment.run(day(),kind);
   }
-  return {stats,allowed,charge,helperUsage,observe,compacted};
+  return {stats,allowed,charge,helperUsage,observe,compacted,diagnostics:metrics.snapshot};
 }
 
 // Review selectively only when expressly enabled. Ambiguity favors review.

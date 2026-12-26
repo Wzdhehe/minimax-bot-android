@@ -99,3 +99,55 @@ test('same minute only appears once and survives suffix replacement',()=>{
   assert.deepEqual(projectFacts(rows).map(r=>r.content.includes('date:')),[true,false,true,false]);
   assert.ok(projectFacts(rows.slice(1))[0].content.includes(a));
 });
+
+import {contextMetrics,tagPlan} from './bunny-context-metrics.mjs';
+import {createChiefMeter} from './bunny-chief-policy.mjs';
+import {DatabaseSync} from 'node:sqlite';
+for(const apiFormat of formats)test(apiFormat+' diagnostics distinguish reported cache and local estimates',()=>{
+  const db=new DatabaseSync(':memory:');
+  const meter=createChiefMeter(db,()=>({}));
+  const model={apiFormat,providerId:'secret',modelId:'secret',contextWindow:32000,maxTokens:2048};
+  const usage=[
+    {type:'message_start',message:{usage:{input_tokens:60,cache_read_input_tokens:30,cache_creation_input_tokens:10,output_tokens:5}}},
+    {usage:{prompt_tokens:100,completion_tokens:5,prompt_tokens_details:{cached_tokens:30}}},
+    {type:'response.completed',response:{usage:{input_tokens:100,output_tokens:5,input_tokens_details:{cached_tokens:30}}}},
+    {usageMetadata:{promptTokenCount:100,candidatesTokenCount:5,cachedContentTokenCount:30}},
+  ][formats.indexOf(apiFormat)];
+  for(const content of ['secret','changed secret']){
+    const plan=planRequest(model,[{role:'user',content}],[],null,'assistant',{system:'secret'});
+    tagPlan(plan.request,'secret','assistant',plan,'secret','note');
+    const transport={...model,request:plan.request,onEvent(){}};
+    const done=meter.observe('main',transport);
+    transport.onEvent(usage);
+    done();
+  }
+  meter.compacted({turns:2,transcript:200,summary:100});
+  const result=meter.diagnostics();
+  assert.equal(result.count,1);
+  assert.doesNotMatch(JSON.stringify(result),/secret|changed/);
+  const [first,next]=result.samples;
+  assert.equal(first.input,100);
+  assert.equal(first.output,5);
+  assert.equal(first.cacheRead,30);
+  assert.equal(first.cacheCreation,apiFormat===formats[0]?10:null);
+  assert.equal(first.uncached,apiFormat===formats[0]?60:70);
+  assert.equal(first.firstTokenMs,null);
+  assert.equal(next.change,'message');
+  assert.equal(next.messageIndex,0);
+  db.close();
+});
+test('diagnostic stream records first content time, excludes missing usage and bounds samples',()=>{
+  let t=0;
+  const stats=contextMetrics(()=>t);
+  for(let i=0;i<19;i++){
+    const call=stats.start('main',{request:{messages:[]}});
+    t+=3;call.event({delta:{text:'private'}});
+    t+=10;call.finish();
+  }
+  const {samples}=stats.snapshot();
+  assert.equal(samples.length,16);
+  assert.equal(samples[0].elapsedMs,13);
+  assert.equal(samples[0].firstTokenMs,3);
+  assert.equal(samples[0].uncached,null);
+  assert.doesNotMatch(JSON.stringify(samples),/private/);
+});

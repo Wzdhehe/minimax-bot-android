@@ -163,6 +163,35 @@ class BunnyLog {
     }
   }
 
+  Map<String, Object?>? _contextMetrics;
+
+  // Runtime data crosses a process boundary. Never copy arbitrary keys, text,
+  // nested objects, session identifiers or provider errors into a report.
+  void observeContext(Object? value) {
+    _contextMetrics = null;
+    if (value is! Map || value['samples'] is! List) return;
+    int? count(Object? n) => n is int && n >= 0 && n <= 9007199254740991 ? n : null;
+    const numbers = {
+      'input', 'output', 'cacheRead', 'cacheCreation', 'uncached',
+      'estimatedTools', 'estimatedSystem', 'estimatedHistory', 'estimatedDynamic',
+      'elapsedMs', 'firstTokenMs', 'messageIndex',
+    };
+    const changes = {'unknown', 'first', 'settings', 'system', 'tools', 'message', 'append', 'same'};
+    const roles = {'assistant', 'task', 'worker', 'child', 'compact', 'other'};
+    _contextMetrics = {
+      for (final key in ['count', 'before', 'after']) key: count(value[key]),
+      'samples': [
+        for (final row in (value['samples'] as List).take(16))
+          if (row is Map)
+            {
+              for (final key in numbers) key: count(row[key]),
+              if (changes.contains(row['change'])) 'change': row['change'],
+              if (roles.contains(row['role'])) 'role': row['role'],
+            },
+      ],
+    };
+  }
+
   Future<String> report() async {
     NativeDiagnostics facts = const NativeDiagnostics();
     Map<String, dynamic>? status;
@@ -199,6 +228,7 @@ class BunnyLog {
                 .toList(),
           },
       ],
+      if (_contextMetrics != null) 'contextMetrics': _contextMetrics,
       'observedTaskTools': _tools.values.toList(),
       'events': _events.toList(),
     });

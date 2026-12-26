@@ -31,6 +31,25 @@ void main() {
     );
   });
 
+  testWidgets('context metrics export only bounded counters and known labels', (tester) async {
+    final log = BunnyLog();
+    log.observeContext({
+      'count': 2, 'secret': 'secret',
+      'samples': List.filled(30, {
+        'role': 'task', 'change': 'secret', 'input': 30, 'output': -1,
+        'cacheRead': 'secret', 'body': 'secret', 'elapsedMs': 7,
+      }),
+    });
+    final text = await log.report();
+    expect(text, isNot(contains('secret')));
+    final data = jsonDecode(text)['contextMetrics'];
+    expect(data['count'], 2);
+    expect(data['samples'], hasLength(16));
+    expect(data['samples'][0]['input'], 30);
+    expect(data['samples'][0]['output'], isNull);
+    expect(data['samples'][0]['role'], 'task');
+  });
+
   testWidgets('failed startup still allows local export', (tester) async {
     await tester.pumpWidget(bunnyApp(BunnyHome(client: _Disconnected(), settings: await memorySettings())));
     await tester.pumpAndSettle();

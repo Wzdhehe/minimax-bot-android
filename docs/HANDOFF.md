@@ -9,6 +9,8 @@
 
 ## T-Bunny-Context-Engineering-V3
 
+- [P1-3](research/bunny-context-engineering-v3.md) 接入脱敏上下文诊断和四协议成本对照。基线 e5eeb1364，仅离线验证，未测设备和付费模型。
+
 - [P1-2](research/bunny-context-engineering-v3.md) 压缩失败退避，合并同分钟提醒并隔离检查点回退。基线 7f1be2b6f，仅离线验证，未测设备和付费模型。
 
 - [P1-1](research/bunny-context-engineering-v3.md) 按会话发现低频工具并重验可用目录。基线 ce66732a9，仅离线验证，未测设备和付费模型。
