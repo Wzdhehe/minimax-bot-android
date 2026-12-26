@@ -94,3 +94,15 @@ test('URL punctuation preserves veto and closing one page leaves other owners al
   assert.equal(p.allowed('main'),false);
   assert.equal(p.allowed('b'),false);
 });
+
+test('revocation removes stale browser schemas before the first model request',async()=>{
+  const run={model,role:'task',source:{sessionId:'a',kind:'task'},browser:true,
+    requireBrowserSkill:true,browserAllowed:()=>false};
+  let names;
+  await coordinate(run,{check(){},input:[{role:'user',content:'research'}],
+    client:{stream({request,onEvent}){
+      names=(request.tools??[]).map(t=>t.function?.name??t.name);
+      onEvent({choices:[{delta:{content:'done'}}]});
+    }}},()=>{});
+  assert.ok(!names.includes('browser') && !names.includes('skill'));
+});

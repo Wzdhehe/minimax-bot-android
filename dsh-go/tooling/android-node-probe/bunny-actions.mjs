@@ -1358,6 +1358,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       run.refreshBrowser=null;
     }
     if (run.permission.action==='browser' && outcome!=='executed') {
+      run.webDenied=true;
       run.blockBrowser?.();
       run.browser=false;
       run.refreshBrowser=null;
@@ -1821,6 +1822,11 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       if(stop && agent==='child') {
         execution.final=true;
         tools=[];
+      }
+      if (run.browserAllowed?.()===false || (run.browser===false && run.onBrowserClosed)) {
+        run.browser=false;
+        tools=tools.filter(t=>t.name!=='browser' && (mobileSkills || t.name!=='skill'));
+        delete frames.browser;
       }
       if (step && !run.peerOnly && !run.recovery && browserOwner(run) && run.refreshBrowser) {
         Object.assign(run,await run.refreshBrowser());
