@@ -167,6 +167,15 @@ android {
     }
 }
 
+// Keep unrelated variants out of AGP's native dependency graph for the single APK.
+// All existing staging and pre-build checks still apply to the selected variant.
+if (bunnyPreview && providers.gradleProperty("bunnySingleArm64").orNull == "true") {
+    require(ubuntuMode == "required" && ubuntuBundle != null)
+    androidComponents.beforeVariants(androidComponents.selector().all()) { variant ->
+        if (variant.name != "arm64Debug") variant.enable = false
+    }
+}
+
 ubuntuBundle?.let { bundle ->
     val checkUbuntu = tasks.register<Exec>("verifyUbuntuBundle") {
         workingDir(ubuntuModule)
