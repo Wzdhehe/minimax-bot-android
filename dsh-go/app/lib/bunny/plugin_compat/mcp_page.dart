@@ -31,6 +31,10 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     setState((){busy=true;failed=false;});
     try{
       data=await widget.admin.mcp(op,fields);
+      if(mounted && data['revocationIncomplete']==true){
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content:Text('本机授权已清除，服务端撤销未确认。请在服务商账号中检查授权。')));
+      }
       try{sources=await widget.admin.items('mcpSources');}catch(_){sources=[];}
     }catch(_){failed=true;}
     finally{
@@ -68,7 +72,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
       Wrap(children:[
         if(enabled && !stale && row['requiresLogin']==true && !connected)action('login',row['pending']==true?'重新授权':'登录授权'),
         if(connected)...[
-          if(enabled && !stale)action('refresh','刷新授权'),
+          if(enabled && !stale && row['canRefresh']==true)action('refresh','刷新授权'),
           if(row['canRevoke']==true)action('revoke','撤销授权'),
           action('forget','清除本机授权')
         ]else action('remove','删除')
@@ -76,8 +80,25 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     ]));
   }
   @override Widget build(BuildContext context){
+    final calendar=data['calendar'] as Map?;
     final rows=(data['services'] as List? ?? []).cast<PluginInfo>();
     return ListView(padding:const EdgeInsets.all(16),children:[
+      if(calendar!=null)...[
+        Text('本机连接器',style:Theme.of(context).textTheme.titleLarge),
+        Card(child:Column(children:[
+          ListTile(leading:const Icon(Icons.calendar_month_outlined),title:const Text('日历 · 只读'),
+            subtitle:const Text('每次读取前都会询问。仅向当前模型提供可见日程的标题和时间，每次最多 7 天、25 条。'),
+            trailing:calendar['granted']==true?Switch(
+              value:calendar['generation']!='',
+              onChanged:busy?null:(v)=>load(v?'calendarEnable':'calendarDisable',
+                {'generation':calendar['generation'],'owner':data['owner']})):null),
+          if(calendar['granted']!=true)TextButton(onPressed:busy?null:()=>load('calendarPermission',
+            {'generation':calendar['generation'],'owner':data['owner']}),child:const Text('申请日历读取权限')),
+          if(calendar['granted']!=true)const Padding(padding:EdgeInsets.all(10),
+            child:Text('授权后请手动打开开关。若系统不再询问，请在应用权限中允许读取日历。')),
+        ])),
+        const SizedBox(height:20),
+      ],
       Row(children:[Expanded(child:Text('远程 MCP',style:Theme.of(context).textTheme.titleLarge)),
         IconButton(tooltip:'刷新',onPressed:busy?null:()=>load(),icon:const Icon(Icons.refresh)),
         FilledButton(onPressed:busy||data['owner']==null?null:()=>add(),child:const Text('添加服务'))]),

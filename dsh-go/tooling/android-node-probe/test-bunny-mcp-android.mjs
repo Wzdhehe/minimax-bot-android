@@ -152,3 +152,49 @@ test('plugin consent bound to exact manifest and unavailable from children or PT
   plugin.revision='r2';
   assert.equal(await device.turn(run,ctx),undefined);
 });
+
+test('native calendar stays opt-in, scoped, bounded and approved even in full access',async t=>{
+  const name='android_calendar_list',params={start:'2026-04-01',end:'2026-04-08'};
+  const calendar={generation:'',zone:'Asia/Shanghai',granted:true,today:params.start};
+  let owner='local',reads=0;
+  const device=androidMcp({async stream({web:{mcp:q},onEvent}){
+    if(q.op==='catalog')return onEvent({web:{mcp:{ok:true,owner,services:[],calendar:{...calendar}}}});
+    assert.equal(q.op,'calendar');
+    assert.equal(q.owner,owner);
+    assert.equal(q.revision,calendar.generation);
+    reads++;
+    onEvent({web:{mcp:{ok:true,events:[{title:'private-title'}]}}});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const run={id:'r',model,source:{sessionId:'s1',kind:'main'},permissionMode:'bypassPermissions'};
+  assert.equal(await device.turn(run,ctx),undefined);
+  calendar.generation='g1';
+  const runtime=await device.turn(run,ctx);
+  assert.deepEqual((await runtime.listTools(ctx)).map(x=>x.name),[name]);
+  const call={name,params};
+  for(const end of ['2026-04-09','2026-04-01','2026-02-30'])
+    assert.throws(()=>runtime.prepare({name,params:{...params,end}},ctx));
+  assert.throws(()=>runtime.prepare(call,{...ctx,sessionId:'other'}));
+  await assert.rejects(runtime.invokeTool(call,ctx));
+  const events=[];
+  async function turn(permission){
+    const current={...run,permission};
+    await coordinate(current,{...ctx,toolRuntime:await device.turn(current,ctx),
+      input:[{role:'user',content:'calendar'}],onToolCall:e=>events.push(e),
+      client:{stream({onEvent,request}){
+        if(permission)assert.match(JSON.stringify(request),/private-title/);
+        onEvent({choices:[{delta:permission?{content:'done'}:{tool_calls:[{id:'c',function:{name,arguments:JSON.stringify(params)}}]}}]});
+      }}},()=>{});
+    return current;
+  }
+  const card=validatePermissionCard((await turn()).ask.permission);
+  assert.equal(card.risk,'high');
+  assert.equal(reads,0);
+  await turn({...card,allow:true});
+  assert.equal(reads,1);
+  assert.doesNotMatch(JSON.stringify(events),/private-title/);
+  owner='other';
+  const other=await device.turn(run,ctx);
+  await assert.rejects(other.invokeTool(call,{...ctx,permission:{...card,allow:true}}));
+  assert.equal(reads,1);
+});

@@ -6,6 +6,35 @@ import 'package:dsh_app/bunny/plugin_compat/mcp_page.dart';
 import 'package:dsh_app/bunny/plugin_compat/mobile_bridge.dart';
 
 void main(){
+  testWidgets('calendar permission is distinct from connector opt-in and revoke',(t)async{
+    const channel=MethodChannel('minimax/bot-settings');
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var allowed=false, generation='';
+    messenger.setMockMethodCallHandler(channel,(call)async{
+      final Map args=call.arguments;
+      if(args['op']!='list'){
+        expect(args['owner'],'local');
+        expect(args['generation'],generation);
+        switch(args['op']){
+          case 'calendarPermission':allowed=true;
+          case 'calendarEnable':generation='gen1';
+          case 'calendarDisable':generation='';
+        }
+      }
+      return {'owner':'local','services':[],'calendar':{'granted':allowed,'generation':generation}};
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(channel,null));
+    await t.pumpWidget(MaterialApp(home:Scaffold(body:MobileMcpPage(admin:MobileAdmin((_,[m])async=>{'items':[]})))));
+    await t.pumpAndSettle();
+    await t.tap(find.text('申请日历读取权限'));
+    await t.pumpAndSettle();
+    expect(generation,'');
+    for(final target in ['gen1','']){
+      await t.tap(find.byType(Switch));
+      await t.pumpAndSettle();
+      expect(generation,target);
+    }
+  });
   testWidgets('MCP settings validate address, pin owner and generation, confirm removal',(t)async{
     const channel=MethodChannel('minimax/bot-settings');
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
