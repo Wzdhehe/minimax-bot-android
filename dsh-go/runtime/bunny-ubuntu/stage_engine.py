@@ -22,6 +22,22 @@ def sha(path):
     with path.open('rb') as f:
         return hashlib.file_digest(f,'sha256').hexdigest()
 
+def supports_android_pages(elf):
+    """PT_LOAD mappings must work at both 4 KiB and 16 KiB page size."""
+    loads = [segment for segment in elf.phdrs if segment['type'] == 1]
+    if not loads:
+        return False
+    for segment in loads:
+        align = segment['align']
+        if align < 16384 or align & (align - 1):
+            return False
+        if (segment['vaddr'] - segment['offset']) % align:
+            return False
+        if segment['filesz'] > segment['memsz'] or segment['offset'] + segment['filesz'] > len(elf.data):
+            return False
+    return True
+
+
 def download(dest, url, digest):
     if not dest.exists():
         with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False) as f:
@@ -114,7 +130,7 @@ def stage(cache, dest, fetch):
                 raise ValueError('invalid target '+n)
             data=p.read_bytes()
             elf=Elf(data)
-            if elf.machine!=183 or elf.bits!=64 or elf.min_load_align()<16384 or elf.type!=3:
+            if elf.machine!=183 or elf.bits!=64 or not supports_android_pages(elf) or elf.type!=3:
                 raise ValueError('expected ARM64 PIE/DSO, 16 KiB alignment: '+n)
             if n==ENGINE and elf.interp()!='/system/bin/linker64':
                 raise ValueError('unexpected interpreter')

@@ -24,10 +24,10 @@ def digest(stream):
 def verify_bridge(path):
     require(path is not None and path.is_file(), 'provide --bridge from the trusted build')
     sys.path.insert(0, str(HERE.parent/'lib'))
-    from rtbuild import Elf
+    from stage_engine import Elf, supports_android_pages
     elf = Elf(path.read_bytes())
     require(elf.type == 3 and elf.machine == 183 and elf.bits == 64, 'wrong bridge ABI')
-    require((elf.min_load_align() or 0) >= 16384, 'unaligned bridge LOAD')
+    require(supports_android_pages(elf), 'unaligned bridge LOAD')
     symbols = subprocess.check_output(['readelf','--dyn-syms','--wide',str(path.resolve())], text=True)
     require(re.search(r'\bFUNC\s+GLOBAL\s+DEFAULT\s+\d+\s+Java_bunny_ubuntu_WorkerService_boot\s*$',
                       symbols, re.M), 'missing bridge entry')
@@ -61,14 +61,14 @@ def check(boot, engine, apk=None, bridge_file=None):
     libs=engine/'jniLibs/arm64-v8a'
     require(sorted(p.name for p in libs.iterdir())==sorted(libraries),'unexpected native files')
     require([p.name for p in libs.parent.iterdir()]==['arm64-v8a'],'unexpected ABI')
-    from stage_engine import Elf, PLATFORM
+    from stage_engine import Elf, PLATFORM, supports_android_pages
     for name,row in libraries.items():
         p=engine/'jniLibs/arm64-v8a'/name
         require(name=='libbunny-qemu.so' or re.fullmatch(r'libu[0-9a-f]{2}[.]so',name),'unscoped name')
         require(p.is_file() and not p.is_symlink(), 'invalid library file')
         require(digest(p.open('rb'))==row['sha256'],'library mismatch: '+name)
         elf=Elf(p.read_bytes())
-        require(elf.machine==183 and elf.bits==64 and elf.type==3 and (elf.min_load_align() or 0)>=16384,'wrong ELF')
+        require(elf.machine==183 and elf.bits==64 and elf.type==3 and supports_android_pages(elf),'wrong ELF')
         require(not (set(elf.dyn_strings()['needed'])-PLATFORM-set(libraries)), 'missing dependency')
         entries['lib/arm64-v8a/'+name]=p
     print(len(libraries),'native binaries plus 3 assets, bytes',sum(p.stat().st_size for p in entries.values()))

@@ -5,6 +5,7 @@
 
 ## Codex A · Ubuntu Runtime
 
+- 同步 c59bab1。Ubuntu 引擎与 JNI 桥增加 ARM64 ELF 加载段偏移、地址同余、对齐值和文件边界检查，覆盖 4 KiB 和 16 KiB 页映射前提。Python 合成 ELF 专项通过，仍需 4 KiB 和 16 KiB Android 真机验证。
 - 运行中工作区支持上一条命令完成后追加资料和手机文件。新批次清除任务授权，重新核对清单和审批，Guest 独占发布只读文件，拒绝覆盖。需重建 BUNNY2 镜像。Node 22/22、Python 11/11、Flutter 9/9 和 JVM 模拟串口、授权检查通过，尚未真机验收。
 - 无附件和额外 wheel 时直接使用已校验的完整 root.zst，省去整份临时镜像写入。无租约时停止每秒轮询。JVM 缓存与模拟串口 38 项和授权测试、Node 21/21、Python 10/10 通过。实机启动、耗电和内存仍待测。
 

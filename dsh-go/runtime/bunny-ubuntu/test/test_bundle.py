@@ -23,10 +23,10 @@ class Gate(unittest.TestCase):
         # Synthetic ELF headers exercise the gate, not a substitute for a JNI build.
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / 'bridge.so'
-            def write(machine=183, align=16384):
+            def write(machine=183, align=16384, address=0, size=120):
                 head = struct.pack('<16sHHIQQQIHHHHHH', b'\x7fELF\x02\x01', 3, machine,
                                    1, 0, 64, 0, 0, 64, 56, 1, 0, 0, 0)
-                path.write_bytes(head + struct.pack('<IIQQQQQQ', 1, 5, 0, 0, 0, 120, 120, align))
+                path.write_bytes(head + struct.pack('<IIQQQQQQ', 1, 5, 0, address, 0, size, size, align))
             for machine, alignment in [(62, 16384), (183, 4096)]:
                 write(machine, alignment)
                 with self.assertRaises(ValueError):
@@ -38,4 +38,10 @@ class Gate(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify_bridge(path)
             symbols.return_value = entry
+            verify_bridge(path)
+            for args in [dict(align=24576),dict(address=4096),dict(size=121)]:
+                write(**args)
+                with self.assertRaises(ValueError):
+                    verify_bridge(path)
+            write(align=65536,address=65536)
             verify_bridge(path)
