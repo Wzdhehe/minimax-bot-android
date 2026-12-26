@@ -947,6 +947,22 @@ for (const apiFormat of formats) {
     assert.deepEqual(reply,['这条消息无需派发任务。']);
   }
   const input=()=>[{role:'user',content:'Please check my task and follow up'}];
+  const criterion={text:'Cite evidence',check:{kind:'contains',file:'report.txt',all:['source']}};
+  const official={title:'Research prices',content:'Research',done_when:[criterion],
+    user_words:input()[0].content,request_id:'same',worktree:false,attachments:[]};
+  const cases=[official,official,{...official,content:'changed'},{...official,request_id:'r2',user_words:'fake'},
+    {...official,request_id:'r3',attachments:['/private']},{...official,prompt:'ambiguous'}];
+  const scripts=scriptedClient([...cases.map((args,i)=>toolEvents(apiFormat,'assignment_create',args,'req'+i)),
+    textEvents(apiFormat,'OK')]);
+  const dispatched=[];
+  await coordinate({...run},{client:scripts,input:input(),chief,check(){},
+    async createTask(args){dispatched.push(args);return {status:'accepted',sessionId:'job'};}},()=>{});
+  assert.equal(dispatched.length,1);
+  assert.equal(dispatched[0].title,official.title);
+  assert.equal(dispatched[0].prompt,official.content);
+  assert.deepEqual(dispatched[0].doneWhen,[criterion]);
+  assert.equal(dispatched[0].latestUserText,official.user_words);
+  assert.match(JSON.stringify(scripts.requests.at(-1)),/bunny_task_invalid/);
   const client=scriptedClient([
     toolEvents(apiFormat,'assignment_create',{prompt:'Research'}),
     toolEvents(apiFormat,'session_list',{},'tool_2'),

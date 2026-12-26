@@ -222,7 +222,7 @@ export function reviewBridge({ db, query, events, files, settings, scope, review
       if (!saved) return {verdict:'not_reviewed'};
       const result={verdict:saved.verdict,reason:saved.reason};
       // Local admission guard only. Never serialize file metadata to the model.
-      if (saved.verdict==='pass' && reviews.revision) {
+      if (reviews.revision) {
         const stamp=reviews.revision(task,items);
         Object.defineProperty(result,'stillValid',{value:()=>stamp===reviews.revision(task,files(id))});
       }

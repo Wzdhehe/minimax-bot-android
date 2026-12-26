@@ -54,3 +54,14 @@ Linux Preview 的项目依赖场景在汇总完成后向子任务发送参考消
 `session_get` 返回当前回执状态。主聊用 `assignment_claim_verdict` 的 `session_id` 读取结果和理由。通过、修订、证据不足均可读取。只有通过且已读的有效复核才能进入受复核约束的 `assignment_summary` 审批。领取回执不执行结案。文件变化、重新复核、清理历史后不能复用旧回执。未要求独立复核的任务继续沿用原有用户验收。
 
 Linux Preview 用模拟模型依次测试汇报、未读拦截、领取、拒绝结案、主动复核以及 Peer 核对。仍未验证付费模型质量、真机后台恢复或官方独立核验会话的全流程。
+
+## 83eb462 后的报告、插话及派发兼容修正
+
+基线 83eb46279b936a9039f1e476524480a47d9cbf55。按顺序合入 8a1a9ac、20e6861、aac4eae。共享入口及其测试单独在 aac4eae，可用 `git diff --binary aac4eae^ aac4eae > wiring.patch` 导出，已合并分支时勿重复应用。
+
+- 综合汇报重新检查各份复核及交付物版本，含跨页依赖。过期时保留原始报告，不提交综合结论或已读回执，提示重新核验。不会自动重放可能产生副作用的工作。
+- 官方 MiniMax-AI/minimax-code 83d6ef82 的 packages/agent-tools/src/desktop/local-assignment-tools.ts 为参数参考。assignment_send 支持 session_id、content、reason、next_turn，保留旧移动端调用和既有审批。允许后在安全边界插话，无法插话、带文件、旧卡或指定 next_turn 时排队。版本不符拒绝。不会抢断工具或代答权限。
+- assignment_create 接受 title、content、done_when、user_words、space 和本轮 request_id。用户原话必须来自真实输入，存储保留原始请求。重复请求沿用现有按轮次、项目、内容及条件去重。同轮同一请求 ID 换目标拒绝。复核或接手继承原验收依据。移动端仍限制八项条件，不授予桌面文件路径、worktree 或任意代理权限。保留原移动端别名。
+- WebUI 78ff70e6 的 packages/webui/src/client/application/identity-epochs.ts 和 features/account/application/account-workflows.ts 以不透明代次淘汰旧查询。未在对应后台任务类型或存储中确认跨回访账号锁。Android Profiles.modelRoute 已检查单次路由的 epoch，但 helperHost 尚无跨轮凭据代次。此轮仅核对，不调整账号路由或 App 总 token 统计。
+
+验证使用 Node 24.22.3，重建插件和 Preview 后联合测试 540/540。初次使用旧插件产物时缺 cron adapter，重建后恢复。Linux SQLite Preview 六组脚本通过，含主聊批准后的真实调度器插话场景，断言只启动一轮且仅新回答入库。R6 CSV 常规及编辑中断两组通过。模拟推理，未构建 APK，未测真机或付费模型。设备复测应分别验证允许、拒绝、审批前停止任务、指定下一轮、文件变更后重新核验。

@@ -3,6 +3,14 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## Chief 与 Harness V4 联合验收 · bf0c346 + 60a332d
+
+- 同步 7017a4b 后台唤醒、f3fd42f 可靠性修复和 [Harness V4](qa/HARNESS-V4.md)。合入 [Chief V2](qa/chief-v2-reliability.md) 后，任务计划工具、派发参数和回执校验同时生效。保留直接插话、Chief 审批后插话和受控恢复三项 Preview 场景。
+- 对照官方 83d6ef82 的 local-assignment-tools.ts，兼容移动端原参数。批准后只在任务版本匹配且可安全插话时推进，忙时排队，版本过期则拒绝。汇总期间交付文件或复核结果改变时重新检查，防止沿用旧结论。
+- Node 联合测试 576/576，Reliability V2 的 01、05、06 共 37/37，Harness 离线评测 21/21，Ubuntu 工具及 Broker 22/22。七组 Linux Preview 通过，覆盖 Chief、后台、主流程、主聊浏览器、任务浏览器、Phone Use 和 MCP。各组存在重叠。
+- 原生代理脚本使用 Android API 35 编译依赖，JVM 123/123，Node 64/64，无跳过。Linux QEMU ARM64 实测 Python、Shell、丢帧恢复、追加文件重新授权、CSV 和办公文件回传、进程退出与重启隔离通过。
+- 使用模拟推理，未构建 APK。Android 真机仍需核验后台唤醒、系统回收、工具执行中追加指令及权限弹窗。
+
 ## Reliability V2 · 7017a4b 基线复验及取消修复
 
 - [外部基线报告与复跑入口](qa/reliability-v2/README.md)。包内 MANIFEST.sha256 的 60 项通过，full-v2.patch 新增 34 个文件与原包逐字节一致。合入后修复文档相对链接、运行器种子传递、结果目录创建和通过条件。

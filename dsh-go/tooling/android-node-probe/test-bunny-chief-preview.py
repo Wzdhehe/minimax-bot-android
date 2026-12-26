@@ -26,7 +26,7 @@ recovery='''
                 def board():
                     return request('bunny/spaces',dict(op='list'))
                 request('bunny/spaces',dict(op='settings',slots=2,autoWake=True,autoReview=True,autoRework=True,revision=board()['revision']))
-                action('assignment_create',dict(prompt='Recover phone research',done_when=['check evidence']))
+                action('assignment_create',dict(title='Phone C',content='Recover phone research',user_words='Delegate recovery for phone C',request_id='phone-c',done_when=['check evidence']))
                 response('Assigned task')
                 request('bunny/send',dict(text='Delegate recovery for phone C'))
                 wait_for('completed')
@@ -189,9 +189,25 @@ steering='''
                     page=request('bunny/task',dict(sessionId=sid))
                     if board()['usage']['task']==1: break
                     time.sleep(.1)
+'''
+direct_steer='''
                 result=request('bunny/task/append',dict(sessionId=sid,text='Only report size',requestId='size',
                     interruptVersion=page['task']['interruptVersion']))
                 assert result.get('steering')=='pending',result
+'''
+chief_steer='''
+                action('assignment_send',dict(session_id=sid,content='Only report size',reason='supplement'))
+                request('bunny/send',dict(text='Ask the task to report only size'))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='assignment_send' and card['params']['next_turn'] is False
+                assert not request('bunny/task',dict(sessionId=sid))['task'].get('queuedMessages')
+                response('Correction requested')
+                request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
+                wait_for('completed')
+'''
+steer_result='''
                 raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Outdated result'))])
                 raw(providers[-5],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Only size'))])
                 for _ in range(60):
@@ -225,7 +241,7 @@ steering='''
                 assert result.get('reason')=='Fresh review',result
                 assert board()['usage']['review']==2
 '''
-for label,scenario in [('live steering',steering), ('manual schedule reuse',scheduled), ('controlled recovery', recovery), ('project and dependencies', dependencies)]:
+for label,scenario in [('live steering',steering+direct_steer+steer_result), ('Chief steering',steering+chief_steer+steer_result), ('manual schedule reuse',scheduled), ('controlled recovery', recovery), ('project and dependencies', dependencies)]:
     # Reserve two extra worker FDs only for this fault injection.
     prefix=head.replace("ids=model_ids+", "ids=model_ids+['worker']*2+") if label=='controlled recovery' else head
     exec(compile(prefix+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
