@@ -198,3 +198,45 @@ test('native calendar stays opt-in, scoped, bounded and approved even in full ac
   await assert.rejects(other.invokeTool(call,{...ctx,permission:{...card,allow:true}}));
   assert.equal(reads,1);
 });
+
+test('device tools require scoped consent and exact alarm time and label, even in bypass mode',async t=>{
+  const local={generation:'v1',granted:true,zone:'Asia/Shanghai'};
+  const sent=[];
+  const device=androidMcp({async stream({web:{mcp:q},onEvent}){
+    const respond=data=>onEvent({web:{mcp:{ok:true,...data}}});
+    if(q.op==='catalog')return respond({owner:'local',services:[],clock:{...local},location:{...local}});
+    sent.push(q);
+    respond({data:'private-result'});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const run={id:'r',model,source:{sessionId:'s1',kind:'main'},permissionMode:'bypassPermissions'};
+  for(const restricted of [{role:'child'},{peerOnly:true},{recovery:true}])
+    assert.equal(await device.turn({...run,...restricted},ctx),undefined);
+  const runtime=await device.turn(run,ctx);
+  const args={at:'2026-04-01T08:00',label:'出门'};
+  for(const params of [{...args,at:'2026-02-30T08:00'},{...args,label:'a\nb'},{...args,skip:true}])
+    assert.throws(()=>runtime.prepare({name:'android_alarm_set',params},ctx));
+  assert.throws(()=>runtime.prepare({name:'android_location_get',params:{precise:true}},ctx));
+  for(const [name,op,params] of [['android_clock_read','clock',{}],['android_location_get','location',{}],
+    ['android_alarm_set','alarm',args]]){
+    const current={...run};
+    const n=sent.length;
+    await coordinate(current,{...ctx,toolRuntime:runtime,input:[{role:'user',content:'device'}],
+      client:{stream({onEvent}){onEvent({choices:[{delta:{tool_calls:[{id:'c',function:{name,arguments:JSON.stringify(params)}}]}}]});}}},()=>{});
+    const card=validatePermissionCard(current.ask.permission);
+    assert.equal(card.risk,'high');
+    assert.equal(sent.length,n);
+    const approved={...ctx,permission:{...card,allow:true}};
+    if(op==='alarm'){
+      assert.match(current.ask.steps[0].question,/08:00.*出门/);
+      for(const change of [{at:'2026-04-01T08:01'},{label:'别的'}])
+        await assert.rejects(runtime.invokeTool({name,params:{...params,...change}},approved));
+    }
+    await assert.rejects(runtime.invokeTool({name,params},{...approved,sessionId:'other'}));
+    await runtime.invokeTool({name,params},approved);
+    assert.equal(sent.length,n+1);
+    assert.deepEqual(sent.at(-1),{...params,op,owner:'local',revision:'v1',zone:local.zone,approval:card.requestId});
+  }
+  local.granted=false;
+  assert.equal(await device.turn(run,ctx),undefined);
+});

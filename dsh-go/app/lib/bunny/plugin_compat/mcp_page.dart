@@ -79,13 +79,28 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
       ])
     ]));
   }
+  Widget device(String kind, IconData icon, String title, String subtitle) {
+    final status=data[kind] as Map;
+    final fields={'owner':data['owner'],'generation':status['generation']};
+    final granted=status['granted']==true;
+    return Card(child:Column(children:[
+      ListTile(leading:Icon(icon),title:Text(title),subtitle:Text(subtitle),
+        trailing:granted?Switch(
+          value:status['generation']!='',
+          onChanged:busy?null:(v)=>load(kind+(v?'Enable':'Disable'),fields)):null),
+      if(!granted && kind=='location')TextButton(
+        onPressed:busy?null:()=>load('locationPermission',fields),
+        child:const Text('申请大致位置权限')),
+    ]));
+  }
+
   @override Widget build(BuildContext context){
     final calendar=data['calendar'] as Map?;
     final rows=(data['services'] as List? ?? []).cast<PluginInfo>();
     return ListView(padding:const EdgeInsets.all(16),children:[
-      if(calendar!=null)...[
+      if(calendar!=null || data['clock']!=null || data['location']!=null)...[
         Text('本机连接器',style:Theme.of(context).textTheme.titleLarge),
-        Card(child:Column(children:[
+        if(calendar!=null)Card(child:Column(children:[
           ListTile(leading:const Icon(Icons.calendar_month_outlined),title:const Text('日历 · 只读'),
             subtitle:const Text('每次读取前都会询问。仅向当前模型提供可见日程的标题和时间，每次最多 7 天、25 条。'),
             trailing:calendar['granted']==true?Switch(
@@ -97,6 +112,10 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
           if(calendar['granted']!=true)const Padding(padding:EdgeInsets.all(10),
             child:Text('授权后请手动打开开关。若系统不再询问，请在应用权限中允许读取日历。')),
         ])),
+        if(data['clock']!=null)device('clock',Icons.alarm_outlined,'时钟与闹钟',
+          '每次确认后读取本机时间、时区和下一次闹钟，或打开系统时钟设置一次闹钟。请在时钟中核对。'),
+        if(data['location']!=null)device('location',Icons.near_me_outlined,'附近推荐 · 大致位置',
+          '授权后请打开开关。每次确认后仅在前台获取一次大致位置，供模型和附近搜索使用。也可直接告诉 Bunny 地标。'),
         const SizedBox(height:20),
       ],
       Row(children:[Expanded(child:Text('远程 MCP',style:Theme.of(context).textTheme.titleLarge)),

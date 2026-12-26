@@ -35,8 +35,10 @@ internal object BunnyMcp {
     }
     fun settings(ctx:Context,args:Map<*,*>):Map<String,Any>{
         init(ctx)
-        if((args["op"] as String).startsWith("calendar")) ReadCalendar.control(ctx,args)
-        else if(args["op"]!="list"){
+        val op=args["op"] as String
+        if(op.startsWith("calendar")) ReadCalendar.control(ctx,args)
+        else if(op.startsWith("clock") || op.startsWith("location")) DeviceConnectors.control(ctx,args)
+        else if(op!="list"){
             val launch=try {registry.control(args)}
             catch(_:RemoteRevokeIncomplete){
                 exchange.invalidate(args["owner"] as String,args["id"] as String)
@@ -47,7 +49,7 @@ internal object BunnyMcp {
                 .addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         val catalog=registry.catalog(true)
-        return catalog+("calendar" to ReadCalendar.status(ctx,catalog["owner"] as String))
+        return catalog+DeviceConnectors.status(ctx,catalog["owner"] as String)+("calendar" to ReadCalendar.status(ctx,catalog["owner"] as String))
     }
     fun finishLogin(ctx:Context,url:String){init(ctx);registry.complete(url)}
     fun command(ctx:Context,body:JSONObject,cancelled:()->Boolean):JSONObject {
@@ -55,8 +57,12 @@ internal object BunnyMcp {
         return JSONObject().put("mcp",try{
             val q=body.getJSONObject("mcp")
             if(q.getString("op")=="calendar") ReadCalendar.read(ctx,q,cancelled)
+            else if(q.getString("op") in setOf("clock","alarm","location")) DeviceConnectors.command(ctx,q,cancelled)
             else exchange.command(q,cancelled).also { result ->
-                if(q.getString("op")=="catalog") result.put("calendar",JSONObject(ReadCalendar.status(ctx,result.getString("owner"))))
+                if(q.getString("op")=="catalog"){
+                    DeviceConnectors.status(ctx,result.getString("owner")).forEach { (k,v)-> result.put(k,JSONObject(v)) }
+                    result.put("calendar",JSONObject(ReadCalendar.status(ctx,result.getString("owner"))))
+                }
             }
         }
             catch(_:Exception){JSONObject().put("ok",false)})

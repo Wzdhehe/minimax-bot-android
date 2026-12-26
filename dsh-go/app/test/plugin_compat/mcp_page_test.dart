@@ -72,4 +72,31 @@ void main(){
     await tap('删除');
     expect(rows,isEmpty);
   });
+  testWidgets('device permission does not automatically enable a connector',(t)async{
+    const channel=MethodChannel('minimax/bot-settings');
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls=<Map>[];
+    var granted=false;
+    messenger.setMockMethodCallHandler(channel,(call)async{
+      final Map m=call.arguments;
+      calls.add(m);
+      if(m['op']=='locationPermission')granted=true;
+      return {'owner':'local','services':[],
+        'clock':{'granted':true,'generation':'c1'},
+        'location':{'granted':granted,'generation':''}};
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(channel,null));
+    await t.pumpWidget(MaterialApp(home:Scaffold(body:MobileMcpPage(admin:MobileAdmin((_,[m])async=>{'items':[]})))));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(Switch));
+    await t.pumpAndSettle();
+    expect(calls.last,{'op':'clockDisable','owner':'local','generation':'c1'});
+    await t.tap(find.text('申请大致位置权限'));
+    await t.pumpAndSettle();
+    expect(calls.last['op'],'locationPermission');
+    expect(t.widget<Switch>(find.byType(Switch).last).value,false);
+    await t.tap(find.byType(Switch).last);
+    await t.pumpAndSettle();
+    expect(calls.last,{'op':'locationEnable','owner':'local','generation':''});
+  });
 }

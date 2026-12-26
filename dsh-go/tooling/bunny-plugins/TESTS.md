@@ -48,3 +48,11 @@ Flutter 独立组件 3/3 通过。覆盖切换计划、零余额、额度、市�
 - JVM McpMobileTest 和 CalendarWindowTest 共 7 项通过。用 Android 13 Robolectric 类库、ZXing 3.5.3、OkHttp 和 BunnyWeb.kt 提取的 PublicWeb 与 publicWebClient 编译 accounts 包。覆盖日历跨夏令时与全天边界、过期、刷新、撤销故障和传输约束。
 - Linux test-bunny-mcp-chain-preview.py 通过。模拟模型和 Native 流，真实 SQLite、目录安装更新停用删除及审批消费。基于 c59bab12a459534ea211ef05ccc9771f78f7c6f9 的临时 Git 合并树无冲突，另跑 26 项 probe 及同一 Preview 脚本通过。
 - 未构建 APK、未调用付费模型。设备验收需检查系统拒绝与授权、开启后才出现日历工具、审批前切号或关闭后拒绝、重复/跨时区日程，确认无写入。另用测试账号验证系统浏览器 OAuth 回调、Keystore 重启持久化、实际服务的刷新与撤销、SSE 断线及工具权限。动态客户端注册、任意 Git 主机、MiniApp、命令 Hooks 和 stdio 均未开放。
+
+### 时钟、闹钟和附近推荐增量
+
+- Node 24 定向测试 27/27。运行 node --test test-bunny-{mcp-android,tool-runtime-v2,tool-runtime-wiring,tools}.mjs，包含完全访问下审批、改时间或标签、跨会话、越界参数和未授权访问。
+- Flutter test/plugin_compat/mcp_page_test.dart 3/3。模拟 MethodChannel 验证授权与开关独立。
+- Kotlin/JVM McpMobileTest、CalendarWindowTest、DeviceConnectorTest 合计 11/11。使用 Android 13 android-all 编译 accounts 包，测试夹具提取 BunnyWeb 的公网访问工具代码并替代 MainActivity 前台标记。覆盖时分与日期、夏令时跳变、位置取整和过期、区域字段过滤。没有运行 Android 系统服务。
+- Linux Preview test-bunny-mcp-chain-preview.py 通过。真实 SQLite 与审批流程，模拟模型和 Android FD，四种本机操作均验证审批后调用、重复提交 409 和工具结果不进入公开事件。
+- 真机待验。在 Bunny 变体分别授权并启用，测试关开、切换账号、拒绝、锁屏和后台取消。设两分钟后的闹钟，核对系统时钟中时间和标签，重复确认不得创建第二次。测试无闹钟应用的设备。拒绝定位后改报地标，授权后分别验证 Android 12 和 13+，检查关闭定位、缺少地理编码、超时和有结果时的搜索词与商家来源。未构建 APK，未调用付费模型。
