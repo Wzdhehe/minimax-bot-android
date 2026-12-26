@@ -100,8 +100,8 @@
     "a158c91d6dfc13d12a4168bf7bec95e57498ed39d74bbce2f94a207005d9ee41"
   ],
   "liblz4": [
-    "pool/main/libl/liblz4/liblz4_1.11.1_aarch64.deb",
-    "314d1a014f74f667122afd5e6b5d7541fbb60fab9e28086382568f8140b523ed"
+    "pool/main/libl/liblz4/liblz4_1.12.0_aarch64.deb",
+    "b7798db45541b223480d2552dd7ab4b7408788d12b82322c572e129ef5a3928b"
   ],
   "liblzma": [
     "pool/main/libl/liblzma/liblzma_5.8.5_aarch64.deb",
@@ -164,8 +164,8 @@
     "6d983f0de30ddddac6afe27d60ae4d4404b553af4c834eb8d57b6740cef0bfe8"
   ],
   "libslirp": [
-    "pool/main/libs/libslirp/libslirp_4.9.7_aarch64.deb",
-    "2dd2c214bcec7f1125fcd4040606e72768c38010ba87ed9c0365193616ba7ada"
+    "pool/main/libs/libslirp/libslirp_4.9.9_aarch64.deb",
+    "ffeed0c9aa4f2f48c69f7d6fc882b90c8a060518be6a923c06beff854df5e951"
   ],
   "libsndfile": [
     "pool/main/libs/libsndfile/libsndfile_1.2.2-3_aarch64.deb",
