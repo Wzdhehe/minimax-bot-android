@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+import release as r
+
+
+class Release(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name)/'test.zip'
+
+    def make(self, names):
+        with zipfile.ZipFile(self.path, 'w') as z:
+            for name in names:
+                z.writestr(name,b'test')
+
+    def test_transport(self):
+        dest = self.path.with_suffix('.node')
+        self.make(['../node-full-icu-arm64.zip'])
+        with self.assertRaises(ValueError):
+            r.extract(self.path,dest,r.sha(self.path))
+        self.make(['node-full-icu-arm64.zip'])
+        with self.assertRaises(ValueError):
+            r.extract(self.path,dest,'0'*64)
+        r.extract(self.path,dest,r.sha(self.path))
+        self.assertEqual(dest.read_bytes(),b'test')
+
+    def test_payload(self):
+        names = ['lib/arm64-v8a/libnode.so','assets/ubuntu/kernel.dat','assets/ubuntu/root.dat']
+        for extra in ['lib/x86/libx.so','assets/other.apk','key.jks','extra/root.dat','../foo','backup.whl']:
+            self.make(names+[extra])
+            with self.assertRaises(ValueError):
+                r.inspect(self.path)
+        self.make(names)
+        self.assertEqual(sum(r.inspect(self.path)[0].values()),self.path.stat().st_size)
+
+    def test_manifest(self):
+        services = ''.join(f'<service a:name="{n}" a:exported="false" a:isolatedProcess="true"/>'
+                           for n in ['.runtime.IsolatedBotService','.isolation.SqliteBackupService','bunny.ubuntu.WorkerService'])
+        xml = f'''<manifest xmlns:a="{r.ANDROID[1:-1]}" package="{r.PACKAGE}" a:versionName="x" a:versionCode="1">
+        <application>{services}<service a:name=".bot.BunnyPhoneService" a:enabled="false"
+        a:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"/></application></manifest>'''
+        self.assertEqual(r.manifest(xml)['package'],r.PACKAGE)
+        for old,new in [('isolatedProcess="true"','isolatedProcess="false"'),('enabled="false"','enabled="true"'),
+                        ('exported="false"','exported="true"'),(r.PACKAGE,'bad')]:
+            with self.assertRaises(ValueError):
+                r.manifest(xml.replace(old,new))

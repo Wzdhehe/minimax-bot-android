@@ -3,6 +3,10 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## T-Bunny-ARM64-SingleAPK-Release-V1
+
+[单 APK 构建与小米 14 验收](qa/ARM64-SINGLE-APK.md)。新增手动 Preview 流程及验包测试，保留 Node 原准入和 Ubuntu 强制内置。源码运行 51928171802 仅用于候选验证，原始归档未找到，尚无 APK 或真机通过结论。
+
 ## T-Bunny-Context-Engineering-V3
 
 - [P1-1](research/bunny-context-engineering-v3.md) 按会话发现低频工具并重验可用目录。基线 ce66732a9，仅离线验证，未测设备和付费模型。
