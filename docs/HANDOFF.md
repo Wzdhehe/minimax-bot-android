@@ -1139,3 +1139,37 @@ flowchart LR
 ## V4 A · 宿主时钟与启动边界
 
 接 e37bb36。空定时队列不再持续每 10 秒扫描，新增或恢复计划会重启外部时钟。通知、显式唤醒、运行中任务和独立 UID 保持原逻辑。Node 164、Linux Preview 2 通过，失败/跳过 0。模拟聊天三轮 Ubuntu 桥接 0，Android 进程与电池未测。[命令与真机复验](qa/bunny-v4-performance.md)
+
+### Bunny V4 · Codex C · 浏览器和搜索
+
+从 e0703ca59f6ea711b016137ff623645ef81c9481 开工，合入前同步到 03fc2d081bbd46f5fc9d60b0aaddcf3fcc1efba8。678a2f631fc3 至开工版的 browser、bunny-actions、bunny-preview 文件对比只有 C 任务书新增。未升级产品 pin。对照 MiniMax-AI/minimax-code@83d6ef829e74471eef2ab0adfac9fad361c71967 的 packages/local-runtime-v2/assets/agents/mavis/skills/control-in-app-browser/SKILL.md 和 packages/agent-tools/src/desktop/builtin-browser-defs.ts。移动端只有当前租约的一页，close_tab 接受空输入，不接受任意 tabId，不支持桌面登录态。
+
+- bunny-browser、bunny-actions、bunny-preview 过去在浏览器可用时引导先加载 Skill，审批恢复未复查用户禁用。新增 preview_browser_route 只保存会话策略，默认数据查询，派发继承，用户明确要求浏览器或页面交互时才开放，执行前复查。中文与英文模式匹配有覆盖边界。主聊明确禁用覆盖派发，关闭单页不连带其他会话。拒绝后禁止本轮换工具重做。普通调研优先可用 web_search，给定 URL 优先 web_fetch。bunny-mmx.mjs 与 model/Mmx.kt 仅有图像、视频、语音合成、转写及识图。没有可执行 MMX 搜索。
+- BrowserPage、BunnyBrowser、BrowserLease 分离待访问及提交地址，去除查询和片段。旧视图曾延续到新请求，迟到回调可污染新页面。现在主文档按视图和代次隔离，正文或图片就绪才提交。原生 GET 使用 WebView UA，仍只直连公开 HTTPS，禁私网、跨站跳转和第三方脚本。DNS、直连失败、TLS、HTTP、跳转、资源缺失、超时和空正文分别提示。UA 或脚本限制可能影响页面，未断言真实站点根因。审批失败单独走工具结果。Agent 关闭记录在工具事件中，接管后不可点击或主动关页，终态释放校验会话与租约。手动关闭与停止调研分开。bunny_browser、bunny_home、bunny_task_detail 丢弃过期 revision，内存保留最近 32 个会话的站点摘要，重启清空。
+- 复现到复测：审批后禁用仍发导航 1 → 0，旧租约可抢占 → 拒绝，待访问地址 widget 缺失 → 正确显示。主聊普通国考问题、明确禁用及继续共 0 次浏览器调用。显式浏览器主聊、任务派发均各一次审批，模拟导航和读取。下列分组均 0 失败、0 跳过，Kotlin 有 3 条既有多余非空断言警告。宿主依赖使用本地 Flutter、Kotlin 2.4、Android API 桩、JUnit 4、SQLite probe。输出目录须全新。
+
+在 dsh-go/tooling/android-node-probe 下运行（W 指向宿主工作目录，baseline 是既有运行时源码，N 为 SQLite probe 构建目录）：
+
+```bash
+node --test test-bunny-{browser-v4,browser,dispatch-browser,permission,permission-decisions,tools,runtime-diagnostics}.mjs # 44
+python3 test-bunny-browser-dom.py # 15 组 Chromium
+node test-bunny-store.mjs --preview "$W/c4bundle-final" "$W/baseline"
+for f in main-browser dispatch-browser; do python3 test-bunny-$f-preview.py "$W/c4bundle-final" "$N/libmbot_sqlite_probe.so" "$N/sqlite-probe/wrapper.cjs"; done # 2
+```
+
+在仓库根目录运行（notice-tools 是宿主测试依赖 JAR 目录）：
+
+```bash
+A=$PWD/dsh-go
+K=$A/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app
+T=$K/bot
+J=$A/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot
+N=$W/notice-tools
+C=$(echo $N/*.jar|tr ' ' ':')
+java -Xmx512m -cp "$C" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -classpath "$C" $K/model/{NativeProvider,NativeModelPayload,NativeJsonBudget,ProviderStream,BunnyWeb,Mmx,BunnyModelMedia}.kt $K/isolation/BunnyLocalFile{Bounds,Registry,Client}.kt $T/{Browser*,BunnyBrowser,PhoneSafety}.kt $J/Browser*Test.kt -d $W/c4test.jar
+java -cp "$W/c4test.jar:$N/json-20240303.jar:$C" org.junit.runner.JUnitCore io.github.ccch1mneyyy.dsh_app.bot.{BrowserDynamicTest,BrowserInteractiveTest,BrowserLeaseTest,BrowserPayloadTest} # 21
+cd "$A/app"
+flutter test --no-pub --concurrency=1 -r expanded test/bots/bunny_browser_test.dart # 13
+```
+
+真机待验收：小米 14 HyperOS Android 17 的系统 WebView 与网络，分别检查百度 UA 版式、B 站脚本空壳、www.scs.gov.cn 的解析、代理直连、证书和重定向。用慢页 A 切 B、同址重载、接管交还、重复关闭、停止调研、切后台和渲染进程退出验证画面与地址同步、旧回包无效、B 能重新打开。检查自动和询问模式审批卡及任务终态释放。未构建 APK，未使用付费模型或访问用户设备。
