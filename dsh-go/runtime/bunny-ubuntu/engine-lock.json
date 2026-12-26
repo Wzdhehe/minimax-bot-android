@@ -124,16 +124,16 @@
     "f2d2a84083e66beab642e88496eb16976ccdb12d1278466e687f01431db8a5fb"
   ],
   "libnghttp2": [
-    "pool/main/libn/libnghttp2/libnghttp2_1.71.0_aarch64.deb",
-    "ae33e7b21e0636be8686b9b13a20e31267f047f69cb26b4befd70c9a9bae221e"
+    "pool/main/libn/libnghttp2/libnghttp2_1.72.0_aarch64.deb",
+    "59107923beae72abd5f11fed7172b427e107aa9bff83e9a484ce68a49a1e1043"
   ],
   "libnghttp3": [
-    "pool/main/libn/libnghttp3/libnghttp3_1.19.0_aarch64.deb",
-    "8bb6fa31f9281cd48047ec9a571cadf153538f5b38f0203ad7a4e221344b14a6"
+    "pool/main/libn/libnghttp3/libnghttp3_1.20.0_aarch64.deb",
+    "92a887d0df5ad3a725dd79d6c7c24319ca47b8e1c3d33539136bccaac17b4cfa"
   ],
   "libngtcp2": [
-    "pool/main/libn/libngtcp2/libngtcp2_1.26.0-1_aarch64.deb",
-    "b6323bea0e0c758092ebfda42fca02da224acd36ac220f50b3a8403a4624b705"
+    "pool/main/libn/libngtcp2/libngtcp2_1.27.0_aarch64.deb",
+    "30a30e1ad4d539fb9c2d9885bb22577c10014b9feceff8d3068e1641fb2bf5fd"
   ],
   "libogg": [
     "pool/main/libo/libogg/libogg_1.3.6-1_aarch64.deb",
