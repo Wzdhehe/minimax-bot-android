@@ -16,11 +16,25 @@ class BunnyBrowser {
   static final state = ValueNotifier<Map?>(null);
   static bool _started = false;
   static int _revision = -1;
+  // Retain only a bounded in-memory host summary, never URLs or page text.
+  static final _closed = <String,String>{};
+  static String? summary(String task) => _closed[task];
+  @visibleForTesting
+  static void acceptState(Map next) => _update(next);
 
   static void _update(Map? next) {
     final revision = next?['revision'];
-    if (revision is! int || revision < _revision) return;
+    if (revision is! int || revision <= _revision) return;
     _revision = revision;
+    final old=state.value;
+    final prior=old?['task'];
+    if (prior is String && next?['task']!=prior) {
+      final url=old?['committedUrl'] ?? old?['pendingUrl'];
+      final host=url is String ? Uri.tryParse(url)?.host : old?['host'];
+      _closed.remove(prior);
+      _closed[prior]=host is String ? host : '';
+      if (_closed.length>32) _closed.remove(_closed.keys.first);
+    }
     state.value = next?['task'] is String ? next : null;
   }
 
@@ -88,9 +102,9 @@ class BunnyBrowser {
     }
   }
 
-  static Future<void> closeTask(String task) async {
+  static Future<void> closeTask(String task, {int? instance}) async {
     if (state.value?['task'] == task) {
-      await channel.invokeMethod('browserClose', {'task': task});
+      await channel.invokeMethod('browserClose', {'task': task, if(instance!=null)'instance':instance});
     }
   }
 
@@ -129,7 +143,8 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
     if (busy) return;
     setState(() => busy = true);
     final task = widget.task;
-    final args = {'task': task};
+    final instance = BunnyBrowser.state.value?['instance'] as int?;
+    final args = {'task': task, if (instance != null) 'instance': instance};
     final call = widget.call;
     try {
       if (name == 'Return') {
@@ -147,17 +162,32 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
           ),
         );
         if (yes != true || !mounted) return;
-        await BunnyBrowser.closeTask(task);
-        await call(task == BunnyBrowser.mainOwner ? 'browserMainStop' : 'task/stop', {'sessionId': task});
-      } else if (name != 'Open') {
-        if (name == 'Close' && BunnyBrowser.state.value?['manual'] != true) {
-          await BunnyBrowser.channel.invokeMethod('browserTake', args);
+        if (BunnyBrowser.state.value?['instance']!=instance) return;
+        await BunnyBrowser.closeTask(task,instance:instance);
+        try {
+          await call(task == BunnyBrowser.mainOwner ? 'browserMainStop' : 'task/stop', {'sessionId': task});
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+              zh ? '页面已关闭，尚未确认调研已停止' : 'Page closed. Research stop not confirmed.',
+            )));
+          }
+          return;
         }
+      } else if (name != 'Open') {
         if (name == 'Close') {
           try {
+            if (BunnyBrowser.state.value?['manual']!=true) {
+              await BunnyBrowser.channel.invokeMethod('browserTake', args);
+            }
             await BunnyBrowser.cancelPending(task, call).timeout(const Duration(seconds: 3));
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:
+                Text(zh ? '审批状态未同步，请检查会话' : 'Check the pending approval in the conversation.')));
+            }
           } finally {
-            await BunnyBrowser.closeTask(task);
+            await BunnyBrowser.closeTask(task,instance:instance);
           }
         } else {
           await BunnyBrowser.channel.invokeMethod('browser$name', args);
@@ -207,7 +237,12 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
     valueListenable: BunnyBrowser.state,
     builder: (context, state, _) {
       if (state == null || state['task'] != widget.task) {
-        return widget.full ? Center(child: Text(zh ? '浏览已结束' : 'Browser closed')) : const SizedBox.shrink();
+        final host=BunnyBrowser.summary(widget.task);
+        if (widget.full) return Center(child: Text(zh ? '浏览已结束' : 'Browser closed'));
+        if (host==null) return const SizedBox.shrink();
+        return ListTile(dense:true,leading:const Icon(Icons.public_outlined),
+          title:Text(zh ? '浏览已结束' : 'Browser closed'),
+          subtitle:host.isEmpty?null:Text(host,maxLines:1,overflow:TextOverflow.ellipsis));
       }
       final manual = state['manual'] == true;
       final full = widget.full;
@@ -216,6 +251,13 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
       final phase = state['phase'];
       final detail = switch (phase) {
         'timeout' => l.bunnyBrowserTimeout,
+        'blank' => zh ? '没有可显示的正文，网站可能依赖脚本' : 'No visible content. This site may require scripts.',
+        'partial' => zh ? '部分资源未加载' : 'Some resources were unavailable',
+        'dns' => zh ? '域名解析失败或地址受限' : 'DNS failed or address restricted',
+        'tls' => zh ? '无法建立安全连接' : 'Secure connection failed',
+        'http' => zh ? '网站返回错误' : 'Site returned an HTTP error',
+        'connect' => zh ? '无法直连网站' : 'Direct connection failed',
+        'redirect' => zh ? '重定向受限' : 'Redirect blocked',
         'network' => l.bunnyBrowserNetwork,
         'blocked' => l.bunnyBrowserBlocked,
         'paused' || 'interrupted' => l.bunnyBrowserPaused,
@@ -234,10 +276,13 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
           _ => '',
         },
       };
-      final label = manual ? (zh ? '由你控制' : 'You control') : (zh ? 'Bunny 浏览中' : 'Bunny browsing');
+      final label = manual ? (zh ? '由你控制' : 'You control')
+          : state['handback'] == true ? (zh ? '已交还，等待读取页面' : 'Returned, awaiting inspection')
+          : (zh ? 'Bunny 浏览中' : 'Bunny browsing');
       final failed = state['failed'] == true || phase == 'failed';
       final active = ModalRoute.isCurrentOf(context) != false;
-      final page = IgnorePointer(
+      final page = failed ? Center(child: Padding(padding:const EdgeInsets.all(18),
+        child:Text(detail,textAlign:TextAlign.center))) : IgnorePointer(
         ignoring: !full || !manual,
         child: active && Platform.isAndroid
             ? AndroidView(
@@ -275,7 +320,7 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
                         Text(
                           [
                             label,
-                            if (detail.isNotEmpty) detail,
+                            if (detail.isNotEmpty && !failed) detail,
                             if (state['step'] is String) state['step'],
                           ].join(' · '),
                           maxLines: 1,
@@ -283,7 +328,9 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         Text(
-                          state['host'] as String? ?? '',
+                          state['pendingUrl'] is String
+                              ? '${failed ? (zh ? "未打开" : "Failed") : (zh ? "正在打开" : "Opening")} · ${state['pendingUrl']}'
+                              : (state['committedUrl'] ?? state['host'] ?? '') as String,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall,

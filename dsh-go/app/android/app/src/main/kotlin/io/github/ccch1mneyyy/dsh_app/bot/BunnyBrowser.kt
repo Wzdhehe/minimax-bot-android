@@ -120,13 +120,19 @@ internal object BunnyBrowser {
         }
     }
     fun retire() { main.post { close() } }
+    private var instance=0L
+    private fun displayUrl(url:String?)=url?.substringBefore('?')?.substringBefore('#')?.take(320)
     private fun state() = mapOf("task" to lease.owner, "host" to page?.origin,
-        "manual" to lease.manual,"phase" to if(activity.get()==null) "paused" else phase,"revision" to revision,
+        "instance" to instance,"pendingUrl" to displayUrl(page?.pendingUrl),
+        "committedUrl" to displayUrl(page?.committedUrl),
+        "manual" to lease.manual,"handback" to handback,"phase" to if(activity.get()==null) "paused" else phase,"revision" to revision,
         "step" to step,"progress" to page?.progress,"action" to action,"failed" to page?.failed,
         "back" to page?.can("back"),"forward" to page?.can("forward"),"interactive" to true)
     private fun publish() { revision++; events?.invokeMethod("state",state()) }
     private fun close() {
         main.removeCallbacks(expireBackground)
+        main.removeCallbacks(forgetFrame)
+        running?.let { main.removeCallbacksAndMessages(it) }
         interrupt("browser_stopped")
         handback=false
         lease.clear()
@@ -156,6 +162,11 @@ internal object BunnyBrowser {
                 return preferences()
             }
             "browserState" -> return state()
+            "browserClose" -> {
+                if(lease.owner==null)return true
+                require(task==lease.owner && (args["instance"]==null || (args["instance"] as Number).toLong()==instance))
+                close()
+            }
             "browserTarget" -> {
                 require(lease.owner==task && !lease.manual)
                 return requireNotNull(seenRefs[args["ref"] as String])
@@ -181,9 +192,9 @@ internal object BunnyBrowser {
             "browserRevoke" -> lease.revoke(args["id"] as String)
             else -> {
                 require(task != null && task==lease.owner && activity.get()!=null)
+                require(args["instance"]==null || (args["instance"] as Number).toLong()==instance)
                 val view=requireNotNull(page)
                 when (method) {
-                    "browserClose" -> close()
                     "browserTake","browserReturn" -> {
                         val manual=method=="browserTake"
                         if(!manual) require(view.ready && !view.failed)
@@ -222,9 +233,23 @@ internal object BunnyBrowser {
                     result.complete(JSONObject(preferences()).put("browser",true))
                     return@post
                 }
+                if (web.optString("browser")=="close") {
+                    require(web.length()==4 && web.getJSONObject("input").length()==0)
+                    val task=web.getString("session")
+                    val token=web.getString("lease")
+                    val response=when {
+                        cancelled() || result.isDone -> failure("browser_stopped")
+                        lease.owner==null -> JSONObject().put("ok",true).put("alreadyClosed",true)
+                        !lease.matches(task,token) -> failure("not_owner")
+                        lease.manual -> failure("user_control")
+                        else -> { close(); JSONObject().put("ok",true) }
+                    }
+                    result.complete(response.put("browser",true).put("closed",response.optBoolean("ok")))
+                    return@post
+                }
                 if (web.optString("browser")=="release") {
                     require(web.length()==3)
-                    if (lease.release(web.getString("session"),web.getString("lease"))) close()
+                    if (lease.release(web.getString("session"),web.getString("lease"),terminal=true)) close()
                     result.complete(JSONObject().put("browser",true).put("ok",true))
                     return@post
                 }
@@ -271,6 +296,7 @@ internal object BunnyBrowser {
                         previous?.destroy()
                         mount()
                     }
+                    instance++
                     view.open(url)
                 }
                 publish()
@@ -301,9 +327,9 @@ internal object BunnyBrowser {
             return true
         }
         private fun later(ms:Long,block:()->Unit) {
-            main.postDelayed({
+            main.postAtTime({
                 if (live()) try { block() } catch (_:Exception) { reply.complete(failure("browser_unavailable")) }
-            },ms)
+            },reply,SystemClock.uptimeMillis()+ms)
         }
         private fun eval(action:String,commit:Boolean=false,input:JSONObject=cmd.input,hints:org.json.JSONArray?=null,next:(JSONObject)->Unit) {
             if (!live()) return

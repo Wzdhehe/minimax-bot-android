@@ -312,4 +312,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, ['browserClose']);
   });
+  testWidgets('pending target cannot impersonate the committed page', (tester) async {
+    BunnyBrowser.state.value={'task':'a','phase':'loading','host':'old.example',
+      'pendingUrl':'https://new.example/news','committedUrl':'https://old.example/'};
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:BunnyBrowserCard(task:'a',call:(a,[b])async=>{}))));
+    expect(find.textContaining('new.example/news'),findsOneWidget);
+    expect(find.text('old.example'),findsNothing);
+  });
+
+  test('late navigation and close events cannot revive A or replace B', () {
+    BunnyBrowser.acceptState({'task':'a','revision':100,'committedUrl':'https://a.example/private?q=1'});
+    BunnyBrowser.acceptState({'revision':101});
+    BunnyBrowser.acceptState({'task':'a','revision':100,'phase':'ready'});
+    expect(BunnyBrowser.state.value,isNull);
+    expect(BunnyBrowser.summary('a'),'a.example');
+    BunnyBrowser.acceptState({'task':'b','revision':102,'phase':'loading'});
+    BunnyBrowser.acceptState({'revision':101});
+    expect(BunnyBrowser.state.value?['task'],'b');
+    BunnyBrowser.acceptState({'revision':103});
+  });
 }

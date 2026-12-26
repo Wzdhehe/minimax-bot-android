@@ -27,6 +27,8 @@ with sync_playwright() as pw:
     class Fixture(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path=='/start':
+                from time import sleep
+                sleep(.1)
                 self.send_response(302)
                 self.send_header('Location','/guide')
             else:
@@ -226,4 +228,14 @@ with sync_playwright() as pw:
     page.evaluate("document.querySelector('i').style.display='none'")
     assert run('click',True,ref=icons['elements'][0]['ref'])=={'error':'stale_ref'}
     print('PASS CSS icon capture candidate and stale action rejection')
+    # Run the same readiness predicate that gates Android's URL commit.
+    source = next((asset.parents[2] / 'main/kotlin').rglob('BrowserPage.kt')).read_text()
+    predicate = source.split('view.evaluateJavascript("""',1)[1].split('"""',1)[0]
+    probe = browser.new_page(service_workers='block')
+    probe.route('**/*', lambda route: route.abort())
+    probe.set_content('<body><img src="https://fixture.example/missing.png"></body>')
+    assert not probe.evaluate(predicate)
+    probe.set_content('<body>Static article<img src="https://fixture.example/missing.png"></body>')
+    assert probe.evaluate(predicate)
+    print('PASS empty document vs readable article after failed subresource')
     browser.close()

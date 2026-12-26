@@ -184,4 +184,21 @@ class BrowserLeaseTest {
             blocked { BrowserUrls.redirect("example.org","https://example.org/",path,0) }
         }
     }
+    @Test fun staleTokenCannotReplaceActiveLease() {
+        lease.approve("a", id, open.question!!)
+        val ticket=lease.claim(open,id,"current")
+        blocked { lease.claim(BrowserCommand("a","inspect",JSONObject()),null,"stale") }
+        assertTrue(lease.controls(ticket))
+    }
+
+    @Test fun terminalCleanupDuringTakeoverIsIdempotent() {
+        lease.approve("a",id,open.question!!)
+        val ticket=lease.claim(open,id,"first")
+        lease.handoff(true)
+        assertFalse(lease.release("a","wrong",terminal=true))
+        assertTrue(lease.release("a","first",terminal=true))
+        assertFalse(lease.release("a","first",terminal=true))
+        assertFalse(lease.controls(ticket))
+        assertNull(lease.owner)
+    }
 }

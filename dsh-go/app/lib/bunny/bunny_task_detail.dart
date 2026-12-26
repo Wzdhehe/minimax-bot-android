@@ -895,7 +895,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                     _timelineItem(context, item, zh, nowMs, bubble),
                 ],
           ],
-          if (BunnyBrowser.state.value?['task'] == widget.sessionId)
+          if (BunnyBrowser.state.value?['task'] == widget.sessionId || BunnyBrowser.summary(widget.sessionId)!=null)
             BunnyBrowserCard(task: widget.sessionId, call: widget.call),
           if (task.children.isNotEmpty && !_hasMore)
             BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),

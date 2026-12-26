@@ -104,13 +104,15 @@ internal class BrowserLease(private val clock: () -> Long) {
     }
     fun revoke(id:String) { if (grant?.id == id) grant = null }
     private var token: String? = null
-    fun release(task:String, lease:String):Boolean {
-        if (owner != task || token != lease || manual) return false
+    fun matches(task:String, lease:String) = owner == task && token == lease
+    fun release(task:String, lease:String, terminal:Boolean=false):Boolean {
+        if (!matches(task, lease) || (manual && !terminal)) return false
         clear()
         return true
     }
     fun claim(cmd: BrowserCommand, id:String?, lease:String? = null): Long {
         require(!manual && (cmd.session == owner || (owner == null && cmd.action == "navigate")))
+        require(owner == null || token == lease)
         require(!needsInspect || cmd.action=="inspect")
         if (cmd.question != null) {
             val g = requireNotNull(grant)

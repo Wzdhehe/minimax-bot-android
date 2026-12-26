@@ -17,14 +17,20 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 /** WebView never follows HTTP redirects. Fetch the main resource on a worker
  * and deliver one checked response under its final URL, preserving relative links. */
 internal class BrowserPage(context:Context, val origin:String, private val onStatus: (String)->Unit) : FrameLayout(context) {
-    val web = WebView(context)
+    @Volatile var web = WebView(context)
+        private set
+    private val userAgent = web.settings.userAgentString.filter { it.code in 32..126 }
+    var committedUrl: String? = null
+        private set
+    val pendingUrl get() = if (!ready) current ?: retry?.first else null
+    @Volatile private var partial = false
     private val network = publicWebClient().newBuilder().callTimeout(8,TimeUnit.SECONDS).build()
     private val worker = Executors.newSingleThreadExecutor()
     private val history = BrowserHistory()
     private val resources=BrowserLoadBudget()
     private val pointer = BrowserPointer(context)
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private data class Document(val url:String,val response:WebResourceResponse)
+    private data class Document(val url:String,val response:WebResourceResponse,val serial:Int)
     private val pending = AtomicReference<Document?>()
     private var current:String? = null
     private var retry:Pair<String,String>? = null
@@ -72,6 +78,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         clearDeadline()
         failed=true
         ready=false
+        web.visibility=INVISIBLE
         pending.set(null)
         network.dispatcher.cancelAll()
         web.stopLoading()
@@ -102,7 +109,18 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         failed=false
         progress=0
         retry=url to action
-        web.stopLoading()
+        partial=false
+        // Main-frame callbacks have no navigation ID. A distinct view also
+        // disambiguates two consecutive requests for the exact same URL.
+        if (serial > 1) {
+            val old=web
+            web=WebView(context)
+            old.stopLoading()
+            removeView(old)
+            old.destroy()
+            configure()
+        }
+        web.visibility=INVISIBLE
         changed("loading")
         deadline=Runnable { if(document==serial && !ready) fail("timeout") }
         handler.postDelayed(requireNotNull(deadline),10000)
@@ -112,15 +130,20 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                 handler.post {
                     if (!closed && serial==document && !failed) {
                         current=doc.url
+                        changed("loading")
                         pending.set(doc)
                         web.loadUrl(doc.url)
                     }
                 }
             } catch (ex:Exception) {
                 val reason=when(ex) {
+                    is javax.net.ssl.SSLException -> "tls"
+                    is java.net.UnknownHostException -> "dns"
+                    is java.net.ConnectException -> "connect"
+                    is java.net.ProtocolException -> "http"
                     is java.io.InterruptedIOException -> "timeout"
                     is java.io.IOException -> "network"
-                    else -> "blocked"
+                    else -> if(ex.message=="redirect") "redirect" else "blocked"
                 }
                 handler.post { if (!closed && serial==document) fail(reason) }
             }
@@ -157,6 +180,8 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             check(!closed && !paused && serial==document && !failed)
             val checked=BrowserUrls.check(url,origin)
             val request=Request.Builder().url(checked.substringBefore('#')).apply {
+                header("User-Agent",userAgent)
+                if (main) header("Accept","text/html,text/plain;q=0.9")
                 if(token!=null) {
                     check(token==fragmentEpoch)
                     BrowserUrls.fragment(checked,origin)
@@ -171,9 +196,11 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             if(!main) resources.admit(serial)
             network.newCall(request).execute().use { response ->
                 if(response.code in setOf(301,302,303,307,308)) {
-                    url=BrowserUrls.redirect(origin,checked,requireNotNull(response.header("Location")),visited.size-1)
+                    url=try { BrowserUrls.redirect(origin,checked,requireNotNull(response.header("Location")),visited.size-1) }
+                    catch (_:Exception) { error("redirect") }
                 } else {
-                    require(response.isSuccessful && !closed && serial==document && !failed)
+                    if(!response.isSuccessful)throw java.net.ProtocolException()
+                    require(!closed && serial==document && !failed)
                     require(response.header("Content-Disposition")?.contains("attachment",true)!=true)
                     val body=requireNotNull(response.body)
                     val type=body.contentType()
@@ -193,15 +220,18 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                         "Referrer-Policy" to "no-referrer","X-DNS-Prefetch-Control" to "off",
                         "Content-Security-Policy" to "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'none'; frame-src 'none'; base-uri 'none'; script-src 'none'; connect-src 'none'; worker-src 'none'; object-src 'none'; script-src-attr 'none'; media-src 'none'; manifest-src 'none'")
                     return Document(checked.toHttpUrl().toString(),WebResourceResponse(mime,type?.charset()?.name() ?: "UTF-8",
-                        200,"OK",headers,ByteArrayInputStream(bytes)))
+                        200,"OK",headers,ByteArrayInputStream(bytes)),serial)
                 }
             }
         }
     }
 
     init {
-        addView(web,LayoutParams(-1,-1))
+        configure()
         addView(pointer,LayoutParams(-1,-1))
+    }
+    private fun configure() {
+        addView(web,0,LayoutParams(-1,-1))
         web.settings.apply {
             allowContentAccess=false
             allowFileAccess=false
@@ -216,7 +246,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         }
         web.importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         web.setDownloadListener { _,_,_,_,_-> }
-        web.isFocusableInTouchMode=false
+        web.isFocusableInTouchMode=manual
         web.setOnLongClickListener { true }
         web.webChromeClient=object:WebChromeClient() {
             override fun onPermissionRequest(request:PermissionRequest) { request.deny() }
@@ -224,7 +254,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                 callback.invoke(origin,false,false)
             }
             override fun onProgressChanged(view:WebView,newProgress:Int) {
-                if(!closed && !ready && !failed && current!=null && newProgress>progress) {
+                if(view===web && !closed && !ready && !failed && current!=null && newProgress>progress) {
                     progress=newProgress.coerceIn(0,99)
                     changed("progress")
                 }
@@ -232,7 +262,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         }
         web.webViewClient=object:WebViewClient() {
             override fun shouldOverrideUrlLoading(view:WebView,r:WebResourceRequest):Boolean {
-                if (!closed && manual && ready && r.isForMainFrame && r.method=="GET" && r.hasGesture()) {
+                if (view===web && !closed && manual && ready && r.isForMainFrame && r.method=="GET" && r.hasGesture()) {
                     val next=r.url.toString()
                     val serial=document
                     handler.post {
@@ -243,43 +273,64 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             }
             override fun shouldInterceptRequest(view:WebView,r:WebResourceRequest):WebResourceResponse =
                 try {
-                    require(!closed && !paused && !failed && r.method=="GET")
+                    val serial=document
+                    require(view===web && !closed && !paused && !failed && r.method=="GET")
                     val url=r.url.toString()
                     if(r.isForMainFrame) {
                         val doc=requireNotNull(pending.get())
-                        require(doc.url.substringBefore('#')==url.substringBefore('#') && pending.compareAndSet(doc,null))
+                        require(view===web && doc.serial==serial && doc.url.substringBefore('#')==url.substringBefore('#') && pending.compareAndSet(doc,null))
                         doc.response
-                    } else fetch(url,false,document).response
+                    } else fetch(url,false,serial).response
                 } catch (_:Exception) {
+                    if(!r.isForMainFrame && view===web && !partial) {
+                        handler.post {
+                            if(view===web && !closed && !failed && !partial) {
+                                partial=true
+                                if(ready) changed("partial")
+                            }
+                        }
+                    }
                     WebResourceResponse("text/plain","UTF-8",403,"Blocked",mapOf("Cache-Control" to "no-store"),
                         ByteArrayInputStream("Page unavailable".toByteArray()))
                 }
+            override fun onReceivedSslError(view:WebView,handler:SslErrorHandler,error:android.net.http.SslError) {
+                handler.cancel()
+                if(view===web && !closed && error.url==current)fail("tls")
+            }
             override fun onPageStarted(view:WebView,url:String,icon:Bitmap?) {
-                if(closed || current==null) return
+                if(view!==web || closed || current==null) return
                 if(url.substringBefore('#')!=current?.substringBefore('#')) {
                     document++
                     fail("blocked")
                 }
             }
             override fun onReceivedHttpError(view:WebView,r:WebResourceRequest,response:WebResourceResponse) {
-                if (r.isForMainFrame && current?.substringBefore('#')==r.url.toString().substringBefore('#')) fail("blocked")
+                if (view===web && r.isForMainFrame && current?.substringBefore('#')==r.url.toString().substringBefore('#')) fail("blocked")
             }
             override fun onReceivedError(view:WebView,r:WebResourceRequest,error:WebResourceError) {
-                if (r.isForMainFrame && current?.substringBefore('#')==r.url.toString().substringBefore('#')) fail("network")
+                if (view===web && r.isForMainFrame && current?.substringBefore('#')==r.url.toString().substringBefore('#')) fail("network")
             }
             override fun onPageFinished(view:WebView,url:String) {
                 val target=current ?: return
-                if(closed || failed || ready || pending.get()!=null || target.substringBefore('#')!=url.substringBefore('#')) return
-                val action=retry?.second ?: return
-                clearDeadline()
-                history.commit(target,action)
-                view.clearHistory() // Navigation uses checked GETs from BrowserHistory only.
-                retry=target to "reload"
-                ready=true
-                progress=100
-                changed("ready")
+                if(view!==web || closed || failed || ready || pending.get()!=null || target.substringBefore('#')!=url.substringBefore('#')) return
+                val serial=document
+                view.evaluateJavascript("""(function(){return !!document.body && (document.body.innerText.trim().length>0 || Array.from(document.images).some(i=>i.naturalWidth>1));})()""") { visible ->
+                    if(view!==web || closed || failed || ready || serial!=document) return@evaluateJavascript
+                    if(visible!="true") { fail("blank"); return@evaluateJavascript }
+                    val action=retry?.second ?: return@evaluateJavascript
+                    clearDeadline()
+                    history.commit(target,action)
+                    committedUrl=target
+                    view.clearHistory()
+                    retry=target to "reload"
+                    ready=true
+                    progress=100
+                    view.visibility=VISIBLE
+                    changed(if(partial)"partial" else "ready")
+                }
             }
             override fun onRenderProcessGone(view:WebView,detail:RenderProcessGoneDetail):Boolean {
+                if(view!==web || closed)return true
                 failed=true
                 ready=false
                 changed("gone")

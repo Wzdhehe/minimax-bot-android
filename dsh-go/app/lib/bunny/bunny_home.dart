@@ -3290,7 +3290,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final hasModel = model is Map && '${model['modelId'] ?? ''}'.isNotEmpty;
     final compact = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 420;
     final wide = MediaQuery.sizeOf(context).width >= bunnyTaskSidebarBreakpoint;
-    final browserTask = BunnyBrowser.state.value?['task'] as String?;
+    final browserTask = (BunnyBrowser.state.value?['task'] as String?) ??
+        (messages.isNotEmpty && BunnyBrowser.summary(BunnyBrowser.mainOwner)!=null ? BunnyBrowser.mainOwner : null);
     // Keep pending approvals at the reachable end even if progress or task
     // notices arrive later. Persisted history remains chronological.
     bool approval(BunnyData row) {
