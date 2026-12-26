@@ -23,6 +23,17 @@ public final class Cache {
     public Cache(Path privateDir) throws IOException {
         root=Files.createDirectories(privateDir).toRealPath();
     }
+    // Called once by the sole Android cache writer before its first install.
+    // A process kill can leave an unfinished image larger than the free space
+    // required for the next boot. Never follow links or touch published files.
+    void recoverUnpacks() throws IOException {
+        try(DirectoryStream<Path> files=Files.newDirectoryStream(root,"unpack-*.part")){
+            for(Path p:files){
+                if(p.getFileName().toString().matches("unpack-[0-9]+[.]part") &&
+                   Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(p);
+            }
+        }
+    }
     public interface Source { InputStream open() throws IOException; }
     /** On device these are the only two boot assets and both come from this APK. */
     public void unpack(Spec kernel,Spec disk,Source compressedKernel,Source guest,BooleanSupplier stop) throws IOException {

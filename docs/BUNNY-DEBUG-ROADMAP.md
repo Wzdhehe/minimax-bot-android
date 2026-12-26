@@ -3,6 +3,7 @@
 
 ## Codex A · Ubuntu Runtime
 
+- 主进程首次准备 Ubuntu 时清理异常退出遗留的解包临时文件，跳过符号链接、目录及其他文件。进程内仅清扫一次，避免重建 Broker 时影响旧线程。JVM 42 项及任务授权测试通过，Android API 35 Java 源码编译通过。
 - BUNNY3 需重建镜像。Linux 真启 ARM64 Ubuntu，Python、pip、Node.js 24.24.0、Bash、192 MiB 单文件、64 MiB ZIP、CSV 与 Excel、追加约 96 KiB 后复用结果、强杀重开、工具和产物回传通过。无附件按需解压 Node 相对直接内置的两次冷启动中位数 15.85 → 14.12 秒，就绪峰值少约 64 MiB，热 Bash 未测到提速。大输入提高虚拟内存上限。超大文件中途追加、Android Binder、设备功耗与 APK 仍待验证。详见 [Ubuntu 验收](../dsh-go/runtime/bunny-ubuntu/TESTS.md)。
 - Termux 原锁定的 libnghttp2、libnghttp3 和 libngtcp2 返回 404。按官方密钥验签的 stable AArch64 索引更新三项，保留其他 56 项。全部 59 个安装包核对摘要，70 个 ELF 通过静态检查，设备兼容性仍待实测。
 - 同步 c59bab1。Ubuntu 引擎与 JNI 桥增加 ARM64 ELF 加载段偏移、地址同余、对齐值和文件边界检查，覆盖 4 KiB 和 16 KiB 页映射前提。Python 合成 ELF 专项通过，仍需 4 KiB 和 16 KiB Android 真机验证。

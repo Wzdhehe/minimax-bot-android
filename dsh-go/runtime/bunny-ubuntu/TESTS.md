@@ -8,7 +8,7 @@
 - 用生产镜像构建脚本核对所有固定输入，独立运行 Guest 内 Bash、CPython 3.12.15、pip 26.2.2、Node 24.24.0。普通 Python 计算、离线 wheel 安装与重新导入通过。首次使用 Node 需解压，耗时计入命令超时。
 - 冷启动单个 192 MiB 稀疏测试文件，Guest 内完整 SHA-256 与宿主一致，用户无写入权限，退出后任务目录为空。另一次冷启动带 64 MiB ZIP，验证整包展开 67,108,869 字节、按需提取 5 字节和越界路径拒绝。宿主独立回读 XLSX 单元格、图片像素、中文 PDF、Word 和 PowerPoint。另测任务中的新文件为 98,305 字节，重新审批后与旧结果求和为 50。没有测过 192 MiB 的中途追加。
 - Linux 实际调用任务协调器、Java Broker、SQLite 与 QEMU。模型与用户点击使用测试替身。丢失末帧重新读取一次、拒绝二次运行、完整加载技能后执行 Python 和 Bash、导出文件、进程退出后重开、超时取消、临时目录回收均通过。
-- JVM 缓存和模拟串口 38 项、任务授权测试、Ubuntu Node 22 项、Python 11 项、Flutter 9 项通过。Java 源码以 Android API 35 编译。Linux JNI 测试覆盖可写描述符拒绝、双重释放保护和真实启动，未在 Android 上测量 Binder 释放效果。
+- JVM 缓存和模拟串口 42 项（含首次安装前回收中断解包文件，保留目录、符号链接和其他文件）、任务授权测试、Ubuntu Node 22 项、Python 11 项、Flutter 9 项通过。Java 源码以 Android API 35 编译。Linux JNI 测试覆盖可写描述符拒绝、双重释放保护和真实启动，未在 Android 上测量 Binder 释放效果。
 - Termux 官方签名索引更新的三个依赖经校验，59 份 deb 固定摘要全部匹配，70 个 ARM64 ELF 依赖闭合，加载段满足 4 KiB 和 16 KiB 的对齐、偏移及范围要求。JNI 桥目前只编译 Linux 版，未验证 Android APK 内对齐。
 
 ### 无附件启动对照

@@ -32,6 +32,17 @@ public class CacheTest {
             }
             try(var files=Files.list(d)){ check(files.findAny().isEmpty()); }
             Cache c=new Cache(d);
+            Path stale=Files.write(d.resolve("unpack-7654321.part"),new byte[]{1});
+            Path other=Files.write(d.resolve("unpack-user.part"),new byte[]{2});
+            Path link=Files.createSymbolicLink(d.resolve("unpack-1.part"),other);
+            Path directory=Files.createDirectory(d.resolve("unpack-2.part"));
+            c.recoverUnpacks();
+            c.recoverUnpacks();
+            check(!Files.exists(stale));
+            check(Files.isSymbolicLink(link));
+            check(Files.readAllBytes(other)[0]==2);
+            check(Files.isDirectory(directory));
+            Files.delete(link);Files.delete(directory);Files.delete(other);
             byte[] a="test".getBytes();
             Cache.Spec s=new Cache.Spec("Image",a.length,sha(a));
             Cache.Source source=()->new ByteArrayInputStream(a);
@@ -58,6 +69,7 @@ public class CacheTest {
                 for(Future<Path> path:list)check(path.get().equals(d.resolve(s.sha256)));
                 check(count.get()==1);
             } finally {pool.shutdownNow();}
+            c.recoverUnpacks();
             Path p=c.verified(s,()->false);
             Files.write(p,new byte[4]);
             reject(()->c.verified(s,()->false));

@@ -11,6 +11,14 @@ import org.json.*;
 
 /** Host side. No Binder handles or host paths are exposed to the model. */
 public final class WorkerClient {
+    // This process owns one cache. A broker can be replaced during shutdown
+    // while its old IO thread is still unwinding. Never sweep a second time.
+    private static boolean recovered;
+    private static synchronized void recoverBeforeInstall(Cache cache) throws IOException {
+        if(recovered)return;
+        cache.recoverUnpacks();
+        recovered=true;
+    }
     private final Context context;
     private final Cache cache;
     private final Path jobs;
@@ -49,6 +57,7 @@ public final class WorkerClient {
     }
     /** IO thread only. Extract signed assets locally. Never consult a remote source. */
     public void prepare(java.util.function.BooleanSupplier stop)throws IOException{
+        recoverBeforeInstall(cache);
         cache.unpack(catalog.get("Image"),catalog.get("root.zst"),
             ()->context.getAssets().open("ubuntu/kernel.dat"),
             ()->context.getAssets().open("ubuntu/root.dat"),stop);
