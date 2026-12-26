@@ -1192,3 +1192,9 @@ Linux 宿主 Node 联合 614 通过，4 个 Preview 脚本通过。Flutter 十�
 
 从 098cd39 开始。参考 DeftHand e1232773 的 AgentGestureToolCatalog 和 TapElementToolHandler 行为，独立实现 long_press、scroll left/right，使用系统控件动作和已有窗口复核。未复制 GPL 源码。仅长按唯一的非编辑、可长按控件，横向滚动需目标声明方向，均逐批确认。保留截图命中校验、应用绑定、敏感页保护、停止与单次授权。
 Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin PhoneFlowTest 22 通过。Kotlin 使用本地 API 35 类库与已有 broker 编译产物，无 APK 或真机。需验证厂商自绘控件与长按菜单。
+
+## Phone Use · Skydive 查找与末步核验
+
+接 8ac1c82。参考 DeftHand e1232773 的本地手势与动作前校验，沿用 Bunny 的单应用授权和浏览器 seek 的先查后移思路。Skydive 继续只控制分组偏好，不改工具目录或权限。新增 seek / seek_up，当前可见标签命中即停，否则最多滚动三次。每批限一个查找，含查找至多六步，展开后至多八个动作。每次滚动仍经过 PhoneSurface.step，重复页面、撤销、过期、窗口异常和失败都停止，不自动重放。不在设备上保存新快照。查找只定位，不会点击。
+条件计划若已执行步骤且跳过末尾获批的 expect，DONE 后补做该项一次。verifiedAt 只表示对应标签核验通过。未明确核验的操作不能据此推断业务成功。保留现有浏览器、截图审批及主聊/任务隔离。
+复测 Node test-bunny-{phone,dispatch-browser,browser-v4,tools,chief-runtime,permission-decisions}.mjs 62、Flutter bunny_phone 与 bunny_home 18、Kotlin PhoneFlowTest 24、Linux test-bunny-phone-chain-preview.py 1 均通过，无失败或跳过。Linux 用本地模型和设备替身验证主聊与派工、一次审批、四步顺序、重复拒绝。未测 Android 真机，未接入特权服务、虚拟屏、任意坐标注入或录制。

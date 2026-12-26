@@ -88,6 +88,32 @@ scenario = r"""
                 assert [c['phone'] for c in calls]==['status','start','step','end','status'],calls
                 assert calls[1]['approval']==card['requestId'] and calls[2]['session']=='main-lease'
                 assert len(request('bunny/spaces',dict(op='list'))['tasks'])==1
+                assert request('bunny/spaces',dict(op='skydive',enabled=True)) == dict(skydive=True)
+                direct(ok=True,app='demo.app',vision=False)
+                steps=[dict(op='seek',target='Options'),dict(op='long_press',target='Options'),
+                       dict(op='scroll',target='right'),dict(op='expect',target='Details')]
+                action('phone_flow',dict(app='demo.app',mode='apply',steps=steps))
+                request('bunny/send',dict(text='Find Options, long press, scroll right and verify Details',directOnly=True))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='phone_flow' and card['risk']=='high'
+                assert card['params']['steps']==steps
+                question=row['ask']['steps'][0]['question']
+                assert '向下查找（最多滚动3次）「Options」' in question and '长按「Options」' in question
+                assert '滚动「right」' in question and '核对「Details」' in question
+                decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                for _ in range(6): direct(ok=True,app='demo.app',screen=['Details'],session='batch')
+                direct(ok=True,app='demo.app',vision=False)
+                response('Verified Details')
+                request('bunny/send',decision)
+                assert 'Verified Details' in wait_for('completed')['messages'][-1]['text']
+                request('bunny/send',decision,expect=409)
+                calls=[json.loads(line) for line in log.read_text().splitlines()][-8:]
+                assert [c['phone'] for c in calls]==['status','start','step','step','step','step','end','status'],calls
+                assert calls[1]['approval']==card['requestId'] and calls[1]['plan']['steps']==steps
+                assert [c['index'] for c in calls[2:6]]==[1,2,3,4]
+                assert len(request('bunny/spaces',dict(op='list'))['tasks'])==1
 """
 exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
-print('PASS: delegated and main chat Phone Use, separate approvals, no extra task or replay')
+print('PASS: delegated and main chat Phone Use, Skydive gestures, separate approvals, no extra task or replay')

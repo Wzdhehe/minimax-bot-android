@@ -47,6 +47,7 @@ internal class PhonePlan(json: JSONObject) {
         ensurePhone(actions.length() <= 8 && (mode == "observe") == (actions.length() == 0))
         val lines = mutableListOf("Phone Use · $app · $mode")
         if (select) lines.add("目标「${json.label("goal")}」· 模型可依序选做以下步骤，另计模型用量")
+        var seeks = 0
         steps = List(actions.length()) { i ->
             val item = actions.getJSONObject(i)
             val op = item.get("op") as String
@@ -58,7 +59,13 @@ internal class PhonePlan(json: JSONObject) {
             ensurePhone(!select || value == null)
             ensurePhone(mode != "watch" || op in setOf("expect","wait"))
             ensurePhone(op != "scroll" || target in setOf("up","down","left","right"))
+            if (op == "seek" || op == "seek_up") {
+                // One search replaces up to three individual scrolls.
+                ensurePhone(++seeks == 1 && actions.length() <= 6)
+            }
             val title = when (op) {
+                "seek" -> "向下查找（最多滚动3次）"
+                "seek_up" -> "向上查找（最多滚动3次）"
                 "tap" -> "点击"
                 "long_press" -> "长按"
                 "input" -> "填入"
@@ -83,6 +90,24 @@ internal interface PhoneSurface {
     fun step(app: String, step: PhoneStep, check: () -> Unit): List<String>
     fun screenshot(app: String, check: () -> Unit): ByteArray? = null
     fun close()
+}
+
+// All moves use the same checked accessibility path and the same session
+// deadline. A search never clicks, reverses, or repeats a page.
+internal fun PhoneSurface.seek(app: String, action: PhoneStep, check: () -> Unit): List<String> {
+    ensurePhone(action.op == "seek" || action.op == "seek_up")
+    val scroll = PhoneStep("scroll", if (action.op == "seek") "down" else "up")
+    val seen = mutableSetOf<List<String>>()
+    check()
+    var labels = inspect(app,check)
+    for (moves in 0..3) {
+        check()
+        if (action.target in labels) return labels
+        ensurePhone(seen.add(labels.toList()),"seek_stalled")
+        ensurePhone(moves < 3,"target_missing")
+        labels = step(app,scroll,check)
+    }
+    throw PhoneStop("target_missing")
 }
 
 // Only the Flutter channel can approve. The isolated process may select an
@@ -227,7 +252,9 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
                             ensurePhone(session.plan.select && session.plan.vision != null && step.op == "tap","wrong_step")
                             step.copy(point = PhonePoint(web.get("x") as Int,web.get("y") as Int))
                         } else step
-                        session.surface.step(session.plan.app,selected,check)
+                        if (selected.op == "seek" || selected.op == "seek_up")
+                            session.surface.seek(session.plan.app,selected,check)
+                        else session.surface.step(session.plan.app,selected,check)
                     }
                     "end" -> {
                         web.exact("phone","session")

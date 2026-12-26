@@ -39,6 +39,49 @@ class PhoneFlowTest {
     private fun approve() = gate.approve(id,PhonePlan(plan).question,app!!)
     private fun send(data:JSONObject) = gate.handle(data,{app},{surface},{cancelled})
     private fun step(i:Int,key:String="session1") = send(JSONObject().put("phone","step").put("session",key).put("index",i))
+    @Test fun seekStopsAtFirstMatchAndNeverRetriesAnUnchangedPage() {
+        val moves = mutableListOf<String>()
+        var pages = listOf("A","B","C","D","E")
+        val reader = object : PhoneSurface by surface {
+            override fun inspect(app: String, check: () -> Unit) = listOf(pages.first())
+            override fun step(app: String, step: PhoneStep, check: () -> Unit): List<String> {
+                assertEquals("scroll",step.op)
+                moves.add(step.target)
+                return listOf(pages[moves.size])
+            }
+        }
+        fun seek(target: String) = reader.seek("demo.app",PhoneStep("seek_up",target)) {}
+        assertEquals(listOf("A"),seek("A"))
+        assertTrue(moves.isEmpty())
+        assertEquals(listOf("C"),seek("C"))
+        assertEquals(listOf("up","up"),moves)
+        moves.clear()
+        assertEquals("target_missing",assertThrows(PhoneStop::class.java) { seek("E") }.reason)
+        assertEquals(3,moves.size)
+        moves.clear()
+        pages = listOf("A","B","A")
+        assertEquals("seek_stalled",assertThrows(PhoneStop::class.java) { seek("E") }.reason)
+        assertEquals(2,moves.size)
+        moves.clear()
+        assertThrows(PhoneStop::class.java) {
+            reader.seek("demo.app",PhoneStep("seek","C")) { ensurePhone(moves.isEmpty(),"phone_stopped") }
+        }
+        assertEquals(listOf("down"),moves)
+    }
+
+    @Test fun seekChecksExactApprovedPlanAndDoesNotProceedOnFailure() {
+        val steps = plan.getJSONArray("steps")
+        val first = steps.getJSONObject(0).put("op","seek").put("target","new")
+        assertTrue(PhonePlan(plan).question.contains("向下查找（最多滚动3次）「new」"))
+        approve()
+        assertTrue(send(start).getBoolean("ok"))
+        assertTrue(step(1).getBoolean("ok"))
+        assertEquals(listOf("demo.app"),calls)
+        assertFalse(step(1).getBoolean("ok"))
+        steps.put(first)
+        assertThrows(PhoneStop::class.java) { PhonePlan(plan) }
+    }
+
     @Test fun horizontalScrollAndLongPressBindExactActions() {
         val steps = plan.getJSONArray("steps")
         steps.getJSONObject(0).put("op","long_press")

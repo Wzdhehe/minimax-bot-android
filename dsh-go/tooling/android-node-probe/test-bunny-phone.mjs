@@ -338,3 +338,29 @@ test('long presses and horizontal scrolling are distinct exact approvals',async(
     assert.equal(phoneQuestion({...plan,steps:[step]}),null);
   assert.equal(phoneQuestion({...plan,mode:'watch'}),null);
 });
+
+test('Skydive seek shows direction and physical move bound; no hidden extra budget',()=>{
+  const seek={op:'seek',target:'Details'};
+  const plan={app,mode:'apply',steps:[seek,...Array(5).fill(steps[1])]};
+  assert.match(phoneQuestion(plan),/1\. 向下查找（最多滚动3次）「Details」/);
+  assert.match(phoneQuestion({...plan,steps:[{...seek,op:'seek_up'}]}),/向上查找/);
+  for(const bad of [{steps:[...plan.steps,steps[1]]},{steps:[seek,seek]},{mode:'watch'},
+      {steps:[{...seek,target:'Password'}]},{steps:[{...seek,count:9}]}])
+    assert.equal(phoneQuestion({...plan,...bad}),null);
+});
+
+test('Skydive planner DONE cannot skip a final approved check or replay earlier actions',async()=>{
+  const p={app,mode:'task',goal:'Open details',steps:[steps[0],{op:'expect',target:'Details'}]};
+  for(const [reply,fail] of [['1\nDONE',2],['1\n2\nDONE',null],['1\nDONE',null]]){
+    const c=native(fail,({onEvent})=>onEvent(event(reply)));
+    const result=JSON.parse(await runPhone(c,model,null,{...permission,params:p},()=>({})));
+    assert.deepEqual(c.calls.filter(x=>x.phone==='step').map(x=>x.index),[1,2]);
+    assert.equal(result.ok,!fail);
+    assert.equal(c.calls.at(-1).phone,'end');
+    if(fail){
+      assert.deepEqual(result.completed,[1]);
+      assert.equal(result.attempted,2);
+      assert.equal(result.screen,undefined);
+    }else assert.equal(result.verifiedAt,2);
+  }
+});

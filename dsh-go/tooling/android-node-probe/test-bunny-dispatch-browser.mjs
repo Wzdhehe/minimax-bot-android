@@ -164,6 +164,7 @@ test('Skydive prefers grouped steps only for available tools without changing pe
         const text=JSON.stringify(request.messages);
         assert.equal(text.includes('Skydive: after'),skydive && !task);
         assert.equal(text.includes('Skydive: prefer'),skydive && task);
+        assert.equal(text.includes('verifiedAt refers only'),skydive && task);
         catalogs.push(request.tools);
         onEvent(say('OK'));
       }}},()=>{});

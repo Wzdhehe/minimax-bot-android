@@ -1485,7 +1485,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       (skydive && has('browser') ?
         '\nSkydive: after required skill and navigation, prefer one browser flow for 2-6 known compatible read steps (scroll, seek, wait, expect, inspect). Keep clicks and inputs separate. If unsupported, use ordinary single actions. On partial failure inspect and replan only remaining steps. Never replay or bypass approval.' : '') +
       (skydive && has('phone_flow') ?
-        '\nSkydive: prefer one phone_flow apply with 2-8 known ordered steps in the selected app, including expect to verify. For uncertain targets observe first and use individual approved actions. Stop on partial or uncertain execution. Never replay or bypass approval.' : '') +
+        '\nSkydive: prefer one phone_flow apply with 2-8 known ordered steps in the selected app, ending with expect for a known outcome. Use seek or seek_up instead of guessing repeated scrolls (one search, up to 3 moves, max 6 steps with search). Use wait before expect for delayed UI. verifiedAt refers only to the checked label, not broader success. For uncertain targets observe first and use individual approved actions. Stop on partial or uncertain execution. Never replay or bypass approval.' : '') +
       (!skydive && has('browser') ? '\nPrefer one browser action at a time, inspect its result before continuing.' : '') +
       (!skydive && has('phone_flow') ? '\nPrefer a single approved phone action at a time.' : '') +
       (noteContext?.system ?? '') +

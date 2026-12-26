@@ -142,8 +142,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                   'Stop control and clear the selected app. Your blocked list and chat history will remain.',
                 )
               : t(
-                  '授权后可读取所选应用的文字、点击、填写和滚动。主聊需逐批确认，任务中普通查看、滚动和搜索可自动执行。截图外发需确认。文字可能留在会话记录。Android 14 及以上的图片输入模型还会收到该窗口截图，本批内不逐张询问。请避开隐私内容，可随时点浮窗停止。',
-                  'Main chat asks per plan. Tasks can automate reading, scrolling and search in one app. Sharing screenshots requires approval. Labels can remain in history. On Android 14+, image-capable models may receive window screenshots within the approved plan without further prompts. Avoid private data. Tap Stop to interrupt.',
+                  '授权后可读取所选应用的文字、点击、长按、填写和滚动。长按、横向滚动和滚动查找需确认。主聊需逐批确认，任务中普通查看、滚动和搜索可自动执行。截图外发需确认。文字可能留在会话记录。Android 14 及以上的图片输入模型还会收到该窗口截图，本批内不逐张询问。请避开隐私内容，可随时点浮窗停止。',
+                  'Main chat asks per plan. Long presses, horizontal scrolling and scroll-to-find require confirmation. Tasks can automate reading, vertical scrolling and search in one app. Sharing screenshots requires approval. Labels can remain in history. On Android 14+, image-capable models may receive window screenshots within the approved plan without further prompts. Avoid private data. Tap Stop to interrupt.',
                 ),
         ),
         actions: [
@@ -468,8 +468,8 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                       padding: const EdgeInsets.all(12),
                       child: Text(
                         t(
-                          '主聊需逐批确认，任务中普通查看、滚动和搜索可自动执行。停用后会断开无障碍服务。',
-                          'Main chat asks per plan. Tasks can automate reading, scrolling and search. Disabling disconnects accessibility.',
+                          '主聊逐批确认。任务可自动查看、上下滚动和搜索。长按、横向滚动和滚动查找需确认。停用后会断开无障碍服务。',
+                          'Main chat asks per plan. Tasks may read, scroll vertically and search. Long presses, horizontal scrolling and scroll-to-find require confirmation. Disabling disconnects accessibility.',
                         ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
