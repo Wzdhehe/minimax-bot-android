@@ -10,6 +10,9 @@ on:
         description: Successful android-node-arm64-source run with the reviewed archive
         type: string
         required: true
+      compare_run:
+        description: Optional second Node producer run for read-only comparison instead of packaging
+        type: string
       publish:
         description: Publish a public test Pre-release after verification
         type: boolean
@@ -24,8 +27,23 @@ concurrency:
   group: bunny-arm64-preview
   cancel-in-progress: false
 jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' && inputs.compare_run && github.ref == 'refs/heads/feat/t-plugins' && github.repository_id == '1442982636'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare independently produced candidates without staging
+        env:
+          FIRST: ${{ inputs.source_run }}
+          SECOND: ${{ inputs.compare_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B dsh-go/tooling/bunny-arm64/compare_sources.py
   build:
-    if: github.repository_id == '1442982636' && github.ref == 'refs/heads/feat/t-plugins' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Build Bunny ARM64'))
+    if: (inputs.compare_run == '') && github.repository_id == '1442982636' && github.ref == 'refs/heads/feat/t-plugins' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Build Bunny ARM64'))
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     outputs:
