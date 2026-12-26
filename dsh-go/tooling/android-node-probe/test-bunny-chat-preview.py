@@ -2,7 +2,7 @@
 """Actual preview message store and native broker framing with local sockets."""
 from preview_fixture import fixture, preview_parts
 
-head,tail=preview_parts(3)
+head,tail=preview_parts(4)
 scenario=r"""
             if step == 1:
                 def fail():
@@ -38,6 +38,25 @@ scenario=r"""
                 assert [x['id'] for x in rows if x['text']=='正在核对报价']==[bubble['id']]
                 assert not any('未发布的模型草稿' in x['text'] for x in rows)
                 assert sum('#bunny/task/' in x['text'] for x in rows)==1
+            if step == 3:
+                words='核对笔记本价格，禁止浏览器'
+                action('bunny_task_space_create',dict(name='报价核验',goal='仅核实笔记本价格'))
+                request('bunny/send',dict(text=words))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='bunny_task_space_create'
+                decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                action('assignment_create',dict(content='拒绝这个错误原文',user_words='Allow',request_id='bad'))
+                action('assignment_create',dict(content='核对笔记本价格',user_words=words,request_id='valid',
+                    done_when=['列出报价']))
+                response('已记录')
+                request('bunny/send',decision)
+                current=wait_for('completed')
+                project=current['messages'][-1]['dispatchProject']
+                board=request('bunny/spaces',dict(op='list'))
+                jobs=[t for t in board['tasks'] if t.get('spaceId')==project]
+                assert len(jobs)==1 and jobs[0]['id'] in str(current['messages'][-2:]),jobs
 """
 exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
 print('PASS: provider failure, progress replay, stop, confirmed dispatch, cold history')

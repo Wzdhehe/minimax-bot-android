@@ -540,3 +540,11 @@ test('D: a transport code survives a failed turn after a durable progress write'
   assert.deepEqual(saved.map(x=>[x.msg_id,x.msg_content]),[['assistant-turn-0','正在查证']]);
   assert.equal(f.failures[0].error,'provider_network');
 });
+
+test('D: even identifier-shaped unknown errors are not public codes',async()=>{
+  const f=setup({coordinate:async()=>{throw Object.assign(Error('sk_private'),{code:'secret_123'});}});
+  f.textExecutor.stage(f.entry);
+  const receipt=await f.textExecutor.execute(f.delivery);
+  await receipt.completion;
+  assert.equal(f.failures[0].error,'bunny_internal_error');
+});

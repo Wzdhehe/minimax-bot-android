@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dsh_app/bunny/bunny_attachments.dart';
@@ -113,6 +114,38 @@ Widget sidebarHarness(Widget child, {bool dark = false, double width = 320, doub
 );
 
 void main() {
+  testWidgets('D pre-pause task response cannot erase acknowledged guidance on resume', (tester) async {
+    final stale = Completer<Map<String,dynamic>>();
+    var reads = 0;
+    final previous = detailResponse({
+      ...taskDetail(state:'running'), 'interruptVersion':'v1',
+      'queuedMessages':['禁止浏览器'],
+    },[]);
+    await tester.pumpWidget(bunnyApp(BunnyTaskDetailPage(
+      sessionId:'task-1', settings:await memorySettings(),
+      call:(action,[body]) async {
+        if(action!='task') return {};
+        reads++;
+        if(reads==2) return stale.future;
+        return previous;
+      },
+    )));
+    await tester.pump();
+    await tester.pump(const Duration(seconds:2));
+    expect(reads,2);
+    for(final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
+      AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    stale.complete(detailResponse({...taskDetail(state:'running'),'interruptVersion':'v0'},[]));
+    await tester.pump();
+    expect(find.text('禁止浏览器'),findsOneWidget);
+    await tester.pump(const Duration(milliseconds:100));
+    expect(reads,greaterThan(2));
+    expect(find.byKey(const Key('bunny.task.advance')),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 
   testWidgets('D held instruction resumes once with displayed version', (tester) async {
     final stops = <Map<String,dynamic>>[];

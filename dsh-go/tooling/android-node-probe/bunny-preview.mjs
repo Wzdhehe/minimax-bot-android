@@ -606,7 +606,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const failure=publicChatCode(run?.failureCode?.code??run?.failureCode)??error;
       const safe=run && !run.toolStarted && !run.progress && !run.permission && !run.fromAsk &&
         !run.file && !run.spaceId && !run.quote && !run.read &&
-        ['provider_network','provider_rate_limit','provider_quota','provider_overloaded','missing_key','bunny_model_unavailable'].includes(failure);
+        ['provider_rate_limit','provider_quota','provider_overloaded','missing_key','bunny_model_unavailable'].includes(failure);
       patch(userMessageId,{failure,recovery:safe?'retry':'reconcile',
         toolFailed:run?.toolFailed||undefined});
     },
@@ -1223,6 +1223,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           roundId: round.runId, index: event.index, text: event.text, truncated: event.truncated,
         }),
       }, () => { run.read = true; widgets.track(ctx.sessionId,run); }).catch(error=>{
+        const failure=publicChatCode(run.failureCode?.code??run.failureCode) ??
+          publicChatCode(error?.code) ?? publicChatCode(error?.message) ??
+          (run.toolFailed ? 'tool_failed' : 'bunny_task_failed');
+        tasks.noteRun(ctx.sessionId,{failure,permissionOutcome:run.permissionOutcome,
+          permissionResultOutcome:run.permissionResultOutcome});
         chiefControl.fault(ctx.sessionId,round.runId,run.failureCode??error);
         throw error;
       }).finally(() => {widgets.end(ctx.sessionId,run); taskRecorder.clearThinking(ctx.sessionId, round.runId);});

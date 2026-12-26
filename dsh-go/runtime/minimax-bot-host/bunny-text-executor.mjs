@@ -282,8 +282,8 @@ export function createBunnyTextExecutor({
     } catch (error) {
       status = signal.aborted ? 'aborted' : 'failed';
       if (status === 'failed') {
-        const code = publicChatCode(error?.code) ?? (typeof error?.message === 'string' ? error.message : '');
-        failure = /^[a-z0-9_]{1,64}$/.test(code) ? code : 'bunny_internal_error';
+        failure = publicChatCode(error?.code) ?? publicChatCode(error?.message) ??
+          (localCodes.has(error?.message) ? error.message : 'bunny_internal_error');
       }
     }
     if (failure) {
@@ -366,6 +366,18 @@ export function createBunnyTextExecutor({
   });
 }
 
+
+const localCodes = new Set((
+  'multiple_actions invalid_field invalid_request invalid_action unexpected_action invalid_response '+
+  'tool_not_allowed tool_failed tool_loop_limit reply_limit request_too_large stream_interrupted '+
+  'stream_event_limit conflicting_stream_event bunny_model_failed bunny_empty_reply bunny_model_unavailable '+
+  'bunny_settlement_unknown bunny_submission_unavailable bunny_task_busy bunny_task_invalid bunny_task_interrupted '+
+  'bunny_space_invalid bunny_space_conflict bunny_space_outcome_unknown version_conflict permission_failed '+
+  'permission_expired permission_denied permission_outcome_not_recorded stale_approval invalid_approval ask_state_changed '+
+  'browser_stopped browser_unavailable browser_timeout page_network page_blocked page_timeout page_interrupted '+
+  'protected_page stale_ref invalid_browser_action page_changed_or_protected user_control wait_timeout '+
+  'web_unavailable search_unavailable code_failed context_closed bunny_turn_closed'
+).split(' '));
 
 // Only protocol identifiers cross the provider boundary. Never pass response text.
 export function publicChatCode(value) {

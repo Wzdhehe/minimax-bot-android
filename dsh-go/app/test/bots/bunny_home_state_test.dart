@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_attachments.dart';
+import 'package:dsh_app/bunny/bunny_chat_recovery.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_browser.dart';
 import 'package:flutter/material.dart';
@@ -45,6 +46,40 @@ Map<String, dynamic> _permissionMessage(int now, {String status = 'pending', int
 }
 
 void main() {
+  test('D recovery copy separates failure classes without reflecting response bodies', () {
+    for (final pair in {
+      'provider_rate_limit':'限流', 'provider_quota':'额度', 'provider_network':'网络中断',
+      'provider_timeout':'超时', 'context_window_too_small':'上下文', 'tool_failed':'工具',
+      'bunny_model_failed':'模型异常', 'broker_cancelled':'取消', 'sk_secret':'回复失败',
+    }.entries) {
+      final info = chatRecovery({'failure':pair.key,'recovery':'reconcile'},(zh,en)=>zh);
+      expect(info.message,contains(pair.value));
+      expect(info.message,isNot(contains('secret')));
+      expect(info.retry,isFalse);
+    }
+    expect(chatRecovery({'turn':'unknown'},(zh,en)=>zh).retry,isFalse);
+  });
+
+  testWidgets('D response lost after POST offers only state reconciliation', (tester) async {
+    final c=FakeBunnyClient()..failSend='lost response /private';
+    await tester.pumpWidget(bunnyApp(BunnyHome(client:c,settings:await memorySettings())));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bunny.draft')), '创建项目');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.send')));
+    await tester.pump();
+    expect(find.byKey(const Key('bunny.retry.local-1')),findsNothing);
+    expect(find.textContaining('/private'),findsNothing);
+    c.state['messages']=[
+      {'id':'u1','role':'user','text':'创建项目','turn':'completed'},
+      {'id':'a1','role':'assistant','text':'项目已创建'},
+    ];
+    await tester.tap(find.byKey(const Key('bunny.check.local-1')));
+    await tester.pumpAndSettle();
+    expect(c.sentBodies.length,1);
+    expect(find.text('项目已创建'),findsOneWidget);
+  });
+
 
   testWidgets('D failed after action reconciles without replay or raw error', (tester) async {
     final client=FakeBunnyClient();

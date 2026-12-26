@@ -633,6 +633,7 @@ export function createBunnyTaskScheduler({
           const runtime = store.runtime(request.sessionId);
           let failed = false;
           if (runtime && runtime.state === TASK_STATES.waitingApproval && runtime.requestId === request.requestId) {
+            store.holdAppends(request.sessionId, timestamp);
             saveRuntime(request.sessionId, { state: TASK_STATES.failed, error: 'permission_expired', requestId: null, updatedAtMs: timestamp });
             failed = true;
           }
@@ -642,6 +643,7 @@ export function createBunnyTaskScheduler({
           if (!store.expireRequest(request.requestId, TASK_REQUEST_STATUSES.expired, request.expiresAtMs ?? timestamp, request.status)) continue;
           const runtime = store.runtime(request.sessionId);
           const stopped = runtime?.state === TASK_STATES.waitingAnswer && runtime.requestId === request.requestId;
+          if (stopped) store.holdAppends(request.sessionId,timestamp);
           if (stopped) saveRuntime(request.sessionId, {
             state: TASK_STATES.stopped, requestId: null, updatedAtMs: timestamp,
           });
@@ -1130,11 +1132,12 @@ export function createBunnyTaskScheduler({
             : status === 'aborted' ? TASK_STATES.stopped : TASK_STATES.failed;
           saveRuntime(round.sessionId, {
             state: nextState,
+            // Chief keys recovery on this state code. Detail belongs to the replay events.
             error: nextState === TASK_STATES.failed ? 'bunny_task_failed' : null,
             turnId: round.turnId, requestId: null, inputId: null, updatedAtMs: timestamp,
           });
           stateAfter = nextState;
-          terminalError = nextState === TASK_STATES.failed ? 'bunny_task_failed' : undefined;
+          terminalError = nextState === TASK_STATES.failed ? (round.failure ?? 'bunny_task_failed') : undefined;
         }
         recordTaskEvent(round.sessionId, TASK_EVENT_TYPES.roundEnded, {
           ...(round.turnId ? { turnId: round.turnId } : {}),
@@ -1293,6 +1296,7 @@ export function createBunnyTaskScheduler({
       const snapshot = controlSnapshot(view, runtime);
       if (version !== snapshot.interruptVersion) throw failure('version_conflict');
       const timestamp = now();
+      if (!advance && ['failed','stopped','completed'].includes(runtime.state)) throw failure('version_conflict');
       if (advance && snapshot.queuedHeld[index]) {
         if (!Number.isInteger(index) || !['failed','stopped','completed'].includes(runtime.state) ||
             rounds.has(sessionId) || view.assignment?.completion?.state === 'cancelled' ||
@@ -1436,7 +1440,7 @@ export function createBunnyTaskScheduler({
       // Only the internal review hook can request a rework. Recheck inside
       // the scheduler lock to avoid crossing a user append, stop or cleanup.
       if (rework && (runtime.state !== (rework.recovery === true ? TASK_STATES.failed : TASK_STATES.completed) || runtime.turnId !== rework.turnId ||
-          rounds.has(sessionId) || store.pendingInputCount(sessionId) || !rework.valid())) {
+          rounds.has(sessionId) || store.pendingInputCount(sessionId) || store.heldInputs(sessionId).length || !rework.valid())) {
         throw failure('version_conflict');
       }
       if (peerWake && (!expectedVersion || !requestId || extras || scheduled || rework || completion ||
@@ -1770,6 +1774,7 @@ export function createBunnyTaskScheduler({
         if (actual === 'completed') summary.completed += 1;
         else if (actual === 'aborted') summary.stopped += 1;
         else summary.failed += 1;
+        if (actual !== 'completed') store.holdAppends(row.sessionId,timestamp);
         saveRuntime(row.sessionId, { ...next, requestId: null, inputId: null, updatedAtMs: timestamp });
         recordTaskEnded(row.sessionId, next.state, {
           ...(next.error ? { error: next.error } : {}),
@@ -1820,6 +1825,7 @@ export function createBunnyTaskScheduler({
           continue;
         }
         if (request.kind === TASK_REQUEST_KINDS.permission && request.status === TASK_REQUEST_STATUSES.expired) {
+          store.holdAppends(row.sessionId,timestamp);
           saveRuntime(row.sessionId, { state: TASK_STATES.failed, error: 'permission_expired', requestId: null, updatedAtMs: timestamp });
           recordTaskEnded(row.sessionId, TASK_STATES.failed, {
             error: 'permission_expired',
@@ -1865,6 +1871,7 @@ export function createBunnyTaskScheduler({
   function noteRun(sessionId, run) {
     const activeRound = rounds.get(sessionId);
     if (!activeRound || activeRound.sessionId !== sessionId || activeRound.finished) return;
+    if (run?.failure) activeRound.failure=run.failure;
     activeRound.ask = run?.ask;
     activeRound.fileIds = Array.isArray(run?.fileIds) ? [...run.fileIds] : [];
     const outcome = run?.permissionResultOutcome;

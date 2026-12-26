@@ -633,6 +633,13 @@ String bunnyTaskRunErrorText(String code, bool zh) => switch (code) {
   'bunny_task_interrupted' => zh ? '任务被中断' : 'The task was interrupted',
   'bunny_task_unavailable' => zh ? '任务服务暂不可用' : 'The task service is unavailable',
   'bunny_task_invalid' => zh ? '任务无效' : 'The task request is invalid',
+  'provider_rate_limit' => zh ? '模型限流，请稍后继续' : 'Rate limited. Continue later',
+  'provider_quota' => zh ? '额度不足，请检查套餐或切换模型' : 'Check quota or switch models',
+  'provider_network' || 'broker_stream_failed' => zh ? '网络中断，请先核对任务记录' : 'Connection lost. Check task history',
+  'provider_timeout' || 'bunny_model_timeout' => zh ? '模型响应超时，请先核对结果' : 'Model timed out. Check results',
+  'provider_overloaded' || 'provider_rejected' || 'bunny_model_unavailable' =>
+    zh ? '模型暂不可用，请检查模型设置' : 'Check model settings',
+  'tool_failed' => zh ? '工具执行失败，请核对已有结果' : 'Tool failed. Check results',
   'bunny_task_failed' => zh ? '任务执行失败' : 'The task failed',
   'context_window_too_small' => zh ? '上下文窗口不足，无法继续' : 'The context window is too small to continue',
   _ => zh ? '任务执行失败' : 'The task failed',

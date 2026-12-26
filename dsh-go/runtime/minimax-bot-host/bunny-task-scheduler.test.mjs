@@ -1438,3 +1438,52 @@ test('D: stop during approval retains instructions, recovery waits for explicit 
   w.finish(cold,w.submissions[1]);
   await cold.close();
 });
+
+test('D: approval expiry cannot implicitly run a pending instruction on restart',async()=>{
+  const w=createWorld(), sessionId='task-a';
+  w.addTask(sessionId,{queuedAt:100});
+  const s=w.scheduler();
+  await s.kick();
+  const ask=permissionAsk({createdAt:w.now,sessionId});
+  w.finish(s,w.submissions[0],'completed',{ask});
+  await waitFor(async()=>!!(await s.getTask(sessionId)).pendingRequest,'approval');
+  await s.append({sessionId,text:'只能用本地文件',requestId:'d2'});
+  w.advance(TASK_LIMITS.askTimeoutMs+1);
+  const cold=w.scheduler();
+  await cold.recover();
+  assert.equal(w.submissions.length,1);
+  const failed=await cold.getTask(sessionId);
+  assert.equal(failed.error,'permission_expired');
+  assert.deepEqual(failed.queuedHeld,[true]);
+  await cold.changeQueue({sessionId,version:failed.interruptVersion,op:'cancel',index:0});
+  assert.equal((await cold.getTask(sessionId)).interruptVersion,undefined);
+  await cold.close();
+});
+
+test('D: failed model after approval preserves acknowledged follow-up without abort or replay',async()=>{
+  const w=createWorld(),sessionId='task-a';
+  w.addTask(sessionId,{queuedAt:100});
+  const events=createBunnyTaskEventStore({rawDb:w.rawDb,now:()=>w.now});
+  const s=w.scheduler({events});
+  await s.kick();
+  const ask=permissionAsk({createdAt:w.now,sessionId});
+  w.finish(s,w.submissions[0],'completed',{ask});
+  await waitFor(async()=>!!(await s.getTask(sessionId)).pendingRequest,'approval');
+  await s.resolvePermission({requestId:ask.permission.requestId,decision:'allow'});
+  const current=await s.getTask(sessionId);
+  const body={sessionId,text:'禁止浏览器',requestId:'d3',interruptVersion:current.interruptVersion};
+  await s.append(body);
+  assert.equal((await s.append(body)).reused,true);
+  assert.equal(w.calls.aborts.length,0);
+  s.noteRun(sessionId,{failure:'provider_rate_limit'});
+  w.finish(s,w.submissions[1],'failed');
+  await waitFor(async()=> (await s.getTask(sessionId)).state==='failed','failure');
+  const failed=await s.getTask(sessionId);
+  assert.equal(failed.error,'bunny_task_failed');
+  const ended=events.list(sessionId).events.filter(e=>e.type==='round.ended');
+  assert.equal(ended.at(-1).payload.error,'provider_rate_limit');
+  assert.deepEqual(failed.queuedMessages,['禁止浏览器']);
+  assert.deepEqual(failed.queuedHeld,[true]);
+  assert.equal(w.submissions.length,2);
+  await s.close();
+});
