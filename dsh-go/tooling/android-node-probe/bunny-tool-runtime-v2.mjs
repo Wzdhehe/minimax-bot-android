@@ -243,7 +243,7 @@ export function createToolRuntime({
   async function listTools(ctx) {
     try {
       const user = await checked(ctx, ctx.signal);
-      const names = [...services.values()].filter((s) => s.owner === user && live(s)).map((s) => s.id);
+      const names = [...services.values()].filter((s) => s.owner === user && live(s)).map((s) => s.id).sort();
       if (!names.length) return [];
       const result = copy(tools);
       for (const t of result) t.parameters.properties.service.enum = names;

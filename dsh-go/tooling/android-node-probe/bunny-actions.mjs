@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {escapeEnvelopes,projectFacts} from '../../runtime/minimax-bot-host/bunny-turn-facts.mjs';
+import {disclose} from './bunny-deferred-tools.mjs';
 import {widgetGuide,projectWidgets} from '../bunny-widgets/runtime.mjs';
 // Structured assistant actions for the preview runtime. The model can ask the
 // user a question, delegate a self-contained task to the work model, and
@@ -1169,7 +1170,7 @@ export async function coordinate(run, options, markRead) {
   }
 }
 
-async function coordinateTurn(run, { refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
+async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
   const spaceFacts=hasSpace && input[0]?.role==='system' ? input[0].content : '';
   if (turnFacts || spaceFacts) input=input.slice(spaceFacts?1:0).map(m=>({...m}));
   if(turnFacts && input.at(-1)?.role==='user') Object.assign(input.at(-1),turnFacts);
@@ -1429,6 +1430,8 @@ async function coordinateTurn(run, { refitHistory, turnFacts, hasSpace, toolRunt
     // cannot be re-injected by the next request in a long turn.
     noteContext = agent === 'assistant' ? notes?.context(latestUserText) : undefined;
     tools = tools.filter(tool => visibleTool(tool, noteContext, recall));
+    const directory=disclose(tools,agent==='assistant'||agent==='task'?discoveries:null);
+    tools=directory.tools;
     // Keep the original script schema intact in case PTC is revoked mid-turn.
     const usePtc=agent !== 'worker' && ptcAllowed();
     if (usePtc) {
@@ -1738,7 +1741,7 @@ async function coordinateTurn(run, { refitHistory, turnFacts, hasSpace, toolRunt
       if (!prior) unique.set(entry.id,entry);
     }
     run.widgetDraft=null;
-    return { segments: blocks, offered:tools, actions:[...unique.values()] };
+    return { segments: blocks, offered:tools, discover:directory.search, actions:[...unique.values()] };
   }
 
   const execution=['task','child'].includes(run.role)?executionWindow(run.role):null;
@@ -1818,7 +1821,7 @@ async function coordinateTurn(run, { refitHistory, turnFacts, hasSpace, toolRunt
         tools=tools.flatMap(t=>!isRemote(t.name)?[t]:active.has(t.name)?[active.get(t.name)]:[]);
       }
       if(!run.peerOnly && (agent==='task' || agent==='assistant') && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
-      const { segments: stepSegments, actions, offered } = await streamOnce(model, messages,
+      const { segments: stepSegments, actions, offered, discover } = await streamOnce(model, messages,
         budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
       if(!depth) frames.children?.acknowledge();
       if(agent==='child' && run.steering?.take) {
@@ -1840,6 +1843,13 @@ async function coordinateTurn(run, { refitHistory, turnFacts, hasSpace, toolRunt
           actions.some(a=>prohibited.has(a.name))) {
         segments.splice(0,segments.length,'这条消息无需派发任务。');
         return;
+      }
+      if(actions.some(a=>a.name==='discover_tools')){
+        if(!discover || actions.length!==1) throw Error('unexpected_action');
+        const [a]=actions;
+        messages.push({role:'assistant',content:'',toolCall:{id:a.id,name:a.name,args:a.params}},
+          {role:'tool',toolCallId:a.id,name:a.name,content:JSON.stringify(discover(a.params))});
+        continue;
       }
       if (actions.length>1 && mobileSkills && actions.some(a=>a.name==='skill' && a.params.name!==browserSkill)) {
         for(const a of actions) messages.push(

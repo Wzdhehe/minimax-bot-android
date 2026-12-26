@@ -53,3 +53,22 @@ for(const apiFormat of formats)test(apiFormat+' re-admits media, effort and live
     assert.throws(()=>planRequest(model,history,[],null,'assistant',{frame:{mbot_browser_frame:'x'.repeat(1048576)}}),/request_too_large/);
   }
 });
+
+import {discoveryCache,disclose} from './bunny-deferred-tools.mjs';
+test('session scoped discovery is deterministic and never restores missing or changed grants',()=>{
+  const cache=discoveryCache(),loaded=cache.open('main','A');
+  const tools=['move_folder','read','rename_folder'].map(name=>({name,description:'folder',parameters:{type:'object'}}));
+  const initial=disclose(tools,loaded);
+  assert.deepEqual(initial.tools,disclose(tools.toReversed(),loaded).tools);
+  assert.deepEqual(initial.tools.map(t=>t.name),['read','discover_tools']);
+  assert.deepEqual(initial.search({query:'select:rename_folder,forged'}).loaded,['rename_folder']);
+  assert.equal(disclose(tools,cache.open('main','A')).tools.at(-1).name,'rename_folder');
+  assert.deepEqual(disclose(tools,cache.open('task','A')).tools,initial.tools);
+  disclose(tools.map(t=>({...t,description:'new'})),loaded);
+  assert.equal(loaded.size,0);
+  initial.search({query:'folder'});
+  assert.deepEqual(disclose([tools[1]],loaded).tools,[tools[1]]);
+  assert.equal(loaded.size,0);
+  initial.search({query:'folder'});
+  assert.equal(cache.open('main','B').size,0);
+});

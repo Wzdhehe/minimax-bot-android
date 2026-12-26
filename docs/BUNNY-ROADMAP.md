@@ -11,6 +11,8 @@
 
 ## T-Bunny-Context-Engineering-V3
 
+- [P1-1](research/bunny-context-engineering-v3.md) 按会话发现低频工具并重验可用目录。基线 ce66732a9，仅离线验证，未测设备和付费模型。
+
 - [P0-4](research/bunny-context-engineering-v3.md) 按最终媒体和目录预算重新压缩完整历史。基线 8b7bfefb8，仅离线验证，未测设备和付费模型。
 
 - [P0-3](research/bunny-context-engineering-v3.md) 按实际请求约束工具与 PTC，刷新浏览器和手机能力。基线 787f08732，仅离线验证，未测设备和付费模型。

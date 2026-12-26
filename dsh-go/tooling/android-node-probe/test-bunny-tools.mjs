@@ -1211,3 +1211,19 @@ for(const apiFormat of formats){
   assert.doesNotMatch(JSON.stringify(client.requests),/FORGOTTEN_DURING_SNAPSHOT/);
   assert.ok(!client.requests[0].tools.some(t=>t.name==='remember'));
 }
+
+for(const apiFormat of formats){
+  const model=modelFor(apiFormat);
+  const client=scriptedClient([toolEvents(apiFormat,'discover_tools',{query:'select:move_folder'}),
+    textEvents(apiFormat,'ok'),textEvents(apiFormat,'again')]);
+  const discoveries=new Map();
+  for(const content of ['organize','continue']){
+    await coordinate({model},{client,input:[{role:'user',content}],discoveries,check(){}},()=>{});
+  }
+  const [a,b,c]=client.requests;
+  assert.ok(requestToolNames(a,apiFormat).includes('discover_tools'));
+  assert.ok(!requestToolNames(a,apiFormat).includes('move_folder'));
+  assert.ok(requestToolNames(b,apiFormat).includes('move_folder'));
+  assert.deepEqual(b.tools,c.tools);
+  assert.ok(!requestToolNames(b,apiFormat).includes('rename_folder'));
+}
