@@ -1,0 +1,36 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+# Bunny Context Engineering V3
+
+## P0-1 请求审计
+
+产品基线 aee8e22c1。对照 [MiniMax Code 83d6ef829e74471eef2ab0adfac9fad361c71967](https://github.com/MiniMax-AI/minimax-code/tree/83d6ef829e74471eef2ab0adfac9fad361c71967)，仅查源码，正式 pin 未改。阅读[工程笔记索引](https://code.minimax.cn/docs/techblog)及 01 子助手隔离、02 搜索后披露定义与 PTC、03 原文和摘要分离、04 后台结果按需读取、05 把时间从系统字段移到当前轮。官方路径相对 packages。
+
+- agent-modules/system-reminder/src/blocks.ts 的 buildSlimAgentContextBlock 按角色装配 date，providers.ts 管理提醒。该 SHA 未找到同名 environment-prompt-composer，按 local-runtime-v2/src/service/turn-system/agent-host/preparation/environment-prompt-facts.ts 与 harness/src/agent-host/assembly-context.ts 区分环境、工具和轮次事实。
+- agent-modules/context-manager/src/provider-budget.ts 将输出预留与输入上限分开。harness/src/compaction/algorithm 下的 background-cadence.ts、compact-context.ts 管理后台节奏与检查点。agent-tools/src/mcp-disclosure/tool-search.ts 负责工具发现。
+
+下列路径以 dsh-go 为根，H 表示 runtime/minimax-bot-host，P 表示 tooling/android-node-probe。
+
+| 路径 | 现有行为与风险 | 处理阶段 |
+|---|---|---|
+| app/lib/bunny/bunny_home.dart chat.send → P/bunny-preview.mjs /send → H/bunny-text-executor.mjs | extractTurns 读取配对消息。Space 名称与目标插在历史头部，编辑项目会改变旧前缀。消息 ID 用于查找，不应变成随机提示词 | P0-2 |
+| 同一 executor 的主聊与 taskExecutor，含定时派生任务 | 先 prepareTurn 后 coordinate，角色、模型与 Cron 授权边界各自保留。重启只从已提交消息恢复，不能伪造缺失时间 | P0-2、4 |
+| P/bunny-preview.mjs executeLeaf 与 P/bunny-actions.mjs work | 子助手沿用独立 history 和 grant，worker 单独提示。工具调用 ID 必须与返回匹配，不能重排或重新编号 | P0-3 |
+| P/bunny-actions.mjs coordinateTurn | Ask、审批及恢复读入续轮数据，工具返回后重新进入 work。snapshot、报告、项目、助手句柄、记忆和行为偏好会改变当前 user，撤销后不能重放。旧轮临时提醒消失也是缓存断点 | P0-2、3 |
+| P/bunny-rounds.mjs → P/bunny-actions.mjs planRequest/payload | 身份和指导跟随目录。PTC 改写 run_code，外部目录顺序和权限会改变 schema。四种协议分别序列化，消息前缀与 HTTP 字节顺序不同 | P1-1 |
+| H/bunny-context-compaction.mjs → H/bunny-context-budget.mjs | 预估目录早于实际工具、媒体和提醒。最终请求超限与摘要模型失效需要单独处理，不能以删除原文兜底 | P0-4、P1-2 |
+| P/bunny-actions.mjs streamedUsage → P/bunny-chief-policy.mjs | 供应商 usage、锚点与本地内容估算是不同量，缺字段不能当零命中 | P1-3 |
+
+基线 Node 上下文与工具脚本 43/43。P/benchmark-context-v3.mjs 通过四协议 100、1000 轮模拟序列化。common 是相邻 [系统、工具、消息] JSON 的首个差异字节，previous 是上一份该序列长度。wire 是完整请求字节。heapDelta 为进程堆采样差，受 GC 影响。只测本地规划，真实 TTFT、缓存命中率和费用 UNKNOWN。
+
+### 基线样本
+
+~~~jsonl
+{"apiFormat":"anthropic-messages","i":100,"common":31988,"previous":32061,"wire":32219,"toolBytes":22740,"meanBytes":28011,"heapDelta":2651376,"elapsedMs":183}
+{"apiFormat":"anthropic-messages","i":1000,"common":110286,"previous":110360,"wire":110520,"toolBytes":22740,"meanBytes":67072,"heapDelta":13351720,"elapsedMs":2960}
+{"apiFormat":"openai-completions","i":100,"common":33442,"previous":33515,"wire":33710,"toolBytes":24161,"meanBytes":29502,"heapDelta":-12784624,"elapsedMs":173}
+{"apiFormat":"openai-completions","i":1000,"common":111740,"previous":111814,"wire":112011,"toolBytes":24161,"meanBytes":68563,"heapDelta":-10002392,"elapsedMs":2927}
+{"apiFormat":"openai-responses","i":100,"common":32772,"previous":32845,"wire":33013,"toolBytes":23524,"meanBytes":28805,"heapDelta":1327928,"elapsedMs":168}
+{"apiFormat":"openai-responses","i":1000,"common":111070,"previous":111144,"wire":111314,"toolBytes":23524,"meanBytes":67866,"heapDelta":12542928,"elapsedMs":2737}
+{"apiFormat":"google-generative-ai","i":100,"common":33317,"previous":33392,"wire":33575,"toolBytes":22669,"meanBytes":28674,"heapDelta":-14021144,"elapsedMs":113}
+{"apiFormat":"google-generative-ai","i":1000,"common":124215,"previous":124291,"wire":124476,"toolBytes":22669,"meanBytes":74035,"heapDelta":15378896,"elapsedMs":3391}
+~~~

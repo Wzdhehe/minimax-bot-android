@@ -9,6 +9,10 @@
 
 **历史开发入口**　按[桌面体验对齐总计划](BUNNY-DESKTOP-PARITY.md)推进。第二阶段已提交至 `ef8a104`。Windows 先做 V1，Linux 并行 P0。
 
+## T-Bunny-Context-Engineering-V3
+
+- [P0-1](research/bunny-context-engineering-v3.md) 追踪四协议请求与动态前缀，建立千轮基线。基线 aee8e22c1，仅离线验证，未测设备和付费模型。
+
 ## 1. 产品边界
 
 - 始终一个 Bunny、一个全局主聊。用户只设置助手和工作模型。助手判断是否派工，主聊不放交办按钮、项目选择器、工作区切换或群组。内部 Space 由 Bunny 维护，侧栏文件夹只整理资料。
