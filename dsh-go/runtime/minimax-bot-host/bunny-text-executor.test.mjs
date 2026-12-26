@@ -527,3 +527,16 @@ test('published follow-up is recalled as assistant only, never an arbitrary orph
   await (await f.textExecutor.execute(f.delivery)).completion;
   assert.deepEqual(f.requests[0].messages.slice(1),[{role:'assistant',content:'build passed'},{role:'user',content:'question'}]);
 });
+
+test('D: a transport code survives a failed turn after a durable progress write',async()=>{
+  const saved=[];
+  const f=setup({upsert:({message})=>saved.push(message),coordinate:async({publish})=>{
+    await publish(['正在查证']);
+    throw Object.assign(Error('private provider response'),{code:'provider_network'});
+  }});
+  f.textExecutor.stage(f.entry);
+  const receipt=await f.textExecutor.execute(f.delivery);
+  assert.equal((await receipt.completion).status,'failed');
+  assert.deepEqual(saved.map(x=>[x.msg_id,x.msg_content]),[['assistant-turn-0','正在查证']]);
+  assert.equal(f.failures[0].error,'provider_network');
+});

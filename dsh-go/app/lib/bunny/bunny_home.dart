@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'bunny_poll_policy.dart';
+import 'bunny_chat_recovery.dart';
 import 'bunny_mmx.dart';
 import 'bunny_phone.dart';
 import 'package:flutter/services.dart';
@@ -1549,19 +1550,26 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         return;
       }
       optimistic['_pending'] = false;
-      optimistic['_error'] = 'send_failed';
+      final uncertain = errorCode == null && !(error is StateError && error.message == 'offline');
+      optimistic['_error'] = uncertain ? 'unknown' : 'send_failed';
+      if (errorCode != null) optimistic['failure'] = errorCode;
+      if (uncertain || savedPayload['askId'] != null || savedPayload['dispatchProject'] != null) {
+        optimistic['recovery'] = 'reconcile';
+      }
       _payloads[localId] = Map<String, dynamic>.from(savedPayload);
       setState(() {
         sending = false;
         waiting = false;
         _activeId = null;
-        if (clearComposer) {
+        if (clearComposer && !uncertain) {
           if (draft.text.isEmpty) draft.text = text;
           attachment ??= currentAttachment;
           replyQuote ??= currentQuote;
         }
       });
-      if (errorCode != null) {
+      if (uncertain) {
+        _showError(label('提交结果未知，请先核对会话，避免重复操作', 'Check history before sending again'));
+      } else if (errorCode != null) {
         _showError(_attachmentError(errorCode));
       } else {
         _showError(label('发送失败，已保留输入', 'Could not send; input kept'));
@@ -1574,8 +1582,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     Map<String, dynamic>? payload;
     if (row['_error'] != null && _payloads[id] != null) {
       payload = Map<String, dynamic>.from(_payloads[id]!);
-    } else if (_lastPayload != null && _lastPayload!['text'] == row['text']) {
-      payload = Map<String, dynamic>.from(_lastPayload!);
     } else {
       payload = <String, dynamic>{'text': '${row['text'] ?? ''}'};
       final quote = row['quote'];
@@ -1592,7 +1598,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   void _retry(BunnyData row) {
     if (row['permissionDecision'] == true || _payloads['${row['id']}']?['permission'] != null) return;
     if (sending || waiting || !ready) return;
+    if (!chatRecovery(row, label).retry) return;
     final payload = _payloadForRow(row);
+    if (payload['permission'] != null || payload['askId'] != null || payload['file'] != null) return;
     _sendPayload(payload, replaceId: '${row['id']}');
   }
 
@@ -2631,6 +2639,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final localError = row['_error'] != null;
     final failed = localError || turn == 'failed' || turn == 'unknown';
     final aborted = turn == 'aborted';
+    final recovery = failed ? chatRecovery(row, label) : null;
     final maxWidth = (MediaQuery.sizeOf(context).width.clamp(0, 740) - 40) * .87;
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 2),
@@ -2700,25 +2709,32 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           if (failed || aborted || read)
             Padding(
               padding: const EdgeInsets.only(top: 4, right: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (failed) ...[
+                  if (recovery != null) ...[
                     Text(
-                      localError ? label('发送失败', 'Send failed') : label('回复失败', 'Reply failed'),
+                      recovery.message,
                       style: TextStyle(fontSize: 12, color: colors.error),
                     ),
                     const SizedBox(width: 6),
                     TextButton(
-                      key: Key('bunny.retry.$id'),
+                      key: Key(recovery.retry ? 'bunny.retry.$id' : 'bunny.check.$id'),
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         minimumSize: const Size(0, 28),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      onPressed: sending || waiting || !ready ? null : () => _retry(row),
-                      child: Text(label('重试', 'Retry')),
+                      onPressed: sending || waiting || !ready ? null : () {
+                        if (recovery.retry) {
+                          _retry(row);
+                        } else {
+                          unawaited(_load(reconnect: false));
+                        }
+                      },
+                      child: Text(recovery.retry ? label('重试', 'Retry') : label('核对记录', 'Check history')),
                     ),
                   ] else if (aborted)
                     Text(label('已停止', 'Stopped'), style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant))

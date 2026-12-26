@@ -45,6 +45,25 @@ Map<String, dynamic> _permissionMessage(int now, {String status = 'pending', int
 }
 
 void main() {
+
+  testWidgets('D failed after action reconciles without replay or raw error', (tester) async {
+    final client=FakeBunnyClient();
+    client.state['messages']=[
+      {'id':'u1','role':'user','text':'创建项目','turn':'failed','failure':'provider_rate_limit',
+        'recovery':'reconcile','detail':'/private/secret'},
+      {'id':'p1','role':'assistant','text':'已登记项目'},
+    ];
+    await tester.pumpWidget(bunnyApp(BunnyHome(client:client,settings:await memorySettings())));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('限流'),findsOneWidget);
+    expect(find.textContaining('secret'),findsNothing);
+    expect(find.byKey(const Key('bunny.retry.u1')),findsNothing);
+    await tester.tap(find.byKey(const Key('bunny.check.u1')));
+    await tester.pumpAndSettle();
+    expect(client.sentBodies,isEmpty);
+    expect(find.text('已登记项目'),findsOneWidget);
+  });
+
   for (final fail in [false, true]) {
     testWidgets('browser chain: typed handback reaches main send, failure=$fail', (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

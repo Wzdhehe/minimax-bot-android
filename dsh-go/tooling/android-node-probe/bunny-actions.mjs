@@ -1211,6 +1211,8 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
     {version:permissionDigest(call.name,{sessionId:remoteCtx.sessionId,params:call.params}),endpoint:call.params.service};
   const segments = [];
   let publishedCount=0;
+  const sentCalls=new Set();
+  let lastProgress=[];
   const createdFiles = [];
   const addCreatedFile = id => {
     if (typeof id === 'string' && id && !createdFiles.includes(id)) createdFiles.push(id);
@@ -1232,6 +1234,8 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
   let thinkingStep = 0;
   function emitToolCall(event) {
     frames.trace?.tool(event);
+    if (event.phase==='started') run.toolStarted=true;
+    if (event.phase==='finished' && event.status==='failed') run.toolFailed=true;
     if(isRemote(event.name)) event={...event,args:undefined,description:undefined,result:undefined};
     if(!event.parentSequence && run.role==='task') {
       progress?.event(event);
@@ -1396,7 +1400,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       if (current === null) current = '';
       current += value;
       if(typeof run.widgetsEnabled==='function' && (agent==='assistant'||agent==='task'))
-        run.widgetDraft=current.slice(0,32768);
+        run.widgetDraft=/^\s*<mavis-widget(?:\s|>)/.test(current) ? current.slice(0,32768) : null;
     };
     // Public thinking summaries returned by the provider are kept separately from
     // visible text. They are bounded, and the task event store redacts secrets and
@@ -1461,6 +1465,8 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
     const skydive=(has('browser') || has('phone_flow')) && (run.skydiveEnabled?.() ?? run.skydive);
     const base = agent!=='worker' && typeof run.system==='string' ? run.system : systemPromptFor(agent);
     const plannedSystem = base + toolGuidance(agent,tools,chief) +
+      (agent!=='worker' ? '\nMatch the original user language throughout. 中文用户的进度、工具说明、任务提示和结论都用中文，保留专名、代码和原文引述。' : '') +
+      (has('send_to_user') ? '\nPublish progress only via send_to_user with end_turn=false, before the next tool step. Do not repeat published updates in the final reply.' : '') +
       (agent==='assistant' && run.directOnly ? '\nHandle this request directly. Do not delegate or start helpers.' : '') +
       (has('web_search') ? '\nFor ordinary research prefer web_search.' : '') +
       (has('web_fetch') ? '\nFor supplied links prefer web_fetch unless interaction was requested.' : '') +
@@ -1594,9 +1600,10 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       cached=Math.max(cached,cacheTokens(e));
       check();
       if (!e || e.error || e.type === 'error' || e.type === 'response.failed' || e.type === 'response.incomplete') {
-        if(agent==='task' && e?.error) {
-          const code=e.error.code??e.error.type??e.error.status;
-          run.failureCode=e.error.retry_after_ms>0 || e.error.retryAfterMs>0 ? {code,retryAfterMs:1} : code;
+        const detail=e?.error??e?.response?.error;
+        if(detail) {
+          const code=detail.code??detail.type??detail.status;
+          run.failureCode=detail.retry_after_ms>0 || detail.retryAfterMs>0 ? {code,retryAfterMs:1} : code;
         }
         throw Error('bunny_model_failed');
       }
@@ -1933,8 +1940,13 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
         const parts=content.map(x=>x.trim());
         segments.length=0;
         if (end_turn) { segments.push(...parts); return; }
-        await publish(parts);
-        publishedCount+=parts.length;
+        const key=JSON.stringify([a.id,parts]);
+        if (!sentCalls.has(key)) {
+          await publish(parts);
+          sentCalls.add(key);
+          lastProgress=parts;
+          publishedCount+=parts.length;
+        }
         check();
         messages.push({role:'assistant',content:'',toolCall:{id:a.id,name:a.name,args:a.params}});
         messages.push({role:'tool',toolCallId:a.id,name:a.name,content:JSON.stringify({ok:true,sent:parts.length})});
@@ -1956,6 +1968,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
           }
         }
       }
+      if (agent==='assistant' && actions.some(a=>a.name!=='send_to_user')) run.toolStarted=true;
       if (!actions.length || !publishedCount) segments.push(...stepSegments);
       if (!actions.length) return;
       for (const action of actions) {
@@ -2278,6 +2291,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
             }
             const created=await attemptedAssignments.get(key);
             const accepted=receipts.record(created);
+            if (accepted) run.confirmedDispatch=receipts.summary();
             result = created?.status==='waiting_for_dependencies' ? JSON.stringify({ok:true,...created}) :
               accepted
               ? JSON.stringify({ ok: true, taskId: created.sessionId, ...(action.params.content!==undefined?{session_id:created.sessionId}:{}), sessionId:created.sessionId,
@@ -2637,7 +2651,11 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
   }
   const visible=run.peerOnly?[]:run.recovery?requestTools.filter(t=>resumeTools.has(t.name)||t===pageTool):requestTools;
   await work(run.model, input, visible, run.file, role, 0);
-  if (role==='assistant' && !run.ask) receipts.finish(segments);
+  if (role==='assistant' && !run.ask) {
+    if (lastProgress.length && lastProgress.every((text,i)=>segments[i]===text))
+      segments.splice(0,lastProgress.length);
+    receipts.finish(segments);
+  }
   return segments;
 }
 

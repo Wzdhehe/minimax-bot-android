@@ -282,7 +282,7 @@ export function createBunnyTextExecutor({
     } catch (error) {
       status = signal.aborted ? 'aborted' : 'failed';
       if (status === 'failed') {
-        const code = typeof error?.message === 'string' ? error.message : '';
+        const code = publicChatCode(error?.code) ?? (typeof error?.message === 'string' ? error.message : '');
         failure = /^[a-z0-9_]{1,64}$/.test(code) ? code : 'bunny_internal_error';
       }
     }
@@ -364,4 +364,18 @@ export function createBunnyTextExecutor({
       try { await context?.close?.(); } catch {}
     },
   });
+}
+
+
+// Only protocol identifiers cross the provider boundary. Never pass response text.
+export function publicChatCode(value) {
+  const code = typeof value === 'number' ? String(value) : value;
+  if (typeof code !== 'string') return;
+  if (/^(?:provider_(?:network|timeout|rate_limit|quota|overloaded|rejected|request_failed|sensitive_response)|broker_(?:stream_failed|unavailable|rejected|invalid_response|cancelled|request_invalid)|invalid_provider|missing_key|invalid_endpoint|context_window_too_small|bunny_model_timeout)$/.test(code)) return code;
+  if (['429','rate_limit_error','rate_limit_exceeded'].includes(code)) return 'provider_rate_limit';
+  if (['402','insufficient_quota','quota_exceeded'].includes(code)) return 'provider_quota';
+  if (['context_length_exceeded','context_window_exceeded'].includes(code)) return 'context_window_too_small';
+  if (['408','504','ETIMEDOUT','network_timeout'].includes(code)) return 'provider_timeout';
+  if (['ECONNRESET','EAI_AGAIN'].includes(code)) return 'provider_network';
+  if (['502','503','overloaded_error'].includes(code)) return 'provider_overloaded';
 }

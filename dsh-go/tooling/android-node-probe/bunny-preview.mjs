@@ -46,7 +46,7 @@ import { createBunnyStoreSession } from '../../runtime/minimax-bot-host/bunny-st
 import { androidMcp } from './bunny-mcp-android.mjs';
 import { createNativeProbeClient } from '../../runtime/minimax-bot-host/native-probe-client.mjs';
 import { createProviderBroker } from '../../runtime/minimax-bot-host/provider-broker.mjs';
-import { createBunnyTextExecutor, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
+import { createBunnyTextExecutor, publicChatCode, delta } from '../../runtime/minimax-bot-host/bunny-text-executor.mjs';
 import { createChildSessions } from '../../runtime/minimax-bot-host/bunny-child-sessions.mjs';
 import { createSubagents } from '../../runtime/minimax-bot-host/bunny-subagents.mjs';
 import { createWorkbench, createIndependentReview, createStreamPool } from '../../runtime/minimax-bot-host/bunny-workbench.mjs';
@@ -601,7 +601,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     usage: usageAnchors, context, segmentWindow:briefs.window,
     onFailure: ({ userMessageId, error }) => {
       diagnostics.failure('assistant',error);
-      if (typeof userMessageId === 'string' && userMessageId) patch(userMessageId, { failure: error });
+      if (typeof userMessageId !== 'string' || !userMessageId) return;
+      const run=current?.userId===userMessageId ? current : null;
+      const failure=publicChatCode(run?.failureCode?.code??run?.failureCode)??error;
+      const safe=run && !run.toolStarted && !run.progress && !run.permission && !run.fromAsk &&
+        !run.file && !run.spaceId && !run.quote && !run.read &&
+        ['provider_network','provider_rate_limit','provider_quota','provider_overloaded','missing_key','bunny_model_unavailable'].includes(failure);
+      patch(userMessageId,{failure,recovery:safe?'retry':'reconcile',
+        toolFailed:run?.toolFailed||undefined});
     },
     async coordinate(ctx) {
       const run = current;
@@ -728,7 +735,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
               return webResult(ctx.client,run.model,signal,name,params);
             } : undefined}),
           async publish(parts) {
+            const start=run.progress??0;
             await ctx.publish(parts);
+            parts.forEach((_,i)=>patch(ctx.replyId(start+i),{progress:true,dispatchProject:run.spaceId??undefined}));
             run.progress=(run.progress??0)+parts.length;
           },
           chief:createChief({tasks,recall,links,plans:chiefControl,
@@ -810,6 +819,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           catch { /* A failed hint receipt must not lose a delivered response. */ }
         }
         return result;
+      } catch (error) {
+        // A receipt is host evidence, not a replay of the original action.
+        if (run.confirmedDispatch && !ctx.signal.aborted) {
+          try { await ctx.publish([run.confirmedDispatch]); } catch {}
+        }
+        throw error;
       } finally {
         if (previousContext === undefined) delete run.turnContext; else run.turnContext = previousContext;
         if (succeeded && deliveredKeys.length) {
@@ -827,6 +842,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (current.ask) {
         fields.ask = current.ask;
+        if (current.ask.permission) fields.dispatchOrigin=current.dispatchOrigin??current.userId;
         mainQuestions.add(id);
       }
       // Always rewrite files, clearing it to undefined when this turn created
@@ -1118,6 +1134,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const run = {
         widgetsEnabled:widgets.enabled, id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
         peerOnly:Boolean(round.peerWake),
+        userGuidance:()=>tasks.userGuidance(ctx.sessionId),
         takeSteering:async()=>{
           const items=await tasks.takeSteering(ctx.sessionId,round.runId);
           if(items.length) taskRecorder.clearThinking(ctx.sessionId,round.runId);
@@ -1745,12 +1762,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       leaves.supersede();
       // A project approval resumes the original user turn. Never use the
       // approval label or a model-generated project goal as the user's words.
-      if (run.permission?.allow && run.permission.action==='bunny_task_space_create') {
-        const id = run.permission.source?.userMessageId;
+      run.fromAsk=!!body.askId;
+      if (run.permission?.allow) {
+        const id = meta(body.askId)?.dispatchOrigin??run.permission.source?.userMessageId;
+        run.dispatchWords='';
         if (typeof id==='string') {
           const row = main.rawDb.prepare("SELECT data_json FROM local_runtime_message_rows WHERE session_id=? AND msg_id=? AND role='user'").get(mainSessionId,id);
           const text = row && JSON.parse(row.data_json).msg_content;
-          if (typeof text==='string') run.dispatchWords=text.slice(0,16000);
+          if (typeof text==='string') {
+            run.dispatchOrigin=id;
+            run.dispatchWords=text.slice(0,16000);
+          }
         }
       }
       run.dispatchProject=body.dispatchProject;

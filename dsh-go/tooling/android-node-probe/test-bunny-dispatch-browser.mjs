@@ -199,3 +199,12 @@ test('legacy and canonical requests share the first host outcome including uncer
     assert.doesNotMatch(r.result,/后台任务已登记|已经派发完成/);
   }
 });
+
+test('D: replayed progress call and final echo have one visible identity',async()=>{
+  const progress=tool('send_to_user',{content:['正在核对价格'],end_turn:false});
+  const r=await main([progress,progress,say('已核对')]);
+  assert.deepEqual(r.published,['正在核对价格']);
+  assert.match(JSON.stringify(r.requests[0]),/中文/);
+  const echo=await main([progress,say('正在核对价格')]);
+  assert.equal(echo.result,'');
+});
