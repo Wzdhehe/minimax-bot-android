@@ -1668,7 +1668,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         return await plugins.request(body);
       }
       catch (e) {
-        return {pluginError: ['NO_MATCH','INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
+        return {pluginError: ['INVALID_CATALOG','NO_MATCH','INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
           'PLUGIN_BUSY','PLUGIN_SYNC_FAILED','RUNTIME_RECOVERY_REQUIRED','PLUGIN_DISABLED','TREE_MISMATCH','ARCHIVE_MISMATCH','SKILL_CONFLICT'].includes(e.message)
           ? e.message : body?.op==='mcp' || body?.op==='mcpSources' ? 'MCP_FAILED' :
             ['repository','install'].includes(body?.op) ? 'INVALID_PACKAGE' : 'PLUGIN_OPERATION_FAILED'};

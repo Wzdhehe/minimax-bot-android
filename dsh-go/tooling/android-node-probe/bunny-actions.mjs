@@ -3,7 +3,7 @@
 // user a question, delegate a self-contained task to the work model, and
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
-import {isRemote,tools as remoteTools} from './bunny-mcp-catalog.mjs';
+import {isRemote as isMcp,tools as remoteTools} from './bunny-mcp-catalog.mjs';
 import { isUbuntu, ubuntuNames, ubuntuQuestion } from './bunny-ubuntu-runtime.mjs';
 import { dispatchReceipts } from './bunny-dispatch-receipts.mjs';
 import { browserOwner, browserGuide, browserSkill, skillTool, browserArgs, browserFailure, browserTool, textBrowserTool, browserQuestion, browserResult } from './bunny-browser.mjs';
@@ -193,7 +193,7 @@ export const TOOL_REGISTRY = [
 export const APPROVAL_ACTIONS = new Set([
   'task', // explicit evidence transfer only
   'assignment_create', // takes_over or review_of is routed to a confirmation card
-  ...ubuntuNames, ...remoteTools.map(t=>t.name),
+  'android_calendar_list', ...ubuntuNames, ...remoteTools.map(t=>t.name),
   ...TOOL_REGISTRY.filter(tool => tool.risk === 'sensitive' || tool.risk === 'destructive').map(tool => tool.name),
   'deliver_file', 'write', 'phone_flow', 'browser',
 ]);
@@ -497,6 +497,7 @@ function permissionText(value, fallback) {
 }
 
 function permissionQuestion(name, params, files, target = null) {
+  if (name==='android_calendar_list') return '允许读取本机可见日历，并将标题、起止时间和全天标记发送给当前模型？最多 25 条。\n'+params.start+' 至 '+params.end+'（不含结束日）';
   if (isRemote(name)) return '允许向外部 MCP 服务发送以下请求？可能产生外部操作。\n'+name+' · '+JSON.stringify(params);
   if (isUbuntu(name)) return ubuntuQuestion(name, params);
   if (name === 'browser') return browserQuestion(params);
@@ -2396,3 +2397,5 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
   if (role==='assistant' && !run.ask) receipts.finish(segments);
   return segments;
 }
+
+function isRemote(name){return name==='android_calendar_list'||isMcp(name);}

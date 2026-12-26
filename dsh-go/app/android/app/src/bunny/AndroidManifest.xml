@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN"/>
@@ -8,6 +9,7 @@
         </intent>
     </queries>
     <application>
+        <activity android:name=".accounts.CalendarPermissionActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <activity android:name=".accounts.McpCallbackActivity" android:exported="true"
             android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
