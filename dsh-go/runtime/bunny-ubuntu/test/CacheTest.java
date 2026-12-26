@@ -75,6 +75,25 @@ public class CacheTest {
                 new Guest.Input("extra",4,s.sha256,source)),()->false));
             reject(()->Boot.compose(d.resolve("bad"),c,root,List.of(),List.of(
                 new Guest.Input("doc",4,sha(new byte[4]),source)),()->false));
+            AtomicInteger starts=new AtomicInteger();
+            Guest.Engine fake=new Guest.Engine(){
+                public void start(Path image,Path initrd){
+                    check(initrd.equals(d.resolve(root.sha256)));
+                    starts.incrementAndGet();
+                }
+                public InputStream output(){
+                    return new ByteArrayInputStream("BUNNY1\nACK\n=NDI=\nEND\nACK\n=NDM=\nEND\n".getBytes());
+                }
+                public OutputStream input(){return OutputStream.nullOutputStream();}
+                public void stop(){}
+            };
+            Path unused=d.resolve("no-overlay");
+            try(Guest g=new Guest(fake,unused,c,s,root,List.of(),List.of())){
+                check(new String(g.call(a,5000)).equals("42"));
+                check(new String(g.call(a,5000)).equals("43"));
+                reject(()->g.call(a,5000)); // serial EOF terminates this lease
+                check(g.isClosed() && starts.get()==1 && !Files.exists(unused));
+            }
             try(Guest g=new Guest(new LinuxEngine(d.resolve("absent")),d,c,s,root,List.of(),List.of())){
                 reject(()->g.export("../escape",System.out,100));
                 reject(()->g.call(a,0));

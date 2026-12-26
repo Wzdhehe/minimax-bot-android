@@ -39,6 +39,7 @@ public final class TaskBroker implements AutoCloseable {
         Thread t = new Thread(r, "ubuntu-lease"); t.setDaemon(true); return t;
     });
     private Slot active;
+    private ScheduledFuture<?> expiry;
     private boolean closed;
     private static long now() { return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()); }
     private static final class Part {
@@ -108,7 +109,7 @@ public final class TaskBroker implements AutoCloseable {
             for (Path f:files) if (f.getFileName().toString().matches("[0-9a-f-]{36}[.](in|out)"))
                 Files.deleteIfExists(f);
         }
-        watchdog.scheduleWithFixedDelay(this::expire,1,1,TimeUnit.SECONDS);
+
     }
     private static void require(boolean ok,String code) throws IOException {
         if (!ok) throw new IOException(code);
@@ -175,7 +176,11 @@ public final class TaskBroker implements AutoCloseable {
         s.stopped=why;
         if(s.guest!=null)s.guest.close();
         for(Part part:s.parts) discard(part.file); discard(s.output);
-        if(!s.running)active=null;
+        if(!s.running){
+            active=null;
+            if(expiry!=null)expiry.cancel(false);
+            expiry=null;
+        }
     }
     public synchronized void release() { if(active!=null)retire(active,"cancelled"); }
     public synchronized void clearCache(Path dir) throws IOException {
@@ -264,6 +269,7 @@ public final class TaskBroker implements AutoCloseable {
                 Slot fresh=new Slot(task,q.getJSONArray("inputs"),staging);
                 require(staging.toFile().getUsableSpace()>2*fresh.size+(256L<<20),"insufficient_space");
                 active=fresh;
+                expiry=watchdog.scheduleWithFixedDelay(this::expire,1,1,TimeUnit.SECONDS);
                 return result().put("lease",active.key);
             }
             require(s!=null && s.task.equals(task) && s.key.equals(q.getString("lease")) && s.stopped==null,"workspace_lost");

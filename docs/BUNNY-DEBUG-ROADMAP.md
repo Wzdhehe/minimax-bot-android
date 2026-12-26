@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Bunny Preview 故障排查路线图
 
+## Codex A · Ubuntu Runtime
+
+- 无附件和额外 wheel 时直接使用已校验的完整 root.zst，省去整份临时镜像写入。无租约时停止每秒轮询。JVM 缓存与模拟串口 38 项和授权测试、Node 21/21、Python 10/10 通过。实机启动、耗电和内存仍待测。
+
 ## T-Bunny-Context-V2 · 集成记录
 
 - 基于 ecc2bec 修复 PTC 开关与上下文预估工具参数不一致，四种模型协议验证开关两态及切换后旧用量记录失效。定时创建、修改回执复用官方适配器投影已提交快照，删除返回 success，保留原移动端字段，转换失败不重写。Node 544/544 通过，Flutter 主聊与定时任务 24/24、Linux Preview 六组通过。8ef263a 的 Android API 26、35 检查在下载固定构建 41826964330 的依赖时失败，该构建已无可下载产物。未构建 APK、未验真机或真实模型。

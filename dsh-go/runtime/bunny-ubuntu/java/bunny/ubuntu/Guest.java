@@ -53,17 +53,26 @@ public final class Guest implements AutoCloseable {
     private void boot() throws IOException {
         if(serial!=null) return;
         Path image=cache.verified(kernel,()->closed);
+        // root.zst already contains a complete cpio trailer. Without an
+        // overlay, pass the verified read-only file directly to the engine.
+        if(inputs.isEmpty() && wheels.isEmpty()) {
+            start(image,cache.verified(root,()->closed));
+            return;
+        }
         try (JobDirectory job=JobDirectory.create(jobs)) {
             Path initrd=job.initrd();
             Boot.compose(initrd,cache,root,wheels,inputs,()->closed);
-            Cache.check(()->closed);
-            engine.start(image,initrd);
-            serial=new BufferedInputStream(engine.output());
-            tx=new BufferedOutputStream(engine.input());
-            for(int i=0;i<32;i++) if(line().equals("BUNNY1")) return;
-            throw new IOException("boot_protocol");
-
+            start(image,initrd);
         }
+    }
+
+    private void start(Path image,Path initrd) throws IOException {
+        Cache.check(()->closed);
+        engine.start(image,initrd);
+        serial=new BufferedInputStream(engine.output());
+        tx=new BufferedOutputStream(engine.input());
+        for(int i=0;i<32;i++) if(line().equals("BUNNY1")) return;
+        throw new IOException("boot_protocol");
     }
 
     private String line() throws IOException {
