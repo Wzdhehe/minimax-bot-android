@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Text-only QueueTurnExecutor. No endpoint, credentials or process tools.
+import {turnMinute,clockFields} from './bunny-turn-facts.mjs';
 import { createHash } from 'node:crypto';
 import { createNativeProbeClient } from './native-probe-client.mjs';
 import {
@@ -63,7 +64,7 @@ export function extractTurns(rows, spaceId) {
         assistantContent: answers.join('\n'),
         lastMsgId: answerIds.at(-1) ?? userMsgId,
         messages: [
-          { role: 'user', content: user.msg_content },
+          { role: 'user', content: user.msg_content, ...clockFields(user.bunnyMinute) },
           { role: 'assistant', content: answers.join('\n') },
         ],
       });
@@ -179,8 +180,9 @@ export function createBunnyTextExecutor({
       restoreSteering?.(sessionId,turns);
       let history = turns.flatMap(turn => turn.messages);
       const identity = { bunnyTurn: turnId, bunnySpace: space?.id ?? null };
+      const facts = coordinate ? clockFields(turnMinute()) : {};
       const committed = await messages.commitUserMessage({ sessionId, turnId, source: 'api',
-        message: { ...identity, msg_id: delivery.userMessageId, role: 'user', msg_content: entry.text } });
+        message: { ...identity, ...facts, msg_id: delivery.userMessageId, role: 'user', msg_content: entry.text } });
       if (!committed.created) throw Error('bunny_duplicate_message');
       check();
       try {
@@ -220,7 +222,7 @@ export function createBunnyTextExecutor({
       }
       let segments = [];
       if (coordinate) {
-        const value = await coordinate({ client, input, signal, check, turnId, replyId, publish, userId: delivery.userMessageId,
+        const value = await coordinate({ client, input, turnFacts:facts, hasSpace:!!space, signal, check, turnId, replyId, publish, userId: delivery.userMessageId,
           sessionId, usage, model: entry.model });
         segments = Array.isArray(value) ? value : [value];
       } else {

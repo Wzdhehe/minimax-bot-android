@@ -279,6 +279,7 @@ export function normalizeTurnMessages(turn) {
   if (!turn || !Array.isArray(turn.messages)) return [];
   return turn.messages.map(message => {
     const copy = { role: message.role, content: message.content };
+    if (message.role === "user" && message.bunnyMinute) copy.bunnyMinute = message.bunnyMinute;
     if (typeof message.name === 'string') copy.name = message.name;
     if (typeof message.toolCallId === 'string') copy.toolCallId = message.toolCallId;
     if (message.toolCall && typeof message.toolCall === 'object') copy.toolCall = message.toolCall;

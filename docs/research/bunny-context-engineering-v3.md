@@ -34,3 +34,9 @@
 {"apiFormat":"google-generative-ai","i":100,"common":33317,"previous":33392,"wire":33575,"toolBytes":22669,"meanBytes":28674,"heapDelta":-14021144,"elapsedMs":113}
 {"apiFormat":"google-generative-ai","i":1000,"common":124215,"previous":124291,"wire":124476,"toolBytes":22669,"meanBytes":74035,"heapDelta":15378896,"elapsedMs":3391}
 ~~~
+
+## P0-2 轮次事实
+
+主聊与任务在 commitUserMessage 时只额外存 bunnyMinute（本地分钟、偏移和 ICU 区域名），原文与搜索、审批、派单参数不拼接。旧行没有字段就不补写。extractTurns、normalizeTurnMessages 传递该字段，planRequest 仅在发送副本中渲染。当前轮项目资料从执行器旧接口中的首条系统消息迁到当前请求尾部提醒。记忆、设备状态、审批和项目内容不进入时间字段。旧轮的动态提醒不重放，因此在旧轮正文之后仍会出现差异。当前设计不承诺清除用户或助手自己写进原文的同义表述。
+
+保留原生探针接口和既有严格断言。首次测试发现执行器输入契约改变，已将投影下移到 coordinateTurn。ICU 可能返回 Katmandu 别名，用实际规范时区名精确校验，分钟与偏移固定。正文伪造保留标签只在模型副本转义。Node 107/107，通过时区切换、四协议撤销、历史、并发压缩与恢复检查。还需检查同轮能力变化、预算与原生传输。

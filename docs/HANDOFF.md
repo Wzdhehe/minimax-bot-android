@@ -5,6 +5,8 @@
 
 ## T-Bunny-Context-Engineering-V3
 
+- [P0-2](research/bunny-context-engineering-v3.md) 持久化分钟事实，分离项目提醒和用户原文。基线 df791c5de，仅离线验证，未测设备和付费模型。
+
 - [P0-1](research/bunny-context-engineering-v3.md) 追踪四协议请求与动态前缀，建立千轮基线。基线 aee8e22c1，仅离线验证，未测设备和付费模型。
 
 ## Bunny 提示词与请求前缀
