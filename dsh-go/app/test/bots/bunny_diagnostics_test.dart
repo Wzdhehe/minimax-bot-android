@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:convert';
+
+import 'package:dsh_app/bunny/bunny_diagnostics.dart';
+import 'package:dsh_app/bunny/bunny_home.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'bunny_test_support.dart';
+
+class _Disconnected extends FakeBunnyClient {
+  @override
+  Future<void> connect() async => throw const FormatException();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dsh/diagnostics'),
+      (call) async => {
+        'app': {'versionName': '1.0', 'token': 'secret'},
+        'device': {'model': 'test', 'id': 'secret'},
+      },
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('minimax/bot-runtime'),
+      (call) async => {'phase': 'failed', 'code': 'bot_bootstrap_failed', 'token': 'secret'},
+    );
+  });
+
+  testWidgets('failed startup still allows local export', (tester) async {
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: _Disconnected(), settings: await memorySettings())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('导出诊断日志'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, contains('bot_bootstrap_failed'));
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('bounded diagnostics omit arbitrary input, errors and tool data', (tester) async {
+    final log = BunnyLog();
+    for (int i = 0; i < 230; i++) {
+      log.record(i.isEven ? 'send' : 'task', 'ok');
+    }
+    log.record('secret/path', 'secret');
+    log.record('secret/path', 'secret');
+    final events = [
+      for (int i = 0; i < 65; i++)
+        {
+          'type': 'tool.finished',
+          'seq': i,
+          'createdAtMs': i,
+          'payload': {
+            'name': 'python',
+            'durationMs': 250,
+            'status': 'failed',
+            'args': 'secret',
+            'result': 'secret',
+            'error': 'secret',
+            'toolCallId': 'secret',
+          },
+        },
+    ];
+    log.observeTools(events);
+    log.observeTools([events.last]);
+    final text = await log.report();
+    expect(text, isNot(contains('secret')));
+    final data = jsonDecode(text);
+    expect(data['events'], hasLength(200));
+    expect(data['events'].last['count'], 2);
+    expect(data['observedTaskTools'], hasLength(60));
+    expect(data['observedTaskTools'].last['durationMs'], 250);
+    expect(data['observedTaskTools'].last['tool'], 'python');
+  });
+
+  testWidgets('review before saving, cancel has no effect, only previewed bytes saved', (tester) async {
+    String? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => exportBunnyLog(
+                context,
+                saveFile: (name, bytes) async {
+                  saved = utf8.decode(bytes);
+                  return Uri.parse('content://local/test');
+                },
+              ),
+              child: const Text('Export'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Export'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(saved, isNull);
+    await tester.tap(find.text('Export'));
+    await tester.pumpAndSettle();
+    final preview = tester.widget<SelectableText>(find.byType(SelectableText)).data;
+    await tester.tap(find.text('Save file'));
+    await tester.pumpAndSettle();
+    expect(saved, preview);
+    expect(saved, contains('bunny-diagnostics-v1'));
+  });
+
+  testWidgets('settings opens diagnostics', (tester) async {
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: FakeBunnyClient(), settings: await memorySettings())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.preferences')));
+    await tester.pumpAndSettle();
+    final tile = find.byKey(const Key('bunny.models.diagnostics'));
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.text('保存文件'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+  });
+}

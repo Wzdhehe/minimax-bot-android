@@ -417,6 +417,10 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                     tile('cache', Icons.cleaning_services_outlined, l.bunnyPrefCache, action: _cleanCache),
                   ]),
                   section(l.bunnyNavAbout, [
+                    tile('diagnostics', Icons.description_outlined,
+                      home.label('导出诊断日志', 'Export diagnostics'),
+                      action: () => exportBunnyLog(context),
+                    ),
                     tile(
                       'licenses',
                       Icons.info_outline_rounded,

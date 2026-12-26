@@ -23,6 +23,7 @@ import '../ui/chat/voice/voice_bridge.dart';
 import '../ui/theme/app_theme.dart' show dshSystemOverlay;
 import '../ui_config/ui_config_state.dart';
 import 'bunny_art.dart';
+import 'bunny_diagnostics.dart';
 import 'bunny_ask_card.dart';
 import 'bunny_attachments.dart';
 import 'bunny_local_files.dart';
@@ -75,7 +76,39 @@ class BunnyClient {
   Uri? _base;
   String? _auth;
 
-  Future<void> connect() async {
+  Future<void> connect() => _trace('connect', _connect);
+
+  Future<T> _trace<T>(String action, Future<T> Function() work) async {
+    final clock = Stopwatch()..start();
+    try {
+      final result = await work();
+      Object? code = 'ok';
+      if (result is Map && action == 'state') code = result['terminal'] ?? 'ok';
+      if (result is Map && action == 'task') {
+        if (result['task'] is Map) code = result['task']['state'];
+        bunnyLog.observeTools(result['events']);
+      }
+      if (code != 'ok' || !const {'progress','task/inbox','state'}.contains(action)) {
+        bunnyLog.record(action, code, ms: clock.elapsedMilliseconds);
+      }
+      return result;
+    } catch (e) {
+      bunnyLog.record(action, switch (e) {
+        TimeoutException() => 'timeout',
+        SocketException() => 'offline',
+        PlatformException() => 'platform',
+        FormatException() => 'invalid_response',
+        BunnyAttachmentException() => e.code,
+        BunnyScheduleError() => e.code,
+        BunnyTaskException() => e.code,
+        BunnyConflictException() => 'version_conflict',
+        _ => 'failed',
+      }, ms:clock.elapsedMilliseconds);
+      rethrow;
+    }
+  }
+
+  Future<void> _connect() async {
     _base = null;
     _auth = null;
     await _native.invokeMethod<void>('start');
@@ -100,7 +133,10 @@ class BunnyClient {
     _auth = 'Bearer $token';
   }
 
-  Future<BunnyData> call(String action, [BunnyData? body]) async {
+  Future<BunnyData> call(String action, [BunnyData? body]) =>
+      _trace(action, () => _request(action, body));
+
+  Future<BunnyData> _request(String action, BunnyData? body) async {
     if (action == 'send' && body != null) {
       try {
         final zone = await const MethodChannel('dsh/app').invokeMethod<String>('getTimeZoneId');
@@ -123,12 +159,14 @@ class BunnyClient {
     final response = await request.close().timeout(const Duration(seconds: 60));
     final data = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
+      Object? code;
+      if (response.statusCode != 409) bunnyLog.record(action, 'failed', http: response.statusCode);
       if (response.statusCode == 409) {
-        Object? code;
         try {
           final error = jsonDecode(data);
           if (error is Map) code = error['error'];
         } catch (_) {}
+        bunnyLog.record(action, code, http: response.statusCode);
         if (action == 'schedules' && code is String &&
             const {'version_conflict','invalid_schedule','schedule_uncertain'}.contains(code)) {
           throw BunnyScheduleError(code);
@@ -502,6 +540,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    bunnyLog.record('lifecycle', state.name);
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _backgrounded = true;
       // Authorized turns rely on terminal detection to release local files.
@@ -3312,6 +3351,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                       key: const Key('bunny.reconnect'),
                                       onPressed: busy ? null : () => _load(),
                                       child: Text(label('重试', 'Retry')),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => exportBunnyLog(context),
+                                      child: Text(label('导出诊断日志', 'Export diagnostics')),
                                     ),
                                   ],
                                 ),
