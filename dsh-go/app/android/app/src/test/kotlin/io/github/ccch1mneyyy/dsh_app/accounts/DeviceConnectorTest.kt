@@ -39,4 +39,45 @@ class DeviceConnectorTest {
             assertThrows(IllegalArgumentException::class.java) { DeviceData.approximate(30.0,70.0,1f,age) }
         assertThrows(IllegalArgumentException::class.java) { DeviceData.approximate(Double.NaN,70.0,1f,0) }
     }
+
+    @Test fun handoffOnlyConfirmsTimeMatch() {
+        assertEquals("next_alarm_time_matches", DeviceData.alarmEvidence(60000L,61000L))
+        assertEquals("unverified", DeviceData.alarmEvidence(60000L,null))
+        assertEquals("unverified", DeviceData.alarmEvidence(60000L,120000L))
+    }
+
+    @Test fun staleOrLateFixCannotSatisfyLiveRequest() {
+        assertFalse(DeviceData.fresh(100,99,200))
+        assertFalse(DeviceData.fresh(100,201,200))
+        assertFalse(DeviceData.fresh(100,101,12_000_000_101))
+        assertTrue(DeviceData.fresh(100,120,130))
+    }
+
+    @Test fun nativeGrantMatchesVisibleConsentAndIsSingleUse() {
+        var now = 1000L
+        val gate = DeviceApproval { now }
+        val id = "perm_12345678"
+        val q = org.json.JSONObject("""{"approval":"perm_12345678","op":"location","mode":"precise",
+            "owner":"local","revision":"r1","zone":"UTC","session":"s1","provider":"p","model":"m"}""")
+        val card = mapOf("id" to id,"action" to "android_location_get","expires" to 5000L,
+            "question" to "允许在前台定位一次，将精确经纬度发送给当前模型？\n本机位置 · UTC",
+            "version" to DeviceApproval.version(listOf("local","r1","UTC","s1","p","m","android_location_get","precise")))
+        assertThrows(IllegalArgumentException::class.java) { gate.consume(q) }
+        gate.approve(card)
+        gate.consume(q)
+        assertThrows(IllegalArgumentException::class.java) { gate.consume(q) }
+        assertThrows(IllegalArgumentException::class.java) { gate.approve(card) }
+        for ((field,value) in listOf("session" to "s2","mode" to "area","revision" to "r2","model" to "m2")) {
+            val once = DeviceApproval { now }
+            once.approve(card)
+            assertThrows(IllegalArgumentException::class.java) { once.consume(org.json.JSONObject(q.toString()).put(field,value)) }
+        }
+        val hidden = DeviceApproval { now }
+        hidden.approve(card + ("question" to "读取时间"))
+        assertThrows(IllegalArgumentException::class.java) { hidden.consume(q) }
+        val expired = DeviceApproval { now }
+        expired.approve(card)
+        now = 5000
+        assertThrows(IllegalArgumentException::class.java) { expired.consume(q) }
+    }
 }

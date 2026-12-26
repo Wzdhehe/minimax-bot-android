@@ -90,7 +90,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
           onChanged:busy?null:(v)=>load(kind+(v?'Enable':'Disable'),fields)):null),
       if(!granted && kind=='location')TextButton(
         onPressed:busy?null:()=>load('locationPermission',fields),
-        child:const Text('申请大致位置权限')),
+        child:const Text('申请位置权限')),
     ]));
   }
 
@@ -114,8 +114,8 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
         ])),
         if(data['clock']!=null)device('clock',Icons.alarm_outlined,'时钟与闹钟',
           '每次确认后读取本机时间、时区和下一次闹钟，或打开系统时钟设置一次闹钟。请在时钟中核对。'),
-        if(data['location']!=null)device('location',Icons.near_me_outlined,'附近推荐 · 大致位置',
-          '授权后请打开开关。每次确认后仅在前台获取一次大致位置，供模型和附近搜索使用。也可直接告诉 Bunny 地标。'),
+        if(data['location']!=null)device('location',Icons.near_me_outlined,'获取当前位置',
+          (data['location'] as Map)['precise']==true ? '每次确认后在前台定位一次。可选择区域、大致或精确坐标。' : '开启后每次确认才能在前台定位一次。精确位置可在系统权限中开启。'),
         const SizedBox(height:20),
       ],
       Row(children:[Expanded(child:Text('远程 MCP',style:Theme.of(context).textTheme.titleLarge)),

@@ -32,7 +32,7 @@ import org.json.JSONObject
 class LocationPermissionActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        if (state == null) requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 72)
+        if (state == null) requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), 72)
     }
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code, names, grants)
@@ -52,13 +52,18 @@ internal object DeviceData {
         return target
     }
 
+    fun alarmEvidence(expected: Long, next: Long?): String =
+        if (next != null && expected / 60000 == next / 60000) "next_alarm_time_matches" else "unverified"
+
     fun area(city: String?, district: String?): String = listOfNotNull(city, district)
         .map { it.trim() }.filter { it.length in 1..64 && it.none(Char::isISOControl) }
         .distinct().joinToString(" ")
 
+    fun fresh(start: Long, measured: Long, now: Long) = measured in start..now && now - start <= 12_000_000_000L
+
     fun approximate(lat: Double, lon: Double, accuracy: Float, ageMs: Long): JSONObject {
         require(lat in -90.0..90.0 && lon in -180.0..180.0 && accuracy.isFinite() && accuracy > 0)
-        require(ageMs in 0..120000)
+        require(ageMs in 0..12000)
         return JSONObject().put("latitude", round(lat * 100) / 100)
             .put("longitude", round(lon * 100) / 100)
             .put("approximate", true).put("radiusMeters", accuracy.toDouble() + 800)
@@ -67,17 +72,30 @@ internal object DeviceData {
 }
 
 internal object DeviceConnectors {
+    private data class AlarmHandoff(val revision: String, val session: String, val target: Long)
+    @Volatile private var handoff: AlarmHandoff? = null
+
     private fun store(ctx: Context) = ctx.getSharedPreferences("bunny_device_v1", Context.MODE_PRIVATE)
     private fun granted(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
 
+    private fun precise(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
     @Synchronized fun status(ctx: Context, owner: String): Map<String, Map<String, Any>> {
         val prefs = store(ctx)
+        // Migrate replay markers from the original persistent alarm gate once.
+        if (!prefs.getBoolean("memoryGate", false)) {
+            val edit = prefs.edit()
+            prefs.all.keys.filter { it.startsWith("sent:") }.forEach { edit.remove(it) }
+            check(edit.putBoolean("memoryGate", true).commit())
+        }
         val allowed = granted(ctx)
         if (!allowed && prefs.contains("location:$owner"))
             check(prefs.edit().remove("location:$owner").commit())
         return listOf("clock", "location").associateWith { kind ->
             mapOf("generation" to prefs.getString("$kind:$owner", "").orEmpty(),
+                "precise" to (kind == "location" && precise(ctx)),
                 "granted" to (kind == "clock" || allowed), "zone" to ZoneId.systemDefault().id)
         }
     }
@@ -109,13 +127,15 @@ internal object DeviceConnectors {
         val zone = ZoneId.systemDefault()
         val approval = q.getString("approval")
         require(approval.matches(Regex("perm_[a-zA-Z0-9-]{8,64}")))
+        val epoch = MainActivity.foregroundEpoch
+        val mode = if (op == "location") q.getString("mode") else ""
         fun verify() {
-            check(!cancelled() && MainActivity.inForeground &&
+            check(!cancelled() && MainActivity.inForeground && epoch == MainActivity.foregroundEpoch &&
                 !requireNotNull(ctx.getSystemService(KeyguardManager::class.java)).isDeviceLocked)
             check(revision.isNotEmpty() && owner == AccountBroker.mcpProfile(ctx) &&
                 store(ctx).getString("$kind:$owner", null) == revision &&
                 q.getString("zone") == zone.id && zone == ZoneId.systemDefault())
-            check(kind != "location" || granted(ctx))
+            check(kind != "location" || (granted(ctx) && (mode != "precise" || precise(ctx))))
         }
         verify()
         val result = when (op) {
@@ -124,7 +144,13 @@ internal object DeviceConnectors {
                 JSONObject().put("now", ZonedDateTime.now(zone).toOffsetDateTime().toString())
                     .put("zone", zone.id).put("nextAlarm", next?.let {
                         Instant.ofEpochMilli(it).atZone(zone).toOffsetDateTime().toString()
-                    } ?: JSONObject.NULL)
+                    } ?: JSONObject.NULL).also { result ->
+                        val prior = handoff
+                        if (prior != null && prior.revision == revision && prior.session == q.getString("session") &&
+                            prior.target > System.currentTimeMillis()) {
+                            result.put("lastHandoffEvidence", DeviceData.alarmEvidence(prior.target, next))
+                        }
+                    }
             }
             "alarm" -> {
                 val label = q.getString("label")
@@ -136,19 +162,24 @@ internal object DeviceConnectors {
                 if (label.isNotBlank()) intent.putExtra(AlarmClock.EXTRA_MESSAGE, label)
                 synchronized(this) {
                     verify()
-                    // Consume before handoff. Never retry a side effect after an ambiguous launch.
-                    val prefs = store(ctx)
-                    check(!prefs.contains("sent:$approval"))
-                    check(prefs.edit().putBoolean("sent:$approval", true).commit())
+                    DeviceData.alarm(q.getString("at"), label, ZonedDateTime.now(zone))
                     ctx.startActivity(intent)
+                    handoff = AlarmHandoff(revision, q.getString("session"), target.atZone(zone).toInstant().toEpochMilli())
                 }
                 return JSONObject().put("ok", true).put("status", "opened_clock_not_verified")
             }
-            "location" -> locate(ctx, ::verify).also { point ->
+            "location" -> {
+                val point = locate(ctx, mode == "precise", ::verify)
                 verify()
-                if (Build.VERSION.SDK_INT >= 33 && Geocoder.isPresent()) {
-                    val area = resolveArea(ctx, point, ::verify)
-                    if (area.isNotEmpty()) point.put("area", area)
+                if (mode != "area") point else {
+                    val area = when {
+                        !Geocoder.isPresent() -> ""
+                        Build.VERSION.SDK_INT >= 33 -> resolveArea(ctx, point, ::verify)
+                        else -> legacyArea(ctx, point, ::verify)
+                    }
+                    // An unavailable geocoder never upgrades consent to coordinates.
+                    JSONObject().put("area", area).put("areaAvailable", area.isNotEmpty())
+                        .put("measuredAt", point.getString("measuredAt"))
                 }
             }
             else -> error("unsupported")
@@ -159,6 +190,35 @@ internal object DeviceConnectors {
 
     // No address lines, streets, venues or exact GPS fixes. Older synchronous
     // geocoders have no deadline and must not occupy the model broker.
+    private val resolving = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Suppress("DEPRECATION")
+    private fun legacyArea(ctx: Context, point: JSONObject, verify: () -> Unit): String {
+        if (!resolving.compareAndSet(false, true)) return ""
+        val done = CountDownLatch(1)
+        val deadline = SystemClock.elapsedRealtime() + 2000
+        var area = ""
+        Thread({
+            try {
+                verify()
+                if (SystemClock.elapsedRealtime() < deadline) {
+                    Geocoder(ctx).getFromLocation(point.getDouble("latitude"), point.getDouble("longitude"), 1)
+                        ?.firstOrNull()?.let { area = DeviceData.area(it.locality, it.subLocality ?: it.subAdminArea) }
+                }
+            } catch (_: Exception) {
+                // No address on timeout, cancellation or unavailable system service.
+            } finally {
+                resolving.set(false)
+                done.countDown()
+            }
+        }, "bunny-area").apply { isDaemon = true; start() }
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (done.await(100, TimeUnit.MILLISECONDS)) return area
+            verify()
+        }
+        return ""
+    }
+
     @android.annotation.TargetApi(33)
     private fun resolveArea(ctx: Context, point: JSONObject, verify: () -> Unit): String {
         var area = ""
@@ -183,30 +243,50 @@ internal object DeviceConnectors {
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    private fun locate(ctx: Context, verify: () -> Unit): JSONObject {
+    private fun locate(ctx: Context, fine: Boolean, verify: () -> Unit): JSONObject {
         check(Looper.myLooper() != Looper.getMainLooper())
         val manager = requireNotNull(ctx.getSystemService(LocationManager::class.java))
-        val provider = listOf(LocationManager.NETWORK_PROVIDER, "fused")
-            .firstOrNull { it in manager.allProviders && manager.isProviderEnabled(it) } ?: error("no provider")
+        val providers = listOf("fused", LocationManager.NETWORK_PROVIDER) +
+            if (fine) listOf(LocationManager.GPS_PROVIDER) else emptyList()
         val done = CountDownLatch(1)
-        var fix: Location? = null
+        val fix = java.util.concurrent.atomic.AtomicReference<Location?>()
+        val start = SystemClock.elapsedRealtimeNanos()
         val listener = object : LocationListener {
-            override fun onLocationChanged(value: Location) { fix = value; done.countDown() }
-            override fun onProviderDisabled(name: String) { done.countDown() }
+            override fun onLocationChanged(value: Location) {
+                if (DeviceData.fresh(start, value.elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos()) &&
+                    value.hasAccuracy() && value.accuracy > 0 && fix.compareAndSet(null, value)) done.countDown()
+            }
+            override fun onProviderDisabled(name: String) {}
             override fun onProviderEnabled(name: String) {}
             override fun onStatusChanged(name: String?, status: Int, extras: Bundle?) {}
         }
         try {
-            verify()
-            val until = SystemClock.elapsedRealtime() + 12000
-            manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-            while (!done.await(250, TimeUnit.MILLISECONDS)) {
-                check(SystemClock.elapsedRealtime() < until)
+            var registered = false
+            for (provider in providers) {
+                if (provider !in manager.allProviders || !manager.isProviderEnabled(provider)) continue
+                verify()
+                try {
+                    // Keep listening only until the first fix measured after this request.
+                    manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                    registered = true
+                    if (provider == "fused") break
+                } catch (_: SecurityException) { verify() }
+                  catch (_: IllegalArgumentException) { continue }
+            }
+            check(registered)
+            while (!done.await(200, TimeUnit.MILLISECONDS)) {
+                check(SystemClock.elapsedRealtimeNanos() - start < 12_000_000_000L)
                 verify()
             }
-            val loc = requireNotNull(fix)
-            return DeviceData.approximate(loc.latitude, loc.longitude, loc.accuracy,
-                SystemClock.elapsedRealtime() - loc.elapsedRealtimeNanos / 1000000)
+            verify()
+            val loc = requireNotNull(fix.get())
+            val now = SystemClock.elapsedRealtimeNanos()
+            check(DeviceData.fresh(start, loc.elapsedRealtimeNanos, now))
+            val point = DeviceData.approximate(loc.latitude, loc.longitude, loc.accuracy,
+                (now - loc.elapsedRealtimeNanos) / 1000000)
+            if (fine) point.put("latitude", loc.latitude).put("longitude", loc.longitude)
+                .put("approximate", false).put("radiusMeters", loc.accuracy.toDouble())
+            return point.put("measuredAt", Instant.ofEpochMilli(loc.time).toString())
         } finally {
             manager.removeUpdates(listener)
         }

@@ -13,6 +13,7 @@ import okhttp3.Request
 import org.json.JSONObject
 
 internal object BunnyMcp {
+    private val approvals = DeviceApproval()
     private val http=publicWebClient()
     private lateinit var registry:McpRegistry
     private lateinit var exchange:McpExchange
@@ -36,6 +37,10 @@ internal object BunnyMcp {
     fun settings(ctx:Context,args:Map<*,*>):Map<String,Any>{
         init(ctx)
         val op=args["op"] as String
+        if(op=="deviceApprove" || op=="deviceRevoke"){
+            if(op=="deviceApprove") approvals.approve(args) else approvals.revoke(args["id"] as String)
+            return mapOf("ok" to true)
+        }
         if(op.startsWith("calendar")) ReadCalendar.control(ctx,args)
         else if(op.startsWith("clock") || op.startsWith("location")) DeviceConnectors.control(ctx,args)
         else if(op!="list"){
@@ -56,6 +61,7 @@ internal object BunnyMcp {
         init(ctx)
         return JSONObject().put("mcp",try{
             val q=body.getJSONObject("mcp")
+            if(q.getString("op") in setOf("calendar","clock","alarm","location")) approvals.consume(q)
             if(q.getString("op")=="calendar") ReadCalendar.read(ctx,q,cancelled)
             else if(q.getString("op") in setOf("clock","alarm","location")) DeviceConnectors.command(ctx,q,cancelled)
             else exchange.command(q,cancelled).also { result ->

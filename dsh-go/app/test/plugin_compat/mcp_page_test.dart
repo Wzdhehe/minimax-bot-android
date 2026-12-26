@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dsh_app/bunny/bunny_tasks.dart';
+import 'package:dsh_app/bunny/plugin_compat/device_approval.dart';
 import 'package:dsh_app/bunny/plugin_compat/mcp_page.dart';
 import 'package:dsh_app/bunny/plugin_compat/mobile_bridge.dart';
 
@@ -91,12 +93,42 @@ void main(){
     await t.tap(find.byType(Switch));
     await t.pumpAndSettle();
     expect(calls.last,{'op':'clockDisable','owner':'local','generation':'c1'});
-    await t.tap(find.text('申请大致位置权限'));
+    await t.tap(find.text('申请位置权限'));
     await t.pumpAndSettle();
     expect(calls.last['op'],'locationPermission');
     expect(t.widget<Switch>(find.byType(Switch).last).value,false);
     await t.tap(find.byType(Switch).last);
     await t.pumpAndSettle();
     expect(calls.last,{'op':'locationEnable','owner':'local','generation':''});
+  });
+  testWidgets('native approval precedes submission and stale UI revokes it',(t)async{
+    const channel=MethodChannel('minimax/bot-settings');
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final events=<String>[];
+    var stale=false;
+    messenger.setMockMethodCallHandler(channel,(call)async{
+      events.add(call.arguments['op']);
+      return {'ok':true};
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(channel,null));
+    Future<void> approve()=>approveDevice(id:'perm_12345678',action:'android_location_get',
+      question:'location',version:'version',expires:5000,valid:()=>!stale || events.isEmpty,
+      submit:()async{events.add('submit');});
+    await approve();
+    expect(events,['deviceApprove','submit']);
+    events.clear();
+    stale=true;
+    await expectLater(approve(),throwsStateError);
+    expect(events,['deviceApprove','deviceRevoke']);
+  });
+  test('task inbox preserves native binding without request parameters',(){
+    final request = BunnyTaskRequest.fromMap({
+      'requestId':'perm_12345678',
+      'permission':{'action':'android_location_get','deviceVersion':'a'*64,'expiresAt':5000},
+      'steps':[{'question':'获取位置？\n本机位置 · UTC'}],
+    });
+    expect(request.permissionTargetVersion,'a'*64);
+    expect(request.permissionExpiresAtMs,5000);
+    expect(request.steps.single.question,'获取位置？\n本机位置 · UTC');
   });
 }

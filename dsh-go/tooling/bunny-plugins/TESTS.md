@@ -56,3 +56,10 @@ Flutter 独立组件 3/3 通过。覆盖切换计划、零余额、额度、市�
 - Kotlin/JVM McpMobileTest、CalendarWindowTest、DeviceConnectorTest 合计 11/11。使用 Android 13 android-all 编译 accounts 包，测试夹具提取 BunnyWeb 的公网访问工具代码并替代 MainActivity 前台标记。覆盖时分与日期、夏令时跳变、位置取整和过期、区域字段过滤。没有运行 Android 系统服务。
 - Linux Preview test-bunny-mcp-chain-preview.py 通过。真实 SQLite 与审批流程，模拟模型和 Android FD，四种本机操作均验证审批后调用、重复提交 409 和工具结果不进入公开事件。
 - 真机待验。在 Bunny 变体分别授权并启用，测试关开、切换账号、拒绝、锁屏和后台取消。设两分钟后的闹钟，核对系统时钟中时间和标签，重复确认不得创建第二次。测试无闹钟应用的设备。拒绝定位后改报地标，授权后分别验证 Android 12 和 13+，检查关闭定位、缺少地理编码、超时和有结果时的搜索词与商家来源。未构建 APK，未调用付费模型。
+
+### 实时定位与本机审批增量
+
+- Node 24 上述四个定向文件加 runtime/minimax-bot-host/bunny-task-events.test.mjs 合计 37/37，覆盖关开、旧版本、精度、子助手与 PTC 隔离、任务卡投影。Linux Preview MCP 模拟原生 FD 集成通过。
+- Flutter mcp_page_test.dart 5/5，覆盖授权发放、失效撤回及任务收件箱版本字段。定向 Dart 分析未报错误，存在样式及异步上下文提示。
+- Kotlin/JVM 同上夹具共 14/14，新增前台代次桩。另将 Node 生成的 6 组问题和版本交由 Kotlin DeviceApproval 消费，日历、时钟、闹钟与三种位置模式均通过。未编译完整 Android 应用，未验证真实系统服务、原生 broker 与 Flutter 的设备端联动。
+- 真机补验：大致授权时不出现 precise，授予精确权限后检查三种卡片。冷启动、撤权、切后台再回来、定位服务关闭、无地理编码服务、同卡重放、任务收件箱和过期卡均需检查。区域模式不得回传经纬度，坐标模式核对测量时间和误差。检查闹钟取消和已有更早闹钟时不声称创建成功。
