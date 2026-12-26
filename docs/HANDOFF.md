@@ -3,6 +3,13 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## Bunny 提示词与请求前缀
+
+- 参考 MiniMax Code 83d6ef82 的 bunny-prompt.ts、harness assembly-context.ts 和 [工程笔记 05](https://code.minimax.cn/docs/techblog/mcode-notes-05-prefix-cache)、[02](https://code.minimax.cn/docs/techblog/mcode-notes-02-tool-search-ptc)、[03](https://code.minimax.cn/docs/techblog/mcode-notes-03-compaction-memory)。主聊、任务、旧 worker 分开设置身份。按实际工具目录补充指导，直接处理模式禁止新派发和启动、续跑私有助手。定时唤醒的授权边界仍留在系统字段。
+- 图表、Skydive 偏好、项目与任务状态、笔记等仅在发送时加到本轮用户输入前，计入预算，不写回历史。Skydive 关闭时偏好单步，不撤销设备权限。PTC 关闭后下一请求回到 script，重新开启从新轮生效。长期记忆关闭移除 remember 和偏好注入，工作账本独立。设备、插件以当轮宿主目录和执行时检查为准。
+- 同一工具目录下，切换图表和 Skydive 可保持系统字段和旧消息不变。与官方持久化时间块有别，临时提醒跨轮不重放，避免撤销后再次注入隐私数据。前缀可能止于上轮提醒之前。目录、模型、压缩结果改变也可能降低命中。未测供应商命中率、费用或真机效果。
+- 验证覆盖四种协议请求对比、跨轮忘记偏好、同轮撤销 PTC 与记忆。Node 回归 612 项，另跑模型预算脚本、Linux Preview 图表、主聊浏览器、MCP 与 Chief 集成。使用本地模拟模型响应。
+
 ## Bunny 本机诊断导出
 
 - 设置 → 关于 → 导出诊断日志，或连接失败时在重试下方导出。先复现故障，任务工具问题请打开对应详情。在进程退出前预览 JSON 并用系统文件选择器保存，用户自行决定是否分享。

@@ -8,7 +8,7 @@ head,tail=preview_parts(3)
 head=head.replace('    const slot = modelIds.indexOf(modelId);', """
     if(!web && JSON.parse(payload).request) {
       const q=JSON.parse(payload).request;
-      const sys=JSON.stringify(q.system??q.messages.filter(x=>x.role==='system'));
+      const sys=JSON.stringify(q.messages.filter(x=>x.role==='user').at(-1));
       write('/proc/self/cwd/guide',sys.includes('Mobile inline charts')?'1':'0',{flag:'a'});
     }
     const slot = modelIds.indexOf(modelId);""")

@@ -65,7 +65,7 @@ assert.ok(!names(toolsForRequest({ role: 'task', hasAttachments: true })).includ
 {
   const backgroundTask = TOOL_REGISTRY.find(tool => tool.name === 'assignment_create');
   assert.match(backgroundTask.description,/sessionId/);
-  assert.match(systemPromptFor('assistant'), /call the assignment_create tool/);
+  assert.doesNotMatch(systemPromptFor('assistant'), /assignment_create/);
   assert.doesNotMatch(systemPromptFor('assistant'), /background_task/);
   assert.equal(TOOL_REGISTRY.filter(t=>t.name==='assignment_create').length,1);
   assert.ok(!systemPromptFor('task').includes('assignment_create'));
@@ -1090,3 +1090,73 @@ console.log('PASS: staged send_to_user and immediate end_turn across four protoc
   db.close();
 }
 console.log('PASS: weekly/monthly proposals and scoped cron delivery history');
+
+// Compare provider payloads, not just prompt fragments. Changes to rendering,
+// snapshots and batching must leave the prefix through prior turns unchanged.
+for (const apiFormat of formats) {
+  const model=modelFor(apiFormat);
+  const input=[{role:'user',content:'B'},{role:'assistant',content:'C'},{role:'user',content:'D'}];
+  const original=structuredClone(input);
+  const requests=[];
+  for (const enabled of [false,true,false]) {
+    const client=scriptedClient([textEvents(apiFormat,'ok')]);
+    await coordinate({model,worker:model,mainBrowser:true,browser:true,source:{kind:'main',sessionId:'root'},
+      widgetsEnabled:()=>enabled,skydiveEnabled:()=>enabled,turnContext:'\nproject-'+enabled,
+      snapshot:async()=>({text:'\nstate-'+enabled})},
+      {client,chief:{},input,check(){},notes:{context:()=>({enabled:true,system:'\nnote-'+enabled})}},()=>{});
+    const request=client.requests[0];
+    const rows=request.contents??request.input??request.messages;
+    const system=request.system??request.instructions??request.systemInstruction?.parts[0].text??rows[0].content;
+    assert.match(system,/call the assignment_create tool/);
+    assert.match(system,/Use remember/);
+    const last=JSON.stringify(rows.at(-1));
+    for (const marker of ['Mobile inline charts','Skydive: after']) assert.equal(last.includes(marker),enabled);
+    for (const marker of ['project-','state-','note-']) assert.ok(last.includes(marker+enabled));
+    assert.deepEqual(input,original);
+    requests.push(JSON.stringify([system,request.tools,rows.slice(0,-1)]));
+  }
+  assert.equal(requests[0],requests[1],apiFormat);
+  assert.equal(requests[0],requests[2],apiFormat);
+}
+
+{
+  const model=modelFor('anthropic-messages');
+  let enabled=true;
+  const client=scriptedClient([toolEvents(model.apiFormat,'list_deliverables',{}),textEvents(model.apiFormat,'ok')]);
+  await coordinate({model,ptcEnabled:()=>enabled,directOnly:true,worker:model},
+    {client,chief:{},helpers:{},notes:{context:()=>({enabled,system:enabled?'\nOLD_NOTE':''})},
+      input:[{role:'user',content:'check'}],check(){},
+      files:{store:{list(){enabled=false;return {folders:[],files:[]};}}}},()=>{});
+  assert.equal(client.requests.length,2);
+  for (const [i,q] of client.requests.entries()) {
+    const names=q.tools.map(t=>t.name);
+    assert.ok(!names.includes('task') && !names.includes('assignment_create'));
+    assert.doesNotMatch(q.system,/assignment_create|phone_flow|Prefer direct browser use/);
+    assert.equal(names.includes('remember'),i===0);
+    assert.equal(JSON.stringify(q).includes('OLD_NOTE'),i===0);
+    assert.equal(q.system.includes('PTC is enabled'),i===0);
+    const code=q.tools.find(t=>t.name==='run_code');
+    assert.deepEqual(code.input_schema.required,[i?'script':'code']);
+    assert.equal(code.description.includes('await tools.'),i===0);
+  }
+}
+
+// Across consecutive turns a revoked note must disappear. Only the prefix
+// before the previous transient reminder is expected to be reusable.
+{
+  const model=modelFor('anthropic-messages');
+  const input=[{role:'user',content:'B'},{role:'assistant',content:'C'},{role:'user',content:'D'}];
+  const client=scriptedClient([textEvents(model.apiFormat,'E'),textEvents(model.apiFormat,'G')]);
+  for (const system of ['\nFORGOTTEN_NOTE','']) {
+    await coordinate({model},{client,input:structuredClone(input),check(){},
+      notes:{context:()=>({enabled:true,system})}},()=>{});
+    input.push({role:'assistant',content:'E'},{role:'user',content:'F'});
+  }
+  const [a,b]=client.requests;
+  assert.equal(a.system,b.system);
+  assert.deepEqual(a.tools,b.tools);
+  assert.deepEqual(a.messages.slice(0,2),b.messages.slice(0,2));
+  assert.match(a.messages[2].content,/FORGOTTEN_NOTE/);
+  assert.equal(b.messages[2].content,'D');
+  assert.doesNotMatch(JSON.stringify(b),/FORGOTTEN_NOTE/);
+}
