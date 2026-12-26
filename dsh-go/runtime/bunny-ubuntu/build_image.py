@@ -19,6 +19,9 @@ PYTHON = 'b4567aa5a11f51b540c4dfd9e082ebf23e554f8ac17b85caa6cea23e83693394'
 KERNEL = '9e24e2ae4db247fe7f05034b7b2d351a0c8b1e5cb0f174e58789476493fd0b97'
 IMAGE = '6d90e70a5125223624417f3a3c5b3a3f2e4a9d4c5d2d67ab8eaaeafd946a0eae'
 
+NODE_VERSION = '24.24.0'
+NODE = '1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31'
+
 def sha(path):
     with path.open('rb') as f:
         return hashlib.file_digest(f, 'sha256').hexdigest()
@@ -118,6 +121,8 @@ def build(a):
     check(a.ubuntu, UBUNTU)
     check(a.python, PYTHON)
     check(a.kernel, KERNEL)
+    node = a.ubuntu.parent/'node-arm64.tar.xz'
+    check(node, NODE)
     a.out.mkdir(parents=True, exist_ok=True)
     kernel = a.kernel.read_bytes()
     raw = zlib.decompress(kernel[kernel.index(b'\x1f\x8b\x08'):], 31)
@@ -139,6 +144,24 @@ def build(a):
         binary = io.BytesIO()
         font.save(binary)
         c.put('opt/bunny', stat.S_IFDIR | 0o755)
+        # Only the pinned CLI binary and upstream license, no npm or host paths.
+        with tarfile.open(node, 'r|xz') as archive:
+            wanted = {'bin/node':('usr/local/bin/node',0o755), 'LICENSE':('opt/bunny/NODE-LICENSE',0o444)}
+            for info in archive:
+                prefix = 'node-v'+NODE_VERSION+'-linux-arm64/'
+                if not info.name.startswith(prefix) or info.name[len(prefix):] not in wanted:
+                    continue
+                target, mode = wanted.pop(info.name[len(prefix):])
+                if not info.isfile() or not 0 < info.size <= 160 << 20:
+                    raise ValueError('invalid Node.js file')
+                data = archive.extractfile(info).read()
+                if target == 'usr/local/bin/node':
+                    c.put('opt/bunny/node.gz', stat.S_IFREG | 0o444, gzip.compress(data, compresslevel=6, mtime=0))
+                    c.put('opt/bunny/node.sha256', stat.S_IFREG | 0o444, hashlib.sha256(data).hexdigest().encode())
+                    data = (HERE/'guest/node.py').read_bytes()
+                c.put(target, stat.S_IFREG | mode, data)
+            if wanted:
+                raise ValueError('incomplete Node.js distribution')
         c.put('opt/bunny/NotoSansSC.ttf', stat.S_IFREG | 0o444, binary.getvalue())
         c.put('opt/bunny/OFL.txt', stat.S_IFREG | 0o444, obtain(a.ubuntu.parent,'OFL.txt',True).read_bytes())
         c.put('opt/bunny/bunny_office.py', stat.S_IFREG | 0o444, (HERE/'guest/bunny_office.py').read_bytes())
@@ -163,9 +186,11 @@ def build(a):
     assets.mkdir(parents=True,exist_ok=True)
     (assets/'kernel.dat').write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
     shutil.copyfile(a.out/'root.zst',assets/'root.dat')
+    if lock['root.zst']['bytes'] > (135 << 20):
+        raise ValueError('root image leaves insufficient initrd input space')
     manifest=json.dumps({
         'abi':'arm64-v8a', 'format':3, 'guest_sha256':sha(HERE/'guest/init.py'),
-        'build_inputs':{n:sha(HERE/n) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','guest/bunny_skill.py','catalog.json','catalog.py')},
+        'build_inputs':{n:sha(HERE/n) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','guest/bunny_skill.py','guest/node.py','catalog.json','catalog.py')},
         'files':lock, 'preinstalled':packages,
     },indent=2)+'\n'
     (assets/'boot.json').write_text(manifest)

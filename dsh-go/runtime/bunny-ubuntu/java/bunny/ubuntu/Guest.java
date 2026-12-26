@@ -26,6 +26,7 @@ public final class Guest implements AutoCloseable {
         InputStream output() throws IOException;
         OutputStream input() throws IOException;
         void stop();
+        default void booted() throws IOException {}
         default boolean dead(){return false;}
     }
     private final Path jobs;
@@ -73,8 +74,11 @@ public final class Guest implements AutoCloseable {
         tx=new BufferedOutputStream(engine.input());
         for(int i=0;i<32;i++) {
             String greeting=line();
-            if(greeting.equals("BUNNY2")) { imports=true; return; }
-            if(greeting.equals("BUNNY1")) return;
+            if(greeting.equals("BUNNY3") || greeting.equals("BUNNY2") || greeting.equals("BUNNY1")){
+                imports=greeting.equals("BUNNY3");
+                engine.booted();
+                return;
+            }
         }
         throw new IOException("boot_protocol");
     }
@@ -102,29 +106,34 @@ public final class Guest implements AutoCloseable {
             arm(timeoutMs,"timeout");
         }
         try {
-            for(Input file:files){
-                tx.write(("@"+file.name+" "+file.bytes+" "+file.sha256+"\n").getBytes(StandardCharsets.US_ASCII));
-                tx.flush();
-                try(InputStream in=new BufferedInputStream(file.source.open(),65536)){
-                    byte[] block=new byte[768];
-                    for(long left=file.bytes;left>0;){
-                        if(!line().equals("ACK"))throw new IOException("input_protocol");
-                        int n=in.read(block,0,(int)Math.min(block.length,left));
-                        if(n<=0)throw new IOException("short_input");
-                        tx.write('+');
-                        tx.write(Base64.getEncoder().encode(n==block.length?block:Arrays.copyOf(block,n)));
-                        tx.write('\n'); tx.flush();
-                        left-=n;
-                    }
-                    if(in.read()!=-1 || !line().equals("IMPORTED"))throw new IOException("input_protocol");
-                }
-            }
+            transfer(files);
             synchronized(this){
                 if(closed)throw new IOException(reason);
                 running=false;
                 arm(120000,"idle");
             }
         } catch(IOException | RuntimeException e){close();throw e;}
+    }
+
+    private void transfer(List<Input> files) throws IOException {
+        if(!imports)throw new IOException("input_fixed");
+        byte[] block=new byte[65536];
+        for(Input file:files){
+            tx.write(("@"+file.name+" "+file.bytes+" "+file.sha256+"\n").getBytes(StandardCharsets.US_ASCII));
+            tx.flush();
+            if(!line().equals("ACK"))throw new IOException("input_protocol");
+            try(InputStream in=file.source.open()){
+                for(long left=file.bytes;left>0;){
+                    if(closed)throw new IOException(reason);
+                    int n=in.read(block,0,(int)Math.min(block.length,left));
+                    if(n<=0)throw new IOException("short_input");
+                    tx.write(block,0,n);
+                    left-=n;
+                }
+                tx.flush();
+                if(in.read()!=-1 || !line().equals("IMPORTED"))throw new IOException("input_protocol");
+            }
+        }
     }
 
     private boolean exchange(byte[] request, OutputStream dest, long max) throws IOException {

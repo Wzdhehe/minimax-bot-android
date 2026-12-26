@@ -9,7 +9,7 @@
 
 ## 1. 准备 Ubuntu
 
-在仓库根目录运行。构建机联网获取锁定输入只需在首次准备时使用 --fetch。完全离线时改用 --cache 指向已有输入，包含 arm.tar.gz、arm-py.tar.gz、arm-kernel、wheels/、debs/、NotoSansSC[wght].ttf、OFL.txt。上游文件变化时找回锁定字节，禁止绕过摘要。
+在仓库根目录运行。构建机联网获取锁定输入只需在首次准备时使用 --fetch。完全离线时改用 --cache 指向已有输入，包含 arm.tar.gz、arm-py.tar.gz、arm-kernel、node-arm64.tar.xz、wheels/、debs/、NotoSansSC[wght].ttf、OFL.txt。上游文件变化时找回锁定字节，禁止绕过摘要。
 
 ```bash
 set -euo pipefail
@@ -20,9 +20,11 @@ python3 -B "$U/assemble.py" --out "$WORK" --fetch
 python3 -B "$U/assemble.py" --out "$WORK" --verify-only
 ```
 
-标准目录位于忽略的 build/ 下。首次准备先在临时目录构建，验证成功才整体移动。已有输出只复验，不覆盖。更新镜像可选新的 --out 绝对路径，并在后续命令中使用同一 --out 和对应 WORK。离线输入默认缓存为标准目录同级的 inputs/。脚本不获取 Node、SQLite 或插件源码。
+标准目录位于忽略的 build/ 下。首次准备先在临时目录构建，验证成功才整体移动。已有输出只复验，不覆盖。更新镜像可选新的 --out 绝对路径，并在后续命令中使用同一 --out 和对应 WORK。离线输入默认缓存为标准目录同级的 inputs/。脚本不获取 Android 宿主 Node、SQLite 或插件源码。Guest 内的 Linux ARM64 Node 由 fetch_inputs.py 单独获取。
 
-本次 70 个 ARM64 ELF 共 68,986,208 字节，三个启动资源共 91,255,766 字节，合计 160,241,974 字节，约 152.8 MiB。未计 JNI、签名、对齐和 APK 压缩。为 Ubuntu 构建另留至少 2 GiB，Android、Node 与 Flutter 另计。手机首次缓存内核与根镜像约 111.0 MiB，准备任务时现有空间检查为大于 256 MiB 加两倍输入大小。Guest 配置 1 GiB 内存，另有引擎、临时盘和应用开销，低内存设备需实测。
+本轮 70 个 ARM64 ELF 共 69,005,976 字节，三个启动资源共 135,570,037 字节，合计 204,576,013 字节。未计 JNI、签名、对齐和 APK 压缩。为 Ubuntu 构建另留至少 2 GiB，Android、宿主 Node 与 Flutter 另计。手机缓存内核与根镜像约 153 MiB，大附件还需要输入和临时启动盘空间。内存分档见 [运行边界](README.md)。
+
+Guest 使用 [Node.js 24.24.0 官方发行件](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) 中的 node-v24.24.0-linux-arm64.tar.xz。输入摘要固定于 build_image.py，随镜像包含 NODE-LICENSE。boot.json 校验启动器 guest/node.py。旧资源不包含新版协议，需要完整重建。Termux 锁定版本已更新 libnghttp2、libnghttp3、libngtcp2。若已缓存旧包，请使用独立的新缓存目录。
 
 ## 2. 仅在 ARM64 Bunny Debug Preview 加入环境
 

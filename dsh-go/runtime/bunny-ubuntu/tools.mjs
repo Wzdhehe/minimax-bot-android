@@ -14,7 +14,7 @@ function definition(name, description, properties, required) {
 }
 
 export const ubuntuTools = [
-  definition('bash','Run foreground Bash in ephemeral offline Ubuntu, cwd /work. Use description in the user language. No device access.',
+  definition('bash','Run foreground Bash with Node.js 24 (node, no npm) in ephemeral offline Ubuntu, cwd /work. Use description in the user language. No device access.',
     {command:str,description,timeout_ms,run_in_background:{type:'boolean',enum:[false]}},['command']),
   definition('python','Run Python 3.12 in /work with docx, pptx, openpyxl, PIL, reportlab, numpy, xlrd, pypdf and xlsxwriter ready offline. For Chinese reports use from bunny_office import chinese_pdf, csv_to_xlsx. Call chinese_pdf(path,title,lines) or csv_to_xlsx(source,target). State persists in files only. Use print for output.',
     {code:str,description,timeout_ms},['code']),

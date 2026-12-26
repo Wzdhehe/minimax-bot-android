@@ -8,6 +8,7 @@
 #include <jni.h>
 #include <linux/memfd.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -56,17 +57,46 @@ fail:
     return -1;
 }
 
+// One boot per disposable service. The UART greeting confirms that Linux
+// has consumed both images. The service exit path may race the Binder ACK.
+static atomic_int kernel_copy = -1, initrd_copy = -1;
+static void release_images(void) {
+    int k = atomic_exchange(&kernel_copy, -1);
+    int r = atomic_exchange(&initrd_copy, -1);
+    if (k >= 0) close(k);
+    if (r >= 0) close(r);
+}
+
+JNIEXPORT void JNICALL Java_bunny_ubuntu_WorkerService_releaseImages(
+    JNIEnv *env, jclass klass) {
+    (void)env;
+    (void)klass;
+    release_images();
+}
+
+// Linux sizes initial tmpfs before it reclaims the compressed archive.
+// Provision extra virtual RAM only when a large cold-start overlay needs it.
+static char *guest_ram(off_t bytes) {
+    if (bytes <= (144L<<20)) return "1024";
+    if (bytes <= (192L<<20)) return "1152";
+    if (bytes <= (224L<<20)) return "1280";
+    if (bytes <= (256L<<20)) return "1408";
+    return "1536";
+}
+
 JNIEXPORT void JNICALL Java_bunny_ubuntu_WorkerService_boot(
     JNIEnv *env, jclass klass, jint kernel, jint initrd, jint input, jint output) {
     (void)env;
     (void)klass;
-    if (!valid_fd(kernel,O_RDONLY,0,64L<<20) || !valid_fd(initrd,O_RDONLY,0,288L<<20) ||
+    if (!valid_fd(kernel,O_RDONLY,0,64L<<20) || !valid_fd(initrd,O_RDONLY,0,328L<<20) ||
         !valid_fd(input,O_RDONLY,1,0) || !valid_fd(output,O_WRONLY,1,0)) return;
     char image[64], disk[64];
     int k = snapshot(kernel,image);
     if (k<0) return;
     int r = snapshot(initrd,disk);
     if (r<0) {close(k);return;}
+    atomic_store(&kernel_copy,k);
+    atomic_store(&initrd_copy,r);
     // Loaded exclusively from packaged native libraries, never from the cache.
     void *lib = dlopen("libbunny-qemu.so", RTLD_NOW|RTLD_LOCAL);
     if (!lib) goto done;
@@ -75,9 +105,11 @@ JNIEXPORT void JNICALL Java_bunny_ubuntu_WorkerService_boot(
     int sink=open("/dev/null",O_WRONLY|O_CLOEXEC);
     if (sink<0 || dup2(sink,2)<0) goto done;
     close(sink);
+    struct stat disk_stat;
+    if (fstat(r, &disk_stat)) goto done;
     char *args[]={
         "qemu-system-aarch64","-machine","virt","-cpu","cortex-a72","-accel","tcg,tb-size=32",
-        "-m","1024","-smp","1","-nodefaults","-no-user-config","-display","none",
+        "-m",guest_ram(disk_stat.st_size),"-smp","1","-nodefaults","-no-user-config","-display","none",
         "-monitor","none","-nic","none","-no-reboot","-serial","stdio",
         "-kernel",image,"-initrd",disk,"-append",
         "console=ttyAMA0 rdinit=/init panic=1 quiet loglevel=0",NULL
@@ -86,6 +118,5 @@ JNIEXPORT void JNICALL Java_bunny_ubuntu_WorkerService_boot(
     run((int)(sizeof(args)/sizeof(args[0]))-1,args,empty);
 done:
     // No attempt to reinitialize QEMU in the same address space.
-    close(k);
-    close(r);
+    release_images();
 }

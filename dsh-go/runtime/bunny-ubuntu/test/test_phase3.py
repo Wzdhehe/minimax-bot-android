@@ -75,12 +75,12 @@ class Phase3(unittest.TestCase):
             directory.mkdir()
             raw=b'a'*768+b'42'
             digest=hashlib.sha256(raw).hexdigest().encode()
-            frames=b'+'+base64.b64encode(raw[:768])+b'\n+NDI=\n'
+            frames=raw
             def receive(name, data=frames, h=digest):
                 replies=[]
                 init.receive_input(b'@'+name+b' 770 '+h+b'\n',BytesIO(data),replies.append)
                 return replies
-            self.assertEqual(receive(b'a.csv'),[b'ACK\n',b'ACK\n',b'IMPORTED\n'])
+            self.assertEqual(receive(b'a.csv'),[b'ACK\n',b'IMPORTED\n'])
             self.assertEqual((directory/'a.csv').read_bytes(),raw)
             self.assertEqual((directory/'a.csv').stat().st_mode & 0o777,0o444)
             with self.assertRaises(FileExistsError): receive(b'a.csv')

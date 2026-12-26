@@ -51,7 +51,10 @@ if(process.env.TEST_SKILLS){
   });
   await manager.request({op:'install',kind:'local',bytes:Buffer.from(raw).toString('base64')});
   await manager.request({op:'enable',id:'plugin:demo',enabled:true});
-  skills=manager.turn();
+  skills=manager.turn('session1','task');
+  const args={name:'demo:demo'};
+  assert.equal(skills.bundle(args.name,'demo.py'),undefined);
+  assert.equal(JSON.parse(await skills.load(args,read=>read(args))).ok,true);
 }
 const session='session1';
 const chosen=sessions.stage(session,{action:'start',name:'extra.txt',size:2});
@@ -86,7 +89,7 @@ async function turn(permission,items=[]){
   const ubuntu=await sessions.connect({client,model,session,attachments:a,store,mode:'auto',resolveSkill:skills?.bundle});
   const run={role:'task',permissionMode:'auto',ubuntu,permission,model,source:{kind:'task',sessionId:session}};
   const id='r'+(++round);
-  await coordinate(run,{client,input:[{role:'user',content:'Process the file'}],check(){},
+  await coordinate(run,{client,mobileSkills:skills,input:[{role:'user',content:'Process the file'}],check(){},
     files:{store,attachments:a,taskSource:'task:'+session},onToolCall(e){
       recorder.toolCall(session,id,e);
       if(e.phase==='started')started=e;
@@ -95,14 +98,14 @@ async function turn(permission,items=[]){
   return run;
 }
 async function execute(name,args,items=[]){
-  op={name,args};
+  op={name:name==='ubuntu_skill'?'skill_run':name,args};
   const ask=(await turn(undefined,items)).ask;
   const card=validatePermissionCard(ask.permission);
   assert.equal(plan.approval,card.requestId);
   const unapproved=await send({...plan,ubuntu:'run'});
   assert(!unapproved.ok);
   const ui=await send({testUi:true,session,mode:'auto',remember:round===1,approval:card.requestId});
-  assert.equal(ui.automatic,name==='python' && round>1 && !restarted);
+  assert.equal(ui.automatic,name==='python' && round>1 && !restarted && !extended);
   if(!restarted)assert(ui.review.includes('second.csv') && ui.review.includes('attachment.csv') && ui.review.includes('extra.txt'));
   assert(ui.review.includes(plan.text));
   if(name==='ubuntu_skill'){
@@ -117,7 +120,7 @@ async function execute(name,args,items=[]){
   assert(!(await send({...plan,ubuntu:'run'})).ok);
   return JSON.parse(finished.result);
 }
-let restarted=false;
+let restarted=false,extended=false;
 try{
   const fail=await execute('python',{code:'print(1/0)'},[item]);
   assert.equal(runs,1);assert.equal(reads,2);assert(fail.repair);
@@ -167,6 +170,13 @@ try{
     assert(row.binary && !row.text && row.size>10000 && !seen.includes('UEsDB'));
   }
   console.log('PASS lost frame recovered once, Word + PowerPoint delivered');
+  const late=store.publishUbuntu('late.csv',Buffer.from('8'+' '.repeat(96*1024)),'task:other');
+  const selected=sessions.select(session,[{kind:'library',id:late.id,version:late.version}],store);
+  assert.equal(selected.fixed.length,3);
+  extended=true;
+  const sum=await execute('python',{code:"print(int(open('sum.csv').read())+int(open('input/late.csv').read()))"});
+  assert.equal(sum.stdout,'50\n',JSON.stringify(sum));
+  console.log('PASS additional input requires fresh approval and preserves old work');
   await send({testCrash:true});
   const after=await execute('bash',{command:'pwd'});
   assert(!after.ok);

@@ -5,20 +5,21 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from build_image import KERNEL, PYTHON, UBUNTU, check
+from build_image import KERNEL, NODE, NODE_VERSION, PYTHON, UBUNTU, check
 from stage_engine import download
 
 here = Path(__file__).resolve().parent
 ubuntu = 'https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz'
 python = ('https://github.com/astral-sh/python-build-standalone/releases/download/20261021/'
           'cpython-3.12.15%2B20261021-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz')
+node = f'https://nodejs.org/dist/v{NODE_VERSION}/node-v{NODE_VERSION}-linux-arm64.tar.xz'
 kernel = 'https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/netboot/vmlinuz-virt'
 
 def prepare(root, offline):
     wheels = root/'wheels'
     wheels.mkdir(parents=True,exist_ok=True)
     for name,url,digest in [('arm.tar.gz',ubuntu,UBUNTU),('arm-py.tar.gz',python,PYTHON),
-                            ('arm-kernel',kernel,KERNEL)]:
+                            ('node-arm64.tar.xz',node,NODE),('arm-kernel',kernel,KERNEL)]:
         if not offline:
             download(root/name,url,digest)
         check(root/name,digest)
@@ -39,7 +40,7 @@ def prepare(root, offline):
         check(wheels/name,row['sha256'])
         if (wheels/name).stat().st_size!=row['bytes']:
             raise ValueError(name)
-    print('PASS ARM64 Ubuntu, CPython, kernel,',len(pins),'wheel pins')
+    print('PASS ARM64 Ubuntu, CPython, Node.js, kernel,',len(pins),'wheel pins')
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser()

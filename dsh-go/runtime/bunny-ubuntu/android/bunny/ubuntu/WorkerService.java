@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class WorkerService extends Service {
     static final String WIRE="bunny.ubuntu.isolated.v2";
-    static final int START=IBinder.FIRST_CALL_TRANSACTION, STOP=START+1;
+    static final int START=IBinder.FIRST_CALL_TRANSACTION, STOP=START+1, BOOTED=START+2;
     private final AtomicBoolean started=new AtomicBoolean();
     private volatile IBinder owner;
     private final IBinder.DeathRecipient death=this::retire;
@@ -25,16 +25,27 @@ public final class WorkerService extends Service {
         if(isolated())Process.killProcess(Process.myPid());
         else stopSelf();
     }
+    private volatile ParcelFileDescriptor[] sources;
+    private static native void releaseImages();
     private static native void boot(int kernel,int initrd,int fromHost,int toHost);
 
     private final Binder endpoint=new Binder(){
         @Override protected boolean onTransact(int code,Parcel request,Parcel reply,int flags)throws RemoteException{
-            if(code!=START && code!=STOP)return super.onTransact(code,request,reply,flags);
+            if(code!=START && code!=STOP && code!=BOOTED)return super.onTransact(code,request,reply,flags);
             if(!isolated() || Binder.getCallingUid()!=getApplicationInfo().uid)
                 throw new SecurityException("invalid_host");
             request.enforceInterface(WIRE);
             IBinder token=request.readStrongBinder();
             if(token==null)throw new SecurityException("missing_owner");
+            if(code==BOOTED){
+                ParcelFileDescriptor[] files=sources;
+                if(token==owner && files!=null){
+                    releaseImages();
+                    for(ParcelFileDescriptor fd:files)try{fd.close();}catch(IOException ignored){}
+                    sources=null;
+                }
+                return true;
+            }
             if(code==STOP){
                 if(token==owner)retire();
                 return true;
@@ -50,6 +61,7 @@ public final class WorkerService extends Service {
                 }
                 if(request.dataAvail()!=0)throw new IOException();
                 System.loadLibrary("bunny_vm_bridge");
+                sources=new ParcelFileDescriptor[]{fds[0],fds[1]};
                 new Thread(()->{
                     try{
                         boot(fds[0].getFd(),fds[1].getFd(),fds[2].getFd(),fds[3].getFd());

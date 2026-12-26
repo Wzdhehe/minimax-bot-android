@@ -46,7 +46,7 @@ public final class Grants {
             public void start(Path k,Path r){check(writes.size()==0);}
             public java.io.InputStream output(){
                 return new java.io.ByteArrayInputStream(
-                    "BUNNY2\nACK\n=NDI=\nEND\nACK\nIMPORTED\nACK\n=NDM=\nEND\n".getBytes());
+                    "BUNNY3\nACK\n=NDI=\nEND\nACK\nIMPORTED\nACK\n=NDM=\nEND\n".getBytes());
             }
             public java.io.OutputStream input(){return writes;}
             public void stop(){}
@@ -74,7 +74,7 @@ public final class Grants {
             check(!writes.toString().contains("@new.csv"));
             b.approve(task,id,b.review(task,id).get("proof"));
             check(b.command(q,()->false).getInt("bytes")==2);
-            check(writes.toString().contains("@new.csv 2 "+image.sha256+"\n+NDI=\n"));
+            check(writes.toString().contains("@new.csv 2 "+image.sha256+"\n42"));
             check(b.command(q.put("ubuntu","take"),()->false).getString("data").equals("NDM="));
             check(b.command(q.put("ubuntu","extend"),()->false).getString("error").equals("duplicate_alias"));
         }finally{Files.delete(dir.resolve(image.sha256));Files.delete(dir);}

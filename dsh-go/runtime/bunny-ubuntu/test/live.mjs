@@ -28,6 +28,14 @@ try {
   assert.equal(read.content,'2\t42\n');
   const run=await call('python',{code:"print(int(open('probe.txt').readlines()[1])*2)"});
   assert.equal(run.output,'84\n');
+  const env=await call('bash',{command:`set -e
+test -n "$BASH_VERSION"
+python -m pip --version
+node -e 'console.log(process.arch, process.versions.node, 6*7)'`});
+  assert.equal(env.exit_code,0,JSON.stringify(env));
+  assert.match(env.stdout,/pip .+python 3\.12/);
+  assert.match(env.stdout,/arm64 24\.24\.0 42/);
+  console.log(env.stdout);
   const command=await call('bash',{command:'uname -m;exit 5'});
   assert.equal(command.output,'aarch64\n');
   assert.equal(command.error,'nonzero_exit');

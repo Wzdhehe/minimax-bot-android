@@ -46,7 +46,7 @@ def check(boot, engine, apk=None, bridge_file=None):
     wheels = json.loads((HERE/'wheels.json').read_text())
     expect = sorted('=='.join(name.split('-')[:2]) for name in wheels)
     require(manifest['abi']=='arm64-v8a' and manifest['format']==3, 'unknown image')
-    pins = {n:digest((HERE/n).open('rb')) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','guest/bunny_skill.py','catalog.json','catalog.py')}
+    pins = {n:digest((HERE/n).open('rb')) for n in ('wheels.json','offline.json','build_image.py','guest/bunny_office.py','guest/bunny_skill.py','guest/node.py','catalog.json','catalog.py')}
     require(manifest.get('build_inputs') == pins, 'stale image inputs')
     require(manifest.get('guest_sha256')==digest((HERE/'guest/init.py').open('rb')), 'stale guest')
     require(sorted(p.name for p in assets.iterdir())==['boot.json','kernel.dat','root.dat'],'unexpected assets')

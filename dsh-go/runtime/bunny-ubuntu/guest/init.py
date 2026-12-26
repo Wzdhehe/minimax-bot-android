@@ -313,12 +313,10 @@ def receive_input(header, stream, send):
     directory = ROOT/'input'
     digest = hashlib.sha256()
     with tempfile.NamedTemporaryFile(dir=directory) as tmp:
+        send(b'ACK\n')
         while left:
-            send(b'ACK\n')
-            line = stream.readline(2048)
-            require(line.startswith(b'+') and line.endswith(b'\n'))
-            data = base64.b64decode(line[1:-1], validate=True)
-            require(0 < len(data) <= min(left,768))
+            data = stream.read(min(left,65536))
+            require(data, 'short_input')
             tmp.write(data)
             digest.update(data)
             left -= len(data)
@@ -350,7 +348,7 @@ def main():
         while buf:
             buf = buf[os.write(fd,buf):]
     stream = os.fdopen(fd,'rb',closefd=False)
-    send(b'BUNNY2\n')
+    send(b'BUNNY3\n')
     while True:
         payload = bytearray()
         while True:

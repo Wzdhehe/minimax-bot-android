@@ -1,6 +1,36 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # T-Ubuntu-Runtime 验证记录
 
+## Codex A · BUNNY3
+
+在 Linux x86_64、QEMU 10.0.13、单 vCPU、32 MiB 翻译缓存、ARM64 Ubuntu 24.04.5 上验证。Android APK、设备功耗、系统杀进程、Binder 回调和页面大小实测仍待完成。
+
+- 用生产镜像构建脚本核对所有固定输入，独立运行 Guest 内 Bash、CPython 3.12.15、pip 26.2.2、Node 24.24.0。普通 Python 计算、离线 wheel 安装与重新导入通过。首次使用 Node 需解压，耗时计入命令超时。
+- 冷启动单个 192 MiB 稀疏测试文件，Guest 内完整 SHA-256 与宿主一致，用户无写入权限，退出后任务目录为空。另一次冷启动带 64 MiB ZIP，验证整包展开 67,108,869 字节、按需提取 5 字节和越界路径拒绝。宿主独立回读 XLSX 单元格、图片像素、中文 PDF、Word 和 PowerPoint。另测任务中的新文件为 98,305 字节，重新审批后与旧结果求和为 50。没有测过 192 MiB 的中途追加。
+- Linux 实际调用任务协调器、Java Broker、SQLite 与 QEMU。模型与用户点击使用测试替身。丢失末帧重新读取一次、拒绝二次运行、完整加载技能后执行 Python 和 Bash、导出文件、进程退出后重开、超时取消、临时目录回收均通过。
+- JVM 缓存和模拟串口 38 项、任务授权测试、Ubuntu Node 22 项、Python 11 项、Flutter 9 项通过。Java 源码以 Android API 35 编译。Linux JNI 测试覆盖可写描述符拒绝、双重释放保护和真实启动，未在 Android 上测量 Binder 释放效果。
+- Termux 官方签名索引更新的三个依赖经校验，59 份 deb 固定摘要全部匹配，70 个 ARM64 ELF 依赖闭合，加载段满足 4 KiB 和 16 KiB 的对齐、偏移及范围要求。JNI 桥目前只编译 Linux 版，未验证 Android APK 内对齐。
+
+### 无附件启动对照
+
+同一内核、同一版本的 Node 和同等资源配置，比较开发期间直接内置 Node 二进制与按需解压的两个镜像。前后各两次，顺序为直接、按需、按需、直接。未清理宿主缓存。就绪后读取进程 VmHWM，采样 3 秒空闲 CPU 时间，再执行三次 Bash printf 并取中位数。下表为两次运行的中位数。
+
+| 方案 | 冷启动秒 | 就绪时峰值 KiB | 3 秒空闲 CPU 秒 | 热 Bash 毫秒 |
+|---|---:|---:|---:|---:|
+| 直接内置 Node | 15.854 | 867908 | 0.115 | 108.15 |
+| 按需解压 Node | 14.120 | 802652 | 0.070 | 114.8 |
+
+样本不足以外推手机耗电或确认热调用提速。冷启动带输入超过 144 MiB 启动盘时将采用更高内存档。全量大文件串口导入试验超过 300 秒，冷启动仍走启动盘。中途追加应优先选择小文件。
+
+```bash
+python3 test/measure_boot.py "$QEMU" "$WORK/boot/Image" "$EAGER_ROOT" "$WORK/boot/root.zst" --rounds 2 --warm
+java -cp "$WORK/classes" bunny.ubuntu.LargeInput "$WORK" "$QEMU"
+```
+
+EAGER_ROOT 指开发时保留的直接内置 Node 对照镜像。LargeInput 在 host.sh 编译后单独运行。
+
+## 三期历史记录
+
 基线 `49a52f665dbfd7bc3b733b0320e6d3c4b2ff6a2d`。在 Linux x86_64 上运行 ARM64 Linux Guest。没有使用 Android 模拟器、真实手机、付费模型或 APK。真机验收仍是发布前置条件。
 
 ## 实测范围

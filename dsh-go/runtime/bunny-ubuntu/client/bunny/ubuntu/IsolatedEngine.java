@@ -70,6 +70,16 @@ final class IsolatedEngine implements Guest.Engine,ServiceConnection {
             }
         }
     }
+    @Override public void booted() throws IOException {
+        Parcel q=Parcel.obtain();
+        try{
+            q.writeInterfaceToken(WorkerService.WIRE);
+            q.writeStrongBinder(token);
+            if(!remote.transact(WorkerService.BOOTED,q,null,IBinder.FLAG_ONEWAY))
+                throw new IOException("worker_protocol");
+        }catch(RemoteException e){throw new IOException("guest_exit",e);}
+        finally{q.recycle();}
+    }
     public InputStream output(){return output;}
     public OutputStream input(){return input;}
     public synchronized boolean dead(){return stopped;}
