@@ -5,6 +5,7 @@ import {referenceIndex} from './skill-files.mjs';
 import {skillResources} from "./ubuntu-resources.mjs";
 import { fromBufferPromise } from "yauzl";
 import {
+  validateMarketplace,
   readMiniMaxPluginPackage,
   readAgentPluginPackage,
   SkillRegistry,
@@ -16,7 +17,7 @@ export function check(condition, code = "INVALID_PACKAGE") {
 }
 
 // Never give package files executable modes or load JS from the extraction tree.
-async function extract(data, dir, files) {
+async function extract(data, dir, files, skillsOnly=false) {
   check(Buffer.isBuffer(data) && data.length <= 8 * 1024 * 1024);
   const zip = await fromBufferPromise(data, {
     lazyEntries: true,
@@ -31,12 +32,15 @@ async function extract(data, dir, files) {
       const name = e.fileName.replace(/\/$/, "");
       const key = name.normalize("NFC").toLowerCase();
       const mode = (e.externalFileAttributes >>> 16) & 0xf000;
+      // Standalone imports never materialize a tree. Keep unrelated names
+      // for root/duplicate checks but never open an unrelated link or file.
+      const skip=skillsOnly && !folder && !name.endsWith("/SKILL.md");
       check(
         !seen.has(key) &&
           name.length <= 512 &&
           !/[\x00-\x1f:\\]/.test(name) &&
           name.split("/").every((x) => x && x !== "." && x !== "..") &&
-          (!mode || mode === (folder ? 0x4000 : 0x8000)) &&
+          (!mode || mode === (folder ? 0x4000 : 0x8000) || (skip && mode===0xa000)) &&
           !e.isEncrypted(),
       );
       seen.add(key);
@@ -45,6 +49,7 @@ async function extract(data, dir, files) {
         e.uncompressedSize <= 4 * 1024 * 1024 &&
           (size += e.uncompressedSize) <= 16 * 1024 * 1024,
       );
+      if(skip){files.set(name,null);continue;}
       const chunks = [];
       let length = 0;
       for await (const part of await zip.openReadStreamPromise(e)) {
@@ -193,12 +198,30 @@ import { zipSync } from "fflate";
 export async function repository(data, kind, subdir, selected) {
   check(kind === "local" || kind === "user");
   const files = new Map();
-  await extract(data, null, files);
+  await extract(data, null, files, kind==="user");
   const wrapper = files.keys().next().value?.split("/")[0];
   check(wrapper && [...files.keys()].every(k => k.startsWith(wrapper + "/")));
   const base = wrapper + "/" + (subdir ? subdir + "/" : "");
   const paths = new Map();
-  for (const key of files.keys()) {
+  const catalog=kind==="local" && files.get(base+".minimax-plugin/marketplace.json");
+  if(catalog){
+    const read=(bytes)=>{
+      check(bytes && bytes.length<=262144,"INVALID_CATALOG");
+      return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    };
+    const index=read(catalog);
+    check(validateMarketplace(index),"INVALID_CATALOG");
+    for(const entry of index.plugins){
+      const key=base+entry.path+"/.minimax-plugin/plugin.json";
+      check(!paths.has(entry.path) && entry.path==="plugins/"+entry.name &&
+        read(files.get(key)).name===entry.name,"INVALID_CATALOG");
+      paths.set(entry.path,key);
+    }
+    check(paths.size,"NO_MATCH");
+    // A third-party catalog can describe targets, never force installation.
+    if(selected===undefined)return {items:[...paths.keys()],targets:Object.fromEntries(
+      index.plugins.map(p=>[p.path,p.deliveryTargets]))};
+  } else for (const key of files.keys()) {
     if (!key.startsWith(base)) continue;
     const rel = key.slice(base.length);
     const suffix = kind === "user" ? "SKILL.md" :

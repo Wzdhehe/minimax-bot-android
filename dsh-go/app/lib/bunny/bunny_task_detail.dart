@@ -114,8 +114,14 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
 
   bool _observeTail(BunnyData response, BunnyData parsed) => _tailSnapshot.update([
-    response['task'], parsed['live'], parsed['nextCursor'], parsed['hasMore'],
+    response['task'], response['widgetDraft'],response['widgetsEnabled'],parsed['live'], parsed['nextCursor'], parsed['hasMore'],
   ]);
+  String? _widgetDraft;
+  void _visualState(BunnyData response){
+    _catalog['widgetSession']=widget.sessionId;
+    _catalog['widgetsEnabled']=response['widgetsEnabled']==true;
+    _widgetDraft=response['widgetDraft'] as String?;
+  }
   late final BunnyData _catalog = {...?widget.catalog};
   bool _appending = false;
   bool _stopping = false;
@@ -415,6 +421,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _markNewEvents(events, task);
         _task = task;
         _olderThrough = older;
+        _visualState(response);
         final raw = response['task'];
         if (raw is Map && raw['model'] is Map) _catalog['assistant'] = raw['model'];
         _events
@@ -487,6 +494,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       final events = parsed['events'] as List<Map<String, dynamic>>;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
+        _visualState(response);
         _events.addAll(events);
         _observeTail(response, parsed);
         _tailPace.observe(changed: true);
@@ -547,6 +555,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           _scroll.hasClients && _scroll.position.extentAfter < 72;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
+        _visualState(response);
         _events.addAll(events);
         _updateTail(parsed);
       });
@@ -722,6 +731,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                           ],
                         ),
                       ),
+                      if(_widgetDraft case final String preview)
+                        ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.22),
+                          child:SingleChildScrollView(child:bubble({'role':'assistant','id':'__draft__','text':preview,'_stream':true}))),
                       if (_task?.queuedMessages.isNotEmpty == true) _queueBar(_task!, restore),
                       if (_task != null && !_isCancelled(_task!.state)) composer,
                     ],

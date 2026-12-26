@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {widgetHost,widgetGuide,projectWidgets} from '../bunny-widgets/runtime.mjs';
 // Separate debug application only. This development profile cannot open
 // mbot's database and does not represent a signed-in MiniMax account.
 import {
@@ -493,16 +494,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     });
     return recovery ? recovery.finish(text) : text;
   }
+  const widgets=widgetHost(main.rawDb);
   const context = createContextCompactor({
     store: contextStore,
-    requestSummary,
+    requestSummary:args=>requestSummary({...args,messages:projectWidgets(args.messages)}),
     estimateBudget: async ({ sessionId, model, latestUser }) => {
       const mainChat = sessionId === mainSessionId;
       const role = mainChat ? 'assistant' : 'task';
       if (mainChat) await notes.prepareMemory();
       const saved = mainChat ? notes.context() : undefined;
       return computeContextBudget({
-        model, effort: model.effort, system: systemPromptFor(role) + (saved?.system ?? ''),
+        model, effort: model.effort, system: systemPromptFor(role) + (widgets.enabled()?widgetGuide:'') + (saved?.system ?? ''),
         tools: toolsForBudget({ role, chief:mainChat, recall:mainChat, notes:saved,
           hasWorker:mainChat, hasAttachments:true },board.ptc()),
         attachments: null, latestUser, contextLimit: model.contextWindow,
@@ -923,7 +925,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const {messages, nextCursor} = await session.history({ limit:30, before });
     return {messages: messages.map(hydrate), nextCursor};
   }
-  const active = () => current ? {id:current.id,read:current.read,progress:current.progress??0} : null;
+  const active = () => current ? {id:current.id,read:current.read,widgetDraft:widgets.preview(current),progress:current.progress??0} : null;
   const permission = () => {
     const saved = api.readBunnySetting(store.db, 'preview.permission')?.value;
     return PERMISSIONS.includes(saved) ? saved : 'default';
@@ -1030,7 +1032,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const taskSkills = plugins.turn(ctx.sessionId, 'task');
       const run = {
-        id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
+        widgetsEnabled:widgets.enabled, id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
         peerOnly:Boolean(round.peerWake),
         takeSteering:async()=>{
           const items=await tasks.takeSteering(ctx.sessionId,round.runId);
@@ -1115,10 +1117,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         onThinking: event => taskRecorder.thinkingSummary(ctx.sessionId, {
           roundId: round.runId, index: event.index, text: event.text, truncated: event.truncated,
         }),
-      }, () => { run.read = true; }).catch(error=>{
+      }, () => { run.read = true; widgets.track(ctx.sessionId,run); }).catch(error=>{
         chiefControl.fault(ctx.sessionId,round.runId,run.failureCode??error);
         throw error;
-      }).finally(() => taskRecorder.clearThinking(ctx.sessionId, round.runId));
+      }).finally(() => {widgets.end(ctx.sessionId,run); taskRecorder.clearThinking(ctx.sessionId, round.runId);});
       tasks.noteRun(ctx.sessionId, run);
       return result;
     },
@@ -1582,7 +1584,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const noteContext=task?undefined:notes.context();
       return computeContextBudget({
         model, effort:model.effort, contextLimit:model.contextWindow,
-        system:systemPromptFor(role)+(noteContext?.system??''),
+        system:systemPromptFor(role)+(widgets.enabled()?widgetGuide:'')+(noteContext?.system??''),
         tools:toolsForBudget({role,notes:noteContext,chief:!task,recall:!task,hasWorker:true,hasAttachments:true},board.ptc()),
       }).availableInputTokens;
     },
@@ -1639,6 +1641,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     attachments, localProvider, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run,body) {
+      run.widgetsEnabled=widgets.enabled;
       leaves.supersede();
       // A project approval resumes the original user turn. Never use the
       // approval label or a model-generated project goal as the user's words.
@@ -1666,7 +1669,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   async function state() {
     const assistant = await selection('assistant');
     const task = await selection('task');
-    return { preview:true, models:available, assistant, task,
+    return { preview:true, widgetsEnabled:widgets.enabled(), models:available, assistant, task,
       subagent:override('subagent',null),review:override('review',null),
       subagentUnavailable:override('subagent',true) === null,
       reviewUnavailable:override('review',true) === null,
@@ -1682,6 +1685,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { mainSessionId, active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
+    if(path==='/widgets')return widgets.set(body);
     if (path === '/plugins') {
       try {
         if(body?.op==='mcpSources' && deviceMcp) return {items:deviceMcp.sources()};
@@ -1692,7 +1696,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         return await plugins.request(body);
       }
       catch (e) {
-        return {pluginError: ['NO_MATCH','INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
+        return {pluginError: ['INVALID_CATALOG','NO_MATCH','INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
           'PLUGIN_BUSY','PLUGIN_SYNC_FAILED','RUNTIME_RECOVERY_REQUIRED','PLUGIN_DISABLED','TREE_MISMATCH','ARCHIVE_MISMATCH','SKILL_CONFLICT'].includes(e.message)
           ? e.message : body?.op==='mcp' || body?.op==='mcpSources' ? 'MCP_FAILED' :
             ['repository','install'].includes(body?.op) ? 'INVALID_PACKAGE' : 'PLUGIN_OPERATION_FAILED'};
@@ -1912,6 +1916,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     }
     if (path === '/task') {
       const page = await taskQuery.getTask(body ?? {});
+      page.widgetsEnabled=widgets.enabled();
+      if(!page.hasMore && page.task.state==='running')page.widgetDraft=widgets.preview(page.task.sessionId);
       page.task.title=recall.title(page.task.sessionId,page.task.title,page.task.userWords);
       page.task.children = agents.list(page.task.sessionId);
       page.task.harnessUsage = progress.totals(page.task.sessionId);
@@ -2072,7 +2078,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;

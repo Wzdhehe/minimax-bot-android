@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
+import 'plugin_compat/device_approval.dart';
 import 'bunny_browser.dart';
 import 'bunny_phone.dart';
 import 'bunny_tasks.dart' show BunnyTaskRequest;
@@ -217,6 +218,30 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
       if (decision == null || payload == null || widget.onPermissionDecision == null || widget.busy) return;
       if (_picking) return;
       final id = widget.messageId;
+      if (decision == 'allow' && deviceActions.contains(_permission?['action'])) {
+        _picking = true;
+        try {
+          final question = _steps.single['question'] as String;
+          await approveDevice(
+            id: payload['requestId'] as String, action: _permission!['action'] as String,
+            question: question, version: payload['targetVersion'] as String?,
+            expires: _permission!['expiresAt'] as int,
+            valid: () => mounted && !widget.busy && widget.messageId == id && _remaining > 0 &&
+                _status == 'pending' && _permission?['requestId'] == payload['requestId'] &&
+                _permission?['targetVersion'] == payload['targetVersion'] && _steps.single['question'] == question,
+            submit: () => widget.onPermissionDecision!(id, decision, payload),
+          );
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(_label('本机连接器授权未确认，请检查会话状态', 'Device approval unconfirmed. Check the conversation.')),
+            ));
+          }
+        } finally {
+          _picking = false;
+        }
+        return;
+      }
       if (_permission?['action'] == 'phone_flow' && decision == 'allow') {
         _picking = true;
         try {

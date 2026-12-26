@@ -152,3 +152,134 @@ test('plugin consent bound to exact manifest and unavailable from children or PT
   plugin.revision='r2';
   assert.equal(await device.turn(run,ctx),undefined);
 });
+
+test('native calendar stays opt-in, scoped, bounded and approved even in full access',async t=>{
+  const name='android_calendar_list',params={start:'2026-04-01',end:'2026-04-08'};
+  const calendar={generation:'',zone:'Asia/Shanghai',granted:true,today:params.start};
+  let owner='local',reads=0;
+  const device=androidMcp({async stream({web:{mcp:q},onEvent}){
+    if(q.op==='catalog')return onEvent({web:{mcp:{ok:true,owner,services:[],calendar:{...calendar}}}});
+    assert.equal(q.op,'calendar');
+    assert.equal(q.owner,owner);
+    assert.equal(q.revision,calendar.generation);
+    reads++;
+    onEvent({web:{mcp:{ok:true,events:[{title:'private-title'}]}}});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const run={id:'r',model,source:{sessionId:'s1',kind:'main'},permissionMode:'bypassPermissions'};
+  assert.equal(await device.turn(run,ctx),undefined);
+  calendar.generation='g1';
+  const runtime=await device.turn(run,ctx);
+  assert.deepEqual((await runtime.listTools(ctx)).map(x=>x.name),[name]);
+  const call={name,params};
+  for(const end of ['2026-04-09','2026-04-01','2026-02-30'])
+    assert.throws(()=>runtime.prepare({name,params:{...params,end}},ctx));
+  assert.throws(()=>runtime.prepare(call,{...ctx,sessionId:'other'}));
+  await assert.rejects(runtime.invokeTool(call,ctx));
+  const events=[];
+  async function turn(permission){
+    const current={...run,permission};
+    await coordinate(current,{...ctx,toolRuntime:await device.turn(current,ctx),
+      input:[{role:'user',content:'calendar'}],onToolCall:e=>events.push(e),
+      client:{stream({onEvent,request}){
+        if(permission)assert.match(JSON.stringify(request),/private-title/);
+        onEvent({choices:[{delta:permission?{content:'done'}:{tool_calls:[{id:'c',function:{name,arguments:JSON.stringify(params)}}]}}]});
+      }}},()=>{});
+    return current;
+  }
+  const card=validatePermissionCard((await turn()).ask.permission);
+  assert.equal(card.risk,'high');
+  assert.equal(reads,0);
+  await turn({...card,allow:true});
+  assert.equal(reads,1);
+  assert.doesNotMatch(JSON.stringify(events),/private-title/);
+  owner='other';
+  const other=await device.turn(run,ctx);
+  await assert.rejects(other.invokeTool(call,{...ctx,permission:{...card,allow:true}}));
+  assert.equal(reads,1);
+});
+
+test('device tools require scoped consent and exact alarm time and label, even in bypass mode',async t=>{
+  const local={generation:'v1',granted:true,zone:'Asia/Shanghai'};
+  const sent=[];
+  const device=androidMcp({async stream({web:{mcp:q},onEvent}){
+    const respond=data=>onEvent({web:{mcp:{ok:true,...data}}});
+    if(q.op==='catalog')return respond({owner:'local',services:[],clock:{...local},location:{...local}});
+    sent.push(q);
+    respond({data:'private-result'});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const run={id:'r',model,source:{sessionId:'s1',kind:'main'},permissionMode:'bypassPermissions'};
+  for(const restricted of [{role:'child'},{peerOnly:true},{recovery:true}])
+    assert.equal(await device.turn({...run,...restricted},ctx),undefined);
+  const runtime=await device.turn(run,ctx);
+  const args={at:'2026-04-01T08:00',label:'出门'};
+  for(const params of [{...args,at:'2026-02-30T08:00'},{...args,label:'a\nb'},{...args,skip:true}])
+    assert.throws(()=>runtime.prepare({name:'android_alarm_set',params},ctx));
+  assert.throws(()=>runtime.prepare({name:'android_location_get',params:{precise:true}},ctx));
+  for(const [name,op,params] of [['android_clock_read','clock',{}],['android_location_get','location',{}],
+    ['android_alarm_set','alarm',args]]){
+    const current={...run};
+    const n=sent.length;
+    await coordinate(current,{...ctx,toolRuntime:runtime,input:[{role:'user',content:'device'}],
+      client:{stream({onEvent}){onEvent({choices:[{delta:{tool_calls:[{id:'c',function:{name,arguments:JSON.stringify(params)}}]}}]});}}},()=>{});
+    const card=validatePermissionCard(current.ask.permission);
+    assert.equal(card.risk,'high');
+    assert.equal(sent.length,n);
+    const approved={...ctx,permission:{...card,allow:true}};
+    if(op==='alarm'){
+      assert.match(current.ask.steps[0].question,/08:00.*出门/);
+      for(const change of [{at:'2026-04-01T08:01'},{label:'别的'}])
+        await assert.rejects(runtime.invokeTool({name,params:{...params,...change}},approved));
+    }
+    await assert.rejects(runtime.invokeTool({name,params},{...approved,sessionId:'other'}));
+    await runtime.invokeTool({name,params},approved);
+    assert.equal(sent.length,n+1);
+    assert.deepEqual(sent.at(-1),{...(op==='location'?{mode:'area'}:{}),...params,session:'s1',op,owner:'local',revision:'v1',zone:local.zone,approval:card.requestId});
+  }
+  local.granted=false;
+  assert.equal(await device.turn(run,ctx),undefined);
+});
+
+test('live location is gated by scope, precise permission, switch and generation',async t=>{
+  const name='android_location_get';
+  const location={generation:'',granted:true,zone:'UTC',precise:false};
+  const device=androidMcp({async stream({web:{mcp:q},onEvent}){
+    assert.equal(q.op,'catalog');
+    onEvent({web:{mcp:{ok:true,owner:'local',services:[],location:{...location}}}});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const run={id:'r',model,source:{sessionId:'s1',kind:'main'}};
+  assert.equal(await device.turn(run,ctx),undefined);
+  location.generation='v1';
+  const old=await device.turn(run,ctx);
+  const call={name,params:{}};
+  const version=old.prepare(call,ctx).version;
+  assert.throws(()=>old.prepare({name,params:{mode:'precise'}},ctx));
+  for(const scoped of [{role:'child'},{ptc:true},{depth:1},{subagent:true},{sessionId:'s2'}]){
+    const c={...ctx,...scoped};
+    assert.deepEqual(await old.listTools(c),[]);
+    assert.throws(()=>old.prepare(call,c));
+  }
+  location.generation='';
+  assert.equal(await device.turn(run,ctx),undefined);
+  assert.deepEqual(await old.listTools(ctx),[]);
+  assert.throws(()=>old.prepare(call,ctx));
+  location.generation='v2';
+  location.precise=true;
+  const fresh=await device.turn(run,ctx);
+  await assert.rejects(fresh.invokeTool(call,{...ctx,permission:{
+    allow:true,action:name,requestId:'perm_12345678',targetVersion:version}}));
+  assert.equal(new Set(['area','approximate','precise'].map(mode=>
+    fresh.prepare({name,params:{mode}},ctx).version)).size,3);
+});
+
+test('task approval projects only a device binding and visible question',async()=>{
+  const {projectAskCard}=await import('../../runtime/minimax-bot-host/bunny-task-events.mjs');
+  const permission={action:'android_location_get',targetVersion:'a'.repeat(64),params:{mode:'precise'}};
+  const projected=projectAskCard({steps:[{question:'获取位置？\n本机位置 · UTC'}],permission});
+  assert.equal(projected.question,'获取位置？\n本机位置 · UTC');
+  assert.deepEqual(projected.permission,{action:permission.action,deviceVersion:permission.targetVersion});
+  permission.action='write';
+  assert.deepEqual(projectAskCard({permission}).permission,{action:'write'});
+});

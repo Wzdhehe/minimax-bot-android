@@ -3,6 +3,12 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## 原生连接器与消息交互图表 · ead133ed
+
+- 合入 D 分支 12b1258 的八项提交和 E 包 4f2223f1 的 full.patch。Git 导入与更新、日历、时钟、系统闹钟交接和前台定位见 [连接器](../dsh-go/tooling/bunny-plugins/README.md)。新增权限声明，系统授权与用户逐次审批仍独立。
+- 主聊与任务支持 mavis-widget 声明式子集。设置内默认开启，Flutter 固定渲染，不执行模型脚本或在线地图。关闭后使用文本回退。12 个测试示例见 [示例数据](../dsh-go/tooling/bunny-widgets/examples.json)。
+- Node 611/611，Linux Preview Widget 与 MCP/设备连接器链路通过，模型与 Android 通道为替身。Flutter 图表、主聊、任务、MCP 67 项和 Git 导入 6 项通过。未跑 Gradle、真机授权、真实模型或 APK。
+
 ## Chief 与 Harness V4 联合验收 · bf0c346 + 60a332d
 
 - 同步 7017a4b 后台唤醒、f3fd42f 可靠性修复和 [Harness V4](qa/HARNESS-V4.md)。合入 [Chief V2](qa/chief-v2-reliability.md) 后，任务计划工具、派发参数和回执校验同时生效。保留直接插话、Chief 审批后插话和受控恢复三项 Preview 场景。

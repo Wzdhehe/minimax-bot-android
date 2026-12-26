@@ -11,6 +11,8 @@ import java.util.Base64
 import java.util.UUID
 import org.json.JSONObject
 
+internal class RemoteRevokeIncomplete:Exception()
+
 internal const val MCP_CALLBACK = "io.github.bunny.mobile://oauth/mcp"
 private fun b64(bytes:ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 private fun nonce() = b64(ByteArray(32).also { SecureRandom().nextBytes(it) })
@@ -54,10 +56,11 @@ internal class McpRegistry(
                 if(s.has(k))result[k]=s.get(k)
             if(ui){
                 result["requiresLogin"]=s.has("clientId")
-                result["connected"]=s.has("access")
+                result["connected"]=s.has("access") && (s.has("refresh") || s.optLong("expires")>now()+15000)
+                result["canRefresh"]=s.has("refresh")
                 result["canRevoke"]=s.has("revoke")
                 result["pending"]=s.optLong("until")>now()
-            }else if(s.has("clientId") && !s.has("access"))result["enabled"]=false
+            }else if(s.has("clientId") && (!s.has("access") || (!s.has("refresh") && s.optLong("expires")<=now()+15000)))result["enabled"]=false
             result
         }.toList()
         return mapOf("owner" to owner,"services" to items)
@@ -111,6 +114,11 @@ internal class McpRegistry(
         }
         val s=row(owner,id)
         check(s.getString("generation")==args["generation"])
+        val expired=s.has("access") && !s.has("refresh") && s.optLong("expires")<=now()+15000
+        if(expired && op in setOf("remove","login")) {
+            s.remove("access")
+            s.remove("expires")
+        }
         when(op){
             "remove" -> {require(!s.has("access"));change(owner,id,null);return null}
             "disable","enable" -> s.put("enabled",op=="enable")
@@ -128,11 +136,19 @@ internal class McpRegistry(
             }
             "refresh" -> {require(s.getBoolean("enabled"));refresh(s)}
             "revoke","forget" -> {
+                val credentials=listOf("refresh","access").filter{s.has(it)}.map{s.getString(it)}.distinct()
+                // Retire the local grant and every outstanding approval even if
+                // the issuer is offline or this process dies during revocation.
+                for(k in listOf("access","refresh","expires","state","until","verifier"))s.remove(k)
+                change(owner,id,s.put("generation",version()))
                 if(op=="revoke"){
-                    for(k in listOf("refresh","access"))if(s.has(k))
-                        post(s.getString("revoke"),mapOf("client_id" to s.getString("clientId"),"token" to s.getString(k)))
+                    var failed=false
+                    for(token in credentials) try {
+                        post(s.getString("revoke"),mapOf("client_id" to s.getString("clientId"),"token" to token))
+                    } catch(_:Exception){failed=true}
+                    if(failed)throw RemoteRevokeIncomplete()
                 }
-                for(k in listOf("access","refresh","expires"))s.remove(k)
+                return null
             }
             else -> error("unsupported")
         }

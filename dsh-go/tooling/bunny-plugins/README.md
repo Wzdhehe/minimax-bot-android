@@ -138,9 +138,21 @@ git apply dsh-go/tooling/bunny-plugins/wiring/mmx-policy.patch
 
 页面未挂载、退至后台或列表尚未构建卡片时，自动处理可能等待前台显示。仍会生成底层审批记录，系统通知及历史记录沿用主线行为。跨页面重复请求按 ID 去重，选文件串行执行。自动处理失败后不自动重试。当前接线依赖主线 BunnyMmx.approve 和已有供应商可用性检查，登录账号代理的接入单独进行。
 
-## 公开 GitHub 仓库导入
+## 公开 Git 仓库导入
 
-参考官方 [GitHub 来源解析](https://github.com/MiniMax-AI/minimax-code/blob/83d6ef829e74471eef2ab0adfac9fad361c71967/packages/local-runtime-v2/src/service/plugin-system/plugin/import/github-source.ts)。Flutter 设置页独立 HTTPS 客户端只读 api.github.com 和 codeload.github.com，不携带账号凭据，不跟随重定向。支持仓库首页、.git 和 /tree/单段分支或提交/子目录。默认 HEAD 先解析至完整提交号，预览和安装复用同一快照并比对所选内容摘要。
+参考官方 [GitHub 来源解析](https://github.com/MiniMax-AI/minimax-code/blob/83d6ef829e74471eef2ab0adfac9fad361c71967/packages/local-runtime-v2/src/service/plugin-system/plugin/import/github-source.ts)。Flutter 设置页独立 HTTPS 客户端只读 api.github.com、codeload.github.com 和 gitlab.com 的仓库 API，不携带账号凭据，不跟随重定向。支持仓库首页、.git 和 /tree/单段分支或提交/子目录。GitLab 支持嵌套群组和 /-/tree/。默认 HEAD 先解析至完整提交号，预览和安装复用同一快照并比对所选内容摘要。
 
 - 整库 ZIP 至多 8 MiB、512 项、解压总量 16 MiB、单文件 4 MiB。目录、文件类型、大小、CRC 沿用本地包检查。插件识别 .minimax-plugin/plugin.json 与根 plugin.json，分别交给官方 MiniMax 和 Agent Plugins 1.0 读取器。无版本的 Agent 包本地记为 0.0.0。独立技能只读不超过 128 KiB 的 SKILL.md。
-- 市场以仓库内插件目录为索引，最多保存 32 个公开来源。不解析外部仓库引用，不后台更新。移除来源保留已安装插件。需要更新时沿用本地 ZIP 更新流程。
+- 市场优先读取 .minimax-plugin/marketplace.json，使用构建期预编译的官方 schemas/plugins/marketplace-v1.schema.json 验证。目录对应 plugins/<name>，清单名称须匹配，未列出的包不展示。保留分发平台提示，第三方不可强制安装或锁定卸载。无索引时扫描包目录。最多保存 32 个公开来源。移除来源保留已安装插件。
+- 新导入的 Git 插件记录仓库、引用、目录与完整提交。点“从原仓库检查更新”，确认能力变化后按同一份 ZIP 安装，版本必须递增。确认绑定旧包修订与新提交，变更后默认停用。旧版缺来源的本地包仍手选 ZIP。独立技能仅导入普通 SKILL.md，无关符号链接不读取，链接型技能及含链接的插件包拒绝。
+- Android 日历连接器位于连接器页，仅在 Bunny 变体声明 READ_CALENDAR。系统授权后用户仍须手动打开当前账号的开关。主聊和任务会话每次调用 android_calendar_list 都需审批。日期为当地自然日，起日包含、止日不含，限七天与 25 条。全天事件按 Android 的 UTC 日期处理。只向所选模型发送标题、时段及全天标记。关闭后旧审批失效，系统权限可在 Android 设置撤回。
+- MCP 仍使用用户配置的公共客户端与端点，凭据保存在 Android Keystore 保护的本机独立保险库。服务端撤销失败时先清除本机授权，页面提示用户在服务端核查。没有刷新令牌且访问已过期时允许重新登录。
+
+### 本机时钟与附近推荐
+
+在插件市场的连接器页按账号启用。主聊和任务会话每次调用都需单独确认，完全访问也保留审批。时钟和位置都要求 Bunny 在前台且设备已解锁。
+
+- android_clock_read 只返回本地时间、时区和下一次系统闹钟时间。android_alarm_set 接受本地日期时间 at（YYYY-MM-DDTHH:mm）和 label（可为空字符串）。确认后通过 ACTION_SET_ALARM 交给系统时钟。仅支持下一次出现的时分，拒绝过去时间、跳日和夏令时歧义。系统可能直接创建或展示编辑页，返回 opened_clock_not_verified 仅表示已发出请求，不自动重试。
+- android_location_get 仅向开启连接器且有系统位置权限的主聊、任务根会话开放。mode 默认 area，只返回城市、区县与测量时间。系统地理编码使用两位小数坐标，最多等待约两秒，失败不返回坐标。approximate 返回两位小数坐标，precise 仅在系统授权精确位置时提供。坐标模式会将数据发给当前模型，后续联网工具仍受原有策略控制。未申请后台权限。每次调用后等待新测量，最多约 12 秒。系统可能限制大致位置更新频率，超时请提供地标。
+- 每张本机卡由 Flutter 通过设置通道注册一次，原生侧比较问题原文、操作、版本、账号、连接器代次、时区、会话、供应商、模型和参数。版本采用各 UTF-8 字段以 NUL 分隔的 SHA-256。任务卡只额外公开 deviceVersion。失效、切后台或超时后请重新发起定位。进程重启不恢复原生授权。
+- 同会话再次获准读时钟时，lastHandoffEvidence 可反映最近一次交接时间是否与下个闹钟吻合。即便匹配也无法确认新建或保存。已存在更早的闹钟会影响核对。系统时钟仍是最终依据。

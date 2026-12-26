@@ -1,73 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'mobile_bridge.dart';
 
-typedef RepoSnapshot = ({String sha, String bytes, String subdir});
-
-class GitSource {
-  GitSource._(this.repo, this.ref, this.subdir);
-  final String repo, ref, subdir;
-  static GitSource parse(String text) {
-    final raw = text.trim();
-    final match = RegExp(
-      r'^https://(?:www\.)?github\.com/([a-zA-Z0-9-]+)/([a-zA-Z0-9_.-]+)(?:/tree/([a-zA-Z0-9_.-]+)(?:/([^?#]+?))?)?/?$',
-    ).firstMatch(raw);
-    if (match == null || raw.length > 2048) throw const FormatException();
-    final name = match[2]!.replaceFirst(RegExp(r'\.git$'), '');
-    final ref = match[3] ?? 'HEAD';
-    final path = Uri.decodeComponent(match[4] ?? '');
-    for (final part in [name, ref, if (path.isNotEmpty) ...path.split('/')]) {
-      if (part.isEmpty || part == '.' || part == '..' || RegExp(r'[\x00-\x1f\\:]').hasMatch(part))
-        throw const FormatException();
-    }
-    return GitSource._('${match[1]}/$name', ref, path);
-  }
-
-  // Only the settings UI can fetch. No provider headers, browser cookies or Git executable.
-  Future<RepoSnapshot> download() async {
-    final http = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 10)
-      ..autoUncompress = false;
-    Future<Uint8List> get(Uri uri, int limit) async {
-      final req = await http.getUrl(uri);
-      req.followRedirects = false;
-      req.headers.set('Accept-Encoding', 'identity');
-      req.headers.set('User-Agent', 'Bunny-Mobile');
-      final res = await req.close();
-      if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
-      if (res.contentLength > limit) throw StateError('LIMIT');
-      final bytes = BytesBuilder(copy: false);
-      await for (final chunk in res) {
-        if (bytes.length + chunk.length > limit) throw StateError('LIMIT');
-        bytes.add(chunk);
-      }
-      return bytes.takeBytes();
-    }
-
-    try {
-      final info = await get(
-        Uri.https('api.github.com', '/repos/$repo/commits/$ref'),
-        2097152,
-      ).timeout(const Duration(seconds: 20));
-      final sha = jsonDecode(utf8.decode(info))['sha'] as String;
-      if (!RegExp(r'^[a-f0-9]{40}$').hasMatch(sha)) throw const FormatException();
-      final zip = await get(
-        Uri.https('codeload.github.com', '/$repo/zip/$sha'),
-        8388608,
-      ).timeout(const Duration(seconds: 45));
-      return (sha: sha, bytes: base64Encode(zip), subdir: subdir);
-    } finally {
-      http.close(force: true);
-    }
-  }
-}
+import 'git_source.dart';
+export 'git_source.dart';
 
 class GitImportPage extends StatefulWidget {
   const GitImportPage({super.key, required this.admin, required this.mode, this.fetch});
@@ -86,6 +26,7 @@ class _GitImportState extends State<GitImportPage> {
   List<String> paths = [], sources = [];
   Map<String, dynamic>? spec;
   String commit = '';
+  Map targets = const {};
   bool get skill => widget.mode == 'skill';
   bool get market => widget.mode == 'market';
   @override
@@ -113,9 +54,10 @@ class _GitImportState extends State<GitImportPage> {
       await action();
     } catch (e) {
       error = switch (e) {
-        FormatException() => '请粘贴公开 GitHub 仓库或 tree 子目录链接',
+        FormatException() => '请粘贴公开 GitHub 或 GitLab 仓库或 tree 子目录链接',
         StateError(message: 'SOURCE_LIMIT') => '最多保存 32 个 Git 来源，请先移除旧来源',
         StateError(message: 'LIMIT') => '仓库超过导入限制，ZIP 最大 8 MiB',
+        StateError(message: 'INVALID_CATALOG') => '市场清单无效，请核对插件名、目录和分发平台。',
         StateError(message: 'NO_MATCH') => skill ? '未找到 SKILL.md' : '未找到插件清单，请检查仓库目录',
         StateError(message: 'CONFLICT') => '已存在同名条目，未覆盖原内容',
         StateError(message: 'UNSUPPORTED') => '此插件没有当前设备可用的能力',
@@ -139,12 +81,21 @@ class _GitImportState extends State<GitImportPage> {
     final source = GitSource.parse(link);
     final snapshot = await (widget.fetch?.call(source) ?? source.download());
     if (!mounted) return;
-    final input = {'kind': skill ? 'user' : 'local', 'bytes': snapshot.bytes, 'subdir': snapshot.subdir};
+    final input = {
+      'kind': skill ? 'user' : 'local',
+      'bytes': snapshot.bytes,
+      'subdir': snapshot.subdir,
+      'host': source.host,
+      'repo': source.repo,
+      'ref': source.ref,
+      'commit': snapshot.sha,
+    };
     final result = await widget.admin.request('repository', input);
     if (!mounted) return;
     if (add && !sources.contains(link)) await save([...sources, link]);
     spec = input;
-    commit = '${source.repo} · ${snapshot.sha.substring(0, 8)}';
+    commit = '${source.host}/${source.repo} · ${snapshot.sha.substring(0, 8)}';
+    targets = result['targets'] as Map? ?? const {};
     paths = List<String>.from(result['items']);
   });
   Future<void> select(String path) => run(() async {
@@ -152,15 +103,19 @@ class _GitImportState extends State<GitImportPage> {
     final info = await widget.admin.request('repository', input);
     if (!mounted) return;
     setState(() => busy = false);
+    final update = info['previous'] != null;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('导入 ${info["name"]}？'),
+        title: Text('${update ? '更新' : '导入'} ${info["name"]}？'),
         scrollable: true,
         content: Text(
           [
             commit,
             path,
+            if (update) '当前版本 ${info["previous"]}',
+            if (update) '新增能力：${(info["added"] as List).join("、")}',
+            if (update) '移除能力：${(info["removed"] as List).join("、")}',
             if (!skill) '版本 ${info["version"]}',
             if (!skill) '技能：${(info["skills"] as List).join("、")}',
             if ((info["unsupported"] as List?)?.isNotEmpty == true) '未支持：${info["unsupported"]}',
@@ -169,13 +124,17 @@ class _GitImportState extends State<GitImportPage> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确认导入')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(update ? '确认更新' : '确认导入')),
         ],
       ),
     );
     if (!mounted || ok != true) return;
     setState(() => busy = true);
-    await widget.admin.request('repository', {...input, 'confirm': info['digest'] as String});
+    await widget.admin.request('repository', {
+      ...input,
+      'confirm': info['digest'] as String,
+      if (update) 'expectedRevision': info['revision'],
+    });
     if (mounted && Navigator.canPop(context)) Navigator.pop(context, skill ? 2 : 1);
   });
   @override
@@ -195,7 +154,7 @@ class _GitImportState extends State<GitImportPage> {
         children: [
           Text(
             market
-                ? '将公开 GitHub 仓库添加为插件来源，点按来源查看可用插件。'
+                ? '将公开 GitHub 或 GitLab 仓库添加为插件来源，点按来源查看可用插件。'
                 : skill
                 ? '选择一个 SKILL.md 导入，仅保留技能文本。'
                 : '支持 MiniMax Plugin 和 Agent Plugins 1.0 中移动端可用的能力。',
@@ -212,7 +171,7 @@ class _GitImportState extends State<GitImportPage> {
               error = null;
             }),
             decoration: const InputDecoration(
-              labelText: '公开 GitHub 仓库链接',
+              labelText: '公开 GitHub 或 GitLab 仓库链接',
               hintText: 'https://github.com/owner/repo',
               border: OutlineInputBorder(),
             ),
@@ -232,6 +191,7 @@ class _GitImportState extends State<GitImportPage> {
               ListTile(
                 leading: Icon(skill ? Icons.description_outlined : Icons.extension_outlined),
                 title: Text(path == '.' ? '仓库根目录' : path),
+                subtitle: targets[path] == null ? null : Text('原分发平台 · ${(targets[path] as List).join(" / ")}'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: busy ? null : () => select(path),
               ),

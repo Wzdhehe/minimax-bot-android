@@ -319,6 +319,21 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                       ),
                     ],
                     SwitchListTile.adaptive(
+                      key: const Key('bunny.preferences.widgets'),
+                      secondary:const Icon(Icons.insights_outlined),
+                      title:Text(home.label('交互式可视化','Interactive visualizations')),
+                      subtitle:Text(home.label('在回答中展示可操作的图表、演示和交互组件。','Show interactive charts, demos and controls in replies.')),
+                      value:home._widgetsEnabled,
+                      onChanged:busy?null:(enabled) async {
+                        setState(()=>busy=true);
+                        try {
+                          await home._setWidgets(enabled);
+                        }catch(_){
+                          if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(home.label('保存失败','Could not save'))));
+                        }finally{if(mounted)setState(()=>busy=false);}
+                      },
+                    ),
+                    SwitchListTile.adaptive(
                       key: const Key('bunny.preferences.skydive'),
                       secondary: const Icon(Icons.bolt_outlined),
                       title: const Text('Skydive'),

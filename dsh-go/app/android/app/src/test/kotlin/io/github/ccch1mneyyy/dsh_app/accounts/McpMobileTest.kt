@@ -17,9 +17,14 @@ class McpMobileTest {
         override fun read()=value
         override fun write(record:JSONObject?){value=record}
     }
+    private var offline=false
+    private var renewable=true
     private val registry=McpRegistry(disk,{owner},{_,fields->
         log+=fields["grant_type"]?:"revoke"
-        JSONObject().put("access_token","mock-access").put("refresh_token","mock-refresh").put("expires_in",60)
+        check(!offline)
+        JSONObject().put("access_token","mock-access").put("expires_in",60).also{
+            if(renewable)it.put("refresh_token","mock-refresh")
+        }
     },{clock})
     private val config=mapOf("owner" to owner,"id" to "demo","transport" to "http","op" to "add",
         "url" to "https://demo.example/mcp","clientId" to "public-test",
@@ -32,6 +37,23 @@ class McpMobileTest {
         assertTrue(url.contains("code_challenge_method=S256"))
         val state=URI(url).query.split('&').single{it.startsWith("state=")}
         return "$MCP_CALLBACK?$state&code=example"
+    }
+    @Test fun failedRevocationRetiresLocalAccess(){
+        registry.complete(login())
+        val before=generation()
+        offline=true
+        assertTrue(runCatching{op("revoke")}.exceptionOrNull() is RemoteRevokeIncomplete)
+        assertEquals(2,log.count{it=="revoke"})
+        assertNotEquals(before,generation())
+        assertFalse(disk.value.toString().contains("mock-"))
+        assertTrue(runCatching{registry.service(owner,"demo",before,true)}.isFailure)
+    }
+    @Test fun expiredAccessWithoutRefreshAllowsNewLogin(){
+        renewable=false
+        registry.complete(login())
+        clock=70000
+        assertFalse(registry.catalog(false).toString().contains("enabled=true"))
+        assertNotNull(op("login"))
     }
     @Test fun pkceAndIsolation(){
         val callback=login()

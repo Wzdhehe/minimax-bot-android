@@ -5,6 +5,8 @@ from preview_fixture import fixture, preview_parts
 
 head, tail = preview_parts()
 head = head.replace("['assistant'] * 25","['assistant'] * 48")
+# Extra approval turns need separate HTTP sockets in addition to the model FDs.
+head=head.replace("range(200 if step == 12 else 100)", "range(180)")
 head=head.replace('const modelIds =','let counter=0;const modelIds =')
 start = head.index("    if (web?.browser === 'status')")
 head=head[:start]+"""
@@ -18,7 +20,40 @@ head=head[:start]+"""
 """+head[start:]
 scenario=r"""
             if step==1:
-                import base64,threading
+                import base64,threading,zipfile,io
+                def manage(**fields):
+                    return request('bunny/plugins',fields)
+                def package(version,commit):
+                    blob=io.BytesIO()
+                    with zipfile.ZipFile(blob,'w') as z:
+                        z.writestr('repo/.minimax-plugin/marketplace.json',json.dumps(dict(schemaVersion=1,plugins=[
+                            dict(name='demo',path='plugins/demo',deliveryTargets=['desktop'])])))
+                        root='repo/plugins/demo/'
+                        z.writestr(root+'.minimax-plugin/plugin.json',json.dumps(dict(schemaVersion=1,name='demo',
+                            version=version,author='Test',description='Inspect files',icon='icon.png',category='Other',
+                            exampleQueries=[],apps=[],mcpServers=[],skills=['skills/review/SKILL.md'])))
+                        z.writestr(root+'icon.png',b'icon')
+                        z.writestr(root+'skills/review/SKILL.md','---\nname: review\ndescription: Inspect data\n---\nTest.')
+                    return dict(op='repository',kind='local',host='github.com',repo='test/demo',
+                        commit=commit*40,subdir='',bytes=base64.b64encode(blob.getvalue()).decode())
+                for version,sha in [('1.0.0','a'),('2.0.0','b')]:
+                    pkg=package(version,sha)
+                    index=manage(**pkg)
+                    assert index.get('items')==['plugins/demo'],index
+                    pkg['path']=index['items'][0]
+                    plan=manage(**pkg)
+                    assert plan.get('version')==version,plan
+                    if sha=='b':
+                        assert plan['previous']=='1.0.0'
+                        pkg['expectedRevision']=plan['revision']
+                    receipt=manage(**pkg,confirm=plan['digest'])
+                    assert receipt['id']=='plugin:demo',receipt
+                    installed=manage(op='list')['items'][0]
+                    assert not installed['enabled'] and installed['git']['commit']==sha*40
+                    manage(op='enable',id=receipt['id'],enabled=True)
+                manage(op='enable',id='plugin:demo',enabled=False)
+                manage(op='delete',id='plugin:demo')
+                assert not manage(op='list')['items']
                 service=dict(id='demo',generation='v1',enabled=True,transport='streamable-http',url='https://example.org/mcp')
                 calls=[]
                 def reply(**fields):
@@ -69,6 +104,47 @@ scenario=r"""
                 server.join(1)
                 assert calls==['initialize','notifications/initialized','tools/list'],calls
                 request('bunny/send',decision,expect=409)
+                local=dict(granted=True,generation='revision1',zone='UTC',today='2026-03-01')
+                reply(owner='local',services=[],calendar=local)
+                action('android_calendar_list',dict(start='2026-03-01',end='2026-03-02'))
+                request('bunny/send',dict(text='Check my calendar today'))
+                row=wait_for('completed')['messages'][-1]
+                card=row['ask']['permission']
+                assert card['action']=='android_calendar_list' and card['targetVersion']
+                decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                reply(owner='local',services=[],calendar=local)
+                reply(events=[dict(title='private-calendar-entry',start='2026-03-01T08:00Z')])
+                response('Calendar checked')
+                request('bunny/send',decision)
+                transcript=wait_for('completed')['messages']
+                assert 'Calendar checked' in transcript[-1]['text'],transcript[-1]
+                assert 'private-calendar-entry' not in json.dumps(transcript)
+                reads=[q for q in (json.loads(f.read_text()) for f in Path(work).glob('mcp-[0-9]*')) if q['op']=='calendar']
+                assert len(reads)==1 and reads[0]['approval']==card['requestId'],reads
+                request('bunny/send',decision,expect=409)
+                for name,op,args in [('android_clock_read','clock',{}),
+                        ('android_location_get','location',{}),
+                        ('android_alarm_set','alarm',dict(at='2026-03-02T07:15',label='coffee'))]:
+                    reply(owner='local',services=[],clock=local,location=local)
+                    action(name,args)
+                    request('bunny/send',dict(text='Check device '+op))
+                    row=wait_for('completed')['messages'][-1]
+                    card=row['ask']['permission']
+                    assert card['action']==name and card['targetVersion']
+                    decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
+                        **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
+                    reply(owner='local',services=[],clock=local,location=local)
+                    reply(data='private-device-result')
+                    response('Checked '+op)
+                    request('bunny/send',decision)
+                    transcript=wait_for('completed')['messages']
+                    assert 'Checked '+op in transcript[-1]['text'],transcript[-1]
+                    assert 'private-device-result' not in json.dumps(transcript)
+                    request('bunny/send',decision,expect=409)
+                    calls=[q for q in (json.loads(f.read_text()) for f in Path(work).glob('mcp-[0-9]*')) if q['op']==op]
+                    assert len(calls)==1 and calls[0]['approval']==card['requestId'],calls
+                    assert all(calls[0][k]==v for k,v in args.items())
 """
 exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
-print('PASS: Linux Android bootstrap MCP catalog, approval, native stream, discovery and duplicate rejection')
+print('PASS: Linux Android bootstrap MCP catalog, approval, native stream, discovery, calendar, clock, alarm, location and duplicate rejection')

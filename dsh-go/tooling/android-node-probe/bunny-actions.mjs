@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {widgetGuide,projectWidgets} from '../bunny-widgets/runtime.mjs';
 // Structured assistant actions for the preview runtime. The model can ask the
 // user a question, delegate a self-contained task to the work model, and
 // create or organize text deliverables. It never gets a shell or raw file
 // system access; every action is validated here.
-import {isRemote,tools as remoteTools} from './bunny-mcp-catalog.mjs';
+import {isRemote as isMcp,tools as remoteTools} from './bunny-mcp-catalog.mjs';
 import { isUbuntu, ubuntuNames, ubuntuQuestion } from './bunny-ubuntu-runtime.mjs';
 import { dispatchReceipts } from './bunny-dispatch-receipts.mjs';
 import { browserOwner, browserGuide, browserSkill, skillTool, browserArgs, browserFailure, browserTool, textBrowserTool, browserQuestion, browserResult } from './bunny-browser.mjs';
@@ -195,7 +196,7 @@ export const TOOL_REGISTRY = [
 export const APPROVAL_ACTIONS = new Set([
   'task', // explicit evidence transfer only
   'assignment_create', // takes_over or review_of is routed to a confirmation card
-  ...ubuntuNames, ...remoteTools.map(t=>t.name),
+  'android_calendar_list','android_clock_read','android_alarm_set','android_location_get', ...ubuntuNames, ...remoteTools.map(t=>t.name),
   ...TOOL_REGISTRY.filter(tool => tool.risk === 'sensitive' || tool.risk === 'destructive').map(tool => tool.name),
   'deliver_file', 'write', 'phone_flow', 'browser',
 ]);
@@ -499,6 +500,14 @@ function permissionText(value, fallback) {
 }
 
 function permissionQuestion(name, params, files, target = null) {
+  if (name==='android_clock_read') return '允许将本机时间、时区和下一次闹钟时间发送给当前模型？';
+  if (name==='android_alarm_set') return '允许打开系统时钟设置一次闹钟？请在时钟里核对。\n'+params.at.replace('T',' ')+' · '+(params.label||'无标签');
+  if (name==='android_location_get') {
+    const detail=params.mode==='precise'?'精确经纬度':params.mode==='approximate'?'大致经纬度':
+      '城市和区县（系统地理编码服务会接收取整后的坐标）';
+    return '允许在前台定位一次，将'+detail+'发送给当前模型？';
+  }
+  if (name==='android_calendar_list') return '允许读取本机可见日历，并将标题、起止时间和全天标记发送给当前模型？最多 25 条。\n'+params.start+' 至 '+params.end+'（不含结束日）';
   if (isRemote(name)) return '允许向外部 MCP 服务发送以下请求？可能产生外部操作。\n'+name+' · '+JSON.stringify(params);
   if (isUbuntu(name)) return ubuntuQuestion(name, params);
   if (name === 'browser') return browserQuestion(params);
@@ -1128,6 +1137,7 @@ export async function coordinate(run, options, markRead) {
     if(!run.ask) checkpoint?.finish();
     return result;
   } finally {
+    run.widgetDraft=null;
     await frames.children?.close();
     options.progress?.close();
     frames.pages?.clear();
@@ -1326,6 +1336,8 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
 
   async function streamOnce(model, messages, tools, file, agent) {
     let current = null;
+    const visual=(agent==='assistant'||agent==='task') && run.widgetsEnabled?.()===true;
+    run.widgetDraft=null;
     const blocks = [];
     const flush = () => {
       if (current !== null) {
@@ -1338,6 +1350,8 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       if (typeof value !== 'string' || !value) return;
       if (current === null) current = '';
       current += value;
+      if(typeof run.widgetsEnabled==='function' && (agent==='assistant'||agent==='task'))
+        run.widgetDraft=current.slice(0,32768);
     };
     // Public thinking summaries returned by the provider are kept separately from
     // visible text. They are bounded, and the task event store redacts secrets and
@@ -1433,8 +1447,8 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
     let plan,plannedSystem;
     for(;;) {
       try {
-        plannedSystem=buildSystem()+reminders+(snapshot?.text??'')+notices;
-        plan=planRequest(model,messages,tools,file,agent,{usage,sessionId,system:plannedSystem,optionalState:!!(snapshot?.text||notices)});
+        plannedSystem=buildSystem()+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
+        plan=planRequest(model,projectWidgets(messages),tools,file,agent,{usage,sessionId,system:plannedSystem,optionalState:!!(snapshot?.text||notices)});
         break;
       } catch(error) {
         if((snapshot?.text||notices) && ['context_window_too_small','request_too_large'].includes(error.message)) {
@@ -1464,6 +1478,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
       // Discard just this model step, keeping previous committed results.
       discardAttempt() {
         check();
+        run.widgetDraft=null;
         current=null;
         blocks.length=actions.length=0;
         byIndex.clear();
@@ -1650,6 +1665,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           JSON.stringify(prior.params)!==JSON.stringify(entry.params))) throw Error('invalid_action');
       if (!prior) unique.set(entry.id,entry);
     }
+    run.widgetDraft=null;
     return { segments: blocks, actions:[...unique.values()] };
   }
 
@@ -2484,3 +2500,5 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
   if (role==='assistant' && !run.ask) receipts.finish(segments);
   return segments;
 }
+
+function isRemote(name){return ['android_calendar_list','android_clock_read','android_alarm_set','android_location_get'].includes(name)||isMcp(name);}

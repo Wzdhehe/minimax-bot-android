@@ -167,6 +167,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onPause() {
         inForeground = false
+        foregroundEpoch++
         framesActive = false
         applyRefreshRate()
         if (packageName.endsWith(".bunny.preview")) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser.detach(this)
@@ -231,6 +232,8 @@ class MainActivity : FlutterActivity() {
         private const val ENGINE_ID = "dsh-main"
 
         /** The app is on screen (resumed). */
+        @Volatile var foregroundEpoch = 0L
+            private set
         @Volatile var inForeground = false
             private set
 

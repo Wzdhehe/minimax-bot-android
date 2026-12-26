@@ -13,6 +13,7 @@ import okhttp3.Request
 import org.json.JSONObject
 
 internal object BunnyMcp {
+    private val approvals = DeviceApproval()
     private val http=publicWebClient()
     private lateinit var registry:McpRegistry
     private lateinit var exchange:McpExchange
@@ -35,18 +36,41 @@ internal object BunnyMcp {
     }
     fun settings(ctx:Context,args:Map<*,*>):Map<String,Any>{
         init(ctx)
-        if(args["op"]!="list"){
-            val launch=registry.control(args)
+        val op=args["op"] as String
+        if(op=="deviceApprove" || op=="deviceRevoke"){
+            if(op=="deviceApprove") approvals.approve(args) else approvals.revoke(args["id"] as String)
+            return mapOf("ok" to true)
+        }
+        if(op.startsWith("calendar")) ReadCalendar.control(ctx,args)
+        else if(op.startsWith("clock") || op.startsWith("location")) DeviceConnectors.control(ctx,args)
+        else if(op!="list"){
+            val launch=try {registry.control(args)}
+            catch(_:RemoteRevokeIncomplete){
+                exchange.invalidate(args["owner"] as String,args["id"] as String)
+                return settings(ctx,mapOf("op" to "list"))+("revocationIncomplete" to true)
+            }
             exchange.invalidate(args["owner"] as String,args["id"] as String)
             if(launch!=null)ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(launch))
                 .addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        return registry.catalog(true)
+        val catalog=registry.catalog(true)
+        return catalog+DeviceConnectors.status(ctx,catalog["owner"] as String)+("calendar" to ReadCalendar.status(ctx,catalog["owner"] as String))
     }
     fun finishLogin(ctx:Context,url:String){init(ctx);registry.complete(url)}
     fun command(ctx:Context,body:JSONObject,cancelled:()->Boolean):JSONObject {
         init(ctx)
-        return JSONObject().put("mcp",try{exchange.command(body.getJSONObject("mcp"),cancelled)}
+        return JSONObject().put("mcp",try{
+            val q=body.getJSONObject("mcp")
+            if(q.getString("op") in setOf("calendar","clock","alarm","location")) approvals.consume(q)
+            if(q.getString("op")=="calendar") ReadCalendar.read(ctx,q,cancelled)
+            else if(q.getString("op") in setOf("clock","alarm","location")) DeviceConnectors.command(ctx,q,cancelled)
+            else exchange.command(q,cancelled).also { result ->
+                if(q.getString("op")=="catalog"){
+                    DeviceConnectors.status(ctx,result.getString("owner")).forEach { (k,v)-> result.put(k,JSONObject(v)) }
+                    result.put("calendar",JSONObject(ReadCalendar.status(ctx,result.getString("owner"))))
+                }
+            }
+        }
             catch(_:Exception){JSONObject().put("ok",false)})
     }
 }

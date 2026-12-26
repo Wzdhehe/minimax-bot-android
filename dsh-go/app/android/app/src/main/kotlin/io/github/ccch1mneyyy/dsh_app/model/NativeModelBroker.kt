@@ -152,6 +152,11 @@ internal class NativeModelBroker(
             }
             if (request.web?.has("mcp") == true) {
                 require(request.web.length()==1)
+                request.web.getJSONObject("mcp").let { q ->
+                    if (q.optString("op") in setOf("calendar", "clock", "alarm", "location")) {
+                        q.put("provider", request.providerId).put("model", request.modelId)
+                    }
+                }
                 val result = requireNotNull(mcp)(request.web) { cancellation.cancelled.get() }
                 socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
                 event(socket, JSONObject().put("web", result).toString())

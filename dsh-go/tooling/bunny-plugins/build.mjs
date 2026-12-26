@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import Ajv from "ajv/dist/2020.js";
+import standalone from "ajv/dist/standalone/index.js";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -11,10 +13,16 @@ if (
 )
   throw Error("Use a clean, pinned MiniMax-AI/minimax-code checkout");
 const p = root + "/packages/";
+// Precompile only the signed-off upstream schema. No runtime codegen from plugin files.
+const schema=JSON.parse(git("show","HEAD:schemas/plugins/marketplace-v1.schema.json"));
+const validator=new Ajv({code:{esm:true,source:true}});
+validator.addSchema(schema);
+const marketValidator=standalone(validator,{validateMarketplace:schema.$id});
 const readerBuild = await build({
   metafile: true,
   stdin: {
     contents: `
+${marketValidator}
 export {parsePluginArchive} from './local-runtime-v2/src/service/plugin-system/plugin/package/archive-format.ts';
 export {computePluginDirectoryDigest} from './local-runtime-v2/src/service/plugin-system/plugin/package/package-contract.ts';
 export {readMiniMaxPluginPackage} from './local-runtime-v2/src/service/plugin-system/plugin/package/minimax-reader.ts';

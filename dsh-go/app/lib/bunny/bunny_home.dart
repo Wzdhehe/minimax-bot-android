@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'widgets/message.dart';
 import 'plugin_compat/mobile_pages.dart';
 import 'plugin_compat/mobile_bridge.dart';
 import 'dart:convert';
@@ -292,6 +293,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   late final VoiceBridge voice = widget.voice ?? MethodChannelVoiceBridge();
   late final BunnySettings settings = widget.settings ?? BunnySettings();
   late final BunnyDeliverablesMirror mirror = widget.mirror ?? DeviceBunnyDeliverablesMirror();
+  String? _widgetDraft;
+  bool get _widgetsEnabled => (widget.taskChat?.catalog ?? data)?['widgetsEnabled']==true;
+  Future<void> _setWidgets(bool enabled) async {
+    final result=await _taskCall('widgets',{'enabled':enabled});
+    if(result['widgetsEnabled']!=enabled)throw const FormatException();
+    if(mounted)setState(()=>data?['widgetsEnabled']=enabled);
+  }
   final draft = TextEditingController();
   final _draftFocus = FocusNode();
   final scroll = ScrollController();
@@ -744,6 +752,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       setState(() {
         data = state;
+        _widgetDraft=active is Map?active['widgetDraft'] as String?:null;
         messages = merged.messages;
         nextCursor = merged.nextCursor;
         waiting = activeId != null;
@@ -867,6 +876,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           await _load(reconnect: false);
           return;
         }
+        final preview=active is Map ? active['widgetDraft'] as String? : null;
+        if(preview!=_widgetDraft)setState(()=>_widgetDraft=preview);
         final read = active is Map && active['read'] == true;
         _progressPace.observe(changed: read != activeRead);
         if (read != activeRead) setState(() => activeRead = read);
@@ -2304,6 +2315,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
     final hideText = (ask is Map && text == askQuestion && files.isEmpty);
     final showBubble = text.isNotEmpty && !hideText;
+    final rich = row['role']=='assistant' && ask==null && row['failure']==null &&
+        (text.contains('<mavis-widget') || row['_stream']==true);
+    final scope=widget.taskChat?.catalog['widgetSession']??'main';
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 2),
       child: Column(
@@ -2313,8 +2327,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             GestureDetector(
               key: Key('bunny.bubble.$id'),
               behavior: HitTestBehavior.opaque,
-              onTap: closeDetail == null ? () => _select(row) : null,
-              onLongPress: closeDetail == null ? () => _bubbleMenu(row) : null,
+              onTap: !rich && closeDetail == null ? () => _select(row) : null,
+              onLongPress: !rich && closeDetail == null ? () => _bubbleMenu(row) : null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2343,15 +2357,25 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                 bottomRight: Radius.circular(18),
                               ),
                             ),
-                      child: BunnyMarkdown(
-                        text: text,
+                      child: WidgetMessage(
+                        key:ValueKey((scope,id)),text:text, eligible:rich,
+                        enabled:_widgetsEnabled, streaming:row['_stream']==true,
+                        valid:()=>mounted && _widgetsEnabled && (widget.taskChat?.catalog['widgetSession']??'main')==scope &&
+                            (agent || messages.any((m)=>m['id']==id && m['text']==text && m['role']=='assistant')),
+                        fill:(value){
+                          if(draft.text.isNotEmpty || sending || waiting)return false;
+                          draft.value=TextEditingValue(text:value,selection:TextSelection.collapsed(offset:value.length));
+                          return true;
+                        },
+                        markdown:(segment)=>BunnyMarkdown(
+                        text: segment,
                         files: files,
                         onOpenFile: _openCardFile,
                         onOpenTask: (taskId) => unawaited(_openTaskFromLink(taskId)),
                         onOpenSpace: widget.taskChat == null ? _openSpaces : null,
                         onOpenSchedule: widget.taskChat == null ? _openSchedules : null,
                         style: TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface),
-                      ),
+                      )),
                     ),
                   ),
                 ],
@@ -3178,6 +3202,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (!failed)
         for (final entry in _taskRequests)
           {'id': '__task_request__${entry.request.requestId}', '_taskRequest': entry, 'role': 'assistant'},
+      if(waiting && _widgetDraft!=null && _widgetDraft!.isNotEmpty)
+        {'id':'__draft__$_activeId','role':'assistant','text':_widgetDraft,'_stream':true},
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
       ...approvals,
     ];

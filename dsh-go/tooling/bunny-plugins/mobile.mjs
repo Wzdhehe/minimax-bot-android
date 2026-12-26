@@ -347,7 +347,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       },
     };
   }
-  async function request(a) {
+  async function request(a,origin) {
     const { op, id, name } = a;
     if(op==='marketPage') return cache(a);
     if(desynced){
@@ -359,9 +359,28 @@ export async function mobilePlugins(db, remote = false, publish) {
       if (a.path === undefined) return result;
       const pkg = await parse(a.kind,result);
       check(pkg.skills.length || (remote && pkg.servers?.length), "UNSUPPORTED");
-      if (!a.confirm) return {digest:sha(result),name:pkg.info.name,version:pkg.info.version,skills:pkg.skills.map(s=>s.name),unsupported:pkg.info.unsupported};
-      check(a.confirm === sha(result),"CONFLICT");
-      return request({op:"install",kind:a.kind,bytes:result.toString("base64")});
+      const next={kind:a.kind,bytes:result.toString("base64"),name:pkg.info.name};
+      let git;
+      if(a.repo!=null || a.commit!=null){
+        check(["github.com","gitlab.com"].includes(a.host) && typeof a.repo==="string" && a.repo.length<=512 && a.repo.split("/").length>=2 && a.repo.split("/").every(v=>/^[a-zA-Z0-9_.-]{1,160}$/.test(v) && ![".",".."].includes(v)) &&
+          typeof a.commit==="string" && /^[a-f0-9]{40}$/.test(a.commit));
+        const ref=a.ref??"HEAD";
+        check(typeof ref==="string" && /^[a-zA-Z0-9_.-]{1,255}$/.test(ref) && ![".",".."].includes(ref));
+        git={host:a.host,repo:a.repo,commit:a.commit,ref,selected:a.path,subdir:a.subdir??"",path:[a.subdir,a.path].filter(x=>x && x!==".").join("/")};
+      }
+      const prev=records.get(idFor(a.kind,pkg));
+      let plan;
+      if(prev){
+        check(git && a.kind==="local" && prev.state.git?.host===git.host && prev.state.git.repo.toLowerCase()===git.repo.toLowerCase() &&
+          prev.state.git.path===git.path,"CONFLICT");
+        next.previous=prev.pkg.info.version;
+        plan=await request({...next,op:"previewUpdate"});
+      }
+      const digest=git ? sha(JSON.stringify([git,sha(result),plan?.revision])) : sha(result);
+      if(!a.confirm)return {digest,name:pkg.info.name,version:pkg.info.version,skills:pkg.skills.map(s=>s.name),
+        unsupported:pkg.info.unsupported,...plan};
+      check(a.confirm===digest && a.expectedRevision===plan?.revision,"CONFLICT");
+      return request({...next,op:"install",expectedRevision:plan?.revision},git);
     }
     if (op === "versions") {
       check(Array.isArray(a.entries) && a.entries.length <= 1000);
@@ -392,6 +411,7 @@ export async function mobilePlugins(db, remote = false, publish) {
             ...r.pkg.info,
             enabled: r.state.enabled,
             source: r.state.kind,
+            ...(r.state.git?{git:{...r.state.git}}:{}),
             revision:r.state.digest || sha(r.state.bytes),
             mobile: true,
             added:r.state.added??[],
@@ -461,6 +481,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       await commit(key, {
         state: {
           kind,
+          ...(origin?{git:origin}:{}),
           ...(a.scope ? {scope:a.scope} : {}),
           bytes,
           enabled: false,

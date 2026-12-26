@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 
 import 'market_page.dart';
+import 'git_source.dart';
 import 'market_compatibility.dart';
 import 'plugins_page.dart';
 
@@ -14,7 +15,7 @@ const _channel = MethodChannel('minimax/bot-settings');
 Future<dynamic> accountCall(String op, [Map<String, dynamic> fields = const {}]) =>
     _channel.invokeMethod('bunnyAccount', {...fields, 'op': op});
 
-class MobileAdmin implements MarketAdmin, LocalUpdates, ReviewedUpdates, PagedMarket {
+class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpdates, PagedMarket {
   MobileAdmin(this.call);
   final MobileCall call;
   final _previous = <String, String>{};
@@ -243,6 +244,25 @@ class MobileAdmin implements MarketAdmin, LocalUpdates, ReviewedUpdates, PagedMa
   @override
   Future<void> install(String name, String version) async {
     await request('install', await _download(name, version));
+  }
+
+  Future<RepoSnapshot> fetchGit(GitSource source)=>source.download();
+
+  @override
+  Future<void> updateRepository(PluginInfo item, UpdateDecision decide) async {
+    final git=item['git'] as Map;
+    final root=GitSource.parse('https://${git['host']}/${git['repo']}');
+    final ref=git['ref'] as String;
+    final source=ref=='HEAD'?root:GitSource.parse('https://${root.host}/${root.repo}/${root.gitlab?'-/':''}tree/$ref');
+    final snapshot=await fetchGit(source);
+    final args={'kind':'local','repo':root.repo,'host':root.host,'ref':ref,'commit':snapshot.sha,
+      'bytes':snapshot.bytes,'subdir':git['subdir'],'path':git['selected']};
+    final plan=await request('repository',args);
+    if(plan['name']!=item['name'] || plan['previous']!=item['version'] || plan['revision']!=item['revision']){
+      throw StateError('CONFLICT');
+    }
+    if(!await decide({...plan,'commit':snapshot.sha}))return;
+    await request('repository',{...args,'confirm':plan['digest'],'expectedRevision':plan['revision']});
   }
 
   @override
