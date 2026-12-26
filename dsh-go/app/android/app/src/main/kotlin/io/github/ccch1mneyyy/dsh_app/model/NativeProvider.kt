@@ -8,6 +8,8 @@ import org.json.JSONObject
 internal enum class ModelBrokerCode(val wire: String) {
     INVALID_REQUEST("broker_request_invalid"), INVALID_PROVIDER("invalid_provider"),
     MISSING_KEY("missing_key"), INVALID_ENDPOINT("invalid_endpoint"),
+    RATE_LIMIT("provider_rate_limit"), QUOTA("provider_quota"),
+    OVERLOADED("provider_overloaded"), TIMEOUT("provider_timeout"), NETWORK("provider_network"),
     PROVIDER_REJECTED("provider_rejected"), REQUEST_FAILED("provider_request_failed"),
     INVALID_RESPONSE("broker_invalid_response"), SENSITIVE_RESPONSE("provider_sensitive_response"),
     CANCELLED("broker_cancelled"), UNAVAILABLE("broker_unavailable")

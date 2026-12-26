@@ -1033,3 +1033,254 @@ test('V3 cancelled parent cannot start queued work or strand the helper lease',a
   await assert.rejects(helper({},null,{release(){freed++}}),/abort/i);
   assert.equal(freed,1);
 });
+
+import {taskPlan} from './bunny-plan-v4.mjs';
+const todo = (status,content='Compare sources') => ({content,status,priority:'high'});
+const planCall = status => call('todowrite',{todos:[todo(status)]});
+
+test('V4 incomplete plan gets a verification step before delivery and can change approach', async()=>{
+  const f=setup([planCall('in_progress'),{content:'premature'},call('list_deliverables',{}),planCall('completed'),done]);
+  f.options.progress=progressStore(f.db).open('A','r',model,true);
+  assert.deepEqual(await f.start(),['done']);
+  assert.match(JSON.stringify(f.requests[2]), /Reconcile pending work/);
+  assert.doesNotMatch(JSON.stringify(f.requests.at(-1)), /premature/);
+  assert.equal(f.events.filter(e=>e.name==='todowrite' && e.status==='completed').length,2);
+  assert.equal(f.options.progress.continuity.todos[0].status,'completed');
+  f.db.close();
+});
+
+test('V4 pending items never silently turn into a success after a second premature reply',async()=>{
+  const f=setup([planCall('pending'),done,done]);
+  await f.start();
+  assert.equal(f.run.ask.status,'pending');
+  assert.equal(f.requests.length,3);
+  f.db.close();
+});
+
+test('V4 checklist is scoped, redacted, ordered, resettable and rejects stale writers',()=>{
+  let now=1000;
+  const db=new DatabaseSync(':memory:');
+  const open=turn=>progressStore(db,()=>now).open('A',turn,model,true);
+  const first=open('1'), a=taskPlan(first.continuity);
+  assert.ok(a.write({todos:[todo('in_progress','Check Bearer secret123456789'),todo('pending')]}).ok);
+  assert.equal(a.write({todos:[todo('in_progress'),todo('in_progress')]}).ok,false);
+  assert.equal(a.write({todos:[{...todo('completed'),approve:true}]}).ok,false);
+  assert.equal(progressStore(db,()=>now).open('B','b',model,true).continuity.todos.length,0);
+  first.close();
+  const next=open('2');
+  assert.equal(next.continuity.todos.length,2);
+  assert.doesNotMatch(JSON.stringify(next.continuity.todos),/secret123456789/);
+  assert.throws(()=>a.write({todos:[]}),/stale_task_turn/);
+  const b=taskPlan(next.continuity);
+  assert.match(b.reminder(),/Compare sources/);
+  assert.equal(b.reminder(),'');
+  b.steer();
+  assert.match(b.reminder(),/Compare sources/);
+  assert.ok(b.write({todos:[]}).ok);
+  assert.equal(open('3').continuity.todos.length,0);
+  now+=8*86400000;
+  assert.equal(open('4').continuity.todos.length,0);
+  db.close();
+});
+
+test('V4 interrupted tool argument stream resets only that step after a committed PTC publication',async()=>{
+  const f=setup([]);
+  const writes=call('run_code',{code:'writeOutput("report.txt","proof");return 42;'});
+  let n=0;
+  f.options.progress=progressStore(f.db).open('A','r',model,true);
+  f.options.client.stream=async({request,onEvent})=>{
+    n++;
+    const send=delta=>onEvent({choices:[{delta}]});
+    if(n===1) return send(writes);
+    assert.match(JSON.stringify(request),/42/);
+    if(n===2) {
+      send({content:'discarded'});
+      send(call('deliver_file',{name:'unsafe.txt',content:'not committed'}));
+      throw Object.assign(Error('drop'),{code:'provider_network'});
+    }
+    send(done);
+  };
+  assert.deepEqual(await f.start(),['done']);
+  assert.equal(n,3);
+  assert.deepEqual(f.store.list({}).files.map(x=>x.name),['report.txt']);
+  assert.equal(progressStore(f.db).totals('A')[0].retries,1);
+  f.db.close();
+});
+
+test('V4 retry cannot re-send an attachment or fall back on a quota refusal',async()=>{
+  for(const code of ['provider_quota','provider_rate_limit']){
+    const f=setup([]);
+    if(code==='provider_rate_limit') f.options.files.attachments={items:[{id:'1'}]};
+    let n=0;
+    f.options.client.stream=async()=>{n++;throw Object.assign(Error(code),{code});};
+    await assert.rejects(f.start(),e=>e.code===code);
+    assert.equal(n,1);
+    f.db.close();
+  }
+});
+
+test('V4 repeated observations prompt replanning, correction clears the streak',async()=>{
+  const f=setup([call('list_deliverables',{}),call('list_deliverables',{}),done]);
+  assert.deepEqual(await f.start(),['done']);
+  assert.match(JSON.stringify(f.requests[2]),/change approach/);
+  const w=executionWindow('task');
+  const msgs=[{role:'user',content:'one'}];
+  w.before(msgs);
+  for(let i=0;i<2;i++) {msgs.push({role:'tool',content:'x'});w.before(msgs);}
+  msgs.push({role:'user',content:'two'});
+  assert.equal(w.before(msgs),null);
+  msgs.push({role:'tool',content:'x'});
+  assert.equal(w.before(msgs),null);
+  assert.equal(w.hint,'');
+  f.db.close();
+});
+
+test('V4 same-task page survives restart with no file copy, rejects stale content and other sessions',async()=>{
+  const f=setup([]);
+  const file=f.store.deliver({name:'report.txt',content:'bookmark-proof'.repeat(1500),source:'task:A'});
+  const progress=(session,turn)=>progressStore(f.db).open(session,turn,model,true);
+  const a=progress('A','one');
+  const body=JSON.stringify({ok:true,id:file.id,text:'bookmark-proof'.repeat(1500),offset:0,version:file.version});
+  const first=JSON.parse(resultPages(a.continuity).store('read_deliverable',body));
+  const args={handle:first.handle,offset:first.nextOffset};
+  assert.ok(args.handle);
+  a.close();
+  assert.doesNotMatch(f.db.prepare('SELECT state FROM bunny_plan_v4').get().state,/bookmark-proof/);
+  const other=resultPages(progress('B','two').continuity);
+  assert.equal(JSON.parse(await other.verifiedPage(args,()=>assert.fail())).ok,false);
+  const restored=resultPages(progress('A','three').continuity);
+  assert.equal(JSON.parse(await restored.verifiedPage(args,p=>{assert.equal(p.id,file.id);return body;})).ok,true);
+  assert.equal(JSON.parse(await restored.verifiedPage(args,()=>body+' ')).error,'stale_result_page');
+  assert.equal(JSON.parse(await restored.verifiedPage(args,()=>assert.fail())).ok,false);
+  f.db.close();
+});
+
+import {createStreamPool} from '../../runtime/minimax-bot-host/bunny-workbench.mjs';
+import {createChiefMeter} from './bunny-chief-policy.mjs';
+
+test('V4 benchmark four tasks compare ten fixture prices with a single interrupted task',async t=>{
+  const db=new DatabaseSync(':memory:');
+  const meter=createChiefMeter(db,()=>({}));
+  const pool=createStreamPool(meter);
+  const jobs=Array.from({length:4},()=>setup([]));
+  t.after(()=>{for(const f of jobs) f.db.close();db.close();});
+  let active=0,peak=0,tools=0,ptc=0;
+  const results=await Promise.all(jobs.map(async(f,index)=>{
+    const inputs=Array.from({length:10},(_,i)=>({source:'device'+i,price:1000+index*100+9-i}));
+    for(const row of inputs) f.store.deliver({name:row.source+'.txt',content:String(row.price),source:'task:A'});
+    const code=`const rows=[];
+      for(let i=0;i<10;i++){
+        const name='device'+i;
+        const r=await tools.read({path:name+'.txt'});
+        if(r.isError) throw Error('missing');
+        rows.push([name,Number(r.output)]);
+      }
+      rows.sort((a,b)=>a[1]-b[1]);
+      writeOutput("prices.csv",rows.map(r=>r.join(",")).join("\\n"));
+      return rows[0];`;
+    const steps=[planCall('in_progress'),call('run_code',{code}),planCall('completed'),done];
+    const usage=progressStore(f.db);
+    f.options.input=[{role:'user',content:'Compare the ten fixture device prices. Deliver a sorted CSV.'}];
+    f.options.progress=usage.open('A','run',model,true);
+    f.options.checkpoint=taskCheckpoints(f.db)('A');
+    let n=0;
+    f.options.client=pool({async stream({onEvent}){
+      active++;peak=Math.max(peak,active);
+      try {
+        await new Promise(resolve=>setImmediate(resolve));
+        if(++n===3 && index===1) {
+          onEvent({choices:[{delta:{content:'must not leak'}}]});
+          throw Object.assign(Error('disconnected'),{code:'provider_network'});
+        }
+        const delta=steps.shift();
+        assert.ok(delta);
+        onEvent({choices:[{delta}],usage:{prompt_tokens:100,completion_tokens:10,prompt_tokens_details:{cached_tokens:30}}});
+      } finally {active--;}
+    }},'task');
+    assert.deepEqual(await f.start(),['done']);
+    const [result]=ptcResults(f);
+    assert.ok(result.ok,JSON.stringify(result.error));
+    assert.deepEqual(result.result,['device9',1000+index*100]);
+    const files=f.store.list({}).files.filter(row=>row.name==='prices.csv');
+    assert.equal(files.length,1);
+    assert.equal(f.store.read(files[0].id).text,inputs.reverse().map(x=>x.source+','+x.price).join('\n'));
+    tools+=f.events.filter(e=>!e.parentSequence && e.phase==='finished').length;
+    ptc+=result.ptc.calls;
+    return usage.totals('A')[0];
+  }));
+  const stats=meter.stats();
+  assert.equal(peak,4);
+  assert.equal(stats.task,17);
+  assert.equal(ptc,40);
+  assert.equal(tools,12);
+  assert.deepEqual(results.map(r=>r.retries),[0,1,0,0]);
+  assert.equal(stats.tokens.task.reported,16);
+  assert.equal(stats.tokens.task.input,1600);
+  assert.equal(stats.tokens.task.cached,480);
+  t.diagnostic('HARNESS_METRICS '+JSON.stringify({model:'scripted',tasks:4,peak,requests:stats.task,
+    toolCalls:tools,ptcReads:ptc,retries:1,fixtureUsage:stats.tokens.task,
+    fixtureCacheHitRatio:stats.tokens.task.cached/stats.tokens.task.input}));
+});
+
+test('V4 actual deliverable cursor is revalidated on the next coordinator turn',async()=>{
+  const f=setup([]);
+  const row=f.store.deliver({name:'large.txt',content:'verify-page'.repeat(1700),source:'task:A'});
+  const store=progressStore(f.db);
+  let args;
+  const round=async(turn,delta)=>{
+    f.options.progress=store.open('A',turn,model,true);
+    f.options.input=[{role:'user',content:'Read the next section'}];
+    let result;
+    f.options.client.stream=async({request,onEvent})=>{
+      if(result===undefined && request.messages.at(-1).role==='tool') {
+        result=JSON.parse(request.messages.at(-1).content);
+        onEvent({choices:[{delta:done}]});
+      } else onEvent({choices:[{delta}]});
+    };
+    await f.start();
+    return result;
+  };
+  const first=await round('one',call('read_deliverable',{id:row.id}));
+  args={handle:first.handle,offset:first.nextOffset};
+  const second=await round('two',call('read_tool_page',args));
+  assert.ok(second.text.includes('verify-page'));
+  f.store.renameFile({id:row.id,version:row.version,name:'changed.txt'});
+  assert.equal((await round('three',call('read_tool_page',args))).error,'stale_result_page');
+  f.db.close();
+});
+
+test('V4 Linux SIGKILL preserves checklist and cursor without reauthorizing old actions',
+  {skip:process.platform!=='linux'},async t=>{
+    const dir=mkdtempSync(join(tmpdir(),'bunny-v4-'));
+    t.after(()=>rmSync(dir,{recursive:true,force:true}));
+    const file=join(dir,'db.sqlite');
+    const source=`
+      import {DatabaseSync} from 'node:sqlite';
+      import {progressStore,resultPages} from '${new URL('./bunny-harness-v2.mjs',import.meta.url).href}';
+      import {taskPlan} from '${new URL('./bunny-plan-v4.mjs',import.meta.url).href}';
+      const db=new DatabaseSync(process.argv[1]);
+      const p=progressStore(db).open('a','old',${JSON.stringify(model)},true);
+      taskPlan(p.continuity).write({todos:[${JSON.stringify(todo('in_progress'))}]});
+      p.event({phase:'started',name:'read_deliverable'});
+      resultPages(p.continuity).store('read_deliverable',JSON.stringify({ok:true,
+        id:'file_a',offset:0,text:'private-bytes'.repeat(1200)}));
+      p.event({phase:'finished',name:'read_deliverable',status:'completed'});
+      p.before();
+      process.kill(process.pid,'SIGKILL');`;
+    const child=spawnSync(process.execPath,['--input-type=module','-e',source,file],{timeout:10000});
+    assert.equal(child.signal,'SIGKILL',String(child.stderr));
+    const db=new DatabaseSync(file);
+    try {
+      const store=progressStore(db);
+      assert.ok(store.eligible('a','old',model));
+      assert.equal(store.eligible('a','old',{...model,modelId:'changed'}),false);
+      const p=store.open('a','new',model,false);
+      assert.equal(store.eligible('a','old',model),false);
+      assert.match(taskPlan(p.continuity).reminder(),/Compare sources/);
+      assert.doesNotMatch(db.prepare('SELECT state FROM bunny_plan_v4').get().state,/private-bytes/);
+      const [handle]=p.continuity.handles;
+      const result=await resultPages(p.continuity).verifiedPage({handle,offset:4096},
+        ()=>JSON.stringify({ok:true,id:'file_a',offset:0,text:'private-bytes'.repeat(1200)}));
+      assert.equal(JSON.parse(result).offset,4096);
+    } finally { db.close(); }
+});

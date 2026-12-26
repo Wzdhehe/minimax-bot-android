@@ -19,7 +19,14 @@ internal interface ProviderCall : Closeable {
     fun cancel()
 }
 
-internal class ProviderResponse(val status: Int, val contentType: String?, val body: InputStream)
+internal class ProviderResponse(val status: Int, val contentType: String?, val body: InputStream,
+    val retrySeconds: Int? = null)
+
+// Never pass the provider's actual headers to the runtime. 31 means defer beyond
+// the mobile retry window, including an unparsed HTTP date.
+internal fun retrySeconds(header: String?): Int? = header?.let {
+    it.trim().toLongOrNull()?.takeIf { n -> n >= 0 }?.coerceAtMost(31)?.toInt() ?: 31
+}
 
 internal fun interface ProviderTransport {
     fun open(request: NativeModelRequest): ProviderCall
@@ -56,7 +63,7 @@ internal class OkHttpProviderCall(private val call: Call) : ProviderCall {
         val value = call.execute()
         response = value
         val body = value.body ?: throw ModelBrokerFailure(ModelBrokerCode.INVALID_RESPONSE)
-        return ProviderResponse(value.code, value.header("Content-Type"), body.byteStream())
+        return ProviderResponse(value.code, value.header("Content-Type"), body.byteStream(), retrySeconds(value.header("Retry-After")))
     }
     override fun cancel() = call.cancel()
     override fun close() { call.cancel(); response?.close() }
@@ -69,9 +76,10 @@ internal class OkHttpProviderCall(private val call: Call) : ProviderCall {
 internal object ProviderSse {
     private const val MAX_EVENT_CHARS = 256 * 1024
     fun copy(reader: Reader, provider: NativeProvider, emit: (String) -> Unit) =
-        copyChecked(reader,provider,{},emit)
+        copyChecked(reader,provider,{},emit=emit)
 
-    fun copyChecked(reader: Reader, provider: NativeProvider, onError:(JSONObject)->Unit, emit: (String) -> Unit) {
+    fun copyChecked(reader: Reader, provider: NativeProvider, onError:(JSONObject)->Unit,
+                    truncated: ModelBrokerCode = ModelBrokerCode.INVALID_RESPONSE, emit: (String) -> Unit) {
         val data = StringBuilder()
         var terminal = false
         while (true) {
@@ -107,7 +115,7 @@ internal object ProviderSse {
                     }
                 }
                 if (line == null) {
-                    if (!terminal) throw ModelBrokerFailure(ModelBrokerCode.INVALID_RESPONSE)
+                    if (!terminal) throw ModelBrokerFailure(truncated)
                     return
                 }
             } else if (line.startsWith("data:")) {

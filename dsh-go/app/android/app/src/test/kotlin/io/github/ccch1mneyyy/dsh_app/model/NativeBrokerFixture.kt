@@ -44,6 +44,10 @@ object NativeBrokerFixture {
                         val event = JSONObject("""{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c2","type":"function","function":{"name":"lookup","arguments":"{\"path\":\"notes/b\"}"}}]}}]}""")
                         response.setChunkedBody("data: $event\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n", 3)
                     }
+                    "limited" -> response.setResponseCode(429).setHeader("Retry-After", "7").setBody("secret $key")
+                    "quota" -> response.setResponseCode(429).setHeader("Content-Type","application/json")
+                        .setBody("""{"base_resp":{"status_code":2056,"status_msg":"$key"}}""")
+                    "busy" -> response.setResponseCode(503).setBody("secret $key")
                     "error" -> response.setResponseCode(401).setBody("provider denied $key")
                     "redirect" -> response.setResponseCode(302).setHeader("Location", "https://elsewhere.invalid/?key=$key")
                     "echo" -> response.setChunkedBody("data: {\"delta\":\"$key\"}\n\n", 3)
@@ -70,7 +74,7 @@ object NativeBrokerFixture {
                 override fun close() { call.close(); if (model == "cancel") cancelClosed.set(true) }
             }
         }
-        val allowed = setOf("stream", "cancel", "error", "echo", "escaped", "throw", "redirect", "truncated", "tools")
+        val allowed = setOf("limited","busy","quota","stream", "cancel", "error", "echo", "escaped", "throw", "redirect", "truncated", "tools")
         val provider = NativeProvider("openai-completions", "https://fixture-provider.invalid/v1", key)
         val broker = NativeModelBroker({ id, model ->
             if (id != "native-provider" || model !in allowed) throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)

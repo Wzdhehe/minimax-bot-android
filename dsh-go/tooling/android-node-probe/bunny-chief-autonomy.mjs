@@ -11,9 +11,10 @@ export const wakeContract =
 
 // Only machine-originated error codes are eligible. No parsing report prose.
 export function failureKind(error) {
+  if (error?.retryAfterMs > 0) return;
   const code = String(error?.code ?? error?.type ?? error?.status ?? error?.message ?? error);
   if (
-    /^(?:408|429|502|503|504|ETIMEDOUT|ECONNRESET|EAI_AGAIN|rate_limit_error|rate_limit_exceeded|overloaded_error|server_error|network_timeout|bunny_model_timeout|broker_stream_failed)$/.test(
+    /^(?:provider_rate_limit|provider_overloaded|provider_timeout|provider_network|408|429|502|503|504|ETIMEDOUT|ECONNRESET|EAI_AGAIN|rate_limit_error|rate_limit_exceeded|overloaded_error|server_error|network_timeout|bunny_model_timeout|broker_stream_failed)$/.test(
       code,
     )
   )

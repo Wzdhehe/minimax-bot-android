@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {taskContinuity} from './bunny-plan-v4.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 export {streamSafely} from './bunny-stream-v3.mjs';
 
@@ -26,6 +27,7 @@ export function progressStore(db, now = Date.now) {
     session TEXT NOT NULL, model TEXT NOT NULL, planned INTEGER NOT NULL, fixed INTEGER NOT NULL,
     peak INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(session,model))`);
   db.prepare('DELETE FROM bunny_context_cost_v3 WHERE updated<?').run(now()-30*86400000);
+  const continuity=taskContinuity(db,now);
   const costs=db.prepare(`INSERT INTO bunny_context_cost_v3 VALUES(?,?,?,?,?,?)
     ON CONFLICT(session,model) DO UPDATE SET planned=planned+excluded.planned,
     fixed=fixed+excluded.fixed,peak=max(peak,excluded.peak),updated=excluded.updated`);
@@ -58,6 +60,9 @@ export function progressStore(db, now = Date.now) {
         .prepare(
           `SELECT u.model,calls,reported,input,output,cached,retries,
           CASE WHEN input>0 THEN 1.0*cached/input END AS cacheHitRatio,
+          CASE WHEN calls>0 THEN 1.0*reported/calls END AS usageCoverage,
+          CASE WHEN c.planned>0 THEN 1.0*c.fixed/c.planned END AS estimatedFixedShare,
+          CASE WHEN c.planned IS NOT NULL THEN max(0,c.planned-c.fixed) END AS estimatedMessageTokens,
           c.planned AS estimatedInputTokens,c.fixed AS estimatedFixedTokens,
           c.peak AS peakEstimatedInputTokens FROM bunny_usage_v2 u
           LEFT JOIN bunny_context_cost_v3 c ON c.session=u.session AND c.model=u.model
@@ -72,6 +77,7 @@ export function progressStore(db, now = Date.now) {
       begin.run(session, turn, key, 'start', safe, steps, now());
       const phase = (p) => update.run(p, safe, steps, now(), session, turn);
       return {
+        continuity:continuity(session,turn),
         before() {
           phase('model');
         },
@@ -80,11 +86,11 @@ export function progressStore(db, now = Date.now) {
         },
         event(e) {
           if (e.phase === 'started') {
-            if (!reads.has(e.name)) safe = 0;
+            if (!reads.has(e.name) && !['read_tool_page','todowrite'].includes(e.name)) safe = 0;
             phase('tool');
           } else if (e.phase === 'finished') {
             if (e.status !== 'completed') safe = 0;
-            steps++;
+            if(e.name!=='todowrite') steps++;
             phase('result');
           }
         },
@@ -126,7 +132,7 @@ export function cacheTokens(e) {
 export const pageTool = {
   name: 'read_tool_page',
   description:
-    'Read an untrusted result from this turn only. Use the supplied handle and nextOffset. Offsets count UTF-16 units.',
+    'Read untrusted results using current turn handles or revalidated task deliverable bookmarks. Use the supplied handle and nextOffset. Offsets count UTF-16 units.',
   parameters: {
     type: 'object',
     properties: { handle: { type: 'string' }, offset: { type: 'integer', minimum: 0 } },
@@ -136,12 +142,12 @@ export const pageTool = {
 };
 
 // No cross-turn handles or disk copies. Bound both the aggregate buffer and each page.
-export function resultPages() {
+export function resultPages(continuity) {
   const entries = new Map();
+  const watched = new Set();
   let used = 0;
   const cap = 1024 * 1024;
-  function page({ handle, offset } = {}) {
-    const body = entries.get(handle);
+  function page({ handle, offset } = {}, body = entries.get(handle)) {
     if (
       !body ||
       !Number.isSafeInteger(offset) ||
@@ -164,9 +170,21 @@ export function resultPages() {
   }
   return {
     get available() {
-      return entries.size > 0;
+      return entries.size > 0 || !!continuity?.handles.length;
     },
     page,
+    async verifiedPage(args, readFile) {
+      if (!continuity?.handles.includes(args.handle))
+        return watched.has(args.handle) ? JSON.stringify({ok:false,error:'stale_result_page'}) : page(args);
+      const live=await continuity.restore(args.handle,readFile);
+      if (!live) {
+        const old=entries.get(args.handle);
+        if (old) used-=old.length*2;
+        entries.delete(args.handle);
+        return JSON.stringify({ok:false,error:'stale_result_page'});
+      }
+      return page(args,live);
+    },
     store(name, body) {
       if ((!reads.has(name) && !['subagents','run_code','web_fetch','web_search'].includes(name)) || typeof body !== 'string' || body.length < 12288 || body.length * 2 > cap)
         return body;
@@ -180,14 +198,20 @@ export function resultPages() {
         const key = entries.keys().next().value;
         used -= entries.get(key).length * 2;
         entries.delete(key);
+        watched.delete(key);
       }
       const handle = randomUUID();
+      if (continuity && name==='read_deliverable') {
+        continuity.remember(handle,body);
+        if(continuity.handles.includes(handle)) watched.add(handle);
+      }
       entries.set(handle, body);
       used += body.length * 2;
       return page({ handle, offset: 0 });
     },
     clear() {
       entries.clear();
+      watched.clear();
       used = 0;
     },
   };

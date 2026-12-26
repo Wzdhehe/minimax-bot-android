@@ -3,9 +3,13 @@ import {BrokerError} from '../../runtime/minimax-bot-host/model-broker.mjs';
 import {createHash} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 
-const transient = new Set(['408','429','502','503','504','rate_limit_error',
+const transient = new Set(['provider_rate_limit','provider_overloaded','provider_timeout',
+  'provider_network','408','429','502','503','504','rate_limit_error',
   'rate_limit_exceeded','overloaded_error','server_error','ECONNRESET',
   'EAI_AGAIN','ETIMEDOUT','network_timeout','bunny_model_timeout','broker_stream_failed']);
+// A generic broker failure may be a rejected consumer callback. Only a
+// classified provider transport break may reset an uncommitted partial step.
+const resumable = new Set(['provider_network','provider_timeout','bunny_model_timeout']);
 const codeOf = e => String(e?.code ?? e?.status ?? e?.type ?? e?.message);
 function pause(error, attempt) {
   const retry = error?.retryAfterMs ?? error?.retry_after_ms;
@@ -51,6 +55,9 @@ export async function streamSafely(client, options, enabled, check, sleep=delay,
 }
 
 async function streamAttempts(client, options, enabled, check, sleep, idleMs) {
+  // Only a transactional consumer can discard an incomplete attempt. A callback
+  // must never reach the transport, which also serves ordinary non-replayable streams.
+  const {discardAttempt, ...transport} = options;
   for(let retries=0;;retries++) {
     check();
     options.signal?.throwIfAborted();
@@ -69,7 +76,7 @@ async function streamAttempts(client, options, enabled, check, sleep, idleMs) {
         signal.addEventListener('abort',onAbort,{once:true});
       });
       if (!client.queuesStreams) arm();
-      const result=client.stream({...options,signal,onAdmitted(){
+      const result=client.stream({...transport,signal,onAdmitted(){
         options.onAdmitted?.();
         arm();
       },onEvent(event){
@@ -103,9 +110,11 @@ async function streamAttempts(client, options, enabled, check, sleep, idleMs) {
     if (failure?.code==='broker_cancelled') throw failure;
     options.signal?.throwIfAborted();
     check();
-    if (!enabled || seen || retries>=2 || !transient.has(codeOf(failure))) throw failure;
+    if (!enabled || retries>=2 || !transient.has(codeOf(failure))) throw failure;
+    if (seen && (!discardAttempt || !resumable.has(codeOf(failure)))) throw failure;
     const ms=pause(failure,retries);
     if (ms===null) throw failure;
+    if (seen) discardAttempt();
     await sleep(ms,undefined,{signal:options.signal});
   }
 }

@@ -22,6 +22,24 @@ class NativeModelBrokerTest {
     private fun messages() = JSONArray().put(JSONObject().put("role", "system").put("content", "Be brief"))
         .put(JSONObject().put("role", "user").put("content", "Hi"))
 
+    @Test fun transientStatusAndQuotaNeverUseFreeText() {
+        assertEquals(ModelBrokerCode.RATE_LIMIT, providerStatus(429))
+        assertEquals(ModelBrokerCode.QUOTA, providerStatus(402))
+        assertEquals(ModelBrokerCode.OVERLOADED, providerStatus(503))
+        assertEquals(ModelBrokerCode.TIMEOUT, providerStatus(408))
+        assertEquals(ModelBrokerCode.PROVIDER_REJECTED, providerStatus(403))
+        fun failure(code: Any) = providerEventFailure(JSONObject().put("error",
+            JSONObject().put("code", code).put("message", "rate_limit_error $secret")))
+        assertEquals(ModelBrokerCode.QUOTA, failure(2056))
+        assertEquals(ModelBrokerCode.QUOTA, failure("insufficient_quota"))
+        assertEquals(ModelBrokerCode.PROVIDER_REJECTED, failure("unknown"))
+        assertEquals(ModelBrokerCode.RATE_LIMIT, failure("rate_limit_error"))
+        assertEquals(12, retrySeconds("12"))
+        assertEquals(31, retrySeconds("9999"))
+        assertEquals(31, retrySeconds(secret))
+        assertNull(retrySeconds(null))
+    }
+
     @Test fun fourProtocolsInjectOnlyNativeHeaders() {
         val paths = mapOf("openai-completions" to "/chat/completions", "openai-responses" to "/responses",
             "anthropic-messages" to "/messages", "google-generative-ai" to "/models/m1:streamGenerateContent?alt=sse")

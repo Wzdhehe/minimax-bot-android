@@ -229,7 +229,7 @@ test('native rejects deeply nested request JSON and does not call a truncated pr
   assert.equal(await response.text(), 'broker_request_invalid');
   const events = [];
   await assert.rejects(s.client.stream({ ...request('truncated'), onEvent: (event) => events.push(event) }),
-    (error) => error instanceof BrokerError && error.code === 'broker_invalid_response');
+    (error) => error instanceof BrokerError && error.code === 'provider_network');
   assert.deepEqual(events, [{ delta: 'partial' }]);
   await s.client.stream(request()); // The native process remains alive.
 });
@@ -240,4 +240,15 @@ test('real pinned pi-ai request contracts pass native body policy with native-on
     'io.github.ccch1mneyyy.dsh_app.model.NativePayloadContractFixture', fileURLToPath(contracts)], { timeout: 10_000 });
   assert.equal(stdout.trim(), 'accepted=4');
   assert.equal(stderr, '');
+});
+
+test('native keeps quota and throttling distinct and forwards only bounded delay metadata', options, async t=>{
+  const s=await stack(t);
+  for (const [id,code,delay] of [['limited','provider_rate_limit',7000],
+    ['quota','provider_quota',undefined],['busy','provider_overloaded',undefined]]) {
+    await assert.rejects(s.client.stream(request(id)), e=>e instanceof BrokerError &&
+      e.code===code && e.message===code && e.retryAfterMs===delay);
+  }
+  const report=await s.report();
+  assert.ok(report.artifactsSafe && report.logsSafe);
 });

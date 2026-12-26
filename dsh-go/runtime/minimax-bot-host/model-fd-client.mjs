@@ -52,7 +52,10 @@ export async function streamNativeModelFd({ fd, signal, onEvent, timeoutMs = 10 
   } catch (error) {
     if (signal?.aborted) throw new BrokerError('broker_cancelled');
     if (expired) throw new BrokerError('broker_stream_failed');
-    throw new BrokerError(streamFailureCode(error));
+    const failure = new BrokerError(streamFailureCode(error));
+    if (error instanceof BrokerError && Number.isSafeInteger(error.retryAfterMs))
+      failure.retryAfterMs = error.retryAfterMs;
+    throw failure;
   } finally {
     clearTimeout(deadline);
     signal?.removeEventListener('abort', abort);

@@ -433,7 +433,7 @@ for (const apiFormat of formats) {
   assert.deepEqual(segments, ['task done']);
   const request = client.requests[0];
   assert.ok(request.system.startsWith('TASK_REMINDER_SYSTEM'));
-  assert.deepEqual(requestToolNames(request, 'anthropic-messages'), ['ask_user', 'run_code', ...DELIVERABLE_NAMES]);
+  assert.deepEqual(requestToolNames(request, 'anthropic-messages'), ['ask_user', 'run_code', ...DELIVERABLE_NAMES, 'todowrite']);
 }
 {
   const model = modelFor('anthropic-messages');

@@ -23,7 +23,8 @@ import { once } from 'node:events';
 const LOOPBACK_HOST = /^127\.0\.0\.1$/;
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_FRAME_CHARS = 256 * 1024;
-const PUBLIC_FAILURE_CODES = new Set(['broker_request_invalid', 'invalid_provider', 'missing_key', 'invalid_endpoint',
+const PUBLIC_FAILURE_CODES = new Set(['provider_rate_limit', 'provider_quota',
+  'provider_overloaded', 'provider_timeout', 'provider_network', 'broker_request_invalid', 'invalid_provider', 'missing_key', 'invalid_endpoint',
   'provider_rejected', 'provider_request_failed', 'broker_invalid_response', 'provider_sensitive_response',
   'broker_cancelled', 'broker_unavailable', 'broker_stream_failed', 'broker_rejected']);
 export const MODEL_STREAM_PATH = '/v1/model/stream';
@@ -168,7 +169,11 @@ export async function consumeModelBrokerResponse(response, { signal, onEvent } =
           // The host only ever reports a stable code here. Anything else is
           // dropped rather than forwarded, because a provider body could
           // carry a credential.
-          throw new BrokerError(PUBLIC_FAILURE_CODES.has(failure) ? failure : 'broker_unavailable');
+          const error = new BrokerError(PUBLIC_FAILURE_CODES.has(failure) ? failure : 'broker_unavailable');
+          const seconds = event.payload.retrySeconds;
+          if (Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= 31)
+            error.retryAfterMs = seconds * 1000;
+          throw error;
         }
         if (typeof onEvent === 'function') await deliverBrokerEvent(onEvent, event.payload, signal);
       }
@@ -290,7 +295,7 @@ export function startModelProxy({ broker, host = '127.0.0.1', port = 0, token, l
         log(code);
         if (!res.headersSent) res.writeHead(502, { 'content-type': 'text/plain' });
         if (!controller.signal.aborted) {
-          res.write(`data: ${JSON.stringify({ error: code })}\n\n`);
+          res.write(`data: ${JSON.stringify({ error: code, retrySeconds: Number.isSafeInteger(error?.retryAfterMs) ? Math.ceil(error.retryAfterMs/1000) : undefined })}\n\n`);
         }
         res.end();
       }).finally(() => { clearTimeout(deadline); active.delete(controller); });

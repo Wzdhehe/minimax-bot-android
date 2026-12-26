@@ -242,16 +242,28 @@ export function executionWindow(role, now = Date.now) {
           Math.ceil((duration - elapsed) / 1000) +
           ' seconds left. Prioritize verification and report remaining work.';
       }
-      if (previous !== undefined && previous < messages.length) {
-        recent.push(fingerprint(messages.slice(previous)));
+      // Compaction can shorten the array. Anchor to the last observed message
+      // and never carry a stall streak across a genuine user correction.
+      const from=previous ? messages.lastIndexOf(previous) : -1;
+      previous=messages.at(-1);
+      const delta=messages.slice(from+1);
+      if (from<0 || delta.some(m=>m.role==='user')) recent.length=0;
+      else if (delta.some(m=>m.role==='tool')) {
+        recent.push(fingerprint(delta));
         if (recent.length > 12) recent.shift();
+        let warned=false;
         for (let width = 1; width <= 4; width++) {
-          if (recent.length < 3 * width) break;
+          if (recent.length < 2 * width) break;
+          if (!warned && recent.slice(-width).every((v,i)=>v===recent.at(i-2*width))) {
+            warned=true;
+            hint += ' Repeated tool results. Reassess the unmet requirement and change approach now. Inspect prior results or use a different permitted read. Never retry denied or uncertain writes. Explain blockers if no safe alternative.';
+          }
+          if (recent.length < 3 * width) continue;
           const tail = recent.slice(-3 * width);
           if (tail.every((v, i) => v === tail[i % width])) return 'stalled';
         }
       }
-      previous = messages.length;
+
       return null;
     },
   };

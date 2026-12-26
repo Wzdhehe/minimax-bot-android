@@ -85,6 +85,7 @@ internal class NativeModelBroker(
 
     private fun serve(socket: Socket, headerDeadline: ScheduledFuture<*>) {
         var streaming = false
+        var retrySeconds: Int? = null
         var streamDeadline: ScheduledFuture<*>? = null
         val cancellation = StreamCancellation()
         try {
@@ -220,18 +221,21 @@ internal class NativeModelBroker(
                     }
                     val type=response.contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
                     if (response.status !in 200..299 || type != "text/event-stream") {
-                        if (provider.alternate != null && response.status in setOf(200,400,402,403,429) &&
-                            explicitQuotaRejection(response)) return@use true
-                        throw ModelBrokerFailure(if(response.status in 200..299) ModelBrokerCode.INVALID_RESPONSE
-                            else ModelBrokerCode.PROVIDER_REJECTED)
+                        if (response.status in setOf(200,400,402,403,429) && explicitQuotaRejection(response)) {
+                            if (provider.alternate != null) return@use true
+                            throw ModelBrokerFailure(ModelBrokerCode.QUOTA)
+                        }
+                        retrySeconds = response.retrySeconds
+                        throw ModelBrokerFailure(providerStatus(response.status))
                     }
                     if (cancellation.cancelled.get()) return
                     var emitted=false
                     try {
                         response.body.bufferedReader(UTF_8).use { reader ->
                             ProviderSse.copyChecked(reader,provider,{ error ->
-                                if(!emitted && provider.alternate!=null && quotaCode(error)) throw BeforeStreamQuota()
-                            }) { json ->
+                                if (!emitted && provider.alternate != null && quotaCode(error)) throw BeforeStreamQuota()
+                                throw ModelBrokerFailure(providerEventFailure(error))
+                            }, truncated=ModelBrokerCode.NETWORK) { json ->
                                 if (cancellation.cancelled.get()) throw ModelBrokerFailure(ModelBrokerCode.CANCELLED)
                                 if(!emitted) provider.acceptSubscription?.invoke()
                                 emitted=true
@@ -256,14 +260,20 @@ internal class NativeModelBroker(
             }
         } catch (failure: Exception) {
             val code = if (cancellation.cancelled.get()) ModelBrokerCode.CANCELLED
-                else (failure as? ModelBrokerFailure)?.code ?: ModelBrokerCode.REQUEST_FAILED
+                else when (failure) {
+                    is ModelBrokerFailure -> failure.code
+                    is java.net.SocketTimeoutException -> ModelBrokerCode.TIMEOUT
+                    is java.net.SocketException, is java.net.UnknownHostException,
+                    is java.io.EOFException -> ModelBrokerCode.NETWORK
+                    else -> ModelBrokerCode.REQUEST_FAILED
+                }
             // Only closed enum codes reach logs. Never a Throwable, URI, body,
             // request headers, descriptor, model text or native credentials.
             try { logger(code) } catch (_: Exception) { }
             if (!cancellation.cancelled.get()) {
                 try {
                     if (streaming) {
-                        event(socket, JSONObject().put("error", code.wire).toString())
+                        event(socket, JSONObject().put("error", code.wire).put("retrySeconds", retrySeconds).toString())
                         event(socket, "[DONE]")
                     } else reply(socket, 400, code.wire)
                 } catch (_: Exception) { }
@@ -377,4 +387,25 @@ private fun quotaCode(body:JSONObject):Boolean {
     val code=body.optJSONObject("base_resp")?.opt("status_code")
         ?: body.optJSONObject("error")?.opt("code") ?: body.opt("code")
     return code is Int && code in setOf(1400010161,50110,2056,2067,42212)
+}
+
+internal fun providerStatus(status: Int) = when (status) {
+    402 -> ModelBrokerCode.QUOTA
+    408, 504 -> ModelBrokerCode.TIMEOUT
+    429 -> ModelBrokerCode.RATE_LIMIT
+    500, 502, 503, 529 -> ModelBrokerCode.OVERLOADED
+    in 200..299 -> ModelBrokerCode.INVALID_RESPONSE
+    else -> ModelBrokerCode.PROVIDER_REJECTED
+}
+
+internal fun providerEventFailure(body: JSONObject): ModelBrokerCode {
+    if (quotaCode(body)) return ModelBrokerCode.QUOTA
+    val error = body.optJSONObject("error") ?: body.optJSONObject("response")?.optJSONObject("error")
+    return when (error?.opt("code") ?: error?.opt("type")) {
+        "insufficient_quota", "insufficient_balance" -> ModelBrokerCode.QUOTA
+        "rate_limit_error", "rate_limit_exceeded", 429 -> ModelBrokerCode.RATE_LIMIT
+        "overloaded_error", "server_error" -> ModelBrokerCode.OVERLOADED
+        "timeout_error" -> ModelBrokerCode.TIMEOUT
+        else -> ModelBrokerCode.PROVIDER_REJECTED
+    }
 }
