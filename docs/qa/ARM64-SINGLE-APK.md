@@ -19,3 +19,11 @@
 ## 验证边界
 
 不改宿主权限、Binder、FD、密钥存储、网络、WebView、后台唤醒和审批。验包记录权限和导出组件，检查隔离服务与无障碍默认状态。静态校验不能证明独立 UID 实际启动、文件授权、日志脱敏、低内存回收、HyperOS 后台行为及 4/16 KiB 真机兼容。安装占用还受 ART、文件系统和用户数据影响。Python 与离线库共同压缩进 rootfs，不能按解包大小重复相加。
+
+## 2026-12-26 来源复核
+
+旧手工归档无法找回，无法确定其构建差异原因。按照 ARM64-PLAN 另行评审 [冷编译](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/51928171802)，[首次复核](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/51947136344) 确认 ZIP、库与配置都不同，旧门槛拒绝。新候选独立锁定，未改 candidateOnly、admittedForProduct 或产品门槛。
+
+[比对运行](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/51947571581) 对两次不同提交构建分别检查仓库、生产输入、外层摘要、ZIP 成员、来源树、版本、Android API 26、16 KiB、依赖、Node ABI 137、full ICU 与两份上游许可 Git blob。排除 build-info.json 后 1104 项逐项相同。第二次使用编译缓存，不能视作独立冷编译。原始 artifact 于 2027-01-02 12:19 UTC 到期，过期后须重新构建、复核并锁定。compare_run 可指定第二次运行，仅比对，无发布权限。
+
+Termux 两个旧链接失效。使用官方 termux-packages 密钥 CC72CF8BA7DBFA0182877D045A897D96E57CF20C 验证 2026-12-26 06:42 UTC 的 InRelease，核对 aarch64 Packages 摘要 a977be3283600ea39f7e37358cab32f87d1523ecb6817c7ba4d09606395f9f6f 及两个包字节。更新 liblz4 1.12.0 与 libslirp 4.9.9。70 个 ELF 合计 69043232 字节，非 APK 压缩占用。

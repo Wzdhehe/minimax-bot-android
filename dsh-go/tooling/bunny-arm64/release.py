@@ -80,6 +80,7 @@ def inputs(tmp):
     extract(artifact, candidate, info['outerArtifactSha256'])
     record, pin = gate.provenance()
     print('Candidate SHA256', sha(candidate), 'reviewed', record['archiveSha256'], flush=True)
+    require(all(info.get(k)==record["sourceReview"][k] for k in ("runId","artifactId","outerArtifactSha256")), "unexpected_producer_receipt")
     review(candidate, info, record, pin)
     gate.inspect_archive(candidate, record, pin)
     sql = json.loads((PROBE/'sqlite-runtime-pin.json').read_text())
