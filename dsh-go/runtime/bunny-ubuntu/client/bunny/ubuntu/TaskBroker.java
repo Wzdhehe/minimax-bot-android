@@ -65,7 +65,8 @@ public final class TaskBroker implements AutoCloseable {
         int next;
         String mode="",operation="",policy="default";
         final Path output;
-        final long size;
+        long size;
+        int installed;
         long offset, used = now(), expires, deadline;
         long lastOffset=-1, replayUntil;
         String lastBlock;
@@ -276,6 +277,24 @@ public final class TaskBroker implements AutoCloseable {
             if(op.equals("release")) {retire(s,"cancelled");return result();}
             require(!s.running,"busy");
             require(!cancelled.getAsBoolean(),"cancelled");
+            if(op.equals("extend")) {
+                require(s.guest!=null && s.guest.supportsImports() && s.digest!=null &&
+                    s.installed==s.parts.size() && s.approval==null &&
+                    (s.resultId==null || s.lastBlock!=null),"input_fixed");
+                Slot batch=new Slot(task,q.getJSONArray("inputs"),staging);
+                require(!batch.parts.isEmpty() && s.parts.size()+batch.parts.size()<=16,"input_budget");
+                long total=batch.size;
+                for(Part old:s.parts){
+                    total+=old.size;
+                    for(Part part:batch.parts)require(!old.alias.equalsIgnoreCase(part.alias),"duplicate_alias");
+                }
+                require(total<=192L<<20,"input_budget");
+                require(staging.toFile().getUsableSpace()>batch.size+(32L<<20),"insufficient_space");
+                s.parts.addAll(batch.parts);
+                s.size=batch.size;s.offset=0;s.digest=null;s.used=now();
+                s.mode="";s.granted=false;s.proof=null;s.forgetResult();
+                return result();
+            }
             if(op.equals("append")) {
                 require(s.digest==null && s.offset==q.getLong("offset"),"input_fixed");
                 String data=q.getString("data");
@@ -390,6 +409,12 @@ public final class TaskBroker implements AutoCloseable {
                 List<Guest.Input> files=new ArrayList<>();
                 for(Part part:s.parts)files.add(part.snapshot());
                 s.guest=factory.open(files,()->s.stopped!=null || cancelled.getAsBoolean());
+                s.installed=s.parts.size();
+            } else if(s.installed<s.parts.size()){
+                List<Guest.Input> extra=new ArrayList<>();
+                for(Part part:s.parts.subList(s.installed,s.parts.size()))extra.add(part.snapshot());
+                s.guest.addInputs(extra,s.deadline-now());
+                s.installed=s.parts.size();
             }
             require(s.stopped==null && !cancelled.getAsBoolean(),"cancelled");
             long remaining=s.deadline-now();

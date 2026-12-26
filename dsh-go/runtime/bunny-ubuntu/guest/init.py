@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """PID 1 inside a disposable ARM guest. The host treats all replies as untrusted."""
 import base64
+import hashlib
+import re
 import ctypes
 import json
 import os
@@ -301,6 +303,32 @@ def handle(request, send):
             send(b'='+base64.b64encode(buf)+b'\n')
         send(b'END\n')
 
+def receive_input(header, stream, send):
+    # Only the host can send a control frame between reaped foreground workers.
+    match = re.fullmatch(rb'@([A-Za-z0-9_][A-Za-z0-9_.+-]{0,199}) ([0-9]{1,9}) ([a-f0-9]{64})\n', header)
+    require(match, 'invalid_header')
+    name, size, expected = match.groups()
+    left = int(size)
+    require(0 < left <= 192*MIB, 'input_limit')
+    directory = ROOT/'input'
+    digest = hashlib.sha256()
+    with tempfile.NamedTemporaryFile(dir=directory) as tmp:
+        while left:
+            send(b'ACK\n')
+            line = stream.readline(2048)
+            require(line.startswith(b'+') and line.endswith(b'\n'))
+            data = base64.b64decode(line[1:-1], validate=True)
+            require(0 < len(data) <= min(left,768))
+            tmp.write(data)
+            digest.update(data)
+            left -= len(data)
+        require(digest.hexdigest().encode() == expected, 'digest_mismatch')
+        tmp.flush()
+        os.fchmod(tmp.fileno(), 0o444)
+        os.link(tmp.name, directory/name.decode('ascii'))  # exclusive, never overwrite
+    send(b'IMPORTED\n')
+
+
 def main():
     require(os.getpid()==1 and os.uname().machine=='aarch64')
     libc = ctypes.CDLL(None)
@@ -322,11 +350,14 @@ def main():
         while buf:
             buf = buf[os.write(fd,buf):]
     stream = os.fdopen(fd,'rb',closefd=False)
-    send(b'BUNNY1\n')
+    send(b'BUNNY2\n')
     while True:
         payload = bytearray()
         while True:
             line = stream.readline(2048)
+            if not payload and line.startswith(b'@'):
+                receive_input(line, stream, send)
+                continue
             if line == b'!\n':
                 break
             require(line.startswith(b'+') and line.endswith(b'\n'))

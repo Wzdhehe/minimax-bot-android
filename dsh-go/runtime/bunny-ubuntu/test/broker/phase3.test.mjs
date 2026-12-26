@@ -57,3 +57,35 @@ test('file view stays read-only and task-scoped after a plan',async()=>{
   assert.deepEqual(sessions.select('b'),{items:[]});
   await sessions.release('a');
 });
+
+test('a completed lease accepts additional picker bytes once and keeps original aliases',async()=>{
+  const sessions=createUbuntuSessions(), sent=[];
+  const raw=Buffer.from(JSON.stringify({ok:true,exit_code:0,stdout:'42',stderr:'',truncated:false}));
+  let lease='';
+  const client={async stream({web,onEvent}){
+    sent.push(web);
+    if(web.ubuntu==='open')lease='same';
+    onEvent({web:{ok:true,ubuntu:true,available:true,lease,offset:2,
+      bytes:raw.length,sha256:createHash('sha256').update(raw).digest('hex'),data:raw.toString('base64')}});
+  }};
+  const connect=()=>sessions.connect({client,model:{},session:'a',attachments:{
+    items:[{name:'sum.csv',id:'a',size:2}],store:{range:()=>Buffer.from('42')}}});
+  const card={requestId:'perm_01928374',action:'python',params:{code:'pass'}};
+  const first=await connect();
+  const targetVersion=await first.plan(card);
+  const result=await first.execute({...card,targetVersion,allow:true});
+  assert.equal(JSON.parse(result).ok,true);
+  const {id}=sessions.stage('a',{action:'start',size:2,name:'SUM.csv'});
+  sessions.stage('a',{action:'chunk',offset:0,id,data:'NDM='});
+  assert.throws(()=>sessions.select('b',[{kind:'picked',id}]));
+  const view=sessions.select('a',[{kind:'picked',id}]);
+  assert.equal(view.fixed[0].alias,'sum.csv');
+  const next=await connect();
+  assert.match(next.prompt,/input\/2_SUM.csv/);
+  assert.equal(await next.plan({...card,requestId:'perm_01928375'}),targetVersion);
+  assert.equal(sent.filter(q=>q.ubuntu==='open').length,1);
+  assert.equal(sent.filter(q=>q.ubuntu==='extend').length,1);
+  assert.equal(sent.filter(q=>q.ubuntu==='append').at(-1).data,'NDM=');
+  assert.equal(sessions.select('a').items.length,2);
+  await sessions.release('a');
+});

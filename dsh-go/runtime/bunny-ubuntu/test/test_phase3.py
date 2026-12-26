@@ -66,3 +66,25 @@ class Phase3(unittest.TestCase):
                     init.unzip(dict(args,members=members))
                 self.assertFalse((Path(d)/'result').exists())
             self.assertEqual(init.unzip(dict(args,members=['ok/data.txt'])),dict(entries=1,bytes=2))
+
+    def test_approved_import(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d, patch.object(init,'ROOT',Path(d)):
+            directory=Path(d)/'input'
+            directory.mkdir()
+            raw=b'a'*768+b'42'
+            digest=hashlib.sha256(raw).hexdigest().encode()
+            frames=b'+'+base64.b64encode(raw[:768])+b'\n+NDI=\n'
+            def receive(name, data=frames, h=digest):
+                replies=[]
+                init.receive_input(b'@'+name+b' 770 '+h+b'\n',BytesIO(data),replies.append)
+                return replies
+            self.assertEqual(receive(b'a.csv'),[b'ACK\n',b'ACK\n',b'IMPORTED\n'])
+            self.assertEqual((directory/'a.csv').read_bytes(),raw)
+            self.assertEqual((directory/'a.csv').stat().st_mode & 0o777,0o444)
+            with self.assertRaises(FileExistsError): receive(b'a.csv')
+            with self.assertRaises(ValueError): receive(b'../x')
+            with self.assertRaises(ValueError): receive(b'cut',frames[:-3])
+            with self.assertRaises(ValueError): receive(b'bad',h=b'0'*64)
+            self.assertEqual(list(directory.iterdir()),[directory/'a.csv'])

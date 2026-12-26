@@ -29,7 +29,7 @@ def measure(qemu, kernel, root):
                     raise RuntimeError('guest_died')
                 greeting.extend(chunk)
             elapsed = time.monotonic() - start
-            if greeting != b'BUNNY1\n':
+            if greeting not in (b'BUNNY1\n', b'BUNNY2\n'):
                 raise RuntimeError('unexpected_greeting')
             info = Path(f'/proc/{process.pid}/status').read_text().splitlines()
             peak = next(int(line.split()[1]) for line in info if line.startswith('VmHWM:'))

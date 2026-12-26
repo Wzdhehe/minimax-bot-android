@@ -35,8 +35,53 @@ public final class Grants {
             stopped.clear();
         }
     }
+    static void appendAfterApproval() throws Exception {
+        Path dir=Files.createTempDirectory("guest-append");
+        Cache cache=new Cache(dir);
+        var image=new Cache.Spec("Image",2,CacheTest.sha("42".getBytes()));
+        var root=new Cache.Spec("root.zst",2,image.sha256);
+        cache.install(image,()->new java.io.ByteArrayInputStream("42".getBytes()),()->false);
+        var writes=new java.io.ByteArrayOutputStream();
+        var engine=new Guest.Engine(){
+            public void start(Path k,Path r){check(writes.size()==0);}
+            public java.io.InputStream output(){
+                return new java.io.ByteArrayInputStream(
+                    "BUNNY2\nACK\n=NDI=\nEND\nACK\nIMPORTED\nACK\n=NDM=\nEND\n".getBytes());
+            }
+            public java.io.OutputStream input(){return writes;}
+            public void stop(){}
+        };
+        try(TaskBroker b=new TaskBroker(dir,(files,stop)->new Guest(engine,dir,cache,image,root,List.of(),files))){
+            String task="task",id="perm_01234567";
+            JSONObject q=new JSONObject().put("session",task).put("ubuntu","open").put("inputs",new JSONArray());
+            q.put("lease",b.command(q,()->false).getString("lease"));
+            q.put("ubuntu","plan").put("mode","auto").put("approval",id).put("digest",EMPTY)
+                .put("timeoutMs",10000).put("text","{\"name\":\"python\",\"args\":{}}");
+            check(b.command(q,()->false).getBoolean("ok"));
+            String proof=b.review(task,id).get("proof");
+            b.grantTask(task,id,proof,"auto");
+            check(b.command(q.put("ubuntu","run"),()->false).getInt("bytes")==2);
+            check(b.command(q.put("ubuntu","take").put("offset",0),()->false).getString("data").equals("NDI="));
+            q.put("inputs",new JSONArray().put(new JSONObject().put("alias","new.csv").put("title","new.csv").put("size",2)));
+            check(b.command(q.put("ubuntu","extend"),()->false).getBoolean("ok"));
+            check(b.command(q.put("ubuntu","append").put("data","NDI="),()->false).getInt("offset")==2);
+            id="perm_01234568";
+            check(b.command(q.put("ubuntu","plan").put("digest",image.sha256).put("approval",id),()->false).getBoolean("ok"));
+            check(!b.automatic(task,id,"auto"));
+            check(b.review(task,id).get("text").contains("new.csv"));
+            try{b.approve(task,id,proof);throw new AssertionError();}catch(java.io.IOException expected){}
+            check(!b.command(q.put("ubuntu","run"),()->false).getBoolean("ok"));
+            check(!writes.toString().contains("@new.csv"));
+            b.approve(task,id,b.review(task,id).get("proof"));
+            check(b.command(q,()->false).getInt("bytes")==2);
+            check(writes.toString().contains("@new.csv 2 "+image.sha256+"\n+NDI=\n"));
+            check(b.command(q.put("ubuntu","take"),()->false).getString("data").equals("NDM="));
+            check(b.command(q.put("ubuntu","extend"),()->false).getString("error").equals("duplicate_alias"));
+        }finally{Files.delete(dir.resolve(image.sha256));Files.delete(dir);}
+    }
     public static void main(String[] args)throws Exception{
         delayedWatch();
+        appendAfterApproval();
         check(!TaskBroker.pressureEvictable(29999,false,false));
         check(!TaskBroker.pressureEvictable(30001,true,false));
         check(!TaskBroker.pressureEvictable(30001,false,true));

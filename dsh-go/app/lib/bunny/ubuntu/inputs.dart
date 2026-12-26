@@ -61,6 +61,7 @@ class _InputsState extends State<UbuntuInputs> {
   final chosen = <String, Map<String, dynamic>>{};
   final local = <PlatformFile>[];
   List<Map<String, dynamic>> files = [];
+  List<Map<String, dynamic>> fixed = [];
   bool unavailable = false, locked = false;
   bool ready = false, busy = false, failed = false;
   @override
@@ -87,9 +88,13 @@ class _InputsState extends State<UbuntuInputs> {
         });
         return;
       }
+      fixed = (result['fixed'] as List? ?? []).cast<Map<String, dynamic>>();
       final all = await widget.call('files', {'op': 'list'});
       if (!mounted) return;
-      files = (all['files'] as List).cast<Map<String, dynamic>>();
+      files = (all['files'] as List)
+          .cast<Map<String, dynamic>>()
+          .where((file) => !fixed.any((item) => item['id'] == file['id']))
+          .toList();
       for (final item in result['items'] as List) {
         chosen[item['id'] as String] = Map<String, dynamic>.from(item as Map);
       }
@@ -107,7 +112,7 @@ class _InputsState extends State<UbuntuInputs> {
         failed = false;
       });
       final list = await FilePicker.pickFiles();
-      if (chosen.length + local.length + list.length > 16) throw StateError('limit');
+      if (fixed.length + chosen.length + local.length + list.length > 16) throw StateError('limit');
       local.addAll(list);
     } catch (_) {
       failed = true;
@@ -126,7 +131,7 @@ class _InputsState extends State<UbuntuInputs> {
       failed = false;
     });
     try {
-      if (chosen.length + local.length > 16) throw StateError('limit');
+      if (fixed.length + chosen.length + local.length > 16) throw StateError('limit');
       final selection = chosen.values.toList();
       for (final file in local) {
         final size = await file.length();
@@ -195,13 +200,12 @@ class _InputsState extends State<UbuntuInputs> {
             padding: const EdgeInsets.all(16),
             children: [
               Text(locked ? l.ubuntuLocked : l.ubuntuInputsHelp),
-              if (locked)
-                for (final f in files)
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline),
-                    title: Text(f['name'] as String),
-                    subtitle: Text('/work/input/${f["alias"]} · ${f["size"]} B'),
-                  ),
+              for (final f in locked ? files : fixed)
+                ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: Text(f['name'] as String),
+                  subtitle: Text('/work/input/${f["alias"]} · ${f["size"]} B'),
+                ),
               if (busy || (!ready && !failed && !locked)) const LinearProgressIndicator(),
               if (failed)
                 Text(

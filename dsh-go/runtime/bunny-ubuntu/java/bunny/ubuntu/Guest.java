@@ -40,7 +40,7 @@ public final class Guest implements AutoCloseable {
     private OutputStream tx;
     private ScheduledFuture<?> alarm;
     private long generation;
-    private boolean running;
+    private boolean running, imports;
     private volatile String reason="closed";
 
     Guest(Engine engine, Path jobs, Cache cache, Cache.Spec kernel, Cache.Spec root,
@@ -71,7 +71,11 @@ public final class Guest implements AutoCloseable {
         engine.start(image,initrd);
         serial=new BufferedInputStream(engine.output());
         tx=new BufferedOutputStream(engine.input());
-        for(int i=0;i<32;i++) if(line().equals("BUNNY1")) return;
+        for(int i=0;i<32;i++) {
+            String greeting=line();
+            if(greeting.equals("BUNNY2")) { imports=true; return; }
+            if(greeting.equals("BUNNY1")) return;
+        }
         throw new IOException("boot_protocol");
     }
 
@@ -89,6 +93,40 @@ public final class Guest implements AutoCloseable {
         private static final long serialVersionUID=1L;
         ArtifactFailure(){super("artifact_unavailable");}
     }
+    synchronized boolean supportsImports(){return imports && !isClosed();}
+    // Called only after a fresh native approval. No JSON tool can select this frame.
+    void addInputs(List<Input> files,long timeoutMs) throws IOException {
+        synchronized(this){
+            if(!supportsImports() || running || timeoutMs<=0) throw new IOException("input_fixed");
+            running=true;
+            arm(timeoutMs,"timeout");
+        }
+        try {
+            for(Input file:files){
+                tx.write(("@"+file.name+" "+file.bytes+" "+file.sha256+"\n").getBytes(StandardCharsets.US_ASCII));
+                tx.flush();
+                try(InputStream in=new BufferedInputStream(file.source.open(),65536)){
+                    byte[] block=new byte[768];
+                    for(long left=file.bytes;left>0;){
+                        if(!line().equals("ACK"))throw new IOException("input_protocol");
+                        int n=in.read(block,0,(int)Math.min(block.length,left));
+                        if(n<=0)throw new IOException("short_input");
+                        tx.write('+');
+                        tx.write(Base64.getEncoder().encode(n==block.length?block:Arrays.copyOf(block,n)));
+                        tx.write('\n'); tx.flush();
+                        left-=n;
+                    }
+                    if(in.read()!=-1 || !line().equals("IMPORTED"))throw new IOException("input_protocol");
+                }
+            }
+            synchronized(this){
+                if(closed)throw new IOException(reason);
+                running=false;
+                arm(120000,"idle");
+            }
+        } catch(IOException | RuntimeException e){close();throw e;}
+    }
+
     private boolean exchange(byte[] request, OutputStream dest, long max) throws IOException {
         for(int pos=0;pos<request.length;pos+=768){
             tx.write('+');

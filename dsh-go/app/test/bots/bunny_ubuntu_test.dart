@@ -112,37 +112,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, ['review', 'grantTask', 'submit']);
   });
-  testWidgets('library selection sends version and id only', (tester) async {
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => {'available': true});
-    Map<String, dynamic>? saved;
-    await tester.pumpWidget(
-      bunnyApp(
-        UbuntuInputs(
-          session: 'one',
-          call: (path, [body]) async {
-            if (body?['op'] == 'list') {
+  for (final append in [false, true]) {
+    testWidgets('library selection sends version and id only, append=$append', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => {'available': true});
+      Map<String, dynamic>? saved;
+      await tester.pumpWidget(
+        bunnyApp(
+          UbuntuInputs(
+            session: 'one',
+            call: (path, [body]) async {
+              if (body?['op'] == 'list') {
+                return {
+                  'files': [
+                    {'id': 'f', 'path': 'a.csv', 'size': 3, 'version': 'v1'},
+                  ],
+                };
+              }
+              if (body?['items'] != null) saved = body;
               return {
-                'files': [
-                  {'id': 'f', 'path': 'a.csv', 'size': 3, 'version': 'v1'},
-                ],
+                'items': [],
+                if (append)
+                  'fixed': [
+                    {'name': 'old.csv', 'alias': 'old.csv', 'id': 'old', 'size': 42},
+                  ],
               };
-            }
-            if (body?['items'] != null) saved = body;
-            return {'items': []};
-          },
+            },
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('a.csv'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    expect(saved?['items'], [
-      {'kind': 'library', 'id': 'f', 'version': 'v1'},
-    ]);
-    expect(saved?['sessionId'], 'one');
-  });
+      );
+      await tester.pumpAndSettle();
+      if (append) expect(find.text('old.csv'), findsOneWidget);
+      await tester.tap(find.text('a.csv'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(saved?['items'], [
+        {'kind': 'library', 'id': 'f', 'version': 'v1'},
+      ]);
+      expect(saved?['sessionId'], 'one');
+    });
+  }
 
   testWidgets('no local processing action without a bundled environment', (tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => {'available': false});

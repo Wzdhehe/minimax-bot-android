@@ -26,7 +26,7 @@ with (work/'boot/Image').open('rb') as k, (work/'boot/root.zst').open('rb') as r
             assert p.communicate(timeout=5)==(b'',None) and p.returncode==0
     with launch(k.fileno(),r.fileno()) as p:
         try:
-            assert p.stdout.readline()==b'BUNNY1\n'
+            assert p.stdout.readline() in (b'BUNNY1\n', b'BUNNY2\n')
             req={'name':'python','args':{'code':"import os;print(os.uname().machine,6*7)"}}
             p.stdin.write(b'+'+base64.b64encode(json.dumps(req).encode())+b'\n')
             p.stdin.flush()
