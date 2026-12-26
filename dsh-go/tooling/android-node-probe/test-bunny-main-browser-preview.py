@@ -36,6 +36,7 @@ scenario = r"""
                     target.shutdown(socket.SHUT_WR)
                 browser(enabled=True,vision=False)
                 action('skill',dict(name='control-in-app-browser'))
+                browser(enabled=True,vision=False)
                 action('browser',dict(action='navigate',url='example.com'))
                 request('bunny/send',dict(text='用内置浏览器打开 example.com，标题是什么？'))
                 row=wait_for('completed')['messages'][-1]
@@ -47,13 +48,14 @@ scenario = r"""
                 browser(ok=True,text='ready')
                 action('browser',dict(action='inspect'))
                 browser(ok=True,text='Example Domain')
+                browser(enabled=True,vision=False)
                 response('Example Domain')
                 request('bunny/send',decision)
                 assert 'Example Domain' in wait_for('completed')['messages'][-1]['text']
                 request('bunny/send',decision,expect=409)
                 calls=[json.loads(line) for line in Path(work,'browser-log').read_text().splitlines()]
-                assert [c['browser'] for c in calls]==['status','status','navigate','inspect'],calls
-                nav,inspect=calls[-2:]
+                assert [c['browser'] for c in calls]==['status','status','status','navigate','inspect','status'],calls
+                nav,inspect=calls[3:5]
                 assert nav['approval']==card['requestId'] and nav['session']==inspect['session']=='bunny_main'
                 assert nav['lease']==inspect['lease']
                 assert not request('bunny/spaces',dict(op='list'))['tasks']

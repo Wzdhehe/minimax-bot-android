@@ -1160,3 +1160,23 @@ for (const apiFormat of formats) {
   assert.equal(b.messages[2].content,'D');
   assert.doesNotMatch(JSON.stringify(b),/FORGOTTEN_NOTE/);
 }
+
+// Revocation and stable positions between tool calls, all provider adapters.
+for(const apiFormat of formats){
+  const model=modelFor(apiFormat);
+  const client=scriptedClient([toolEvents(apiFormat,'list_deliverables',{}),
+    toolEvents(apiFormat,'list_deliverables',{}),textEvents(apiFormat,'ok')]);
+  let calls=0;
+  await coordinate({model,mainPhone:true,phoneApp:'test.app',mainBrowser:true,browser:true,browserVision:false,
+    source:{kind:'main',sessionId:'root'},
+    refreshPhone:async()=>({phoneApp:calls===1?'test.app':'other.app',phoneVision:false}),
+    refreshBrowser:async()=>({browser:calls===1,browserVision:false})},
+    {client,input:[{role:'user',content:'list'}],check(){},
+      files:{store:{list(){calls++;return {folders:[],files:[]};}}}},()=>{});
+  const [first,next,last]=client.requests;
+  assert.deepEqual(next.tools,first.tools);
+  for(const tool of ['browser','phone_flow']){
+    assert.ok(requestToolNames(first,apiFormat).includes(tool));
+    assert.ok(!requestToolNames(last,apiFormat).includes(tool));
+  }
+}

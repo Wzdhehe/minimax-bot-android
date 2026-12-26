@@ -565,6 +565,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (!(run.permission?.action==='phone_flow' && run.permission.allow)) {
         Object.assign(run,await phoneStatus(ctx.client,run.model,ctx.signal));
       }
+      run.refreshBrowser=()=>browserStatus(ctx.client,ctx.model,ctx.signal);
+      run.refreshPhone=()=>phoneStatus(ctx.client,ctx.model,ctx.signal);
       run.requireBrowserSkill=true;
       Object.assign(run,await browserStatus(ctx.client,run.model,ctx.signal));
       run.browserLease=browserLeases.get(MAIN_BROWSER)?.lease ?? randomUUID();
@@ -1051,6 +1053,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:taskSkills?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
             signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
           requireBrowserSkill:true, ...await browserStatus(ctx.client,ctx.model,ctx.signal),
+          refreshPhone:()=>phoneStatus(ctx.client,ctx.model,ctx.signal),
           refreshBrowser:()=>browserStatus(ctx.client,ctx.model,ctx.signal),
           ...(round.permission?.action === 'phone_flow' && round.permission.allow
             ? {phoneApp:null,phoneVision:false} : await phoneStatus(ctx.client,ctx.model,ctx.signal)),

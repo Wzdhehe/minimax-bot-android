@@ -1160,7 +1160,7 @@ export async function coordinate(run, options, markRead) {
 
 async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
   const spaceFacts=hasSpace && input[0]?.role==='system' ? input[0].content : '';
-  input=input.slice(spaceFacts?1:0).map(m=>({...m}));
+  if (turnFacts || spaceFacts) input=input.slice(spaceFacts?1:0).map(m=>({...m}));
   if(turnFacts && input.at(-1)?.role==='user') Object.assign(input.at(-1),turnFacts);
   let latestUserText = typeof input.at(-1)?.content === 'string' ? input.at(-1).content : '';
   const phoneOwner = !run.recovery && !run.peerOnly && (run.role==='task' ||
@@ -1689,7 +1689,7 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
       if (!prior) unique.set(entry.id,entry);
     }
     run.widgetDraft=null;
-    return { segments: blocks, actions:[...unique.values()] };
+    return { segments: blocks, offered:tools, actions:[...unique.values()] };
   }
 
   const execution=['task','child'].includes(run.role)?executionWindow(run.role):null;
@@ -1744,15 +1744,32 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
       }
       if (step && !run.peerOnly && !run.recovery && browserOwner(run) && run.refreshBrowser) {
         Object.assign(run,await run.refreshBrowser());
-        tools=tools.filter(t=>t.name!=='browser');
-        if(run.browser) {
-          tools.push(run.browserVision?browserTool:textBrowserTool);
-          if (needsGuide && !tools.some(t=>t.name==='skill')) tools.push(mobileSkills?.tool??skillTool);
-        }
-        if(!run.browserVision) delete frames.browser;
+        // Replace in place. Removing/re-appending changed schema order on
+        // every second request when Phone Use was also present.
+        const browser=run.browserVision?browserTool:textBrowserTool;
+        const found=tools.some(t=>t.name==='browser');
+        tools=tools.flatMap(t=>t.name!=='browser'?[t]:run.browser?[browser]:[]);
+        if (run.browser && !found) tools.push(browser);
+        if (run.browser && needsGuide && !tools.some(t=>t.name==='skill')) tools.push(mobileSkills?.tool??skillTool);
+        if (!run.browser && !mobileSkills) tools=tools.filter(t=>t.name!=='skill');
+        if(!run.browser || !run.browserVision) delete frames.browser;
+      }
+      if (step && !depth && !run.peerOnly && phoneOwner && run.refreshPhone && run.phoneApp) {
+        const status=await run.refreshPhone();
+        check();
+        // Never carry a screenshot or action across a recipient switch.
+        if(status.phoneApp!==run.phoneApp) run.phoneApp=null;
+        run.phoneVision=!!run.phoneApp && !!status.phoneVision && !!visionTarget(model);
+        if(!run.phoneVision) delete frames.ref;
+        tools=tools.flatMap(t=>t.name!=='phone_flow'?[t]:run.phoneApp?[phoneTool(run.phoneApp,run.phoneVision)]:[]);
+      }
+      if (step && !depth && toolRuntime && tools.some(t=>isRemote(t.name))) {
+        const active=new Map((await toolRuntime.listTools(remoteCtx)).map(t=>[t.name,t]));
+        check();
+        tools=tools.flatMap(t=>!isRemote(t.name)?[t]:active.has(t.name)?[active.get(t.name)]:[]);
       }
       if(!run.peerOnly && (agent==='task' || agent==='assistant') && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
-      const { segments: stepSegments, actions } = await streamOnce(model, messages,
+      const { segments: stepSegments, actions, offered } = await streamOnce(model, messages,
         budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
       if(!depth) frames.children?.acknowledge();
       if(agent==='child' && run.steering?.take) {
@@ -1840,7 +1857,7 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
       if (!actions.length || !publishedCount) segments.push(...stepSegments);
       if (!actions.length) return;
       for (const action of actions) {
-        if (!tools.some(t => t.name === action.name && visibleTool(t, noteContext, recall))) throw Error('unexpected_action');
+        if (!offered.some(t => t.name === action.name && visibleTool(t, notes?.context()??noteContext, recall))) throw Error('unexpected_action');
       }
       if (agent==='assistant' && chief && !depth &&
           actions.some(a=>a.name==='assignment_create' && !Object.hasOwn(a.params,'takes_over') && !Object.hasOwn(a.params,'review_of'))) {
@@ -2191,7 +2208,7 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
         const taskPTC=agent==='task' && (modern || action.params.orchestrate===true);
         const orchestration = ptcAllowed() && !action.params.sources &&
           (agent==='assistant' || taskPTC || (agent==='child' && modern));
-        const visible=catalog(tools,agent);
+        const visible=catalog(offered,agent);
         const kind = orchestration ? 'tool_orchestration' : 'script_execution';
         const subCreated = [];
         const nestedEvent=name=>{
@@ -2203,14 +2220,14 @@ async function coordinateTurn(run, { turnFacts, hasSpace, toolRuntime, mobileSki
           const reject=error=>JSON.stringify({ok:false,error});
           check();
           if(signal?.aborted || childSignal?.aborted || !ptcAllowed())return reject('aborted');
-          if(toolName==='ptc_catalog')return localCatalog(tools,toolParams);
+          if(toolName==='ptc_catalog')return localCatalog(offered,toolParams);
           const read=visible.names.includes(toolName);
           // Only legacy assistant scripts retain sequential, approval-checked deliverable operations.
           const legacy=agent==='assistant' && !modern && /^(deliver_file|(edit|rename|move|delete)_deliverable)$/.test(toolName);
           if(!read && !legacy)return reject(!modern && agent==='assistant' && !tools.some(t=>t.name===toolName)
             && !isUbuntu(toolName) && !isRemote(toolName) && !['run_code','ask_user','background_task','browser','phone_flow','skill_run'].includes(toolName)
             ? 'unexpected_action':'tool_not_allowed');
-          if(!tools.some(t=>t.name===toolName))return reject('unexpected_action');
+          if(!offered.some(t=>t.name===toolName))return reject('unexpected_action');
           if(!toolParams || typeof toolParams!=='object' || Array.isArray(toolParams))return reject('invalid_request');
           if(budget && !budget.nested())return reject('round_limit');
           if(isWeb(toolName)){
