@@ -238,6 +238,24 @@ function readPermissionDecision(value, card) {
   };
 }
 
+// Only durable decisions enter this FIFO. A stop discards deferred work,
+// and a process restart never resubmits a claimed invocation.
+export function createApprovalQueue(busy) {
+  const pending = [];
+  function advance() {
+    while (!busy() && pending.length) {
+      const job = pending.shift();
+      if (job.expired()) job.cancel();
+      else { job.start(); break; }
+    }
+  }
+  return {
+    schedule(job) { pending.push(job); advance(); },
+    advance,
+    cancel() { for (const job of pending.splice(0)) job.cancel(); },
+  };
+}
+
 export function createPreviewSendController({
   now = Date.now,
   timeoutMs = ASK_TIMEOUT_MS,
@@ -254,12 +272,18 @@ export function createPreviewSendController({
   submitText,
   onStart,
   onFinish,
+  scheduleApproval = job => job.start(),
+  approvalEpoch = () => 0,
   createId = randomUUID,
 }) {
   const inflightAsks = new Set();
   return async function send(body) {
     if (!body || typeof body !== 'object' || body.role || body.spaceId ||
         typeof body.text !== 'string' || !body.text.trim() || body.text.length > 16000) throw Error('invalid_send');
+    if (body.acknowledge === true && !onlyKeys(body, ['acknowledge','text','askId','permission','timezone','dispatchProject'])) {
+      throw Error('invalid_send');
+    }
+    const epoch = approvalEpoch();
     const hasAskId = body.askId !== undefined && body.askId !== null && body.askId !== '';
     if (hasAskId && (typeof body.askId !== 'string' || !body.askId.trim())) throw Error('invalid_ask');
     const askId = hasAskId ? body.askId : undefined;
@@ -330,6 +354,7 @@ export function createPreviewSendController({
           if (!permissions) throw Error('permissions_unavailable');
           const currentSource = source();
           if (!currentSource) throw Error('permission_source_unavailable');
+          if (epoch !== approvalEpoch()) throw Error('permission_closed');
           const actorSource = { ...currentSource, runId };
           claimed = permissions.claim({
             requestId: card.requestId,
@@ -359,7 +384,6 @@ export function createPreviewSendController({
         ...(typeof body.timezone === 'string' ? {timezone:body.timezone} : {}),
         attachments: runAttachments, permissionMode: permissionMode(),
         ...(permission ? { permission } : {}) };
-      onStart(run,body);
       const finish = status => {
         if (claimed?.decision === 'allow' && status !== 'completed') {
           // Conditional UPDATE only touches still-claimed rows, never an execution receipt.
@@ -373,6 +397,7 @@ export function createPreviewSendController({
       }
       const resume = async () => {
         try {
+          onStart(run,body);
           const receipt = await submitText(body.text.trim(), run.id);
           run.receipt = receipt;
           if (askId !== undefined && !claimed) {
@@ -393,8 +418,16 @@ export function createPreviewSendController({
         // claim() is the durable decision. Never wait for tool/model I/O
         // before acknowledging it, or turn later errors into an HTTP retry.
         const accepted = permissionReceipt(claimed, {...claimed.source, askId, requestId:claimed.requestId}, now());
-        run.submission = resume();
-        run.submission.catch(() => {}); // resume records uncertainty and finishes the turn
+        scheduleApproval({
+          expired: () => now() >= claimed.expiresAt,
+          cancel: () => {
+            if (permission.allow) permissions.finish(claimed.requestId, 'failed', null, now());
+          },
+          start() {
+            run.submission = resume();
+            run.submission.catch(() => {}); // resume records uncertainty and finishes the turn
+          },
+        });
         return accepted;
       }
       return await resume();
@@ -1692,7 +1725,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     } else Promise.resolve(tasks.kick()).catch(() => {});
     return created;
   }
+  let approvalGeneration = 0;
+  const approvals = createApprovalQueue(() => Boolean(current || closed));
   const sendController = createPreviewSendController({
+    approvalEpoch: () => approvalGeneration,
+    scheduleApproval: job => current?.stopRequested || closed ? job.cancel() : approvals.schedule(job),
     now, meta, patch, selection,
     permissionMode: permission,
     attachments, localProvider, quoteOf, fileOf, permissions, source,
@@ -1725,9 +1762,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     onFinish(run, status) {
       run.leaves?.finish(status==='completed' && !run.ask);
       if(status!=='completed' && run.browserLease===browserLeases.get(MAIN_BROWSER)?.lease)releaseBrowser(MAIN_BROWSER);
+      if (status !== 'completed' && run.ask?.permission && run.replyId) {
+        permissions.revoke(run.ask.permission.requestId, run.replyId);
+      }
       if (current === run) { terminal = status; current = undefined; if (!closed) upkeep.touch(); }
       if (status === 'completed' && !run.ask && run.replyId) notice({id:run.replyId, kind:'chat', sessionId:mainSessionId});
       if (run.userId) patch(run.userId, { turn: status });
+      if (closed || run.stopRequested || status === 'stopped' || status === 'cancelled') approvals.cancel();
+      else approvals.advance();
     },
   });
   async function state() {
@@ -2080,7 +2122,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (!turn || body.id !== turn.id) throw Error();
       if (!turn.receipt && turn.submission) await turn.submission;
       if (!turn.receipt || current !== turn) throw Error();
-      if (await turn.receipt.stop() !== 'accepted' && current === turn) throw Error();
+      approvalGeneration++;
+      turn.stopRequested = true;
+      try {
+        if (await turn.receipt.stop() !== 'accepted' && current === turn) throw Error();
+      } catch (error) {
+        turn.stopRequested = false;
+        throw error;
+      }
+      if (turn.ask?.permission && turn.replyId) permissions.revoke(turn.ask.permission.requestId, turn.replyId);
+      if (current === turn) approvals.cancel();
       return {};
     }
     if (path === '/attachment') {
@@ -2090,7 +2141,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (body?.op === 'cancel') return attachments.cancel(body);
       throw Error();
     }
-    if (saving || current) throw Error(body?.acknowledge === true ? 'ask_busy' : 'busy');
+    const approving = path === '/send' && body?.acknowledge === true && body.askId && body.permission;
+    if (saving || (current && (!approving || current.stopRequested))) throw Error(approving ? 'ask_busy' : 'busy');
     saving = true;
     try {
       if (path === '/test') {
@@ -2190,6 +2242,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       toolRuntime.close?.();
     }
     closed = true;
+    approvals.cancel();
     connections.cancel();
     await pump.close().catch(() => {});
     transport.close();

@@ -169,6 +169,11 @@ export function createPermissionStore({ db, now = Date.now }) {
     return get(requestId);
   }
 
+  function revoke(requestId, messageId) {
+    const row = get(requestId);
+    return row?.messageId === messageId && expireStmt.run(now(), requestId).changes === 1;
+  }
+
   function finish(requestId, outcome, result, nowMs = now()) {
     if (outcome !== 'executed' && outcome !== 'failed') throw Error('permission_outcome_invalid');
     if (!Number.isFinite(nowMs)) throw Error('permission_time_invalid');
@@ -188,7 +193,7 @@ export function createPermissionStore({ db, now = Date.now }) {
     return res.changes ?? 0;
   }
 
-  return Object.freeze({ get, create, claim, finish, markUncertain, recoverInterrupted });
+  return Object.freeze({ get, create, claim, revoke, finish, markUncertain, recoverInterrupted });
 }
 
 export function projectPermissionAsk(ask, record, nowMs = Date.now()) {
@@ -217,6 +222,9 @@ export function projectPermissionAsk(ask, record, nowMs = Date.now()) {
         answeredAt: record.decisionAt ?? record.claimedAt ?? ask.answeredAt,
         permission: merged,
       };
+    }
+    if (record.outcome === 'expired') {
+      return { ...ask, status: 'skipped', skippedAt: record.completedAt ?? nowMs, permission: merged };
     }
     if (ask.status === 'pending' && Number.isFinite(record.expiresAt) && nowMs >= record.expiresAt) {
       return { ...ask, status: 'skipped', skippedAt: record.expiresAt, permission: merged };

@@ -114,7 +114,7 @@ function decision(permission, value = 'allow', overrides = {}) {
   };
 }
 
-function makeHarness({ clock = base, sourceSession = 's1', submitText, selection } = {}) {
+function makeHarness({ clock = base, sourceSession = 's1', submitText, selection, scheduleApproval, approvalEpoch } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE preview_messages (id TEXT PRIMARY KEY, meta TEXT NOT NULL)');
   const read = db.prepare('SELECT meta FROM preview_messages WHERE id=?');
@@ -143,6 +143,7 @@ function makeHarness({ clock = base, sourceSession = 's1', submitText, selection
       submissions.push({ text, id });
       return { stop: async () => 'accepted', completion: Promise.resolve({ status: 'completed' }) };
     }),
+    scheduleApproval, approvalEpoch,
     onStart(run) { runs.push(run); },
     onFinish() {},
     createId: () => 'run-' + (runs.length + 1),
@@ -464,7 +465,8 @@ console.log('PASS: P2b structured permission decisions persisted, bounded, one-t
   h.seed('a', askFor(a));
 
   const approve = {text:'允许',askId:'a',permission:decision(a),acknowledge:true};
-  const result = await Promise.race([h.controller(approve),new Promise(r=>setImmediate(()=>r('blocked')))]);
+  await assert.rejects(h.controller({...approve, file:{}}), /invalid_send/);
+  const result = await Promise.race([h.controller({...approve,timezone:'Asia/Shanghai'}),new Promise(r=>setImmediate(()=>r('blocked')))]);
   assert.equal(result.accepted,true,'approval blocked on tool');
   const owner = {...a.source, requestId:a.requestId, askId:'a'};
   const query = () => permissionReceipt(h.permissions.get(a.requestId),owner,h.time.now);
@@ -486,5 +488,57 @@ console.log('PASS: P2b structured permission decisions persisted, bounded, one-t
   await new Promise(r=>setImmediate(r));
   assert.equal(h.permissions.get(b.requestId).outcome,'denied');
   assert.equal(executions,1);
+  h.db.close();
+}
+
+// Accept while generating without replacing the current model's turn.
+{
+  const {createApprovalQueue} = await import('./bunny-preview.mjs');
+  let busy = true;
+  const queue = createApprovalQueue(() => busy);
+  const h = makeHarness({scheduleApproval:queue.schedule});
+  function submit(id) {
+    const card = permissionCardFor(h.time.now);
+    h.seed(id, askFor(card));
+    return {card,body:{text:'允许',askId:id,permission:decision(card),acknowledge:true}};
+  }
+  const a = submit('a'), b = submit('b');
+  assert.equal((await h.controller(a.body)).accepted,true);
+  assert.equal((await h.controller(b.body)).accepted,true);
+  assert.equal(h.runs.length,0);
+  busy = false;
+  queue.advance();
+  assert.equal(h.runs.length,1);
+  queue.cancel();
+  queue.advance();
+  assert.equal(h.runs.length,1);
+  assert.equal(h.permissions.get(b.card.requestId).outcome,'failed');
+  await assert.rejects(h.controller(b.body),/closed/);
+  busy = true;
+  const c = submit('c');
+  await h.controller(c.body);
+  h.time.now += 60001;
+  busy = false;
+  queue.advance();
+  assert.equal(h.runs.length,1);
+  assert.equal(h.permissions.get(c.card.requestId).outcome,'failed');
+  const d = submit('d');
+  assert.equal(h.permissions.revoke(d.card.requestId,'other'),false);
+  assert.equal(h.permissions.revoke(d.card.requestId,'d'),true);
+  await assert.rejects(h.controller(d.body),/closed/);
+  assert.equal(projectPermissionAsk(askFor(d.card),h.permissions.get(d.card.requestId),h.time.now).status,'skipped');
+  h.db.close();
+}
+
+// A stop during asynchronous model selection invalidates the in-flight decision.
+{
+  let epoch = 0;
+  const h = makeHarness({approvalEpoch:()=>epoch});
+  const card = permissionCardFor(base);
+  h.seed('stale',askFor(card));
+  const pending = h.controller({text:'允许',askId:'stale',permission:decision(card),acknowledge:true});
+  epoch++;
+  await assert.rejects(pending,/permission_closed/);
+  assert.equal(h.submissions.length,0);
   h.db.close();
 }
