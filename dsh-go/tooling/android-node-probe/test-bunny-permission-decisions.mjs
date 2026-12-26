@@ -449,3 +449,42 @@ const target = () => ({ f1: { id: 'f1', name: 'joke.txt', folder: '', mime: 'tex
 }
 
 console.log('PASS: P2b structured permission decisions persisted, bounded, one-time and restart-safe');
+
+// The host decision, tool result and model continuation have separate clocks.
+{
+  const {permissionReceipt} = await import('./bunny-permissions.mjs');
+  const tool = Promise.withResolvers(), model = Promise.withResolvers();
+  let executions = 0;
+  const h = makeHarness({ submitText: async () => {
+    await tool.promise;
+    if (h.runs.at(-1).permission.allow) executions++;
+    return { completion: model.promise };
+  } });
+  const a = permissionCardFor(base), b = permissionCardFor(base);
+  h.seed('a', askFor(a));
+
+  const approve = {text:'允许',askId:'a',permission:decision(a),acknowledge:true};
+  const result = await Promise.race([h.controller(approve),new Promise(r=>setImmediate(()=>r('blocked')))]);
+  assert.equal(result.accepted,true,'approval blocked on tool');
+  const owner = {...a.source, requestId:a.requestId, askId:'a'};
+  const query = () => permissionReceipt(h.permissions.get(a.requestId),owner,h.time.now);
+  assert.deepEqual(query(),result);
+  assert.throws(()=>permissionReceipt(h.permissions.get(a.requestId),{...owner,askId:'b'},h.time.now),/missing/);
+  assert.equal(executions,0);
+  await assert.rejects(h.controller(approve),/closed/);
+  tool.resolve();
+  await new Promise(r=>setImmediate(r));
+  h.permissions.finish(a.requestId,'executed',null,h.time.now);
+  h.time.now += 60_000;
+  assert.equal(query().outcome,'executed');
+  model.reject(Error('later_model_failure'));
+  await new Promise(r=>setImmediate(r));
+  assert.equal(h.permissions.get(a.requestId).outcome,'executed');
+  const freshB = permissionCardFor(h.time.now,{requestId:b.requestId});
+  h.seed('b',askFor(freshB));
+  await h.controller({text:'拒绝',askId:'b',permission:decision(freshB,'deny'),acknowledge:true});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(h.permissions.get(b.requestId).outcome,'denied');
+  assert.equal(executions,1);
+  h.db.close();
+}

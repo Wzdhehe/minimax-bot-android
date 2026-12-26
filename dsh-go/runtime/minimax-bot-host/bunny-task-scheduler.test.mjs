@@ -399,7 +399,12 @@ test('permission waits, claims once and resumes with the exact approved action',
   assert.equal((await scheduler.getTask('task-a')).state, 'waiting_approval');
   assert.equal(world.calls.submits.length, 1);
 
-  const resolved = await scheduler.resolvePermission({ requestId, decision: 'allow' });
+  for (const stale of [{sessionId:'task-b'}, {version:waiting.pendingRequest.version+1}]) {
+    await assert.rejects(scheduler.resolvePermission({requestId,decision:'allow',...stale}),
+      {message:'bunny_task_request_mismatch'});
+  }
+  const resolved = await scheduler.resolvePermission({ requestId, decision: 'allow',
+    sessionId:'task-a', version:waiting.pendingRequest.version });
   assert.equal(resolved.decision, 'allow');
   await waitFor(() => world.calls.submits.length === 2, 'approved round to start');
   assert.equal(world.calls.submits[1].content, '允许该操作，请继续。');

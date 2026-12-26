@@ -1510,7 +1510,7 @@ export function createBunnyTaskScheduler({
     });
   }
 
-  async function resolvePermission({ requestId, decision } = {}) {
+  async function resolvePermission({ requestId, decision, sessionId, version } = {}) {
     if (!identifier(requestId)) throw failure('bunny_task_invalid');
     if (decision !== 'allow' && decision !== 'deny') throw failure('bunny_task_decision_invalid');
     return withControl(async () => {
@@ -1518,6 +1518,8 @@ export function createBunnyTaskScheduler({
       expireRequestsLocked();
       const request = store.request(requestId);
       if (!request) throw failure('bunny_task_request_closed');
+      if ((sessionId !== undefined && sessionId !== request.sessionId) ||
+          (version !== undefined && version !== request.version)) throw failure('bunny_task_request_mismatch');
       if (request.kind !== TASK_REQUEST_KINDS.permission) throw failure('bunny_task_request_mismatch');
       if (request.status === TASK_REQUEST_STATUSES.expired) throw failure('bunny_task_request_expired');
       if (request.status !== TASK_REQUEST_STATUSES.pending) throw failure('bunny_task_request_closed');

@@ -1127,3 +1127,7 @@ flowchart LR
 | P2 | UI/分发收尾 | 中屏/平板/折叠屏、手机锁竖屏实机、profile帧率/长历史、通知、工作区项目绑定、设置占位项、许可证/品牌/源码提供义务 |
 
 **下一位的逐项任务、修改范围和停止条件见 [NEXT-AGENT](handoff/NEXT-AGENT.md)。** 不用百分比掩盖上述缺口。旧阶段历史可在[整理前的HANDOFF](https://github.com/Wzdhehe/minimax-bot-android/blob/e9d0bebd5fc2487b87d3b5a77b32c2107a0fe54e/docs/HANDOFF.md)查询；具体旧提交/API26/35组件证据仍在专题卡，不能当新产品全量验收。
+
+## V4 B · 主聊与任务权限审批
+
+从 e0703ca5 开始，678a2f63 到该基线审批相关文件无变化。主聊新增结构化 acknowledge 和只读回执，原客户端保持兼容。任务按会话、版本复验。延迟工具在旧路径阻塞响应，旧任务入口忽略错会话。修复后主聊与任务专项 Node 42/42，含模拟时钟延迟 60 秒后续跑失败、回执只读、A 执行一次与 B 拒绝零次。未测 Android。

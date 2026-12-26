@@ -230,3 +230,18 @@ export function projectPermissionAsk(ask, record, nowMs = Date.now()) {
     permission: { ...permission, unavailable: 'reissue_required' },
   };
 }
+
+// Read-only reconciliation after a lost HTTP response. Never expose tool
+// parameters, source text, raw result or another session's receipt.
+export function permissionReceipt(record, owner, nowMs) {
+  if (!record || record.requestId !== owner.requestId ||
+      !permissionSourceMatches(record.source, owner) ||
+      (owner.kind === 'main' && record.messageId !== owner.askId)) throw Error('permission_missing');
+  return {
+    requestId: record.requestId,
+    accepted: Boolean(record.decision),
+    decision: record.decision,
+    outcome: record.outcome ?? (record.decision ? 'claimed' : nowMs >= record.expiresAt ? 'expired' : 'pending'),
+    ...(owner.kind === 'main' && record.claimedBy?.runId ? {id:record.claimedBy.runId} : {}),
+  };
+}

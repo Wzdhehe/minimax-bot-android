@@ -37,7 +37,7 @@ import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
 import { createBindingLocalFileProvider } from './bunny-local-files.mjs';
-import { createPermissionStore, projectPermissionAsk, validatePermissionCard } from './bunny-permissions.mjs';
+import { permissionReceipt, createPermissionStore, projectPermissionAsk, validatePermissionCard } from './bunny-permissions.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import { randomUUID, timingSafeEqual, createHash } from 'node:crypto';
@@ -283,6 +283,7 @@ export function createPreviewSendController({
         if (!record || record.messageId !== askId) throw Error('permission_missing');
       }
     }
+      if (body.acknowledge === true && !card) throw Error('permission_missing');
       const model = await selection('assistant');
       if (!model) throw Error('model_unavailable');
       let fileInput = body.file;
@@ -359,27 +360,44 @@ export function createPreviewSendController({
         attachments: runAttachments, permissionMode: permissionMode(),
         ...(permission ? { permission } : {}) };
       onStart(run,body);
-      const finish = status => onFinish(run, status);
+      const finish = status => {
+        if (claimed?.decision === 'allow' && status !== 'completed') {
+          // Conditional UPDATE only touches still-claimed rows, never an execution receipt.
+          try { permissions.markUncertain?.(claimed.requestId, now(), 'turn_interrupted'); } catch {}
+        }
+        onFinish(run, status);
+      };
       if (claimed) {
         const latest = meta(askId)?.ask ?? {};
         patch(askId, { ask: { ...latest, status: 'answered', answeredAt: now(), answer: body.text.trim() } });
       }
-      try {
-        const receipt = await submitText(body.text.trim(), run.id);
-        run.receipt = receipt;
-        if (askId !== undefined && !claimed) {
-          const latest = meta(askId)?.ask ?? {};
-          patch(askId, { ask: { ...latest, status: 'answered', answeredAt: now(), answer: body.text.trim() } });
+      const resume = async () => {
+        try {
+          const receipt = await submitText(body.text.trim(), run.id);
+          run.receipt = receipt;
+          if (askId !== undefined && !claimed) {
+            const latest = meta(askId)?.ask ?? {};
+            patch(askId, { ask: { ...latest, status: 'answered', answeredAt: now(), answer: body.text.trim() } });
+          }
+          receipt.completion.then(result => finish(result.status), () => finish('unknown'));
+          return { id: run.id };
+        } catch (error) {
+          if (claimed && claimed.decision === 'allow') {
+            try { permissions.markUncertain?.(claimed.requestId, now(), 'submit_failed'); } catch {}
+          }
+          finish('unknown');
+          throw error;
         }
-        receipt.completion.then(result => finish(result.status), () => finish('unknown'));
-        return { id: run.id };
-      } catch (error) {
-        if (claimed && claimed.decision === 'allow') {
-          try { permissions.markUncertain?.(claimed.requestId, now(), 'submit_failed'); } catch {}
-        }
-        finish('unknown');
-        throw error;
+      };
+      if (claimed && body.acknowledge === true) {
+        // claim() is the durable decision. Never wait for tool/model I/O
+        // before acknowledging it, or turn later errors into an HTTP retry.
+        const accepted = permissionReceipt(claimed, {...claimed.source, askId, requestId:claimed.requestId}, now());
+        run.submission = resume();
+        run.submission.catch(() => {}); // resume records uncertainty and finishes the turn
+        return accepted;
       }
+      return await resume();
     } finally {
       if (held && askId !== undefined) inflightAsks.delete(askId);
     }
@@ -555,6 +573,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     async coordinate(ctx) {
       const run = current;
       run.userId = ctx.userId;
+      if (run.permission) patch(ctx.userId, {permissionDecision:true});
       run.source = { kind: 'main', sessionId: mainSessionId, runId: run.id, userMessageId: ctx.userId };
       const recent=chiefControl.recent();
       run.selectProject=async id=>{
@@ -2013,8 +2032,15 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       return tasks.answerRequest({ requestId: body.requestId, text: body.text });
     }
     if (path === '/task/permission') {
-      if (!onlyKeys(body, ['requestId', 'decision'])) throw Error('bunny_task_invalid');
-      return tasks.resolvePermission({ requestId: body.requestId, decision: body.decision });
+      if (!onlyKeys(body, ['requestId', 'decision', 'sessionId', 'version'])) throw Error('bunny_task_invalid');
+      return tasks.resolvePermission(body);
+    }
+    if (path === '/permission' && body?.op === 'receipt') {
+      if (typeof body.requestId !== 'string') throw Error('permission_missing');
+      const owner = body.askId != null
+        ? {kind:'main', sessionId:mainSessionId, askId:body.askId}
+        : {kind:'task', sessionId:body.sessionId};
+      return permissionReceipt(permissions.get(body.requestId), {...owner, requestId:body.requestId}, now());
     }
     if (path === '/permission') {
       if (!PERMISSIONS.includes(body?.mode)) throw Error();
@@ -2023,7 +2049,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     }
     if (path === '/stop') {
       const turn = current;
-      if (!turn?.receipt || body.id !== turn.id) throw Error();
+      if (!turn || body.id !== turn.id) throw Error();
+      if (!turn.receipt && turn.submission) await turn.submission;
+      if (!turn.receipt || current !== turn) throw Error();
       if (await turn.receipt.stop() !== 'accepted' && current === turn) throw Error();
       return {};
     }
@@ -2034,7 +2062,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (body?.op === 'cancel') return attachments.cancel(body);
       throw Error();
     }
-    if (saving || current) throw Error();
+    if (saving || current) throw Error(body?.acknowledge === true ? 'ask_busy' : 'busy');
     saving = true;
     try {
       if (path === '/test') {
