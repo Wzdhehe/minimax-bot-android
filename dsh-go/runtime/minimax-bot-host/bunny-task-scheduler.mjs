@@ -440,11 +440,6 @@ export function createBunnyTaskScheduler({
   const store = createStore(rawDb, now);
   // A receipt references the original queue row. No second copy of user text.
   rawDb.exec('CREATE TABLE IF NOT EXISTS bunny_task_steering(input_id INTEGER UNIQUE NOT NULL,turn_id TEXT NOT NULL)');
-  // Mark only the UI append path. Never infer user policy from peer, scheduled or Chief text.
-  rawDb.exec('CREATE TABLE IF NOT EXISTS bunny_user_guidance(input_id INTEGER PRIMARY KEY REFERENCES bunny_task_inputs(input_id) ON DELETE CASCADE)');
-  const markGuidance=rawDb.prepare('INSERT INTO bunny_user_guidance VALUES(?)');
-  const guidance=rawDb.prepare(`SELECT i.content FROM bunny_task_inputs i JOIN bunny_user_guidance g USING(input_id)
-    WHERE i.session_id=? AND i.state NOT IN ('cancelled','held') ORDER BY i.input_id`);
   const recordSteer=rawDb.prepare('INSERT INTO bunny_task_steering VALUES(?,?)');
   const settleSteer=rawDb.prepare(`UPDATE bunny_task_inputs SET state=?,updated_at_ms=?
     WHERE session_id=? AND turn_id=? AND state='submitted'
@@ -1419,7 +1414,7 @@ export function createBunnyTaskScheduler({
     return rows.map(publicRequest);
   }
 
-  async function append({ sessionId, text, requestId, extras, interruptVersion, preferSteering, rework, expectedVersion, scheduled, peerWake, onPeerQueued, onUserAppend } = {}) {
+  async function append({ sessionId, text, requestId, extras, interruptVersion, preferSteering, rework, expectedVersion, scheduled, peerWake, onPeerQueued, onUserAppend, onUserConstraint } = {}) {
     if (!identifier(sessionId)) throw failure('bunny_task_invalid');
     const content = cleanText(text, TASK_LIMITS.text);
     const id = requestId === undefined || requestId === null || requestId === ''
@@ -1476,9 +1471,11 @@ export function createBunnyTaskScheduler({
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
         if (peerWake) onPeerQueued?.(view);
-        if (!peerWake && !scheduled && !rework && onUserAppend) {
-          markGuidance.run(inserted.inputId);
-          if (!extras) onUserAppend(inserted);
+        if (!peerWake && !scheduled && !rework) {
+          // The browser owner must see the user's exact instruction before
+          // admission, including turns with a quote or an attachment.
+          onUserConstraint?.(sessionId, content);
+          if (!extras) onUserAppend?.(inserted);
         }
         const nextState = WAITING_STATES.has(runtime.state)
           ? runtime.state
@@ -1914,7 +1911,6 @@ export function createBunnyTaskScheduler({
     append,
     answerRequest,
     interrupt, changeQueue, accept, takeSteering, restoreSteering,
-    userGuidance: sessionId => guidance.all(sessionId).map(row=>row.content),
     // Admission is already durable but fenced. Serialize the final CAS with
     // user append, cancellation and restart without taking over a live round.
     closeForSuccessor(id,version,child,valid) {

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_timeline.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'bunny_test_support.dart';
@@ -211,6 +212,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final client = FakeBunnyClient();
+    // The Linux test binding has no Android sampler. Complete the platform
+    // call so its one-second timeout cannot outlive the first chat widget.
+    const channel = MethodChannel('dsh/diagnostics');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => <String,dynamic>{});
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final dayOne = _at(2026, 11, 6, 23, 50);
     final fourLater = dayOne + 4 * 60 * 1000;
     final dayTwo = _at(2026, 11, 7, 0, 10);

@@ -1134,7 +1134,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const run = {
         widgetsEnabled:widgets.enabled, id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
         peerOnly:Boolean(round.peerWake),
-        userGuidance:()=>tasks.userGuidance(ctx.sessionId),
         takeSteering:async()=>{
           const items=await tasks.takeSteering(ctx.sessionId,round.runId);
           if(items.length) taskRecorder.clearThinking(ctx.sessionId,round.runId);
@@ -2094,16 +2093,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if (Number.isSafeInteger(file.size)) extras.fileSize = file.size;
       }
       const result=await tasks.append({
-        onUserAppend:inserted=>{
-          routes.user(body.sessionId,body.text);
-          upkeep.capture(inserted);
-        },
+        onUserConstraint:(id,text)=>routes.user(id,text),
+        onUserAppend:upkeep.capture,
         ...(Object.keys(extras).length ? { extras } : {}),
         sessionId: body.sessionId, text: body.text, interruptVersion:body.interruptVersion,
         ...(body.requestId !== undefined ? { requestId: body.requestId } : {}),
       });
       if (!result.reused) {
-        if(Object.keys(extras).length)routes.user(body.sessionId,body.text);
         if(!routes.allowed(body.sessionId))releaseBrowser(body.sessionId);
         links.invalidate(body.sessionId);
       }
