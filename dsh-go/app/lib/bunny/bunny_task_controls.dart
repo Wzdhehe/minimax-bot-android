@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'bunny_permission_panel.dart';
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
 import 'plugin_compat/device_approval.dart';
@@ -21,6 +22,7 @@ class BunnyTaskRequestCard extends StatefulWidget {
     required this.request,
     required this.onAnswer,
     required this.onPermission,
+    this.panel = false,
     this.interactive = false,
     this.pending = false,
     this.compact = false,
@@ -32,6 +34,7 @@ class BunnyTaskRequestCard extends StatefulWidget {
   final BunnyTaskRequest request;
   final Future<void> Function(String answer) onAnswer;
   final Future<void> Function(String decision) onPermission;
+  final bool panel;
   final bool interactive;
   final bool pending;
   final bool compact;
@@ -390,6 +393,19 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
 
   Widget _manual(BuildContext context, ThemeData theme, ColorScheme colors, bool zh, BunnyTaskRequest request) {
     final isPermission = request.kind == 'permission';
+    if (widget.panel && isPermission && _canAct) {
+      final question = request.question ?? _steps.firstOrNull?.question ?? '';
+      return ApprovalBody(
+        key: Key('bunny.task.request.${request.requestId}'),
+        id: request.requestId,
+        source: [_label('任务', 'Task'), ?widget.taskTitle].join(' · '),
+        high: request.permissionRisk == 'high',
+        question: question.isEmpty ? request.permissionAction ?? '' : question,
+        buttonKey: (choice) => Key('bunny.task.request.$choice.${request.requestId}'),
+        target: request.permissionAction == 'browser' ? BunnyBrowserTarget(task: request.sessionId,question: question) : null,
+        submit: _submitPermission, error: _error,
+      );
+    }
     final status = request.status;
     final statusColor = status == 'pending'
         ? colors.tertiary

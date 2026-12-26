@@ -5291,6 +5291,102 @@ abstract class L10n {
   /// **'知乎'**
   String get brandZhihu;
 
+  /// No description provided for @bunnyApprovalTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'待审批'**
+  String get bunnyApprovalTitle;
+
+  /// No description provided for @bunnyApprovalMinimize.
+  ///
+  /// In zh, this message translates to:
+  /// **'最小化审批'**
+  String get bunnyApprovalMinimize;
+
+  /// No description provided for @bunnyApprovalNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一项'**
+  String get bunnyApprovalNext;
+
+  /// No description provided for @bunnyApprovalAllow.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅允许一次'**
+  String get bunnyApprovalAllow;
+
+  /// No description provided for @bunnyApprovalDeny.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝'**
+  String get bunnyApprovalDeny;
+
+  /// No description provided for @bunnyApprovalSubmitting.
+  ///
+  /// In zh, this message translates to:
+  /// **'提交中…'**
+  String get bunnyApprovalSubmitting;
+
+  /// No description provided for @bunnyApprovalUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'未确认是否受理，请刷新核对。不会自动重试。'**
+  String get bunnyApprovalUnknown;
+
+  /// No description provided for @bunnyApprovalPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未受理，请核对后再决定。'**
+  String get bunnyApprovalPending;
+
+  /// No description provided for @bunnyApprovalMain.
+  ///
+  /// In zh, this message translates to:
+  /// **'Bunny 主聊'**
+  String get bunnyApprovalMain;
+
+  /// No description provided for @bunnyApprovalTask.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务'**
+  String get bunnyApprovalTask;
+
+  /// No description provided for @bunnyApprovalHigh.
+  ///
+  /// In zh, this message translates to:
+  /// **'高风险'**
+  String get bunnyApprovalHigh;
+
+  /// No description provided for @bunnyApprovalNormal.
+  ///
+  /// In zh, this message translates to:
+  /// **'普通风险'**
+  String get bunnyApprovalNormal;
+
+  /// No description provided for @bunnyApprovalCreate.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建项目'**
+  String get bunnyApprovalCreate;
+
+  /// No description provided for @bunnyApprovalBrief.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新项目简报'**
+  String get bunnyApprovalBrief;
+
+  /// No description provided for @bunnyApprovalHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容已隐藏，请先核对来源'**
+  String get bunnyApprovalHidden;
+
+  /// No description provided for @bunnyApprovalAccepted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已受理，等待执行结果'**
+  String get bunnyApprovalAccepted;
+
   /// No description provided for @bunnyBrowserExpand.
   ///
   /// In zh, this message translates to:

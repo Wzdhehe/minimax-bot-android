@@ -3038,6 +3038,54 @@ class L10nEn extends L10n {
   String get brandZhihu => 'Zhihu';
 
   @override
+  String get bunnyApprovalTitle => 'Pending approvals';
+
+  @override
+  String get bunnyApprovalMinimize => 'Minimize approvals';
+
+  @override
+  String get bunnyApprovalNext => 'Next request';
+
+  @override
+  String get bunnyApprovalAllow => 'Allow once';
+
+  @override
+  String get bunnyApprovalDeny => 'Deny';
+
+  @override
+  String get bunnyApprovalSubmitting => 'Submitting…';
+
+  @override
+  String get bunnyApprovalUnknown => 'Receipt unknown. Refresh to check. No automatic retry.';
+
+  @override
+  String get bunnyApprovalPending => 'Not accepted yet. Check before deciding again.';
+
+  @override
+  String get bunnyApprovalMain => 'Bunny chat';
+
+  @override
+  String get bunnyApprovalTask => 'Task';
+
+  @override
+  String get bunnyApprovalHigh => 'High risk';
+
+  @override
+  String get bunnyApprovalNormal => 'Normal risk';
+
+  @override
+  String get bunnyApprovalCreate => 'Create project';
+
+  @override
+  String get bunnyApprovalBrief => 'Update project brief';
+
+  @override
+  String get bunnyApprovalHidden => 'Content hidden. Check the source first.';
+
+  @override
+  String get bunnyApprovalAccepted => 'Accepted, awaiting execution result';
+
+  @override
   String get bunnyBrowserExpand => 'Full screen';
 
   @override

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'bunny_permission_panel.dart';
 
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
@@ -34,6 +35,7 @@ class BunnyAskCard extends StatefulWidget {
     this.now,
     this.timeoutSeconds = 60,
     this.busy = false,
+    this.panel = false,
   });
 
   final String messageId;
@@ -44,6 +46,7 @@ class BunnyAskCard extends StatefulWidget {
   final DateTime Function()? now;
   final int timeoutSeconds;
   final bool busy;
+  final bool panel;
 
   @override
   State<BunnyAskCard> createState() => _BunnyAskCardState();
@@ -157,6 +160,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   void _syncTimer() {
     _timer?.cancel();
     _timer = null;
+    if (widget.panel) return; // Queue owns the deadline even while minimized.
     if (_status == 'pending' || (_status == 'skipped' && !_isPermission && _remaining > 0)) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     }
@@ -207,13 +211,13 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
 
   bool _picking = false;
 
-  Future<void> _submit() async {
+  Future<void> _submit([String? direct]) async {
     if (_isPermission) {
       if (!_isStructuredPermission || _status != 'pending' || _remaining <= 0) {
         if (mounted) setState(() {});
         return;
       }
-      final decision = _selectedPermissionDecision;
+      final decision = direct ?? _selectedPermissionDecision;
       final payload = decision == null ? null : _permissionPayload(decision);
       if (decision == null || payload == null || widget.onPermissionDecision == null || widget.busy) return;
       if (_picking) return;
@@ -472,6 +476,9 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
     }
     if (_isPermission && !_isStructuredPermission && effective == 'pending') effective = 'invalid';
     final steps = _steps;
+    if (widget.panel && (effective != 'pending' || !_isStructuredPermission || steps.length != 1)) {
+      return ApprovalHistory(widget.ask);
+    }
     final mode = BunnyHome.mediaMode(context);
     final question = steps.firstOrNull?['question'];
     if (effective == 'pending' && _isStructuredPermission && !widget.busy && steps.length == 1 &&
@@ -506,6 +513,17 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   }
 
   Widget _manual(BuildContext context, ColorScheme colors, Map<String, dynamic>? permission, String effective, List<Map<String, dynamic>> steps) {
+    if (widget.panel && effective == 'pending' && permission != null && steps.length == 1) {
+      final action = permission['action'];
+      final question = '${steps.single['question']}';
+      return ApprovalBody(
+        id: permission['requestId'] as String, source: _label('Bunny 主聊', 'Bunny chat'),
+        question: question, high: permission['risk'] == 'high',
+        buttonKey: (choice) => Key('bunny.approval.$choice.${widget.messageId}'),
+        target: action == 'browser' ? BunnyBrowserTarget(task:BunnyBrowser.mainOwner,question:question) : null,
+        submit: (choice) => _submit(choice),
+      );
+    }
     final answer = widget.ask['answer'] as String?;
     final canEdit = _isPermission
         ? (effective == 'pending' && _isStructuredPermission)

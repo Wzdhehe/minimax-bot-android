@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'bunny_permission_panel.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -201,9 +202,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
 
   Future<void> _resolveTaskPermission(String requestId, String decision) async {
-    await widget.call('task/permission', {'requestId': requestId, 'decision': decision});
-    if (!mounted) return;
-    await _load();
+    final request = _task?.pendingRequest;
+    if (request == null || request.requestId != requestId || request.sessionId != widget.sessionId) {
+      throw StateError('permission_closed');
+    }
+    await decideTaskPermission(widget.call, request, decision);
+    if (mounted) unawaited(_load());
   }
 
   void _showActionError(String text) {
@@ -756,7 +760,14 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                         ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.22),
                           child:SingleChildScrollView(child:bubble({'role':'assistant','id':'__draft__','text':preview,'_stream':true}))),
                       if (_task?.queuedMessages.isNotEmpty == true) _queueBar(_task!, restore),
-                      if (_task != null && !_isCancelled(_task!.state)) composer,
+                      if (_task != null && !_isCancelled(_task!.state))
+                        BunnyApprovalQueue([
+                          if (pending != null && pending.kind == 'permission' && _isActionableRequest(pending))
+                            (id:pending.requestId,expires:taskDeadline(pending),
+                              child:BunnyTaskRequestCard(request:pending,panel:true,interactive:true,pending:true,
+                                taskTitle:title,onAnswer:(text)=>_answerTaskRequest(pending.requestId,text),
+                                onPermission:(decision)=>_resolveTaskPermission(pending.requestId,decision))),
+                        ], call: widget.call, composer: composer, onReconciled: _load),
                     ],
                   ),
                 ),
@@ -769,6 +780,17 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
 
   Widget _requestCard(BunnyTaskRequest request, {bool pending = false}) {
+    if (request.kind == 'permission') {
+      final label = switch (request.outcome) {
+        'executed' => _zh ? '已执行' : 'Executed',
+        'failed' => _zh ? '执行失败' : 'Execution failed',
+        'needs_review' => _zh ? '结果待核对' : 'Check result',
+        _ => bunnyTaskRequestStatusLabel(request, _zh),
+      };
+      final summary = approvalPreview(request.question ?? '', zh: _zh).split('\n').first;
+      return Text([label, if (summary.isNotEmpty) summary].join(' · '), maxLines: 2,
+        overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall);
+    }
     return BunnyTaskRequestCard(
       request: request,
       interactive: _isActionableRequest(request),

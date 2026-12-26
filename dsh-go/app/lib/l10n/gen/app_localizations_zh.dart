@@ -2885,6 +2885,54 @@ class L10nZh extends L10n {
   String get brandZhihu => '知乎';
 
   @override
+  String get bunnyApprovalTitle => '待审批';
+
+  @override
+  String get bunnyApprovalMinimize => '最小化审批';
+
+  @override
+  String get bunnyApprovalNext => '下一项';
+
+  @override
+  String get bunnyApprovalAllow => '仅允许一次';
+
+  @override
+  String get bunnyApprovalDeny => '拒绝';
+
+  @override
+  String get bunnyApprovalSubmitting => '提交中…';
+
+  @override
+  String get bunnyApprovalUnknown => '未确认是否受理，请刷新核对。不会自动重试。';
+
+  @override
+  String get bunnyApprovalPending => '尚未受理，请核对后再决定。';
+
+  @override
+  String get bunnyApprovalMain => 'Bunny 主聊';
+
+  @override
+  String get bunnyApprovalTask => '任务';
+
+  @override
+  String get bunnyApprovalHigh => '高风险';
+
+  @override
+  String get bunnyApprovalNormal => '普通风险';
+
+  @override
+  String get bunnyApprovalCreate => '创建项目';
+
+  @override
+  String get bunnyApprovalBrief => '更新项目简报';
+
+  @override
+  String get bunnyApprovalHidden => '内容已隐藏，请先核对来源';
+
+  @override
+  String get bunnyApprovalAccepted => '已受理，等待执行结果';
+
+  @override
   String get bunnyBrowserExpand => '全屏';
 
   @override

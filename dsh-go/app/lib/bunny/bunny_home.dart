@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'bunny_permission_panel.dart';
 import 'widgets/message.dart';
 import 'plugin_compat/mobile_pages.dart';
 import 'plugin_compat/mobile_bridge.dart';
@@ -1075,10 +1076,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _resolveTaskPermissionRequest(String requestId, String decision) async {
-    await client.call('task/permission', {'requestId': requestId, 'decision': decision});
+    final request = _taskRequests.where((entry) => entry.request.requestId == requestId).firstOrNull?.request;
+    if (request == null) throw StateError('permission_closed');
+    await decideTaskPermission(client.call, request, decision);
     if (!mounted) return;
     _removeTaskRequest(requestId);
-    await _refreshTaskInbox();
+    unawaited(_refreshTaskInbox());
   }
 
   void _showError(String text) {
@@ -1587,6 +1590,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   void _retry(BunnyData row) {
+    if (row['permissionDecision'] == true || _payloads['${row['id']}']?['permission'] != null) return;
     if (sending || waiting || !ready) return;
     final payload = _payloadForRow(row);
     _sendPayload(payload, replaceId: '${row['id']}');
@@ -1651,15 +1655,39 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await _sendPayload({'text': text, 'askId': id});
   }
 
-  Future<void> _answerPermission(String id, String decision, Map<String, dynamic> permission,
-      {bool deviceGrant = false}) async {
-    if (sending || waiting || !ready) {
-      if (deviceGrant) throw StateError('busy');
-      return;
-    }
-    final text = decision == 'allow' ? label('允许', 'Allow') : label('拒绝', 'Deny');
-    await _sendPayload({'text': text, 'askId': id, 'permission': permission}, propagateFailure: deviceGrant);
+  Future<void> _answerPermission(String id, String decision, BunnyData permission) async {
+    final result = await ApprovalLedger.shared.decide(client.call, 'send', {
+      'text': decision == 'allow' ? label('允许', 'Allow') : label('拒绝', 'Deny'),
+      'askId': id,
+      'permission': permission,
+      'acknowledge': true,
+    }, {'requestId': permission['requestId'], 'askId': id});
+    if (!mounted) return;
+    setState(() {
+      for (final row in messages.where((m) => m['id'] == id)) {
+        final ask = row['ask'];
+        if (ask is Map && ask['permission']?['requestId'] == permission['requestId']) {
+          row['ask'] = {
+            ...ask,
+            'status': 'answered',
+            'permission': {...ask['permission'] as Map, 'decision': result['decision'], 'outcome': result['outcome']},
+          };
+        }
+      }
+      waiting = true;
+      _activeId ??= result['id'] as String?;
+    });
+    _poll(++generation, _activeId);
   }
+
+  Widget _mainApproval(BunnyData row) => BunnyAskCard(
+    messageId: '${row['id']}',
+    panel: true,
+    ask: Map<String, dynamic>.from(row['ask'] as Map),
+    onSkip: _skipAsk,
+    onAnswer: _answerAsk,
+    onPermissionDecision: _answerPermission,
+  );
 
   Map<String, dynamic>? _assistantModelEntry() {
     final selected = data?['assistant'];
@@ -2512,7 +2540,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                 ],
               ),
             ),
-          if (ask is Map)
+          if (ask is Map && ask['permission'] is Map)
+            ApprovalHistory(ask)
+          else if (ask is Map)
             BunnyAskCard(
               messageId: id,
               ask: Map<String, dynamic>.from(ask),
@@ -2523,12 +2553,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               onAnswer: (id, text) {
                 closeDetail?.call();
                 return _answerAsk(id, text);
-              },
-              onPermissionDecision: (id, decision, permission) {
-                closeDetail?.call();
-                return _answerPermission(id, decision, permission,
-                    deviceGrant: decision == 'allow' && ask['permission'] is Map &&
-                        const {'browser', 'phone_flow'}.contains(ask['permission']['action']));
               },
               busy: sending || waiting,
             ),
@@ -3142,7 +3166,12 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             ],
           ),
           const SizedBox(height: 6),
-          BunnyTaskRequestCard(
+          if (request.kind == 'permission')
+            TextButton(
+              onPressed: () => _openTaskDetail(entry.task.sessionId, summary: entry.task, focusRequest: request.requestId),
+              child: Text(approvalPreview(entry.task.displayTitle(zh), zh: zh), maxLines: 1, overflow: TextOverflow.ellipsis),
+            )
+          else BunnyTaskRequestCard(
             key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${request.requestId}.${request.status}'),
             request: request,
             interactive: true,
@@ -3299,8 +3328,28 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       return ask is Map && ask['permission'] is Map && ask['status'] == 'pending';
     }
     final approvals = messages.where(approval).toList();
+    final pendingPermissions = <ApprovalEntry>[
+      for (final row in approvals)
+        (
+          id: '${row['ask']['permission']['requestId'] ?? ''}',
+          expires: approvalDeadline(row['ask']),
+          child: _mainApproval(row),
+        ),
+      for (final entry in _taskRequests)
+        if (entry.request.kind == 'permission' && entry.request.status == 'pending')
+          (
+            id: entry.request.requestId,
+            expires: taskDeadline(entry.request),
+            child: BunnyTaskRequestCard(
+              panel: true, interactive: true, pending: true, request: entry.request,
+              taskTitle: entry.task.displayTitle(Localizations.localeOf(context).languageCode == 'zh'),
+              onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),
+              onPermission: (decision) => _resolveTaskPermissionRequest(entry.request.requestId, decision),
+            ),
+          ),
+    ];
     final rows = <BunnyData>[
-      ...messages.where((row) => !approval(row)),
+      ...messages.where((row) => !approval(row) && row['permissionDecision'] != true),
       if (browserTask != null) {'id': '__browser__$browserTask', '_browser': true, 'role': 'assistant'},
       if (!failed)
         for (final entry in _taskRequests)
@@ -3564,7 +3613,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                     ],
                                   ),
                                 ),
-                              _composer(context, compact),
+                              BunnyApprovalQueue(pendingPermissions, call: client.call, composer: _composer(context, compact),
+                                onReconciled: () => _load(reconnect: false)),
                             ],
                           ),
                         ),

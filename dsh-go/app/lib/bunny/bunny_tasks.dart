@@ -64,6 +64,7 @@ class BunnyTaskRequest {
     required this.status,
     this.question,
     this.steps = const [],
+    this.version,
     this.permissionAction,
     this.permissionRisk,
     this.permissionTargetVersion,
@@ -114,6 +115,7 @@ class BunnyTaskRequest {
       status: _nonEmpty(map['status']) ?? 'pending',
       question: _nonEmpty(map['question']) ?? (steps.isEmpty ? null : steps.first.question),
       steps: steps,
+      version: map['version'] is int ? map['version'] as int : null,
       permissionAction: _nonEmpty(permission?['action']),
       permissionTargetVersion: _nonEmpty(permission?['deviceVersion']),
       permissionRisk: _nonEmpty(permission?['risk']),
@@ -133,6 +135,7 @@ class BunnyTaskRequest {
   final String status;
   final String? question;
   final List<BunnyTaskAskStep> steps;
+  final int? version;
   final String? permissionAction;
   final String? permissionRisk;
   final String? permissionTargetVersion;
@@ -972,6 +975,9 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
     final truncated = event['truncated'] == true;
     final eventId = _nonEmpty(event['eventId']) ?? 'seq:$seq';
 
+    // The request event already carries the decision. Never offer the model's
+    // synthetic permission continuation as a user message to quote or retry.
+    if (type == 'message.user' && payload['kind'] == 'permission') continue;
     if (type == 'message.user' || type == 'message.assistant') {
       draftList.add(_Draft(
         kind: BunnyTaskItemKind.message,
