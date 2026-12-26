@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'bunny_mmx.dart';
+import 'plugin_compat/device_approval.dart';
 import 'ubuntu/ubuntu.dart';
 import 'bunny_home.dart' show BunnyHome;
 import 'plugin_compat/mmx_dispatch.dart';
@@ -172,6 +173,20 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     });
     try {
       final request = widget.request;
+      if (decision == 'allow' && deviceActions.contains(request.permissionAction)) {
+        final question = _steps.single.question;
+        await approveDevice(
+          id: request.requestId, action: request.permissionAction!, question: question,
+          version: request.permissionTargetVersion, expires: request.permissionExpiresAtMs,
+          valid: () => mounted && _canAct && widget.request.requestId == request.requestId &&
+              request.permissionExpiresAtMs > DateTime.now().millisecondsSinceEpoch &&
+              widget.request.sessionId == request.sessionId && _steps.single.question == question &&
+              widget.request.permissionTargetVersion == request.permissionTargetVersion,
+          submit: () => widget.onPermission(decision),
+        );
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       if (isUbuntuTool(request.permissionAction) && decision == 'allow') {
         final mode = BunnyHome.mediaMode(context);
         await approveUbuntu(context, request.sessionId, request.requestId,

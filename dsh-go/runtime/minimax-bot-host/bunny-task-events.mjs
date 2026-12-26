@@ -180,6 +180,11 @@ export function projectAskCard(ask) {
       safePermission.action = permission.action;
     }
     if (permission.risk === 'high' || permission.risk === 'normal') safePermission.risk = permission.risk;
+    // Flutter needs only the opaque binding to authorize a native device card.
+    if (['android_calendar_list','android_alarm_set','android_clock_read','android_location_get'].includes(safePermission.action) &&
+        typeof permission.targetVersion === 'string' && /^[0-9a-f]{64}$/.test(permission.targetVersion)) {
+      safePermission.deviceVersion = permission.targetVersion;
+    }
     if (finiteTimestamp(permission.expiresAt)) safePermission.expiresAt = permission.expiresAt;
     if (Object.keys(safePermission).length) projected.permission = safePermission;
   }

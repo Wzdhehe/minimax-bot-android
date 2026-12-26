@@ -499,7 +499,11 @@ function permissionText(value, fallback) {
 function permissionQuestion(name, params, files, target = null) {
   if (name==='android_clock_read') return '允许将本机时间、时区和下一次闹钟时间发送给当前模型？';
   if (name==='android_alarm_set') return '允许打开系统时钟设置一次闹钟？请在时钟里核对。\n'+params.at.replace('T',' ')+' · '+(params.label||'无标签');
-  if (name==='android_location_get') return '允许前台读取一次大致位置并发送给当前模型？系统地理编码服务可能接收取整后的坐标，附近搜索可能使用城市和区县。可以拒绝并直接提供地标。';
+  if (name==='android_location_get') {
+    const detail=params.mode==='precise'?'精确经纬度':params.mode==='approximate'?'大致经纬度':
+      '城市和区县（系统地理编码服务会接收取整后的坐标）';
+    return '允许在前台定位一次，将'+detail+'发送给当前模型？';
+  }
   if (name==='android_calendar_list') return '允许读取本机可见日历，并将标题、起止时间和全天标记发送给当前模型？最多 25 条。\n'+params.start+' 至 '+params.end+'（不含结束日）';
   if (isRemote(name)) return '允许向外部 MCP 服务发送以下请求？可能产生外部操作。\n'+name+' · '+JSON.stringify(params);
   if (isUbuntu(name)) return ubuntuQuestion(name, params);

@@ -66,6 +66,7 @@ class BunnyTaskRequest {
     this.steps = const [],
     this.permissionAction,
     this.permissionRisk,
+    this.permissionTargetVersion,
     this.permissionExpiresAtMs = 0,
     this.createdAtMs = 0,
     this.resolvedAtMs = 0,
@@ -114,6 +115,7 @@ class BunnyTaskRequest {
       question: _nonEmpty(map['question']) ?? (steps.isEmpty ? null : steps.first.question),
       steps: steps,
       permissionAction: _nonEmpty(permission?['action']),
+      permissionTargetVersion: _nonEmpty(permission?['deviceVersion']),
       permissionRisk: _nonEmpty(permission?['risk']),
       permissionExpiresAtMs: permissionExpiresAt,
       createdAtMs: _positiveInt(map['createdAtMs']),
@@ -133,6 +135,7 @@ class BunnyTaskRequest {
   final List<BunnyTaskAskStep> steps;
   final String? permissionAction;
   final String? permissionRisk;
+  final String? permissionTargetVersion;
   final int permissionExpiresAtMs;
   final int createdAtMs;
   final int resolvedAtMs;
