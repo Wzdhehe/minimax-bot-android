@@ -1,0 +1,656 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-27",
+  "audit": "T-MCode-Bunny-Deep-Audit-V3",
+  "stage": "stage-3-context",
+  "evidenceLevel": "STATIC",
+  "baselines": {
+    "officialMain": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "mobileHead": "bf0c346062fe278a0be7203ca86ef613ccc5e0c8",
+    "officialRelease": "v0.8.5 (commit UNKNOWN)",
+    "previewPin": "787f87af8420e55fb7f3c51e254db696e6eb3ab2 (byte-identical for stage-3 files, not bundled/referenced)"
+  },
+  "official": {
+    "segmentProfile": {
+      "summaryHeadings": [
+        "目标与当前话题",
+        "进行中的事与下一步",
+        "刚完成的事",
+        "等待中的事",
+        "检索线索"
+      ],
+      "summaryHeadingsSource": "packages/local-runtime-v2/src/service/coordinator-text/contracts.ts:111",
+      "protocol": {
+        "file": "packages/local-runtime-v2/src/service/coordinator-text/segment-compaction.ts",
+        "line": 32,
+        "constant": "SEGMENT_PROTOCOL",
+        "ruleCount": 11,
+        "notes": [
+          "rules summarized in 10-COMPACTION-ALGORITHM.md 2.2",
+          "control text: buildSegmentControlText:134 (isolated), buildSegmentSharedPrefixControlText:165 (shared)",
+          "index line 240 chars: renderIndexLine:179; ledger line 400 chars: ledgerLines:183"
+        ]
+      },
+      "blocks": [
+        {
+          "tag": "ledger_delta",
+          "required": true,
+          "source": "packages/local-runtime-v2/src/service/coordinator-text/segment-compaction.ts:19"
+        },
+        {
+          "tag": "media_descriptions",
+          "required": true,
+          "mayBeEmpty": true,
+          "source": "packages/local-runtime-v2/src/service/coordinator-text/segment-compaction.ts:20",
+          "toleratedSlip": "output ending exactly at opening tag treated as empty block (output-parser.ts:98-100)"
+        }
+      ],
+      "parser": {
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/output-parser.ts",
+        "errorClass": "SegmentCheckpointFormatError (line 21)",
+        "entry": "parseSegmentCheckpoint (41)",
+        "strictRules": [
+          "exactly 5 sections in protocol order, heading literal match, non-empty body (54-81)",
+          "no stray text before first heading (63-66)",
+          "tail must match ledger_delta block then media_descriptions block (83-91)",
+          "each line is a JSON object, not array/null (109-120)",
+          "ledger allow-lists keys; unknown op/kind/reason/field throws (127-194, 220-231)",
+          "add scope default global; context_gap scope must match ^space:\\S+$; other kinds global only (179-182, 215-218)",
+          "replaces allowed only for correction (183-185)",
+          "close requires reason in done/answered/withdrawn; empty note treated as absent (141-159)",
+          "text 1..4000 chars after trim (32, 233-238)",
+          "source safe integer >= 1 (240-245)",
+          "media keys asset/source/description/seen; seen boolean; unseen description must start with 没有看过内容 (196-213)"
+        ],
+        "semanticChecksAfterParse": [
+          "resolveCheckpointReferences drops out-of-range source entries (segment-rebuild.ts:56)",
+          "resolveSummaryReferences maps 消息 N to [displayId] for summary references (segment-rebuild.ts:111)"
+        ]
+      },
+      "ledger": {
+        "kinds": [
+          "correction",
+          "constraint",
+          "open_question",
+          "context_gap"
+        ],
+        "closeReasons": [
+          "done",
+          "answered",
+          "withdrawn"
+        ],
+        "operations": {
+          "add": {
+            "allowedKeys": [
+              "op",
+              "kind",
+              "scope",
+              "text",
+              "replaces",
+              "source"
+            ],
+            "scopeDefault": "global",
+            "replacesOnlyFor": "correction"
+          },
+          "update": {
+            "allowedKeys": [
+              "op",
+              "id",
+              "text",
+              "source"
+            ]
+          },
+          "close": {
+            "allowedKeys": [
+              "op",
+              "id",
+              "reason",
+              "note",
+              "source"
+            ],
+            "reasonRequired": true,
+            "sourceOptional": true
+          }
+        },
+        "entryView": {
+          "id": "string",
+          "kind": "SegmentLedgerKind",
+          "scope": "string",
+          "text": "string",
+          "status": [
+            "active",
+            "superseded",
+            "done"
+          ],
+          "createdAtMs": "number",
+          "closedAtMs": "optional number",
+          "note": "closed entries injected for 7 days (contracts.ts:107)"
+        },
+        "writeSemantics": {
+          "update": "add + supersedes preserving kind/scope/replaces/expiresAtMs (bunny-compaction-features.ts:256)",
+          "reviewRefusal": "LEDGER_REVIEW_REFUSED content-review (ports.ts:69; bunny-compaction-features.ts:225)",
+          "transaction": "single transaction, operationId = compactionId:n (rebuild-pipeline.ts:392)"
+        }
+      },
+      "media": {
+        "lineFields": [
+          "asset",
+          "source",
+          "description",
+          "seen"
+        ],
+        "unseenPrefix": "没有看过内容",
+        "storageTable": "bunnyMediaDescriptions",
+        "repository": "packages/local-runtime-v2/src/service/bunny/conversation-search/media-descriptions.ts:30"
+      },
+      "header": {
+        "role": "compactionSummary",
+        "builder": "algorithm/handoff-header.ts:156 buildHeaderMessage",
+        "wrapper": [
+          "<bunny-handoff>",
+          "</bunny-handoff>"
+        ],
+        "wrapperSource": "coordinator-text/initialize.ts:41; contracts.ts:21-22",
+        "sectionOrder": [
+          "preamble",
+          "## 交接摘要",
+          "## 账本现行条目",
+          "## 任务状态快照（截至 …）",
+          "## 事项要点",
+          "## 检索提示",
+          "## 时间线索",
+          "## 重置说明 (reset only)",
+          "## 异常说明 (emergency only)"
+        ],
+        "constants": {
+          "HANDOFF_SUMMARY_HEADING": "packages/local-runtime-v2/src/service/coordinator-text/segment-compaction.ts:226",
+          "HANDOFF_SUMMARY_CUT_NOTE": "packages/local-runtime-v2/src/service/coordinator-text/segment-compaction.ts:217",
+          "HANDOFF_STATUS_CUT_NOTE": "packages/local-runtime-v2/src/service/coordinator-text/segment-compaction.ts:219",
+          "HANDOFF_SECTIONS_AFTER_SUMMARY": "packages/local-runtime-v2/src/service/coordinator-text/segment-compaction.ts:237",
+          "MAX_DETAILED_SPACES": {
+            "value": 4,
+            "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/handoff-header.ts",
+            "line": 27
+          },
+          "LAST_SECTION_RESERVE": {
+            "value": 0.25,
+            "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/handoff-header.ts",
+            "line": 29
+          }
+        },
+        "functions": [
+          "renderHandoffHeader (handoff-header.ts:67)",
+          "buildHeaderMessage (156)",
+          "handoffHeaderText (segment-compaction.ts:250)",
+          "handoffTimeLine (283)",
+          "handoffSummarySection (291)",
+          "handoffStatusHeading (299)",
+          "handoffResetNote (339)"
+        ]
+      },
+      "retention": {
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/retention.ts",
+        "sharesFromBudget": [
+          "recentTurns",
+          "userWords"
+        ],
+        "planRetention": 71,
+        "groupTurns": 106,
+        "turnItems": 117,
+        "reduceLastTurn": 151,
+        "lastTurnModes": [
+          "final_text",
+          "preview"
+        ],
+        "previewStartChars": 600,
+        "previewMinChars": 24,
+        "planOlderUserWords": 266,
+        "olderUserItem": 293,
+        "isUserWords": 324,
+        "noteMessage": 346,
+        "noteMessageShape": {
+          "role": "custom",
+          "customType": "bunny_segment_note",
+          "display": false
+        },
+        "deltaBlocks": "dropped during retention; non-running turn delta blocks dropped in composeSegmentReplacement (segment-rebuild.ts:217)"
+      },
+      "rebuild": {
+        "buildSegmentPrefix": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/segment-rebuild.ts:167",
+        "composeSegmentReplacement": 217,
+        "checkSegmentSize": 236,
+        "segmentPrefixDigestOf": 251
+      },
+      "commitChecks": {
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/segment-checks.ts",
+        "backgroundSizeRule": "checkSegmentSize: <= floor(softLine*0.8) and smaller than current (segment-rebuild.ts:236)",
+        "syncSizeRule": "sizeVerdict: afterTokens <= limit and <= currentTokens (61-70)",
+        "overSoftLineOnlyByTail": "prefixTokens <= floor(softLine*0.8) and totalTokens < currentTokens (78-89)",
+        "conflictCodes": [
+          "segment_changed",
+          "prefix_changed"
+        ],
+        "prefixConflict": 92,
+        "externalGrowth": 49,
+        "rebuiltPrefixLength": 29,
+        "exceedsToolResultWatermark": 12,
+        "watermarkBytes": 262144,
+        "externalGrowthRule": "max(0, shares.ledger - header.sectionTokens.ledger) when ledger refs exist (49-58)"
+      },
+      "triggers": {
+        "enum": [
+          "hard_line",
+          "mid_turn_hard_line",
+          "soft_line",
+          "model_switch",
+          "tool_result_watermark",
+          "manual",
+          "provider_recovery"
+        ],
+        "enumSource": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/trace.ts:15",
+        "reasonExtras": [
+          "emergency_rebuild",
+          "user_reset"
+        ],
+        "reasonSource": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/trace.ts:29"
+      },
+      "timings": {
+        "foregroundWaitMs": 120000,
+        "foregroundLimitMs": 180000,
+        "checkpointTimeoutMs": 300000,
+        "retryDelaysMs": [
+          60000,
+          300000,
+          900000
+        ],
+        "toolResultWatermarkBytes": 262144,
+        "idleTraceMs": 270000,
+        "cacheTtlMs": {
+          "messages": 300000,
+          "long": 3600000
+        },
+        "source": "request-decision.ts:34,36; checkpoint-request.ts:29; core.ts:41; segment-checks.ts:9; background.ts:23; prefix-freeze.ts:9,12"
+      },
+      "requestShapes": {
+        "shared_prefix": {
+          "systemPrompt": "main request snapshot (verbatim)",
+          "tools": "main request snapshot tools copy",
+          "messages": "projected records + final user control message (buildSegmentSharedPrefixControlText)",
+          "source": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/checkpoint-request.ts:123-139"
+        },
+        "isolated": {
+          "systemPrompt": "SEGMENT_PROTOCOL",
+          "tools": "none",
+          "messages": "buildIsolatedTranscript + control message (buildSegmentControlText)",
+          "source": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/checkpoint-request.ts:141-152"
+        },
+        "fallback": "shared -> isolated when shared response has a tool call (109-120)",
+        "effort": "low (37); isolated directly when current effort already in none/minimal/low (38, 100-102)",
+        "effortLowering": {
+          "openai-completions": "reasoning_effort",
+          "anthropic-messages": "payload.output_config",
+          "others": "payload.reasoning.effort",
+          "source": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/checkpoint-request.ts:248-266"
+        }
+      },
+      "failureReasons": [
+        "timeout",
+        "provider_error",
+        "tool_call",
+        "aborted",
+        "empty"
+      ],
+      "stateMachine": {
+        "states": [
+          "Idle",
+          "Building",
+          "Ready",
+          "Committing",
+          "Backoff"
+        ],
+        "transitions": [
+          {
+            "from": "Idle",
+            "to": "Building",
+            "when": "afterTurn over softLine/watermark, beforeLlm over hardLine, manual"
+          },
+          {
+            "from": "Building",
+            "to": "Ready",
+            "when": "generateRebuild passes validation"
+          },
+          {
+            "from": "Building",
+            "to": "Backoff",
+            "when": "request/format/size failure; failures+1; retryAt = now + delays[min(failures,3)-1]"
+          },
+          {
+            "from": "Backoff",
+            "to": "Idle",
+            "when": "retryAt reached (or force)"
+          },
+          {
+            "from": "Ready",
+            "to": "Committing",
+            "when": "commitReadyAtTurnStart at next Turn"
+          },
+          {
+            "from": "Committing",
+            "to": "Idle",
+            "when": "startSegment + afterSegmentCommitted"
+          },
+          {
+            "from": "Committing",
+            "to": "Ready",
+            "when": "prefixConflict / deferred / history write failure"
+          },
+          {
+            "from": "Ready",
+            "to": "Idle",
+            "when": "discardPending(provider_recovery/emergency/reset/superseded)"
+          },
+          {
+            "from": "Building",
+            "to": "Idle",
+            "when": "discardPending(generation+1, abort)"
+          }
+        ]
+      },
+      "compactionModel": {
+        "configFile": "packages/config/src/compaction-config.ts",
+        "modes": [
+          "off",
+          "cache_expired",
+          "always"
+        ],
+        "requestShapes": [
+          "shared_prefix",
+          "isolated"
+        ],
+        "defaults": {
+          "modelMode": "off (config.ts:1880)",
+          "betaDefault": "cache_expired if beta.compactionModel else off (config.ts:2256)",
+          "defaultCacheTtlSeconds": 3600,
+          "requestShape": "shared_prefix"
+        },
+        "selectionReasons": [
+          "mode_off",
+          "no_model",
+          "same_model",
+          "always",
+          "isolated_request",
+          "cache_expired",
+          "model_changed",
+          "cache_warm"
+        ],
+        "selectionSource": "packages/harness/src/agent-host/compaction/model/compaction-model-selection.ts:64-136",
+        "transport": "scope compaction, metric compact (compaction-model-transport.ts:18)",
+        "sharedPrefixSwitch": "local requestShape isolated overrides remote kill switch (host-compaction-model-wiring.ts:38)"
+      },
+      "reset": {
+        "noModelCall": true,
+        "separatorText": "新对话",
+        "unrepliedPreviewChars": 60,
+        "referenceRoute": {
+          "contextWindow": 200000,
+          "maxTokens": 32000
+        },
+        "resetIdPattern": "reset-${turnId}",
+        "recordFile": "bunny-context-reset.jsonl",
+        "source": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/reset.ts:32,37,89-176,178; runtime/emergency/context-reset.ts:20,24"
+      },
+      "emergency": {
+        "levels": [
+          "standard",
+          "image",
+          "tight",
+          "safety"
+        ],
+        "actions": [
+          "resend",
+          "rebuild",
+          "history_repair",
+          "config_rewrite"
+        ],
+        "resendReason": "bunny_resend",
+        "rebuildReason": "bunny_emergency_rebuild",
+        "levelsDetail": {
+          "image": "all image/video blocks -> text placeholder",
+          "tight": "image + drop thinking blocks",
+          "safety": "tight + running turn toolResult body moved to file leaving toolCall"
+        },
+        "environmentalStatuses": [
+          401,
+          403,
+          404,
+          429,
+          529
+        ],
+        "resendFirst": [
+          "server_error",
+          "incomplete_stream",
+          "empty_response",
+          "unknown",
+          "host_internal"
+        ],
+        "levelOf": {
+          "context_overflow": "standard",
+          "request_too_large": "image",
+          "image_limit": "image",
+          "safety": "safety",
+          "default": "tight"
+        },
+        "files": {
+          "state": "bunny-emergency.json",
+          "records": "bunny-emergency.jsonl",
+          "snapshotsDir": "snapshots",
+          "snapshotPattern": "^g\\d{12}--.+\\.jsonl$",
+          "artifactsDir": "emergency-rebuild",
+          "reportsDir": "reports/emergency-rebuild/"
+        },
+        "maxIncidents": 3,
+        "incidentSectionTokens": 1000,
+        "source": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/emergency/content.ts:82-108; emergency/session.ts:62-327; emergency/turn.ts:16-28; runtime/emergency/turn-failure-classification.ts:67-196; runtime/emergency/emergency-state.repository.ts:12-24,93,103; emergency/handoff.ts:18-19"
+      },
+      "defaultCheckpoint": {
+        "headings": [
+          "Goal",
+          "Constraints & Preferences",
+          "Completed Work",
+          "Current State",
+          "Blockers",
+          "Key Decisions",
+          "Pending User Asks",
+          "Critical Context & Relevant Files"
+        ],
+        "source": "packages/harness/src/compaction/algorithm/checkpoint-protocol.ts:6-64",
+        "schemaStatus": [
+          "exact",
+          "soft_fallback"
+        ],
+        "summaryRole": "compactionSummary",
+        "recentUserQueriesMax": 2,
+        "appendixNote": "RECENT_QUERY_PRECEDENCE_NOTE added when recent queries exist (checkpoint-format.ts:30-31,138)",
+        "earlierFiles": "snapshots per compaction (highest g<generation> latest) + tool outputs files (checkpoint-format.ts:151-165)",
+        "hardInvalid": "stopReason not stop/length, toolCall/unknown content, outputTokens invalid or > max, non-string text (90-100)",
+        "staleRepair": "compaction_start not from this process or not last -> compaction_failed (service/session-system/messages/stale-compaction-repair.ts:25)",
+        "postUsage": "LOCAL_ESTIMATE (compaction-context-usage.ts:18)"
+      },
+      "traceEvents": [
+        "bunny.compaction",
+        "bunny.segment",
+        "bunny.idle",
+        "bunny.emergency",
+        "bunny.context_reset",
+        "bunny_context_config"
+      ],
+      "coreRefs": [
+        "coordinator/coordinator.ts",
+        "coordinator/core.ts",
+        "coordinator/background.ts",
+        "coordinator/request-decision.ts",
+        "coordinator/commit.ts",
+        "coordinator/manual.ts",
+        "coordinator/reset.ts",
+        "rebuild-pipeline.ts",
+        "checkpoint-request.ts",
+        "ports.ts",
+        "composition.ts",
+        "trace.ts",
+        "request-fingerprint.ts",
+        "merged-rebuild.ts",
+        "idle-trace.ts"
+      ]
+    }
+  },
+  "mobile": {
+    "protocol": {
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs",
+      "summaryHeadings": [
+        "目标与当前话题",
+        "进行中的事与下一步",
+        "刚完成的事",
+        "等待中的事",
+        "检索线索"
+      ],
+      "taskHeadings": [
+        "Goal",
+        "Constraints & Preferences",
+        "Completed Work",
+        "Current State",
+        "Blockers",
+        "Key Decisions",
+        "Pending User Asks",
+        "Critical Context & Relevant Files"
+      ],
+      "blocks": [
+        "ledger_delta"
+      ],
+      "ledgerKinds": [
+        "constraint",
+        "correction",
+        "open_question",
+        "decision",
+        "artifact_ref"
+      ],
+      "closeReasons": [
+        "done",
+        "answered",
+        "withdrawn"
+      ],
+      "forbiddenMarkers": [
+        "tool_use|tool_result|function_call|function_calls|tool_calls tags",
+        "\"tool_calls\":",
+        "role lines (system/assistant/user/tool:)",
+        "ledger_delta|media_descriptions tags"
+      ],
+      "parser": [
+        "exactly 5 or 8 sections, literal headings, non-empty (162-200)",
+        "ledger_delta block required, no duplicate tags, no trailing text (254-276)",
+        "add keys op/kind/text/source; update/close target must be active; close reason optional; note <=1000; ops <=50; source 1..sourceCount (202-252)",
+        "text <=1000 per note; summary <=16000 chars; output length <= maxChars*4+12000 (254-258)"
+      ],
+      "contextInjection": {
+        "builder": "buildContextBlock:317",
+        "role": "system",
+        "wrapper": [
+          "<bunny-context-summary>",
+          "</bunny-context-summary>"
+        ],
+        "notesWrapper": [
+          "<bunny-context-notes>",
+          "</bunny-context-notes>"
+        ],
+        "activeOnly": true
+      }
+    },
+    "store": {
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs",
+      "tables": [
+        "bunny_context_summaries",
+        "bunny_context_notes",
+        "bunny_context_generations",
+        "bunny_context_checkpoints"
+      ],
+      "noteKinds": [
+        "constraint",
+        "correction",
+        "open_question",
+        "decision",
+        "artifact_ref"
+      ],
+      "noteCloseReasons": [
+        "done",
+        "answered",
+        "withdrawn"
+      ],
+      "caps": {
+        "MAX_TEXT_CHARS": 4000,
+        "MAX_SUMMARY_CHARS": 32768,
+        "MAX_COVERED_TURNS": 5000,
+        "MAX_SOURCE_IDS": 50
+      },
+      "commit": "CAS on expectedVersion + expectedCutoffMsgId; returns committed|conflict; resetLedger closes old active notes as withdrawn with reason checkpoint source no longer present (269)",
+      "recover": 208,
+      "invalidateHistory": 108,
+      "getSummary": 240
+    },
+    "compactionLimits": {
+      "SUMMARY_BUDGET_RATIO": 0.12,
+      "MIN_TOKENS": 512,
+      "MAX_TOKENS": 8192,
+      "MAX_SHARE": 0.25,
+      "MAX_SUMMARY_CHARS": 16000,
+      "MAX_NOTE_TEXT_CHARS": 1000,
+      "MAX_OPERATIONS": 50,
+      "MAX_INPUT_MESSAGES": 400,
+      "MAX_TRANSCRIPT_PREVIEW_CHARS": 240,
+      "MAX_CONTROL_LEDGER_CHARS": 400,
+      "TIMEOUT_MS": 120000,
+      "MAX_HARD_CAP_COMPACTIONS": 8,
+      "source": "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs:26-37"
+    },
+    "triggerFlow": {
+      "notNeeded": "estimated <= triggerTokens",
+      "scheduled": "estimated <= availableInputTokens and plan feasible -> startCompaction background",
+      "notFeasible": [
+        "summary_input_too_large"
+      ],
+      "hardCap": "while estimated > availableInputTokens and attempts < 8: wait for single writer, replan",
+      "source": "bunny-context-compaction.mjs:698-760"
+    },
+    "modelSwitch": {
+      "perTurnResolution": "dsh-go/runtime/minimax-bot-host/native-model-runtime.mjs:13-22",
+      "runningTurnKeepsModel": "runtime-host-session.mjs:137-152",
+      "noPrefixFreeze": true,
+      "noCrossModelTrim": true,
+      "noThinkingNormalization": true
+    },
+    "gaps": [
+      "X-G01",
+      "X-G02",
+      "X-G03",
+      "X-G04",
+      "X-G05",
+      "X-G06",
+      "X-G07",
+      "X-G08",
+      "X-G09",
+      "X-G10",
+      "X-G11",
+      "X-G12",
+      "X-G13",
+      "X-G14",
+      "X-G15",
+      "X-G16",
+      "X-G17"
+    ]
+  },
+  "relatedDocs": {
+    "assembly": "09-CONTEXT-ASSEMBLY.md",
+    "algorithm": "10-COMPACTION-ALGORITHM.md",
+    "modelSwitch": "11-MODEL-SWITCH.md",
+    "gap": "12-CONTEXT-GAP.md",
+    "budget": "context-budget.json"
+  }
+}

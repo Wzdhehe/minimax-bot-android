@@ -3,6 +3,12 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## Bunny Deep Audit V3 基线与复验
+
+[审计摘要](research/bunny-deep-audit-v3/15-EXECUTIVE-SUMMARY.md)与[任务清单](research/bunny-deep-audit-v3/14-DEVELOPMENT-BACKLOG.md)比较移动端 bf0c3460 和官方 83d6ef82。47 项差异均为静态对照。基线之后的 [Context V3](research/bunny-context-engineering-v3.md) 已有 df791c5de 至 bc6f869c9 七个阶段提交，分派改动前应重新核对模型切换、压缩、工具目录和记忆失效路径。
+
+合入时以 Node 24.22.3 在 bf0c3460 和 089683830 分别执行 `node --test --test-concurrency=1 dsh-go/tooling/bunny-reliability/v3/tests/t*.mjs`，两次均 33/33。固定快照运行 selfcheck.py 通过。仅覆盖移动端宿主及合成数据，未执行官方运行时、真机或付费模型。
+
 ## T-Bunny-ARM64-SingleAPK-Release-V1
 
 [单 APK 构建与小米 14 验收](qa/ARM64-SINGLE-APK.md)。新增手动 Preview 流程及验包测试，保留 Node 原准入和 Ubuntu 强制内置。源码运行 51928171802 仅用于候选验证，原始归档未找到，尚无 APK 或真机通过结论。

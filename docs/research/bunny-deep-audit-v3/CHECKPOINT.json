@@ -1,0 +1,1343 @@
+{
+  "task": "T-MCode-Bunny-Deep-Audit-V3",
+  "auditDate": "2026-12-27",
+  "currentStage": "complete",
+  "completedIds": [
+    "C01",
+    "C02",
+    "C03",
+    "C04",
+    "C05",
+    "C06",
+    "C07",
+    "C08",
+    "C09",
+    "C10",
+    "M01",
+    "M02",
+    "M03",
+    "M04",
+    "M05",
+    "M06",
+    "M07",
+    "M08",
+    "M09",
+    "M10",
+    "X01",
+    "X02",
+    "X03",
+    "X04",
+    "X05",
+    "X06",
+    "X07",
+    "X08",
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18"
+  ],
+  "pendingIds": [],
+  "pinnedSources": {
+    "officialMain": {
+      "repo": "MiniMax-AI/minimax-code",
+      "sha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+      "date": "2026-12-18T09:00:05Z",
+      "snapshot": "/workspace/v3-src/official/minimax-code-83d6ef829e74471eef2ab0adfac9fad361c71967"
+    },
+    "officialLatestRelease": {
+      "tag": "v0.8.5",
+      "publishedAt": "2026-12-07T17:36:05Z",
+      "commit": "UNKNOWN (GitHub API rate-limited)"
+    },
+    "mobileHead": {
+      "repo": "Wzdhehe/minimax-bot-android",
+      "branch": "feat/t-plugins",
+      "sha": "bf0c346062fe278a0be7203ca86ef613ccc5e0c8",
+      "date": "2026-12-26T08:13:51Z",
+      "snapshot": "/workspace/v3-work"
+    },
+    "mobileUpstreamPin": {
+      "repo": "mcode-webui/minimax-code",
+      "sha": "97818b2890b4acae1c6bd1200a226ff506680628",
+      "date": "2026-10-31T15:27:15Z",
+      "truthSource": "dsh-go/runtime/minimax-bot-host/upstream-runtime-pin.mjs",
+      "fact": "no bunny files, no assignment_create"
+    },
+    "mobilePreviewPinnedOfficial": {
+      "repo": "MiniMax-AI/minimax-code",
+      "sha": "787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+      "date": "2026-12-12T12:49:07Z",
+      "truthSources": [
+        "dsh-go/tooling/mobile-runtime-bundle/prepare-product.py:34 PREVIEW_PIN",
+        "dsh-go/tooling/android-node-probe/bunny-preview.mjs:75",
+        "BotCodeAssets.kt:49"
+      ]
+    },
+    "mobileVendoredBot": {
+      "repo": "MiniMax-AI/MiniMax-Code-MiniApps",
+      "sha": "0f2183f14dd8b8ebffcd08ba42ad719a53a5f5b8",
+      "pluginVersion": "0.7.18",
+      "path": "dsh-go/runtime/vendor/minimax-bot/"
+    }
+  },
+  "stage1Deliverables": [
+    "docs/research/bunny-deep-audit-v3/01-CHIEF-ARCHITECTURE.md",
+    "docs/research/bunny-deep-audit-v3/02-CHIEF-PROMPT-ASSEMBLY.md",
+    "docs/research/bunny-deep-audit-v3/03-ASSIGNMENT-LIFECYCLE.md",
+    "docs/research/bunny-deep-audit-v3/04-CHIEF-GAP.md",
+    "docs/research/bunny-deep-audit-v3/chief-tools.json",
+    "docs/research/bunny-deep-audit-v3/chief-contracts.json",
+    "dsh-go/tooling/bunny-reliability/v3/tools/parse_snapshot.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/build_chief_tools.py"
+  ],
+  "verifiedSources": [
+    {
+      "path": "packages/local-runtime-v2/prompt-snapshots/bunny-main-conversation.md",
+      "note": "39 tools; system prompt sha fc134efd...; tools sha 019ebd85...; switches helperAgents on, memory off, verdictGate off"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/agent/builtin/bunny-prompt.ts",
+      "note": "renderBunnyHelperAgentSections:15, renderBunnyMemorySections:28, bunnyAgentRenderer 77-104"
+    },
+    {
+      "path": "packages/harness/src/agent-host/preparation/system-prompt/compose-system-prompt.ts",
+      "note": "composeSystemPromptSections:40; layers 34-170"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/agent-host/preparation/environment-prompt-facts.ts",
+      "note": "environment facts 58-78"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/coordinator-text/state-block.ts",
+      "note": "state sections, ledger 225-351, memory 367-386"
+    },
+    {
+      "path": "packages/harness/src/agent-host/preparation/turn-wake-reasons.ts",
+      "note": "7 wake reasons 17-42; renderWakeLine 200; createWakeLineMessage 205"
+    },
+    {
+      "path": "packages/harness/src/agent-host/assembly/local-turn-tool-catalog.ts",
+      "note": "buildLocalTurnToolCatalog:518; child blocking 878,1049"
+    },
+    {
+      "path": "packages/harness/src/agent-host/assembly/local-turn-tool-authority.ts",
+      "note": "COORDINATOR_ONLY 24-38; DROPPED 47-65; HIDDEN 67-80; shape 174; isOperatorTool 220; restrictTask 236"
+    },
+    {
+      "path": "packages/agent-tools/src/desktop/local-assignment-tools.ts",
+      "note": "doneWhenItem 79; checkProblem 108; storedCriterion 122; gate 131-135; builder 506; validation 558-563"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/assignment/contracts.ts",
+      "note": "AssignmentState 34; MAX_ACTIVE_ASSIGNMENTS 64; AssignmentStatus 189"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/assignment/orchestration/report.service.ts",
+      "note": "backstop 92-93; reportGate 756; schedule 848-863; flush 889-897; deliver 930"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/assignment/verdict/verdict-gate.ts",
+      "note": "VERDICT_CLAIM_TOOL 51; verdictGateBlock 69-80; startVerdictReview 112"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/assignment/verdict/review-give-up.ts",
+      "note": "MAX_REVIEW_RETRIES=2 at line 26"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/assignment/review-checks/review-tier.ts",
+      "note": "HEAVY_TIER_BYTES 200000 at line 22"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/round-budget.ts",
+      "note": "uncounted 47-67; working_state actions 70; remind 3/4 block 6 at 72-74; isBunnyRoundCountedCall 98"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/coordinator-text/events.ts",
+      "note": "renderTaskReport 85-141"
+    },
+    {
+      "path": "packages/config/src/bunny-config.ts",
+      "note": "memory 482-491; helperAgents 499-505; verdictGate 517-527"
+    },
+    {
+      "path": "packages/shared/src/bunny-task-report.ts",
+      "note": "TASK_REPORT_FIELDS 7-24; REPORT_STATES 26-28"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+      "note": "TOOL_REGISTRY 44; APPROVAL_ACTIONS 194; visibleTool 200; toolsForBudget 210; toolsForRequest 216; systemPromptFor 580; payload 586; planRequest 725; buildSystem 1391-1412; snapshot/plannedSystem 1420-1434; helper runtime 2400-2435"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+      "note": "chiefTools 20-46; createChief 48-160; state 161"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-chief-state.mjs",
+      "note": "coordinatorState 6-46; <mcode-state> 26-29"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-rounds.mjs",
+      "note": "chiefPrompt 3-17; exempt 22-31; newBudget 33-70"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-chief-wake.mjs",
+      "note": "createChiefWake 8; bunny_chief_queue trigger 15-30"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-chief-autonomy.mjs",
+      "note": "readWake 10-43; autonomy tables 47-56; enabled 66-69"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-evidence.mjs",
+      "note": "childRoles 4; helperTool 118-153; mainHelpers 155"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+      "note": "specs 7-41; coordinatorSpecs 43; coordinatorWrite 49; coordinatorTools 54"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-cron-tools.mjs",
+      "note": "cronTools 16-25"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-file-tools.mjs",
+      "note": "fileTools 19-31"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-web-tools.mjs",
+      "note": "webTools 12-16"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+      "note": "csnapshot 582-593; brief/notes system 596-638; cron wake 1057; createTaskForRun 1598-1605"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-workbench.mjs",
+      "note": "defaults slots 2 child_limit 4 auto_review 0 auto_rework 0 auto_wake 1 at 8-26"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs",
+      "note": "kinds 4-5; noteTools 9-23; createBunnyNotes 37; context 161-176; 5000 token cap"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs",
+      "note": "TASK_REPORT_TABLE 19; buildBunnyTaskReport 133; selectReportContext 207; createReportWake 511"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+      "note": "TASK_STATES 39-48; createBunnyTaskScheduler 389"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-assignments.mjs",
+      "note": "storedCriterion 88; criterionText 108; normalizeCreateInput 135; createBunnyAssignments 328"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/memory/memory.service.ts",
+      "note": "BunnyMemoryService:49 renderBunnyMemory:65 capture:73 lint:82 editWorkDir:195 publish:259 pruneDaily:336; backoff 46-47,124-127"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/memory/triggers.ts",
+      "note": "HANDLER:6 IDLE_MS:7 MIN_DELAY_MS:9 schedule:60 handler:74-90 events:113-115 runNow:151 afterLint:27,90"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/memory/format.ts",
+      "note": "MAX_MEMORY_TOKENS:23 fitMemory:63 parseMemory:82 serializeMemory:147 appendArchive:173 parseForgotten:236"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/memory/remember.tool.ts",
+      "note": "createBunnyRememberTool:7; schema additionalProperties:false"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/memory/workdir-tools.ts",
+      "note": "createBunnyMemoryWorkdirTools:18; normalizeDailyBasis:56; read_message:63; conversation_search:108; conversation_read:137"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/config.ts",
+      "note": "resolveMemoryV2Config:7 resolveMemorySystemConfig:22"
+    },
+    {
+      "path": "packages/config/src/memory-config.ts",
+      "note": "MEMORY_V2_DEFAULTS:112-137"
+    },
+    {
+      "path": "packages/config/src/config.ts",
+      "note": "memory defaults:1822-1829 (enabled:false; v2 MEMORY_V2_DEFAULTS); parse:2204"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/contracts.ts",
+      "note": "GLOBAL_SCOPE_KEY:120; MemorySummaryResult:455-476; MemoryReadResult:492; MemoryListResult:510"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/contracts/storage-contracts.ts",
+      "note": "MEMORY_SUMMARY_FILE=memory_summary.md; MemoryScopeRow; SessionStateRow; CaptureAttemptRow; BaselineFile"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/policies/access-policy.ts",
+      "note": "resolve -> GLOBAL_SCOPE_KEY; evaluate canGenerate/canRecall/canManage; eligible rule"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/orchestration/recall-service.ts",
+      "note": "loadSummaryForNewTurn:70; search:153; read:171; getScopeStatus:94; canRecall:134; recordUsage:326"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/orchestration/governance-service.ts",
+      "note": "USER_FORGOTTEN_REASON:39; forgetContent:335; forgetSession:416; resetScope:496; resetScopeByKey:519; excludeSession:559; onSessionDeleted:603; applyRetention:635"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/orchestration/capture-service.ts",
+      "note": "inspect:181 capture:193"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/orchestration/consolidation-service.ts",
+      "note": "MIN_CONSOLIDATION_CONTEXT_WINDOW:58 CONSOLIDATION_RUN_TIMEOUT_MS:71 inspect:95 rebuild:141"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/orchestration/reconciler.ts",
+      "note": "class:83 kick:111 inspectCaptures:447 isBackedOff:670; backoff 867,869"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/orchestration/session-doc.ts",
+      "note": "SESSION_DOC_SECTIONS:10 renderSessionMirror:58 renderRulesMirror:78 computeOutputDigest:98"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/memory-system/orchestration/memory-files.ts",
+      "note": "MAX_OUTPUT_TOKENS:14 MAX_READ_LINES:15 MAX_MATCHES:16 isMemoryPath:26 noteFilePath:35 editSummaryAndBaseline:61 readFileWindow:130 searchFiles:159"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/working-state/contracts.ts",
+      "note": "tool name:6 kinds:7-12 statuses:14 close reasons:16 authors:19-21 CLOSED_ENTRY_INJECTION_MS:24 GLOBAL_CONSTRAINT_EXCERPT_TOKENS:26 FULL_BLOCK_LEDGER_TOKENS:31 delta drop:127-135"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/working-state/entries.ts",
+      "note": "MAX_TEXT:26 workingStateScope:48 requireKnownSpace:61 replacesText:90 expiry:98 readWorkingStateRevision:169 clearWorkingStateLedger:220"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/working-state/render.ts",
+      "note": "isInjectedWorkingStateEntry:43 renderWorkingStateHeader:74 workingStateDeliveryKey:97 renderWorkingStateDelta:123 renderGlobalConstraintExcerpt:195"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/working-state/working-state.service.ts",
+      "note": "MAX_TIMER_MS:72 COMPACTOR_REVIEW_DEADLINE_MS:82 class:89 add:137 update:166 close:216 confirm:243 sweepExpired:263 renderDelta:312 applyCompactorDelta:327 reviewBeforeWrite:429 reviewCompactorDelta:458"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/working-state/compactor-delta.ts",
+      "note": "compactorStoredTexts:100 appliedCompactorOperations:137 applyWorkingStateDelta:284; drop reasons invalid/source-out-of-range/duplicate/target-not-active/content-review"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/working-state/working-state.tool.ts",
+      "note": "WORKING_STATE_TOOL_DESCRIPTION:16 createWorkingStateTool:137"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/bunny-store-migrations.ts",
+      "note": "BUNNY_STORE_MIGRATIONS v1-v20; bunny_schema_migrations; working state v3/v6/v20; media v8; spaces v1/v5/v13; baseline v4"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/bunny-store-open.ts",
+      "note": "bunny store path bunny/data/bunny.sqlite:74,79; historyTable:191,274; corrupt rename:215,317"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/migrations/memory/migration-0037-create-memory-v2.ts",
+      "note": "legacy memory v2 tables (dropped by 0038 if empty, else throws)"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/migrations/memory/migration-0038-rebuild-memory-v2.ts",
+      "note": "creates scopes/session_states/capture_attempts/baseline_files"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/migrations/memory/migration-0039-memory-governance-revision.ts",
+      "note": "governance revision columns"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/migrations/memory/migration-0040-memory-executions.ts",
+      "note": "execution tasks/calls"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/schema/memory-v2.ts",
+      "note": "drizzle schemas for 4 memory tables"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/schema/memory-executions.ts",
+      "note": "drizzle schemas execution tasks/calls"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/schema/message-search.ts",
+      "note": "docs/state/fts columns"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/infra/db/migrations/session/migration-0055-create-message-search-index.ts",
+      "note": "docs:12 fts:33 state:38"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/session-system/messages/search-index/search.ts",
+      "note": "SEARCH_PAGE_SIZE:71 SNIPPET:72 BUDGET:73 HALF_LIFE:74 MAX_MONTHS:75 rankScore:111-112 snippet:244 budget:312"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/session-system/messages/search-index/tokenizer.ts",
+      "note": "createSearchTokenizer:53 default:70"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/session-system/messages/search-index/query.ts",
+      "note": "toMatchExpression:49 hasAndOperator:63 queryTokens:68 tokenMatcher:79"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-preferences.mjs",
+      "note": "sensitive:3 eligible:4 memoryStatement:16 preference:22 meaning:31 topics:40 topic:52 normalized:62 matches:67"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-maintenance.mjs",
+      "note": "idle:4 create:7 extract:22 capture:45 stage:59 review:77 candidates:128 touch:173 sweep:186 handle:204"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs",
+      "note": "headings:5 sectionsFor:11 briefExcerpt:55 createBriefs:92 read:118 write:163 reset:186 window:193 excerpt:223"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-brief-rank.mjs",
+      "note": "candidates:5 createBriefRank:23 rank:28 project:60"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-event-digest.mjs",
+      "note": "digestEvents:8 bins:9 summarize:43"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs",
+      "note": "NOTE_KINDS:7 createContextStore:55 tables:60-94 invalidateHistory:108 getSummary:240 listNotes:250 commitCompaction:269"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-history.mjs",
+      "note": "historyTools:12 terms:31 dateLimit:40 createBunnyHistory:65 sources:112 search:169 read:210 invoke:221"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-history-directory.mjs",
+      "note": "shortTitle:7 historyDirectory:18 policy:25 describe:41"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-store-session.mjs",
+      "note": "createBunnyStoreSession:18 listSpaces:260 createBunnyRootAccess:279"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/test-bunny-store.mjs",
+      "note": "official 787f87a inputs 22-156; memory/disk-layout.ts:116; space-context.ts:143; bunny/memory dir assert:377; fallback map:154-156"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-mmx.mjs",
+      "note": "mmxTool:8 mmxValue:24 runMmx:33"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-chief-knowledge.mjs",
+      "note": "mediaLookup:7"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/runtime-sqlite-binding.mjs",
+      "note": "main db v2/sqlite/runtime-state.sqlite:32; bunny db bunny/data/bunny.sqlite:38"
+    },
+    {
+      "path": "packages/shared/src/segment-context-budget.ts",
+      "note": "ratios 7-15 resolveSegmentContextBudget:28 isWeakCoordinatorModel:58"
+    },
+    {
+      "path": "packages/agent-modules/context-manager/src/provider-budget.ts",
+      "note": "resolveDynamicMaxTokens:7 resolveCompactionTokenBudget:19 shares:97 resolveSegmentCompactionBudget:136"
+    },
+    {
+      "path": "packages/agent-modules/context-manager/src/settings.ts",
+      "note": "DEFAULT_CONTEXT_MANAGER_SETTINGS:3 computeCompactionTriggerAt:18"
+    },
+    {
+      "path": "packages/agent-modules/context-manager/src/token-estimator.ts",
+      "note": "overhead 91-106 BpeTokenEstimator:302 createDefaultTokenEstimator:516"
+    },
+    {
+      "path": "packages/agent-modules/context-manager/src/visual-token-pricing.ts",
+      "note": "constants 41-88; count/estimate functions 118-241"
+    },
+    {
+      "path": "packages/agent-modules/context-manager/src/replay-token-counting.ts",
+      "note": "countProjectedReplayMessages:15 countAssistantReplay:29"
+    },
+    {
+      "path": "packages/agent-modules/context-manager/src/count-tokens-body.ts",
+      "note": "constants 25-31 build:147 cjk fallback:192-207"
+    },
+    {
+      "path": "packages/agent-modules/context-manager/src/request-media.ts",
+      "note": "constants 31-37 budget:50 select:79 bound:106 rejection:126"
+    },
+    {
+      "path": "packages/harness/src/compaction/execution/checkpoint-prompt.ts",
+      "note": "CHECKPOINT_CONTROL:6 checkpointMaxOutputTokens:74"
+    },
+    {
+      "path": "packages/harness/src/compaction/execution/checkpoint-shared-prefix.ts",
+      "note": "resolveCheckpointSharedPrefix:29 sharedPrefixToolCallFallback:78"
+    },
+    {
+      "path": "packages/harness/src/compaction/execution/request-projection/cross-model-request-trim.ts",
+      "note": "percent 24-26 projectCrossModelRequestTrim:51 trimPass:112 partition:152 window:207"
+    },
+    {
+      "path": "packages/harness/src/compaction/execution/request-projection/request-projection.ts",
+      "note": "createMainRequestProjection:41"
+    },
+    {
+      "path": "packages/harness/src/compaction/execution/request-projection/request-media-projection.ts",
+      "note": "projectRequestMedia:22"
+    },
+    {
+      "path": "packages/harness/src/compaction/execution/local-context-footprint.ts",
+      "note": "PAIRED_FOOTPRINT_SOURCE:36 createLocalContextFootprintMeasurer:65"
+    },
+    {
+      "path": "packages/harness/src/compaction/execution/usage-anchor.ts",
+      "note": "ContextUsageAnchorKey:5 MAX_TRACKED_SESSIONS:59 bind:68 record:136 resolve:165 COMPARABLE_USAGE_KEYS:346"
+    },
+    {
+      "path": "packages/harness/src/compaction/algorithm/checkpoint-protocol.ts",
+      "note": "CHECKPOINT_SYSTEM_PROMPT 8 headings; parseCheckpointHeadings:41"
+    },
+    {
+      "path": "packages/harness/src/compaction/algorithm/checkpoint-format.ts",
+      "note": "validateCheckpointGeneration:69 hasExactCheckpointSections:102 buildCheckpointMessage:115 collectRecentUserQueries:170"
+    },
+    {
+      "path": "packages/harness/src/compaction/algorithm/compact-context.ts",
+      "note": "compactContext:120 (internals NOT read -> UNKNOWN)"
+    },
+    {
+      "path": "packages/harness/src/agent-host/execution/turn-state-layer/prefix-freeze.ts",
+      "note": "TTLs 9-12 resolvePromptCacheTtlMs:23 FrozenTurnPrefixes:109 apply:135 sharedRefreshReason:216 freezeTools:242"
+    },
+    {
+      "path": "packages/harness/src/agent-host/execution/turn-state-layer/turn-state.ts",
+      "note": "resolveTurnPrefix:42 prepareTurnStateLayer:69 modelKey:93 readState:142 lastModelRequestFacts:193"
+    },
+    {
+      "path": "packages/harness/src/agent-host/execution/turn-state-layer/turn-layers.ts",
+      "note": "TurnStateLayers:9 splitTurnStateLayers:24 splitMemory:45 isHandoffHeader:64"
+    },
+    {
+      "path": "packages/harness/src/agent-host/compaction/model/compaction-model-selection.ts",
+      "note": "selectCompactionModel:64 cacheState:121 reasons"
+    },
+    {
+      "path": "packages/agent-core/src/pi-turn-runner/outbound-message-normalizer.ts",
+      "note": "SIBLING:24 projectAgentMessagesForModel:55 normalizeOutbound:215 normalizeAssistantMessage:242 removeOrphanToolResults:188"
+    },
+    {
+      "path": "packages/agent-core/src/pi-turn-runner/thinking-prefix-binding.ts",
+      "note": "hasThinkingPrefixBinding:32"
+    },
+    {
+      "path": "packages/config/src/compaction-config.ts",
+      "note": "CompactionModelMode:3? modes/request shape; defaults:26 parse:42"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/coordinator.ts",
+      "note": "SegmentCompactionCoordinator:39 beginTurn:134 recoverRequest:179 endTurn:211 compactManual:244"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/core.ts",
+      "note": "retry delays:41 profile:138 budget:252 footprint:287"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/background.ts",
+      "note": "IDLE_TRACE_MS:23 afterTurn:64 backgroundTrigger:94 startBackground:110 discardPending:224"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/request-decision.ts",
+      "note": "wait 34-36 beforeLlm:73 overHardLine:120 overInputLimit:157 commitReadyInTurn:390"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/commit.ts",
+      "note": "commitReadyAtTurnStart:69 prepareCommit:138 afterSegmentCommitted:291 startSegment:327 storeMedia:364"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/manual.ts",
+      "note": "compactManual:21"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/reset.ts",
+      "note": "reset:89 composeHeader:178 unreplied preview:32 reference route:37"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/contracts.ts",
+      "note": "SegmentRecord:5 user kinds:16 assets:19 facts:30 ledger kinds:46 entry view:100 header material:134"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/output-parser.ts",
+      "note": "parseSegmentCheckpoint:41 parseSections:54 parseBlocks:83 closeTrailingEmptyMediaBlock:98 parseLedgerAdd:170 parseMediaLine:196 isValidScope:215"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/retention.ts",
+      "note": "planRetention:71 turnItems:117 reduceLastTurn:151 planOlderUserWords:266 olderUserItem:293 noteMessage:346"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/handoff-header.ts",
+      "note": "renderHandoffHeader:67 buildHeaderMessage:156 MAX_DETAILED_SPACES:27 LAST_SECTION_RESERVE:29 fitSummary:247"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/segment-rebuild.ts",
+      "note": "resolveCheckpointReferences:56 resolveSummaryReferences:111 buildSegmentPrefix:167 composeSegmentReplacement:217 checkSegmentSize:236 digest:251"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/algorithm/transcript.ts",
+      "note": "classifyUserRecord:90 reduceTaskReport:143 buildMessageIndex:254 buildIsolatedTranscript:293"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/rebuild-pipeline.ts",
+      "note": "generateRebuild:88 gatherHeaderMaterial:224 spareShare:280 buildCommitCandidate:308 writeExternalState:392 lowCacheDifference:466"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/checkpoint-request.ts",
+      "note": "timeout:29 effort:37 requestSegmentCheckpoint:104 buildSharedContext:123 buildIsolatedContext:141 lowerEffort:248"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/segment-checks.ts",
+      "note": "watermark:9 exceedsToolResultWatermark:12 sizeVerdict:61 overSoftLineOnlyByTail:78 prefixConflict:92"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/emergency/content.ts",
+      "note": "applyRebuildLevel:82 moveTurnContentOut:109 levelCounter:151 replaceMediaOf:171"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/emergency/session.ts",
+      "note": "EmergencyRebuilds:35 begin:62 recover:152 finish:179 resetCommitting:245"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/emergency/handoff.ts",
+      "note": "MAX_INCIDENTS:18 INCIDENT_SECTION_TOKENS:19 readCarriedHandoff:35 renderIncident:145"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/runtime/emergency/turn-failure-classification.ts",
+      "note": "classifyTurnFailure:67 statuses:95 categories:128 RESEND_FIRST:165 levelOf:173"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/runtime/emergency/emergency-state.repository.ts",
+      "note": "STATE_FILE:12 RECORDS_FILE:13 SNAPSHOTS_DIRECTORY:14 SNAPSHOT_FILE:15 createEmergencyFileStore:24"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/runtime/emergency/context-reset.ts",
+      "note": "RECORDS_FILE:20 SEPARATOR:24 contextResetSessions:34 productionContextResetPort:49"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/coordinator-text/segment-compaction.ts",
+      "note": "blocks:19-26 SEGMENT_PROTOCOL:32 buildSegmentControlText:134 buildSegmentSharedPrefixControlText:165 handoffHeaderText:250 title constants:226-235"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/coordinator-text/contracts.ts",
+      "note": "tags:18-31 SEGMENT_SUMMARY_HEADINGS:111"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/coordinator-text/initialize.ts",
+      "note": "bunnyHandoffBlock:41"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/model-system/resolution/dynamic-max-tokens.ts",
+      "note": "constants:11-19 estimatePiContextTokens:55 resolveProviderInputLimit:76 resolveCallBudget:114 thinkingBudgetTokens:150"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/agent-host/preparation/compaction-model/compaction-model-source.ts",
+      "note": "createCompactionModelSource:30 configuredCompactionLevel:108"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/agent-host/preparation/compaction-model/compaction-model-transport.ts",
+      "note": "compactionStreamFn:18 scope compaction metric compact"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/agent-host/preparation/compaction-model/host-compaction-model-wiring.ts",
+      "note": "checkpointSharedPrefixEnabled:38"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/session-system/messages/stale-compaction-repair.ts",
+      "note": "StaleCompactionMessageRepair:25"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/session-system/messages/compaction-context-usage.ts",
+      "note": "readPostCompactionContextUsage:18 LOCAL_ESTIMATE"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/conversation-search/media-descriptions.ts",
+      "note": "repository:30 upsert:55 list:40 describedAssets:92 storedMediaDescriptions:101 reset:134"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/conversation-search/conversation-search.service.ts",
+      "note": "isMainSession:78 search:86 requireMain:187 scope error"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/bunny/space-tidy.service.ts",
+      "note": "BunnySpaceTidyService:85 backoff:59-60 MIN_PASS_INTERVAL_MS:62 SPACES_PER_RUN:64 SUMMARY_FILE:66 run:114"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/composition.ts",
+      "note": "createSegmentCompactionCoordinator:92"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/ports.ts",
+      "note": "ports:24-107 LEDGER_REVIEW_REFUSED:69 EmergencyRebuildLevel:170"
+    },
+    {
+      "path": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/trace.ts",
+      "note": "SegmentCompactionTrigger:15 SegmentRebuildReason:29 resolveSegmentContextSwitch:214"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-context-budget.mjs",
+      "note": "constants:12-24 stringTokens:48 estimateMessageTokens:87 omitOldestLargeToolOutput:107 resolveOutputLimit:183 computeContextBudget:217 resolveRequestOutputLimit:249 anchorKey:354 usageAnchor:371 trimOldestTurn:455"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs",
+      "note": "headings/protocol:12-160 parseSections:162 parseLedgerBlock:202 parseCompactionOutput:254 buildContextBlock:317 summaryModelBudget:381 planSegmentCompaction:397 compactor:530 prepareTurn:698"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/bunny-text-executor.mjs",
+      "note": "extractTurns:21 delta:82 run:139 prepareTurn:192 native fallback:227 abort:338"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/native-model-runtime.mjs",
+      "note": "resolveModelKeyFor:13-22"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/runtime-host-session.mjs",
+      "note": "setSessionModel:137-152 (running turn keeps model)"
+    },
+    {
+      "path": "dsh-go/runtime/minimax-bot-host/agent-port.mjs",
+      "note": "turn model not re-resolved:24-28"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-harness.mjs",
+      "note": "executionWindow:221 compactSteps:276"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/bunny-chief-policy.mjs",
+      "note": "bunny_compaction_counts:28 compacted:53"
+    }
+  ],
+  "discoveredGaps": {
+    "stage1": [
+      {
+        "id": "C-G01",
+        "title": "系统提示词静态结构与体量",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G02",
+        "title": "状态块结构与注入位置",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G03",
+        "title": "环境事实块",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G04",
+        "title": "记忆块与记忆子系统边界",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G05",
+        "title": "工作账本结构与注入",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G06",
+        "title": "Skills 目录层",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G07",
+        "title": "子 Agent 目录层",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G08",
+        "title": "唤醒标签与唤醒路由",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G09",
+        "title": "主对话工具名册",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G10",
+        "title": "工具可见性门控与 PTC/MCP 目录",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G11",
+        "title": "并发上限与排队",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G12",
+        "title": "任务报告格式与字段",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G13",
+        "title": "Verdict 门与自动复核/返工",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G14",
+        "title": "回合预算计数与豁免",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G15",
+        "title": "定时任务与 self_reminder",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G16",
+        "title": "assignment 工具参数契约",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G17",
+        "title": "任务依赖/waiting plan/replan（移动端扩展）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G18",
+        "title": "send_to_user 缺 quote_question",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "C-G19",
+        "title": "Bunny 运行时来源与产品路由",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      }
+    ],
+    "stage2": [
+      {
+        "id": "M-G01",
+        "title": "Bunny 长期记忆抽取与写入模型（后台 capture/lint vs 审批制 notes）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G02",
+        "title": "Memory V2 子系统（scoped session docs + consolidation + governance）",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G03",
+        "title": "工作账本服务（working_state 4 kind / 状态机 / 事件 / delta / TTL / 审核）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G04",
+        "title": "work_ledger 工具契约（审批、160 字、12 条、无 list/close）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G05",
+        "title": "记忆注入格式、5000 token 预算与开关语义",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G06",
+        "title": "历史聊天搜索（官方 FTS5+BM25+30 天半衰期 vs 移动端线性子串扫描）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G07",
+        "title": "媒体记忆（官方描述表+搜索并入 vs 移动端权限收据查询）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G08",
+        "title": "删除、遗忘与保留期治理（forgetContent/forgetSession/resetScope/applyRetention）",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G09",
+        "title": "Space/项目简报（官方 context.md + space-tidy vs 移动端 SQLite 7 段 brief）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G10",
+        "title": "记忆存储与迁移模型（文件 + 两库 vs 自研表单行 JSON 在主库）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "M-G11",
+        "title": "移动端打包的官方 787f87a 模块范围与版本（缺 working-state/memory/memory-system 服务）",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      }
+    ],
+    "stage3": [
+      {
+        "id": "X-G01",
+        "title": "压缩后历史形态：官方真实替换前缀 vs 移动端摘要 system 注入（原历史不重写）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G02",
+        "title": "交接头结构与保留文本（状态/事项/检索/时间节、最后回复降级、旧用户原话保留）",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G03",
+        "title": "Token 预算模型与阈值（官方两套 vs 移动端 0.75/0.6 单一套）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G04",
+        "title": "Token 估算与 usage 锚点（官方 BPE+视觉计价；移动端字节上界+固定 4800）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G05",
+        "title": "压缩协议文本与严格解析（五段+ledger_delta+media_descriptions；scope/replaces/context_gap）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G06",
+        "title": "八段 TASK 协议与默认阶梯 checkpoint 能力（无软回退/最近用户输入/快照提示/stale repair）",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G07",
+        "title": "工作账本条目模型（scope/7 天关闭期/复核拒绝/supersedes）",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G08",
+        "title": "媒体描述表 bunnyMediaDescriptions 与复用",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G09",
+        "title": "压缩触发与调度（软线/硬线/256KiB 水印/model_switch、Turn 开始提交点、前台等待、退避）",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G10",
+        "title": "手动压缩与上下文重置（官方交接头+重置记录 vs 移动端 fresh 清空）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G11",
+        "title": "上下文恢复与持久化（内存 pending+快照修复 vs checkpoint 自恢复）",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G12",
+        "title": "压缩模型选择与成本控制（off/cache_expired/always、shared_prefix、effort low）",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G13",
+        "title": "模型切换前置前缀冻结（model-changed）与 model_switch 触发",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G14",
+        "title": "跨模型请求裁剪（65%/50%、保护最近 5 轮工具、prefix-bound 跳过）",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G15",
+        "title": "出站消息归一化（thinking 三档、媒体降级、孤立 toolResult）",
+        "status": "MISSING",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G16",
+        "title": "单次调用动态输出上限与 anthropic thinking budget 扣减",
+        "status": "DIFFERENT",
+        "evidence": "STATIC"
+      },
+      {
+        "id": "X-G17",
+        "title": "长工具结果、工具对配对与紧急重建四级",
+        "status": "PARTIAL",
+        "evidence": "STATIC"
+      }
+    ]
+  },
+  "testResults": [
+    {
+      "id": "T01",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t01-task-completion-report.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 84.7,
+      "topic": "report waking",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T02",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t02-two-reports-summary.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 112.4,
+      "topic": "two reports summary",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T03",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t03-auto-review-rework.mjs",
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "durationMs": 82.8,
+      "topic": "auto review rework",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T04",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t04-task-append-continue.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 102.5,
+      "topic": "append continue",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T05",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t05-task-failure-recovery.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 112.4,
+      "topic": "failure recovery",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T06",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t06-preference-update-conflict.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 97.5,
+      "topic": "preference conflict",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T07",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t07-delete-history-consistency.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 115.1,
+      "topic": "delete consistency",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T08",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t08-work-ledger-incremental.mjs",
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "durationMs": 124.9,
+      "topic": "work ledger",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T09",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t09-repeated-compaction-facts.mjs",
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "durationMs": 129.2,
+      "topic": "repeated compaction",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T10",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t10-model-window-switch.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 87.2,
+      "topic": "model window switch",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T11",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t11-thinking-effort-switch.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 69.6,
+      "topic": "thinking effort switch",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T12",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t12-context-budget-insufficient.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 94.9,
+      "topic": "budget insufficient",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T13",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t13-tool-boundary-compaction.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 86.5,
+      "topic": "tool boundary compaction",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T14",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t14-compaction-cancel.mjs",
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "durationMs": 113.8,
+      "topic": "compaction cancel",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T15",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t15-compaction-process-kill.mjs",
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "durationMs": 633.2,
+      "topic": "compaction process kill",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T16",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t16-tool-catalog-budget.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 79.6,
+      "topic": "tool catalog budget",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T17",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t17-large-tool-result-offload.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 77.4,
+      "topic": "large tool offload",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    },
+    {
+      "id": "T18",
+      "file": "dsh-go/tooling/bunny-reliability/v3/tests/t18-child-context-isolation.mjs",
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationMs": 94.1,
+      "topic": "child context isolation",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "officialSide": "STATIC (official TS workspace not runnable: missing node_modules/build; no re-implementation)"
+    }
+  ],
+  "stageArtifacts": {
+    "stage-1-chief": "/workspace/qa-runs/deliverables/v3/stage-1-chief.zip",
+    "stage-2-memory": "/workspace/qa-runs/deliverables/v3/stage-2-memory.zip",
+    "stage-3-context": "/workspace/qa-runs/deliverables/v3/stage-3-context.zip",
+    "stage4": "/workspace/qa-runs/deliverables/v3/stage-4-tests.zip",
+    "patch": "/workspace/qa-runs/deliverables/v3/bunny-deep-audit-v3.patch",
+    "finalZip": "/workspace/qa-runs/deliverables/v3/bunny-deep-audit-v3-final.zip",
+    "sha256sums": "/workspace/qa-runs/deliverables/v3/SHA256SUMS"
+  },
+  "nextStep": "Delivery complete: all Stage 1-4 deliverables, tests, patch, checksums and full zip are written; official side remains STATIC/BLOCKED as documented.",
+  "stage2Deliverables": [
+    "docs/research/bunny-deep-audit-v3/05-MEMORY-ARCHITECTURE.md",
+    "docs/research/bunny-deep-audit-v3/06-WORK-LEDGER.md",
+    "docs/research/bunny-deep-audit-v3/07-MEMORY-DATABASE.md",
+    "docs/research/bunny-deep-audit-v3/08-MEMORY-GAP.md",
+    "docs/research/bunny-deep-audit-v3/memory-schema.json",
+    "docs/research/bunny-deep-audit-v3/memory-contracts.json"
+  ],
+  "stage3Deliverables": [
+    "docs/research/bunny-deep-audit-v3/09-CONTEXT-ASSEMBLY.md",
+    "docs/research/bunny-deep-audit-v3/10-COMPACTION-ALGORITHM.md",
+    "docs/research/bunny-deep-audit-v3/11-MODEL-SWITCH.md",
+    "docs/research/bunny-deep-audit-v3/12-CONTEXT-GAP.md",
+    "docs/research/bunny-deep-audit-v3/context-budget.json",
+    "docs/research/bunny-deep-audit-v3/compaction-contracts.json"
+  ],
+  "stage4Deliverables": [
+    "docs/research/bunny-deep-audit-v3/13-BEHAVIOR-TESTS.md",
+    "dsh-go/tooling/bunny-reliability/v3/tests/_lib.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/_scheduler-world.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t01-task-completion-report.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t02-two-reports-summary.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t03-auto-review-rework.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t04-task-append-continue.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t05-task-failure-recovery.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t06-preference-update-conflict.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t07-delete-history-consistency.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t08-work-ledger-incremental.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t09-repeated-compaction-facts.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t10-model-window-switch.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t11-thinking-effort-switch.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t12-context-budget-insufficient.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t13-tool-boundary-compaction.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t14-compaction-cancel.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t15-compaction-process-kill.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t16-tool-catalog-budget.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t17-large-tool-result-offload.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t18-child-context-isolation.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tools/parse_snapshot.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/build_chief_tools.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/update_checkpoint_stage2.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/update_checkpoint_stage3.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/update_checkpoint_stage4.py"
+  ],
+  "finalDeliverables": [
+    "docs/research/bunny-deep-audit-v3/01-CHIEF-ARCHITECTURE.md",
+    "docs/research/bunny-deep-audit-v3/02-CHIEF-PROMPT-ASSEMBLY.md",
+    "docs/research/bunny-deep-audit-v3/03-ASSIGNMENT-LIFECYCLE.md",
+    "docs/research/bunny-deep-audit-v3/04-CHIEF-GAP.md",
+    "docs/research/bunny-deep-audit-v3/05-MEMORY-ARCHITECTURE.md",
+    "docs/research/bunny-deep-audit-v3/06-WORK-LEDGER.md",
+    "docs/research/bunny-deep-audit-v3/07-MEMORY-DATABASE.md",
+    "docs/research/bunny-deep-audit-v3/08-MEMORY-GAP.md",
+    "docs/research/bunny-deep-audit-v3/09-CONTEXT-ASSEMBLY.md",
+    "docs/research/bunny-deep-audit-v3/10-COMPACTION-ALGORITHM.md",
+    "docs/research/bunny-deep-audit-v3/11-MODEL-SWITCH.md",
+    "docs/research/bunny-deep-audit-v3/12-CONTEXT-GAP.md",
+    "docs/research/bunny-deep-audit-v3/13-BEHAVIOR-TESTS.md",
+    "docs/research/bunny-deep-audit-v3/14-DEVELOPMENT-BACKLOG.md",
+    "docs/research/bunny-deep-audit-v3/15-EXECUTIVE-SUMMARY.md",
+    "docs/research/bunny-deep-audit-v3/16-ARCHITECTURE.md",
+    "docs/research/bunny-deep-audit-v3/CHECKPOINT.json",
+    "docs/research/bunny-deep-audit-v3/README.md",
+    "docs/research/bunny-deep-audit-v3/TESTS.md",
+    "docs/research/bunny-deep-audit-v3/chief-contracts.json",
+    "docs/research/bunny-deep-audit-v3/chief-tools.json",
+    "docs/research/bunny-deep-audit-v3/compaction-contracts.json",
+    "docs/research/bunny-deep-audit-v3/context-budget.json",
+    "docs/research/bunny-deep-audit-v3/memory-contracts.json",
+    "docs/research/bunny-deep-audit-v3/memory-schema.json",
+    "dsh-go/tooling/bunny-reliability/v3/tests/_lib.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/_scheduler-world.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t01-task-completion-report.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t02-two-reports-summary.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t03-auto-review-rework.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t04-task-append-continue.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t05-task-failure-recovery.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t06-preference-update-conflict.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t07-delete-history-consistency.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t08-work-ledger-incremental.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t09-repeated-compaction-facts.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t10-model-window-switch.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t11-thinking-effort-switch.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t12-context-budget-insufficient.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t13-tool-boundary-compaction.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t14-compaction-cancel.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t15-compaction-process-kill.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t16-tool-catalog-budget.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t17-large-tool-result-offload.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tests/t18-child-context-isolation.mjs",
+    "dsh-go/tooling/bunny-reliability/v3/tools/build_chief_tools.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/finalize_checkpoint.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/parse_snapshot.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/selfcheck.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/update_checkpoint_stage2.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/update_checkpoint_stage3.py",
+    "dsh-go/tooling/bunny-reliability/v3/tools/update_checkpoint_stage4.py"
+  ],
+  "selfCheck": {
+    "script": "dsh-go/tooling/bunny-reliability/v3/tools/selfcheck.py",
+    "date": "2026-12-27",
+    "results": {
+      "jsonParse": "7/7 ok",
+      "pinnedShasDocumented": "4/4 ok (v0.8.5 commit UNKNOWN)",
+      "backtickedSourcePathsChecked": 299,
+      "shorthandFileLineRefsChecked": 908,
+      "markdownLinks": "ok",
+      "mermaidBlocks": 22,
+      "patchScope": "50 files, all under the two allowed directories",
+      "tests": "18 files, 33 tests, 33 pass / 0 fail (EXECUTED_MOBILE)",
+      "keyFunctionsChecked": "30/30 found",
+      "gitApplyCheck": "applied in clean repo, hashes matched worktree"
+    }
+  }
+}

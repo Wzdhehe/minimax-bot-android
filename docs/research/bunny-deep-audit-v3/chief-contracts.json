@@ -1,0 +1,739 @@
+{
+  "schema": "bunny-deep-audit-v3/chief-contracts/v1",
+  "auditDate": "2026-12-27",
+  "evidenceLevel": "STATIC",
+  "versions": {
+    "officialMain": {
+      "repo": "MiniMax-AI/minimax-code",
+      "sha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+      "date": "2026-12-18T09:00:05Z"
+    },
+    "officialRelease": {
+      "repo": "MiniMax-AI/minimax-code",
+      "tag": "v0.8.5",
+      "publishedAt": "2026-12-07T17:36:05Z",
+      "commit": "UNKNOWN"
+    },
+    "mobileProductForkPin": {
+      "repo": "mcode-webui/minimax-code",
+      "sha": "97818b2890b4acae1c6bd1200a226ff506680628",
+      "date": "2026-10-31T15:27:15Z",
+      "note": "no bunny files, no assignment_create"
+    },
+    "mobilePreviewPinnedOfficial": {
+      "repo": "MiniMax-AI/minimax-code",
+      "sha": "787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+      "date": "2026-12-12T12:49:07Z",
+      "note": "PREVIEW_PIN in prepare-product.py:34; bunny-preview.mjs:75"
+    },
+    "mobile": {
+      "repo": "Wzdhehe/minimax-bot-android",
+      "branch": "feat/t-plugins",
+      "sha": "bf0c346062fe278a0be7203ca86ef613ccc5e0c8",
+      "date": "2026-12-26T08:13:51Z"
+    }
+  },
+  "official": {
+    "assignment": {
+      "stateUnion": [
+        "completed",
+        "failed",
+        "stopped",
+        "waiting_approval",
+        "waiting_answer",
+        "queued",
+        "running",
+        "review_failed"
+      ],
+      "reportStates": [
+        "completed",
+        "failed",
+        "stopped",
+        "waiting_approval",
+        "waiting_answer"
+      ],
+      "executingStates": [
+        "queued",
+        "running"
+      ],
+      "waitingStates": [
+        "waiting_approval",
+        "waiting_answer"
+      ],
+      "attentionStates": [
+        "waiting_approval",
+        "waiting_answer",
+        "failed",
+        "review_failed"
+      ],
+      "activeLimit": {
+        "value": 20,
+        "constant": "MAX_ACTIVE_ASSIGNMENTS",
+        "source": "packages/local-runtime-v2/src/service/assignment/contracts.ts:64",
+        "scope": "per user (data dir) across all spaces; exceeding tasks wait FIFO in AssignmentQueue"
+      },
+      "queue": {
+        "source": "packages/local-runtime-v2/src/service/assignment/orchestration/assignment-queue.ts:30-45,95-115",
+        "isFull": "assignment-queue.ts:42"
+      },
+      "dependsOn": {
+        "supported": false,
+        "evidence": "no depends_on matches in local-runtime-v2/src, agent-tools/src, harness/src; no assignment_replan tool in 39-tool snapshot"
+      },
+      "statusFields": [
+        "stalled",
+        "stallReason",
+        "activity",
+        "session",
+        "assignment",
+        "state",
+        "pendingPermissionCount",
+        "pendingQuestionCount",
+        "waitingDetail",
+        "turnStartedAt",
+        "turnEndedAt",
+        "errorMessage",
+        "projectName",
+        "worklineId",
+        "artifactCount",
+        "reportPending",
+        "reviewing",
+        "verdictReviewing",
+        "awaitingConclusion",
+        "verdict"
+      ],
+      "statusSource": "packages/local-runtime-v2/src/service/assignment/contracts.ts:189-232"
+    },
+    "toolSchemas": {
+      "assignment_create": {
+        "snapshotLines": [
+          1193,
+          1349
+        ],
+        "required": [
+          "title",
+          "content",
+          "done_when",
+          "user_words"
+        ],
+        "optional": [
+          "attachments",
+          "project",
+          "space",
+          "worktree",
+          "agent_name",
+          "request_id",
+          "takes_over",
+          "computer_use"
+        ],
+        "doneWhen": {
+          "itemUnion": [
+            "string",
+            "{text: string, check: {kind: file_exists|contains|not_contains|heading, file: string, all?: string[], any?: string[]}}"
+          ],
+          "storedForm": "text + ⟦check:{json}⟧",
+          "source": "packages/agent-tools/src/desktop/local-assignment-tools.ts:79-130"
+        },
+        "validation": "title/content/user_words non-empty; done_when non-empty and each storedCriterion non-empty; checkProblem rules (contains/heading need all, not_contains needs any, file non-empty)",
+        "validationSource": "packages/agent-tools/src/desktop/local-assignment-tools.ts:558-563; packages/local-runtime-v2/src/service/assignment/task-input.ts:21-29",
+        "reviewOfWhenVerdictGateOn": "{session_id, report_key?}",
+        "reviewOfWhenVerdictGateOff": "rejected by local-assignment-tools.ts:131-135"
+      },
+      "assignment_send": {
+        "snapshotLines": [
+          1351,
+          1412
+        ],
+        "required": [
+          "session_id",
+          "content",
+          "reason"
+        ],
+        "optional": [
+          "attachments",
+          "next_turn",
+          "computer_use"
+        ]
+      },
+      "assignment_summary": {
+        "snapshotLines": [
+          1414,
+          1464
+        ],
+        "required": [
+          "items"
+        ],
+        "itemRequired": [
+          "session_id",
+          "summary"
+        ],
+        "itemOptional": [
+          "deliverables",
+          "user_asked_recheck"
+        ]
+      },
+      "assignment_stop": {
+        "snapshotLines": [
+          1493,
+          1513
+        ],
+        "required": [
+          "session_id"
+        ]
+      },
+      "assignment_cancel": {
+        "snapshotLines": [
+          1466,
+          1491
+        ],
+        "required": [
+          "session_id"
+        ],
+        "optional": [
+          "reason"
+        ]
+      },
+      "send_to_user": {
+        "snapshotLines": [
+          1515,
+          1553
+        ],
+        "properties": [
+          "content (string | string[])",
+          "quote_question (boolean)",
+          "end_turn (boolean)"
+        ],
+        "additionalProperties": false,
+        "contentMayBeOmittedWhen": "end_turn=true for system-only turn"
+      },
+      "self_reminder": {
+        "snapshotLines": [
+          1834,
+          1872
+        ],
+        "required": [
+          "action"
+        ],
+        "optional": [
+          "delay_seconds",
+          "prompt"
+        ],
+        "rule": "single unfinished reminder per conversation; external work only; never poll delegated tasks or wait for user replies"
+      },
+      "cron_create": {
+        "snapshotLines": [
+          1555,
+          1669
+        ],
+        "required": [
+          "cron_name",
+          "prompt",
+          "session"
+        ],
+        "optional": [
+          "space",
+          "agent_name",
+          "schedule",
+          "after",
+          "at",
+          "timezone",
+          "enabled",
+          "model",
+          "project"
+        ]
+      },
+      "working_state": {
+        "snapshotLines": [
+          2442,
+          2556
+        ],
+        "properties": [
+          "action",
+          "entry_id",
+          "kind",
+          "text",
+          "replaces",
+          "scope",
+          "expires_at",
+          "reason",
+          "note",
+          "status"
+        ],
+        "uncountedActions": [
+          "add",
+          "update",
+          "close"
+        ],
+        "countedActions": [
+          "list"
+        ]
+      }
+    },
+    "wake": {
+      "reasons": [
+        "user",
+        "user_answer",
+        "task_report",
+        "cron",
+        "self_reminder",
+        "background_task",
+        "peer"
+      ],
+      "order": [
+        "user",
+        "user_answer",
+        "task_report",
+        "cron",
+        "self_reminder",
+        "background_task",
+        "peer"
+      ],
+      "silenceable": [
+        "task_report",
+        "cron",
+        "self_reminder",
+        "background_task",
+        "peer"
+      ],
+      "wakeLine": "<wake reasons=\"...\" />",
+      "hiddenCustomType": "wake_reasons",
+      "source": "packages/harness/src/agent-host/preparation/turn-wake-reasons.ts:17-42,200-213,225-237",
+      "taskReportMapping": "source=communication + origin=assignmentReport -> task_report (turn-wake-reasons.ts:230-237)"
+    },
+    "report": {
+      "fields": [
+        "task",
+        "sessionId",
+        "link",
+        "initiator",
+        "status",
+        "userWords",
+        "goal(legacy)",
+        "criteria",
+        "finalReply",
+        "files",
+        "deliverables",
+        "evidence",
+        "unlabeled"
+      ],
+      "source": "packages/shared/src/bunny-task-report.ts:1-28; packages/local-runtime-v2/src/service/coordinator-text/events.ts:85-141",
+      "remonder": "<system-reminder> asks to report per <task_report> section of system prompt",
+      "gate": {
+        "conditions": [
+          "reportable round state",
+          "round ended by session state",
+          "pendingQuestionCount == 0",
+          "not (state === running && signal.state !== stopped)",
+          "reportTarget resolvable"
+        ],
+        "source": "packages/local-runtime-v2/src/service/assignment/orchestration/report.service.ts:756-788"
+      },
+      "batch": {
+        "debounceMs": 2000,
+        "windowMs": 60000,
+        "maxDeliveriesPerWindow": 3,
+        "delayWhenFull": "max(2000, oldestDelivery + 60000 - now)",
+        "source": "report.service.ts:848-863"
+      },
+      "backstop": {
+        "intervalMs": 300000,
+        "maxRetries": 6,
+        "source": "report.service.ts:92-93,225-251,275-307"
+      },
+      "delivery": {
+        "via": "conversation.ingress.submit",
+        "source": "communication",
+        "allowQueue": false,
+        "origin": "assignmentReport",
+        "sourceRef": "report.service.ts:930-969"
+      },
+      "busyTargetRule": "reports stay pending until assigner Turn ends (report.service.ts:889-897)"
+    },
+    "verdictGate": {
+      "default": false,
+      "enabledBy": "bunny.verdictGate === true (packages/config/src/bunny-config.ts:517-527)",
+      "whenOff": [
+        "assignment_claim_verdict not on tool surface",
+        "assignment_create.review_of not on tool surface",
+        "raw review_of rejected with verifier/explore guidance"
+      ],
+      "whenOn": [
+        "assignment_claim_verdict visible",
+        "assignment_create accepts review_of",
+        "conclusion gated: stored verdict required + explicit claim with matching revision before assignment_summary"
+      ],
+      "gateBlockMessages": "verdict-gate.ts:69-80",
+      "reviewRetries": {
+        "max": 2,
+        "constant": "MAX_REVIEW_RETRIES",
+        "source": "packages/local-runtime-v2/src/service/assignment/verdict/review-give-up.ts:26"
+      },
+      "heavyTierBytes": {
+        "value": 200000,
+        "source": "packages/local-runtime-v2/src/service/assignment/review-checks/review-tier.ts:22"
+      },
+      "autoReworkEngine": false,
+      "autoReworkNote": "no engine found; prompt-driven assignment_send reason=rework"
+    },
+    "promptSwitches": {
+      "helperAgents": {
+        "default": true,
+        "rule": "bunny.helperAgents !== false",
+        "source": "packages/config/src/bunny-config.ts:499-505"
+      },
+      "memory": {
+        "default": false,
+        "rule": "bunny.memory.enabled === true",
+        "source": "packages/config/src/bunny-config.ts:482-491"
+      },
+      "verdictGate": {
+        "default": false,
+        "rule": "bunny.verdictGate === true",
+        "source": "packages/config/src/bunny-config.ts:517-527"
+      }
+    },
+    "roundBudget": {
+      "blockAt": 6,
+      "remindAt": 3,
+      "reviewRemindAt": 4,
+      "uncountedTools": [
+        "assignment_create",
+        "assignment_send",
+        "assignment_summary",
+        "assignment_claim_verdict",
+        "send_to_user",
+        "remember",
+        "cron_create",
+        "cron_update",
+        "cron_delete",
+        "self_reminder",
+        "bunny_task_space_create",
+        "bunny_task_space_update",
+        "bunny_task_space_context_write",
+        "bunny_task_model_set"
+      ],
+      "workingStateUncountedActions": [
+        "add",
+        "update",
+        "close"
+      ],
+      "countedExamples": [
+        "working_state list",
+        "assignment_stop",
+        "assignment_cancel",
+        "bunny_task_space_list",
+        "bunny_task_space_get",
+        "bunny_task_space_context_read",
+        "bunny_task_model_list"
+      ],
+      "countingRule": "parallel calls in one assistant step = one round; run_code internal sub-calls counted by whether started before earlier counted sibling finished",
+      "source": "packages/local-runtime-v2/src/service/bunny/round-budget.ts:47-74,98-103,228-230"
+    },
+    "toolAuthority": {
+      "coordinatorOnly": "local-turn-tool-authority.ts:24-38",
+      "dropped": "local-turn-tool-authority.ts:47-65",
+      "hidden": "local-turn-tool-authority.ts:67-80",
+      "shapeCoordinatorTools": "local-turn-tool-authority.ts:174",
+      "isOperatorTool": "local-turn-tool-authority.ts:220",
+      "restrictTaskToHelperAgents": "local-turn-tool-authority.ts:236"
+    }
+  },
+  "mobile": {
+    "source": "dsh-go/tooling/android-node-probe + dsh-go/runtime/minimax-bot-host @ bf0c346062fe278a0be7203ca86ef613ccc5e0c8",
+    "taskStates": [
+      "queued",
+      "running",
+      "waiting_approval",
+      "waiting_answer",
+      "completed",
+      "failed",
+      "stopped",
+      "cancelled"
+    ],
+    "taskStatesSource": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs:39-48",
+    "workbenchDefaults": {
+      "slots": 2,
+      "slotsAllowed": [
+        0,
+        2,
+        3
+      ],
+      "childLimit": 4,
+      "autoReview": 0,
+      "autoRework": 0,
+      "autoWake": 1,
+      "riskOnly": 0,
+      "source": "dsh-go/runtime/minimax-bot-host/bunny-workbench.mjs:8-26,37-48"
+    },
+    "scheduler": {
+      "concurrencyDefault": 1,
+      "source": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs:389-430 (createBunnyTaskScheduler)"
+    },
+    "assistantToolSchemas": {
+      "assignment_create": {
+        "visibleFields": [
+          "prompt",
+          "review_of",
+          "takes_over",
+          "purpose",
+          "space_id",
+          "depends_on",
+          "done_when",
+          "doneWhen"
+        ],
+        "required": [
+          "prompt"
+        ],
+        "doneWhen": {
+          "type": "array<string>",
+          "maxItems": 8,
+          "aliases": [
+            "done_when",
+            "doneWhen"
+          ]
+        },
+        "missingComparedToOfficial": [
+          "title",
+          "content",
+          "user_words",
+          "project",
+          "worktree",
+          "agent_name",
+          "request_id",
+          "attachments",
+          "computer_use",
+          "done_when.check"
+        ]
+      },
+      "assignment_send": {
+        "fields": [
+          "sessionId",
+          "text",
+          "fileIds"
+        ],
+        "required": [
+          "sessionId",
+          "text"
+        ],
+        "fileIdsMax": 4,
+        "missingComparedToOfficial": [
+          "reason",
+          "next_turn",
+          "attachments",
+          "computer_use"
+        ],
+        "note": "field name text vs official content"
+      },
+      "assignment_summary": {
+        "advertised": "items[{session_id, summary, user_asked_recheck?}] (maxItems 1)",
+        "internal": [
+          "sessionId",
+          "summary",
+          "user_asked_recheck"
+        ],
+        "missingComparedToOfficial": [
+          "deliverables"
+        ]
+      },
+      "assignment_stop": {
+        "fields": [
+          "sessionId"
+        ],
+        "required": [
+          "sessionId"
+        ]
+      },
+      "assignment_cancel": {
+        "fields": [
+          "sessionId"
+        ],
+        "required": [
+          "sessionId"
+        ],
+        "missingComparedToOfficial": [
+          "reason"
+        ]
+      },
+      "assignment_claim_verdict": {
+        "fields": [
+          "session_id"
+        ],
+        "required": [
+          "session_id"
+        ]
+      },
+      "send_to_user": {
+        "fields": [
+          "content (string[1..6])",
+          "end_turn"
+        ],
+        "required": [
+          "content"
+        ],
+        "missingComparedToOfficial": [
+          "quote_question",
+          "content as plain string",
+          "content omitted with end_turn"
+        ]
+      },
+      "self_reminder": {
+        "fields": [
+          "action(set|reschedule|cancel)",
+          "on_success",
+          "success_marker",
+          "delay_seconds",
+          "prompt"
+        ],
+        "required": [
+          "action"
+        ],
+        "restriction": "public HTTPS status URL supplied by user (no query)"
+      },
+      "cron_create": {
+        "required": [
+          "cron_name",
+          "prompt",
+          "kind(reminder|task)"
+        ],
+        "optional": [
+          "after",
+          "at",
+          "schedule",
+          "timezone",
+          "enabled",
+          "session{mode:new}"
+        ],
+        "approval": "required (risk sensitive)"
+      },
+      "remember": {
+        "fields": [
+          "op(save|delete)",
+          "key",
+          "text"
+        ],
+        "gate": "notes.enabled === true",
+        "approval": "required"
+      },
+      "work_ledger": {
+        "fields": [
+          "op(save|delete)",
+          "key",
+          "text",
+          "kind(constraint|correction|question)"
+        ],
+        "approval": "required"
+      }
+    },
+    "gating": {
+      "visibleTool": "bunny-actions.mjs:200-204 (history by recall; remember by notes.enabled; work_ledger by notes)",
+      "toolsForRequest": "bunny-actions.mjs:216-233 (chief gating, roles, requires)",
+      "approvalActions": "bunny-actions.mjs:194-198",
+      "ptc": "bunny-ptc.mjs:21 localCatalog, 48 catalog, 55 configurePtc"
+    },
+    "wake": {
+      "explicitWakeLines": [
+        "<wake reasons=\"cron\" /> [System CronTask] ... (bunny-preview.mjs:1057)"
+      ],
+      "reportWake": "createReportWake (bunny-task-reports.mjs:511-569): 2s debounce, 3 per minute, waits when busy()",
+      "chiefQueue": "bunny_chief_queue filled by SQLite trigger on bunny_task_reports delivered_at_ms when state in (completed, failed) and bunny_workbench.auto_wake=1 (bunny-chief-wake.mjs:8-35)",
+      "autonomyWakeContract": "{calls:[{name, sessionId}], summary} JSON parsed by readWake (bunny-chief-autonomy.mjs:10-43)",
+      "autonomyEnabled": "idle() && auto_wake && auto_review && auto_rework (bunny-chief-autonomy.mjs:66-69)"
+    },
+    "report": {
+      "builder": "buildBunnyTaskReport (bunny-task-reports.mjs:133-200)",
+      "table": "bunny_task_reports (bunny-task-reports.mjs:19,235-250)",
+      "fields": [
+        "标题",
+        "状态",
+        "错误",
+        "任务链接",
+        "资料空间",
+        "交付物",
+        "最终回复"
+      ],
+      "missingComparedToOfficial": [
+        "initiator",
+        "user_words",
+        "criteria",
+        "deliverables/evidence role grouping",
+        "system reminder to use task_report format"
+      ],
+      "batch": "createReportWake 2s debounce, 3 per 60s, busy defer (bunny-task-reports.mjs:511-569)",
+      "backstop": "not confirmed in this stage; verify in stage 2/4"
+    },
+    "roundBudget": {
+      "blockAt": 6,
+      "hintsAt": [
+        3,
+        4,
+        6
+      ],
+      "exempt": [
+        "send_to_user",
+        "assignment_create",
+        "assignment_claim_verdict",
+        "assignment_send",
+        "assignment_summary",
+        "self_reminder",
+        "background_task",
+        "remember",
+        "work_ledger",
+        "cron_create",
+        "cron_update",
+        "cron_delete"
+      ],
+      "coordinatorWriteRegex": "/^bunny_task_.*_(create|update|write|set)$/ -> bunny_task_space_create, bunny_task_space_update, bunny_task_space_context_write, bunny_task_model_set",
+      "nestedRunCode": "first nested call free, later nested calls spend a round (nested() bunny-rounds.mjs:62-66)",
+      "source": "dsh-go/tooling/android-node-probe/bunny-rounds.mjs:22-70"
+    },
+    "notes": {
+      "table": "bunny_mobile_notes",
+      "default": {
+        "enabled": false,
+        "items": []
+      },
+      "kinds": [
+        "memory",
+        "constraint",
+        "correction",
+        "question"
+      ],
+      "kindsSource": "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs:4-5",
+      "injection": "context() appends notes JSON + <bunny-memory> block to assistant system prompt; memory token bound 5000; newest-first trim of injection only (bunny-notes.mjs:150-176)",
+      "forgottenFingerprint": "wasForgotten via sha256(normalized text) (bunny-notes.mjs:53-56)"
+    },
+    "extensions": {
+      "dependsOn": "assignment_create.depends_on (bunny-chief.mjs:37) + waiting plans bunny_chief_plan/bunny_chief_edges (bunny-chief-autonomy.mjs:38-120)",
+      "assignmentReplan": "bunny-chief.mjs:25 requires approval",
+      "mediaDescriptionSearch": "bunny-chief.mjs:24",
+      "sessionSend": "bunny-chief.mjs:26-27",
+      "sessionTools": [
+        "session_list",
+        "session_get",
+        "session_messages"
+      ],
+      "virtualFs": [
+        "/deliverables",
+        "/attachments"
+      ],
+      "approvals": "mutation tools require approval cards with version checks (bunny-chief.mjs:126-160)"
+    }
+  },
+  "gapRefs": [
+    "C-G02",
+    "C-G04",
+    "C-G05",
+    "C-G08",
+    "C-G09",
+    "C-G10",
+    "C-G11",
+    "C-G12",
+    "C-G13",
+    "C-G14",
+    "C-G15",
+    "C-G16",
+    "C-G17",
+    "C-G18",
+    "C-G19"
+  ]
+}

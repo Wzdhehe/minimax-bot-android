@@ -1,0 +1,1182 @@
+{
+  "schema": "bunny-deep-audit-v3/chief-tools/v1",
+  "auditDate": "2026-12-27",
+  "official": {
+    "repo": "MiniMax-AI/minimax-code",
+    "sha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "snapshotPath": "packages/local-runtime-v2/prompt-snapshots/bunny-main-conversation.md",
+    "snapshotFixedInput": {
+      "model": "minimax/MiniMax-M3",
+      "contextWindow": 200000,
+      "switches": {
+        "helperAgents": "on (default)",
+        "memory": "off (default)",
+        "verdictGate": "off (default)"
+      },
+      "skills": "empty",
+      "mcp": "empty",
+      "plugins": "empty",
+      "computerUse": "off",
+      "ptc": "off",
+      "nonFirstTurn": "state block / wake lines are injected as messages and are not in this snapshot"
+    },
+    "toolCount": 39,
+    "systemPromptSha256": "fc134efd90a0e217f87c16600d08a3528adb6e2317b6c9d76502d1c5b8994227",
+    "toolsSha256": "019ebd855770672014740940ea277df7c55ab10088d23ec8095f7bae0639529e",
+    "tools": [
+      {
+        "name": "read",
+        "lineStart": 680,
+        "lineEnd": 711,
+        "required": [
+          "path"
+        ],
+        "properties": [
+          "path",
+          "offset",
+          "limit",
+          "pages"
+        ],
+        "descriptionFirstLine": "Reads a file from the local filesystem."
+      },
+      {
+        "name": "write",
+        "lineStart": 713,
+        "lineEnd": 737,
+        "required": [
+          "path",
+          "content"
+        ],
+        "properties": [
+          "path",
+          "content"
+        ],
+        "descriptionFirstLine": "Writes a file to the local filesystem, overwriting if it exists and creating parent directories as needed."
+      },
+      {
+        "name": "edit",
+        "lineStart": 739,
+        "lineEnd": 774,
+        "required": [
+          "file_path",
+          "old_string",
+          "new_string"
+        ],
+        "properties": [
+          "file_path",
+          "old_string",
+          "new_string",
+          "replace_all"
+        ],
+        "descriptionFirstLine": "Performs exact string replacement in a local file."
+      },
+      {
+        "name": "bash",
+        "lineStart": 776,
+        "lineEnd": 809,
+        "required": [
+          "command"
+        ],
+        "properties": [
+          "command",
+          "description",
+          "timeout_ms",
+          "run_in_background"
+        ],
+        "descriptionFirstLine": "Executes a shell command and returns its output."
+      },
+      {
+        "name": "grep",
+        "lineStart": 811,
+        "lineEnd": 875,
+        "required": [
+          "pattern"
+        ],
+        "properties": [
+          "pattern",
+          "path",
+          "glob",
+          "output_mode",
+          "ignoreCase",
+          "literal",
+          "context",
+          "limit",
+          "offset"
+        ],
+        "descriptionFirstLine": "Search local file contents using ripgrep. ALWAYS use this tool for content search — NEVER invoke `grep`/`rg` via bash (that would bypass filtering and permission review). `pattern` is a raw ripgrep regular expression by default; use `literal=true` for exact code or text. Returns only the paths of ma"
+      },
+      {
+        "name": "glob",
+        "lineStart": 877,
+        "lineEnd": 925,
+        "required": [
+          "pattern"
+        ],
+        "properties": [
+          "pattern",
+          "path",
+          "include_ignored",
+          "limit",
+          "offset",
+          "sort"
+        ],
+        "descriptionFirstLine": "Search for local files by glob pattern using ripgrep. ALWAYS use this tool to find files by name/pattern — NEVER use `find`/`ls -R` via bash (that would bypass filtering and permission review). Project ignore rules plus common dependency, environment, build, cache, binary, and media noise are exclud"
+      },
+      {
+        "name": "skill",
+        "lineStart": 927,
+        "lineEnd": 946,
+        "required": [
+          "name"
+        ],
+        "properties": [
+          "name"
+        ],
+        "descriptionFirstLine": "Loads the complete SKILL.md instructions for an available local or plugin skill.",
+        "note": "Present even though skills catalog is empty in the snapshot fixed input; catalog layer is compose-system-prompt.ts:69 / planSkillCatalog local-agent-config-builder.ts:464-495."
+      },
+      {
+        "name": "bunny_task_space_list",
+        "lineStart": 948,
+        "lineEnd": 962,
+        "required": [],
+        "properties": [],
+        "descriptionFirstLine": "List spaces with ID, name, goal, associated projects and active task count. No arguments. Bunny only."
+      },
+      {
+        "name": "bunny_task_space_get",
+        "lineStart": 964,
+        "lineEnd": 987,
+        "required": [
+          "space_id"
+        ],
+        "properties": [
+          "space_id"
+        ],
+        "descriptionFirstLine": "Read a space by its required space_id. Returns its goal, projects, directory, context.md summary, active tasks and recent assets. Bunny only."
+      },
+      {
+        "name": "bunny_task_space_create",
+        "lineStart": 989,
+        "lineEnd": 1024,
+        "required": [
+          "name"
+        ],
+        "properties": [
+          "name",
+          "goal",
+          "projects"
+        ],
+        "descriptionFirstLine": "Create a space and return {space}. Requires name; goal and projects are optional. Available on any turn, including a task report or scheduled wake-up. Bunny only."
+      },
+      {
+        "name": "bunny_task_space_update",
+        "lineStart": 1026,
+        "lineEnd": 1064,
+        "required": [
+          "space_id"
+        ],
+        "properties": [
+          "space_id",
+          "name",
+          "goal",
+          "projects"
+        ],
+        "descriptionFirstLine": "Update only the name, goal or projects for the given space_id. The goal also updates <goal> in context.md. Use bunny_task_space_context_write for agreements, decisions and next steps; instructions, decisions and next_steps are retired arguments. Bunny only."
+      },
+      {
+        "name": "bunny_task_space_context_read",
+        "lineStart": 1066,
+        "lineEnd": 1089,
+        "required": [
+          "space_id"
+        ],
+        "properties": [
+          "space_id"
+        ],
+        "descriptionFirstLine": "Read context.md for the required space_id. Returns {goal, summary, revision, directory}. The summary contains current progress, suggestions, agreements, decisions, progress history, open questions and next steps. Bunny only."
+      },
+      {
+        "name": "bunny_task_space_context_write",
+        "lineStart": 1091,
+        "lineEnd": 1150,
+        "required": [
+          "space_id",
+          "revision"
+        ],
+        "properties": [
+          "space_id",
+          "summary",
+          "sections",
+          "revision",
+          "end_turn"
+        ],
+        "descriptionFirstLine": "Replace <summary> in context.md. Update <goal> with bunny_task_space_update. Supply space_id and the full 12-character revision from the latest bunny_task_space_context_read, rather than the abbreviated status version. Supply either the complete summary without tags or sections as [{heading, content"
+      },
+      {
+        "name": "bunny_task_model_list",
+        "lineStart": 1152,
+        "lineEnd": 1166,
+        "required": [],
+        "properties": [],
+        "descriptionFirstLine": "Read current and available task models from settings. If no model was set, current is absent. Each models entry includes name, providerId and modelId. If the catalog is unavailable, models is empty. No arguments. Bunny only."
+      },
+      {
+        "name": "bunny_task_model_set",
+        "lineStart": 1168,
+        "lineEnd": 1191,
+        "required": [
+          "model"
+        ],
+        "properties": [
+          "model"
+        ],
+        "descriptionFirstLine": "Set the task model after the user selects one. Pass their selection or custom entry verbatim in model. Returns {model, confirmed} after reading back settings. An exact name, model ID or provider/model match is required. Nothing is saved on BUNNY_TASK_MODEL_NOT_FOUND, BUNNY_TASK_MODEL_AMBIGUOUS or BU"
+      },
+      {
+        "name": "assignment_create",
+        "lineStart": 1193,
+        "lineEnd": 1349,
+        "required": [
+          "title",
+          "content",
+          "done_when",
+          "user_words"
+        ],
+        "properties": [
+          "title",
+          "content",
+          "done_when",
+          "attachments",
+          "user_words",
+          "project",
+          "space",
+          "worktree",
+          "agent_name",
+          "request_id",
+          "takes_over",
+          "computer_use"
+        ],
+        "descriptionFirstLine": "Dispatch a task in a space at the selected location and send its first instructions. The runtime supplies the space context and execution agreements and reports completion or failure. The response includes the session ID, space, execution directory and queue status. Report a successful dispatch only",
+        "note": "When verdictGate is on it also accepts review_of={session_id,report_key?}; default off in this snapshot."
+      },
+      {
+        "name": "assignment_send",
+        "lineStart": 1351,
+        "lineEnd": 1412,
+        "required": [
+          "session_id",
+          "content",
+          "reason"
+        ],
+        "properties": [
+          "session_id",
+          "content",
+          "attachments",
+          "reason",
+          "next_turn",
+          "computer_use"
+        ],
+        "descriptionFirstLine": "Send follow-up work to an existing Bunny task. By default, a running task receives it in the current turn (mode=steered); an idle, stopped or completed task, including one closed after review or by the user, starts another turn and reports back (mode=activated). Set next_turn=true to queue it (mode="
+      },
+      {
+        "name": "assignment_summary",
+        "lineStart": 1414,
+        "lineEnd": 1464,
+        "required": [
+          "items"
+        ],
+        "properties": [
+          "items"
+        ],
+        "descriptionFirstLine": "Record a verified conclusion for each session_id after checking the task against its completion criteria. This write sends no chat message. For tasks under review it immediately and irreversibly marks them complete. The task panel, later status and conversation search use the conclusion. Premature c"
+      },
+      {
+        "name": "assignment_cancel",
+        "lineStart": 1466,
+        "lineEnd": 1491,
+        "required": [
+          "session_id"
+        ],
+        "properties": [
+          "session_id",
+          "reason"
+        ],
+        "descriptionFirstLine": "Cancel a Bunny task, interrupting its current turn and permanently closing it as canceled. It cannot be resumed. Returns the updated status. Bunny only."
+      },
+      {
+        "name": "assignment_stop",
+        "lineStart": 1493,
+        "lineEnd": 1513,
+        "required": [
+          "session_id"
+        ],
+        "properties": [
+          "session_id"
+        ],
+        "descriptionFirstLine": "Stop the current turn of a task you dispatched. The task stays open as stopped until the user chooses to continue, complete or cancel it. This turn sends no report and is not resumed automatically. Returns the updated status. Bunny only."
+      },
+      {
+        "name": "send_to_user",
+        "lineStart": 1515,
+        "lineEnd": 1553,
+        "required": [],
+        "properties": [
+          "content",
+          "quote_question",
+          "end_turn"
+        ],
+        "descriptionFirstLine": "Your only channel for speaking to the user. Send chat replies and task reports as an array of Markdown strings in content. Use one entry for a single message. You may send the first point as soon as it is ready and follow up later. See <turn> for timing and end_turn, and <replies> for writing. When "
+      },
+      {
+        "name": "cron_create",
+        "lineStart": 1555,
+        "lineEnd": 1669,
+        "required": [
+          "cron_name",
+          "prompt",
+          "session"
+        ],
+        "properties": [
+          "cron_name",
+          "space",
+          "prompt",
+          "session",
+          "agent_name",
+          "schedule",
+          "after",
+          "at",
+          "timezone",
+          "enabled",
+          "model",
+          "project"
+        ],
+        "descriptionFirstLine": "Create a user-requested recurring or one-time task. Clarify unclear task content or timing with ask_user. For a task that will archive all of a project’s chats, remove a project from the sidebar, delete a sidebar section, enable or disable a plugin or uninstall a plugin, the user must have named bot"
+      },
+      {
+        "name": "cron_read",
+        "lineStart": 1671,
+        "lineEnd": 1716,
+        "required": [
+          "view"
+        ],
+        "properties": [
+          "view",
+          "cron_id",
+          "agent_name",
+          "cursor",
+          "limit"
+        ],
+        "descriptionFirstLine": "List scheduled tasks, inspect a task, or read its run history."
+      },
+      {
+        "name": "cron_update",
+        "lineStart": 1718,
+        "lineEnd": 1807,
+        "required": [
+          "cron_id"
+        ],
+        "properties": [
+          "cron_id",
+          "cron_name",
+          "project",
+          "model",
+          "schedule",
+          "timezone",
+          "enabled",
+          "prompt",
+          "session"
+        ],
+        "descriptionFirstLine": "Update or pause/resume a scheduled task. Self-reminder sessions, models and workspaces stay fixed. Run immediately from the scheduling UI."
+      },
+      {
+        "name": "cron_delete",
+        "lineStart": 1809,
+        "lineEnd": 1832,
+        "required": [
+          "cron_id"
+        ],
+        "properties": [
+          "cron_id"
+        ],
+        "descriptionFirstLine": "Delete a scheduled task and stop future runs. Keep run history and conversations."
+      },
+      {
+        "name": "self_reminder",
+        "lineStart": 1834,
+        "lineEnd": 1872,
+        "required": [
+          "action"
+        ],
+        "properties": [
+          "action",
+          "delay_seconds",
+          "prompt"
+        ],
+        "descriptionFirstLine": "Set or cancel a single follow-up check for external work in this conversation. Use only when no completion notification is available; never just to wait for a user reply. Only one unfinished reminder is allowed; another set returns SELF_REMINDER_EXISTS without changing it. Cancel when follow-up is n"
+      },
+      {
+        "name": "ask_user",
+        "lineStart": 1874,
+        "lineEnd": 2016,
+        "required": [
+          "steps"
+        ],
+        "properties": [
+          "mode",
+          "async",
+          "title",
+          "steps"
+        ],
+        "descriptionFirstLine": "Ask the local desktop user structured questions, either waiting for the answer or returning immediately (see `async`)."
+      },
+      {
+        "name": "request_feature_enable",
+        "lineStart": 2018,
+        "lineEnd": 2039,
+        "required": [
+          "featureKey"
+        ],
+        "properties": [
+          "featureKey"
+        ],
+        "descriptionFirstLine": "Request a product-owned feature enable card and pause this turn until the local desktop user responds. Call this tool only when a trusted system reminder explicitly requests it. Pass the feature key from that reminder verbatim; never invent a feature key. This tool requests user consent and does not"
+      },
+      {
+        "name": "web_fetch",
+        "lineStart": 2041,
+        "lineEnd": 2090,
+        "required": [
+          "url"
+        ],
+        "properties": [
+          "url",
+          "prompt",
+          "fetch_mode",
+          "method"
+        ],
+        "descriptionFirstLine": "Fetches text from an absolute HTTP/HTTPS URL."
+      },
+      {
+        "name": "web_search",
+        "lineStart": 2092,
+        "lineEnd": 2123,
+        "required": [
+          "query"
+        ],
+        "properties": [
+          "query",
+          "count",
+          "freshness",
+          "search_type"
+        ],
+        "descriptionFirstLine": "Search the web for external facts and current information such as news, prices, places, and recent posts."
+      },
+      {
+        "name": "task",
+        "lineStart": 2125,
+        "lineEnd": 2170,
+        "required": [
+          "description",
+          "prompt",
+          "agent_name"
+        ],
+        "properties": [
+          "description",
+          "prompt",
+          "agent_name",
+          "model",
+          "effort",
+          "run_in_background"
+        ],
+        "descriptionFirstLine": "Launch a fresh child Agent for one concrete, bounded subtask.",
+        "note": "Visible because helperAgents default is on (bunny-config.ts:499-505); restricted to explore/verifier by local-turn-tool-authority.ts:236-258."
+      },
+      {
+        "name": "task_query",
+        "lineStart": 2172,
+        "lineEnd": 2221,
+        "required": [],
+        "properties": [
+          "task_id",
+          "status"
+        ],
+        "descriptionFirstLine": "Query local desktop background tasks started in this session. Omit task_id to list tasks; pass task_id to get one."
+      },
+      {
+        "name": "task_output",
+        "lineStart": 2223,
+        "lineEnd": 2252,
+        "required": [
+          "task_id"
+        ],
+        "properties": [
+          "task_id",
+          "offset",
+          "wait_ms"
+        ],
+        "descriptionFirstLine": "Read output from a local background task. Completion automatically notifies and resumes the owning conversation; do not poll frequently while waiting. For an incremental read, pass the previous next_offset as offset, or consistently omit offset to use this session's automatic cursor. wait_ms waits u"
+      },
+      {
+        "name": "task_stop",
+        "lineStart": 2254,
+        "lineEnd": 2277,
+        "required": [
+          "task_id"
+        ],
+        "properties": [
+          "task_id",
+          "reason"
+        ],
+        "descriptionFirstLine": "Request a local background task to stop by task_id. Queued tasks are cancelled; running child sessions are aborted."
+      },
+      {
+        "name": "tool_search",
+        "lineStart": 2279,
+        "lineEnd": 2317,
+        "required": [],
+        "properties": [
+          "query",
+          "regex",
+          "namespace",
+          "top_k",
+          "offset"
+        ],
+        "descriptionFirstLine": "Discover on-demand tools, including scheduled-task management and configured integrations, that are absent from your default tool list. Search by keyword `query`, `regex` and/or `namespace`, or query \"mcp__<server>\" to list one server's tools; returns the full definitions (name, description, input_s"
+      },
+      {
+        "name": "mcp_invoke",
+        "lineStart": 2319,
+        "lineEnd": 2350,
+        "required": [],
+        "properties": [
+          "tool_name",
+          "tool_ref",
+          "arguments",
+          "arguments_json"
+        ],
+        "descriptionFirstLine": "Execute an on-demand tool, including built-in scheduled-task management and integrations. Pass exactly one selector: `tool_name` from tool_search, or an opaque `tool_ref` supplied by an installed Plugin Skill. Pass the target arguments as `arguments` or as the type-preserving `arguments_json` string"
+      },
+      {
+        "name": "conversation_search",
+        "lineStart": 2352,
+        "lineEnd": 2409,
+        "required": [
+          "query"
+        ],
+        "properties": [
+          "query",
+          "since",
+          "until",
+          "space",
+          "task",
+          "role",
+          "cursor"
+        ],
+        "descriptionFirstLine": "检索 Bunny 主对话更早的原话：你和用户的可见文字、问卷回答、任务回传的目标与卡片结论、附件文件名与描述。什么时候查，见系统提示的 <continuity>。query 写 2–3 个有区分度的词：文件名、数字或版本号、人名、仓库名、事项名、报错原文，不要用泛词，词越少命中越稳；用对话里实际出现过的说法，不要换成自己的概括；“检索线索”里的关键词挑最有区分度的两三个，不要整条写进来；同一件事可能有另一种说法时，用 OR 把两种都写上。空格分隔的词默认都要出现，写 OR 表示任一出现，引号内算一个词。“上周”“上个月”先换算成 since/until（YYYY-MM-DD）。返回命中总数、按"
+      },
+      {
+        "name": "conversation_read",
+        "lineStart": 2411,
+        "lineEnd": 2440,
+        "required": [
+          "message_id"
+        ],
+        "properties": [
+          "message_id",
+          "around",
+          "offset"
+        ],
+        "descriptionFirstLine": "按 message_id（来自 conversation_search 或差量块的“可能相关的早前对话”）读取主对话原文，连同前后各最多 3 条消息；放不下的邻近消息只给省略条数。带附件的消息列出资产 ID、文件名和描述，要看原件按资产 ID 读取。消息太长时只返回一段并给出 next_offset，用 offset 接着读到读完。"
+      },
+      {
+        "name": "working_state",
+        "lineStart": 2442,
+        "lineEnd": 2556,
+        "required": [
+          "action"
+        ],
+        "properties": [
+          "action",
+          "entry_id",
+          "kind",
+          "text",
+          "replaces",
+          "scope",
+          "expires_at",
+          "reason",
+          "note",
+          "status"
+        ],
+        "descriptionFirstLine": "读写工作状态账本（近期约定）。什么时候写、什么不进账本，见系统提示的 <memory> 和 <ask_user>。"
+      }
+    ],
+    "gatedToolsNotInSnapshot": [
+      {
+        "name": "assignment_claim_verdict",
+        "gating": "bunny.verdictGate === true",
+        "contractLine": null,
+        "evidence": "packages/agent-tools/src/desktop/local-assignment-tools.ts:131-135,361,510-515; packages/local-runtime-v2/src/service/assignment/verdict/verdict-gate.ts:51",
+        "note": "Fast snapshot was rendered with verdictGate off, so it is absent from the 39 tools; mobile keeps it always visible."
+      },
+      {
+        "name": "remember",
+        "gating": "bunny.memory.enabled === true",
+        "contractLine": null,
+        "evidence": "packages/config/src/bunny-config.ts:482-491; packages/local-runtime-v2/src/service/bunny/memory/remember.tool.ts; packages/local-runtime-v2/src/service/bunny/bunny-prompt.ts:28-30",
+        "note": "Fast snapshot was rendered with memory off; mobile gates remember on notes.enabled (bunny-actions.mjs:200-204)."
+      },
+      {
+        "name": "assignment_create.review_of",
+        "gating": "bunny.verdictGate === true (rejected when off)",
+        "contractLine": null,
+        "evidence": "packages/agent-tools/src/desktop/local-assignment-tools.ts:131-135,510-515,558-563",
+        "note": "When verdictGate is off a raw review_of call is rejected with guidance to use verifier/explore sub-agent instead."
+      }
+    ],
+    "registrationAndGating": {
+      "catalogBuilder": "packages/harness/src/agent-host/assembly/local-turn-tool-catalog.ts:518 (task-child blocking 878,1049)",
+      "authority": "packages/harness/src/agent-host/assembly/local-turn-tool-authority.ts:24-38 COORDINATOR_ONLY, 47-65 DROPPED, 67-80 HIDDEN, 174 shapeCoordinatorTools, 220 isOperatorTool, 236 restrictTaskToHelperAgents",
+      "assignmentTools": "packages/agent-tools/src/desktop/local-assignment-tools.ts:506",
+      "nativeTools": "packages/local-runtime/src/api/local-native-tools.ts:67,262,286",
+      "operatorToolsBlockedOnMain": "browser / phone / computer_use (bunny/agent.md:14; local-turn-tool-authority.ts:190-195,220-230)"
+    }
+  },
+  "mobile": {
+    "repo": "Wzdhehe/minimax-bot-android",
+    "sha": "bf0c346062fe278a0be7203ca86ef613ccc5e0c8",
+    "branch": "feat/t-plugins",
+    "target": "Bunny Preview self-developed host: dsh-go/tooling/android-node-probe/bunny-*.mjs + dsh-go/runtime/minimax-bot-host/bunny-*.mjs",
+    "productForkPinNote": "mcode-webui/minimax-code@97818b2 has no bunny files and no assignment_create (see 04 C-G19)",
+    "registry": {
+      "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+      "line": 44,
+      "filterFunctions": {
+        "visibleTool": "bunny-actions.mjs:200-204",
+        "toolsForBudget": "bunny-actions.mjs:210-214",
+        "toolsForRequest": "bunny-actions.mjs:216-233",
+        "toolCatalog": "bunny-actions.mjs:235-260",
+        "APPROVAL_ACTIONS": "bunny-actions.mjs:194-198"
+      },
+      "gating": {
+        "chiefOnly": "toolsForRequest: (chief || tool.name==='assignment_create' || !isChief(tool.name)); assignment_create is visible in non-chief with reduced schema {prompt, done_when}",
+        "historyTools": "visible only when recall is present",
+        "remember": "visible only when notes.enabled === true",
+        "work_ledger": "visible only when notes object present",
+        "assistantRequires": "worker-model / current-attachment / model / not-greeting flags",
+        "runtimeAdded": "task/task_query/task_stop/task_append/task_output (bunny-actions.mjs:2400-2435), browser/phone/skill/ubuntu tools by runtime capability"
+      }
+    },
+    "tools": [
+      {
+        "name": "bunny_task_space_list",
+        "source": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "line": 43,
+        "group": "coordinator",
+        "note": "spec suffix space_list (specs:7-13)"
+      },
+      {
+        "name": "bunny_task_space_get",
+        "source": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "line": 43,
+        "group": "coordinator"
+      },
+      {
+        "name": "bunny_task_space_create",
+        "source": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "line": 43,
+        "group": "coordinator",
+        "risk": "sensitive"
+      },
+      {
+        "name": "bunny_task_space_update",
+        "source": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "line": 43,
+        "group": "coordinator",
+        "risk": "sensitive"
+      },
+      {
+        "name": "bunny_task_space_context_read",
+        "source": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "line": 43,
+        "group": "coordinator"
+      },
+      {
+        "name": "bunny_task_space_context_write",
+        "source": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "line": 43,
+        "group": "coordinator",
+        "risk": "sensitive"
+      },
+      {
+        "name": "bunny_task_model_list",
+        "source": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "line": 43,
+        "group": "coordinator"
+      },
+      {
+        "name": "bunny_task_model_set",
+        "source": "dsh-go/tooling/android-node-probe/bunny-coordinator.mjs",
+        "line": 43,
+        "group": "coordinator",
+        "risk": "sensitive"
+      },
+      {
+        "name": "send_to_user",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 22,
+        "group": "chief"
+      },
+      {
+        "name": "media_description_search",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 24,
+        "group": "chief"
+      },
+      {
+        "name": "assignment_replan",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 25,
+        "group": "chief",
+        "risk": "sensitive"
+      },
+      {
+        "name": "session_send",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 26,
+        "group": "chief"
+      },
+      {
+        "name": "assignment_create",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 28,
+        "group": "chief",
+        "requires": [
+          "model",
+          "not-greeting",
+          "worker-model"
+        ]
+      },
+      {
+        "name": "session_list",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 31,
+        "group": "chief"
+      },
+      {
+        "name": "session_get",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 32,
+        "group": "chief"
+      },
+      {
+        "name": "session_messages",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 33,
+        "group": "chief"
+      },
+      {
+        "name": "assignment_send",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 35,
+        "group": "chief",
+        "risk": "sensitive"
+      },
+      {
+        "name": "assignment_stop",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 36,
+        "group": "chief",
+        "risk": "sensitive"
+      },
+      {
+        "name": "assignment_cancel",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 37,
+        "group": "chief",
+        "risk": "sensitive"
+      },
+      {
+        "name": "assignment_claim_verdict",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 38,
+        "group": "chief"
+      },
+      {
+        "name": "assignment_summary",
+        "source": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+        "line": 39,
+        "group": "chief",
+        "risk": "sensitive"
+      },
+      {
+        "name": "ask_user",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 50,
+        "group": "registry"
+      },
+      {
+        "name": "run_code",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 63,
+        "group": "registry"
+      },
+      {
+        "name": "deliver_file",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 73,
+        "group": "deliverables"
+      },
+      {
+        "name": "list_deliverables",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 82,
+        "group": "deliverables"
+      },
+      {
+        "name": "search_files",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 91,
+        "group": "deliverables"
+      },
+      {
+        "name": "read_deliverable",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 100,
+        "group": "deliverables"
+      },
+      {
+        "name": "edit_deliverable",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 109,
+        "group": "deliverables"
+      },
+      {
+        "name": "rename_deliverable",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 118,
+        "group": "deliverables"
+      },
+      {
+        "name": "move_deliverable",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 127,
+        "group": "deliverables"
+      },
+      {
+        "name": "rename_folder",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 136,
+        "group": "deliverables"
+      },
+      {
+        "name": "move_folder",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 145,
+        "group": "deliverables"
+      },
+      {
+        "name": "delete_deliverable",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 154,
+        "group": "deliverables"
+      },
+      {
+        "name": "delete_folder",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 163,
+        "group": "deliverables"
+      },
+      {
+        "name": "list_attachments",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 172,
+        "group": "attachments"
+      },
+      {
+        "name": "read_attachment",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 181,
+        "group": "attachments"
+      },
+      {
+        "name": "read",
+        "source": "dsh-go/tooling/android-node-probe/bunny-file-tools.mjs",
+        "line": 20,
+        "group": "virtual-fs"
+      },
+      {
+        "name": "write",
+        "source": "dsh-go/tooling/android-node-probe/bunny-file-tools.mjs",
+        "line": 22,
+        "group": "virtual-fs"
+      },
+      {
+        "name": "edit",
+        "source": "dsh-go/tooling/android-node-probe/bunny-file-tools.mjs",
+        "line": 24,
+        "group": "virtual-fs"
+      },
+      {
+        "name": "grep",
+        "source": "dsh-go/tooling/android-node-probe/bunny-file-tools.mjs",
+        "line": 26,
+        "group": "virtual-fs"
+      },
+      {
+        "name": "glob",
+        "source": "dsh-go/tooling/android-node-probe/bunny-file-tools.mjs",
+        "line": 29,
+        "group": "virtual-fs"
+      },
+      {
+        "name": "web_search",
+        "source": "dsh-go/tooling/android-node-probe/bunny-web-tools.mjs",
+        "line": 13,
+        "group": "web"
+      },
+      {
+        "name": "web_fetch",
+        "source": "dsh-go/tooling/android-node-probe/bunny-web-tools.mjs",
+        "line": 15,
+        "group": "web"
+      },
+      {
+        "name": "mmx",
+        "source": "dsh-go/tooling/android-node-probe/bunny-mmx.mjs",
+        "line": 8,
+        "group": "android-extra"
+      },
+      {
+        "name": "browser",
+        "source": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+        "line": 6,
+        "group": "android-extra"
+      },
+      {
+        "name": "skill",
+        "source": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+        "line": 6,
+        "group": "android-extra",
+        "note": "skillTool or mobileSkills.tool, injected when browser/skills available"
+      },
+      {
+        "name": "phone_flow",
+        "source": "dsh-go/tooling/android-node-probe/bunny-phone.mjs",
+        "line": null,
+        "group": "android-extra"
+      },
+      {
+        "name": "ubuntu_*",
+        "source": "dsh-go/tooling/android-node-probe/bunny-ubuntu-runtime.mjs",
+        "line": 8,
+        "group": "android-extra",
+        "note": "names come from ubuntuNames; dynamic"
+      },
+      {
+        "name": "remote MCP tools",
+        "source": "dsh-go/tooling/android-node-probe/bunny-mcp-catalog.mjs",
+        "line": 37,
+        "group": "android-extra",
+        "note": "dynamic via remoteTools"
+      },
+      {
+        "name": "cron_read",
+        "source": "dsh-go/tooling/android-node-probe/bunny-cron-tools.mjs",
+        "line": 17,
+        "group": "schedules"
+      },
+      {
+        "name": "cron_create",
+        "source": "dsh-go/tooling/android-node-probe/bunny-cron-tools.mjs",
+        "line": 19,
+        "group": "schedules",
+        "risk": "sensitive"
+      },
+      {
+        "name": "cron_update",
+        "source": "dsh-go/tooling/android-node-probe/bunny-cron-tools.mjs",
+        "line": 22,
+        "group": "schedules"
+      },
+      {
+        "name": "cron_delete",
+        "source": "dsh-go/tooling/android-node-probe/bunny-cron-tools.mjs",
+        "line": 24,
+        "group": "schedules",
+        "risk": "destructive"
+      },
+      {
+        "name": "self_reminder",
+        "source": "dsh-go/tooling/android-node-probe/bunny-cron-tools.mjs",
+        "line": 25,
+        "group": "schedules",
+        "risk": "sensitive"
+      },
+      {
+        "name": "remember",
+        "source": "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs",
+        "line": 9,
+        "group": "notes",
+        "risk": "sensitive",
+        "gate": "notes.enabled === true (visibleTool bunny-actions.mjs:200-204)"
+      },
+      {
+        "name": "work_ledger",
+        "source": "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs",
+        "line": 9,
+        "group": "notes",
+        "risk": "sensitive",
+        "gate": "notes object present"
+      },
+      {
+        "name": "conversation_search",
+        "source": "dsh-go/runtime/minimax-bot-host/bunny-history.mjs",
+        "line": 12,
+        "group": "history",
+        "gate": "recall present"
+      },
+      {
+        "name": "conversation_read",
+        "source": "dsh-go/runtime/minimax-bot-host/bunny-history.mjs",
+        "line": 12,
+        "group": "history",
+        "gate": "recall present"
+      },
+      {
+        "name": "task",
+        "source": "dsh-go/tooling/android-node-probe/bunny-evidence.mjs",
+        "line": 118,
+        "group": "helpers",
+        "note": "runtime-injected when helper limit > 0; main chat agent_name only explore/verifier"
+      },
+      {
+        "name": "task_query",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 2414,
+        "group": "helpers"
+      },
+      {
+        "name": "task_stop",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 2416,
+        "group": "helpers"
+      },
+      {
+        "name": "task_append",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 2421,
+        "group": "helpers"
+      },
+      {
+        "name": "task_output",
+        "source": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "line": 2426,
+        "group": "helpers"
+      }
+    ],
+    "toolsCountNote": "name list includes dynamic groups (ubuntu_*, remote MCP) and runtime-injected helper tools; count varies by request"
+  },
+  "comparison": {
+    "onlyOfficial": [
+      "bash",
+      "request_feature_enable",
+      "tool_search",
+      "mcp_invoke",
+      "working_state"
+    ],
+    "onlyMobile": [
+      "media_description_search",
+      "assignment_replan",
+      "session_send",
+      "session_list",
+      "session_get",
+      "session_messages",
+      "run_code",
+      "deliver_file",
+      "list_deliverables",
+      "search_files",
+      "read_deliverable",
+      "edit_deliverable",
+      "rename_deliverable",
+      "move_deliverable",
+      "rename_folder",
+      "move_folder",
+      "delete_deliverable",
+      "delete_folder",
+      "list_attachments",
+      "read_attachment",
+      "mmx",
+      "browser",
+      "phone_flow",
+      "work_ledger",
+      "task_append"
+    ],
+    "sameName": [
+      "read",
+      "write",
+      "edit",
+      "grep",
+      "glob",
+      "skill",
+      "bunny_task_space_list",
+      "bunny_task_space_get",
+      "bunny_task_space_create",
+      "bunny_task_space_update",
+      "bunny_task_space_context_read",
+      "bunny_task_space_context_write",
+      "bunny_task_model_list",
+      "bunny_task_model_set",
+      "assignment_create",
+      "assignment_send",
+      "assignment_summary",
+      "assignment_cancel",
+      "assignment_stop",
+      "send_to_user",
+      "cron_create",
+      "cron_read",
+      "cron_update",
+      "cron_delete",
+      "self_reminder",
+      "ask_user",
+      "web_fetch",
+      "web_search",
+      "task",
+      "task_query",
+      "task_output",
+      "task_stop",
+      "conversation_search",
+      "conversation_read"
+    ],
+    "officialGatedButMobileAlwaysVisible": [
+      "assignment_claim_verdict",
+      "remember (mobile gates on notes.enabled)"
+    ],
+    "sameNameDifferentContract": {
+      "assignment_create": "official required title/content/done_when/user_words + attachments/project/space/worktree/agent_name/request_id/takes_over/computer_use; mobile required prompt + review_of/takes_over/purpose/space_id/depends_on/done_when/doneWhen (see 04 C-G16)",
+      "assignment_send": "official required session_id/content/reason + attachments/next_turn/computer_use; mobile sessionId/text/fileIds (see 04 C-G16)",
+      "assignment_summary": "official items[{session_id,summary,deliverables?,user_asked_recheck?}]; mobile items[{session_id,summary,user_asked_recheck?}] adapted to internal sessionId/summary/user_asked_recheck (see 04 C-G16)",
+      "send_to_user": "content (string | string[]), quote_question, end_turn; mobile content string[1..6] + end_turn, no quote_question (see 04 C-G18)",
+      "cron_create": "official cron_name/prompt/session required + space/agent_name/schedule/after/at/timezone/enabled/model/project; mobile cron_name/prompt/kind required + timing/session{mode:new} (see 04 C-G15)",
+      "cron_update": "official cron_id + same timing fields; mobile cron_id + fields incl. enabled only (see 04 C-G15)",
+      "self_reminder": "official {action,delay_seconds,prompt}; mobile {action,on_success,success_marker,delay_seconds,prompt} with HTTPS status URL restriction (see 04 C-G15)",
+      "read": "official real local filesystem; mobile virtual /deliverables and /attachments (MOBILE_ADAPTED)",
+      "write": "official real local filesystem; mobile virtual /deliverables (MOBILE_ADAPTED)",
+      "edit": "official real local filesystem; mobile delivered-file exact replace with version (MOBILE_ADAPTED)",
+      "grep": "official workspace search; mobile RE2 search over /deliverables and /attachments (MOBILE_ADAPTED)",
+      "glob": "official workspace search; mobile virtual paths only (MOBILE_ADAPTED)",
+      "task": "official desktop task tool; mobile main-chat helper tool explore/verifier only, runtime injected",
+      "conversation_search": "official query/since/until/space/task/role/cursor; mobile query/since/until/role/space/task/cursor (same property set; implementation differs; see 04 C-G09)",
+      "conversation_read": "official message_id/around/offset; mobile message_id/around/offset (same property set)"
+    },
+    "officialBuiltinNotInSnapshot": [
+      "task_append (packages/harness/.../builtin-defs.ts:398; not in 39-tool snapshot; mobile runtime adds it)"
+    ],
+    "notes": [
+      "Official names in snapshot are desktop tool names; mobile adapts read/write/edit/grep/glob to a virtual filesystem and adds deliverables/attachments/browser/phone/mmx/ubuntu/run_code tools.",
+      "Official snapshot shows no session_list/session_get/session_messages; mobile exposes them (see 04 C-G09).",
+      "Official working_state vs mobile work_ledger: see 04 C-G05.",
+      "Official assignment_claim_verdict/remember are config-gated; official snapshot was rendered with both gates off."
+    ]
+  }
+}

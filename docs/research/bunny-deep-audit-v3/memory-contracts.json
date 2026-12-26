@@ -1,0 +1,254 @@
+{
+  "task": "T-MCode-Bunny-Deep-Audit-V3",
+  "artifact": "memory-contracts.json",
+  "stage": "stage-2-memory",
+  "auditDate": "2026-12-27",
+  "evidenceLevel": "STATIC (official and mobile not executed in this stage)",
+  "baselines": {
+    "officialMain": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "officialLatestRelease": "v0.8.5 (commit UNKNOWN)",
+    "mobileHead": "bf0c346062fe278a0be7203ca86ef613ccc5e0c8",
+    "mobileForkPin": "97818b2890b4acae1c6bd1200a226ff506680628",
+    "mobilePreviewPin": "787f87af8420e55fb7f3c51e254db696e6eb3ab2"
+  },
+  "official": {
+    "bunnyMemoryV1": {
+      "switch": { "predicate": "bunny.memory.enabled === true (isBunnyMemoryEnabledInConfig)", "path": "packages/config/src/bunny-config.ts:482-491", "default": false },
+      "types": ["画像", "倾向", "做法", "去处"],
+      "basis": ["用户原话", "用户确认", "AI 推断"],
+      "status": ["有效", "待整理", "待确认"],
+      "dailyStates": ["待观察", "支持 m-xx", "反对 m-xx", "已晋升 m-xx", "不再成立"],
+      "diskLayout": { "MEMORY.md": "memory/memory.md", "daily/YYYY-MM-DD.md": "daily/YYYY/MM/DD.md", "forgotten.md": "forgotten.md", "archived.md": "archived.md (host-maintained, not a model-readable memory file)" },
+      "limits": { "MAX_MEMORY_TOKENS": 5000, "rememberContentMaxChars": 2000, "rememberExampleMaxChars": 2000, "rememberQuoteMaxChars": 2000, "entryIdPattern": "^m-[0-9]+$", "pruneDailyOlderThanDays": 180 },
+      "rememberTool": {
+        "name": "remember",
+        "path": "service/bunny/memory/remember.tool.ts:7",
+        "schema": { "action": ["add", "update", "forget"], "entry_id": "^m-[0-9]+$", "type": ["画像", "倾向", "做法", "去处"], "content": "<=2000", "example": "<=2000", "basis": ["用户原话", "用户确认"], "quote": "<=2000", "additionalProperties": false },
+        "preconditions": ["run inside Bunny main conversation", "latest user message present", "on failure returns failed"],
+        "provenance": "writes (sessionId, messageId) sources"
+      },
+      "triggers": {
+        "handler": "bunny.memory.idle",
+        "idleMs": 1800000,
+        "minDelayMs": 5000,
+        "schedule": "runAtMs = max(now + MIN_DELAY_MS, lastUserAt + IDLE_MS)",
+        "rearmEvents": ["session.start", "session.queue.updated", "questionnaire.state"],
+        "onFire": "lint() then afterLint.run() (space tidy)",
+        "runNow": { "capture": "service.capture(sessionId)", "lint": "service.lint(true)" },
+        "lines": "triggers.ts:6,7,9,60,74-90,113-115,150-151"
+      },
+      "service": {
+        "class": "BunnyMemoryService (memory.service.ts:49)",
+        "methods": { "renderBunnyMemory": 65, "capture": 73, "lint": 82, "editWorkDir": 195, "publish": 259, "pruneDaily": 336 },
+        "lintSkip": "same dateKey(lastLintMs) or within 20 hours",
+        "backoff": { "baseMs": 60000, "maxMs": 3600000, "formula": "min(max, base * 2 ** min(failures++, 6))", "lines": "memory.service.ts:46-47,124-127" },
+        "publishInvariant": "store.publish(next, fileDigest(files)) under lock; digest must match the edited baseline",
+        "modelCall": { "maxTurns": 32, "quotaSkipBelowPercent": 20, "captureEffort": "low", "consolidationEffort": "medium", "fallbackModel": "minimax/MiniMax-M3", "path": "application/session/bunny-memory-composition.ts" }
+      },
+      "workdirTools": { "read": ["list_files", "read_file", "write_file", "edit_file", "read_message"], "lintOnly": ["conversation_search", "conversation_read"], "dailyBasisNormalizer": "normalizeDailyBasis (format.ts) applied to daily/* writes", "maxFileBytes": 2097152, "lines": "workdir-tools.ts:18,56,63,108,137" },
+      "validation": { "function": "validateModelChanges(kind, files, written, {batch, final})", "path": "service/bunny/memory/validation.ts (260 lines)", "sets": ["capture", "lint"], "checks": ["entry ids/types/status", "sources present", "daily basis normalization", "forgotten cannot be revived", "limits"] },
+      "injection": { "renderer": "renderBunnyMemorySections (bunny-prompt.ts:28)", "promptLayer": "composeSystemPromptSections (compose-system-prompt.ts:40, memory layer 64-68)", "disabledReturnsEmpty": true, "tokenCap": 5000 },
+      "redaction": { "path": "service/memory-system/secret-redactor.ts", "patterns": 3, "replacement": "[REDACTED]" }
+    },
+    "memoryV2": {
+      "defaults": {
+        "enabled": false, "detailedLoggingEnabled": false, "writeEnabled": false, "recallEnabled": false,
+        "eligibleSessionIdleMs": 21600000, "maxCaptureInputTokens": 64000, "maxSessionDocBytes": 65536, "maxSelectedSessions": 256, "maxConsolidationInputTokens": 256000, "maxMemoryMarkdownBytes": 2097152, "maxSummaryInjectionTokens": 2500, "maxCaptureSessionsPerWake": 6, "maxCaptureConcurrency": 2, "eligibleSessionMaxAgeDays": 30, "maxCaptureAttemptsPerRevision": 3, "captureFailureBackoffMs": 3600000, "publicationCooldownMs": 21600000, "consolidationCron": null, "maxConsolidationAgentTurns": 128, "minModelQuotaRemainingPercent": 20, "captureReasoningEffort": "low", "consolidationReasoningEffort": "medium", "retentionDays": 90,
+        "source": "packages/config/src/memory-config.ts:112-137; packages/config/src/config.ts:1822-1829",
+        "note": "Preview pin 787f87a has same MEMORY_V2_DEFAULTS and identical config.ts:1822-1829; 787f87a also keeps legacy v2_enabled/MEMORY_V2_OFF parse helpers"
+      },
+      "scope": { "type": "global single scope", "constant": "GLOBAL_SCOPE_KEY='global' (contracts.ts:120)", "resolvedBy": "policies/access-policy.ts resolve()", "note": "row/table shape reserved for future partitioning; project/agent/workspace stored as annotations only" },
+      "accessPolicy": {
+        "path": "policies/access-policy.ts",
+        "evaluate": { "canGenerate": "writeEnabled && eligible", "canRecall": "recallEnabled && eligible", "canManage": "true" },
+        "eligible": "exclusionReason === undefined && rootConversation && sessionCreatedAtMs > resetAtMs",
+        "reasons": ["generation-disabled", "recall-disabled", "external-context-excluded", "session-not-root", "pre-reset-epoch"]
+      },
+      "files": {
+        "summaryFile": "memory_summary.md (first line must be 'v2')",
+        "memoryIndex": "MEMORY.md",
+        "sessionDocs": "sessions/<sessionId>.md",
+        "sessionDocSections": ["## 用户偏好", "## 事实与决策", "## 做法与避坑"],
+        "adHocNotes": "extensions/ad_hoc/notes/<sessionId>.md",
+        "baselineFiles": ["MEMORY.md", "memory_summary.md", "sessions/<sessionId>.md"],
+        "sources": ["storage-contracts.ts MEMORY_SUMMARY_FILE", "orchestration/session-doc.ts:10,58,78,98", "orchestration/memory-files.ts:35", "storage-contracts.ts BaselineFile"]
+      },
+      "capture": {
+        "service": "MemoryCaptureService (capture-service.ts:40; inspect:181, capture:193)",
+        "reconciler": "MemoryReconciler (reconciler.ts:83; kick:111, scheduleRun:168, inspectCaptures:447, isBackedOff:670, deferConsolidation:828)",
+        "input": "prepareCaptureHistory (adapters/capture-history.ts:18); tool result head 1200 chars + tail 400 chars (:182-183); truncateToTokenBudget (:200)",
+        "modelGateway": "MemoryV2ModelGateway (adapters/model-gateway.ts:98); OUTPUT_SCHEMA_VERSION=3 (:94); CAPTURE_CANONICAL_INPUT_VERSION=6 (:540); CAPTURE_OUTPUT_TOOL (:475); CONSOLIDATION_PROMPT_BUDGET_RATIO=0.8 (:96)",
+        "attempts": "maxCaptureAttemptsPerRevision 3; captureFailureBackoffMs 1h; retryAtMs does not itself wake",
+        "commit": "repository.commitCapture conditional on expectedResetEpoch and expectedSourceRevision (stale-input on mismatch)"
+      },
+      "consolidation": {
+        "service": "MemoryConsolidationService (consolidation-service.ts:75; inspect:95, rebuild:141, publishFrozen:311)",
+        "limits": { "minContextWindow": 250000, "runTimeoutMs": 3600000, "maxChangesBytes": 262144, "checkpointVersion": 1, "maxCheckpointResumes": 5, "maxCheckpointAgeMs": 604800000, "failureBaseBackoffMs": 900000 },
+        "workdir": "adapters/consolidation-workdir-tools.ts:116; MAX_WRITE_BYTES=2097152 (:27)",
+        "artifacts": "orchestration/consolidation/artifacts.ts:19-24,327,376; CONSOLIDATION_INPUT_CONTRACT='file-agent-v1'",
+        "checkpoints": "orchestration/consolidation/checkpoint.ts:28-32,100,126,248",
+        "agent": "model-call/consolidation-agent.ts:35; model-call/tool-loop.ts:18"
+      },
+      "recall": {
+        "loadSummaryForNewTurn": "recall-service.ts:70",
+        "gates": ["resolveScope != ok -> scope-unresolved/disabled/empty", "recallEnabled false -> disabled", "no consolidatedDigest -> empty", "summary missing -> empty", "first line !== 'v2' -> empty", "ready -> full markdown (no read-side truncation)"],
+        "nonReadyNeverBlocksTurn": true,
+        "search": "recall-service.ts:153 -> memory-files.ts searchFiles:159 (MAX_MATCHES=200)",
+        "read": "recall-service.ts:171 -> readFileWindow:130 (MAX_READ_LINES=200)",
+        "outputTokensMax": 20000,
+        "memoryPathRule": "isMemoryPath (memory-files.ts:26) rejects backslash/colon/control chars and dot-prefixed segments",
+        "methods": { "canRecall": 134, "canSubmitNote": 143, "getScopeStatus": 94, "recordUsage": 326 }
+      },
+      "governance": {
+        "service": "MemoryGovernanceService (governance-service.ts:58)",
+        "methods": { "addAdHocNote": 62, "forgetContent": 335, "forgetSession": 416, "resetScope": 496, "resetScopeByKey": 519, "excludeSession": 559, "onSessionDeleted": 603, "applyRetention": 635 },
+        "userForgottenReason": "user-forgotten (governance-service.ts:39)",
+        "sessionDeletionHook": "adapters/runtime-bridge.ts:117",
+        "retentionExemptPrefix": "note-",
+        "resetEpochGate": "sessions created <= resetAtMs are ineligible"
+      },
+      "onboarding": { "recordKey": "memoryV2.onboarding (onboarding.ts:22)", "class": "MemoryOnboardingStore (onboarding.ts:33)", "choices": { "legacy": ["migrate", "abandon", "none-detected"], "backfill": ["extract", "reset"] } },
+      "rollout": { "class": "MemoryRolloutGate (rollout.ts:124)", "classify": "classifyMemoryPlan (rollout.ts:67)", "tiers": { "lowest": "disabled", "other": "kept", "unknown": "unknown" }, "keys": ["memoryV2.planDefaults", "memoryV2.silentOnboarding"] },
+      "legacyMigration": { "service": "MemoryLegacyMigrationService (legacy-migration-service.ts:73)", "primaryAgents": ["mavis", "main"], "partMaxBytes": 24576, "methods": { "listPending": 76, "abandon": 102, "migrate": 107 }, "maxAttempts": 5 },
+      "appWiringInMain": "UNKNOWN: no callers of initializeMemorySystem or loadSummaryForNewTurn found outside memory-system/ in main 83d6ef82; prompt snapshot memory switch off"
+    },
+    "workingState": {
+      "toolName": "working_state",
+      "kinds": ["correction", "constraint", "open_question", "context_gap"],
+      "statuses": ["active", "superseded", "done"],
+      "closeReasons": ["done", "answered", "withdrawn", "expired"],
+      "authors": ["front", "compactor", "user"],
+      "actors": ["front", "compactor", "user", "system"],
+      "eventActions": ["add", "supersede", "close", "expire", "confirm"],
+      "constants": { "CLOSED_ENTRY_INJECTION_MS": 604800000, "GLOBAL_CONSTRAINT_EXCERPT_TOKENS": 500, "FULL_BLOCK_LEDGER_TOKENS": 2500, "MAX_TEXT": 4000, "COMPACTOR_REVIEW_DEADLINE_MS": 3000, "MAX_TIMER_MS": 2147483647 },
+      "scopeRule": "scope='global' OR (kind='context_gap' AND scope LIKE 'space:_%'); space must exist in local_runtime_task_spaces (requireKnownSpace entries.ts:61)",
+      "fieldRules": { "replacesOnlyForCorrection": "replacesText entries.ts:90", "expiresMustBeFuture": "expiry entries.ts:98", "closeByUserReasons": ["withdrawn", "done"], "answeredWithdrawnRequireNote": "working-state.tool.ts:16 description" },
+      "serviceMethods": { "revision": 102, "get": 106, "list": 114, "add": 137, "update": 166, "close": 216, "confirm": 243, "sweepExpired": 263, "renderHeader": 291, "renderEvidence": 300, "renderDelta": 312, "applyCompactorDelta": 327, "pendingHandoffEntries": 372, "markInHandoff": 396, "reviewBeforeWrite": 429, "reviewCompactorDelta": 458 },
+      "render": { "isInjected": "render.ts:43 (active always; done within 7 days)", "deliveryKey": "render.ts:97 JSON [status, closeReason, closeNote, kind, scope, text, replaces, expiresAtMs]", "delta": "render.ts:123 (no baseline -> full ledger <=2500 tokens; baseline -> only changed keys; front/compactor handoff writes advance silently)", "globalConstraintExcerpt": "render.ts:195 (active global constraints, newest first, 500 tokens)" },
+      "delta": { "applier": "compactor-delta.ts:284", "storedTexts": 100, "appliedReplay": 137, "dropReasons": ["invalid", "source-out-of-range", "duplicate", "target-not-active", "content-review"], "resultFields": ["written", "replayed", "dropped"] },
+      "review": { "function": "reviewBeforeWrite (service:429)", "refused": "WriteReviewBlockedError, nothing written", "lateRefusal": "review_hidden_at_ms (bunny store v20)", "dropReasonConstant": "content-review (contracts.ts:127)" },
+      "tool": { "path": "working-state.tool.ts:16,137", "actions": ["add", "update", "close", "list"], "visibility": "Bunny main conversation only (initialize.ts:9)" }
+    },
+    "messageSearch": {
+      "migration": "infra/db/migrations/session/migration-0055-create-message-search-index.ts",
+      "constants": { "SEARCH_PAGE_SIZE": 8, "SNIPPET_CHARS": 200, "OUTPUT_TOKEN_BUDGET": 3000, "HALF_LIFE_MS": 2592000000, "MAX_MONTHS": 24, "lines": "search.ts:71-75" },
+      "rankScore": "-bm25 * 0.5 ** (max(0, ageMs) / HALF_LIFE_MS) (search.ts:111-112); relaxed/single-char stages use -bm25 only (:155)",
+      "stages": ["all keywords AND", "relaxed any keyword", "single-character narrowing on chars column"],
+      "docParts": ["text", "task:<task id>", "asset:<asset id>"],
+      "filters": ["since", "until", "role", "taskId", "spaceId", "excludeMessageIds"],
+      "tokenizer": "tokenizer.ts createSearchTokenizer:53, defaultSearchTokenizer:70; query.ts toMatchExpression:49, hasAndOperator:63, queryTokens:68, tokenMatcher:79",
+      "tools": {
+        "conversation_search": { "schema": { "query": "1..200", "since": "YYYY-MM-DD", "until": "YYYY-MM-DD", "space": "string", "task": "string", "role": ["user", "assistant", "report"], "cursor": "string" }, "snapshotLines": "bunny-main-conversation.md:2352-2409" },
+        "conversation_read": { "schema": { "message_id": "required", "around": "0..3", "offset": ">=0" }, "snapshotLines": "bunny-main-conversation.md:2411-2440" }
+      }
+    },
+    "mediaDescriptions": { "table": "local_runtime_bunny_media_descriptions (bunny store v8)", "pk": ["session_id", "message_id", "asset_id"], "fields": ["description", "seen", "compaction_id", "created_at_ms", "updated_at_ms"], "propWriter": "conversation-search/media-descriptions.ts createBunnyMediaDescriptionRepository", "searchAttach": "asset part row body", "generationFlow": "segmented compaction (Stage 3 X04)" },
+    "spaceProject": {
+      "spaceTable": "local_runtime_task_spaces (v1/v5/v13)",
+      "sessionLink": "local_runtime_task_space_sessions (session_id PK -> space_id CASCADE)",
+      "contextField": "context_json (array) + projects_json (array)",
+      "spaceTidy": "service/bunny/space-tidy.service.ts; invoked from bunny memory triggers afterLint (triggers.ts:27,90)",
+      "projectEntity": "none: project is a JSON field / label on space or assignment; no project table",
+      "memoryIsolation": "none: Memory V2 single global scope; Bunny v1 memory single MEMORY.md per Bunny home",
+      "crossProjectSearch": "conversation_search with/without space filter"
+    }
+  },
+  "mobile": {
+    "officialBundle": {
+      "previewPin": "787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+      "evidence": "dsh-go/tooling/android-node-probe/test-bunny-store.mjs:22-156 (125 inputs; filename fallback mapping at :154-156)",
+      "includes": ["bunny-store-open.ts", "bunny-store-migrations.ts", "schema/bunny-store.ts", "migrate.ts", "workline.service.ts", "bunny.service.ts", "service/bunny/initialize.ts", "service/bunny/memory/disk-layout.ts", "space-context.ts", "bunny-config.ts"],
+      "excludes": ["service/working-state/*", "service/bunny/memory/* except disk-layout.ts", "service/memory-system/*"],
+      "runtimeEffects": ["opens <dataDir>/bunny/data/bunny.sqlite with official migrations v1-v20", "creates bunny/memory dir (test-bunny-store.mjs:377)", "spaces via worklines (bunny-store-session.mjs:18,243-269)"]
+    },
+    "notes": {
+      "module": "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs",
+      "lines": { "kinds": 4, "titles": 5, "scope": 6, "noteTools": 9, "isNote": 24, "createBunnyNotes": 37, "table": 38, "wasForgotten": 52, "change": 55, "propose": 116, "commit": 141, "render": 149, "memoryOf": 150, "maxTokens": 153, "prepareMemory": 155, "context": 161 },
+      "kinds": ["memory", "constraint", "correction", "question"],
+      "scopes": { "memory": "kind === 'memory'", "ledger": "others" },
+      "limits": { "maxTokens": 5000, "keyMaxChars": 32, "textMaxChars": 160, "maxPerScope": 12, "maxSourceIds": 24, "tokenizer": "gpt-tokenizer o200k_base lazy import; fallback UTF-8 byte length <= 5000" },
+      "tools": ["remember", "work_ledger"],
+      "toolPolicy": { "roles": ["assistant"], "risk": "sensitive", "requires": { "assistant": ["model", "not-greeting"] }, "perTurn": "one change per turn, always requires user confirmation", "workLedgerKinds": ["constraint", "correction", "question"], "ops": ["save", "delete"] },
+      "errors": ["invalid_note", "version_conflict", "notes_full"],
+      "defaultState": { "enabled": false, "items": [] },
+      "forgotten": "sha256(normalized(text)) of removed/replaced memory texts; never exposed to model, approvals or settings",
+      "injection": { "format": "<bunny-memory> JSON array of {kind,key,text} </bunny-memory>", "systemPrefix": "User-approved reference data for main chat only...", "ledgerAlwaysInjected": true, "memoryOnlyWhenEnabled": true, "injectionPoint": "bunny-preview.mjs:1582-1585" },
+      "approval": { "proposeRequires": "source.kind is main and source.userMessageId string", "commitRequires": "allow===true and String(params.version)===targetVersion and scope matches tool", "cas": "UPDATE ... WHERE version=?" },
+      "merge": "when a normalized-identical memory exists in propose, reuse its key and set body.merge to its key list"
+    },
+    "preferences": {
+      "module": "dsh-go/runtime/minimax-bot-host/bunny-preferences.mjs",
+      "lines": { "sensitive": 3, "eligible": 4, "memoryStatement": 16, "preference": 22, "meaning": 31, "topics": 40, "topic": 52, "normalized": 62, "matches": 67 },
+      "purposes": { "preference": "strict regex extraction of explicit durable statements", "memoryStatement": "broader user-authored statements for semantic classification", "meaning": "collapse equivalent intents (short/long/zh/en) to intent:<id> else text:<normalized>", "topic": "one of 11 topics or undefined", "matches": "match memories by meaning or same topic with preference/key" }
+    },
+    "maintenance": {
+      "module": "dsh-go/runtime/minimax-bot-host/bunny-maintenance.mjs",
+      "lines": { "idle": 4, "createMaintenance": 7, "tables": "8-20", "extract": 22, "taskText": 39, "capture": 45, "sourceText": 53, "stage": 59, "scanTasks": 65, "review": 77, "trim": 124, "candidates": 128, "prioritize": 161, "touch": 173, "sweep": 186, "handle": 204, "close": 257 },
+      "idleMs": 1800000,
+      "busyRetryMs": 60000,
+      "tables": { "bunny_candidates": "id PK, digest (max 12)", "bunny_upkeep": "singleton, cursor, last", "bunny_user_followups": "input_id PK, session_id, digest, scanned", "bunny_memory_review": "id PK, digest, version, merge_json" },
+      "extractExclusions": ["quote", "taskReport", "peer", "permission", "ask", "file", "failure", "turn !== completed", "kind", "!bunnyTurn"],
+      "semanticReview": { "batchMax": 12, "timeoutMs": 30000, "modelOutputShape": "{index, replace:[int]}", "hostSelectsSourceText": true, "claimsBeforeCall": true, "noRetryOnUncertain": true },
+      "adoptRequires": "version matches; writes notes.propose+commit with item.merge",
+      "toggleEffects": ["abort active review", "delete bunny_memory_review", "delete bunny_candidates", "set bunny_user_followups.scanned=1", "set upkeep.cursor to max message row", "touch()"],
+      "handleReturns": ["version", "items", "enabled", "semantic?", "rankBriefs?", "canRankBriefs?", "duplicates", "candidates (if enabled)"]
+    },
+    "briefs": {
+      "module": "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs",
+      "lines": { "headings": 5, "editable": 6, "sectionsFor": 11, "tidySections": 41, "briefExcerpt": 55, "createBriefs": 92, "tables": "93-101", "store": 103, "read": 118, "write": 163, "tidy": 178, "reset": 186, "window": 193, "excerpt": 223 },
+      "headings": ["最新进展", "推进建议", "约定", "已定事项", "进展", "待定问题", "下一步"],
+      "editableHeadings": ["已定事项", "进展", "下一步"],
+      "limits": { "sectionMaxChars": 4000, "totalMaxChars": 15000, "summaryMaxChars": 16000, "excerptBudget": 3100, "generatedSuffixPerHeadingMax": 980, "autoGeneratedRowsPerHeadingMax": 20, "windowMaxMessages": 10000 },
+      "versioning": "bunny_mobile_briefs.rev optimistic; write requires revision match",
+      "tracking": "bunny_brief_auto(rev,suffix,sources,locked) frozen when manual edits diverge"
+    },
+    "briefRank": {
+      "module": "dsh-go/runtime/minimax-bot-host/bunny-brief-rank.mjs",
+      "lines": { "candidates": 5, "createBriefRank": 23, "table": 25, "rank": 28, "project": 60 },
+      "candidatesRule": "only machine-owned suffix of 最新进展/进展; lines must start with '- ', <=240 chars, no sensitive/url/control/auth keywords; >=2 rows",
+      "schedule": "briefs with summary > 3200 chars; priorities stale or rev differs and claimed <= now-20h; max 32 spaces; claim before classify; timeout 30s in caller"
+    },
+    "eventDigest": { "module": "dsh-go/runtime/minimax-bot-host/bunny-event-digest.mjs", "lines": { "digestEvents": 8, "bins": 9, "summarize": 43 }, "eventLimit": 64, "recentSessionsLimit": 32, "bins": ["约定", "最新进展", "进展", "已定事项", "待定问题", "下一步"], "extractiveOnly": true, "sensitiveFilter": true },
+    "contextStore": {
+      "module": "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs",
+      "lines": { "NOTE_KINDS": 7, "NOTE_CLOSE_REASONS": 8, "limits": "9-12", "createContextStore": 55, "tables": "60-94", "generation": 102, "invalidateHistory": 108, "rowToSummary": 150, "rowToNote": 179, "snapshot": 204, "recover": 208, "getSummary": 240, "listNotes": 250, "commitCompaction": 269 },
+      "kinds": ["constraint", "correction", "open_question", "decision", "artifact_ref"],
+      "closeReasons": ["done", "answered", "withdrawn"],
+      "limits": { "textChars": 4000, "summaryChars": 32768, "coveredTurns": 5000, "sourceIds": 50, "notesPerCommit": 50, "closeNoteChars": 1000 },
+      "commit": { "cas": ["sessionExists", "expectedGeneration", "expectedVersion", "expectedCutoffMsgId"], "writesSummaryAndNotesInTransaction": true, "resetLedger": "closes all active notes withdrawn with close_note 'checkpoint source no longer present'", "checkpoint": "one redundant snapshot per session with sha256 digest (bunny_context_checkpoints)" },
+      "recover": "getSummary detects digest mismatch -> recover() from checkpoint; validates generation/version/sessionExists; throws context_state_invalid on mismatch",
+      "invalidation": "invalidateHistory increments generation, deletes child context/rounds, deletes checkpoint, optionally deletes summaries+notes"
+    },
+    "history": {
+      "module": "dsh-go/runtime/minimax-bot-host/bunny-history.mjs",
+      "lines": { "historyTools": 12, "terms": 31, "dateLimit": 40, "createBunnyHistory": 65, "sources": 112, "stateFor": 152, "search": 169, "read": 210, "invoke": 221 },
+      "tools": { "conversation_search": { "query": "required, <=200", "since": "YYYY-MM-DD", "until": "YYYY-MM-DD", "space": "id", "task": "id", "role": ["user", "assistant", "report"], "cursor": "string" }, "conversation_read": { "message_id": "required", "around": "integer", "offset": "integer" } },
+      "algorithm": { "type": "linear scan", "pageSizeRows": 48, "maxScannedRows": 1536, "matching": "normalized substring includes (space = AND, OR groups, quoted phrases)", "resultsPerToolCall": 8, "snippet": "start=max(0,hit-55), len=200", "timeDecay": "none", "fts": false, "refinement": "sources() classifies each message summary/raw/outside/unknown using contextStore + budget estimate" },
+      "visibility": "only main conversation + task sessions from current task list; excludes kind/internal; task sessions sourced from bunny_task_events; report rows expose title+state only; no tool args/thoughts/permission/local paths/attachment bytes",
+      "reference": "id + '.' + sha256([session_id,msg_id,data_json,created_at_ms]).slice(0,24)"
+    },
+    "historyDirectory": {
+      "module": "dsh-go/runtime/minimax-bot-host/bunny-history-directory.mjs",
+      "lines": { "shortTitle": 7, "historyDirectory": 18, "policy": 25, "rename": 32, "title": 38, "describe": 41 },
+      "rules": { "table": "bunny_history_rules", "archive": "default 7", "expiry": "default 0", "allowedDays": [0, 1, 3, 7, 14, 30, 60, 90], "invalid": "(!archive && expiry) or days not allowed" },
+      "titles": { "table": "bunny_history_names(session PK,title)", "maxChars": 60, "fallback": "shortTitle(prompt,user) max 38 chars else '#'+last8" },
+      "retention": "expires = max(rule.changed, archiveAt) + expiry days * day for completed/cancelled/archived after opt-in"
+    },
+    "media": {
+      "mmx": { "module": "dsh-go/tooling/android-node-probe/bunny-mmx.mjs", "lines": { "tool": 8, "value": 24, "question": 29, "run": 33 }, "commands": ["image generate", "video generate", "speech synthesize", "speech transcribe", "vision describe"], "requiresPermission": true, "result": "text.slice(0,12000) + untrusted:true for transcribe/describe; video returns submitted+task_id", "noRetry": "mmx_outcome_unknown" },
+      "lookup": { "module": "dsh-go/tooling/android-node-probe/bunny-chief-knowledge.mjs", "lines": { "mediaLookup": 7 }, "sourceRows": "preview_permission_requests action='mmx' decision='allow' status='completed' outcome='executed' last 100", "scope": "source.kind==='main' && source.sessionId===main && visible(userMessageId, space)", "commands": ["vision describe", "speech transcribe"], "maxItems": 5, "excerpt": "text[at-120 : at+220]", "untrusted": true, "noNewRecognition": true }
+    },
+    "gaps": ["M-G01", "M-G02", "M-G03", "M-G04", "M-G05", "M-G06", "M-G07", "M-G08", "M-G09", "M-G10", "M-G11"],
+    "gapStatus": { "M-G01": "DIFFERENT", "M-G02": "MISSING", "M-G03": "DIFFERENT", "M-G04": "DIFFERENT", "M-G05": "DIFFERENT", "M-G06": "DIFFERENT", "M-G07": "DIFFERENT", "M-G08": "PARTIAL", "M-G09": "DIFFERENT", "M-G10": "DIFFERENT", "M-G11": "PARTIAL" }
+  },
+  "contractDiff": [
+    { "topic": "long-term memory write gate", "official": "prompt rule + tool basis (user words/confirmation); background capture writes AI-inferred entries without approval", "mobile": "host-enforced approval for every write; background candidate requires user adopt", "status": "DIFFERENT", "ref": "M-G01" },
+    { "topic": "memory injection block toggle", "official": "bunny.memory.enabled gates entire memory feature (block empty when off)", "mobile": "enabled gates memory kind only; ledger kind still injected", "status": "DIFFERENT", "ref": "M-G05" },
+    { "topic": "working ledger tool schema", "official": "working_state add/update/close/list; 4000-char; expires; supersede; list returns revision", "mobile": "work_ledger save/delete only; 160-char; 12 per scope; approval; no revision", "status": "DIFFERENT", "ref": "M-G04" },
+    { "topic": "outbound global constraints to tasks", "official": "renderGlobalConstraintExcerpt <=500 tokens active global constraints newest first", "mobile": "not implemented (notes context injected only into main system prompt)", "status": "MISSING", "ref": "M-G03" },
+    { "topic": "history search technology", "official": "FTS5 + BM25 + 30-day half-life + 8/page + 3000 token budget", "mobile": "linear scan <=1536 rows substring; 8 results per tool call; no decay", "status": "DIFFERENT", "ref": "M-G06" },
+    { "topic": "media descriptions", "official": "table + compaction writer + search asset rows", "mobile": "none; receipt-based lookup only", "status": "DIFFERENT", "ref": "M-G07" },
+    { "topic": "forget by text / reset all", "official": "governance forgetContent/forgetSession/resetScope/applyRetention", "mobile": "forgotten fingerprints + invalidateHistory only", "status": "PARTIAL", "ref": "M-G08" },
+    { "topic": "space context file", "official": "context.md managed by space-tidy after memory lint", "mobile": "SQLite 7-section brief + event digest + optional LLM ranking (no file)", "status": "DIFFERENT", "ref": "M-G09" }
+  ]
+}

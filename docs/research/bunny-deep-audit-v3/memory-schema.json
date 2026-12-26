@@ -1,0 +1,1621 @@
+{
+  "task": "T-MCode-Bunny-Deep-Audit-V3",
+  "artifact": "memory-schema.json",
+  "stage": "stage-2-memory",
+  "auditDate": "2026-12-27",
+  "baselines": {
+    "officialMain": {
+      "repo": "MiniMax-AI/minimax-code",
+      "sha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+      "date": "2026-12-18T09:00:05Z"
+    },
+    "officialLatestRelease": {
+      "tag": "v0.8.5",
+      "publishedAt": "2026-12-07T17:36:05Z",
+      "commit": "UNKNOWN"
+    },
+    "mobileHead": {
+      "repo": "Wzdhehe/minimax-bot-android",
+      "branch": "feat/t-plugins",
+      "sha": "bf0c346062fe278a0be7203ca86ef613ccc5e0c8",
+      "date": "2026-12-26T08:13:51Z"
+    },
+    "mobileForkPin": {
+      "repo": "mcode-webui/minimax-code",
+      "sha": "97818b2890b4acae1c6bd1200a226ff506680628",
+      "note": "no bunny files, no memory-system, no message-search migration"
+    },
+    "mobilePreviewPin": {
+      "repo": "MiniMax-AI/minimax-code",
+      "sha": "787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+      "note": "125 .ts files bundled into mobile native bundle (test-bunny-store.mjs inputs)"
+    }
+  },
+  "official": {
+    "databases": [
+      {
+        "name": "main-runtime",
+        "path": "<dataDir>/v2/sqlite/runtime-state.sqlite",
+        "migrationHistoryTable": "local_runtime_v2_schema_migrations",
+        "migrationRunner": "packages/local-runtime-v2/src/infra/db/migrate.ts:44-90 (history table default at :82)",
+        "contents": [
+          "memory-v2 tables (m0037-m0040)",
+          "message search tables (m0055)",
+          "sessions/messages (upstream)"
+        ]
+      },
+      {
+        "name": "bunny-store",
+        "path": "<dataDir>/bunny/data/bunny.sqlite",
+        "migrationHistoryTable": "bunny_schema_migrations",
+        "migrationRunner": "packages/local-runtime-v2/src/infra/db/bunny-store-open.ts:74,79,191,274; corruption renames to bunny.sqlite.corrupt-<ms> (:215,317)",
+        "contents": [
+          "spaces",
+          "memory cursors",
+          "settings",
+          "assignments",
+          "working state ledger",
+          "delivery baseline",
+          "artifact library",
+          "media descriptions",
+          "telemetry/reactions/read states"
+        ]
+      }
+    ],
+    "bunnyStoreMigrations": [
+      {
+        "version": 1,
+        "name": "create_bunny_store",
+        "creates": [
+          "local_runtime_task_spaces",
+          "local_runtime_task_space_sessions",
+          "local_runtime_bunny_memory_cursors",
+          "bunny_settings"
+        ]
+      },
+      {
+        "version": 2,
+        "name": "create_assignment_tasks",
+        "creates": [
+          "local_runtime_assignment_tasks",
+          "local_runtime_assignment_task_events"
+        ]
+      },
+      {
+        "version": 3,
+        "name": "create_working_state",
+        "creates": [
+          "local_runtime_working_state_entries",
+          "local_runtime_working_state_events"
+        ]
+      },
+      {
+        "version": 4,
+        "name": "create_delivery_baseline",
+        "creates": [
+          "local_runtime_bunny_delivery_baseline"
+        ]
+      },
+      {
+        "version": 5,
+        "name": "converge_rewritten_columns",
+        "alters": [
+          "local_runtime_assignment_tasks.user_words",
+          "local_runtime_task_spaces.status"
+        ]
+      },
+      {
+        "version": 6,
+        "name": "add_working_state_close_note",
+        "alters": [
+          "local_runtime_working_state_entries.close_note"
+        ]
+      },
+      {
+        "version": 7,
+        "name": "create_artifact_library",
+        "creates": [
+          "local_runtime_artifact_library"
+        ]
+      },
+      {
+        "version": 8,
+        "name": "create_bunny_media_descriptions",
+        "creates": [
+          "local_runtime_bunny_media_descriptions"
+        ]
+      },
+      {
+        "version": 9,
+        "name": "create_bunny_telemetry_outbox",
+        "creates": [
+          "local_runtime_bunny_telemetry_outbox"
+        ]
+      },
+      {
+        "version": 10,
+        "name": "drop_bunny_telemetry_outbox",
+        "drops": [
+          "local_runtime_bunny_telemetry_outbox"
+        ],
+        "deletes": [
+          "bunny_settings keys telemetryFirstUseReported, telemetryDailySnapshotDay"
+        ]
+      },
+      {
+        "version": 11,
+        "name": "create_bunny_task_telemetry",
+        "creates": [
+          "local_runtime_bunny_task_telemetry"
+        ]
+      },
+      {
+        "version": 12,
+        "name": "index_review_finished_turn",
+        "indexes": [
+          "idx_assignment_task_events_review_turn"
+        ]
+      },
+      {
+        "version": 13,
+        "name": "retire_default_space",
+        "updates": [
+          "local_runtime_task_spaces id=default renamed 默认事项",
+          "local_runtime_artifact_library space_id NULL -> default"
+        ]
+      },
+      {
+        "version": 14,
+        "name": "add_assignment_origin_channel",
+        "alters": [
+          "local_runtime_assignment_tasks.origin_channel_json"
+        ]
+      },
+      {
+        "version": 15,
+        "name": "create_bunny_schedule_origins",
+        "creates": [
+          "local_runtime_bunny_schedule_origins"
+        ]
+      },
+      {
+        "version": 16,
+        "name": "add_pending_start_attachments",
+        "alters": [
+          "local_runtime_assignment_tasks.pending_start_attachments_json"
+        ]
+      },
+      {
+        "version": 17,
+        "name": "create_bunny_message_reactions",
+        "creates": [
+          "local_runtime_bunny_message_reactions"
+        ]
+      },
+      {
+        "version": 18,
+        "name": "create_bunny_read_states",
+        "creates": [
+          "local_runtime_bunny_read_states"
+        ]
+      },
+      {
+        "version": 19,
+        "name": "create_write_review_blocklist",
+        "creates": [
+          "local_runtime_working_state_blocklist"
+        ]
+      },
+      {
+        "version": 20,
+        "name": "hide_refused_working_state_entries",
+        "drops": [
+          "local_runtime_working_state_blocklist"
+        ],
+        "alters": [
+          "local_runtime_working_state_entries.review_hidden_at_ms"
+        ]
+      }
+    ],
+    "memoryMigrations": [
+      {
+        "version": 37,
+        "name": "create_memory_v2",
+        "file": "infra/db/migrations/memory/migration-0037-create-memory-v2.ts",
+        "note": "legacy tables; dropped by 0038 unless data present (then throws)"
+      },
+      {
+        "version": 38,
+        "name": "rebuild_memory_v2",
+        "file": "infra/db/migrations/memory/migration-0038-rebuild-memory-v2.ts",
+        "creates": [
+          "local_runtime_v2_memory_scopes",
+          "local_runtime_v2_memory_session_states",
+          "local_runtime_v2_memory_capture_attempts",
+          "local_runtime_v2_memory_baseline_files"
+        ]
+      },
+      {
+        "version": 39,
+        "name": "memory_governance_revision",
+        "file": "infra/db/migrations/memory/migration-0039-memory-governance-revision.ts",
+        "addsColumns": [
+          "local_runtime_v2_memory_scopes.governance_revision",
+          "local_runtime_v2_memory_scopes.consolidated_governance_revision"
+        ]
+      },
+      {
+        "version": 40,
+        "name": "memory_executions",
+        "file": "infra/db/migrations/memory/migration-0040-memory-executions.ts",
+        "creates": [
+          "local_runtime_v2_memory_execution_tasks",
+          "local_runtime_v2_memory_execution_calls"
+        ]
+      }
+    ],
+    "tables": {
+      "local_runtime_task_spaces": {
+        "db": "bunny-store",
+        "migration": "v1 (+v5 status)",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "name",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "color",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "objective",
+            "type": "TEXT",
+            "nullable": false,
+            "default": "''"
+          },
+          {
+            "name": "context_json",
+            "type": "TEXT",
+            "nullable": false,
+            "default": "'[]'",
+            "json": true
+          },
+          {
+            "name": "projects_json",
+            "type": "TEXT",
+            "nullable": false,
+            "default": "'[]'",
+            "json": true
+          },
+          {
+            "name": "created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": "TEXT",
+            "nullable": false,
+            "default": "'active'",
+            "note": "v5"
+          }
+        ],
+        "indexes": [],
+        "source": "infra/db/schema/bunny-store.ts:18"
+      },
+      "local_runtime_task_space_sessions": {
+        "db": "bunny-store",
+        "migration": "v1",
+        "columns": [
+          {
+            "name": "session_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "space_id",
+            "type": "TEXT",
+            "nullable": false,
+            "fk": "local_runtime_task_spaces.id ON DELETE CASCADE"
+          },
+          {
+            "name": "created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          "idx_task_space_sessions_space(space_id)"
+        ],
+        "source": "infra/db/schema/bunny-store.ts:33"
+      },
+      "local_runtime_bunny_memory_cursors": {
+        "db": "bunny-store",
+        "migration": "v1",
+        "columns": [
+          {
+            "name": "session_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "through_row_id",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [],
+        "source": "infra/db/schema/bunny-store.ts:41"
+      },
+      "bunny_settings": {
+        "db": "bunny-store",
+        "migration": "v1",
+        "columns": [
+          {
+            "name": "key",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "value_json",
+            "type": "TEXT",
+            "nullable": false,
+            "json": true
+          }
+        ],
+        "indexes": [],
+        "source": "infra/db/schema/bunny-store.ts:48"
+      },
+      "local_runtime_working_state_entries": {
+        "db": "bunny-store",
+        "migration": "v3 (+v6 close_note, +v20 review_hidden_at_ms)",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "kind",
+            "type": "TEXT",
+            "check": "in (correction, constraint, open_question, context_gap)"
+          },
+          {
+            "name": "scope",
+            "type": "TEXT",
+            "check": "scope='global' OR (kind='context_gap' AND scope LIKE 'space:_%')"
+          },
+          {
+            "name": "text",
+            "type": "TEXT"
+          },
+          {
+            "name": "replaces",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "expires_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "supersedes",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": "TEXT",
+            "check": "in (active, superseded, done)"
+          },
+          {
+            "name": "close_reason",
+            "type": "TEXT",
+            "nullable": true,
+            "check": "in (done, answered, withdrawn, expired)"
+          },
+          {
+            "name": "source_session_id",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "source_message_id",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "source_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "author",
+            "type": "TEXT",
+            "check": "in (front, compactor, user)"
+          },
+          {
+            "name": "inferred",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "updated_by",
+            "type": "TEXT",
+            "check": "in (front, compactor, user, system)"
+          },
+          {
+            "name": "handoff_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "closed_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "close_note",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "review_hidden_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          "idx_working_state_entries_status_updated(status, updated_at_ms)",
+          "idx_working_state_entries_source(source_message_id, kind)"
+        ],
+        "source": "infra/db/schema/bunny-store.ts:204"
+      },
+      "local_runtime_working_state_events": {
+        "db": "bunny-store",
+        "migration": "v3",
+        "columns": [
+          {
+            "name": "seq",
+            "type": "INTEGER",
+            "pk": true,
+            "autoincrement": true
+          },
+          {
+            "name": "entry_id",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "action",
+            "type": "TEXT",
+            "check": "in (add, supersede, close, expire, confirm)"
+          },
+          {
+            "name": "actor",
+            "type": "TEXT",
+            "check": "in (front, compactor, user, system)"
+          },
+          {
+            "name": "operation_id",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          "idx_working_state_events_entry(entry_id, seq)",
+          "UNIQUE idx_working_state_events_operation(operation_id) WHERE operation_id IS NOT NULL"
+        ],
+        "source": "infra/db/schema/bunny-store.ts:266"
+      },
+      "local_runtime_bunny_delivery_baseline": {
+        "db": "bunny-store",
+        "migration": "v4",
+        "columns": [
+          {
+            "name": "session_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "entry_key",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "delivered_state",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [],
+        "source": "infra/db/schema/bunny-store.ts:300"
+      },
+      "local_runtime_artifact_library": {
+        "db": "bunny-store",
+        "migration": "v7",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "asset_key",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "path",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "category",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "workspace_dir",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "space_id",
+            "type": "TEXT",
+            "nullable": true,
+            "note": "logical reference to local_runtime_task_spaces.id"
+          },
+          {
+            "name": "imported_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          "idx_artifact_library_space(space_id)"
+        ],
+        "source": "infra/db/schema/bunny-store.ts:315"
+      },
+      "local_runtime_bunny_media_descriptions": {
+        "db": "bunny-store",
+        "migration": "v8",
+        "columns": [
+          {
+            "name": "session_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "message_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "asset_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "description",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "seen",
+            "type": "INTEGER",
+            "nullable": false,
+            "check": "in (0,1)"
+          },
+          {
+            "name": "compaction_id",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [],
+        "source": "infra/db/schema/bunny-store.ts:336"
+      },
+      "local_runtime_v2_memory_scopes": {
+        "db": "main",
+        "migration": "m0038 (+m0039 governance columns)",
+        "columns": [
+          {
+            "name": "scope_key",
+            "type": "TEXT",
+            "pk": true,
+            "note": "always 'global'"
+          },
+          {
+            "name": "reset_epoch",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": 0,
+            "check": ">= 0"
+          },
+          {
+            "name": "reset_at_ms",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": 0,
+            "check": ">= 0"
+          },
+          {
+            "name": "consolidated_digest",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "last_consolidated_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "governance_revision",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": 0
+          },
+          {
+            "name": "consolidated_governance_revision",
+            "type": "INTEGER",
+            "nullable": false,
+            "default": 0
+          }
+        ],
+        "indexes": [],
+        "source": "infra/db/schema/memory-v2.ts:4"
+      },
+      "local_runtime_v2_memory_session_states": {
+        "db": "main",
+        "migration": "m0038",
+        "columns": [
+          {
+            "name": "scope_key",
+            "type": "TEXT",
+            "pk": true,
+            "fk": "local_runtime_v2_memory_scopes.scope_key ON DELETE CASCADE"
+          },
+          {
+            "name": "session_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "session_created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "source_revision",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "source_digest",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "capture_contract_id",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "output_digest",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "content",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "forget_rules",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "agent_name",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "project_name",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "workspace_dir",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "captured_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "last_used_at_ms",
+            "type": "INTEGER",
+            "nullable": true,
+            "check": "NULL or >= 0"
+          },
+          {
+            "name": "exclusion_reason",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          "idx_local_runtime_v2_memory_session_states_selection(scope_key, exclusion_reason, last_used_at_ms DESC, captured_at_ms DESC, session_id ASC)"
+        ],
+        "source": "infra/db/schema/memory-v2.ts:34"
+      },
+      "local_runtime_v2_memory_capture_attempts": {
+        "db": "main",
+        "migration": "m0038",
+        "columns": [
+          {
+            "name": "scope_key",
+            "type": "TEXT",
+            "pk": true,
+            "fk": "local_runtime_v2_memory_scopes.scope_key ON DELETE CASCADE"
+          },
+          {
+            "name": "session_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "source_revision",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "attempts",
+            "type": "INTEGER",
+            "nullable": false,
+            "check": ">= 1"
+          },
+          {
+            "name": "last_reason",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "retry_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [],
+        "source": "infra/db/schema/memory-v2.ts:68"
+      },
+      "local_runtime_v2_memory_baseline_files": {
+        "db": "main",
+        "migration": "m0038",
+        "columns": [
+          {
+            "name": "scope_key",
+            "type": "TEXT",
+            "pk": true,
+            "fk": "local_runtime_v2_memory_scopes.scope_key ON DELETE CASCADE"
+          },
+          {
+            "name": "file_name",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "content",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [],
+        "source": "infra/db/schema/memory-v2.ts:87"
+      },
+      "local_runtime_v2_memory_execution_tasks": {
+        "db": "main",
+        "migration": "m0040",
+        "columns": [
+          {
+            "name": "task_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "stage",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "operation",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "source_ref",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "source_revision",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "preview_id",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "started_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "finished_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "reason",
+            "type": "TEXT",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          "idx_memory_execution_tasks_started(started_at_ms, task_id)",
+          "idx_memory_execution_tasks_source(stage, source_ref, started_at_ms)"
+        ],
+        "source": "infra/db/schema/memory-executions.ts:4"
+      },
+      "local_runtime_v2_memory_execution_calls": {
+        "db": "main",
+        "migration": "m0040",
+        "columns": [
+          {
+            "name": "call_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "task_id",
+            "type": "TEXT",
+            "nullable": false,
+            "fk": "local_runtime_v2_memory_execution_tasks.task_id"
+          },
+          {
+            "name": "ordinal",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "source_ref",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "model",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "reasoning_effort",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "started_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "finished_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "stop_reason",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "input_tokens",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "output_tokens",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "cache_read_tokens",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "cache_write_tokens",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "total_tokens",
+            "type": "INTEGER",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          "UNIQUE idx_memory_execution_calls_ordinal(task_id, ordinal)"
+        ],
+        "source": "infra/db/schema/memory-executions.ts:25"
+      },
+      "local_runtime_message_search_docs": {
+        "db": "main",
+        "migration": "m0055",
+        "columns": [
+          {
+            "name": "id",
+            "type": "INTEGER",
+            "pk": true,
+            "autoincrement": true,
+            "note": "equals FTS rowid"
+          },
+          {
+            "name": "session_id",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "message_id",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "part",
+            "type": "TEXT",
+            "nullable": false,
+            "note": "text | task:<id> | asset:<id>"
+          },
+          {
+            "name": "message_row_id",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "role",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "created_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "task_id",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "space_id",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "asset_id",
+            "type": "TEXT",
+            "nullable": true
+          },
+          {
+            "name": "body",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "word_offsets",
+            "type": "TEXT",
+            "nullable": false,
+            "json": true
+          },
+          {
+            "name": "tokenizer_version",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "content_hash",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "indexed_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          "UNIQUE idx_message_search_docs_message_part(session_id, message_id, part)",
+          "idx_message_search_docs_session_row(session_id, message_row_id)"
+        ],
+        "source": "infra/db/migrations/session/migration-0055-create-message-search-index.ts:12-32; infra/db/schema/message-search.ts:20"
+      },
+      "local_runtime_message_search_fts": {
+        "db": "main",
+        "migration": "m0055",
+        "columns": [
+          {
+            "name": "rowid",
+            "type": "INTEGER",
+            "pk": true,
+            "note": "= docs.id"
+          },
+          {
+            "name": "words",
+            "type": "TEXT"
+          },
+          {
+            "name": "chars",
+            "type": "TEXT"
+          }
+        ],
+        "kind": "fts5 virtual table",
+        "source": "migration-0055:33-37; schema/message-search.ts:74"
+      },
+      "local_runtime_message_search_state": {
+        "db": "main",
+        "migration": "m0055",
+        "columns": [
+          {
+            "name": "session_id",
+            "type": "TEXT",
+            "pk": true
+          },
+          {
+            "name": "tokenizer_version",
+            "type": "TEXT",
+            "nullable": false
+          },
+          {
+            "name": "backfilled_through_row_id",
+            "type": "INTEGER",
+            "nullable": false
+          },
+          {
+            "name": "completed_at_ms",
+            "type": "INTEGER",
+            "nullable": true
+          },
+          {
+            "name": "updated_at_ms",
+            "type": "INTEGER",
+            "nullable": false
+          }
+        ],
+        "indexes": [],
+        "source": "migration-0055:38-42; schema/message-search.ts:62"
+      }
+    },
+    "legacyDroppedTables": [
+      "local_runtime_v2_memory_spaces",
+      "local_runtime_v2_memory_session_captures",
+      "local_runtime_v2_memory_items",
+      "local_runtime_v2_memory_forget_markers",
+      "local_runtime_bunny_telemetry_outbox",
+      "local_runtime_working_state_blocklist"
+    ],
+    "jsonColumns": [
+      {
+        "table": "local_runtime_task_spaces",
+        "column": "context_json",
+        "shape": "array of space context items"
+      },
+      {
+        "table": "local_runtime_task_spaces",
+        "column": "projects_json",
+        "shape": "array of project entries"
+      },
+      {
+        "table": "bunny_settings",
+        "column": "value_json",
+        "shape": "any JSON value"
+      },
+      {
+        "table": "local_runtime_assignment_tasks",
+        "column": "done_when_json",
+        "shape": "array"
+      },
+      {
+        "table": "local_runtime_assignment_task_events",
+        "column": "payload_json",
+        "shape": "object"
+      },
+      {
+        "table": "local_runtime_message_search_docs",
+        "column": "word_offsets",
+        "shape": "[start,end,...] UTF-16 offsets"
+      }
+    ],
+    "erDiagramMermaid": "erDiagram\n  local_runtime_task_spaces ||--o{ local_runtime_task_space_sessions : space_id\n  local_runtime_v2_memory_scopes ||--o{ local_runtime_v2_memory_session_states : scope_key\n  local_runtime_v2_memory_scopes ||--o{ local_runtime_v2_memory_capture_attempts : scope_key\n  local_runtime_v2_memory_scopes ||--o{ local_runtime_v2_memory_baseline_files : scope_key\n  local_runtime_v2_memory_execution_tasks ||--o{ local_runtime_v2_memory_execution_calls : task_id\n  local_runtime_working_state_entries ||--o{ local_runtime_working_state_events : entry_id\n  local_runtime_message_search_docs ||--|| local_runtime_message_search_fts : rowid"
+  },
+  "mobile": {
+    "databases": [
+      {
+        "name": "main-runtime",
+        "path": "<dataDir>/v2/sqlite/runtime-state.sqlite",
+        "note": "self-developed tables are added here via CREATE TABLE IF NOT EXISTS in each bunny-*.mjs; no schema version table",
+        "evidence": "runtime-sqlite-binding.mjs:32; bunny-notes.mjs:3-4,38-40"
+      },
+      {
+        "name": "bunny-store",
+        "path": "<dataDir>/bunny/data/bunny.sqlite",
+        "note": "opened by bundled official 787f87a bunny-store-open.ts; official v1-v20 migrations run (tables same as official)",
+        "evidence": "runtime-sqlite-binding.mjs:38; test-bunny-store.mjs:22-156,377"
+      }
+    ],
+    "bundledOfficialInputs": {
+      "previewPin": "787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+      "inputCount": 125,
+      "evidence": "dsh-go/tooling/android-node-probe/test-bunny-store.mjs:22-156",
+      "memoryRelatedIncluded": [
+        "infra/db/bunny-store-open.ts",
+        "infra/db/bunny-store-migrations.ts",
+        "infra/db/schema/bunny-store.ts",
+        "infra/db/migrate.ts",
+        "service/bunny/orchestration/workline.service.ts",
+        "service/bunny/orchestration/bunny.service.ts",
+        "service/bunny/initialize.ts",
+        "service/bunny/memory/disk-layout.ts",
+        "service/session-system/files/library/space-context.ts",
+        "packages/config/src/bunny-config.ts"
+      ],
+      "notBundled": [
+        "service/working-state/*",
+        "service/bunny/memory/* except disk-layout.ts",
+        "service/memory-system/*"
+      ],
+      "notBundledEvidence": "rg working-state on test-bunny-store.mjs = 0 hits; rg -o 'service/bunny/[^']+' = contracts.ts, initialize.ts, memory/disk-layout.ts, orchestration/bunny.service.ts"
+    },
+    "tables": {
+      "bunny_mobile_notes": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs:38-40",
+        "columns": [
+          "singleton INTEGER PK CHECK(singleton=1)",
+          "version INTEGER NOT NULL",
+          "data TEXT NOT NULL"
+        ],
+        "rowJson": "{enabled:boolean, items:[{kind,key,text,updatedAt,sourceId,sourceIds?}], forgotten:[sha256...], semantic?:boolean, rankBriefs?:boolean}",
+        "defaults": {
+          "enabled": false,
+          "items": []
+        },
+        "purpose": "long-term memory + work constraints/corrections/questions (user-approved)"
+      },
+      "bunny_upkeep": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-maintenance.mjs:9-10",
+        "columns": [
+          "singleton INTEGER PK",
+          "cursor INTEGER",
+          "last INTEGER"
+        ],
+        "purpose": "scan cursor and daily upkeep timestamp"
+      },
+      "bunny_candidates": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-maintenance.mjs:8",
+        "columns": [
+          "id TEXT PK",
+          "digest TEXT"
+        ],
+        "purpose": "candidate memories awaiting user decision (max 12)"
+      },
+      "bunny_memory_review": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-maintenance.mjs:15-16",
+        "columns": [
+          "id TEXT PK",
+          "digest TEXT NOT NULL",
+          "version INTEGER NOT NULL",
+          "merge_json TEXT"
+        ],
+        "purpose": "semantic classification staging/result"
+      },
+      "bunny_user_followups": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-maintenance.mjs:13-14",
+        "columns": [
+          "input_id INTEGER PK",
+          "session_id TEXT NOT NULL",
+          "digest TEXT NOT NULL",
+          "scanned INTEGER NOT NULL DEFAULT 0"
+        ],
+        "purpose": "task append input provenance"
+      },
+      "bunny_mobile_briefs": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs:93-94",
+        "columns": [
+          "space TEXT PK",
+          "rev INTEGER NOT NULL",
+          "body TEXT NOT NULL",
+          "updated INTEGER NOT NULL"
+        ],
+        "bodyJson": "sections keyed by 7 headings",
+        "purpose": "space brief (context.md projection)"
+      },
+      "bunny_mobile_segments": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs:95-96",
+        "columns": [
+          "session TEXT",
+          "space TEXT",
+          "boundary INTEGER",
+          "PRIMARY KEY(session,space)"
+        ],
+        "purpose": "per-session brief boundary"
+      },
+      "bunny_brief_auto": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs:101",
+        "columns": [
+          "space TEXT PK",
+          "rev INTEGER",
+          "data TEXT"
+        ],
+        "purpose": "generated suffix ownership tracking"
+      },
+      "bunny_brief_priorities": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-brief-rank.mjs:25-26",
+        "columns": [
+          "space TEXT PK",
+          "rev INTEGER NOT NULL",
+          "digest TEXT NOT NULL",
+          "indexes TEXT NOT NULL",
+          "claimed INTEGER NOT NULL"
+        ],
+        "purpose": "LLM-ranked brief line selection"
+      },
+      "bunny_context_summaries": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs:60-72",
+        "columns": [
+          "session_id TEXT PK",
+          "version INTEGER",
+          "cutoff_msg_id TEXT",
+          "cutoff_turn_id TEXT",
+          "covered_turns_json TEXT",
+          "summary_text TEXT",
+          "source_fingerprint TEXT",
+          "summary_model TEXT",
+          "summary_budget_tokens INTEGER",
+          "created_at_ms INTEGER",
+          "updated_at_ms INTEGER"
+        ],
+        "purpose": "compaction summary with CAS version"
+      },
+      "bunny_context_notes": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs:73-86",
+        "columns": [
+          "id TEXT PK",
+          "session_id TEXT",
+          "kind TEXT",
+          "text TEXT",
+          "status TEXT",
+          "source_msg_ids_json TEXT",
+          "created_at_ms INTEGER",
+          "updated_at_ms INTEGER",
+          "closed_at_ms INTEGER",
+          "close_reason TEXT",
+          "close_note TEXT"
+        ],
+        "indexes": [
+          "bunny_context_notes_session(session_id, status, created_at_ms)"
+        ],
+        "kinds": [
+          "constraint",
+          "correction",
+          "open_question",
+          "decision",
+          "artifact_ref"
+        ],
+        "closeReasons": [
+          "done",
+          "answered",
+          "withdrawn"
+        ],
+        "purpose": "ledger notes written by compaction"
+      },
+      "bunny_context_generations": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs:90",
+        "columns": [
+          "session_id TEXT PK",
+          "generation INTEGER"
+        ],
+        "purpose": "history deletion generation gate"
+      },
+      "bunny_context_checkpoints": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs:93-94",
+        "columns": [
+          "session_id TEXT PK",
+          "generation INTEGER",
+          "version INTEGER",
+          "digest TEXT",
+          "payload TEXT"
+        ],
+        "purpose": "single redundant recovery snapshot"
+      },
+      "bunny_history_rules": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-history-directory.mjs:19-20",
+        "columns": [
+          "id INTEGER PK",
+          "archive INTEGER",
+          "expiry INTEGER",
+          "changed INTEGER"
+        ],
+        "defaults": {
+          "archive": 7,
+          "expiry": 0
+        },
+        "allowedDays": [
+          0,
+          1,
+          3,
+          7,
+          14,
+          30,
+          60,
+          90
+        ],
+        "purpose": "history archive/expiry policy"
+      },
+      "bunny_history_names": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-history-directory.mjs:21",
+        "columns": [
+          "session TEXT PK",
+          "title TEXT NOT NULL"
+        ],
+        "purpose": "session titles"
+      },
+      "preview_permission_requests": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs:53",
+        "columns": [
+          "request_id TEXT PK",
+          "message_id TEXT NOT NULL",
+          "schema_version INTEGER NOT NULL",
+          "source_json TEXT NOT NULL",
+          "action TEXT NOT NULL",
+          "params_json TEXT NOT NULL",
+          "digest TEXT NOT NULL",
+          "target_version TEXT",
+          "risk TEXT NOT NULL",
+          "created_at INTEGER NOT NULL",
+          "expires_at INTEGER NOT NULL",
+          "status TEXT NOT NULL",
+          "decision TEXT",
+          "decision_at INTEGER",
+          "...result/outcome/completed_at (used by mediaLookup)"
+        ],
+        "purpose": "permission receipts incl. mmx media recall source"
+      },
+      "preview_attachments": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-attachments.mjs:161",
+        "columns": [
+          "id",
+          "name",
+          "mime",
+          "size",
+          "created_at",
+          "...bytes"
+        ],
+        "purpose": "attachment bytes"
+      },
+      "preview_messages": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs:521",
+        "columns": [
+          "id",
+          "meta"
+        ],
+        "purpose": "display metadata (cards/approvals/report)"
+      },
+      "local_runtime_message_rows": {
+        "file": "upstream runtime; index created at dsh-go/tooling/android-node-probe/bunny-probe-parts.mjs:14",
+        "columns": [
+          "id",
+          "msg_id",
+          "session_id",
+          "role",
+          "data_json",
+          "created_at_ms",
+          "..."
+        ],
+        "purpose": "message bodies; linear-scanned by history search"
+      },
+      "bunny_task_events": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-task-events.mjs:189 (EVENTS_DDL)",
+        "columns": [
+          "session_id",
+          "seq",
+          "type",
+          "payload_json",
+          "created_at_ms",
+          "round_id",
+          "dedupe_key",
+          "PRIMARY KEY(session_id,seq)"
+        ],
+        "purpose": "sanitized displayable task events; source for brief digest/history"
+      }
+    },
+    "jsonColumns": [
+      {
+        "table": "bunny_mobile_notes",
+        "column": "data",
+        "shape": "{enabled,items[],forgotten[],semantic?,rankBriefs?}"
+      },
+      {
+        "table": "bunny_mobile_briefs",
+        "column": "body",
+        "shape": "object with 7 heading keys"
+      },
+      {
+        "table": "bunny_brief_auto",
+        "column": "data",
+        "shape": "tracking state {suffix,sources,locked?} per heading"
+      },
+      {
+        "table": "bunny_brief_priorities",
+        "column": "indexes",
+        "shape": "array of row indexes"
+      },
+      {
+        "table": "bunny_context_summaries",
+        "column": "covered_turns_json",
+        "shape": "array of turn ids"
+      },
+      {
+        "table": "bunny_context_notes",
+        "column": "source_msg_ids_json",
+        "shape": "array of message ids (max 50)"
+      },
+      {
+        "table": "bunny_context_checkpoints",
+        "column": "payload",
+        "shape": "{epoch,summary,active[]}"
+      }
+    ]
+  },
+  "diff": [
+    {
+      "item": "bunny sqlite separation",
+      "official": "bunny store separate DB + main DB",
+      "mobile": "bundled official bunny store DB + self-developed tables in main DB",
+      "status": "DIFFERENT",
+      "ref": "M-G10"
+    },
+    {
+      "item": "memory storage form",
+      "official": "markdown files + cursor/state tables",
+      "mobile": "bunny_mobile_notes single-row JSON in main DB",
+      "status": "DIFFERENT",
+      "ref": "M-G01"
+    },
+    {
+      "item": "working state ledger",
+      "official": "local_runtime_working_state_entries/_events + service + delta + baseline",
+      "mobile": "tables exist via bundled migrations; no service; bunny_context_notes + notes work_ledger instead",
+      "status": "DIFFERENT",
+      "ref": "M-G03"
+    },
+    {
+      "item": "memory v2",
+      "official": "4 tables + files + capture/consolidation/governance/recall (app wiring not found in main)",
+      "mobile": "absent",
+      "status": "MISSING",
+      "ref": "M-G02"
+    },
+    {
+      "item": "message search",
+      "official": "FTS5 + BM25 + time decay (m0055)",
+      "mobile": "linear scan substring over message rows",
+      "status": "DIFFERENT",
+      "ref": "M-G06"
+    },
+    {
+      "item": "media descriptions",
+      "official": "local_runtime_bunny_media_descriptions + search asset part",
+      "mobile": "absent; mmx permission receipt lookup only",
+      "status": "DIFFERENT",
+      "ref": "M-G07"
+    }
+  ]
+}

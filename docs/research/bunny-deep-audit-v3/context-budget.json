@@ -1,0 +1,829 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-27",
+  "audit": "T-MCode-Bunny-Deep-Audit-V3",
+  "stage": "stage-3-context",
+  "baselines": {
+    "officialMain": {
+      "repo": "MiniMax-AI/minimax-code",
+      "sha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+      "commitDate": "2026-12-18T09:00:05Z"
+    },
+    "officialLatestRelease": {
+      "tag": "v0.8.5",
+      "commit": "UNKNOWN",
+      "note": "GitHub API rate-limited; not referenced"
+    },
+    "mobileForkPin": {
+      "repo": "mcode-webui/minimax-code",
+      "sha": "97818b2890b4acae1c6bd1200a226ff506680628",
+      "note": "no Bunny code"
+    },
+    "mobilePreviewPinned": {
+      "repo": "MiniMax-AI/minimax-code",
+      "sha": "787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+      "note": "bundled into mobile; stage-3 files byte-identical to official main, not referenced by mobile host"
+    },
+    "mobileHead": {
+      "repo": "Wzdhehe/minimax-bot-android",
+      "branch": "feat/t-plugins",
+      "sha": "bf0c346062fe278a0be7203ca86ef613ccc5e0c8",
+      "commitDate": "2026-12-26T08:13:51Z"
+    }
+  },
+  "evidenceLevel": "STATIC",
+  "official": {
+    "defaults": {
+      "source": "packages/agent-modules/context-manager/src/settings.ts:3-11",
+      "DEFAULT_CONTEXT_MANAGER_SETTINGS": {
+        "enabled": true,
+        "reserveTokens": 16384,
+        "keepRecentTokens": 20000,
+        "minMessagesToCompact": 4,
+        "contextWindowFallback": 128000,
+        "safetyMarginTokens": 2048,
+        "strategyVersion": "agent-modules-context-manager-v1"
+      }
+    },
+    "constants": [
+      {
+        "id": "SEGMENT_REBUILD_SOFT_LINE_RATIO",
+        "value": 0.2,
+        "file": "packages/shared/src/segment-context-budget.ts",
+        "line": 7
+      },
+      {
+        "id": "SEGMENT_REBUILD_BUDGET_CAP_TOKENS",
+        "value": 25000,
+        "file": "packages/shared/src/segment-context-budget.ts",
+        "line": 8
+      },
+      {
+        "id": "SEGMENT_SOFT_LINE_WINDOW_RATIO",
+        "value": 0.6,
+        "file": "packages/shared/src/segment-context-budget.ts",
+        "line": 9
+      },
+      {
+        "id": "SEGMENT_SYSTEM_LAYER_ESTIMATE_TOKENS",
+        "value": 20000,
+        "file": "packages/shared/src/segment-context-budget.ts",
+        "line": 11
+      },
+      {
+        "id": "SEGMENT_MEMORY_LAYER_TOKENS",
+        "value": 2500,
+        "file": "packages/shared/src/segment-context-budget.ts",
+        "line": 13
+      },
+      {
+        "id": "COORDINATOR_MIN_GROWTH_TOKENS",
+        "value": 24000,
+        "file": "packages/shared/src/segment-context-budget.ts",
+        "line": 15
+      },
+      {
+        "id": "PROVIDER_INPUT_RATIO",
+        "value": 0.95,
+        "file": "packages/agent-modules/context-manager/src/provider-budget.ts",
+        "line": 3
+      },
+      {
+        "id": "AUTOMATIC_TRIGGER_PERCENT",
+        "value": 95,
+        "file": "packages/agent-modules/context-manager/src/provider-budget.ts",
+        "line": 5
+      },
+      {
+        "id": "SEGMENT_REBUILD_SHARE_PERCENT",
+        "value": {
+          "summary": 30,
+          "recentTurns": 22,
+          "userWords": 20,
+          "ledger": 10,
+          "spaces": 10,
+          "status": 8
+        },
+        "file": "packages/agent-modules/context-manager/src/provider-budget.ts",
+        "line": 97
+      },
+      {
+        "id": "MIN_OUTPUT_TOKENS",
+        "value": 1024,
+        "file": "packages/local-runtime-v2/src/service/model-system/resolution/dynamic-max-tokens.ts",
+        "line": 11
+      },
+      {
+        "id": "EMERGENCY_OUTPUT_TOKENS",
+        "value": 1,
+        "file": "packages/local-runtime-v2/src/service/model-system/resolution/dynamic-max-tokens.ts",
+        "line": 12
+      },
+      {
+        "id": "PI_DEFAULT_THINKING_BUDGETS",
+        "value": {
+          "minimal": 1024,
+          "low": 2048,
+          "medium": 8192,
+          "high": 16384
+        },
+        "file": "packages/local-runtime-v2/src/service/model-system/resolution/dynamic-max-tokens.ts",
+        "line": 13
+      },
+      {
+        "id": "CHECKPOINT_OUTPUT_WINDOW_DIVISOR",
+        "value": 8,
+        "file": "packages/harness/src/compaction/execution/checkpoint-prompt.ts",
+        "line": 66
+      },
+      {
+        "id": "SEGMENT_CHECKPOINT_TIMEOUT_MS",
+        "value": 300000,
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/checkpoint-request.ts",
+        "line": 29
+      },
+      {
+        "id": "SEGMENT_CHECKPOINT_EFFORT",
+        "value": "low",
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/checkpoint-request.ts",
+        "line": 37
+      },
+      {
+        "id": "FOREGROUND_WAIT_MS",
+        "value": 120000,
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/request-decision.ts",
+        "line": 34
+      },
+      {
+        "id": "FOREGROUND_LIMIT_MS",
+        "value": 180000,
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/request-decision.ts",
+        "line": 36
+      },
+      {
+        "id": "BACKGROUND_RETRY_DELAYS_MS",
+        "value": [
+          60000,
+          300000,
+          900000
+        ],
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/core.ts",
+        "line": 41
+      },
+      {
+        "id": "TOOL_RESULT_WATERMARK_BYTES",
+        "value": 262144,
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/segment-checks.ts",
+        "line": 9
+      },
+      {
+        "id": "IDLE_TRACE_MS",
+        "value": 270000,
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/background.ts",
+        "line": 23
+      },
+      {
+        "id": "MESSAGE_STRUCTURAL_OVERHEAD",
+        "value": 4,
+        "file": "packages/agent-modules/context-manager/src/token-estimator.ts",
+        "line": 91
+      },
+      {
+        "id": "VISUAL_TOKEN_STAND_IN",
+        "value": 4800,
+        "file": "packages/agent-modules/context-manager/src/token-estimator.ts",
+        "line": 94
+      },
+      {
+        "id": "MAX_EXACT_TOKENIZER_CHARS",
+        "value": 4096,
+        "file": "packages/agent-modules/context-manager/src/token-estimator.ts",
+        "line": 99
+      },
+      {
+        "id": "MAX_EXACT_SYMBOL_RUN_CHARS",
+        "value": 256,
+        "file": "packages/agent-modules/context-manager/src/token-estimator.ts",
+        "line": 106
+      },
+      {
+        "id": "MAX_CACHED_TEXT_ENTRIES",
+        "value": 32768,
+        "file": "packages/agent-modules/context-manager/src/token-estimator.ts",
+        "line": 288
+      },
+      {
+        "id": "MAX_TRACKED_SESSIONS",
+        "value": 512,
+        "file": "packages/harness/src/compaction/execution/usage-anchor.ts",
+        "line": 59
+      },
+      {
+        "id": "MAX_IMAGE_EDGE",
+        "value": 2576,
+        "file": "packages/agent-modules/context-manager/src/visual-token-pricing.ts",
+        "line": 41
+      },
+      {
+        "id": "MAX_IMAGE_TOKENS",
+        "value": 4784,
+        "file": "packages/agent-modules/context-manager/src/visual-token-pricing.ts",
+        "line": 42
+      },
+      {
+        "id": "IMAGE_PATCH_SIZE",
+        "value": 28,
+        "file": "packages/agent-modules/context-manager/src/visual-token-pricing.ts",
+        "line": 43
+      },
+      {
+        "id": "MINIMAX_M_IMAGE_LONG_SIDE",
+        "value": {
+          "low": 672,
+          "default": 2016,
+          "high": 3584
+        },
+        "file": "packages/agent-modules/context-manager/src/visual-token-pricing.ts",
+        "line": 48
+      },
+      {
+        "id": "MINIMAX_M_VIDEO_LONG_SIDE",
+        "value": {
+          "low": 504,
+          "default": 672,
+          "high": 1288
+        },
+        "file": "packages/agent-modules/context-manager/src/visual-token-pricing.ts",
+        "line": 53
+      },
+      {
+        "id": "HEADER_SNIFF_BASE64_CHARS",
+        "value": 131072,
+        "file": "packages/agent-modules/context-manager/src/visual-token-pricing.ts",
+        "line": 73
+      },
+      {
+        "id": "PROVIDER_IMAGE_MAX_BASE64_BYTES",
+        "value": 5242880,
+        "file": "packages/agent-modules/context-manager/src/request-media.ts",
+        "line": 31
+      },
+      {
+        "id": "DEFAULT_REQUEST_BODY_BYTES",
+        "value": 67108864,
+        "file": "packages/agent-modules/context-manager/src/request-media.ts",
+        "line": 35
+      },
+      {
+        "id": "IMAGE_SHARE_OF_REQUEST_BODY",
+        "value": "2/3",
+        "file": "packages/agent-modules/context-manager/src/request-media.ts",
+        "line": 37
+      },
+      {
+        "id": "PRE_SWITCH_HIGH_WATERMARK_PERCENT",
+        "value": 65,
+        "file": "packages/harness/src/compaction/execution/request-projection/cross-model-request-trim.ts",
+        "line": 24
+      },
+      {
+        "id": "PRE_SWITCH_TARGET_WATERMARK_PERCENT",
+        "value": 50,
+        "file": "packages/harness/src/compaction/execution/request-projection/cross-model-request-trim.ts",
+        "line": 25
+      },
+      {
+        "id": "PROTECTED_RECENT_TOOL_ROUNDS",
+        "value": 5,
+        "file": "packages/harness/src/compaction/execution/request-projection/cross-model-request-trim.ts",
+        "line": 26
+      },
+      {
+        "id": "MESSAGES_PROTOCOL_PROMPT_CACHE_TTL_MS",
+        "value": 300000,
+        "file": "packages/harness/src/agent-host/execution/turn-state-layer/prefix-freeze.ts",
+        "line": 9
+      },
+      {
+        "id": "LONG_PROMPT_CACHE_TTL_MS",
+        "value": 3600000,
+        "file": "packages/harness/src/agent-host/execution/turn-state-layer/prefix-freeze.ts",
+        "line": 12
+      }
+    ],
+    "formulas": {
+      "segmentContextBudget": {
+        "file": "packages/shared/src/segment-context-budget.ts",
+        "function": "resolveSegmentContextBudget",
+        "line": 28,
+        "expressions": [
+          "quarter = floor(W/4)",
+          "outputReserve = (maxOutputTokens known and >0) ? min(maxOutputTokens, quarter) : quarter",
+          "E = W - outputReserve",
+          "S = floor(0.6 * E)",
+          "B = min(floor(0.2 * S), 25000)",
+          "G = S - systemTokens - memoryTokens - B   (defaults 20000 / 2500)",
+          "weakCoordinatorModel = G < 24000"
+        ]
+      },
+      "segmentCompactionBudget": {
+        "file": "packages/agent-modules/context-manager/src/provider-budget.ts",
+        "function": "resolveSegmentCompactionBudget",
+        "line": 136,
+        "notes": [
+          "shares = floor(B * percent / 100) per part",
+          "hardLine = automaticTriggerAt from resolveCompactionTokenBudget; user compactionTriggerAt never passed (lines 148-151)"
+        ]
+      },
+      "mainAutomaticTrigger": {
+        "file": "packages/agent-modules/context-manager/src/provider-budget.ts",
+        "function": "resolveCompactionTokenBudget",
+        "line": 19,
+        "expressions": [
+          "outputFloor = min(configuredMaxOutput, 16384)",
+          "providerInputLimit = max(1, min(floor(W*0.95), W-16384, W-outputFloor-2048))",
+          "outputReserve = min(configuredMaxOutput, floor(W/4))",
+          "outputReservedTrigger = floor((W-outputReserve)*95/100)",
+          "builtInTrigger = min(providerInputLimit, max(1, outputReservedTrigger))",
+          "automaticTriggerAt = min(builtInTrigger, resolvedUserCompactionTriggerAt)"
+        ]
+      },
+      "computeCompactionTriggerAt": {
+        "file": "packages/agent-modules/context-manager/src/settings.ts",
+        "function": "computeCompactionTriggerAt",
+        "line": 18,
+        "expressions": [
+          "if modelId==MiniMax-M3 and W in {512000,1000000}: floor(0.9*W)",
+          "else: max(1, W - max(reserveTokens, perTurnMaxTokens + safetyMarginTokens))"
+        ]
+      },
+      "checkpointMaxOutputTokens": {
+        "file": "packages/harness/src/compaction/execution/checkpoint-prompt.ts",
+        "function": "checkpointMaxOutputTokens",
+        "line": 74,
+        "expressions": [
+          "reserveCap = floor(reserveTokens * 4 / 5)",
+          "result = min(max(reserveCap, floor(W/8)), modelMaxOutputTokens)"
+        ]
+      },
+      "callBudget": {
+        "file": "packages/local-runtime-v2/src/service/model-system/resolution/dynamic-max-tokens.ts",
+        "function": "resolveCallBudget",
+        "line": 114,
+        "expressions": [
+          "desired = resolveDynamicMaxTokens(W, configured, estimatePiContextTokens)",
+          "if desired >= configured: maxTokens = configured",
+          "else: maxTokens = max(1024, desired - thinkingBudgetTokens)",
+          "catch: maxTokens = 1, disableReasoning = true"
+        ]
+      },
+      "resolveDynamicMaxTokens": {
+        "file": "packages/agent-modules/context-manager/src/provider-budget.ts",
+        "function": "resolveDynamicMaxTokens",
+        "line": 7,
+        "expressions": [
+          "remaining = W - estimatedContextTokens - 2048",
+          "result = min(configured, max(min(configured,16384), remaining))"
+        ]
+      },
+      "footprint": {
+        "file": "packages/local-runtime-v2/src/service/turn-system/compaction/segment/coordinator/core.ts",
+        "function": "footprint",
+        "line": 287,
+        "notes": [
+          "LOCAL ESTIMATE ONLY; deliberately passes no usageAnchor",
+          "does not read user compactionTriggerAt (core.ts:246-251, 278-280)"
+        ]
+      },
+      "usageCorrection": {
+        "file": "packages/harness/src/compaction/execution/usage-anchor.ts",
+        "functions": [
+          "hydratePersistedMessage:87",
+          "advanceHistory:117",
+          "record:136",
+          "resolve:165"
+        ],
+        "notes": [
+          "main automatic compaction footprint may use usageAnchor; segment footprint never does",
+          "COMPARABLE_USAGE_KEYS at line 346"
+        ]
+      }
+    },
+    "estimators": {
+      "bpe": "packages/agent-modules/context-manager/src/token-estimator.ts:302 (gpt-tokenizer o200k_base; fallback UTF-8 byte upper bound beyond 4096 chars / 256 symbol run)",
+      "replay": "packages/agent-modules/context-manager/src/replay-token-counting.ts:15,29",
+      "visual": "packages/agent-modules/context-manager/src/visual-token-pricing.ts:118,144,172,209,241",
+      "countTokensBody": "packages/agent-modules/context-manager/src/count-tokens-body.ts:25,27,31,147,192,207",
+      "localFootprint": "packages/harness/src/compaction/execution/local-context-footprint.ts:36,65"
+    },
+    "compactionConfig": {
+      "file": "packages/config/src/compaction-config.ts",
+      "modelMode": [
+        "off",
+        "cache_expired",
+        "always"
+      ],
+      "requestShape": [
+        "shared_prefix",
+        "isolated"
+      ],
+      "defaults": {
+        "defaultCacheTtlSeconds": 3600,
+        "requestShape": "shared_prefix"
+      },
+      "configDefault": "packages/config/src/config.ts:1880 modelMode off; 2256 defaultModelMode = beta.compactionModel ? cache_expired : off",
+      "selection": "packages/harness/src/agent-host/compaction/model/compaction-model-selection.ts:64-136"
+    },
+    "knownUnknowns": [
+      "default compact-context.ts internals",
+      "official billing aggregation",
+      "UI compaction indicator",
+      "post-commit history deletion repair",
+      "ledger write crash reconciliation"
+    ]
+  },
+  "mobile": {
+    "constants": {
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-context-budget.mjs",
+      "lines": "12-24",
+      "values": {
+        "DEFAULT_CONTEXT_WINDOW_TOKENS": 128000,
+        "DEFAULT_MAX_OUTPUT_TOKENS": 16384,
+        "OUTPUT_FLOOR_RESERVE_TOKENS": 16384,
+        "MAX_OUTPUT_RESERVE_RATIO": 0.5,
+        "SAFETY_MIN_TOKENS": 1024,
+        "SAFETY_WINDOW_RATIO": 0.05,
+        "TRIGGER_RATIO": 0.75,
+        "RETAINED_TARGET_RATIO": 0.6,
+        "REQUEST_WRAPPER_TOKENS": 64,
+        "MESSAGE_OVERHEAD_TOKENS": 4,
+        "MEDIA_TOKEN_STAND_IN": 4800,
+        "USAGE_ANCHOR_MAX_ENTRIES": 256,
+        "TOOL_OUTPUT_OMIT_MIN_TOKENS": 200
+      }
+    },
+    "formulas": {
+      "stringTokens": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-budget.mjs",
+        "line": 48,
+        "rule": "ceil(ascii/3) + ceil(nonAsciiUtf8Bytes/2); surrogates 4 bytes"
+      },
+      "estimateMessageTokens": {
+        "line": 87,
+        "rule": "+4 per message plus content/name/toolCallId/toolCall"
+      },
+      "estimateAttachmentTokens": {
+        "line": 130,
+        "rule": "identity fields +1 each; media +4800; text +32; local +24"
+      },
+      "thinkingReserveForRank": {
+        "line": 165,
+        "rule": "rank<=1 -> 0; <=3 -> 1024; 4 -> 2048; 5 -> 8192; else 16384"
+      },
+      "resolveOutputLimit": {
+        "line": 183,
+        "expressions": [
+          "safety = max(1024, floor(0.05W))",
+          "cap = max(1, floor(0.5W))",
+          "outputReserve = min(max(configured, thinkingReserve), cap)",
+          "maxOutput = min(configured, cap)",
+          "outputFloor = min(maxOutput, 16384)"
+        ]
+      },
+      "computeContextBudget": {
+        "line": 217,
+        "expressions": [
+          "fixed = system + tools + attachments + 64",
+          "capacity = W - outputReserve - safety",
+          "available = max(0, capacity - fixed)",
+          "throw context_window_too_small if available<=0 or latestUser>available",
+          "trigger = floor(0.75*available)",
+          "retained = floor(0.6*available)"
+        ]
+      },
+      "resolveRequestOutputLimit": {
+        "line": 249,
+        "expressions": [
+          "remaining = W - estimatedInput - safety",
+          "throw if remaining < 1",
+          "dynamic = min(maxOutput, max(outputFloor, remaining))",
+          "maxOutput = min(dynamic, floor(remaining))"
+        ]
+      },
+      "summaryBudgetTokensFor": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs",
+        "line": 46,
+        "expressions": [
+          "share = floor(available*0.12)",
+          "budget = min(8192, max(512, share))",
+          "budget = min(budget, max(1, floor(available*0.25)))",
+          "budget = min(budget, maxOutputTokens)"
+        ]
+      },
+      "usageAnchorKey": {
+        "line": 354,
+        "fields": [
+          "sessionId",
+          "providerId",
+          "modelId",
+          "apiFormat",
+          "effort",
+          "rank",
+          "window",
+          "maxTokens",
+          "systemHash",
+          "toolsHash"
+        ]
+      }
+    },
+    "functions": [
+      {
+        "name": "resolveWindowTokens",
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-budget.mjs",
+        "line": 153
+      },
+      {
+        "name": "omitOldestLargeToolOutput",
+        "line": 107
+      },
+      {
+        "name": "createUsageAnchorStore",
+        "line": 371
+      },
+      {
+        "name": "projectAnchorInputTokens",
+        "line": 433
+      },
+      {
+        "name": "trimOldestTurn",
+        "line": 455
+      },
+      {
+        "name": "createContextStore.commitCompaction",
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs",
+        "line": 269
+      },
+      {
+        "name": "createContextStore.invalidateHistory",
+        "line": 108
+      },
+      {
+        "name": "createContextStore.recover",
+        "line": 208
+      },
+      {
+        "name": "createContextCompactor.prepareTurn",
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs",
+        "line": 698
+      }
+    ],
+    "requestLimits": {
+      "MODEL_REQUEST_MAX_BYTES": 1048576,
+      "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+      "line": 269
+    },
+    "nativeFallback": {
+      "FALLBACK_NATIVE_MAX_OUTPUT_TOKENS": 4096,
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-text-executor.mjs",
+      "lines": "14, 227-260"
+    },
+    "compaction": {
+      "timeoutMs": 120000,
+      "maxSummaryChars": 16000,
+      "maxNoteTextChars": 1000,
+      "maxOperations": 50,
+      "maxInputMessages": 400,
+      "maxHardCapCompactions": 8,
+      "maxTranscriptPreviewChars": 240,
+      "maxControlLedgerChars": 400,
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs",
+      "lines": "26-37"
+    }
+  },
+  "computedTables": {
+    "note": "Computed from source formulas with synthetic parameters; not measured. configuredMaxOutputTokens=16384; mobile effort unset (thinkingReserve 0).",
+    "windows": [
+      {
+        "W": 1000000,
+        "official": {
+          "contextWindow": 1000000,
+          "effectiveWindow": 983616,
+          "softLine": 590169,
+          "rebuildBudget": 25000,
+          "segmentGrowth": 542669,
+          "weakCoordinatorModel": false,
+          "shares": {
+            "summary": 7500,
+            "recentTurns": 5500,
+            "userWords": 5000,
+            "ledger": 2500,
+            "spaces": 2500,
+            "status": 2000
+          },
+          "hardLine": 934435,
+          "providerInputLimit": 950000,
+          "checkpointMaxOutputTokens": 16384,
+          "crossModelTrim": {
+            "highWatermark": 607382,
+            "targetWatermark": 467217
+          }
+        },
+        "mobileFixed0": {
+          "contextWindow": 1000000,
+          "fixedLayerTokens": 0,
+          "safetyTokens": 50000,
+          "outputReserveTokens": 16384,
+          "maxOutputTokens": 16384,
+          "outputFloorTokens": 16384,
+          "inputCapacityTokens": 933616,
+          "availableInputTokens": 933552,
+          "throwsContextWindowTooSmall": false,
+          "triggerTokens": 700164,
+          "retainedTargetTokens": 560131,
+          "summaryBudgetTokens": 8192
+        },
+        "mobileFixed20000": {
+          "contextWindow": 1000000,
+          "fixedLayerTokens": 20000,
+          "safetyTokens": 50000,
+          "outputReserveTokens": 16384,
+          "maxOutputTokens": 16384,
+          "outputFloorTokens": 16384,
+          "inputCapacityTokens": 933616,
+          "availableInputTokens": 913552,
+          "throwsContextWindowTooSmall": false,
+          "triggerTokens": 685164,
+          "retainedTargetTokens": 548131,
+          "summaryBudgetTokens": 8192
+        }
+      },
+      {
+        "W": 512000,
+        "official": {
+          "contextWindow": 512000,
+          "effectiveWindow": 495616,
+          "softLine": 297369,
+          "rebuildBudget": 25000,
+          "segmentGrowth": 249869,
+          "weakCoordinatorModel": false,
+          "shares": {
+            "summary": 7500,
+            "recentTurns": 5500,
+            "userWords": 5000,
+            "ledger": 2500,
+            "spaces": 2500,
+            "status": 2000
+          },
+          "hardLine": 470835,
+          "providerInputLimit": 486400,
+          "checkpointMaxOutputTokens": 16384,
+          "crossModelTrim": {
+            "highWatermark": 306042,
+            "targetWatermark": 235417
+          }
+        },
+        "mobileFixed0": {
+          "contextWindow": 512000,
+          "fixedLayerTokens": 0,
+          "safetyTokens": 25600,
+          "outputReserveTokens": 16384,
+          "maxOutputTokens": 16384,
+          "outputFloorTokens": 16384,
+          "inputCapacityTokens": 470016,
+          "availableInputTokens": 469952,
+          "throwsContextWindowTooSmall": false,
+          "triggerTokens": 352464,
+          "retainedTargetTokens": 281971,
+          "summaryBudgetTokens": 8192
+        },
+        "mobileFixed20000": {
+          "contextWindow": 512000,
+          "fixedLayerTokens": 20000,
+          "safetyTokens": 25600,
+          "outputReserveTokens": 16384,
+          "maxOutputTokens": 16384,
+          "outputFloorTokens": 16384,
+          "inputCapacityTokens": 470016,
+          "availableInputTokens": 449952,
+          "throwsContextWindowTooSmall": false,
+          "triggerTokens": 337464,
+          "retainedTargetTokens": 269971,
+          "summaryBudgetTokens": 8192
+        }
+      },
+      {
+        "W": 128000,
+        "official": {
+          "contextWindow": 128000,
+          "effectiveWindow": 111616,
+          "softLine": 66969,
+          "rebuildBudget": 13393,
+          "segmentGrowth": 31076,
+          "weakCoordinatorModel": false,
+          "shares": {
+            "summary": 4017,
+            "recentTurns": 2946,
+            "userWords": 2678,
+            "ledger": 1339,
+            "spaces": 1339,
+            "status": 1071
+          },
+          "hardLine": 106035,
+          "providerInputLimit": 109568,
+          "checkpointMaxOutputTokens": 16000,
+          "crossModelTrim": {
+            "highWatermark": 68922,
+            "targetWatermark": 53017
+          }
+        },
+        "mobileFixed0": {
+          "contextWindow": 128000,
+          "fixedLayerTokens": 0,
+          "safetyTokens": 6400,
+          "outputReserveTokens": 16384,
+          "maxOutputTokens": 16384,
+          "outputFloorTokens": 16384,
+          "inputCapacityTokens": 105216,
+          "availableInputTokens": 105152,
+          "throwsContextWindowTooSmall": false,
+          "triggerTokens": 78864,
+          "retainedTargetTokens": 63091,
+          "summaryBudgetTokens": 8192
+        },
+        "mobileFixed20000": {
+          "contextWindow": 128000,
+          "fixedLayerTokens": 20000,
+          "safetyTokens": 6400,
+          "outputReserveTokens": 16384,
+          "maxOutputTokens": 16384,
+          "outputFloorTokens": 16384,
+          "inputCapacityTokens": 105216,
+          "availableInputTokens": 85152,
+          "throwsContextWindowTooSmall": false,
+          "triggerTokens": 63864,
+          "retainedTargetTokens": 51091,
+          "summaryBudgetTokens": 8192
+        }
+      },
+      {
+        "W": 32000,
+        "official": {
+          "contextWindow": 32000,
+          "effectiveWindow": 24000,
+          "softLine": 14400,
+          "rebuildBudget": 2880,
+          "segmentGrowth": -10980,
+          "weakCoordinatorModel": true,
+          "shares": {
+            "summary": 864,
+            "recentTurns": 633,
+            "userWords": 576,
+            "ledger": 288,
+            "spaces": 288,
+            "status": 230
+          },
+          "hardLine": 13568,
+          "providerInputLimit": 13568,
+          "checkpointMaxOutputTokens": 13107,
+          "crossModelTrim": {
+            "highWatermark": 8819,
+            "targetWatermark": 6784
+          }
+        },
+        "mobileFixed0": {
+          "contextWindow": 32000,
+          "fixedLayerTokens": 0,
+          "safetyTokens": 1600,
+          "outputReserveTokens": 16000,
+          "maxOutputTokens": 16000,
+          "outputFloorTokens": 16000,
+          "inputCapacityTokens": 14400,
+          "availableInputTokens": 14336,
+          "throwsContextWindowTooSmall": false,
+          "triggerTokens": 10752,
+          "retainedTargetTokens": 8601,
+          "summaryBudgetTokens": 1720
+        },
+        "mobileFixed20000": {
+          "contextWindow": 32000,
+          "fixedLayerTokens": 20000,
+          "safetyTokens": 1600,
+          "outputReserveTokens": 16000,
+          "maxOutputTokens": 16000,
+          "outputFloorTokens": 16000,
+          "inputCapacityTokens": 14400,
+          "availableInputTokens": 0,
+          "throwsContextWindowTooSmall": true,
+          "triggerTokens": null,
+          "retainedTargetTokens": null,
+          "summaryBudgetTokens": null
+        }
+      }
+    ]
+  },
+  "relatedGaps": [
+    "X-G03",
+    "X-G04",
+    "X-G16"
+  ]
+}
