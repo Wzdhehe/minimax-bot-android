@@ -488,9 +488,28 @@ test('only transient transport failures before the first event retry and cancell
   n = 0;
   const pending = streamSafely(client, { signal: c.signal }, true, () => c.signal.throwIfAborted());
   c.abort();
-  await assert.rejects(pending, /abort/i);
+  await assert.rejects(pending, {code:'broker_cancelled'});
   assert.equal(n, 1);
 });
+test('V3 preflight and backoff cancellation never expose the caller reason or retry', async () => {
+  for (const before of [true, false]) {
+    const c = new AbortController();
+    const cancel = () => c.abort(new Error('private caller reason'));
+    if (before) cancel();
+    let attempts = 0;
+    const client = { async stream() {
+      attempts++;
+      throw Object.assign(Error('offline'), {code:'ECONNRESET'});
+    } };
+    await assert.rejects(streamSafely(client, {signal:c.signal}, true,
+      () => c.signal.throwIfAborted(), async () => {
+        cancel();
+        c.signal.throwIfAborted();
+      }), {name:'BrokerError', code:'broker_cancelled', message:'broker_cancelled'});
+    assert.equal(attempts, before ? 0 : 1);
+  }
+});
+
 test('reported tokens and cache counters remain scoped and do not persist event text', async () => {
   const f = setup([done]);
   const store = progressStore(f.db);

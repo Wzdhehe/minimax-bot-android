@@ -19,7 +19,7 @@ const model = {
   maxTokens: 2048,
 };
 
-function makeHarness(broker) {
+function makeHarness(broker, received) {
   const db = attachTransactions(new DatabaseSync(':memory:'));
   const store = createDeliverableStore({ db });
   const client = createModelBrokerClient({ baseUrl: broker.baseUrl, token: broker.token });
@@ -34,7 +34,12 @@ function makeHarness(broker) {
       permissionMode: 'default', ...runOverrides,
     };
     const options = {
-      client,
+      client: received ? { stream(options) {
+        return client.stream({ ...options, onEvent(event) {
+          received(event);
+          return options.onEvent(event);
+        } });
+      } } : client,
       input: [{ role: 'user', content: input }],
       files: { store, taskSource: 'task:A' },
       signal: activeSignal,
@@ -83,6 +88,7 @@ test('R1 HTTP 429/500/502/503 never retries automatically or leaks provider bodi
 });
 
 test('R1 SSE disconnect, malformed framing and empty replies fail without side effects', async t => {
+  let observed = false;
   const cases = [
     {
       name: 'mid-stream disconnect',
@@ -90,6 +96,7 @@ test('R1 SSE disconnect, malformed framing and empty replies fail without side e
       async handler({ res, startSse, sendEvent }) {
         startSse();
         sendEvent(responsesTextEvents('partial')[0]);
+        await waitFor(() => observed, { message: 'client to receive first SSE event' });
         res.destroy();
       },
     },
@@ -132,7 +139,8 @@ test('R1 SSE disconnect, malformed framing and empty replies fail without side e
   for (const item of cases) {
     const broker = await createFakeBroker({ handler: item.handler });
     t.after(() => broker.close());
-    const h = makeHarness(broker);
+    observed = false;
+    const h = makeHarness(broker, () => { observed = true; });
     await assert.rejects(h.runTurn(), { message: item.expect }, item.name);
     assert.equal(broker.requests.length, 1, item.name + ': no automatic retry');
     assert.deepEqual(h.store.list({}).files, [], item.name + ': no tool side effect');
@@ -237,6 +245,7 @@ test('R1 consecutive failures recover on a later explicit turn, never inside the
 });
 
 test('R1 disconnect after tool execution does not execute the completed tool twice', async t => {
+  let receivedPartial = false;
   const broker = await createFakeBroker({
     async handler({ index, res, startSse, sendEvent, endSse }) {
       if (index === 0) {
@@ -250,11 +259,14 @@ test('R1 disconnect after tool execution does not execute the completed tool twi
       }
       startSse();
       sendEvent({ type: 'response.output_text.delta', delta: 'second turn partial' });
+      await waitFor(() => receivedPartial, { message: 'client to receive follow-up SSE event' });
       res.destroy();
     },
   });
   t.after(() => broker.close());
-  const h = makeHarness(broker);
+  const h = makeHarness(broker, event => {
+    if (event.delta === 'second turn partial') receivedPartial = true;
+  });
   await assert.rejects(h.runTurn(), { code: 'broker_stream_failed' });
   assert.equal(broker.requests.length, 2);
   const files = h.store.list({}).files;

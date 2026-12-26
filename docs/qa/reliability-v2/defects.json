@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 2,
+  "spdxLicense": "AGPL-3.0-only",
+  "baseline": {
+    "repo": "Wzdhehe/minimax-bot-android",
+    "branch": "feat/t-plugins",
+    "sha": "7017a4b6ed7abbd4a568900c9792be33e70b8220"
+  },
+  "generatedAt": "2026-12-26T06:30:00.000Z",
+  "defects": [
+    {
+      "id": "DEF-V2-01",
+      "title": "取消模型回合经由 streamSafely 泄露 DOMException AbortError，丢失稳定的 broker_cancelled 错误码",
+      "severity": "MEDIUM",
+      "evidence": "CONFIRMED",
+      "baselineSha": "7017a4b6ed7abbd4a568900c9792be33e70b8220",
+      "files": [
+        "dsh-go/tooling/android-node-probe/bunny-stream-v3.mjs:55-57",
+        "dsh-go/tooling/android-node-probe/bunny-stream-v3.mjs:80",
+        "dsh-go/tooling/android-node-probe/bunny-stream-v3.mjs:82-92",
+        "dsh-go/tooling/android-node-probe/bunny-actions.mjs:1451",
+        "dsh-go/runtime/minimax-bot-host/model-broker.mjs:120"
+      ],
+      "trigger": "Caller aborts the model turn AbortSignal while a request is in flight through coordinate() -> streamSafely(). The stopped promise rejects with signal.reason (DOMException AbortError, code 20); the catch path only rethrows code==='broker_cancelled', then signal.throwIfAborted() throws the DOMException over the broker client's stable BrokerError('broker_cancelled').",
+      "reproduction": "node dsh-go/tooling/bunny-reliability/v2/fixtures/def-v2-01-cancel-probe.mjs",
+      "reproductionExitMeaning": "exit=1 means the defect is reproduced; JSON report on stdout",
+      "expected": "viaCoordinate.error.code === 'broker_cancelled'",
+      "actual": "viaCoordinate.error is DOMException { name: 'AbortError', code: 20, message: 'This operation was aborted' }; directClient.error.code === 'broker_cancelled'; cancel returns in ~28 ms, requests=1, lateSkipped=true, files=0, events=0",
+      "reproCount": "3/3",
+      "impact": "Callers that classify user cancellation by stable error code must special-case DOMException.code=20 / name='AbortError'; the same cancellation has different shapes through the direct broker client and the coordinate() path. Cancellation latency and side-effect isolation are unaffected.",
+      "whyExistingTestsMissed": "The existing V1 regression r1-model-faults.test.mjs:162 ('R1 cancel wins over late provider response...') asserts error.code === 'broker_cancelled' and now FAILS on the baseline (1 of 3 failures in the V1 rerun). V2-01 cancellation tests cover behaviour (fast return, no side effects, next turn usable) and explicitly tolerate the known defect shape; the strict error-code contract is enforced by the standalone probe and the V1 test.",
+      "fixDirection": "Normalize cancellation in streamSafely (or at the coordinate() boundary): when options.signal?.aborted or failure is a DOMException AbortError, convert it to the stable BrokerError('broker_cancelled') instead of leaking signal.reason; keep the stopped-promise race so cancel never waits for a slow provider.",
+      "postFixAssertion": "Probe exits 0 with cases.viaCoordinate.error.code === 'broker_cancelled'; V1 r1 cancel test passes again; V2-01 cancel/late/timeout tests keep passing without any DOMException classification; probe still requires requests=1, lateSkipped=true, files=0, events=0."
+    }
+  ],
+  "fixedInBaseline": [
+    {
+      "id": "DEF-R1-01",
+      "status": "FIXED",
+      "verification": "V1 r1 duplicate complete SSE function_call test passes; V2-01 conflicting duplicate rejection, duplicate sequence/id de-dup tests and soak duplicateTool probes pass"
+    },
+    {
+      "id": "DEF-R4-01",
+      "status": "FIXED",
+      "verification": "V1 r4 regression test passes; V2-03 100/1k/10k/50k/100k scale test sees recent raw markers and deletes them"
+    }
+  ],
+  "designBoundaries": [
+    "pre-first-event transient disconnect retries at most twice (3 requests total) in bunny-stream-v3.mjs streamSafely; after the first event no retry; tool side effects execute once",
+    "late task slots >= 60s are marked missed with a single missed notification and never backfilled; offline skips slots without enough grace and dispatches once after online",
+    "bunny-browser.js does not expose iframe or shadow DOM content and never starts downloads; protected pages are cleared and handed back to the human"
+  ],
+  "observations": [
+    {
+      "id": "OBS-V2-01",
+      "title": "Soak 连续轨道 RSS 增长来自测试夹具的临时 origin 连接池保留，不是产品泄漏",
+      "evidence": "CONFIRMED",
+      "notADefect": true,
+      "summary": "Forced-GC retention probe: mixed workload retains ~23 KB/iteration. Per-type: lifecycle 28.8 KB, fault 23.7 KB, schedule/permission/catalog ~0. Isolation: fresh ephemeral origin fetch 28.9 KB/iteration vs reused origin 1.3 KB/iteration vs broker-only 2.8 KB/iteration. Node global fetch (undici) keeps a pool per origin; the soak harness starts a new random-port broker per probe. Production uses one fixed loopback broker endpoint.",
+      "artifacts": [
+        "/workspace/qa-runs/results/soak-retention.json",
+        "/workspace/qa-runs/results/soak-retention-types.json",
+        "/workspace/qa-runs/results/soak-retention-isolate.json"
+      ]
+    }
+  ]
+}

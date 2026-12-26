@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {BrokerError} from '../../runtime/minimax-bot-host/model-broker.mjs';
 import {createHash} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 
@@ -39,6 +40,17 @@ function replayFilter() {
 }
 
 export async function streamSafely(client, options, enabled, check, sleep=delay, idleMs=120000) {
+  try {
+    return await streamAttempts(client, options, enabled, check, sleep, idleMs);
+  } catch (error) {
+    // Caller cancellation can win the stream race or interrupt retry backoff.
+    // Never expose a caller-supplied reason. The idle timer uses a separate signal.
+    if (options.signal?.aborted) throw new BrokerError('broker_cancelled');
+    throw error;
+  }
+}
+
+async function streamAttempts(client, options, enabled, check, sleep, idleMs) {
   for(let retries=0;;retries++) {
     check();
     options.signal?.throwIfAborted();
