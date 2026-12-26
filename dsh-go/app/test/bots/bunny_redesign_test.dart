@@ -52,16 +52,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Bunny top bar, composer and sheets use bounded frosted glass blur', (tester) async {
+  testWidgets('Only the top bar and sheets use blur, the composer is opaque', (tester) async {
     final client = FakeBunnyClient();
     final settings = await memorySettings();
     await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.top.glass')), findsOneWidget);
-    expect(find.byKey(const Key('bunny.composer.glass')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.composer.surface')), findsOneWidget);
     // The top bar uses one bounded blur and a graded surface tint,
-    // masked by an eased alpha fade at its bottom edge; the composer keeps
-    // its own single rounded blur. No hard bottom border remains.
+    // masked by an eased alpha fade at its bottom edge. The composer uses
+    // an opaque rounded surface without sampling the scrolling list.
     final topFilters = find.descendant(
       of: find.byKey(const Key('bunny.top.glass')),
       matching: find.byType(BackdropFilter),
@@ -79,10 +79,14 @@ void main() {
     }
     expect(tester.widget<Container>(find.byKey(const Key('bunny.topBar'))).decoration, isNull);
     expect(
-      find.descendant(of: find.byKey(const Key('bunny.composer.glass')), matching: find.byType(BackdropFilter)),
-      findsOneWidget,
+      find.descendant(of: find.byKey(const Key('bunny.composer.surface')), matching: find.byType(BackdropFilter)),
+      findsNothing,
     );
-    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    final composer = tester.widget<AnimatedContainer>(find.descendant(
+      of: find.byKey(const Key('bunny.composer.surface')), matching: find.byType(AnimatedContainer),
+    ).first);
+    expect((composer.decoration as BoxDecoration).color!.a, 1);
+    expect(find.byType(BackdropFilter), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('bunny.models')));
     await tester.pump();

@@ -1671,6 +1671,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       'acknowledge': true,
     }, {'requestId': permission['requestId'], 'askId': id});
     if (!mounted) return;
+    if (result['outcome'] == 'expired') {
+      _showError(_attachmentError('permission_expired'));
+      await _load(reconnect: false);
+      return;
+    }
     setState(() {
       for (final row in messages.where((m) => m['id'] == id)) {
         final ask = row['ask'];
@@ -3016,15 +3021,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     const radius = BorderRadius.all(Radius.circular(26));
     return Padding(
       padding: EdgeInsets.fromLTRB(14, widget.taskChat == null ? 6 : 0, 14, compact ? 6 : 14),
-      child: BunnyGlassBackdrop(
-        key: const Key('bunny.composer.glass'),
-        borderRadius: radius,
-        sigma: 16,
+      child: RepaintBoundary(
+        key: const Key('bunny.composer.surface'),
         child: AnimatedContainer(
           duration: disabled ? Duration.zero : const Duration(milliseconds: 180),
           padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
           decoration: BoxDecoration(
-            color: bunnyGlassFill(context, light: .78, dark: .72),
+            color: theme.brightness == Brightness.dark ? const Color(0xff303030) : const Color(0xfff4f4f5),
             borderRadius: radius,
             border: Border.all(color: bunnyGlassHairline(context)),
           ),
@@ -3381,8 +3384,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final topInset = media.padding.top + kToolbarHeight;
     final topPad = topInset + 12;
     final bottomPad = _composerHeight + 8;
-    final reserveHeader = approvals.isNotEmpty || _taskRequests.isNotEmpty;
-    final listPadding = EdgeInsets.fromLTRB(16, reserveHeader ? 0 : topPad, 16, bottomPad);
+    final listPadding = EdgeInsets.fromLTRB(16, topPad, 16, bottomPad);
     return ScrollConfiguration(
       behavior: bunnyNoStretchScrollBehavior,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -3461,7 +3463,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         child: const LinearProgressIndicator(minHeight: 2),
                       ),
                     Positioned.fill(
-                      top: reserveHeader ? topPad : 0,
                       child: data == null && !failed
                           ? Padding(
                               padding: EdgeInsets.only(top: topPad, bottom: bottomPad),

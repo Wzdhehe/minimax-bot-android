@@ -66,6 +66,8 @@ class ApprovalLedger extends ChangeNotifier {
       _unknown.remove(id);
       _closed.add(id);
       if (_closed.length > 512) _closed.remove(_closed.first);
+      // Expiry has no decision. Reconcile without starting an approved turn.
+      if (action == 'send' && reply['outcome'] == 'expired') return reply;
       final wanted = body['decision'] ?? body['permission']?['decision'];
       if (reply['decision'] != wanted) throw StateError('permission_changed');
       return reply;
@@ -403,6 +405,7 @@ class ApprovalHistory extends StatelessWidget {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final p = ask['permission'] as Map;
     final label = switch (p['outcome']) {
+      'expired' => zh ? '已过期' : 'Expired',
       'executed' => zh ? '已执行' : 'Executed',
       'failed' => zh ? '执行失败' : 'Execution failed',
       'needs_review' => zh ? '结果待核对' : 'Check result',
