@@ -70,7 +70,7 @@ export function backgroundRequestId(run, call) {
   return 'mobile-bg-' + createHash('sha256').update(String(run) + ':' + String(call)).digest('hex').slice(0, 32);
 }
 
-export function createSchedules({db, now = Date.now, dispatch, lookup, followup, retire = () => {}, notify = () => {}, timeoutMs = 30000}) {
+export function createSchedules({db, now = Date.now, dispatch, lookup, followup, online = () => true, retire = () => {}, notify = () => {}, timeoutMs = 30000}) {
   // A task survives schedule deletion. Keep only its opaque origin and due time.
   db.exec('CREATE TABLE IF NOT EXISTS bunny_mobile_origins (request TEXT PRIMARY KEY, job TEXT NOT NULL, slot INTEGER NOT NULL)');
   const recordOrigin = db.prepare('INSERT OR IGNORE INTO bunny_mobile_origins VALUES (?,?,?)');
@@ -231,6 +231,8 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
         const pending=pendingFollowup(previous.followup.session);
         if(pending && pending.id!==id) throw Error('SELF_REMINDER_EXISTS');
         const runAtMs=next({...previous,runAtMs:body.runAtMs},time);
+        // The new approval also covers a fresh status check; the original
+        // continuation id remains stable across uncertain outcomes.
         const updated={...previous,version:version+1,nextAtMs:runAtMs,runAtMs,status:'ready',disabled:false};
         delete updated.reason;
         if(!db.prepare('UPDATE bunny_mobile_schedules SET data=? WHERE id=? AND data=?')
@@ -425,16 +427,44 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   async function visit(job) {
     const controller=new AbortController();
     running.set(job.id,controller);
+    let attempted=false,confirmed=false;
+    function uncertain(){
+      const row=save({...job,status:'unknown',reason:'runtime_interrupted',disabled:true,nextAtMs:null});
+      notify({kind:'scheduleUnknown',id:unknownNoticeId(row),sessionId:job.id});
+    }
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(timeoutMs)]);
     try {
       const update=await followup.inspect(job,signal);
       if(closed || read(job.id)?.version!==job.version) return;
       if(!signal.aborted && update && followup.valid(job)){
-        await followup.publish(job,update);
-        if(read(job.id)?.version===job.version) save({...job,status:'reminded'});
+        let reply=update;
+        if(typeof update==='object'){
+          // The persisted dispatching claim precedes all work. Never replay an
+          // ambiguous task request, even after Android process death.
+          let receipt;
+          try {
+            attempted=true;
+            receipt=await followup.resume(job,signal);
+          } catch {}
+          if(closed || read(job.id)?.version!==job.version)return;
+          if(signal.aborted){uncertain();return;}
+          const ok=receipt?.status==='accepted' && typeof receipt.sessionId==='string' &&
+            /^[a-zA-Z0-9_-]{1,128}$/.test(receipt.sessionId);
+          confirmed=ok;
+          reply=update.text+'\n'+(ok?'后续任务已登记 [查看任务](#bunny/task/'+receipt.sessionId+')':'后续任务未确认，请检查任务列表。');
+        }
+        await followup.publish(job,reply);
+        if(read(job.id)?.version===job.version){
+          if(attempted && !confirmed)uncertain();
+          else save({...job,status:'reminded'});
+        }
       } else save({...job,status:signal.aborted?'missed':'silent'});
     } catch {
-      if(!closed && read(job.id)?.version===job.version) save({...job,status:'missed'});
+      if(!closed && read(job.id)?.version===job.version) {
+        if(attempted){uncertain();return;}
+        save({...job,status:'missed'});
+        notify({kind:'missed',id:job.id+':'+job.lastSlotMs,sessionId:job.id});
+      }
     } finally {running.delete(job.id);}
   }
 
@@ -445,6 +475,10 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     // Snapshot the clock and persist every claim before awaiting external work.
     for (const job of manual ? [manual] : list()) {
       if (job.disabled || job.status === 'dispatching' || job.nextAtMs == null || (!manual && job.nextAtMs > time)) continue;
+      // Offline time never consumes the single approved fetch. Ordinary local
+      // alarms still run; keep the pre-existing late-execution cutoffs.
+      const grace=job.followup ? 10*minute : minute;
+      if(!manual && (job.followup || job.kind==='task') && time-job.nextAtMs<grace && !online()) continue;
       const early = manual && job.nextAtMs > time;
       const slot = manual ? time : job.nextAtMs;
       if (manual) job.manualSlot = 'manual-' + job.version;
@@ -470,6 +504,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
         const claim={...job,version:job.version+1,status:expired?'missed':'dispatching'};
         const taken=db.prepare('UPDATE bunny_mobile_schedules SET data=? WHERE id=? AND data=?')
           .run(JSON.stringify(claim),job.id,prev).changes;
+        if(taken && expired) notify({kind:'missed',id:source,sessionId:job.id});
         if(taken && !expired) claimed.push(track(visit(claim)));
         continue;
       }
@@ -484,6 +519,19 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     await Promise.allSettled(claimed);
   }
   return {
+    // Expose times and activity only. Android never owns a second job queue.
+    wakeState(){
+      let nextAtMs=null,networkAtMs=null,active=false;
+      for(const j of list()){
+        if(j.status==='dispatching'){active=true;continue;}
+        if(j.disabled || !Number.isSafeInteger(j.nextAtMs))continue;
+        const network=j.kind==='task'||!!j.followup;
+        if(network)networkAtMs=Math.min(networkAtMs??Infinity,j.nextAtMs);
+        const due=network && j.nextAtMs<=now() && !online() ? j.nextAtMs+(j.followup?10:1)*minute : j.nextAtMs;
+        nextAtMs=Math.min(nextAtMs??Infinity,due);
+      }
+      return {nextAtMs,networkAtMs,active};
+    },
     handle, tick, now, listCronRuns, followup, pendingFollowup,
     commitFollowup(body) {
       check(body.op==='create' ? Boolean(body.followup) : ['delete','reschedule'].includes(body.op) && read(body.id)?.followup);

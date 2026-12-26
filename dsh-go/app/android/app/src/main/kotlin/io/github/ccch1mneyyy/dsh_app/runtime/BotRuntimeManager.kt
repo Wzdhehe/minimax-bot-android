@@ -31,9 +31,26 @@ internal object BotRuntimeManager {
     fun observe(listener: () -> Unit) { listeners.add(listener) }
     fun removeObserver(listener: () -> Unit) { listeners.remove(listener) }
     private fun changed() { main.post { listeners.forEach { it() } } }
+    private var wakeOwner:String?=null
+    fun beginWake(app:Context,owner:String):Boolean = synchronized(lock) {
+        if(current!=null || launchRequested || !BunnyBackground.enabled(app))return false
+        attach(app)
+        wakeOwner=owner
+        BunnyBackground.running(app,true)
+        start(app)
+        true
+    }
+    fun ownsWake(owner:String)=synchronized(lock){wakeOwner==owner}
+    fun endWake(owner:String)=synchronized(lock){
+        if(wakeOwner==owner){
+            wakeOwner=null
+            activeContext?.let{BunnyBackground.running(it,false)}
+            stop()
+        }
+    }
     fun requestStart(context: Context) {
         synchronized(lock) {
-            if (current != null || launchRequested) return
+            if (launchRequested || (current!=null && wakeOwner==null))return
             launchRequested = true
         }
         changed()
@@ -76,6 +93,7 @@ internal object BotRuntimeManager {
     fun start(context: Context) {
         val execution = synchronized(lock) {
             launchRequested = false
+            if(context is BotRuntimeService)wakeOwner=null
             if (current != null) return
             lastCode = null
             restart = false

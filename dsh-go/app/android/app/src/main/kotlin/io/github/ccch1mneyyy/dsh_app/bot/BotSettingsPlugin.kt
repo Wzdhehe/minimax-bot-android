@@ -25,6 +25,12 @@ class BotSettingsPlugin : FlutterPlugin {
                     result.success(app.packageManager.getPackageInfo(app.packageName, 0).versionName)
                     return@setMethodCallHandler
                 }
+                if(preview && call.method=="bunnyBackground"){
+                    try { result.success(io.github.ccch1mneyyy.dsh_app.runtime.BunnyBackground.settings(
+                        binding.applicationContext,call.argument<String>("op")?:"status")) }
+                    catch(_:Exception){result.error("background_unavailable","Settings unavailable",null)}
+                    return@setMethodCallHandler
+                }
                 if (preview && call.method == "bunnyMcp") {
                     accounts.execute {
                         try {

@@ -29,7 +29,8 @@ internal class BotRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler
             "descriptor" -> BotRuntimeManager.descriptorWhenSettled { result.success(it) }
             "status" -> result.success(BotRuntimeManager.status())
             "start" -> { context?.let { BotRuntimeManager.requestStart(it) }; result.success(null) }
-            "stop" -> { BotRuntimeManager.stop(); result.success(null) }
+            "stop" -> { context?.let{io.github.ccch1mneyyy.dsh_app.runtime.BunnyBackground.enable(it,false)}
+                BotRuntimeManager.stop(); result.success(null) }
             else -> result.notImplemented()
         }
     }

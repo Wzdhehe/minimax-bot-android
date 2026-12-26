@@ -20,6 +20,13 @@ internal class BunnyNoticeLedger {
     private var seen = emptySet<BunnyNotice>()
     private val posted = mutableSetOf<BunnyNotice>()
 
+    fun restore(delivered:Set<BunnyNotice>, displayed:Set<BunnyNotice>){
+        seen=delivered
+        posted.addAll(displayed)
+    }
+    fun delivered()=seen.toSet()
+    fun displayed()=posted.toSet()
+
     // A blocked system post is not delivery. Only live entries are retried.
     fun retry(event: BunnyNotice) {
         seen = seen - event

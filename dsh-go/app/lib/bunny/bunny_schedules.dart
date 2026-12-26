@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart' show CupertinoDatePicker, CupertinoDateP
 
 import 'bunny_model_sheet.dart';
 import 'bunny_theme.dart';
+import 'bunny_background.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -399,6 +400,11 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
             icon: const Icon(Icons.edit_outlined),
           ),
         IconButton(
+          tooltip: t('后台运行', 'Background activity'),
+          icon: const Icon(Icons.battery_saver_outlined),
+          onPressed: () => showModalBottomSheet<void>(context:context,showDragHandle:true,isScrollControlled:true,builder:(_)=>const BunnyBackgroundPanel()),
+        ),
+        IconButton(
           tooltip: t('系统通知设置', 'Notification settings'),
           icon: const Icon(Icons.notifications_outlined),
           onPressed: () => _notify.openSettings(),
@@ -432,8 +438,8 @@ class _SchedulesState extends State<BunnySchedulesPage> with WidgetsBindingObser
                 if (jobs?.isNotEmpty == true)
                   Text(
                     t(
-                      '时间按手机当地时间显示。Bunny 运行时才能触发，系统休眠可能延迟。',
-                      'Times are local. Bunny must be running. Device sleep may delay delivery.',
+                      '时间按手机当地时间显示。后台唤醒可能受休眠与省电限制，强行停止后需重新打开。',
+                      'Local time. Power limits may delay wake. Reopen after force-stop.',
                     ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),

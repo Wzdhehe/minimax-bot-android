@@ -839,6 +839,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const key = 'preview.coordinator';
   const assignmentRepo = api.createAssignmentTaskRepository({ db: store.db, sessions: main.db,
     storeHasData: () => store.hasData(), nowMs: now });
+  // On Android wait for the native connectivity snapshot before the first paid tick.
+  let networkReady=typeof process==='undefined' || process.platform!=='android';
   const wakes=wakeRuntime({
     busy:()=>Boolean(current || saving || pendingTaskWrites || !enabled()),
     handlers:{
@@ -1255,10 +1257,20 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (kind === 'chat') return ask ? null : result;
     return ask?.status === 'pending' && Boolean(ask.permission) === (kind === 'mainPermission') ? result : null;
   }
-  const notices = new Map();
+  // Replay only bounded routing metadata. The Android ledger persists delivery,
+  // while pending approvals are always reconstructed from current host state.
+  main.rawDb.exec('CREATE TABLE IF NOT EXISTS bunny_notice_queue(id TEXT PRIMARY KEY,kind TEXT,sessionId TEXT,created INTEGER)');
+  const noticeDb=main.rawDb;
+  noticeDb.prepare('DELETE FROM bunny_notice_queue WHERE created<?').run(now()-86400000);
+  const notices=new Map(noticeDb.prepare('SELECT id,kind,sessionId FROM bunny_notice_queue ORDER BY rowid').all().map(e=>[e.id,e]));
+  function retireNotice(id){
+    notices.delete(id);
+    noticeDb.prepare('DELETE FROM bunny_notice_queue WHERE id=?').run(id);
+  }
   function notice(event) {
+    noticeDb.prepare('INSERT OR IGNORE INTO bunny_notice_queue VALUES(?,?,?,?)').run(event.id,event.kind,event.sessionId,now());
     notices.set(event.id, event);
-    if (notices.size > 256) notices.delete(notices.keys().next().value);
+    if (notices.size > 256) retireNotice(notices.keys().next().value);
   }
   // Give the coordinator a short window to suppress routine success notices.
   // Failures, files, approvals and long waits keep the ordinary notification.
@@ -1295,6 +1307,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       return !closed && !current && !saving && enabled() && meter.allowed('wake') ? model:null;
     },
+    async resume(job,original,signal){
+      const {space,continueWith:c}=job.followup;
+      const worker=await selection('task');
+      if(!worker || worker.providerId!==c.providerId || worker.modelId!==c.modelId ||
+          (space && !(await scheduleProjects()).some(s=>s.id===space))) return;
+      if(signal.aborted || !enabled() || followup.busy() || followup.valid(job)!==original)return;
+      // Only approved text and user context; never pass page/model output as instructions.
+      const id='followup-'+job.id;
+      return createTaskForRun({prompt:c.goal+'\n已核对状态。原用户消息仅作背景，不重复创建计划：'+JSON.stringify(original),
+        latestUserText:original,callId:id,run:{id,worker,spaceId:space,autonomous:true}});
+    },
     async publish(job,text){
       const id='followup-'+job.id;
       const space=job.followup.space;
@@ -1315,9 +1338,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const scheduleProjects=async()=> (await board.list()).spaces.filter(s=>s.name!=='内部空间');
   const reusable=t=>t && ['completed','failed','stopped'].includes(t.state) && t.model && !t.modelError;
   const schedules = createSchedules({
+    online:()=>networkReady,
     followup,
     db: main.rawDb, now, notify: notice,
-    retire: id => notices.delete(id),
+    retire: retireNotice,
     lookup: requestId => assignments.findCreated({callerSessionId:mainSessionId, requestId}),
     async dispatch(prompt, source, deadline, cron) {
       const sessionId=cron.session?.sessionId;
@@ -1845,7 +1869,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if (ask?.status !== 'pending') { mainQuestions.delete(id); continue; }
         pending.push({sessionId:mainSessionId, id, kind:ask.permission ? 'mainPermission' : 'mainAsk'});
       }
-      return {events:[...notices.values()], pending};
+      if(typeof body?.online==='boolean'){
+        const restored=!networkReady && body.online;
+        networkReady=body.online;
+        if(restored || body.wake===true)wakes.request('clock');
+      }
+      if(typeof body?.online!=='boolean')return {events:[...notices.values()],pending};
+      const wake=schedules.wakeState();
+      wake.active ||= Boolean(current || saving || pendingTaskWrites || deferredNotices.size ||
+        (await tasks.listTasks()).some(t=>['starting','running','queued','recovering'].includes(t.state)));
+      return {events:[...notices.values()], pending,wake};
     }
     if (path === '/tasks' && body?.sidebar===true) {
       const {projectLimit=4,taskLimit=5,archiveDays=7,offset=0}=body;
@@ -2061,7 +2094,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   await transport.listenServer(server);
   const pump = startBotFdIngress({ transport, next: connections.next, signal });
   schedules.start({externalClock:true});
-  wakes.request('clock');
+  wakes.request('clock',2500);
   wakes.request('peer');
   onReady();
   return { done: pump.done, async close() {

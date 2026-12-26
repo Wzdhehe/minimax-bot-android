@@ -29,11 +29,24 @@ class BotRuntimeService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if(isBunny && intent==null && !BunnyBackground.enabled(this)){
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         foreground(notification())
         android.util.Log.i("MiniMaxBotRuntime", "bot_fgs_foreground")
-        if (intent?.action == STOP) BotRuntimeManager.stop() else BotRuntimeManager.start(this)
+        if (intent?.action == STOP) {
+            if(isBunny)BunnyBackground.enable(this,false)
+            BotRuntimeManager.stop()
+        } else {
+            if(isBunny){
+                BunnyBackground.running(this,true)
+                BunnyBackground.enable(this,true)
+            }
+            BotRuntimeManager.start(this)
+        }
         update()
-        return START_NOT_STICKY
+        return if(isBunny && intent?.action!=STOP) START_STICKY else START_NOT_STICKY
     }
     private fun notification(): Notification {
         val state = BotRuntimeManager.status()["phase"]

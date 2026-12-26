@@ -42,11 +42,12 @@ function fixture(t){
         f.observed=JSON.parse(req.messages[0].content);
         return f.respond ? f.respond(req.signal):'{"reply":"测试通过","evidence":"green"}';
       },
+      resume:(job,original,signal)=>f.resume(job,original,signal),
       publish:async(job,text)=>f.answers.push([job.followup.space,text]),
     });
-    f.s=createSchedules({db,now,followup});
+    f.s=createSchedules({db,now,followup,online:()=>!f.offline});
     f.prepare=(params={action:'set',prompt:'Check CI once',delay_seconds:600},space='alpha')=>
-      prepareCron(f.s,'self_reminder',params,{now:now(),model:f.model,space,source:{kind:'main',sessionId:main,userMessageId:'u'}});
+      prepareCron(f.s,'self_reminder',params,{now:now(),model:f.model,worker:f.worker,space,source:{kind:'main',sessionId:main,userMessageId:'u'}});
     f.commit=(proposal,allow=true)=>commitCron(f.s,{action:'self_reminder',params:proposal.body,
       requestId:'test_'+(proposal.body.id??'set'),targetVersion:proposal.body.version?String(proposal.body.version):null,allow});
     f.items=()=>f.s.handle({op:'list'}).items;
@@ -603,4 +604,61 @@ test('brief excerpt keeps the latest generated progress ahead of older events af
   assert.match(excerpt,/手工.*…\n- newest/);
   assert.ok(excerpt.length<=3200);
   assert.equal(f.briefs.read('p',false).sections['进展'],manual+suffix);
+});
+
+test('Android wake: reboot, offline hold, duplicate alarms and approved success continuation',async t=>{
+  const f=fixture(t);
+  f.worker={providerId:'p',modelId:'task'};
+  const args={action:'set',prompt:'Check CI',delay_seconds:600,success_marker:'result: green',on_success:'Prepare release notes'};
+  const proposal=f.prepare(args);
+  assert.match(proposal.question,/Prepare release notes/);
+  assert.match(proposal.question,/result: green/);
+  assert.throws(()=>f.commit(proposal,false));
+  f.commit(proposal);
+  const at=f.clock+600000;
+  assert.deepEqual(f.s.wakeState(),{nextAtMs:at,networkAtMs:at,active:false});
+  await f.restart();
+  f.clock=at;
+  f.offline=true;
+  await f.s.tick();
+  assert.equal(f.visits,0);
+  assert.equal(f.s.wakeState().nextAtMs,at+600000);
+  const receipts=[];
+  f.resume=(job,original,signal)=>{
+    receipts.push([job.followup.space,original,job.followup.continueWith.goal,signal.aborted]);
+    return {status:'accepted',sessionId:'mvs_verified'};
+  };
+  f.offline=false;
+  f.respond=()=>JSON.stringify({succeeded:true,evidence:'result: green',reply:'构建已成功'});
+  await Promise.all([f.s.tick(),f.s.tick()]);
+  await f.restart();await f.s.tick();
+  assert.deepEqual(receipts,[['alpha','Check pending CI '+url,args.on_success,false]]);
+  assert.equal(f.visits,1);
+  assert.match(f.answers[0][1],/#bunny\/task\/mvs_verified/);
+  assert.equal(f.s.wakeState().nextAtMs,null);
+});
+test('a page substring or model assertion alone never dispatches a continuation',async t=>{
+  const f=fixture(t);
+  f.worker=f.model;
+  f.commit(f.prepare({action:'set',prompt:'CI',delay_seconds:20,success_marker:'green',on_success:'Prepare notes'}));
+  let calls=0;
+  f.resume=()=>calls++;
+  f.respond=()=>JSON.stringify({succeeded:true,evidence:'green',reply:'检查完成'});
+  f.clock+=20000;
+  await f.s.tick();
+  assert.equal(calls,0);
+  assert.equal(f.answers.length,1);
+});
+test('lost continuation receipt is uncertain and cannot be replayed by Android',async t=>{
+  const f=fixture(t);
+  f.worker=f.model;
+  f.commit(f.prepare({action:'set',prompt:'CI',delay_seconds:10,success_marker:'result: green',on_success:'Prepare notes'}));
+  f.respond=()=>JSON.stringify({succeeded:true,evidence:'result: green',reply:'构建成功'});
+  let attempts=0;
+  f.resume=()=>{attempts++;throw Error('receipt_lost')};
+  f.clock+=10000;
+  await f.s.tick();await f.restart();await f.s.tick();
+  assert.equal(attempts,1);
+  assert.equal(f.items()[0].status,'unknown');
+  assert.doesNotMatch(f.answers[0][1],/#bunny\/task/);
 });

@@ -208,6 +208,7 @@ flutter {
 }
 
 dependencies {
+    implementation("androidx.work:work-runtime:2.10.1")
     testImplementation("junit:junit:4.13.2")
     // JVM broker tests use real JSON; production uses Android's org.json.
     testImplementation("org.json:json:20240303")

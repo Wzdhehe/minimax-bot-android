@@ -22,6 +22,23 @@ internal class BunnyNotifications(private val app: Context) {
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val notifier = ChatNotifier(app)
     private val ledger = BunnyNoticeLedger()
+    private val history=app.getSharedPreferences("bunny_delivery_v1",Context.MODE_PRIVATE)
+    private fun encode(events:Set<BunnyNotice>)=events.map {
+        org.json.JSONArray(listOf(it.session,it.kind,it.id)).toString()
+    }.toSet()
+    private fun decode(key:String)=history.getStringSet(key,emptySet()).orEmpty().mapNotNull{
+        runCatching{
+            val a=org.json.JSONArray(it)
+            BunnyNotice(a.getString(0),a.getString(1),a.getString(2))
+        }.getOrNull()
+    }.toSet()
+    private fun persist(){
+        val done=encode(ledger.delivered())
+        val shown=encode(ledger.displayed())
+        if(done!=history.getStringSet("seen",emptySet()) || shown!=history.getStringSet("posted",emptySet()))
+            history.edit().putStringSet("seen",done).putStringSet("posted",shown).apply()
+    }
+    init { ledger.restore(decode("seen"),decode("posted")) }
     private val preferences = BunnyNoticePreferences(app)
     private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
@@ -47,16 +64,20 @@ internal class BunnyNotifications(private val app: Context) {
         }, 1, 5, TimeUnit.SECONDS)
     }
 
-    private fun poll() {
+    fun poll(wake:Boolean=false) {
         val live = BotRuntimeEndpoint.descriptor() ?: return
         val request = Request.Builder().url(live.getValue("baseUrl") + "/bunny/notifications")
             .header("Authorization", "Bearer " + live.getValue("token"))
-            .post("{}".toRequestBody("application/json".toMediaType())).build()
+            .post(JSONObject().put("online",BunnyBackground.online(app)).put("wake",wake).toString().toRequestBody("application/json".toMediaType())).build()
         val json = client.newCall(request).execute().use {
             if (!it.isSuccessful) return
             val bytes = it.peekBody(1048577).bytes()
             if (bytes.size > 1048576) return
             JSONObject(String(bytes, Charsets.UTF_8))
+        }
+        if(closed || live!=BotRuntimeEndpoint.descriptor())return
+        json.optJSONObject("wake")?.let {
+            BunnyBackground.sync(app,BunnyWakePlan(it.optLong("nextAtMs"),it.optLong("networkAtMs"),it.optBoolean("active")))
         }
         fun entries(name: String): List<BunnyNotice> {
             val rows = json.getJSONArray(name)
@@ -82,6 +103,7 @@ internal class BunnyNotifications(private val app: Context) {
                         event.category != "schedule" ||
                             NotifyPlugin.foregroundSchedule(event.session, event.kind, event.id)
                     })
+                persist()
             }
         }
     }
@@ -102,10 +124,15 @@ internal class BunnyNotifications(private val app: Context) {
         runCatching { notifier.cancel(event.group, event.key) }
     }
 
-    fun close() {
+    fun close(retire:Boolean=true) {
         closed = true
         worker.shutdownNow()
         client.dispatcher.cancelAll()
-        ledger.retire(::cancel)
+        if(retire){
+            val completed=ledger.delivered().filterNot{it.attention}.toSet()
+            ledger.retire(::cancel)
+            ledger.restore(completed,emptySet())
+            persist()
+        }
     }
 }

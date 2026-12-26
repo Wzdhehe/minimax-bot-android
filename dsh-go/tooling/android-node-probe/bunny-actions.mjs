@@ -1885,7 +1885,7 @@ async function coordinateTurn(run, { toolRuntime, mobileSkills, client, input, s
           } else {
             const proposal = prepareCron(schedules, action.name, action.params, {
               timezone:run.timezone, now:schedules?.now?.() ?? Date.now(), hasWorker:Boolean(run.worker),
-              source:run.source, space:run.spaceId, model:run.model,
+              source:run.source, space:run.spaceId, model:run.model, worker:run.worker,
             });
             if (proposal.body) {
               const ask = permissionCard(action.name, proposal.body, files, true, run.source);

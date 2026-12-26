@@ -193,7 +193,10 @@ with tempfile.TemporaryDirectory() as work:
                 assert state['models'] == [] and not state['assistant'] and not state['task']
                 saved=request('bunny/schedules',dict(op='manualSave',confirmed=True,requestId='manual-001',kind='reminder',prompt='test',timezone='Asia/Shanghai',scheduleType='cron',hour=10,minutes=15,weekday=2))
                 assert saved['weekday']==2
+                mirror=request('bunny/notifications',dict(online=False))['wake']
+                assert mirror['nextAtMs']==saved['nextAtMs'] and mirror['networkAtMs'] is None,mirror
                 request('bunny/schedules',dict(op='delete',id=saved['id'],version=saved['version']))
+                assert request('bunny/notifications',dict(online=True,wake=True))['wake']['nextAtMs'] is None
                 assert state['permission'] == 'default'
                 assert request('bunny/files', dict(op='list')) == dict(folders=[], files=[])
                 for op in ('create','edit','reschedule'):
