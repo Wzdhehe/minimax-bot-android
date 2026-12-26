@@ -3,6 +3,10 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## 小米 14 首轮反馈任务分配
+
+真机基线 678a2f631fc3。独立任务书按 [A 性能](qa/bunny-v4-assignments/A-performance.md)、[B 审批](qa/bunny-v4-assignments/B-permission.md)、[C 浏览器](qa/bunny-v4-assignments/C-browser.md)、[D 聊天](qa/bunny-v4-assignments/D-chat.md)、[MCode 回归](qa/bunny-v4-assignments/MCode-QA.md) 划分。诊断采集与导出由协调者负责。任务分配不代表已完成。
+
 ## Bunny Deep Audit V3 基线与复验
 
 [审计摘要](research/bunny-deep-audit-v3/15-EXECUTIVE-SUMMARY.md)与[任务清单](research/bunny-deep-audit-v3/14-DEVELOPMENT-BACKLOG.md)比较移动端 bf0c3460 和官方 83d6ef82。47 项差异均为静态对照。基线之后的 [Context V3](research/bunny-context-engineering-v3.md) 已有 df791c5de 至 bc6f869c9 七个阶段提交，分派改动前应重新核对模型切换、压缩、工具目录和记忆失效路径。
