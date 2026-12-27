@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Local by default. Keep source IDs, never another copy of message contents.
+// Off by default. Keep source IDs, never another copy of message contents.
 import { createHash } from 'node:crypto';
 const idle = 30 * 60_000;
-import { preference, memoryStatement, sensitive, normalized as norm, meaning, matches, topic } from './bunny-preferences.mjs';
-export { preference };
+import { memoryStatement, sensitive, normalized as norm } from './bunny-preferences.mjs';
 export function createMaintenance({ db, session, notes, briefs, now = Date.now, busy, classify, rankBriefs }) {
   db.exec(`CREATE TABLE IF NOT EXISTS bunny_candidates(id TEXT PRIMARY KEY,digest TEXT);
     CREATE TABLE IF NOT EXISTS bunny_upkeep(singleton INTEGER PRIMARY KEY, cursor INTEGER,last INTEGER);
@@ -25,7 +24,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       message = JSON.parse(row.data_json);
     if (
       info.quote || info.taskReport || info.peer || info.permission || info.ask ||
-      (info.dispatchProject && !/^(?:请记住|please remember )/iu.test(message.msg_content)) ||
+      info.dispatchProject ||
       info.file ||
       info.failure ||
       (info.turn && info.turn !== 'completed') ||
@@ -33,19 +32,19 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
       !message.bunnyTurn
     )
       return;
-    return preference(message.msg_content) ?? (semantic ? memoryStatement(message.msg_content) : undefined);
+    return semantic ? memoryStatement(message.msg_content) : undefined;
   }
   const sourcePrefix='task.user.';
   function taskText(row,semantic=false) {
     if (!row || row.kind!=='append' || row.state!=='done' || hash(row.content)!==row.digest) return;
-    return preference(row.content) ?? (semantic ? memoryStatement(row.content) : undefined);
+    return semantic ? memoryStatement(row.content) : undefined;
   }
   const taskSelect=`SELECT f.input_id,f.digest,i.content,i.kind,i.state FROM bunny_user_followups f
     JOIN bunny_task_inputs i ON i.input_id=f.input_id AND i.session_id=f.session_id`;
   function capture(input) {
     const saved=notes.handle({op:'list'});
     if (!saved.enabled || input.kind!=='append' || input.extras ||
-        input.requestRef || !(preference(input.content) || (saved.semantic && memoryStatement(input.content)))) return;
+        input.requestRef || !saved.semantic || !memoryStatement(input.content)) return;
     db.prepare('INSERT OR IGNORE INTO bunny_user_followups(input_id,session_id,digest) VALUES(?,?,?)')
       .run(input.inputId,input.sessionId,hash(input.content));
     touch();
@@ -59,8 +58,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
   function stage(id,text,saved) {
     if (!text || notes.wasForgotten?.(text)) return;
     const digest=hash(text);
-    if (preference(text)) db.prepare('INSERT OR IGNORE INTO bunny_candidates VALUES(?,?)').run(id,digest);
-    else if (saved.semantic && classify) db.prepare('INSERT OR IGNORE INTO bunny_memory_review VALUES(?,?,?,NULL)').run(id,digest,saved.version);
+    if (saved.semantic && classify) db.prepare('INSERT OR IGNORE INTO bunny_memory_review VALUES(?,?,?,NULL)').run(id,digest,saved.version);
   }
   function scanTasks(saved) {
     if (!db.prepare('SELECT 1 FROM bunny_user_followups WHERE scanned=0 LIMIT 1').get()) return false;
@@ -95,12 +93,23 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
           !Array.isArray(result) || result.length>batch.length) return;
       // Candidate row order determines which correction wins. A classifier
       // can return indexes in any order, so restore source order first.
-      const chosen=new Set();
+      // Ambiguous duplicate picks or competing replacements have no winner.
+      const conflicts=new Set();
+      const claims=new Map();
+      for(const pick of result) {
+        if(!Number.isInteger(pick?.index) || !Array.isArray(pick.replace)) continue;
+        for(const key of ['source:'+pick.index,...pick.replace.filter(Number.isInteger).map(i=>'prior:'+i)]) {
+          if(claims.has(key)) {
+            conflicts.add(pick.index);
+            conflicts.add(claims.get(key));
+          }
+          claims.set(key,pick.index);
+        }
+      }
       for (const pick of result.filter(p=>Number.isInteger(p?.index)).sort((a,b)=>a.index-b.index)) {
-        if (!pick || !Number.isInteger(pick.index) || !batch[pick.index] || chosen.has(pick.index) ||
+        if (!pick || !Number.isInteger(pick.index) || !batch[pick.index] || conflicts.has(pick.index) ||
             Object.keys(pick).some(key=>!['index','replace'].includes(key)) || !Array.isArray(pick.replace) ||
             pick.replace.length>prior.length || pick.replace.some(i=>!Number.isInteger(i)||!prior[i])) continue;
-        chosen.add(pick.index);
         const row=batch[pick.index];
         if (sourceText(row.id)!==row.text || notes.wasForgotten(row.text)) continue;
         const merge=[...new Set(pick.replace.map(i=>fingerprint(prior[i])))];
@@ -130,29 +139,21 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     const result = [];
     for (const { id, digest } of db.prepare('SELECT * FROM bunny_candidates ORDER BY rowid DESC').all()) {
       const semantic=db.prepare('SELECT * FROM bunny_memory_review WHERE id=?').get(id);
-      const text = semantic && (semantic.digest!==digest || !semantic.merge_json) ? undefined : sourceText(id,!!semantic);
-      if (!text || notes.wasForgotten?.(text) || (items.some(i=>i.kind!=='memory' && norm(i.text)===norm(text)) && !matches(items,text).length) || hash(text) !== digest || seen.has(topic(text) ?? norm(text))) {
-        db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
+      const text = semantic?.digest===digest && semantic.merge_json ? sourceText(id) : undefined;
+      const discard=()=>db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
+      if (!text || notes.wasForgotten?.(text) || hash(text)!==digest ||
+          seen.has(norm(text)) || items.some(i=>norm(i.text)===norm(text))) {
+        discard();
         continue;
       }
-      seen.add(topic(text) ?? norm(text));
-      const old = matches(items,text);
-      if (semantic?.merge_json) {
-        const keys=JSON.parse(semantic.merge_json);
-        const targets=items.filter(item=>item.kind==='memory' && keys.includes(fingerprint(item)));
-        if (targets.length!==keys.length) {
-          db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
-          continue;
-        }
-        for (const item of targets) if (!old.includes(item)) old.push(item);
-      }
-      if (old.length===1 && meaning(old[0].text)===meaning(text)) {
-        db.prepare('DELETE FROM bunny_candidates WHERE id=?').run(id);
+      const keys=JSON.parse(semantic.merge_json);
+      const old=items.filter(item=>item.kind==='memory' && keys.includes(fingerprint(item)));
+      if (old.length!==keys.length) {
+        discard();
         continue;
       }
-      const group=topic(text);
-      const key=group && !items.some(i=>i.kind==='memory' && i.key===group && !old.includes(i))
-        ? group : old[0]?.key ?? Array.from(text).slice(0, 15).join('');
+      seen.add(norm(text));
+      const key=old[0]?.key ?? 'Memory-'+digest.slice(0,10).replace(/\d/g,n=>String.fromCharCode(103+Number(n)));
       const preview=old.length ? '替换「'+old.map(i=>i.key+' · '+i.text).join('」「')+'」为「'+text+'」' : text;
       result.push({id,text:preview,key,value:text,merge:old.map(i=>i.key)});
     }
@@ -204,7 +205,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
   function handle(body) {
     const current = notes.handle({ op: 'list' });
     if (['adopt', 'dismiss', 'tidy'].includes(body?.op)) {
-      if (body.version !== current.version || !current.enabled) throw Error('version_conflict');
+      if (body.version !== current.version || !current.enabled || (body.op==='adopt' && !current.semantic)) throw Error('version_conflict');
       if (body.op === 'tidy') sweep();
       else {
         const item = candidates(current.items).find((c) => c.id === body.id);
@@ -251,7 +252,7 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     const duplicates = memories
       .filter((m, i) => memories.slice(0, i).some((v) => norm(v.text) === norm(m.text)))
       .map((i) => i.key);
-    return { ...saved, ...(rankBriefs?{canRankBriefs:true}:{}), duplicates, candidates: saved.enabled ? candidates(saved.items).map(({id,text,key})=>({id,text,key})) : [] };
+    return { ...saved, ...(rankBriefs?{canRankBriefs:true}:{}), duplicates, candidates: saved.enabled && saved.semantic ? candidates(saved.items).map(({id,text,key})=>({id,text,key})) : [] };
   }
   touch();
   return { handle, touch, sweep, review, prioritize, capture, taskSource:id=>id.startsWith(sourcePrefix) ? sourceText(id) : undefined, close: () => {closed=true;active?.abort();clearTimeout(timer);} };

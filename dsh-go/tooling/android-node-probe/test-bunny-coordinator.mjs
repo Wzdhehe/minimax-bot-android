@@ -120,30 +120,34 @@ test('segment windows persist without deleting searchable messages or affecting 
   assert.deepEqual(briefs.window('root', 'b')(rows), rows);
   assert.equal(db.prepare('SELECT count(*) n FROM local_runtime_message_rows').get().n, 2);
 });
-test('memory capture needs opt-in, excludes old, quoted, sensitive and assistant text, binds source', (t) => {
+test('memory capture needs opt-in, excludes old, quoted, sensitive and assistant text, binds source', async (t) => {
   const { db, add, briefs } = setup(t);
   const notes = createBunnyNotes({ db });
-  const m = createMaintenance({ db, briefs, notes, session: 'root', busy: () => false });
+  const m = createMaintenance({ db, briefs, notes, session: 'root', busy: () => false,
+    classify: async ({statements})=>JSON.stringify(statements.map((_,index)=>({index,replace:[]}))) });
   t.after(m.close);
   add('past', 'I prefer blue');
   m.handle({ op: 'toggle', version: 0, enabled: true });
+  m.handle({op:'semantic',enabled:true,version:1});
   add('secret', '我喜欢用密码abc123');
   add('quote', '我偏好简单表达', { quote: 'old' });
   add('bot', 'I prefer tables', {}, 'assistant');
   add('ok', '我喜欢 Markdown');
   m.sweep();
+  await m.review();
   const view = m.handle({ op: 'list' });
   assert.deepEqual(
     view.candidates.map((i) => i.id),
     ['ok'],
   );
   assert.equal(view.items.length, 0);
-  assert.equal(m.handle({ op: 'adopt', id: 'ok', version: 1 }).items[0].sourceId, 'ok');
+  assert.equal(m.handle({ op: 'adopt', id: 'ok', version: 2 }).items[0].sourceId, 'ok');
   assert.equal(m.handle({ op: 'list' }).candidates.length, 0);
   add('next', 'I prefer green');
   m.sweep();
-  m.handle({ op: 'toggle', version: 2, enabled: false });
-  assert.throws(() => m.handle({ op: 'adopt', id: 'next', version: 3 }));
+  await m.review();
+  m.handle({ op: 'toggle', version: 3, enabled: false });
+  assert.throws(() => m.handle({ op: 'adopt', id: 'next', version: 4 }));
 });
 test('parallel calls count once, nested calls count sequentially, writes and delegation remain free', () => {
   const b = newBudget();

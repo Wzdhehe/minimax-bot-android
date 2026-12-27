@@ -5,7 +5,7 @@ const kinds = ['memory', 'constraint', 'correction', 'question'];
 const titles = ['长期记忆', '工作约束', '工作纠正', '未决问题'];
 const scope = kind => kind === 'memory' ? 'memory' : 'ledger';
 import { createHash } from 'node:crypto';
-import { normalized, sensitive } from './bunny-preferences.mjs';
+import { normalized, sensitive, legacyDeletionKey } from './bunny-preferences.mjs';
 export const noteTools = ['remember', 'work_ledger'].map((name, index) => ({
   name, category: 'notes', roles: ['assistant'], risk: 'sensitive',
   requires: { assistant: ['model', 'not-greeting'] },
@@ -40,22 +40,26 @@ export function createBunnyNotes({db, now = Date.now}) {
     INSERT OR IGNORE INTO bunny_mobile_notes VALUES(1,0,'{"enabled":false,"items":[]}')`);
   const get = db.prepare('SELECT version,data FROM bunny_mobile_notes WHERE singleton=1');
   const update = db.prepare('UPDATE bunny_mobile_notes SET version=version+1,data=? WHERE singleton=1 AND version=?');
-  const fingerprint=text=>createHash('sha256').update(normalized(text)).digest('hex');
+  const fingerprint=(text,key=normalized)=>createHash('sha256').update(key(text)).digest('hex');
   function state() {
     const {version,data} = get.get();
-    return {version,...JSON.parse(data)};
+    const row=JSON.parse(data);
+    // V4 consent covered only locally selected preferences. V5 admits more
+    // user messages, so require a fresh opt-in before sending any batch.
+    return {version,...row,semantic:row.semantic===true && row.captureVersion===5};
   }
   function read() {
     const {version,items,enabled,semantic,rankBriefs}=state();
     return {version,items,enabled,...(semantic ? {semantic:true} : {}),...(rankBriefs?{rankBriefs:true}:{})};
   }
   function wasForgotten(text) {
-    return state().forgotten?.includes(fingerprint(text)) ?? false;
+    const hashes=state().forgotten ?? [];
+    return hashes.includes(fingerprint(text)) || hashes.includes(fingerprint(text,legacyDeletionKey));
   }
   function change(body, sourceId, preview = false) {
     const {version,items,enabled,semantic=false,rankBriefs=false,forgotten=[]} = state();
     if (version !== body.version) throw Error('version_conflict');
-    const next = {items,enabled,forgotten,semantic,rankBriefs};
+    const next = {items,enabled,forgotten,semantic,rankBriefs,captureVersion:5};
     let before, after;
     if (body.op === 'toggle') {
       requireValid(!sourceId && typeof body.enabled === 'boolean');
@@ -103,7 +107,10 @@ export function createBunnyNotes({db, now = Date.now}) {
       for(const item of items) {
         if(item.kind==='memory' && !next.items.includes(item))suppressed.add(fingerprint(item.text));
       }
-      if(after) suppressed.delete(fingerprint(after.text));
+      if(after) {
+        suppressed.delete(fingerprint(after.text));
+        suppressed.delete(fingerprint(after.text,legacyDeletionKey));
+      }
       next.forgotten=[...suppressed];
     }
     if (update.run(JSON.stringify(next),version).changes !== 1) throw Error('version_conflict');

@@ -1212,3 +1212,7 @@ Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin Phone
 接 8ac1c82。参考 DeftHand e1232773 的本地手势与动作前校验，沿用 Bunny 的单应用授权和浏览器 seek 的先查后移思路。Skydive 继续只控制分组偏好，不改工具目录或权限。新增 seek / seek_up，当前可见标签命中即停，否则最多滚动三次。每批限一个查找，含查找至多六步，展开后至多八个动作。每次滚动仍经过 PhoneSurface.step，重复页面、撤销、过期、窗口异常和失败都停止，不自动重放。不在设备上保存新快照。查找只定位，不会点击。
 条件计划若已执行步骤且跳过末尾获批的 expect，DONE 后补做该项一次。verifiedAt 只表示对应标签核验通过。未明确核验的操作不能据此推断业务成功。保留现有浏览器、截图审批及主聊/任务隔离。
 复测 Node test-bunny-{phone,dispatch-browser,browser-v4,tools,chief-runtime,permission-decisions}.mjs 62、Flutter bunny_phone 与 bunny_home 18、Kotlin PhoneFlowTest 24、Linux test-bunny-phone-chain-preview.py 1 均通过，无失败或跳过。Linux 用本地模型和设备替身验证主聊与派工、一次审批、四步顺序、重复拒绝。未测 Android 真机，未接入特权服务、虚拟屏、任意坐标注入或录制。
+
+### Bunny V5 · Codex C · 模型决策与语义边界
+
+基于 ba558377e78967cdeadd91233ba9d0acaf4c3b1c，在 fix/v5-model-decisions 开发。删除本地偏好推断、主题合并及未接线的文本授权旧入口。自动记忆建议仅在用户主动开启模型整理后，通过原有空闲批次选取原话与替换索引。旧开关不自动扩展发送范围，已存记忆不变，手动保存与独立审批继续有效。首轮 Node 51 项、Flutter notes 4 项及双语 5944 键生成通过。未使用真实凭据、付费模型或 APK。

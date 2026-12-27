@@ -3023,7 +3023,7 @@ class L10nZh extends L10n {
   String get bunnyChiefNoteScan => '检查记忆建议';
 
   @override
-  String get bunnyChiefNoteHint => '空闲 30 分钟后在本机查找主聊和任务补充中的明确偏好。仅确认后保存。';
+  String get bunnyChiefNoteHint => '记忆建议需要开启模型整理。只有你确认后才会保存。';
 
   @override
   String get bunnyMemoryModel => '用模型整理记忆建议';
@@ -3035,7 +3035,7 @@ class L10nZh extends L10n {
   String get bunnyRankBriefsHint => '空闲时将各项目自动生成的任务标题和进展摘录发给当前主聊模型，筛选长简报中的重点。可能产生费用。手写简报不发送，原文不修改。';
 
   @override
-  String get bunnyMemoryModelHint => '将新筛选的个人陈述和已保存的偏好发给主聊模型，识别长期偏好与更正。可能产生费用。';
+  String get bunnyMemoryModelHint => '空闲 30 分钟后，将新主聊消息和任务补充中的短文本与已保存的偏好分批发给主聊模型，识别长期偏好和更正。可能产生费用。';
 
   @override
   String get bunnyChiefAdopt => '保存为长期记忆';

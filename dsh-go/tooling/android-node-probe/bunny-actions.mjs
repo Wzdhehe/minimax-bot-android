@@ -487,16 +487,6 @@ export function permissionTargetVersion(name, params, files) {
   }
 }
 
-// Legacy parsing helper kept for backward-compatible imports only. It must
-// never authorize a structured permission card; only the host-saved request
-// and an explicit structured decision can do that.
-export function permissionAnswerAllows(answer) {
-  const text = String(answer ?? '').trim().toLowerCase().replace(/[。.!！\s]+$/g, '');
-  if (!text) return false;
-  if (/^(?:不|拒绝|取消|deny|disallow|no|reject|cancel)/.test(text)) return false;
-  return /^(?:允许|同意|allow|approve|yes|ok|confirm)/.test(text);
-}
-
 function permissionText(value, fallback) {
   const text = typeof value === 'string' ? value.trim() : '';
   return (text || fallback).slice(0, 80);

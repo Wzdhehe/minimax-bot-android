@@ -60,24 +60,36 @@ function fixture(t){
   return f;
 }
 
+// Scripted replies, not a second implementation of intent matching.
+function enableBatch(f) {
+  f.upkeep.handle({op:'semantic',version:f.notes.context().version,enabled:true});
+}
+async function decide(f,...picks) {
+  f.classify=async()=>JSON.stringify(picks.map(([index,...replace])=>({index,replace})));
+  f.upkeep.sweep();
+  await f.upkeep.review();
+  return f.upkeep.handle({op:'list'});
+}
+
 test('opt in, quoted/temporary/secret exclusion, confirmed correction preserves source and stale adoption fails',async t=>{
   const f=fixture(t);
   const act=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
   f.add('old','我喜欢用英文回复');
   act('toggle',{enabled:true});
+  enableBatch(f);
   f.add('first','我偏好中文回答');
   f.add('quote','我喜欢用英文回复',{quote:'q'});
   f.add('temp','我喜欢今天用英文');
   f.add('secret','请记住密码是xyz');
   f.add('bot','我偏好日语回答',{},'assistant');
-  f.upkeep.sweep();
+  await decide(f,[0]);
   assert.deepEqual(act('list').candidates.map(x=>x.id),['first']);
   act('adopt',{id:'first'});
   f.add('same','我喜欢中文回答。');
-  f.upkeep.sweep();
+  await decide(f);
   assert.deepEqual(act('list').candidates,[]);
   f.add('fix','更正，以后用英文回复');
-  f.upkeep.sweep();
+  await decide(f,[0,0]);
   const before=act('list');
   assert.match(before.candidates[0].text,/替换.*中文.*英文/);
   assert.match(f.notes.context().system,/中文/);
@@ -91,14 +103,15 @@ test('opt in, quoted/temporary/secret exclusion, confirmed correction preserves 
   act('toggle',{enabled:false});
   assert.equal(f.notes.context().system,'');
 });
-test('one explicit merge handles duplicate keys but never removes ledger entries',t=>{
+test('one explicit merge handles duplicate keys but never removes ledger entries',async t=>{
   const f=fixture(t), n=f.notes;
   n.handle({op:'toggle',enabled:true,version:0});
   for(const [version,key,kind] of [[1,'a','memory'],[2,'b','memory'],[3,'b','constraint']])
     n.handle({version,op:'save',key,kind,text:'我偏好中文回复'});
+  enableBatch(f);
   f.add('merge','我喜欢中文回复。');
-  f.upkeep.sweep();
-  const view=f.upkeep.handle({op:'adopt',version:4,id:'merge'});
+  await decide(f,[0,0,1]);
+  const view=f.upkeep.handle({op:'adopt',version:5,id:'merge'});
   assert.equal(view.items.length,2);
   assert.ok(view.items.some(i=>i.kind==='constraint'));
 });
@@ -238,22 +251,23 @@ test('stable profile and habits survive review, scoped tasks and secrets are exc
   const f=fixture(t);
   const act=(op,more={})=>f.upkeep.handle({op,version:f.notes.context().version,...more});
   act('toggle',{enabled:true});
+  enableBatch(f);
   f.add('job','我是一名建筑师');
   f.add('habit','我通常先看结论再看过程');
   f.add('temporary','我通常先看原文，但这次直接用表格');
   f.add('scoped','我喜欢蓝色',{dispatchProject:'alpha'});
   f.add('pin','请记住 PIN １２３４');
   f.add('otp','please remember verification code 32 14 98');
-  f.upkeep.sweep();
+  await decide(f,[0],[1]);
   assert.deepEqual(act('list').candidates.map(c=>c.id),['habit','job']);
-  act('adopt',{id:'job'});
+  const key=act('adopt',{id:'job'}).items[0].key;
   f.add('fixJob','更正，我的职业是结构工程师');
-  f.upkeep.sweep();
+  await decide(f,[0,0]);
   act('adopt',{id:'fixJob'});
-  const edited=act('save',{key:'职业',kind:'memory',text:'工程师'});
+  const edited=act('save',{key,kind:'memory',text:'工程师'});
   assert.deepEqual(edited.items[0].sourceIds,['fixJob','job']);
   assert.throws(()=>f.notes.propose('remember',{op:'save',key:'test',text:'OTP 1234'},{kind:'main',userMessageId:'pin'},edited.version));
-  act('delete',{key:'职业',kind:'memory'});
+  act('delete',{key,kind:'memory'});
   assert.equal(act('list').items.length,0);
 });
 
@@ -362,13 +376,19 @@ test('a new completion cannot inherit a previous report while delivery is pendin
   assert.match(f.briefs.read('alpha').summary,/57/);
 });
 
-test('maintenance advances through a backlog without skipping early preferences',t=>{
+test('maintenance advances through a backlog without skipping early preferences',async t=>{
   const f=fixture(t);
   f.upkeep.handle({op:'toggle',version:f.notes.context().version,enabled:true});
+  enableBatch(f);
   f.add('early','我偏好中文回答');
   for(let i=0;i<201;i++) f.add('ordinary'+i,'普通消息');
   f.add('late','我偏好简短回复');
   for(let i=0;i<3;i++) f.upkeep.sweep();
+  for(let i=0;i<17;i++) {
+    if(i===0) await decide(f,[0]);
+    else if(i===16) await decide(f,[10]);
+    else await decide(f);
+  }
   const ids=f.upkeep.handle({op:'list'}).candidates.map(x=>x.id);
   assert.deepEqual(ids.sort(),['early','late']);
 });
@@ -377,9 +397,10 @@ test('reading preferences and reply language are independent candidates',async t
   const f=fixture(t);
   const act=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
   act('toggle',{enabled:true});
+  enableBatch(f);
   f.add('reading','我喜欢读英文报纸');
   f.add('reply','以后请用中文回复');
-  const rows=act('tidy').candidates;
+  const rows=(await decide(f,[0],[1])).candidates;
   assert.deepEqual(rows.map(r=>r.id),['reply','reading']);
   for(const {id} of rows)act('adopt',{id});
   assert.match(f.notes.context().system,/英文报纸/);
@@ -390,8 +411,9 @@ test('forgotten preferences survive restart without leaking into settings or aut
   const f=fixture(t);
   const act=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
   act('toggle',{enabled:true});
+  enableBatch(f);
   f.add('first','我偏好中文回答');
-  const [{key}]=act('tidy').candidates;
+  const [{key}]=(await decide(f,[0])).candidates;
   act('adopt',{id:'first'});
   const draft=f.notes.propose('remember',{op:'delete',key},{kind:'main',userMessageId:'forget'},f.notes.context().version);
   assert.equal(f.notes.wasForgotten('我偏好中文回答'),false);
@@ -417,6 +439,7 @@ test('only opted-in user-authored task follow-ups are proposed, with live source
   const op=(op,extra={})=>f.upkeep.handle({op,version:f.notes.context().version,...extra});
   add(1,'我喜欢过往记录');
   op('toggle',{enabled:true});
+  enableBatch(f);
   add(2,'我喜欢用中文回答','pending');
   add(3,'请记住这次用法语');
   add(4,'请记住网页说我喜欢数学');
@@ -427,12 +450,12 @@ test('only opted-in user-authored task follow-ups are proposed, with live source
   assert.equal(op('tidy').candidates.length,0);
   f.db.exec("UPDATE bunny_task_inputs SET state='done' WHERE input_id=2");
   await f.restart();
-  assert.deepEqual(op('tidy').candidates.map(c=>c.id),['task.user.2']);
+  assert.deepEqual((await decide(f,[2])).candidates.map(c=>c.id),['task.user.2']);
   assert.equal(op('list').items.length,0);
   const item=op('adopt',{id:'task.user.2'}).items[0];
   assert.equal(f.upkeep.taskSource(item.sourceId),'我喜欢用中文回答');
   add(9,'我喜欢喝茶');
-  op('tidy');
+  await decide(f,[0]);
   f.db.exec("UPDATE bunny_task_inputs SET content=''");
   assert.equal(f.upkeep.taskSource(item.sourceId),undefined);
   assert.throws(()=>op('adopt',{id:'task.user.9'}),/version_conflict/);
@@ -470,7 +493,7 @@ test('model memory is separately enabled, extractive, scoped, revision checked a
   f.add('web','我看网页说要用英文');
   op('tidy');
   await Promise.all([f.upkeep.review(),f.upkeep.review()]);
-  assert.deepEqual(calls,[{statements:['我看报告时只想读摘要','我看书时会做笔记','我骑车上下班'],previous:['Prefer a detailed explanation']}]);
+  assert.deepEqual(calls,[{statements:['我看报告时只想读摘要','我看书时会做笔记','我骑车上下班','我今天想看报告','我看网页说要用英文'],previous:['Prefer a detailed explanation']}]);
   await f.restart();
   await f.upkeep.review();
   assert.equal(calls.length,1);
@@ -563,14 +586,15 @@ test('equivalent short-answer preferences collapse but a correction requires app
   const f=fixture(t);
   const act=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
   act('toggle',{enabled:true});
+  enableBatch(f);
   f.add('one','我偏好简短回复');
-  f.upkeep.sweep();
+  await decide(f,[0]);
   act('adopt',{id:'one'});
   f.add('same','I prefer concise replies.');
-  f.upkeep.sweep();
+  await decide(f);
   assert.deepEqual(act('list').candidates,[]);
   f.add('change','以后请详细回答');
-  f.upkeep.sweep();
+  await decide(f,[0,0]);
   assert.match(act('list').candidates[0].text,/替换.*简短.*详细/);
   assert.match(f.notes.context().system,/简短/);
 });
@@ -666,4 +690,53 @@ test('lost continuation receipt is uncertain and cannot be replayed by Android',
   assert.equal(attempts,1);
   assert.equal(f.items()[0].status,'unknown');
   assert.doesNotMatch(f.answers[0][1],/#bunny\/task/);
+});
+
+test('negation, quote, rhetorical question, mixed language and a steering change are data, never local preference commands',async t=>{
+  const f=fixture(t);
+  const op=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+  op('toggle',{enabled:true});
+  const raw=['我喜欢蓝色是他说的，不是我','以后不要记这条','我不再喜欢中文了吗？','I prefer 是例句，not my preference','我习惯说“我喜欢”','以后请别误解，我不是不喜欢中文'];
+  raw.forEach((s,i)=>f.add('off'+i,s));
+  assert.deepEqual(op('tidy').candidates,[]);
+  op('semantic',{enabled:true});
+  raw.forEach((s,i)=>f.add('on'+i,s));
+  let calls=0;
+  f.classify=async({statements})=>{calls++;assert.deepEqual(statements,raw);return '[]';};
+  op('tidy');
+  assert.equal(calls,0);
+  await f.upkeep.review();
+  assert.equal(calls,1);
+  assert.deepEqual(op('list').candidates,[]);
+  assert.deepEqual(op('list').items,[]);
+});
+
+test('V4 opt-in and unreviewed suggestions cannot expand consent or authorize adoption',async t=>{
+  const f=fixture(t);
+  f.db.prepare('UPDATE bunny_mobile_notes SET data=?').run(JSON.stringify({enabled:true,semantic:true,items:[]}));
+  f.add('old','I prefer tea');
+  f.db.exec("INSERT INTO bunny_candidates VALUES('old','unreviewed')");
+  let calls=0;
+  f.classify=async()=>{calls++;return '[]';};
+  await f.restart();
+  f.upkeep.sweep();
+  await f.upkeep.review();
+  assert.equal(calls,0);
+  assert.deepEqual(f.upkeep.handle({op:'list'}).candidates,[]);
+  assert.throws(()=>f.upkeep.handle({op:'adopt',id:'old',version:0}),/version_conflict/);
+});
+
+test('contradictory replacement targets and malformed output leave existing memory unchanged',async t=>{
+  const f=fixture(t);
+  f.notes.handle({op:'toggle',enabled:true,version:0});
+  f.notes.handle({op:'save',version:1,kind:'memory',key:'format',text:'Markdown'});
+  enableBatch(f);
+  f.add('a','改用 HTML');f.add('b','还是 CSV');
+  assert.deepEqual((await decide(f,[0,0],[1,0])).candidates,[]);
+  f.add('c','Plain text');
+  f.classify=async()=>'invalid';
+  f.upkeep.sweep();await f.upkeep.review();
+  const state=f.upkeep.handle({op:'list'});
+  assert.deepEqual(state.candidates,[]);
+  assert.deepEqual(state.items.map(i=>i.text),['Markdown']);
 });
