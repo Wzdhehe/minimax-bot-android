@@ -88,7 +88,13 @@ export function createMaintenance({ db, session, notes, briefs, now = Date.now, 
     try {
       const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]);
       const result=JSON.parse(await classify({statements:batch.map(row=>row.text),
-        previous:prior.map(item=>item.text),signal}));
+        previous:prior.map(item=>item.text),signal,
+        // The shared stream pool can admit us much later than model selection.
+        // Do not send deleted source rows or a superseded memory snapshot.
+        onAdmitted() {
+          if (closed || signal.aborted || busy() || notes.handle({op:'list'}).version!==saved.version ||
+              batch.some(row=>sourceText(row.id)!==row.text)) throw Error('memory_unavailable');
+        }}));
       if (closed || signal.aborted || busy() || notes.handle({op:'list'}).version!==saved.version ||
           !Array.isArray(result) || result.length>batch.length) return;
       // Candidate row order determines which correction wins. A classifier

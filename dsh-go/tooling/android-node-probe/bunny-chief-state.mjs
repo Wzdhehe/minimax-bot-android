@@ -7,7 +7,7 @@ export function coordinatorState() {
   let baseline,epoch=0;
   function reset() { baseline=undefined; epoch++; }
   function prepare({scope,generation,model,views,brief,ledger,settings}) {
-    const key=JSON.stringify([scope,generation,model.providerId,model.modelId,model.contextWindow]);
+    const key=JSON.stringify([scope,generation,model.providerId,model.modelId,model.apiFormat,model.contextWindow]);
     const previous=baseline?.key===key ? baseline : null;
     const currentEpoch=epoch;
     const rows=views.filter(v=>typeof v.sessionId==='string' && /^[A-Za-z0-9_-]{1,128}$/.test(v.sessionId) && states.has(v.state))

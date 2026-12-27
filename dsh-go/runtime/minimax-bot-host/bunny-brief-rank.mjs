@@ -46,7 +46,12 @@ export function createBriefRank(db,now,read,tracking) {
       // Claim before charging. Never automatically replay an ambiguous call.
       db.prepare('INSERT OR REPLACE INTO bunny_brief_priorities VALUES(?,?,?,?,?)')
         .run(space,revision,digest,'[]',now());
-      const selected=JSON.parse(await classify({rows,signal}));
+      const selected=JSON.parse(await classify({rows,signal,onAdmitted() {
+        if (!valid() || signal.aborted) throw Error('memory_unavailable');
+        const latest=read(space);
+        if (latest.revision!==revision || hash(candidates(latest.sections,tracking(space,revision)))!==digest)
+          throw Error('memory_unavailable');
+      }}));
       if (!valid() || signal.aborted || !Array.isArray(selected) || !selected.length ||
           selected.length>rows.length || new Set(selected).size!==selected.length ||
           selected.some(i=>!Number.isSafeInteger(i)||!rows[i])) return;

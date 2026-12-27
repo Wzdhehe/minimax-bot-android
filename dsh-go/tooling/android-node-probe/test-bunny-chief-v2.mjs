@@ -505,7 +505,7 @@ test('state baseline advances only on delivery, resets across project/model/hist
   old.commit();
   assert.equal(state.prepare(opts).text,'');
   assert.match(state.prepare({...opts,ledger:1}).text,/ledgerRevision":1/);
-  for(const change of [{generation:1},{model:{modelId:'m2'}},{scope:'other'}])
+  for(const change of [{generation:1},{model:{modelId:'m2'}},{model:{modelId:'m',apiFormat:'openai-responses'}},{scope:'other'}])
     assert.match(state.prepare({...opts,...change}).text,/mode="full"/);
   state.reset();
   delta.commit();

@@ -589,7 +589,37 @@ function turnReminder(text) {
   return text ? '<system-reminder>\n' + escapeEnvelopes(text.trim()) + '\n</system-reminder>\n\n' : '';
 }
 
+// Mobile history serializes each tool as an adjacent pair, even in parallel
+// batches (see planSegmentCompaction). A reused ID from an older turn must
+// never validate a detached result. Leave the stored transcript untouched.
+function outboundHistory(input) {
+  const rows = [];
+  for (let i = 0; i < input.length; i++) {
+    const message = input[i];
+    if (message.role === 'tool') continue;
+    const call = message.role === 'assistant' && message.toolCall;
+    if (!call) {
+      rows.push(message);
+      continue;
+    }
+    const result = input[i + 1];
+    if (call.id && result?.role === 'tool' && result.toolCallId === call.id &&
+        (!result.name || result.name === call.name)) {
+      rows.push(message, result.name ? result : {...result, name:call.name});
+      i++;
+    } else if (message.content?.trim()) {
+      const {toolCall, ...prose} = message;
+      rows.push(prose);
+    }
+  }
+  return rows;
+}
+
 export function payload(model, input, tools, file, agent = 'assistant', options = {}) {
+  return encodePayload(model, outboundHistory(input), tools, file, agent, options);
+}
+
+function encodePayload(model, input, tools, file, agent, options) {
   const { modelId, apiFormat, effort } = model;
   const system = typeof options?.system === 'string' ? options.system : systemPromptFor(agent);
   const outputLimit = resolveOutputLimit({ model, effort, contextLimit: model.contextWindow });
@@ -743,7 +773,7 @@ export function planRequest(model, messages, tools, file, agent = 'assistant', c
        (file.ref && model.apiFormat!=='anthropic-messages') ||
        (kind==='pdf' && model.apiFormat==='openai-completions'))) throw Error('unsupported_file');
   const dated=messages.some(m=>m.bunnyMinute);
-  messages=projectFacts(messages);
+  messages=projectFacts(outboundHistory(messages));
   const requestTools = Array.isArray(tools) ? tools : [];
   const lastUser = [...messages].reverse().find(message => message?.role === 'user');
   const reminder = turnReminder(context.reminder);
@@ -786,7 +816,7 @@ export function planRequest(model, messages, tools, file, agent = 'assistant', c
       model, effort: model.effort, contextLimit: model.contextWindow,
       estimatedInputTokens: effectiveInput,
     });
-    const candidate = payload(model, messages, requestTools, file, agent, {
+    const candidate = encodePayload(model, messages, requestTools, file, agent, {
       maxOutputTokens: output.maxOutputTokens, system:wireSystem, reminder, dated,
     });
     if(context.frame) Object.assign(candidate,context.frame);
@@ -1579,8 +1609,9 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     }
     // An awaited state read or emergency summary may outlive revocation.
     // Rebuild once from the pre-PTC schemas, without consuming notices twice.
-    if ((usePtc && !ptcAllowed()) || (agent==='assistant' && notes &&
-        notes.context(latestUserText)?.version!==noteContext?.version)) {
+    const stale = () => (usePtc && !ptcAllowed()) || (agent==='assistant' && notes &&
+      (typeof notes.version==='function' ? notes.version() : notes.context(latestUserText)?.version) !== noteContext?.version);
+    if (stale()) {
       if(retry) throw Error('version_conflict');
       return streamOnce(model,messages,initialTools,file,agent,{childNotice});
     }
@@ -1599,7 +1630,19 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     let cached=0;
     progress?.before();
     const trace=frames.trace?.model();
+    // Admission can be delayed behind other streams or a retry backoff.
+    // A stale projection must never reach the provider or consume quota.
+    let changed;
+    let spent = retry?.spent ?? 0;
     const retries=await streamSafely(client,{ ...model, request, signal,
+      previousRetries: spent,
+      beforeSend(attempt) {
+        spent = attempt;
+        if (stale()) {
+          changed = Error('version_conflict');
+          throw changed;
+        }
+      },
       onDiagnosticRetry:trace?.retry,
       // No tool or assistant text has been published by streamOnce yet.
       // Discard just this model step, keeping previous committed results.
@@ -1711,8 +1754,15 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       }
     } }, Boolean((execution || agent==='assistant') && !request.mbot_phone_frame && !request.mbot_browser_frame && !file && !turnFiles.attachments?.items?.length && !run.permission),check).catch(error=>{
       trace?.finish(error);
+      if (changed && error === changed && !retry) return null;
       throw error;
     });
+    if (retries === null) {
+      check();
+      if (request.mbot_browser_frame) frames.browser=request.mbot_browser_frame;
+      if (request.mbot_phone_frame) frames.ref=request.mbot_phone_frame;
+      return streamOnce(model,messages,initialTools,file,agent,{childNotice,spent});
+    }
     trace?.finish();
     if (agent==='assistant') run.sentState=snapshot;
     progress?.received();

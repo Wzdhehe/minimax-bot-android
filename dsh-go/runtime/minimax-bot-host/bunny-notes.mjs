@@ -39,6 +39,7 @@ export function createBunnyNotes({db, now = Date.now}) {
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), version INTEGER NOT NULL, data TEXT NOT NULL);
     INSERT OR IGNORE INTO bunny_mobile_notes VALUES(1,0,'{"enabled":false,"items":[]}')`);
   const get = db.prepare('SELECT version,data FROM bunny_mobile_notes WHERE singleton=1');
+  const revision = db.prepare('SELECT version FROM bunny_mobile_notes WHERE singleton=1');
   const update = db.prepare('UPDATE bunny_mobile_notes SET version=version+1,data=? WHERE singleton=1 AND version=?');
   const fingerprint=(text,key=normalized)=>createHash('sha256').update(key(text)).digest('hex');
   function state() {
@@ -180,5 +181,5 @@ export function createBunnyNotes({db, now = Date.now}) {
       JSON.stringify(notes).replaceAll('<','\\u003c') + (block?'\n'+block:'') : '';
     return {version,enabled,system};
   }
-  return {handle,context,propose,commit,wasForgotten,prepareMemory};
+  return {handle,context,propose,commit,wasForgotten,prepareMemory,version:()=>revision.get().version};
 }

@@ -760,3 +760,24 @@ test('approved update to a previously empty section advances exactly one revisio
   assert.equal(b.sections['约定'],'Keep source links');
   assert.equal(b.revision,a.revision+1);
 });
+
+for (const change of ['source','memory','unchanged']) {
+  test('queued memory classification rechecks '+change+' before provider access',async t=>{
+    const f=fixture(t);
+    const op=(op,args={})=>f.upkeep.handle({op,version:f.notes.context().version,...args});
+    op('toggle',{enabled:true});
+    op('semantic',{enabled:true});
+    op('save',{kind:'memory',key:'style',text:'Prefer summaries'});
+    f.add('review-source','我平常出行坐火车');
+    op('tidy');
+    let check;
+    f.classify=async input=>{check=input.onAdmitted;return '[]';};
+    const review=f.upkeep.review();
+    if(change==='source') f.db.exec("DELETE FROM preview_messages WHERE id='review-source'");
+    if(change==='memory') op('delete',{kind:'memory',key:'style'});
+    assert.equal(typeof check,'function');
+    if(change==='unchanged') assert.doesNotThrow(check);
+    else assert.throws(check,/memory_unavailable/);
+    await review;
+  });
+}

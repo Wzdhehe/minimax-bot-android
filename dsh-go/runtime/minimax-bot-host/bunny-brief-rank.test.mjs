@@ -54,3 +54,15 @@ for(const mode of ['stale','disable','forged']){
     assert.equal(db.prepare("SELECT COUNT(*) n FROM bunny_brief_priorities WHERE indexes!='[]'").get().n,0);
   });
 }
+
+test('queued project ranking rechecks the source before sending',async t=>{
+  let check;
+  const {db,upkeep,op}=fixture(t,async input=>{check=input.onAdmitted;return '[]';});
+  op('toggle',true);op('rankBriefs',true);
+  const work=upkeep.prioritize();
+  assert.equal(typeof check,'function');
+  assert.doesNotThrow(check);
+  db.exec('UPDATE bunny_mobile_briefs SET rev=2');
+  assert.throws(check,/memory_unavailable/);
+  await work;
+});
