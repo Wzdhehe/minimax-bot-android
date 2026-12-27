@@ -35,8 +35,11 @@ internal class BunnyNoticeLedger {
 
     fun update(events: List<BunnyNotice>, pending: List<BunnyNotice>, foreground: Boolean,
                show: (BunnyNotice) -> Unit, cancel: (BunnyNotice) -> Unit,
-               muted: Set<String> = emptySet(), inApp: (BunnyNotice) -> Boolean = { true }) {
+               muted: Set<String> = emptySet(), inApp: (BunnyNotice) -> Boolean = { true }): Boolean {
         val current = events.toSet() + pending
+        // A failed post or a foreground question is removed from seen by retry().
+        // Never suppress a retry, cancellation, or newly muted notification.
+        if (current == seen && posted.all { it in current && it.category !in muted }) return false
         posted.filter { it !in current || it.category in muted }.forEach {
             cancel(it)
             posted.remove(it)
@@ -53,6 +56,7 @@ internal class BunnyNoticeLedger {
                 show(event)
             }
         }
+        return true
     }
 
     fun retire(cancel: (BunnyNotice) -> Unit) {

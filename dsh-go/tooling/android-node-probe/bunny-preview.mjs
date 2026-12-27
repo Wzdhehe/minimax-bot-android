@@ -2019,7 +2019,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if(typeof body?.online!=='boolean')return {events:[...notices.values()],pending};
       const wake=schedules.wakeState();
       wake.active ||= Boolean(current || saving || pendingTaskWrites || deferredNotices.size ||
-        (await tasks.listTasks()).some(t=>['starting','running','queued','recovering'].includes(t.state)));
+        await tasks.hasWakeWork());
       return {events:[...notices.values()], pending,wake};
     }
     if (path === '/tasks' && body?.sidebar===true) {

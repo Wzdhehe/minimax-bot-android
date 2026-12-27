@@ -97,7 +97,7 @@ internal class BunnyNotifications(private val app: Context) {
         val pending = entries("pending")
         ui.post {
             if (!closed && live == BotRuntimeEndpoint.descriptor()) {
-                ledger.update(events, pending, MainActivity.inForeground,
+                val changed = ledger.update(events, pending, MainActivity.inForeground,
                     show = { event -> if (!show(event)) ledger.retry(event) },
                     cancel = ::cancel,
                     muted = preferences.muted(),
@@ -105,7 +105,7 @@ internal class BunnyNotifications(private val app: Context) {
                         event.category != "schedule" ||
                             NotifyPlugin.foregroundSchedule(event.session, event.kind, event.id)
                     })
-                persist()
+                if (changed) persist()
             }
         }
     }

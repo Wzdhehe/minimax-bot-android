@@ -73,4 +73,22 @@ class BunnyNoticeLedgerTest {
             assertEquals(category, BunnyNotice("s", category, "1").category)
         }
     }
+
+    @Test fun skipStableSnapshotsWithoutSuppressingRetriesOrCancellation() {
+        val ledger = BunnyNoticeLedger()
+        val item = BunnyNotice("s", "permission", "id")
+        val rows = listOf(item)
+        val shown = mutableListOf<BunnyNotice>()
+        val cancelled = mutableListOf<BunnyNotice>()
+        fun update(muted: Set<String> = emptySet()) = ledger.update(emptyList(), rows, false,
+            { shown.add(it) }, { cancelled.add(it) }, muted)
+        assertEquals(true, ledger.update(emptyList(), rows, true, {}, {}))
+        assertEquals(true, update())
+        repeat(10000) { assertEquals(false, update()) }
+        assertEquals(listOf(item), shown)
+        assertEquals(true, update(setOf("permission")))
+        assertEquals(listOf(item), cancelled)
+        assertEquals(true, ledger.update(emptyList(), emptyList(), false, {}, {}))
+        assertEquals(false, ledger.update(emptyList(), emptyList(), false, {}, {}))
+    }
 }

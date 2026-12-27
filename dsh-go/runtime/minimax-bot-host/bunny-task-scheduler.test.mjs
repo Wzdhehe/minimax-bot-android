@@ -1509,3 +1509,23 @@ test('D: quoted guidance reaches the browser owner before admission, once and wi
   w.finish(s,w.submissions[1]);
   await s.close();
 });
+
+test('wake projection preserves work, waits, visibility and missing runtime initialization', async () => {
+  const w = createWorld();
+  const s = w.scheduler();
+  assert.equal(await s.hasWakeWork(), false);
+  w.addTask('a');
+  w.addTask('b', {completion: {state: 'completed'}});
+  assert.equal(await s.hasWakeWork(), true);
+  assert.equal(w.rawDb.prepare('SELECT count(*) AS n FROM bunny_task_runtime').get().n, 2);
+  for (const state of ['queued','running','waiting_approval','waiting_answer','failed','stopped','cancelled','completed']) {
+    w.rawDb.prepare("UPDATE bunny_task_runtime SET state=? WHERE session_id='a'").run(state);
+    const full = (await s.listTasks()).some(t => ['starting','running','queued','recovering'].includes(t.state));
+    assert.equal(await s.hasWakeWork(), full, state);
+  }
+  w.rawDb.prepare("UPDATE bunny_task_runtime SET state='running' WHERE session_id='a'").run();
+  w.views.delete('a');
+  assert.equal(await s.hasWakeWork(), false);
+  assert.equal(w.calls.submits.length, 0);
+  w.rawDb.close();
+});
