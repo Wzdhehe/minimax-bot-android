@@ -1712,10 +1712,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     invalidate:(id=mainSessionId)=>{ptcCache.delete(id);discovery.clear(id); plugins.clearSession(id);usageAnchors.invalidate(id);},
     filesMeta:ids=>files.filesMeta(ids),
   });
-  async function createTaskForRun({ prompt, title:requestedTitle, callId, run: mainRun, latestUserText, doneWhen, parents, handoff }) {
+  async function createTaskForRun({ prompt, title:requestedTitle, callId, run: mainRun, latestUserText, doneWhen, parents, handoff, reviewRisk }) {
     if(parents){
       return chiefControl.defer({group:mainRun.id,project:mainRun.spaceId??worklines.sessionSpace(parents[0])??null,
-        parents,prompt,title:requestedTitle,latestUserText:mainRun.dispatchWords??latestUserText,doneWhen});
+        parents,prompt,reviewRisk,title:requestedTitle,latestUserText:mainRun.dispatchWords??latestUserText,doneWhen});
     }
     const workerRun = mainRun?.worker;
     if (!workerRun || typeof workerRun.providerId !== 'string' || !workerRun.providerId ||
@@ -1727,6 +1727,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const title = mainRun.cron?.cronName || requestedTitle || shortTitle(prompt,mainRun.dispatchWords??latestUserText,prompt.split('\nPurpose: ').at(1)) || '后台任务';
     const created = await assignments.create({
       callerSessionId: mainSessionId, title, content: prompt,
+      ...(reviewRisk ? {reviewRisk} : {}),
       ...(mainRun.spaceId ? {space:mainRun.spaceId} : {}),
       doneWhen: doneWhen ?? ['对照用户原始要求逐项核实交付内容，列明未完成或无法验证的部分。'],
       userWords: mainRun.dispatchWords ?? (typeof latestUserText === 'string' && latestUserText.trim() ? latestUserText : prompt).slice(0, 16000),

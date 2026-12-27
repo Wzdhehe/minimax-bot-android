@@ -544,10 +544,10 @@ test('steering during a model call discards its stale action and sends the corre
   const result=await coordinate(run,{input:[{role:'user',content:'initial'}],check(){},
     client:{stream({request,onEvent}){
       if(++calls===1){
-        pending.push('corrected');
+        pending.push('corrected','只是讨论 delete，保留原目标');
         onEvent({choices:[{delta:{tool_calls:[{id:'obsolete',function:{name:'ask_user',arguments:'{}'}}]}}]});
       }else{
-        assert.match(JSON.stringify(request),/initial.*corrected/);
+        assert.match(JSON.stringify(request),/initial.*corrected.*只是讨论 delete，保留原目标/);
         assert.doesNotMatch(JSON.stringify(request),/obsolete/);
         onEvent({choices:[{delta:{content:'revised'}}]});
       }

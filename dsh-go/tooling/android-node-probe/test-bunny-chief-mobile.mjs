@@ -147,7 +147,9 @@ test('phones A supported, B asks original session for price source, C failed, X 
         valid,
         helpers: async (params) => {
           calls.push(params);
-          return answer(pass);
+          return answer(JSON.parse(content).answer==='2299元'
+            ? JSON.stringify({verdict:'uncertain',reason:'缺少可核查的来源，请补充原始出处、日期及对应的价格或事实，无法核实时标明未知。',followup:'request_sources'})
+            : pass);
         },
         fallback: () => assert.fail(),
       }),
@@ -405,6 +407,9 @@ test('review gates honor disabled automation, risk filter, revoked wake, move an
   await report();
   assert.equal(starts.length, 1);
   assert.equal(starts[0].allowRework, false);
+  assert.equal(starts[0].missing('uncertain','不缺少来源，do not request sources'),false);
+  assert.equal(starts[0].missing('uncertain','request_sources'),true);
+  assert.equal(starts[0].missing('pass','request_sources'),false);
   assert.equal(starts[0].valid(), true);
   options.auto_wake = false;
   assert.equal(starts[0].valid(), false);

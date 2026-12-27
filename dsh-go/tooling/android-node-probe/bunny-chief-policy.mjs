@@ -94,9 +94,9 @@ export function needsReview(task,events,files) {
   if (events.some(e=>e.truncated || e.type==='artifact.delivered' ||
       e.payload?.permission || e.payload?.kind==='permission' || e.payload?.status==='failed' ||
       (e.type==='tool.started' && !['read','grep','glob','list_deliverables','read_attachment'].includes(e.payload?.name)))) return true;
-  const brief=[task.goal,task.userWords,...(task.doneWhen??[]),
-    ...events.filter(e=>e.type==='message.user').map(e=>e.payload?.text)].join(' ');
-  return /发布|部署|删除|修改|交易|付款|隐私|医疗|法律|合同|财务|投资|安全|复核|验收|建议|决策|代码|\b(publish|deploy|delete|edit|payment|medical|legal|contract|financial|invest|security|review|verify|recommend|decide|code)\b/i.test(brief);
+  // Model-supplied risk can only ADD a review. All structural checks above
+  // remain mandatory regardless of what the model or a peer said.
+  return task.reviewRisk==='consequential';
 }
 
 // Use only successful, round-scoped delivery events whose current file

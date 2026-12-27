@@ -187,6 +187,7 @@ test('input, criterion and entry-name helpers match official task semantics', ()
   assert.equal(assignmentEntryName('mvs_0123456789abcdef0123456789abcdef', '  Hello, 世界!  '),
     '01234567-Hello-世界');
   assert.equal(assignmentEntryName('mvs_0123456789abcdef0123456789abcdef', '***'), '01234567-task');
+  assert.throws(() => normalizeCreateInput(baseInput({ reviewRisk:'execute' })), { code:'bunny_assignment_invalid' });
   assert.throws(() => normalizeCreateInput(baseInput({ title: '' })), { code: 'bunny_assignment_invalid' });
   assert.throws(() => normalizeCreateInput(baseInput({ doneWhen: [] })), { code: 'bunny_assignment_invalid' });
   assert.throws(() => normalizeCreateInput(baseInput({ project: 'default' })), { code: 'bunny_assignment_invalid' });
@@ -220,6 +221,7 @@ test('create stores official session fields, Space link, assignment and first me
     world.seedMainRoot();
     const assignments = world.wrap();
     const result = await assignments.create(baseInput({
+      reviewRisk:'consequential',
       doneWhen: ['生成报告', { text: '包含标题', check: { kind: 'contains', file: 'report.md', all: ['# 报告'] } }],
       userWords: '第一行\n帮我把资料整理成报告',
     }));
@@ -258,6 +260,7 @@ test('create stores official session fields, Space link, assignment and first me
 
     const stored = world.tasks.get(sid);
     assert.equal(stored.goal, '请整理资料');
+    assert.equal(stored.reviewRisk,'consequential');
     assert.equal(stored.assignerSessionId, 'main-root');
     assert.equal(stored.assignerAgentName, 'bunny');
     assert.equal(stored.assignerWasRoot, true);
