@@ -106,11 +106,7 @@ internal class BotProviderStore(private val context: Context) {
                 modelSettings = modelSettings(row),
             )
         }
-        val extra = if (subscriptionEnabled()) listOf(GuestProviderRow(
-            "bunny-subscription", "MiniMax · 订阅账号", "anthropic-messages", true, subscriptionModels,
-            GuestModelSettings.parse(subscriptionModels, subscriptionModels.map {
-                mapOf("modelId" to it, "enabled" to true, "modalities" to mapOf("input" to listOf("text","image"),"output" to listOf("text")))
-            }))) else emptyList()
+        val extra = if (subscriptionEnabled()) listOf(subscriptionRow()) else emptyList()
         return GuestProviderCatalog.encode(
             providers + extra,
             prefs.getString("default_provider_v2", null),
@@ -178,7 +174,7 @@ internal class BotProviderStore(private val context: Context) {
         check(prefs.edit().putString("default_provider_v2", id).putString("default_model_v2", model).commit())
     }
 
-    private val subscriptionModels = listOf("MiniMax-M3.1-Flash","MiniMax-M4")
+
     private fun subscriptionEnabled() = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview" &&
         prefs.getBoolean("subscription_enabled",false) &&
         io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.signedIn(context)
@@ -274,3 +270,12 @@ internal class BunnyFileUploadTarget(val baseUrl: String, private val apiKey: St
 
     override fun toString() = "BunnyFileUploadTarget(REDACTED)"
 }
+
+internal val subscriptionModels = listOf("MiniMax-M3.1-Flash","MiniMax-M4","ds1214")
+internal fun subscriptionRow() = GuestProviderRow(
+    "bunny-subscription", "MiniMax · 订阅账号", "anthropic-messages", true, subscriptionModels,
+    GuestModelSettings.parse(subscriptionModels, subscriptionModels.map {
+        val input = if (it=="ds1214") listOf("text") else listOf("text","image")
+        mapOf("modelId" to it, "enabled" to true,
+            "modalities" to mapOf("input" to input,"output" to listOf("text")))
+    }))

@@ -2,6 +2,7 @@
 package io.github.ccch1mneyyy.dsh_app.accounts
 
 import io.github.ccch1mneyyy.dsh_app.model.*
+import io.github.ccch1mneyyy.dsh_app.bot.*
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.URI
@@ -77,6 +78,9 @@ private fun media(){
     check(session.lease()=="test-media")
 }
 private fun panel(){
+    val identity=AccountPanel { JSONObject("""{"data":{"user_info":{"real_user_id":123,"nickName":"小兔"}}}""") }
+    check(identity.identity("fixture")==("123" to "小兔"))
+    check(AccountPanel { JSONObject("""{"userInfo":{"realUserID":"one","name":"hidden@example.com"}}""") }.identity("fixture").second==null)
     var count=0
     val api=AccountPanel { req->
         check(req.header("Authorization")=="Bearer fixture")
@@ -95,7 +99,7 @@ private fun panel(){
     check(info["credits"]=="0" && info["weekly"]=="28%" && info["tokens"]=="40" && info["claimable"]==true && count==0)
     check(api.load("fixture",true)["claimed"]==true && count==1)
 }
-private fun broker(code:Int,sse:Boolean=false,partial:Boolean=false){
+private fun broker(code:Int,sse:Boolean=false,partial:Boolean=false,model:String="MiniMax-M4"){
     var attempts=0
     var accepted=""
     fun candidate(key:String):NativeProvider=NativeProvider("anthropic-messages",
@@ -126,9 +130,10 @@ private fun broker(code:Int,sse:Boolean=false,partial:Boolean=false){
         conn.setRequestProperty("Content-Type","application/json")
         conn.doOutput=true
         conn.readTimeout=5000
-        conn.outputStream.use {it.write("""{"providerId":"bunny-subscription","modelId":"MiniMax-M4","messages":[{"role":"user","content":"hi"}]}""".toByteArray())}
+        conn.outputStream.use {it.write("""{"providerId":"bunny-subscription","modelId":"$model","messages":[{"role":"user","content":"hi"}]}""".toByteArray())}
         val text=conn.inputStream.bufferedReader().use { it.readText() }
         check(!text.contains("fixture"))
+        check(requests.isNotEmpty() && requests.all { JSONObject(it.body).getString("model")==model })
         if(partial) check(attempts==1 && accepted=="fixture1") else if(code==2056){
             check(attempts==2 && accepted=="fixture2" && text.contains("message_stop"))
             check(requests[0].body==requests[1].body)
@@ -137,6 +142,18 @@ private fun broker(code:Int,sse:Boolean=false,partial:Boolean=false){
     }
 }
 fun main(){
+    val row=subscriptionRow()
+    check(row.models==listOf("MiniMax-M3.1-Flash","MiniMax-M4","ds1214"))
+    val flash=row.modelSettings.single { it.modelId=="ds1214" }
+    check(flash.enabled && !flash.supportsImageInput && !flash.toJson().has("limit"))
+    check(GuestProviderCatalog.encode(listOf(row),row.providerId,"ds1214").contains("ds1214"))
+    broker(2056,model="ds1214")
+    check(BunnyMmx.credentialSource(false,null,false){"mmx-active"}=="mmx-active")
+    check(BunnyMmx.credentialSource(false,"mmx-old",true){null}==null)
+    check(BunnyMmx.credentialSource(false,"mmx-old",true){"mmx-active"}=="mmx-active")
+    check(BunnyMmx.credentialSource(false,"custom",true){error("unexpected")}=="custom")
+    check(BunnyMmx.credentialSource(false,null,true){error("unexpected")}==null)
+    check(BunnyMmx.credentialSource(true,"custom",true){error("unexpected")}==null)
     profiles();media();panel();broker(2056);broker(401);broker(2056,true);broker(2056,true,true)
     println("PASS profile isolation, MMX grant, panel, quota retry and auth rejection")
 }

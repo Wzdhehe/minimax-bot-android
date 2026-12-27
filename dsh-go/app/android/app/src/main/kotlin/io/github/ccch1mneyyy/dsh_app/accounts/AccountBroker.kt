@@ -58,9 +58,10 @@ internal object AccountBroker {
     private val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(20,TimeUnit.SECONDS).build()
     private const val api="https://agent.minimax.cn/minimax-cloud/api/v1"
+    private val infoHttp=http.newBuilder().callTimeout(3,TimeUnit.SECONDS).build()
     private var session:Profiles?=null
-    private fun fetch(req:Request, max:Long=2097152, oauth:Boolean=false):ByteArray =
-        http.newCall(req).execute().use { response ->
+    private fun fetch(req:Request, max:Long=2097152, oauth:Boolean=false,client:OkHttpClient=http):ByteArray =
+        client.newCall(req).execute().use { response ->
             if(!response.isSuccessful && !(oauth && response.code in listOf(400,401,403))) {
                 throw AccountError(if(response.code==401) "LOGIN_REQUIRED" else "request_failed")
             }
@@ -80,7 +81,7 @@ internal object AccountBroker {
         session ?: Profiles(AndroidVault(ctx.applicationContext),::form,{url->
             ctx.applicationContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        },{ disableSubscription(ctx.applicationContext) }).also {session=it}
+        },{ disableSubscription(ctx.applicationContext) }, identify=AccountPanel { req->JSONObject(String(fetch(req,client=infoHttp),Charsets.UTF_8)) }::identity).also {session=it}
 
     // Installed by the application host. The standalone broker has no runtime or MMX cache.
     @Volatile internal var onSubscriptionDisabled: ((Context) -> Unit)? = null
@@ -88,6 +89,8 @@ internal object AccountBroker {
     private fun disableSubscription(context:Context) {
         val prefs=context.getSharedPreferences("minimax_bot_provider",Context.MODE_PRIVATE)
         val update=prefs.edit().putBoolean("subscription_enabled",false)
+        if(!prefs.contains("subscription_choice"))
+            update.putBoolean("subscription_choice",prefs.getBoolean("subscription_enabled",false))
         if(prefs.getString("default_provider_v2",null)=="bunny-subscription")
             update.remove("default_provider_v2").remove("default_model_v2")
         check(update.commit())
@@ -109,7 +112,7 @@ internal object AccountBroker {
     }
     fun route(ctx:Context)=account(ctx).let {s-> synchronized(s){s.modelRoute()} }
     fun mediaId(ctx:Context)=account(ctx).let {s-> synchronized(s){s.mediaId()} }
-    fun media(ctx:Context,id:String)=account(ctx).let {s-> synchronized(s){s.media(id)} }
+    fun media(ctx:Context,id:String)=account(ctx).media(id)
     private fun verificationImage(url:String):ByteArray {
         val matrix=com.google.zxing.qrcode.QRCodeWriter().encode(
             url,com.google.zxing.BarcodeFormat.QR_CODE,0,0)
@@ -126,22 +129,37 @@ internal object AccountBroker {
         val s=account(ctx)
         val prefs=ctx.getSharedPreferences("minimax_bot_provider",Context.MODE_PRIVATE)
         return when(op){
-            "status","login","link","unlink","open","poll","cancel","logout","auto","switch" ->
-                synchronized(s){
+            "status","login","link","unlink","open","poll","cancel","logout","auto","switch","remark" ->
+                run{
                     val state=s.action(op,a)
-                    if(!s.signedIn() && prefs.getBoolean("subscription_enabled",false))
-                        disableSubscription(ctx.applicationContext)
-                    state+("models" to prefs.getBoolean("subscription_enabled",false))
+                    synchronized(s) {
+                        if(!s.signedIn() && prefs.getBoolean("subscription_enabled",false))
+                            disableSubscription(ctx.applicationContext)
+                        if(op=="poll" && state["authenticated"]==true && state["epoch"]==s.version() &&
+                            prefs.getBoolean("subscription_choice",false) && !prefs.getBoolean("subscription_enabled",false)) {
+                            check(prefs.edit().putBoolean("subscription_enabled",true).commit())
+                            android.os.Handler(ctx.mainLooper).post { onSubscriptionDisabled?.invoke(ctx.applicationContext) }
+                        }
+                        state+("models" to prefs.getBoolean("subscription_enabled",false))
+                    }
                 }
-            "models" -> synchronized(s) {
+            "identify" -> {
+                s.resolve(a["epoch"] as String,a["id"] as String,a["force"]==true)
+                synchronized(s){s.status()+("models" to prefs.getBoolean("subscription_enabled",false))}
+            }
+            "models" -> {
+                if(a["enabled"]==true) s.authorize(a["epoch"] as String,false)
+                synchronized(s) {
                 s.checkEpoch(a["epoch"] as String)
-                if(a["enabled"]==true) s.lease()
-                check(prefs.edit().putBoolean("subscription_enabled",a["enabled"]==true).commit())
+
+                check(prefs.edit().putBoolean("subscription_enabled",a["enabled"]==true)
+                    .putBoolean("subscription_choice",a["enabled"]==true).commit())
                 s.status()+("models" to prefs.getBoolean("subscription_enabled",false))
+            }
             }
             "usage","claim" -> {
                 val epoch=a["epoch"] as String
-                val token=synchronized(s){s.authorize(epoch,op=="claim")}
+                val token=s.authorize(epoch,op=="claim")
                 val result=AccountPanel(::json).load(token,op=="claim")
                 synchronized(s){s.checked(epoch,result["claimable"]==true)}
                 result
@@ -156,11 +174,12 @@ internal object AccountBroker {
                 json(Request.Builder().url(url.build()).build()).toString()
             }
             "detail" -> json(Request.Builder().url("$api/marketplace/plugins/${segment(a,"name")}?source=1").build()).toString()
-            "download" -> synchronized(s){
+            "download" -> {
+                val epoch=s.version()
                 val name=segment(a,"name")
                 val version=segment(a,"version")
                 val auth=json(Request.Builder().url("$api/plugins/$name/versions/$version/download-authorization")
-                    .header("Authorization","Bearer "+s.lease()).post(ByteArray(0).toRequestBody()).build()).getJSONObject("authorization")
+                    .header("Authorization","Bearer "+s.authorize(epoch,false)).post(ByteArray(0).toRequestBody()).build()).getJSONObject("authorization")
                 val ref=auth.getJSONObject("package")
                 require(ref.getString("name")==name && ref.getString("version")==version)
                 val expires=auth.getLong("expires_at_ms")
@@ -172,6 +191,7 @@ internal object AccountBroker {
                 // A fresh request carries no account header to object storage.
                 val data=fetch(request,8388608)
                 require(expires>System.currentTimeMillis())
+                synchronized(s){s.checkEpoch(epoch)}
                 mapOf("bytes" to data,"expires" to expires,"sha" to ref.getString("archive_sha256"),
                     "digest" to ref.getString("content_digest"))
             }

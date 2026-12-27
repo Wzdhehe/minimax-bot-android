@@ -7,15 +7,34 @@ import java.util.UUID
 // One encrypted AtomicFile. Always mutate a copy, including on token rotation.
 internal class Profiles(private val disk:Vault,
     private val post:(String,Map<String,String>)->JSONObject, private val open:(String)->Unit,
-    private val clearSubscription:()->Unit = {}) {
+    private val clearSubscription:()->Unit = {},
+    private val clock:()->Long=System::currentTimeMillis,
+    private val identify:(String)->Pair<String,String?>? = { null }) {
     private var root=disk.read()?.let {
         if(it.has("access")) JSONObject().put("active","legacy").put("rows",JSONObject()
             .put("legacy",JSONObject().put("login",it).put("name","账号 1"))) else it
     } ?: JSONObject().put("rows",JSONObject())
     private val rows get()=root.getJSONObject("rows")
     val active get()=root.optString("active")
-    private var pending:DeviceSession?=null
-    private var linking=false
+    // Network work uses a detached vault. Only a matching attempt can publish it.
+    private class Buffer(var record:JSONObject?=null):Vault {
+        override fun read()=record
+        override fun write(record:JSONObject?){ this.record=record }
+    }
+    private class Grant(val owner:String,val media:Boolean,val target:String,
+                        val buffer:Buffer,val session:DeviceSession) {
+        var code:String?=null
+        var polling=false
+    }
+    private var pending:Grant?=null
+        get() {
+            val g=field ?: return null
+            // An abandoned page must not block routing indefinitely. Only inspect idle prompts.
+            if(g.code!=null && !g.polling && g.session.status()["pending"]!=true) field=null
+            return field
+        }
+    private val refreshLocks=Array(16){Any()}
+    private val retried=mutableMapOf<String,Long>()
     private var epoch=UUID.randomUUID().toString()
     private var ticket:String?=null
     private fun persist(change:(JSONObject,JSONObject)->Unit){
@@ -27,90 +46,174 @@ internal class Profiles(private val disk:Vault,
     private fun invalidate(){
         epoch=UUID.randomUUID().toString()
         ticket=null
-        pending?.cancel()
         pending=null
     }
-    fun signedIn() = rows.optJSONObject(active)?.optJSONObject("login") != null
-    private fun slot(id:String,media:Boolean=false):DeviceSession {
-        val field=if(media) "media" else "login"
-        return DeviceSession(object:Vault {
-            override fun read()=rows.optJSONObject(id)?.optJSONObject(field)
-            override fun write(record:JSONObject?){
-                persist { r,list ->
-                    if(!list.has(id)){
-                        require(!media && record!=null)
-                        // Replace only an invalid active row, and only after a successful login.
-                        if(list.has(active) && !signedIn()) list.remove(active)
-                        require(list.length()<8)
-                        val number=r.optInt("counter",list.length())+1
-                        r.put("counter",number)
-                        list.put(id,JSONObject().put("name","账号 $number"))
-                        r.put("active",id).put("auto",false)
-                    }
-                    val row=list.getJSONObject(id)
-                    if(record==null) {
-                        row.remove(field)
-                        if(!media) row.remove("media")
-                    } else {
-                        if(media && !row.has(field)) row.put("linkId", UUID.randomUUID().toString())
-                        row.put(field,record)
-                    }
-                }
-                if(record==null && !media && id==active) {
-                    invalidate()
-                    clearSubscription()
-                }
-            }
-        },{path,data->post(if(media) "media/$path" else path,data)},open,media=media)
+    @Synchronized fun signedIn() = rows.optJSONObject(active)?.optJSONObject("login") != null
+    private fun JSONObject.subject()=optString("subject").takeIf { it.isNotBlank() }
+    private fun JSONObject.label()=optString("remark").ifBlank { optString("nickname").ifBlank { getString("name") } }
+    private fun JSONObject.bind(info:Pair<String,String?>){
+        put("subject",info.first)
+        if(info.second!=null) put("nickname",info.second)
     }
-    fun lease()=slot(active).lease()
-    fun mediaId()=if(rows.optJSONObject(active)?.has("media")==true) "mmx-"+rows.getJSONObject(active).getString("linkId") else null
+    // Resolve one legacy record at a time. Never hold the routing lock across this request.
+    fun resolve(version:String,id:String,force:Boolean=false){
+        synchronized(this){
+            checkEpoch(version)
+            val row=rows.optJSONObject(id) ?: return
+            val now=System.nanoTime()
+            if(pending!=null || !row.has("login") || (!force && (row.subject()!=null ||
+                    retried[id]?.let { now-it < 600_000_000_000L }==true))) return
+            retried[id]=now
+        }
+        val access=credential(version,id,false).getString("access")
+        val info=runCatching { identify(access) }.getOrNull() ?: return
+        synchronized(this){
+            checkEpoch(version)
+            val row=rows.optJSONObject(id) ?: return
+            if(row.optJSONObject("login")?.optString("access")!=access || pending!=null) return
+            if(row.subject()!=null && row.subject()!=info.first) throw AccountError("STALE")
+            persist { _,list->list.getJSONObject(id).bind(info) }
+        }
+    }
+    private fun session(buffer:Buffer,media:Boolean)=DeviceSession(buffer,
+        { path,data->post(if(media) "media/$path" else path,data) },open,clock,media)
+
+    // Serialize refresh per slot. Never hold the profile monitor during HTTP.
+    private fun credential(version:String,id:String,media:Boolean):JSONObject {
+        val field=if(media) "media" else "login"
+        return synchronized(refreshLocks[(id+field).hashCode() and 15]){
+            val original=synchronized(this){
+                checkEpoch(version)
+                rows.optJSONObject(id)?.optJSONObject(field)?.toString() ?: throw AccountError("LOGIN_REQUIRED")
+            }
+            val buffer=Buffer(JSONObject(original))
+            val result=runCatching { session(buffer,media).lease() }
+            synchronized(this){
+                // Preserve rotated refresh tokens even after switching away. Never deliver to a stale caller.
+                if(rows.optJSONObject(id)?.optJSONObject(field)?.toString()!=original) throw AccountError("STALE")
+                val updated=buffer.record
+                if(updated?.toString()!=original) {
+                    persist { _,list->
+                        val row=list.getJSONObject(id)
+                        row.put(field,updated)
+                        if(updated==null && !media) row.remove("media")
+                    }
+                    if(updated==null && !media && id==active) {
+                        invalidate()
+                        clearSubscription()
+                    }
+                }
+                result.getOrThrow()
+                checkEpoch(version)
+                checkNotNull(updated)
+            }
+        }
+    }
+    fun lease():String=authorize(synchronized(this){epoch},false)
+    @Synchronized fun mediaId()=if(rows.optJSONObject(active)?.has("media")==true) "mmx-"+rows.getJSONObject(active).getString("linkId") else null
     fun media(id:String):Pair<String,String>{
-        require(id==mediaId())
-        val token=slot(active,true).lease()
-        return rows.getJSONObject(active).getJSONObject("media").getString("host") to token
+        val (version,target)=synchronized(this){require(id==mediaId());epoch to active}
+        val token=credential(version,target,true)
+        return token.getString("host") to token.getString("access")
     }
     private fun ids()=rows.keys().asSequence().toList().sortedBy { rows.getJSONObject(it).getString("name") }
-    fun status():Map<String,Any>{
-        pending?.let {
-            val prompt=it.status()
-            if(prompt["pending"]==true) return prompt+mapOf("linking" to linking,"epoch" to epoch)
-            pending=null
-        }
-        return mapOf("activeName" to (rows.optJSONObject(active)?.getString("name") ?: ""),"active" to active,"epoch" to epoch,"authenticated" to signedIn(),
-            "auto" to root.optBoolean("auto"),"media" to (mediaId()!=null),
-            "profiles" to ids().map {id->mapOf("id" to id,"name" to rows.getJSONObject(id).getString("name"),
+    private fun uniqueIds()=(listOf(active)+ids()).distinct().filter { rows.optJSONObject(it)?.has("login")==true }
+        .distinctBy { rows.getJSONObject(it).subject()?.let { key->"user:$key" } ?: "local:$it" }
+    @Synchronized fun status():Map<String,Any>{
+        val unique=uniqueIds()
+        return mapOf("activeName" to (rows.optJSONObject(active)?.label() ?: ""),"active" to active,"epoch" to epoch,"authenticated" to signedIn(),
+            "auto" to (unique.size>1 && root.optBoolean("auto")),"canAuto" to (unique.size>1),"media" to (mediaId()!=null),
+            "profiles" to ids().map {id->mapOf("id" to id,"name" to rows.getJSONObject(id).label(),
+                "localName" to rows.getJSONObject(id).getString("name"),
+                "remark" to rows.getJSONObject(id).optString("remark"),
+                "duplicate" to (rows.getJSONObject(id).has("login") && id !in unique),
+                "unresolved" to (rows.getJSONObject(id).subject()==null),
                 "valid" to rows.getJSONObject(id).has("login"))})
     }
-    fun verificationUrl(a:Map<*,*>):String {
+    private fun grant(a:Map<*,*>):Grant {
         checkEpoch(a["epoch"] as String)
-        return (pending ?: throw AccountError("STALE")).verificationUrl(a["userCode"] as String)
+        val g=pending ?: throw AccountError("expired_token")
+        if(a["owner"]!=g.owner || (g.code!=null && a["userCode"]!=null &&
+            a["userCode"]!=g.code)) throw AccountError("STALE")
+        return g
+    }
+    @Synchronized fun verificationUrl(a:Map<*,*>)=grant(a).session.verificationUrl(a["userCode"] as String)
+    private fun login(op:String,a:Map<*,*>):Map<String,Any>{
+        val begin=op!="poll"
+        val g=synchronized(this){
+            checkEpoch(a["epoch"] as String)
+            if(begin){
+                val media=op=="link"
+                if(media) require(signedIn() && mediaId()==null)
+                val owner=(a["owner"] as? String ?: UUID.randomUUID().toString()).also { require(it.length in 1..100) }
+                if(pending?.owner==owner) throw AccountError("STALE")
+                val buffer=Buffer()
+                Grant(owner,media,active,buffer,session(buffer,media)).also { pending=it }
+            } else grant(a).also {
+                require(it.code!=null && !it.polling && a["userCode"]!=null)
+                it.polling=true
+            }
+        }
+        try {
+            val res=if(begin) g.session.begin() else g.session.poll()
+            val record=g.buffer.record
+            val info=if(record!=null && !g.media) runCatching { identify(record.getString("access")) }.getOrNull() else null
+            return synchronized(this){
+                if(pending!==g || active!=g.target) throw AccountError("STALE")
+                if(res["pending"]==true){
+                    g.code=res["userCode"] as String
+                    g.polling=false
+                    return@synchronized res+mapOf("linking" to g.media,"epoch" to epoch,"owner" to g.owner)
+                }
+                require(record!=null && res["authenticated"]==true)
+                persist { r,list->
+                    if(g.media){
+                        require(signedIn() && mediaId()==null)
+                        list.getJSONObject(active).put("media",record).put("linkId",UUID.randomUUID().toString())
+                    } else {
+                        val existing=info?.let { identity->
+                            (listOf(active)+ids()).firstOrNull { list.optJSONObject(it)?.subject()==identity.first }
+                        }
+                        val id=existing ?: UUID.randomUUID().toString()
+                        if(existing==null){
+                            if(list.length()>=8) throw AccountError("ACCOUNT_LIMIT")
+                            val number=r.optInt("counter",list.length())+1
+                            r.put("counter",number).put("auto",false)
+                            list.put(id,JSONObject().put("name","账号 $number"))
+                        }
+                        val row=list.getJSONObject(id).put("login",record)
+                        if(info!=null) row.bind(info)
+                        r.put("active",id)
+                    }
+                }
+                invalidate()
+                status()
+            }
+        } catch(e:Exception){
+            synchronized(this){ if(pending===g) pending=null }
+            throw e
+        }
     }
     fun action(op:String,a:Map<*,*>):Map<String,Any>{
         if(op=="status") return status()
-        checkEpoch(a["epoch"] as String)
-        if(op in setOf("open","poll","cancel")) {
-            val current=pending ?: throw AccountError("STALE")
-            val expected=current.status()["userCode"] ?: throw AccountError("expired_token")
-            if(a["userCode"]!=expected) throw AccountError("STALE")
-        }
-        var revoked=true
-        when(op){
-            "login","link" -> {
-                require(pending==null)
-                linking=op=="link"
-                if(linking) require(rows.getJSONObject(active).has("login") && mediaId()==null)
-                else require(rows.length()<8 || (rows.has(active) && !signedIn()))
-                val s=slot(if(linking) active else UUID.randomUUID().toString(),linking)
-                s.begin()
-                pending=s
+        if(op in setOf("login","link","poll")) return login(op,a)
+        var revoke:String?=null
+        val state=synchronized(this){
+            checkEpoch(a["epoch"] as String)
+            when(op){
+            "open" -> {
+                val g=grant(a)
+                g.session.verificationUrl(a["userCode"] as String)
+                g.session.browser()
+                return g.session.status()+mapOf("linking" to g.media,"epoch" to epoch,"owner" to g.owner)
             }
-            "open" -> checkNotNull(pending).browser()
-            "poll" -> {
-                val s=checkNotNull(pending)
-                if(s.poll()["authenticated"]==true) invalidate()
+            "cancel" -> { grant(a); pending=null }
+            "remark" -> {
+                val id=a["id"] as String
+                val text=(a["remark"] as String).trim()
+                require(text.length<=48 && text.none { it.isISOControl() || Character.getType(it)==Character.FORMAT.toInt() })
+                persist { _,list->list.getJSONObject(id).put("remark",text) }
             }
-            "cancel" -> invalidate()
             "switch" -> {
                 val id=a["id"] as String
                 require(rows.has(id))
@@ -119,7 +222,7 @@ internal class Profiles(private val disk:Vault,
                 invalidate()
             }
             "auto" -> {
-                require(rows.length()>1)
+                require(uniqueIds().size>1)
                 persist {r,_->r.put("auto",a["enabled"]==true)}
                 invalidate()
             }
@@ -129,40 +232,47 @@ internal class Profiles(private val disk:Vault,
             }
             "logout" -> {
                 val id=active
-                val refresh=rows.getJSONObject(id).optJSONObject("login")?.getString("refresh")
+                revoke=rows.getJSONObject(id).optJSONObject("login")?.getString("refresh")
                 persist {r,list->
                     list.remove(id)
                     r.put("active",ids().firstOrNull {it!=id && list.getJSONObject(it).has("login")} ?: ids().firstOrNull {it!=id} ?: "").put("auto",false)
                 }
                 invalidate()
                 clearSubscription()
-                if(refresh!=null) revoked=runCatching { !post("revoke",mapOf("client_id" to "mcode-public",
-                    "token_type_hint" to "refresh_token","token" to refresh)).has("error") }.getOrDefault(false)
+                retried.remove(id)
             }
             else -> error("unknown")
         }
-        return status()+("revoked" to revoked)
+            status()
+        }
+        val revoked=revoke?.let { refresh->runCatching { !post("revoke",mapOf("client_id" to "mcode-public",
+            "token_type_hint" to "refresh_token","token" to refresh)).has("error") }.getOrDefault(false) } ?: true
+        return (if(revoke!=null) status() else state)+("revoked" to revoked)
     }
     fun checkEpoch(value:String){if(value!=epoch) throw AccountError("STALE")}
     fun authorize(value:String,claim:Boolean):String {
-        checkEpoch(value)
-        if(claim){require(ticket==epoch); ticket=null}
-        return lease()
+        val id=synchronized(this){
+            checkEpoch(value)
+            if(claim){require(ticket==epoch); ticket=null}
+            active
+        }
+        return credential(value,id,false).getString("access")
     }
+    @Synchronized fun version()=epoch
     fun checked(value:String,canClaim:Boolean){
         checkEpoch(value)
         ticket=if(canClaim) epoch else null
     }
-    fun modelRoute():Route {
+    @Synchronized fun modelRoute():Route {
         val first=active
         val version=epoch
         require(rows.optJSONObject(first)?.has("login")==true)
-        val candidates=if(root.optBoolean("auto") && pending==null) listOf(first)+ids().filter {it!=first && rows.getJSONObject(it).has("login")} else listOf(first)
-        return Route(candidates,{id-> synchronized(this){
+        val candidates=if(root.optBoolean("auto") && pending==null) uniqueIds() else listOf(first)
+        return Route(candidates,{id-> synchronized(this){ require(id in candidates && id in uniqueIds()) }
+            val access=credential(version,id,false).getString("access")
+            synchronized(this){ checkEpoch(version); require(id in uniqueIds()); access } },{id->synchronized(this){
             checkEpoch(version)
-            slot(id).lease()
-        }},{id->synchronized(this){
-            checkEpoch(version)
+            require(id in candidates && id in uniqueIds())
             if(id!=active){
                 require(pending==null)
                 persist {r,_->r.put("active",id)}
