@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'bunny_poll_policy.dart';
 import 'bunny_chat_recovery.dart';
 import 'bunny_mmx.dart';
@@ -590,7 +591,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   @override
-  void didHaveMemoryPressure() => _markdownCache.clear();
+  void didHaveMemoryPressure() {
+    _warmTimer?.cancel();
+    _markdownCache.clear();
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -651,6 +655,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (widget.taskChat == null || widget.client == null) client.close();
     _draftFocus.dispose();
     draft.dispose();
+    _warmTimer?.cancel();
     _mountedRows.clear();
     _showJumpToBottom.dispose();
     _markdownCache.clear();
@@ -667,8 +672,55 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
   }
 
+  double? _dragOrigin;
+  Timer? _warmTimer;
+
+  void _warmAfterScroll(ScrollMetrics metrics) {
+    final from = _dragOrigin;
+    _dragOrigin = null;
+    if (from == null || !_canPoll || waiting || metrics.outOfRange) return;
+    final travel = metrics.pixels - from;
+    if (travel.abs() < metrics.viewportDimension) return;
+    final version = generation;
+    _warmTimer?.cancel();
+    // At most one text-only preparation for the next swipe. Do not retain
+    // the old history or create a widget, decode an image or schedule a frame.
+    // Skip busy frames rather than requeueing an idle task during animation.
+    _warmTimer = Timer(const Duration(milliseconds: 80), () {
+      if (!mounted || SchedulerBinding.instance.transientCallbackCount != 0 || generation != version ||
+          !_canPoll || waiting || !scroll.hasClients || scroll.position.isScrollingNotifier.value) return;
+      final index = _history;
+      if (index == null) return;
+      final step = travel > 0 ? -1 : 1;
+      int? edge;
+      for (final id in _mountedRows.keys) {
+        final i = index.positions[id];
+        if (i != null && (edge == null || (i - edge) * step > 0)) edge = i;
+      }
+      if (edge == null) return;
+      for (var i = 1; i <= 3; i++) {
+        final next = edge + step * i;
+        if (next < 0 || next >= index.regular.length) break;
+        final row = index.regular[next];
+        final text = row['text'];
+        if (row['role'] == 'assistant' && row['ask'] == null && row['files'] == null &&
+            row['taskReport'] == null && row['failure'] == null && text is String &&
+            text.length >= 512 && text.length <= 4096 && !text.contains('<')) {
+          _markdownCache.warm(text);
+          break;
+        }
+      }
+    });
+  }
+
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) return false;
+    if (notification is ScrollStartNotification) {
+      _warmTimer?.cancel();
+      _dragOrigin = notification.dragDetails == null ? null : notification.metrics.pixels;
+    } else if (notification is ScrollEndNotification) {
+      _warmAfterScroll(notification.metrics);
+    }
     if (notification is! ScrollUpdateNotification) return false;
     final drag = notification.dragDetails;
     if (drag == null || drag.delta.dy == 0) return false;
