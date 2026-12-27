@@ -1,4 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.runtime
+import io.github.ccch1mneyyy.dsh_app.diagnostics.BunnyServiceFacts
 
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 import android.app.Notification
@@ -157,6 +158,7 @@ class DshService : Service() {
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dsh-app:runtime").apply {
             setReferenceCounted(false)
             acquire()
+            BunnyServiceFacts.dshLock = java.lang.ref.WeakReference(this)
         }
     }
 

@@ -78,7 +78,12 @@ class FrameWindow {
       if (ui * hz > 1000000 || raster * hz > 1000000) over++;
     }
     if (_frames.length == capacity) {
-      _frames.removeFirst();
+      final old = _frames.removeFirst();
+      final prior = old.hz;
+      if (prior != null) {
+        budgeted--;
+        if (old.ui * prior > 1000000 || old.raster * prior > 1000000) over--;
+      }
       discarded++;
     }
     _frames.add((at: at, ui: ui, raster: raster, span: span, tags: m?.tags ?? Scene.unknown.bit, hz: hz));
@@ -155,6 +160,9 @@ Map<String, Object> summarizeFrames(List<FrameRow> rows, int start) {
     };
   }
 
+  // Rank by the slower stage against that frame's budget, never by their sum.
+  double pressure(FrameRow r) => (r.ui > r.raster ? r.ui : r.raster) * (r.hz ?? 0);
+  final spikes = rows.where((r) => pressure(r) > 1000000).toList()..sort((a, b) => pressure(b).compareTo(pressure(a)));
   final rates = <double>{};
   var mask = 0;
   for (final r in rows) {
@@ -170,6 +178,20 @@ Map<String, Object> summarizeFrames(List<FrameRow> rows, int start) {
       for (final s in Scene.values)
         if (mask & s.bit != 0) s.name: stats(s),
     },
+    'worstStages': [
+      for (final r in spikes.take(12))
+        {
+          'offsetUs': r.at - start,
+          'hz': r.hz!,
+          'buildUs': r.ui,
+          'rasterUs': r.raster,
+          'spanUs': r.span,
+          'scenes': [
+            for (final s in Scene.values)
+              if (r.tags & s.bit != 0) s.name,
+          ],
+        },
+    ],
     'budgets': [
       for (final hz in rates) {'hz': hz, 'budgetUs': 1000000 / hz},
     ],

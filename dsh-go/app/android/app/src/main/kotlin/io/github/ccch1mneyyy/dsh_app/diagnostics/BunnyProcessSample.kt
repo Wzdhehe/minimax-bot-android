@@ -10,10 +10,10 @@ import android.os.SystemClock
 
 // Called on demand by the UI process. Counters describe this process, while
 // battery capacity and thermal status are device-wide, not per-app energy.
-internal fun bunnyProcessSample(context: Context): Map<String, Any> = buildMap {
+internal fun bunnyProcessSample(context: Context, detailed: Boolean = false): Map<String, Any> = buildMap {
     put("uptimeMs", SystemClock.elapsedRealtime())
     put("cpuMs", Process.getElapsedCpuTime())
-    runCatching { resources(context) }
+    if (detailed) runCatching { resources(context) }
     runCatching {
         val battery = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -31,6 +31,7 @@ internal fun bunnyProcessSample(context: Context): Map<String, Any> = buildMap {
 // from a missing ActivityManager row.
 internal object BunnyServiceFacts {
     @Volatile var botForeground = false
+    @Volatile var dshLock: java.lang.ref.WeakReference<PowerManager.WakeLock>? = null
     val noticePolls = java.util.concurrent.atomic.AtomicLong()
 }
 
@@ -41,6 +42,7 @@ private fun MutableMap<String, Any>.resources(context: Context) {
     put("nativeAllocatedBytes", android.os.Debug.getNativeHeapAllocatedSize())
     put("javaThreadsEstimate", Thread.activeCount())
     put("botForegroundService", BunnyServiceFacts.botForeground)
+    put("dshRuntimeWakeLockHeld", BunnyServiceFacts.dshLock?.get()?.isHeld == true)
     put("noticePolls", BunnyServiceFacts.noticePolls.get())
     runCatching {
         val manager = context.getSystemService(android.app.ActivityManager::class.java) ?: return@runCatching

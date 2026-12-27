@@ -52,7 +52,29 @@ class BunnyAskCard extends StatefulWidget {
   State<BunnyAskCard> createState() => _BunnyAskCardState();
 }
 
-class _BunnyAskCardState extends State<BunnyAskCard> {
+class _BunnyAskCardState extends State<BunnyAskCard> with WidgetsBindingObserver {
+  bool _tickerEnabled = true;
+  bool _foreground = true;
+  bool get _paintCountdown => _tickerEnabled && _foreground;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final enabled = TickerMode.valuesOf(context).enabled;
+    if (enabled == _tickerEnabled) return;
+    _tickerEnabled = enabled;
+    _syncTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final visible = state == AppLifecycleState.resumed;
+    if (_foreground == visible) return;
+    _foreground = visible;
+    _syncTimer();
+    if (_paintCountdown && _timer != null) _tick();
+  }
+
   Timer? _timer;
   bool _expanded = false;
   bool _autoSkipped = false;
@@ -135,6 +157,9 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   @override
   void initState() {
     super.initState();
+    final binding = WidgetsBinding.instance;
+    binding.addObserver(this);
+    _foreground = binding.lifecycleState == null || binding.lifecycleState == AppLifecycleState.resumed;
     _expanded = _status == 'pending';
     _syncTimer();
   }
@@ -142,7 +167,9 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
   @override
   void didUpdateWidget(covariant BunnyAskCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.messageId != widget.messageId || oldWidget.ask['status'] != widget.ask['status']) {
+    if (oldWidget.messageId != widget.messageId || oldWidget.ask['status'] != widget.ask['status'] ||
+        oldWidget.ask['expiresAt'] != widget.ask['expiresAt'] || oldWidget.panel != widget.panel ||
+        oldWidget.ask['createdAt'] != widget.ask['createdAt'] || oldWidget.timeoutSeconds != widget.timeoutSeconds) {
       if (oldWidget.messageId != widget.messageId) {
         _autoSkipped = false;
         for (final controller in _custom.values) {
@@ -161,6 +188,20 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
     _timer?.cancel();
     _timer = null;
     if (widget.panel) return; // Queue owns the deadline even while minimized.
+    if (!_paintCountdown) {
+      // Suppress repaint ticks only. Keep the same absolute approval deadline.
+      if (_status == 'pending' && !_autoSkipped) {
+        _timer = Timer(Duration(seconds: _remaining), () {
+          if (!mounted) return;
+          if (_remaining > 0) {
+            _syncTimer();
+          } else {
+            _tick();
+          }
+        });
+      }
+      return;
+    }
     if (_status == 'pending' || (_status == 'skipped' && !_isPermission && _remaining > 0)) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     }
@@ -168,7 +209,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
 
   void _tick() {
     if (!mounted) return;
-    setState(() {});
+    if (_paintCountdown) setState(() {});
     if (_remaining <= 0) _timer?.cancel();
     if (_status == 'pending' && _remaining <= 0 && !_autoSkipped) {
       _autoSkipped = true;
@@ -180,6 +221,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     for (final controller in _custom.values) {
       controller.dispose();

@@ -26,6 +26,7 @@ import '../ui/theme/app_theme.dart' show dshSystemOverlay;
 import '../ui_config/ui_config_state.dart';
 import 'bunny_art.dart';
 import 'bunny_diagnostics.dart';
+import 'bunny_performance.dart';
 import 'bunny_ask_card.dart';
 import 'bunny_attachments.dart';
 import 'bunny_local_files.dart';
@@ -626,6 +627,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    bunnyLog.performance.signal(this,null);
     if (widget.taskChat == null) bunnyLog.unwatchFrames();
     BunnyBrowser.state.removeListener(_browserChanged);
     WidgetsBinding.instance.removeObserver(this);
@@ -3360,12 +3362,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final topPad = topInset + 12;
     final bottomPad = _composerHeight + 8;
     final listPadding = EdgeInsets.fromLTRB(16, topPad, 16, bottomPad);
-    return ScrollConfiguration(
+    final surface = ScrollConfiguration(
       behavior: bunnyNoStretchScrollBehavior,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: dshSystemOverlay(theme.brightness),
         child: Scaffold(
           key: _scaffoldKey,
+          onDrawerChanged: (open) => bunnyLog.performance.signal(this,open ? Scene.sidebar : null),
           resizeToAvoidBottomInset: true,
           drawer: wide
               ? null
@@ -3633,6 +3636,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ),
       ),
     );
+    return PerformancePage(bunnyLog.performance, Scene.mainChat.bit |
+      (waiting ? Scene.thinking.bit : 0) |
+      (waiting && _widgetDraft?.isNotEmpty == true ? Scene.stream.bit : 0) |
+      (busy || loadingOlder ? Scene.history.bit : 0) |
+      (pendingPermissions.isNotEmpty ? Scene.approval.bit : 0), child: surface);
   }
 }
 

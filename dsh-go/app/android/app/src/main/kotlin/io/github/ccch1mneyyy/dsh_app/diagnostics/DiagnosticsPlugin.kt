@@ -48,7 +48,7 @@ class DiagnosticsPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "bunnySample" -> background(result) { bunnyProcessSample(context) }
+            "bunnySample" -> background(result) { bunnyProcessSample(context, call.arguments == true) }
             "bunnyStorage" -> background(result) { bunnyStorage(context) }
             "info" -> background(result) { mapOf("app" to app(), "device" to device(), "manifest" to manifest(), "voice" to VoiceDiagnostics.snapshot(context)) }
             "engineLog" -> {

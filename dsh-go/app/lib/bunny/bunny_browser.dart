@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'bunny_diagnostics.dart' show bunnyLog;
+import 'bunny_performance.dart' as perf;
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
@@ -131,6 +133,19 @@ class BunnyBrowserCard extends StatefulWidget {
 }
 
 class _BrowserCardState extends State<BunnyBrowserCard> {
+  @override
+  void dispose() {
+    bunnyLog.performance.signal(this, null);
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    bunnyLog.performance.signal(this, ModalRoute.isCurrentOf(context) == false ||
+        !TickerMode.valuesOf(context).enabled ? null : perf.Scene.browser);
+  }
+
   bool busy = false;
   bool get zh => Localizations.localeOf(context).languageCode == 'zh';
   Future<void> command(String name) async {

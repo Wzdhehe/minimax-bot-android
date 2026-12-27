@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
 import 'dart:collection';
+
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show FrameTiming;
+import 'dart:ui' show FrameTiming, FramePhase;
 
-import 'package:flutter/foundation.dart' show kReleaseMode, kProfileMode;
+import 'package:flutter/foundation.dart' show kReleaseMode, kProfileMode, compute;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -12,8 +14,23 @@ import 'package:flutter/services.dart';
 
 import '../diagnostics/app_error_log.dart';
 import '../diagnostics/diagnostics_channel.dart';
+import 'bunny_performance.dart';
+import 'bunny_frame_window.dart' show FrameRow, summarizeFrames;
 
 final bunnyLog = BunnyLog();
+
+String _renderReport(Map<String, Object?> data) {
+  final perf = data['performance'] as Map<String, Object>;
+  final rows = perf.remove('_rows') as List<FrameRow>?;
+  if (rows != null) perf.addAll(summarizeFrames(rows, perf.remove('_start') as int));
+  return const JsonEncoder.withIndent('  ').convert(data);
+}
+
+const _mode = kReleaseMode
+    ? 'release'
+    : kProfileMode
+    ? 'profile'
+    : 'debug';
 
 // Store only known labels. Never retain bodies, identifiers or exception text.
 class BunnyLog {
@@ -233,23 +250,17 @@ class BunnyLog {
   static const _stages = {'turn', 'executor', 'approval', 'tool', 'model'};
   static const _modes = {'default', 'auto', 'bypassPermissions'};
   static const _roles = {'assistant', 'task'};
-  static const _phases = {
-    'loading',
-    'ready',
-    'timeout',
-    'network',
-    'blocked',
-    'interrupted',
-    'paused',
-    'failed',
-  };
+  static const _phases = {'loading', 'ready', 'timeout', 'network', 'blocked', 'interrupted', 'paused', 'failed'};
   final _requests = <String, Map<String, int>>{};
   final _faults = Queue<Map<String, Object>>();
   final _samples = Queue<Map<String, Object>>();
+  final performance = BunnyPerformance();
+  int? _entryStart;
+  final _entry = <String, int>{};
   final _frames = <String, int>{};
   final _elapsed = Stopwatch()..start();
   int _nextSample = 0;
-  bool _sampling = false;
+  void Function()? _cancelRead;
   String? _lastBrowser;
   String _lifecycle = 'unknown';
   int _watchers = 0;
@@ -258,6 +269,8 @@ class BunnyLog {
 
   void watchFrames() {
     if (++_watchers == 1) {
+      _entryStart = performance.clock();
+      _entry.clear();
       WidgetsBinding.instance.addTimingsCallback(_timings);
       _lifecycle = WidgetsBinding.instance.lifecycleState?.name ?? 'unknown';
       sample();
@@ -265,12 +278,31 @@ class BunnyLog {
   }
 
   void unwatchFrames() {
-    if (_watchers > 0 && --_watchers == 0) WidgetsBinding.instance.removeTimingsCallback(_timings);
+    if (_watchers > 0 && --_watchers == 0) {
+      WidgetsBinding.instance.removeTimingsCallback(_timings);
+      performance.stop(disposing: true);
+      _cancelRead?.call();
+      _cancelRead = null;
+    }
   }
 
   void _timings(List<FrameTiming> batch) {
+    if (performance.collecting) performance.timing(batch);
     for (final frame in batch) {
-      frameSample(frame.buildDuration.inMicroseconds, frame.rasterDuration.inMicroseconds);
+      final ui = frame.buildDuration.inMicroseconds, raster = frame.rasterDuration.inMicroseconds;
+      frameSample(ui, raster);
+      final start = _entryStart;
+      if (start == null) continue;
+      final since = frame.timestampInMicroseconds(FramePhase.buildStart) - start;
+      if (since > 5000000) {
+        _entryStart = null;
+      } else if (since >= 0) {
+        _entry['count'] = (_entry['count'] ?? 0) + 1;
+        if (ui > (_entry['maxBuildUs'] ?? 0)) _entry['maxBuildUs'] = ui;
+        if (raster > (_entry['maxRasterUs'] ?? 0)) _entry['maxRasterUs'] = raster;
+        final span = frame.totalSpan.inMicroseconds;
+        if (span > (_entry['maxSpanUs'] ?? 0)) _entry['maxSpanUs'] = span;
+      }
     }
   }
 
@@ -288,9 +320,18 @@ class BunnyLog {
   }
 
   Future<void> sample({bool force = false}) async {
-    if (_sampling || (!force && _elapsed.elapsedMilliseconds < _nextSample)) return;
+    if (_cancelRead != null || (!force && _elapsed.elapsedMilliseconds < _nextSample)) return;
     _nextSample = _elapsed.elapsedMilliseconds + 30000;
-    _sampling = true;
+    final cancelled = Completer<Map<String, dynamic>?>();
+    late final Timer timeout;
+    void cancel() {
+      timeout.cancel();
+      if (!cancelled.isCompleted) cancelled.complete(null);
+    }
+
+    timeout = Timer(const Duration(seconds: 1), cancel);
+    _cancelRead = cancel;
+    final generation = performance.epoch, sampleAt = performance.clock();
     try {
       final row = <String, Object>{
         'atMs': DateTime.now().millisecondsSinceEpoch,
@@ -300,23 +341,50 @@ class BunnyLog {
         'frames': {..._frames},
       };
       try {
-        final raw = await const MethodChannel('dsh/diagnostics')
-            .invokeMapMethod<String, dynamic>('bunnySample')
-            .timeout(const Duration(seconds: 1));
-        for (final key in ['uptimeMs', 'cpuMs', 'thermalStatus', 'batteryPercent']) {
+        final raw = await Future.any([
+          const MethodChannel('dsh/diagnostics')
+              .invokeMapMethod<String, dynamic>('bunnySample', force || performance.active),
+          cancelled.future,
+        ]);
+        for (final key in [
+          'uptimeMs',
+          'cpuMs',
+          'thermalStatus',
+          'batteryPercent',
+          'javaUsedBytes',
+          'javaLimitBytes',
+          'nativeAllocatedBytes',
+          'javaThreadsEstimate',
+          'systemAvailBytes',
+          'processImportance',
+          'visibleOtherUidPeers',
+          'noticePolls',
+        ]) {
           final n = _number(raw?[key]);
           if (n != null) row[key] = n;
         }
-        for (final key in ['charging', 'powerSave']) {
+        final temp = raw?['batteryDeciC'];
+        if (temp is int && temp >= -500 && temp <= 1200) row['batteryDeciC'] = temp;
+        for (final key in [
+          'charging',
+          'powerSave',
+          'systemLowMemory',
+          'botForegroundService',
+          'dshRuntimeWakeLockHeld',
+          'nodeProcessObserved',
+        ]) {
           if (raw?[key] is bool) row[key] = raw![key] as bool;
         }
       } catch (_) {}
+      if (_cancelRead != cancel) return;
       if (_samples.length >= 32) _samples.removeFirst();
       _samples.add(row);
+      performance.resource(generation, sampleAt, row);
     } catch (_) {
       // Diagnostics cannot break a task or block rendering.
     } finally {
-      _sampling = false;
+      timeout.cancel();
+      if (_cancelRead == cancel) _cancelRead = null;
     }
   }
 
@@ -499,10 +567,31 @@ class BunnyLog {
       };
       const sizes = ['files', 'directories', 'logicalBytes', 'allocatedBytes', 'largestFileAllocatedBytes'];
       const categories = [
-        'webView', 'cache', 'codeCache', 'ubuntuKernel', 'ubuntuRoot', 'ubuntuStaging',
-        'ubuntuOtherCache', 'ubuntuJobs', 'ubuntuTransfer', 'ubuntuOther', 'backups',
-        'wal', 'sqliteAux', 'databases', 'workspace', 'botState', 'mmx', 'logs',
-        'legacyStaging', 'legacyRuntime', 'legacyModules', 'preferences', 'flutter', 'otherPrivate', 'other',
+        'webView',
+        'cache',
+        'codeCache',
+        'ubuntuKernel',
+        'ubuntuRoot',
+        'ubuntuStaging',
+        'ubuntuOtherCache',
+        'ubuntuJobs',
+        'ubuntuTransfer',
+        'ubuntuOther',
+        'backups',
+        'wal',
+        'sqliteAux',
+        'databases',
+        'workspace',
+        'botState',
+        'mmx',
+        'logs',
+        'legacyStaging',
+        'legacyRuntime',
+        'legacyModules',
+        'preferences',
+        'flutter',
+        'otherPrivate',
+        'other',
       ];
       final groups = raw['groups'] as Map;
       return {
@@ -539,7 +628,18 @@ class BunnyLog {
           .invokeMapMethod<String, dynamic>('status')
           .timeout(const Duration(seconds: 2));
     } catch (_) {}
-    return const JsonEncoder.withIndent('  ').convert({
+    final storage = await _storage();
+    await performance.settled;
+    final perf = performance.snapshot();
+    perf['first5sAfterAttach'] = {..._entry};
+    perf['build'] = {
+      'mode': _mode,
+      'dart': Platform.version.split(' ').first,
+      'flutter': const String.fromEnvironment('FLUTTER_VERSION', defaultValue: 'UNKNOWN'),
+      for (final key in ['android', 'model', 'sdkInt']) key: facts.device[key] ?? 'UNKNOWN',
+    };
+    final data = <String, Object?>{
+      'performance': perf,
       'schema': 'bunny-diagnostics-v1',
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'scope': 'current app process',
@@ -561,7 +661,7 @@ class BunnyLog {
       'requests': _requests,
       'uiProcessSamples': _samples.toList(),
       'frameStages': _frames,
-      'storage': await _storage(),
+      'storage': storage,
       'processRssBytes': ProcessInfo.currentRss,
       'runtime': {'phase': _safe(status?['phase']), 'code': _safe(status?['code'])},
       'errors': [
@@ -579,7 +679,10 @@ class BunnyLog {
       if (_contextMetrics != null) 'contextMetrics': _contextMetrics,
       'observedTaskTools': _tools.values.toList(),
       'events': _events.toList(),
-    });
+    };
+    // Widget test fake clocks cannot progress spawned isolates.
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return _renderReport(data);
+    return compute(_renderReport, data, debugLabel: 'bunny.diagnostics');
   }
 }
 
@@ -608,7 +711,28 @@ Future<void> exportBunnyLog(
                   zh ? '包含近期请求、审批和工具状态、脱敏错误码、设备型号、分类存储统计及性能采样。无聊天正文、附件或密钥。请核对后选择保存位置。' : 'Recent requests, approval and tool status, sanitized error codes, device model, storage totals and performance samples. No chat text, attachments or keys. Review before saving.',
                 ),
                 const Divider(),
-                SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                if (text.length <= 16000)
+                  SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))
+                else
+                  SizedBox(
+                    height: MediaQuery.sizeOf(ctx).height * .36,
+                    child: ListView.builder(
+                      primary: false,
+                      itemCount: (text.length + 4095) ~/ 4096,
+                      itemBuilder: (_, i) {
+                        int edge(int index) {
+                          if (index >= text.length) return text.length;
+                          final unit = text.codeUnitAt(index);
+                          return unit >= 0xdc00 && unit <= 0xdfff ? index - 1 : index;
+                        }
+
+                        return SelectableText(
+                          text.substring(edge(i * 4096), edge((i + 1) * 4096)),
+                          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                        );
+                      },
+                    ),
+                  ),
               ],
             ),
           ),
@@ -621,15 +745,12 @@ Future<void> exportBunnyLog(
     );
     if (save != true || !context.mounted) return;
     final name = 'bunny-diagnostics-${DateTime.now().millisecondsSinceEpoch}.json';
-    final bytes = utf8.encode(text);
+    final bytes = Platform.environment.containsKey('FLUTTER_TEST')
+        ? utf8.encode(text)
+        : await compute(utf8.encode, text);
     final result = saveFile != null
         ? await saveFile(name, bytes)
-        : await FilePicker.saveFile(
-            fileName: name,
-            bytes: bytes,
-            mimeType: 'application/json',
-            dialogTitle: title,
-          );
+        : await FilePicker.saveFile(fileName: name, bytes: bytes, mimeType: 'application/json', dialogTitle: title);
     if (result != null && messenger.mounted) {
       messenger.showSnackBar(SnackBar(content: Text(zh ? '诊断日志已保存' : 'Diagnostics saved')));
     }

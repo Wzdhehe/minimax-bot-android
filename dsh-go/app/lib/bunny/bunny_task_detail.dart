@@ -9,6 +9,8 @@ import 'bunny_poll_policy.dart';
 import 'bunny_files.dart';
 import 'bunny_execution.dart';
 import 'bunny_home.dart';
+import 'bunny_performance.dart';
+import 'bunny_diagnostics.dart';
 import 'bunny_history.dart';
 import '../l10n/l10n.dart';
 import 'bunny_local_files.dart';
@@ -630,7 +632,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     if (pending != null) {
       _phonePrompts.offer(context, pending, title, () => _task?.pendingRequest, _resolveTaskPermission);
     }
-    return BunnyHome(
+    final surface = BunnyHome(
       client: widget.client,
       picker: widget.picker,
       settings: widget.settings,
@@ -794,6 +796,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         ),
       ),
     );
+    return PerformancePage(bunnyLog.performance, Scene.taskChat.bit |
+      (_loading || _loadingMore ? Scene.history.bit : 0) |
+      (pending?.kind == 'permission' ? Scene.approval.bit : 0), child: surface);
   }
 
   Widget _requestCard(BunnyTaskRequest request, {bool pending = false}) {

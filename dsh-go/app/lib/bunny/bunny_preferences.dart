@@ -240,7 +240,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
       trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.outline),
       onTap: busy ? null : () => _run(action ?? () => home._setting(id)),
     );
-    return Scaffold(
+    final surface = Scaffold(
       appBar: AppBar(title: Text(l.bunnyPrefSettings)),
       body: SafeArea(
         child: Center(
@@ -417,6 +417,8 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                     tile('cache', Icons.cleaning_services_outlined, l.bunnyPrefCache, action: _cleanCache),
                   ]),
                   section(l.bunnyNavAbout, [
+                    PerformanceTile(bunnyLog.performance, () => bunnyLog.sample(force: true),
+                      zh: Localizations.localeOf(context).languageCode == 'zh'),
                     tile('diagnostics', Icons.description_outlined,
                       home.label('导出诊断日志', 'Export diagnostics'),
                       action: () => exportBunnyLog(context, runtimeTrace: home.client._diagnostics),
@@ -438,5 +440,6 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
         ),
       ),
     );
+    return PerformancePage(bunnyLog.performance, Scene.settings.bit, child: surface);
   }
 }

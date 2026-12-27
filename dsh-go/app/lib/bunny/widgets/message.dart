@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../bunny_diagnostics.dart' show bunnyLog;
+import '../bunny_performance.dart' as perf;
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -91,6 +93,13 @@ class _Card extends StatefulWidget {
 }
 
 class _CardState extends State<_Card> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    bunnyLog.performance.signal(this, ModalRoute.isCurrentOf(context) == false ||
+        !TickerMode.valuesOf(context).enabled ? null : perf.Scene.widgets);
+  }
+
   static _CardState? playing;
   late final animation = AnimationController(vsync: this, duration: const Duration(seconds: 5));
   final hidden = <int>{};
@@ -191,6 +200,7 @@ class _CardState extends State<_Card> with SingleTickerProviderStateMixin, Widge
 
   @override
   void dispose() {
+    bunnyLog.performance.signal(this,null);
     stop();
     animation.dispose();
     WidgetsBinding.instance.removeObserver(this);
