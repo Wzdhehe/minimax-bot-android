@@ -1,0 +1,566 @@
+{
+  "meta": {
+    "task": "T-MCode-Bunny-Reliability-V6",
+    "baseline": "3eb06818ad3389ccb59612d82917d8f9d478d97d",
+    "generatedAt": "2026-12-27T05:35:00.000Z",
+    "method": "Static grep of all production creation points + Stage 1 dynamic checks + Stage 4 fault tests; test/fixture files excluded from product creation points.",
+    "evidenceLevels": [
+      "EXECUTED_MOBILE",
+      "STATIC_CONFIRMED",
+      "BLOCKED",
+      "UNKNOWN"
+    ],
+    "notes": [
+      "Node timer sites: 14 host + 6 probe + 3 android-bridge cjs; runtime/bunny-ubuntu JS creates no timers.",
+      "All long-lived timers call unref(); Stage 1 asserts active Timeout count returns to 0.",
+      "Flutter/Kotlin/Java conclusions are static only because the sandbox has no Flutter/Dart/JDK/Kotlin/Gradle/adb."
+    ]
+  },
+  "summary": {
+    "classes": 18,
+    "executedMobile": 7,
+    "staticConfirmed": 11,
+    "defects": [
+      "DEF-V6-001"
+    ]
+  },
+  "resources": [
+    {
+      "id": "node-timers-host",
+      "layer": "node-host",
+      "class": "timer",
+      "name": "host 定时器（14 个生产创建点）",
+      "creation": [
+        "dsh-go/runtime/minimax-bot-host/bunny-schedules.mjs:399",
+        "dsh-go/runtime/minimax-bot-host/bunny-schedules.mjs:581",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs:525",
+        "dsh-go/runtime/minimax-bot-host/bunny-maintenance.mjs:177",
+        "dsh-go/runtime/minimax-bot-host/bunny-chief-wake.mjs:70",
+        "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs:611",
+        "dsh-go/runtime/minimax-bot-host/bunny-code-executor.mjs:457",
+        "dsh-go/runtime/minimax-bot-host/bunny-child-sessions.mjs:87",
+        "dsh-go/runtime/minimax-bot-host/bunny-background-turns.mjs:124",
+        "dsh-go/runtime/minimax-bot-host/provider-broker.mjs:32",
+        "dsh-go/runtime/minimax-bot-host/native-probe-client.mjs:24",
+        "dsh-go/runtime/minimax-bot-host/model-sdk-fetch.mjs:35",
+        "dsh-go/runtime/minimax-bot-host/model-fd-client.mjs:42",
+        "dsh-go/runtime/minimax-bot-host/model-broker.mjs:269"
+      ],
+      "owner": "各 create* 工厂实例（调用方持有，无模块级全局）",
+      "normalRelease": [
+        "schedules.close(): clearInterval + abort + allSettled",
+        "reportWake.close(): abort + clearTimeout",
+        "一次性超时 timer 在 finally/finish 中 clearTimeout",
+        "maintenance.touch() 先 clearTimeout 旧 timer"
+      ],
+      "abnormalRelease": [
+        "进程退出：多数长期 timer 已 unref()，不会阻止退出",
+        "abort 路径：由 AbortController 驱动并清理监听"
+      ],
+      "recovery": "持久闸门（schedules dispatching→unknown、report reply 主键认领）避免崩溃后重放",
+      "risk": "low",
+      "evidence": "EXECUTED_MOBILE",
+      "verifiedBy": [
+        "tests/s1-resource-lifecycle.test.mjs 用例 1-6",
+        "tests/s4-approval.test.mjs",
+        "tests/s4-storage-schedule.test.mjs"
+      ]
+    },
+    {
+      "id": "node-timers-probe",
+      "layer": "node-probe",
+      "class": "timer",
+      "name": "probe 定时器（6 个生产创建点）",
+      "creation": [
+        "dsh-go/tooling/android-node-probe/bunny-wake-runtime.mjs:18",
+        "dsh-go/tooling/android-node-probe/bunny-ubuntu-inputs.mjs:17",
+        "dsh-go/tooling/android-node-probe/bunny-ubuntu-inputs.mjs:135",
+        "dsh-go/tooling/android-node-probe/bunny-stream-v3.mjs:70",
+        "dsh-go/tooling/android-node-probe/bunny-preview.mjs:1573",
+        "dsh-go/tooling/android-node-probe/bunny-chief-wake.mjs:70"
+      ],
+      "owner": "wakeRuntime / staging / admission / streamSafely / preview / chiefWake",
+      "normalRelease": [
+        "wakeRuntime.close(): 清 timer 并 cancel",
+        "staging discard/过期/drop: clearTimeout + delete",
+        "admission finally 从 queue 移除",
+        "streamSafely 结束清 idle timer"
+      ],
+      "abnormalRelease": [
+        "全部 unref()；被取消时由 abort 立即退出等待"
+      ],
+      "recovery": "staging 10 分钟自动过期；chief wake 由 close 清理",
+      "risk": "low",
+      "evidence": "EXECUTED_MOBILE",
+      "verifiedBy": [
+        "tests/s1-resource-lifecycle.test.mjs 用例 1/5/6/9"
+      ]
+    },
+    {
+      "id": "node-timers-bridge",
+      "layer": "android-bridge-cjs",
+      "class": "timer",
+      "name": "node-fd-probe 启动探针定时器（3 处）",
+      "creation": [
+        "dsh-go/tooling/android-node-probe/src/main/js/node-fd-probe.cjs:64",
+        "dsh-go/tooling/android-node-probe/src/main/js/node-fd-probe.cjs:242",
+        "dsh-go/tooling/android-node-probe/src/main/js/node-fd-probe.cjs:255"
+      ],
+      "owner": "启动探针进程（生命周期短）",
+      "normalRelease": [
+        "finally clearTimeout（242/255）",
+        "100ms abort 用于消费测试（64）"
+      ],
+      "abnormalRelease": [
+        "进程退出回收"
+      ],
+      "recovery": "不适用",
+      "risk": "low",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": []
+    },
+    {
+      "id": "node-abort-stream",
+      "layer": "node-host+probe",
+      "class": "abort-controller",
+      "name": "流式模型/工具取消与超时",
+      "creation": [
+        "dsh-go/tooling/android-node-probe/bunny-stream-v3.mjs (streamSafely)",
+        "dsh-go/runtime/minimax-bot-host/native-probe-client.mjs:22-27",
+        "dsh-go/runtime/minimax-bot-host/model-sdk-fetch.mjs:30-44",
+        "dsh-go/runtime/minimax-bot-host/model-fd-client.mjs:41-43",
+        "dsh-go/runtime/minimax-bot-host/model-broker.mjs:268-275",
+        "dsh-go/runtime/minimax-bot-host/bunny-schedules.mjs:398-410",
+        "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs:606-615",
+        "dsh-go/runtime/minimax-bot-host/bunny-code-executor.mjs:446-462",
+        "dsh-go/runtime/minimax-bot-host/provider-broker.mjs:31-34"
+      ],
+      "owner": "每次调用一个 controller；监听器挂在外层 signal 上",
+      "normalRelease": [
+        "finally clearTimeout + removeEventListener('abort')",
+        "socket.destroy()（model-fd-client）",
+        "controller.abort() 结束异步"
+      ],
+      "abnormalRelease": [
+        "调用方 signal 已 abort 时立即抛 broker_cancelled，不建立连接"
+      ],
+      "recovery": "首事件前最多重试 2 次（共 3 次尝试）；已提交事件不重放；额度/冲突不重试",
+      "risk": "low",
+      "evidence": "EXECUTED_MOBILE",
+      "verifiedBy": [
+        "tests/s1-resource-lifecycle.test.mjs 用例 5/6/7",
+        "tests/s4-stream-context.test.mjs",
+        "tests/s4-approval.test.mjs"
+      ]
+    },
+    {
+      "id": "node-sqlite",
+      "layer": "node-host+probe",
+      "class": "sqlite-connection",
+      "name": "SQLite 连接、预编译语句与 WAL",
+      "creation": [
+        "dsh-go/tooling/android-node-probe/bunny-preview.mjs:1762-1769 (open('state.db')/open('bunny.db'))",
+        "dsh-go/tooling/android-node-probe/bunny-permissions.mjs:53-100",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-events.mjs (events table)",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs:509-519",
+        "dsh-go/runtime/minimax-bot-host/bunny-schedules.mjs",
+        "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs",
+        "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs"
+      ],
+      "owner": "运行时入口共享连接；各 store 在连接上创建预编译语句",
+      "normalRelease": [
+        "db.close() 释放语句与 FD；测试每个临时库用例结束即 close",
+        "WAL checkpoint（TRUNCATE 于关闭前）"
+      ],
+      "abnormalRelease": [
+        "WAL 崩溃恢复由 SQLite 侧完成；busy 时调用方收到明确错误并重试（S4-17）"
+      ],
+      "recovery": "事务原子回滚（S4-16/18）；认领行恢复 needs_review（S4-07）",
+      "risk": "low",
+      "evidence": "EXECUTED_MOBILE",
+      "verifiedBy": [
+        "bench/db-scale.mjs (100..100000, fds=23, activeResources=0)",
+        "tests/s4-storage-schedule.test.mjs",
+        "soak/soak.mjs",
+        "soak/track-c.mjs"
+      ]
+    },
+    {
+      "id": "node-child-worker",
+      "layer": "node-host+probe",
+      "class": "child-process/worker",
+      "name": "PTC 执行、启动握手与子进程",
+      "creation": [
+        "dsh-go/runtime/minimax-bot-host/bunny-code-executor.mjs:446-462 (墙钟超时)",
+        "dsh-go/runtime/minimax-bot-host/bot-runtime-start.mjs:52,61-63",
+        "tests/fixtures/s4-compaction-child.mjs",
+        "tests/fixtures/s4-schedule-child.mjs"
+      ],
+      "owner": "工具调用 / 启动流程 / 测试夹具",
+      "normalRelease": [
+        "finally 清理父子 signal 监听与 timer",
+        "spawn 后等待 exit，SIGKILL 后回收"
+      ],
+      "abnormalRelease": [
+        "ingress/transport/runtime.close() 在失败路径逐一调用"
+      ],
+      "recovery": "子进程被杀后由数据库原子性保证不半提交（S4-18/20）",
+      "risk": "low",
+      "evidence": "EXECUTED_MOBILE",
+      "verifiedBy": [
+        "tests/s4-storage-schedule.test.mjs 场景 18/20"
+      ]
+    },
+    {
+      "id": "node-memory-bounded",
+      "layer": "node-host+probe",
+      "class": "memory-container",
+      "name": "诊断环/任务事件/notes/briefs/通知/派发回执/暂存槽",
+      "creation": [
+        "dsh-go/tooling/android-node-probe/bunny-runtime-diagnostics.mjs (events≤96, failures≤24, samples≤32)",
+        "dsh-go/tooling/android-node-probe/bunny-preview.mjs:1560-1578 (deferredNotices/mainQuestions)",
+        "dsh-go/tooling/android-node-probe/bunny-dispatch-receipts.mjs",
+        "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs (12/scope)",
+        "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs (7 段/15000/3100)",
+        "dsh-go/tooling/android-node-probe/bunny-ubuntu-inputs.mjs:8-40 (32 槽/64MiB/10min)"
+      ],
+      "owner": "调用方持有或 store 实例",
+      "normalRelease": [
+        "环形淘汰、定时释放、回答后移除、delete/墓碑、discard/过期"
+      ],
+      "abnormalRelease": [
+        "随进程退出回收；测试中 world.trim() 仅裁剪夹具数组，不计入产品行为"
+      ],
+      "recovery": "重启后从未答消息/DB 行重建必要状态",
+      "risk": "low",
+      "evidence": "EXECUTED_MOBILE",
+      "verifiedBy": [
+        "tests/s1-resource-lifecycle.test.mjs 用例 9/10",
+        "tests/s5-v5-regression.test.mjs",
+        "soak 三轨样本"
+      ]
+    },
+    {
+      "id": "node-http-socket",
+      "layer": "node-probe",
+      "class": "socket/http",
+      "name": "本地 Preview HTTP server 与模型 FD socket",
+      "creation": [
+        "dsh-go/tooling/android-node-probe/bunny-preview.mjs:2224 (http.createServer)",
+        "dsh-go/runtime/minimax-bot-host/model-fd-client.mjs (net socket)",
+        "dsh-go/runtime/minimax-bot-host/bot-fd-transport / bot-fd-ingress (FD 管道)"
+      ],
+      "owner": "Preview 运行时 / 每次模型请求",
+      "normalRelease": [
+        "socket.destroy() + once('close') 等待",
+        "transport.close()/ingress.close()",
+        "server 随运行时关闭"
+      ],
+      "abnormalRelease": [
+        "error 事件被吞掉避免崩溃，随后走 close/abort"
+      ],
+      "recovery": "进程重启重新绑定；FD 泄漏由启动握手的 close 路径防止",
+      "risk": "low",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "tests/s1-resource-lifecycle.test.mjs 用例 5/6 (stream idle)",
+        "soak fds 稳定"
+      ]
+    },
+    {
+      "id": "flutter-controllers",
+      "layer": "flutter",
+      "class": "controller/focus/scroll",
+      "name": "TextEditingController/ScrollController/FocusNode/AnimationController",
+      "creation": [
+        "dsh-go/app/lib/bunny/bunny_home.dart:356-358",
+        "dsh-go/app/lib/bunny/bunny_task_detail.dart:67",
+        "dsh-go/app/lib/bunny/bunny_motion.dart:83",
+        "dsh-go/app/lib/bunny/bunny_mmx.dart:78",
+        "dsh-go/app/lib/bunny/bunny_schedules.dart:546-547,600"
+      ],
+      "owner": "State 对象",
+      "normalRelease": [
+        "bunny_home.dart:628-652",
+        "bunny_task_detail.dart:196-204",
+        "bunny_motion.dart:104-108",
+        "bunny_mmx.dart:120-124",
+        "bunny_schedules.dart:624-628"
+      ],
+      "abnormalRelease": [
+        "dispose 兜底：页面卸载即释放"
+      ],
+      "recovery": "页面重建重新初始化",
+      "risk": "low (static)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "静态 grep 30 个文件成对 dispose；动态 BLOCKED"
+      ]
+    },
+    {
+      "id": "flutter-timers",
+      "layer": "flutter",
+      "class": "timer",
+      "name": "页面轮询/倒计时/动画定时器",
+      "creation": [
+        "bunny_home.dart:962,1015 (pollTimer/_taskInboxTimer)",
+        "bunny_task_detail.dart:553 (_pollTimer)",
+        "bunny_schedules.dart:120 (12s periodic, 按生命周期启停)",
+        "bunny_ask_card.dart:165 (1s periodic)",
+        "bunny_mmx.dart:114 (15s)",
+        "bunny_motion.dart:99 (1320ms periodic)"
+      ],
+      "owner": "State 对象",
+      "normalRelease": [
+        "bunny_home.dart:632-634（dispose）",
+        "bunny_task_detail.dart:123,132,199,417,543",
+        "bunny_schedules.dart:116,126",
+        "bunny_ask_card.dart:161,172,175,183",
+        "bunny_mmx.dart:109,122,129",
+        "bunny_motion.dart:104-108"
+      ],
+      "abnormalRelease": [
+        "dispose 与生命周期回调统一 cancel"
+      ],
+      "recovery": "重新进入页面重新建立",
+      "risk": "low (static)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "静态逐文件核对 cancel 调用；动态 BLOCKED"
+      ]
+    },
+    {
+      "id": "flutter-observers",
+      "layer": "flutter",
+      "class": "observer/callback",
+      "name": "WidgetsBindingObserver 与 post-frame 回调",
+      "creation": [
+        "bunny_home.dart:575",
+        "bunny_task_detail.dart:180",
+        "bunny_motion.dart:77",
+        "bunny_schedules.dart:98",
+        "bunny_browser.dart:508",
+        "bunny_mmx.dart:91"
+      ],
+      "owner": "State 对象",
+      "normalRelease": [
+        "removeObserver：bunny_home 631、bunny_task_detail 200、bunny_motion 105、bunny_schedules 125、bunny_browser 513、bunny_mmx 121"
+      ],
+      "abnormalRelease": [
+        "dispose 兜底"
+      ],
+      "recovery": "—",
+      "risk": "low (static)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "静态 grep 11 个文件 5 对 add/remove"
+      ]
+    },
+    {
+      "id": "flutter-caches",
+      "layer": "flutter",
+      "class": "cache/markdown/scroll",
+      "name": "聊天历史索引、Markdown 复用、缩略图与时间线行缓存",
+      "creation": [
+        "dsh-go/app/lib/bunny/bunny_timeline.dart (13 处 Map)",
+        "dsh-go/app/lib/bunny/bunny_home.dart (38 处 Map/缓存引用)",
+        "dsh-go/app/lib/bunny/bunny_task_detail.dart",
+        "dsh-go/app/lib/bunny/bunny_markdown.dart",
+        "dsh-go/app/lib/bunny/bunny_attachments.dart"
+      ],
+      "owner": "页面 State / 顶层隔离 store",
+      "normalRelease": [
+        "随页面 dispose 释放（bunny_timeline/bunny_home dispose）",
+        "流式草稿隔离与已挂载 Markdown/缩略图复用（提交 dfb8598/c6d08d8/870c688）"
+      ],
+      "abnormalRelease": [
+        "—"
+      ],
+      "recovery": "—",
+      "risk": "medium (未动态验证)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "10-V6-SCROLLING.md（引用既有 QA 报告，非本轮执行）",
+        "Flutter 测试 BLOCKED"
+      ]
+    },
+    {
+      "id": "android-services",
+      "layer": "android",
+      "class": "service/foreground",
+      "name": "前台服务与隔离进程服务",
+      "creation": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotRuntimeService.kt:17,22-31,67-72",
+        "runtime/DshService.kt:23,33,118-120",
+        "runtime/IsolatedBotService.kt:33,37,44,63-70,140",
+        "isolation/AgentIsolationService.kt:17,25-32",
+        "pet/PetOverlayService.kt:24-38"
+      ],
+      "owner": "Android 系统 + 应用进程",
+      "normalRelease": [
+        "BotRuntimeService.onDestroy:75",
+        "DshService.onDestroy:101-113",
+        "IsolatedBotService.onDestroy:70 / killProcess:140",
+        "AgentIsolationService.onDestroy:32",
+        "PetOverlayService.onDestroy:49-51"
+      ],
+      "abnormalRelease": [
+        "进程被杀由系统回收；Watchdog/恢复由通知与 WorkManager 重新拉起（静态）"
+      ],
+      "recovery": "WorkManager 15 min 周期 + 报警 PendingIntent 重新唤醒（静态）",
+      "risk": "medium (未真机)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "15-DEVICE-ACCEPTANCE.md 手动清单"
+      ]
+    },
+    {
+      "id": "android-executors-wakelock",
+      "layer": "android",
+      "class": "executor/wakelock",
+      "name": "线程池、WakeLock、Binder/文件描述符",
+      "creation": [
+        "runtime/IsolatedBotService.kt:37",
+        "runtime/BotRuntimeExecution.kt:269-271",
+        "runtime/BunnyNotifications.kt:22",
+        "runtime/DshService.kt:154-161 (PARTIAL_WAKE_LOCK)",
+        "runtime/BotSocketConnection.kt:28,36,58",
+        "runtime/BotRuntimeExecution.kt:219,236"
+      ],
+      "owner": "Service / 进程单例",
+      "normalRelease": [
+        "BunnyNotifications.kt:129 shutdownNow",
+        "DshService.kt:111 release()",
+        "Os.shutdown/关闭 FD（BotSocketConnection / BotRuntimeExecution）",
+        "TaskBroker.close:234 watchdog.shutdownNow"
+      ],
+      "abnormalRelease": [
+        "进程退出回收"
+      ],
+      "recovery": "服务重建时重新 acquire",
+      "risk": "medium (未真机)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "静态；真机 UNKNOWN"
+      ]
+    },
+    {
+      "id": "android-notifications",
+      "layer": "android",
+      "class": "notification/receiver",
+      "name": "通知通道、PendingIntent、动态广播接收器",
+      "creation": [
+        "runtime/BunnyNotifications.kt:22",
+        "notify/ChatNotifier.kt:227-240,281-308,167-176,412",
+        "runtime/BunnyBackground.kt:27-28,125",
+        "pet/PetOverlay.kt:202（应用级一次）",
+        "nativemedia/NativeMediaProbe.kt:34（调试构建，由 NativeMediaPlugin.kt:78 注销）"
+      ],
+      "owner": "应用进程",
+      "normalRelease": [
+        "固定通道 ID 不累积；旧通道删除:230",
+        "ChatNotifier.watchUnlock：@Volatile unlockReceiver 守卫，每进程只注册一次、不注销（应用级生命周期）",
+        "NativeMediaPlugin.kt:78 注销 NativeMediaProbe 返回的 receiver；PhoneA11yService.kt:128、NotificationGate.kt:127/241 等成对注销",
+        "全目录静态计数：registerReceiver 28 处 / unregisterReceiver 9 处，其余为应用级单次注册"
+      ],
+      "abnormalRelease": [
+        "进程退出由系统清理"
+      ],
+      "recovery": "—",
+      "risk": "low (static)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "静态核对 28 处 registerReceiver/9 处 unregisterReceiver（02-RESOURCE-LIFECYCLE.md §6）；无界面重建反复注册证据；真机泄漏检查仍 UNKNOWN"
+      ]
+    },
+    {
+      "id": "android-a11y-overlay-webview",
+      "layer": "android",
+      "class": "accessibility/overlay/webview",
+      "name": "无障碍服务、悬浮窗、WebView 文件桥",
+      "creation": [
+        "phone/a11y/PhoneA11yService.kt:30,51",
+        "pet/PetOverlayService.kt",
+        "pet/PetOverlay.kt",
+        "web/WebFilesPlugin.kt",
+        "web/WebFilePolicy.kt",
+        "isolation/BunnyLocalFileHost.kt",
+        "isolation/BunnyLocalFileRegistry.kt"
+      ],
+      "owner": "系统服务/插件",
+      "normalRelease": [
+        "PhoneA11yService.onDestroy:102-105 unregisterReceiver:128",
+        "PetOverlayService.onDestroy",
+        "插件 onDetached/close（静态未逐行）"
+      ],
+      "abnormalRelease": [
+        "系统回收"
+      ],
+      "recovery": "—",
+      "risk": "medium (未真机)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "静态；真机 UNKNOWN"
+      ]
+    },
+    {
+      "id": "ubuntu-taskbroker",
+      "layer": "ubuntu-java",
+      "class": "lease/watchdog/temp",
+      "name": "TaskBroker 租约、watchdog 线程与临时文件",
+      "creation": [
+        "dsh-go/runtime/bunny-ubuntu/client/bunny/ubuntu/TaskBroker.java:16,38-39,109",
+        "client/bunny/ubuntu/UbuntuHost.java:16,41,82-93,113",
+        "client/bunny/ubuntu/WorkerClient.java:13-14",
+        "client/bunny/ubuntu/IsolatedEngine.java:13,38,43"
+      ],
+      "owner": "主进程 TaskBroker（watchdog 单线程 daemon）",
+      "normalRelease": [
+        "TaskBroker.release:223 → retire(cancelled)",
+        "TaskBroker.close:234 → watchdog.shutdownNow",
+        "临时文件 deleteIfExists:115,164,229（仅自有命名）",
+        "UbuntuHost.shutdown:113"
+      ],
+      "abnormalRelease": [
+        "租约过期 watchdog → retire；重启由引擎重新绑定"
+      ],
+      "recovery": "workspace_lost/guest_exit 后拒绝对旧租约执行（bunny-ubuntu-runtime.mjs:222-223,246-247）",
+      "risk": "medium (未真机)",
+      "evidence": "STATIC_CONFIRMED",
+      "verifiedBy": [
+        "tests/s1-resource-lifecycle.test.mjs 用例 9",
+        "tests/s4-browser-ubuntu.test.mjs 场景 13-15"
+      ]
+    },
+    {
+      "id": "ubuntu-node-sessions",
+      "layer": "ubuntu-node",
+      "class": "session/lease/staging",
+      "name": "Node 侧 Ubuntu 会话、租约释放与输入暂存",
+      "creation": [
+        "dsh-go/tooling/android-node-probe/bunny-ubuntu-runtime.mjs:80-81",
+        "dsh-go/tooling/android-node-probe/bunny-ubuntu-runtime.mjs:149-181",
+        "dsh-go/tooling/android-node-probe/bunny-ubuntu-runtime.mjs:219-251",
+        "dsh-go/tooling/android-node-probe/bunny-ubuntu-inputs.mjs:8-40",
+        "dsh-go/tooling/android-node-probe/bunny-ubuntu-inputs.mjs:120-139"
+      ],
+      "owner": "createUbuntuSessions 实例（opening/handles/choices Map）",
+      "normalRelease": [
+        "release(session):113-118 abort opening + state.release()",
+        "plan 失败/取消路径 release:166-167,180-181,207,216-217",
+        "execute 异常路径 release:242-247",
+        "staging discard/过期"
+      ],
+      "abnormalRelease": [
+        "signal abort 时立即 release 并抛 cancelled；transfer_timeout 触发释放"
+      ],
+      "recovery": "丢租约（lease 不一致）→ workspace_lost，不重建部分文件",
+      "risk": "low",
+      "evidence": "EXECUTED_MOBILE",
+      "verifiedBy": [
+        "tests/s1-resource-lifecycle.test.mjs 用例 9",
+        "tests/s4-browser-ubuntu.test.mjs 场景 11-15"
+      ]
+    }
+  ]
+}

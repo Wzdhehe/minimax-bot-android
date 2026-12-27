@@ -1,0 +1,317 @@
+{
+  "task": "T-MCode-Bunny-Reliability-V6",
+  "baseline": "3eb06818ad3389ccb59612d82917d8f9d478d97d",
+  "branch": "feat/t-plugins",
+  "worktree": "/workspace/review/repo-v6",
+  "runs": "/workspace/review/v6-runs",
+  "updatedAt": "2026-12-27T06:40:20.263Z",
+  "stages": {
+    "s1": {
+      "status": "completed",
+      "tests": "tests/s1-resource-lifecycle.test.mjs",
+      "passed": 10,
+      "failed": 0,
+      "evidence": "logs/s1.log",
+      "docs": [
+        "02-RESOURCE-LIFECYCLE.md",
+        "resource-inventory.json"
+      ]
+    },
+    "s2": {
+      "status": "completed",
+      "tests": "bench/db-scale.mjs",
+      "result": "results/db-scale.json",
+      "sizes": [
+        100,
+        1000,
+        5000,
+        10000,
+        50000,
+        100000
+      ],
+      "errors": 0,
+      "docs": [
+        "03-DATABASE-SCALE.md",
+        "05-BENCHMARKS.md"
+      ]
+    },
+    "s3": {
+      "status": "completed",
+      "trackA": {
+        "label": "trackA-120m",
+        "kind": "continuous 120 min",
+        "startedAt": "2026-12-27T04:36:27.588Z",
+        "finishedAt": "2026-12-27T06:36:27.541Z",
+        "minutesActual": 120,
+        "rounds": 139192,
+        "errorCount": 0,
+        "unexpectedErrors": 0,
+        "expectedErrors": 27838,
+        "samples": 241,
+        "finalRss": 328245248,
+        "peakRss": 328245248,
+        "finalGcHeap": 199540056,
+        "maxLoopDelayMs": 980.943,
+        "dbMainBytes": 122408960,
+        "dbWalBytes": 0,
+        "taskEventRows": 139192,
+        "permissionRows": 139192,
+        "evidence": [
+          "soak/trackA-120m/samples.jsonl",
+          "soak/trackA-120m/summary.json",
+          "soak/trackA-120m/done.json",
+          "results/soak-analysis-trackA.json"
+        ]
+      },
+      "trackB": {
+        "kind": "24 x 5 min fresh processes",
+        "segments": 24,
+        "segmentsDone": 24,
+        "startedAt": "2026-12-27T04:36:27Z",
+        "finishedAt": "2026-12-27T06:37:21Z",
+        "totalMinutes": 120,
+        "totalRounds": 139597,
+        "errorCount": 0,
+        "finalRssMean": 130196821.3,
+        "finalGcHeapMean": 20450800,
+        "slopeFinalRssPerSegment": 22731.02,
+        "slopeFinalGcHeapPerSegment": 7328.4,
+        "samples": 264,
+        "evidence": [
+          "soak/trackB-seg-01..24/",
+          "results/soak-analysis-trackB.json",
+          "logs/trackB-status.log",
+          "logs/trackB.ALLDONE"
+        ]
+      },
+      "trackC": {
+        "label": "trackC-10k",
+        "kind": "10000 full-lifecycle rounds",
+        "startedAt": "2026-12-27T05:20:58.693Z",
+        "finishedAt": "2026-12-27T05:29:04.716Z",
+        "minutesActual": 8.1,
+        "rounds": 10000,
+        "errorCount": 0,
+        "unexpectedErrors": 0,
+        "expectedErrors": 1666,
+        "restarts": 19,
+        "samples": 18,
+        "finalRss": 125493248,
+        "peakRss": 126455808,
+        "finalGcHeap": 12808192,
+        "maxLoopDelayMs": 2455.765,
+        "dbMainBytes": 8921088,
+        "dbWalBytes": 0,
+        "taskEventRows": 10000,
+        "permissionRows": 10000,
+        "evidence": [
+          "soak/trackC-10k/samples.jsonl",
+          "soak/trackC-10k/summary.json",
+          "soak/trackC-10k/done.json",
+          "results/soak-analysis-trackC.json"
+        ]
+      },
+      "docs": [
+        "04-MEMORY-LEAK.md",
+        "06-SOAK.md"
+      ],
+      "fixture": {
+        "fixtureFootprint20k": "results/fixture-footprint.json (1227.6 B/entry)",
+        "fixtureFootprint80k": "results/fixture-footprint-80k.json (1271.4 B/entry)"
+      }
+    },
+    "s4": {
+      "status": "completed",
+      "scenarios": 30,
+      "passed": 30,
+      "trials": 5752,
+      "failed": 0,
+      "evidence": "results/s4-faults.jsonl",
+      "tests": [
+        "tests/s4-stream-context.test.mjs",
+        "tests/s4-approval.test.mjs",
+        "tests/s4-browser-ubuntu.test.mjs",
+        "tests/s4-storage-schedule.test.mjs"
+      ],
+      "docs": [
+        "07-FAULT-INJECTION.md",
+        "08-RECOVERY.md"
+      ]
+    },
+    "s5": {
+      "status": "completed",
+      "tests": "tests/s5-v5-regression.test.mjs",
+      "passed": 14,
+      "failed": 0,
+      "evidence": "logs/s5.log",
+      "existing": {
+        "host": "155/155 (logs/s5-existing-host.log)",
+        "ubuntuTools": "6/6 (logs/s5-existing-probe-ubuntu.log)",
+        "probeUbuntu": "94/94 (logs/s5-existing-probe-ubuntu.log)"
+      },
+      "docs": [
+        "09-V5-REGRESSION.md",
+        "10-V6-SCROLLING.md"
+      ],
+      "blocked": [
+        "Flutter/Dart/Kotlin/APK/真机无工具链"
+      ]
+    },
+    "s6": {
+      "status": "completed",
+      "docs": [
+        "11-OFFICIAL-GAP.md",
+        "official-gap.json"
+      ],
+      "topics": 13,
+      "counts": {
+        "可直接复用": 1,
+        "需移动端适配": 7,
+        "不适合 Android": 1,
+        "移动端已有更好实现": 4
+      },
+      "evidenceLevel": "STATIC_CONFIRMED (官方 TS 不可运行)"
+    },
+    "s7": {
+      "status": "completed",
+      "docs": [
+        "12-DIAGNOSTICS-GAP.md"
+      ],
+      "tests": "tests/s7-diagnostics.test.mjs",
+      "passed": 4,
+      "failed": 0,
+      "evidence": "logs/s7.log",
+      "evidenceLevel": "STATIC_CONFIRMED + EXECUTED_MOBILE (JS whitelist characterisation)"
+    }
+  },
+  "defects": [
+    {
+      "id": "DEF-V6-001",
+      "severity": "P3",
+      "status": "CONFIRMED",
+      "title": "带 scope 的简报在普通 read 时仍推进内容修订号（残余幻影修订）",
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs:103-111,129-134,149-151,163-175",
+      "reproducedBy": "tests/s5-v5-regression.test.mjs S5-14 (100%)"
+    }
+  ],
+  "observations": [
+    "OBS-V6-01",
+    "OBS-V6-02",
+    "OBS-V6-03"
+  ],
+  "excluded": 3,
+  "docs": {
+    "status": "completed",
+    "files": [
+      "00-EXECUTIVE-SUMMARY.md",
+      "01-BASELINE.md",
+      "02-RESOURCE-LIFECYCLE.md",
+      "03-DATABASE-SCALE.md",
+      "04-MEMORY-LEAK.md",
+      "05-BENCHMARKS.md",
+      "06-SOAK.md",
+      "07-FAULT-INJECTION.md",
+      "08-RECOVERY.md",
+      "09-V5-REGRESSION.md",
+      "10-V6-SCROLLING.md",
+      "11-OFFICIAL-GAP.md",
+      "12-DIAGNOSTICS-GAP.md",
+      "13-DEFECTS.md",
+      "14-DEVELOPMENT-TASKS.md",
+      "15-DEVICE-ACCEPTANCE.md",
+      "16-ARCHITECTURE.md",
+      "17-ENVIRONMENT.md",
+      "defects.json",
+      "benchmarks.json",
+      "resource-inventory.json",
+      "official-gap.json",
+      "CHECKPOINT.json",
+      "README.md",
+      "PLAN.md"
+    ]
+  },
+  "verification": {
+    "tests": {
+      "s1": "10/10 (logs/s1.log)",
+      "s4_scenarios": 30,
+      "s4_trials": 5752,
+      "s4_passed": 5752,
+      "s4_logs": [
+        "logs/s4-stream-context.log (7/7)",
+        "logs/s4-approval.log (7/7)",
+        "logs/s4-browser-ubuntu.log (5/5)",
+        "logs/s4-storage-schedule.log (11/11)"
+      ],
+      "s5": "14/14 (logs/s5.log)",
+      "s7": "4/4 (logs/s7.log)",
+      "existing": "host 155 + ubuntu tools 6 + probe 94 = 255 (logs/s5-existing-host.log, logs/s5-existing-probe-ubuntu.log)"
+    },
+    "checkRefs": {
+      "docs": 22,
+      "refsWithLines": 205,
+      "resolvedRefs": 205,
+      "missing": 0,
+      "ambiguous": 0,
+      "outOfRange": 0,
+      "log": "logs/check-refs.log"
+    },
+    "sanitizeCheck": {
+      "scannedFiles": 165,
+      "scannedChars": 1169303,
+      "findings": 0,
+      "log": "logs/sanitize-check.log"
+    },
+    "worktree": {
+      "baseline": "3eb06818ad3389ccb59612d82917d8f9d478d97d",
+      "gitStatusShort": [
+        "?? docs/research/bunny-reliability-v6/",
+        "?? dsh-go/tooling/bunny-reliability/v6/"
+      ],
+      "trackedChanges": 0
+    }
+  },
+  "delivery": {
+    "status": "completed",
+    "out": "/workspace/output/bunny-reliability-v6/",
+    "contents": [
+      "stage1.zip",
+      "stage2.zip",
+      "stage3.zip",
+      "stage4.zip",
+      "stage5.zip",
+      "stage6.zip",
+      "stage7.zip",
+      "bunny-reliability-v6-final.zip",
+      "full.patch",
+      "SHA256SUMS",
+      "VERIFY.txt",
+      "00-EXECUTIVE-SUMMARY.md",
+      "13-DEFECTS.md",
+      "14-DEVELOPMENT-TASKS.md",
+      "15-DEVICE-ACCEPTANCE.md",
+      "defects.json",
+      "benchmarks.json"
+    ]
+  },
+  "notes": [
+    "Only new files under docs/research/bunny-reliability-v6/ and dsh-go/tooling/bunny-reliability/v6/; product source untouched.",
+    "Evidence levels: EXECUTED_MOBILE for Node-side real modules; Flutter/Kotlin/Java/APK/real device BLOCKED; official TS STATIC_CONFIRMED.",
+    "Soak wall clock is real: track A 120 min continuous (139,192 rounds), track B 24 x 5 min fresh processes (139,597 rounds), track C 10,000 lifecycle rounds with 19 restart simulations.",
+    "Tooling note: summary.startedAt of trackA/trackC/trackB seg-01..12 was written at completion by the pre-fix tool; actual start comes from samples.jsonl first sample at. Fixed in soak.mjs/track-c.mjs at 05:41Z."
+  ],
+  "resume": {
+    "check": "cat /workspace/review/v6-runs/CHECKPOINT.json",
+    "s1": "cd /workspace/review/repo-v6/dsh-go/tooling/bunny-reliability/v6 && V6_RUNS=/workspace/review/v6-runs node --test --test-reporter=spec --test-concurrency=1 tests/s1-resource-lifecycle.test.mjs",
+    "s2": "cd /workspace/review/repo-v6/dsh-go/tooling/bunny-reliability/v6 && V6_RUNS=/workspace/review/v6-runs node --expose-gc bench/db-scale.mjs --result=db-scale.json --resume",
+    "s3A": "cd /workspace/review/repo-v6/dsh-go/tooling/bunny-reliability/v6 && V6_RUNS=/workspace/review/v6-runs node --expose-gc soak/soak.mjs --minutes=120 --label=trackA-120m --sampleMs=30000",
+    "s3B": "bash /workspace/review/v6-runs/trackB-driver.sh",
+    "s3C": "cd /workspace/review/repo-v6/dsh-go/tooling/bunny-reliability/v6 && V6_RUNS=/workspace/review/v6-runs node --expose-gc soak/track-c.mjs --rounds=10000 --label=trackC-10k --maxMinutes=90 --sampleMs=30000 --restartEvery=500",
+    "analyze": "cd /workspace/review/repo-v6/dsh-go/tooling/bunny-reliability/v6 && node tools/analyze-soak.mjs --label=trackA-120m --out=$V6_RUNS/results/soak-analysis-trackA.json && node tools/analyze-soak.mjs --label=trackB --track=B --out=$V6_RUNS/results/soak-analysis-trackB.json && node tools/analyze-soak.mjs --label=trackC-10k --out=$V6_RUNS/results/soak-analysis-trackC.json && node tools/build-benchmarks.mjs",
+    "s4": "cd /workspace/review/repo-v6/dsh-go/tooling/bunny-reliability/v6 && node run.mjs --stage=s4",
+    "s5": "cd /workspace/review/repo-v6/dsh-go/tooling/bunny-reliability/v6 && V6_RUNS=/workspace/review/v6-runs node --test --test-reporter=spec --test-concurrency=1 tests/s5-v5-regression.test.mjs",
+    "s7": "cd /workspace/review/repo-v6/dsh-go/tooling/bunny-reliability/v6 && V6_RUNS=/workspace/review/v6-runs node --test --test-reporter=spec --test-concurrency=1 tests/s7-diagnostics.test.mjs",
+    "verify": "cd /workspace/review/repo-v6 && V6_RUNS=/workspace/review/v6-runs node dsh-go/tooling/bunny-reliability/v6/run.mjs --verify",
+    "pack": "bash /workspace/review/v6-runs/pack.sh",
+    "all": "node dsh-go/tooling/bunny-reliability/v6/run.mjs --resume"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "task": "T-MCode-Bunny-Reliability-V6",
+    "baseline": "3eb06818ad3389ccb59612d82917d8f9d478d97d",
+    "generatedAt": "2026-12-27T05:45:00.000Z",
+    "counts": {
+      "P0": 0,
+      "P1": 0,
+      "P2": 0,
+      "P3": 1,
+      "total": 1
+    },
+    "observations": 3
+  },
+  "defects": [
+    {
+      "id": "DEF-V6-001",
+      "severity": "P3",
+      "status": "CONFIRMED",
+      "evidenceLevel": "EXECUTED_MOBILE",
+      "title": "带 scope 的项目简报普通 read() 仍推进内容修订号（残余幻影修订）",
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-briefs.mjs",
+      "lines": [
+        "103-111",
+        "129-134",
+        "149-151",
+        "163-165",
+        "167-175"
+      ],
+      "functions": [
+        "createBriefs",
+        "read",
+        "write",
+        "store"
+      ],
+      "trigger": "带 scope 的简报写入一次（revision=1）后再普通 read(id)（无内容变化），或使用过期 revision 的 write 抛 version_conflict 之前",
+      "reproduction": "S5-14 in tests/s5-v5-regression.test.mjs; probes /workspace/review/v6-runs/tmp/probe-briefs.mjs and probe-briefs2.mjs",
+      "actual": "read() returns revision 2 without content change; stale write throws version_conflict after already bumping stored revision 1->2",
+      "expected": "read() must not change content revision; failed write must not mutate stored revision",
+      "reproducedCount": "100%",
+      "impact": "spurious version_conflict and meaningless revision increments for optimistic writers; no data loss/security impact",
+      "evidenceFiles": [
+        "dsh-go/tooling/bunny-reliability/v6/tests/s5-v5-regression.test.mjs",
+        "/workspace/review/v6-runs/logs/s5.log",
+        "/workspace/review/v6-runs/tmp/probe-briefs.mjs",
+        "/workspace/review/v6-runs/tmp/probe-briefs2.mjs"
+      ],
+      "fixSuggestion": "only store in read() when visible content/state really changes (or decouple section tracking from content revision); write() should read without persisting before comparing patch.revision; persist all 6 section tracking keys at once",
+      "owner": "bunny host runtime maintainer (bunny-briefs.mjs)",
+      "regressionTest": "tighten S5-14: read twice keeps revision; stale write leaves stored revision unchanged; tracking fill does not bump revision; reopen DB keeps revision stable"
+    }
+  ],
+  "observations": [
+    {
+      "id": "OBS-V6-01",
+      "title": "permission recoverInterrupted records needs_review with null result; reason not distinguishable",
+      "evidence": "tests/s4-approval.test.mjs S4-07",
+      "suggestion": "write a closed reason enum such as restart / turn_interrupted / submit_failed"
+    },
+    {
+      "id": "OBS-V6-02",
+      "title": "schedules unknown notices recreated with same id after restart; notification layer must dedupe",
+      "evidence": "tests/s1-resource-lifecycle.test.mjs S1-03",
+      "suggestion": "dedupe by scheduleUnknown/jobId in notification layer"
+    },
+    {
+      "id": "OBS-V6-03",
+      "title": "Android recovery paths are static-only (no device/build toolchain)",
+      "evidence": "STATIC_CONFIRMED",
+      "suggestion": "execute 15-DEVICE-ACCEPTANCE.md on real device"
+    }
+  ],
+  "excluded": [
+    "RSS first-vs-last difference is not treated as leak; fixture askStrings map, SQLite page cache and GC behavior were separated (04-MEMORY-LEAK.md).",
+    "50 ms autocommit latency on NAS is environment fsync cost, not product latency.",
+    "Diagnostics code-whitelist gaps are quality gaps recorded in 12-DIAGNOSTICS-GAP.md, not functional defects."
+  ]
+}

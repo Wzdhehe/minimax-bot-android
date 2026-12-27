@@ -1,0 +1,690 @@
+{
+  "meta": {
+    "task": "T-MCode-Bunny-Reliability-V6",
+    "date": "2026-12-27",
+    "baseline": "3eb06818ad3389ccb59612d82917d8f9d478d97d",
+    "officialMain": "MiniMax-AI/minimax-code@83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "forkPin": "mcode-webui/minimax-code@97818b2890b4acae1c6bd1200a226ff506680628",
+    "runtimePin": "787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+    "runtimePinNote": "Referenced by dsh-go/tooling/android-node-probe/bunny-preview.mjs:80; not fetched this round; diff vs official main 83d6ef82 is UNKNOWN.",
+    "evidenceLevels": {
+      "official": "STATIC_CONFIRMED",
+      "mobile": "EXECUTED_MOBILE (Stage 1/2/4/5 dynamic tests), STATIC_CONFIRMED for Kotlin/Dart/Flutter"
+    },
+    "categories": [
+      "可直接复用",
+      "需移动端适配",
+      "不适合 Android",
+      "移动端已有更好实现"
+    ],
+    "counts": {
+      "可直接复用": 1,
+      "需移动端适配": 7,
+      "不适合 Android": 1,
+      "移动端已有更好实现": 4
+    },
+    "officialExecuted": false,
+    "forkBunnyPresent": false
+  },
+  "topics": [
+    {
+      "id": "11-01",
+      "topic": "Chief（Bunny 编排、派工复核、轮次预算）",
+      "category": "需移动端适配",
+      "official": [
+        {
+          "path": "local-runtime-v2/src/service/bunny/orchestration/bunny.service.ts",
+          "lines": "31,46",
+          "fact": "BunnyService / ensure()"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/orchestration/workline.service.ts",
+          "lines": "31,36,67,75",
+          "fact": "BunnyWorklineService list/get/writeContext/create"
+        },
+        {
+          "path": "local-runtime-v2/src/service/assignment/orchestration/assignment.service.ts",
+          "lines": "94,171",
+          "fact": "AssignmentService / summarize"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/round-budget.ts",
+          "lines": "47,98,225,728",
+          "fact": "per-turn round budget: uncounted tools, counted call check, extension, observer"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/first-lookup-dispatch-check.ts",
+          "lines": "62,94,137",
+          "fact": "first-lookup dispatch classification/refusal/check"
+        }
+      ],
+      "mobile": [
+        "dsh-go/tooling/android-node-probe/bunny-chief.mjs:27,62,74",
+        "dsh-go/tooling/android-node-probe/bunny-chief-policy.mjs:8,92,104",
+        "dsh-go/tooling/android-node-probe/bunny-chief-evidence.mjs:172,230",
+        "dsh-go/tooling/android-node-probe/bunny-wake-runtime.mjs:4",
+        "dsh-go/tooling/android-node-probe/bunny-dispatch-receipts.mjs:4,59",
+        "dsh-go/tooling/android-node-probe/bunny-actions.mjs:1144,1376,1469",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs:401"
+      ],
+      "dynamicEvidence": [
+        "tests/s5-v5-regression.test.mjs S5-10..S5-13 (14/14 total)",
+        "tests/s1-resource-lifecycle.test.mjs 10/10"
+      ],
+      "rationale": "Mobile has receipt verification, structured review triggers, daily cost meter and task scheduler; official adds per-turn round budget and first-lookup dispatch check not present on mobile.",
+      "reuse": [
+        "round-budget.ts uncounted-tool table and per-turn refusal counters",
+        "first-lookup-dispatch-check.ts pre-dispatch guard"
+      ],
+      "tasks": [
+        "Adapt round budget to bunny-task-scheduler/bunny-task-events",
+        "Add first-lookup dispatch guard before coordinate tool execution"
+      ],
+      "gaps": [
+        "per-turn tool budget",
+        "first-lookup dispatch check"
+      ]
+    },
+    {
+      "id": "11-02",
+      "topic": "Memory（长期记忆）",
+      "category": "移动端已有更好实现",
+      "official": [
+        {
+          "path": "local-runtime-v2/src/service/bunny/memory/memory.service.ts",
+          "lines": "49,130,140",
+          "fact": "BunnyMemoryService captureAll/captureSession batch model edits"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/memory/validation.ts",
+          "lines": "130,160,168",
+          "fact": "validateModelChanges / assertEntriesFit / entry too large"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/memory/triggers.ts",
+          "lines": "11",
+          "fact": "bindBunnyMemoryTriggers"
+        },
+        {
+          "path": "shared/src/memory-limits.ts",
+          "lines": "11,14,20,30,39,46,58",
+          "fact": "soft 15KB, hard 20KB, cleanup trigger 18KB, injection cap 16KB, summary 4KB, tail 10KB, TTL 60d"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/space-tidy.service.ts",
+          "lines": "whole file (295 lines)",
+          "fact": "separate tidy model service"
+        }
+      ],
+      "mobile": [
+        "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs:37,59,123,148,168",
+        "dsh-go/runtime/minimax-bot-host/bunny-maintenance.mjs:6,44,75,187",
+        "dsh-go/runtime/minimax-bot-host/bunny-preferences.mjs:2,4,9,14",
+        "dsh-go/runtime/minimax-bot-host/bunny-event-digest.mjs:8"
+      ],
+      "rationale": "Mobile enforces opt-in, user confirmation, CAS, bounded one-document store (12 items/scope, 5000-token injection), tombstones and no private text copies; official batch model edits without per-item confirmation are unsuitable for Android privacy.",
+      "reuse": [
+        "byte soft/hard limits 15KB/20KB as optional storage cap",
+        "24h cleanup dedup window concept"
+      ],
+      "tasks": [
+        "Optional: add storage byte cap to notes display (not gating existing 12-item limit)"
+      ],
+      "gaps": [],
+      "dynamicEvidence": [
+        "tests/s5-v5-regression.test.mjs S5-06..S5-09"
+      ]
+    },
+    {
+      "id": "11-03",
+      "topic": "Context（上下文预算/压缩/检查点）",
+      "category": "需移动端适配",
+      "official": [
+        {
+          "path": "agent-modules/context-manager/src/manager.ts",
+          "lines": "40,52,346",
+          "fact": "ContextManager constructor/withSessionLock"
+        },
+        {
+          "path": "agent-modules/context-manager/src/provider-budget.ts",
+          "lines": "whole file (161 lines)",
+          "fact": "provider budget"
+        },
+        {
+          "path": "agent-modules/context-manager/src/replay-token-counting.ts",
+          "lines": "whole file (121 lines)",
+          "fact": "replay token counting"
+        },
+        {
+          "path": "agent-core/src/pi-turn-runner/tool-context-size.ts",
+          "lines": "73,80,113",
+          "fact": "measureToolArguments/measureToolResult/measureToolContext"
+        },
+        {
+          "path": "config/src/tool-result-compaction-config.ts",
+          "lines": "DEFAULTS: maxInlineKiB 64, mcpDetailsMaxInlineKiB 32",
+          "fact": "per-result inline fuse before History"
+        },
+        {
+          "path": "harness/src/agent-host/compaction/context-compaction.ts",
+          "lines": "whole file",
+          "fact": "agent-host compaction protocol and checkpoints"
+        }
+      ],
+      "mobile": [
+        "dsh-go/runtime/minimax-bot-host/bunny-context-budget.mjs:12-24,112,158,222,254,376,460",
+        "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs:55,269",
+        "dsh-go/runtime/minimax-bot-host/bunny-context-compaction.mjs:46,254,398,534,663"
+      ],
+      "dynamicEvidence": [
+        "tests/s4-storage-schedule.test.mjs S4-18 (12 real SIGKILL)",
+        "tests/s4-stream-context.test.mjs S4-26 (100 trials)",
+        "bench/db-scale.mjs 100..100000"
+      ],
+      "rationale": "Mobile has token budget (0.75/0.6), usage anchors (256), turn trimming and crash-safe compaction; official adds per-result byte fuse (64KiB/32KiB MCP) and tool-context size histogram absent on mobile.",
+      "reuse": [
+        "64KiB inline / 32KiB MCP result fuse",
+        "tool-context-size histogram as diagnostics source"
+      ],
+      "tasks": [
+        "Add per-result byte fuse with continuation cursor before results enter history",
+        "Expose per-tool context size in diagnostics"
+      ],
+      "gaps": [
+        "per-result byte fuse",
+        "tool context size breakdown"
+      ]
+    },
+    {
+      "id": "11-04",
+      "topic": "Scheduler（定时任务）",
+      "category": "需移动端适配",
+      "official": [
+        {
+          "path": "agent-modules/cron/src/registry.ts",
+          "lines": "64,102,282,336,549,585",
+          "fact": "CronRegistry start/createTask/deleteTask/executeAndRecordTrigger/completeOnceTask"
+        },
+        {
+          "path": "agent-modules/cron/src/executor.ts",
+          "lines": "60,138,659",
+          "fact": "CronExecutor execute/cleanupOrphanCronSessions"
+        },
+        {
+          "path": "agent-modules/cron/src/busy-queue.ts",
+          "lines": "3,17-19,24",
+          "fact": "TTL 30min, latest-wins per cron/session, BusyQueue"
+        },
+        {
+          "path": "agent-modules/cron/src/active-hours.ts",
+          "lines": "29-30",
+          "fact": "isWithinActiveHours"
+        },
+        {
+          "path": "agent-modules/cron/src/report-delivery.ts",
+          "lines": "whole file (210 lines)",
+          "fact": "report delivery"
+        }
+      ],
+      "mobile": [
+        "dsh-go/runtime/minimax-bot-host/bunny-schedules.mjs:73,208,395,399,435,479,581-582",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs:401"
+      ],
+      "dynamicEvidence": [
+        "S4-08 queued approval expiry (100 trials)",
+        "S4-20 schedule process exit (100 trials + 8 real child SIGKILL), S4-21 duplicate delivery (1000 trials)",
+        "bench/db-scale.mjs schedule delete 32.6-34.2ms"
+      ],
+      "rationale": "Mobile has at-most-once dispatch, unknown/not-resumed recovery and unref timer; official active-hours and busy-queue latest-wins/TTL are reusable; cron session cleanup depends on desktop layout and is unsuitable.",
+      "reuse": [
+        "active-hours window",
+        "busy-queue latest-wins + 30min TTL"
+      ],
+      "tasks": [
+        "Port active-hours and busy-queue semantics into bunny-schedules.mjs",
+        "Keep mobile unknown/needs-review semantics"
+      ],
+      "gaps": [
+        "active hours",
+        "busy queue dedupe/TTL"
+      ]
+    },
+    {
+      "id": "11-05",
+      "topic": "Tool Execution（工具权限/目录/输出限制/插话）",
+      "category": "需移动端适配",
+      "official": [
+        {
+          "path": "harness/src/agent-host/assembly/local-turn-tool-authority.ts",
+          "lines": "73,83,92,174",
+          "fact": "DELEGATION_TOOL_NAMES, isTrustedCoordinator, isAgentAuthorityToolAllowed, shapeCoordinatorTools"
+        },
+        {
+          "path": "harness/src/agent-host/assembly/local-turn-tool-catalog.ts",
+          "lines": "whole file (1143 lines)",
+          "fact": "turn tool catalog"
+        },
+        {
+          "path": "agent-tools/src/desktop/output-limit.ts",
+          "lines": "7-13,31",
+          "fact": "grep 16KiB, read 24KiB, bash 24KiB/5GiB/4MiB pending, PTC child 8MiB"
+        },
+        {
+          "path": "harness/src/agent-host/execution/user-steering-preemption.ts",
+          "lines": "51-67",
+          "fact": "main-chat user steering preempts in-flight model request; running tools not interrupted; machine steering never preempts"
+        }
+      ],
+      "mobile": [
+        "dsh-go/tooling/android-node-probe/bunny-actions.mjs:215,221,240,414,591,734,813,1144,1376,1469",
+        "dsh-go/tooling/android-node-probe/bunny-stream-v3.mjs:46",
+        "dsh-go/tooling/android-node-probe/bunny-permissions.mjs:52,145,177,184,190",
+        "dsh-go/tooling/android-node-probe/bunny-preview.mjs:243,259"
+      ],
+      "dynamicEvidence": [
+        "S4-06..10, S4-27..30 (incl. 1000 trials)",
+        "S4-01..05 stream failures"
+      ],
+      "rationale": "Mobile has strict role catalogs, permission store with TTL/CAS, and retry/abort taxonomy; official user-steering preemption of in-flight provider calls and byte-level output limits are absent.",
+      "reuse": [
+        "byte output limit strategy",
+        "user-steering preemption policy"
+      ],
+      "tasks": [
+        "Add optional main-chat preemption with streamSafely abort classes",
+        "Map output limits to tool results"
+      ],
+      "gaps": [
+        "in-flight preemption on user steering",
+        "byte-level output caps"
+      ]
+    },
+    {
+      "id": "11-06",
+      "topic": "PTC",
+      "category": "需移动端适配",
+      "official": [
+        {
+          "path": "harness/src/agent-host/assembly/local-turn-tool-ptc/ptc-catalog-rules.ts",
+          "lines": "whole file (61 lines)",
+          "fact": "PTC turn enablement rules"
+        },
+        {
+          "path": "harness/src/agent-host/assembly/local-turn-tool-ptc/ptc-turn-catalog.ts",
+          "lines": "whole file (298 lines)",
+          "fact": "turn catalog for PTC"
+        },
+        {
+          "path": "harness/src/agent-host/assembly/local-turn-tool-ptc/ptc-unavailable-tools.ts",
+          "lines": "33,39,64",
+          "fact": "unavailable message, refusal tool, coordinator hidden refusal tools"
+        },
+        {
+          "path": "agent-tools/src/shared/ptc-child-call.ts",
+          "lines": "whole file",
+          "fact": "isPtcChildCall; child skips desktop caps; PTC bridge 16MiB/result; run_code return 64KiB"
+        },
+        {
+          "path": "agent-tools/src/mcp-disclosure/tool-search.ts",
+          "lines": "whole file",
+          "fact": "MCP disclosure search"
+        }
+      ],
+      "mobile": [
+        "dsh-go/tooling/android-node-probe/bunny-ptc.mjs:21,48,55,70,126",
+        "dsh-go/tooling/android-node-probe/bunny-mcp-catalog.mjs:37,48,97",
+        "dsh-go/runtime/minimax-bot-host/bunny-code-executor.mjs:22,28,161-189"
+      ],
+      "dynamicEvidence": [
+        "S4 tests no PTC-specific failure; S5-13 receipts; code executor limits covered by existing mobile tests"
+      ],
+      "rationale": "Mobile has local catalog, schema validation depth, 64KiB output cap and 2s compute/3.6e6ms total limits; official refusal tools and per-child output rule are worth adapting.",
+      "reuse": [
+        "ptc-unavailable-tools refusal stub",
+        "child-call output budget rule"
+      ],
+      "tasks": [
+        "Add unavailable-tool refusal stubs on mobile",
+        "Define mobile-side child call output budget"
+      ],
+      "gaps": [
+        "explicit unavailable tool refusal",
+        "PTC child budget rule"
+      ]
+    },
+    {
+      "id": "11-07",
+      "topic": "Skydive（批处理浏览器/手机步骤）",
+      "category": "移动端已有更好实现",
+      "official": [
+        {
+          "path": "local-runtime-v2/src/service/browser-use/program/program-executor.ts",
+          "lines": "28,29,33,69,177-178,207-208",
+          "fact": "guest heap 64MiB, console 16KiB, max refused ops 20, timeout stop, deadline"
+        },
+        {
+          "path": "grep -ril skydive official-src",
+          "lines": "no matches",
+          "fact": "no Skydive concept in official main 83d6ef82; nearest is browser-use JS program worker"
+        }
+      ],
+      "mobile": [
+        "dsh-go/tooling/android-node-probe/bunny-actions.mjs:1456,1478-1483",
+        "dsh-go/tooling/android-node-probe/bunny-browser.mjs:29,59,68,124,192,201"
+      ],
+      "dynamicEvidence": [
+        "S4-11/12 browser close/cancel 100 trials",
+        "S4-13/14/15 ubuntu"
+      ],
+      "rationale": "Mobile batches 2-6 browser read steps / 2-8 phone steps behind per-batch approval and lease ownership; official JS program worker cannot run on Android WebView/phone control.",
+      "reuse": [
+        "hard timeout",
+        "heap/console caps",
+        "refused-ops cap as batch budget metrics"
+      ],
+      "tasks": [
+        "Borrow program-executor limits as mobile skydive budgets"
+      ],
+      "gaps": []
+    },
+    {
+      "id": "11-08",
+      "topic": "Browser（浏览器控制）",
+      "category": "需移动端适配",
+      "official": [
+        {
+          "path": "browser-core/src/operation-timeout.ts",
+          "lines": "10-16,17-21,35,47",
+          "fact": "BROWSER_TIMEOUTS (cdpCommand 30s, cdpScan 30s, tabOperation 60s, longTabOperation 125s, ipcHandler 275s); interruption codes ABORTED/BROWSER_OPERATION_TIMEOUT/BROWSER_TRANSPORT_CLOSED; error classes"
+        },
+        {
+          "path": "browser-core/src/browser-actions.ts",
+          "lines": "whole file (2127 lines)",
+          "fact": "browser actions"
+        },
+        {
+          "path": "browser-core/src/browser-state.ts",
+          "lines": "whole file (682 lines)",
+          "fact": "browser state"
+        },
+        {
+          "path": "local-runtime-v2/src/service/browser-use/policy.ts",
+          "lines": "7,49,99",
+          "fact": "availability, extension, per-turn safety guard"
+        },
+        {
+          "path": "agent-tools/src/desktop/builtin-browser-defs.ts",
+          "lines": "1128,1170,1249,1294,1305",
+          "fact": "action names, declared-only actions, browser/navigate/click defs"
+        }
+      ],
+      "mobile": [
+        "dsh-go/tooling/android-node-probe/bunny-browser.mjs:29,59,68,124,126,192,201",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "dsh-go/app/src/bunny/assets/bunny-browser.js"
+      ],
+      "dynamicEvidence": [
+        "S4-11 browser manual close (100 trials)",
+        "S4-12 browser cancel after takeover (100 trials)",
+        "S1 browserPolicy latch and resource cleanup"
+      ],
+      "rationale": "Mobile has browser policy latch, owner lease and per-action approval for Android WebView; official timeout taxonomy and interruption codes should be adopted; desktop CDP semantic tree is unsuitable.",
+      "reuse": [
+        "BROWSER_TIMEOUTS constants",
+        "interruption error taxonomy"
+      ],
+      "tasks": [
+        "Introduce unified browser timeout/abort/transport error codes in bunny-browser.mjs"
+      ],
+      "gaps": [
+        "unified timeout/interruption codes"
+      ]
+    },
+    {
+      "id": "11-09",
+      "topic": "Worker（后台任务/子 Agent）",
+      "category": "移动端已有更好实现",
+      "official": [
+        {
+          "path": "agent-modules/background-task/src/manager.ts",
+          "lines": "whole file (212 lines)",
+          "fact": "background task manager"
+        },
+        {
+          "path": "agent-modules/background-task/src/in-memory-output-store.ts",
+          "lines": "whole file (129 lines)",
+          "fact": "in-memory output store"
+        },
+        {
+          "path": "agent-modules/background-task/src/in-memory-store.ts",
+          "lines": "whole file (172 lines)",
+          "fact": "in-memory store"
+        },
+        {
+          "path": "agent-modules/background-task/src/local.ts",
+          "lines": "whole file (286 lines)",
+          "fact": "official-only local background tasks"
+        },
+        {
+          "path": "agent-tools/src/desktop/subagent-roles.ts",
+          "lines": "whole file",
+          "fact": "subagent role definitions"
+        }
+      ],
+      "mobile": [
+        "dsh-go/runtime/minimax-bot-host/bunny-subagents.mjs:8,24,112,116,135",
+        "dsh-go/runtime/minimax-bot-host/bunny-background-turns.mjs:12,26,61,94,138,154,161",
+        "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs:401",
+        "dsh-go/runtime/minimax-bot-host/bunny-child-sessions.mjs"
+      ],
+      "dynamicEvidence": [
+        "S4-21/22/23/29/30 (1000 trials for 21/30)",
+        "S2 task events 120k rows latest-50 p50 18.5ms"
+      ],
+      "rationale": "Official background task stores are in-memory, unreliable under Android process death; mobile persists via SQLite task events with budgets, recursion truncation, interrupted recovery and real SIGKILL verification.",
+      "reuse": [
+        "output pagination/state enum semantics as UI projection reference"
+      ],
+      "tasks": [
+        "Low priority: align output-store pagination semantics with task event projection"
+      ],
+      "gaps": []
+    },
+    {
+      "id": "11-10",
+      "topic": "Cache（结果压缩/记忆预算/用量锚点）",
+      "category": "可直接复用",
+      "official": [
+        {
+          "path": "config/src/tool-result-compaction-config.ts",
+          "lines": "whole file",
+          "fact": "TOOL_RESULT_COMPACTION_DEFAULTS maxInlineKiB 64 / mcpDetailsMaxInlineKiB 32 and safe KiB parsing"
+        },
+        {
+          "path": "shared/src/memory-context-budget.ts",
+          "lines": "4",
+          "fact": "createMemoryContextBudget head/tail truncation notice shared char budget"
+        },
+        {
+          "path": "agent-modules/context-manager/src/replay-token-counting.ts",
+          "lines": "whole file (121 lines)",
+          "fact": "replay token counting"
+        },
+        {
+          "path": "agent-modules/context-manager/src/output-limit.ts",
+          "lines": "whole file (141 lines)",
+          "fact": "output limit"
+        }
+      ],
+      "mobile": [
+        "dsh-go/runtime/minimax-bot-host/bunny-context-budget.mjs:112,376,158",
+        "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs:162-180",
+        "dsh-go/tooling/android-node-probe/bunny-harness-v2.mjs:122"
+      ],
+      "dynamicEvidence": [
+        "S5-08 memory block bound/escaping",
+        "S4-26 context window switch 100 trials"
+      ],
+      "rationale": "Official constants/functions are pure and platform-independent; directly portable to mobile tool results and memory injection budgets; mobile already has usage anchors (256), cacheTokens and lazy tokenizer.",
+      "reuse": [
+        "TOOL_RESULT_COMPACTION_DEFAULTS 64KiB/32KiB",
+        "createMemoryContextBudget truncation notice"
+      ],
+      "tasks": [
+        "Vendor pure functions into mobile runtime budget module with tests"
+      ],
+      "gaps": []
+    },
+    {
+      "id": "11-11",
+      "topic": "Recovery（崩溃/强杀恢复）",
+      "category": "移动端已有更好实现",
+      "official": [
+        {
+          "path": "harness/src/compaction/algorithm/checkpoint-protocol.ts",
+          "lines": "whole file",
+          "fact": "compaction checkpoint protocol"
+        },
+        {
+          "path": "harness/src/agent-host/compaction/segment-checkpoint-plan.ts",
+          "lines": "whole file",
+          "fact": "segment checkpoint plan"
+        },
+        {
+          "path": "local-runtime-v2/src/service/session-system/messages/stale-compaction-repair.ts",
+          "lines": "15",
+          "fact": "repair"
+        },
+        {
+          "path": "local-runtime-v2/src/infra/db/bunny-store-restore.ts",
+          "lines": "39",
+          "fact": "restoreBunnyStore"
+        },
+        {
+          "path": "harness/src/agent-host/accepted-lease.ts",
+          "lines": "whole file",
+          "fact": "accepted lease"
+        }
+      ],
+      "mobile": [
+        "dsh-go/tooling/android-node-probe/bunny-permissions.mjs:190",
+        "dsh-go/runtime/minimax-bot-host/bunny-schedules.mjs:435-478",
+        "dsh-go/runtime/minimax-bot-host/bunny-context-store.mjs:269",
+        "dsh-go/tooling/android-node-probe/bunny-dispatch-receipts.mjs:4"
+      ],
+      "dynamicEvidence": [
+        "S4-07 (100), S4-08 (100), S4-09 (1000)",
+        "S4-18 real SIGKILL 12 times, versions [1,1,1,1,2,2,2,1,1,1,1,2]",
+        "S4-20 (100 + 8 real child SIGKILL), S4-21 (1000), S4-30 (1000)",
+        "S1 resource lifecycle 10/10"
+      ],
+      "rationale": "Mobile recovery is verified under real SIGKILL and never auto-executes interrupted approvals or missed schedules; official checkpoint paths are only statically readable and depend on desktop files.",
+      "reuse": [
+        "checkpoint protocol as future cross-end interop reference (low priority)"
+      ],
+      "tasks": [],
+      "gaps": []
+    },
+    {
+      "id": "11-12",
+      "topic": "Diagnostics（诊断/遥测）",
+      "category": "需移动端适配",
+      "official": [
+        {
+          "path": "shared/src/local-runtime-diagnostics/types.ts",
+          "lines": "3,5",
+          "fact": "privacy classes safe/masked/sensitive; upload defaults include/exclude/consent-required"
+        },
+        {
+          "path": "shared/src/local-runtime-diagnostics/redaction.ts",
+          "lines": "5,9,13,27,69,77",
+          "fact": "sensitive key check, secret masking, URL credential masking, sanitizeObservabilityText, default policy"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/telemetry/telemetry.ts",
+          "lines": "113",
+          "fact": "BunnyTelemetry"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/telemetry/task-telemetry.ts",
+          "lines": "64,116,137",
+          "fact": "bunnyTaskHistoryObserver / BunnyTaskTelemetry / createBunnyTaskTelemetry"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/telemetry/sanitize.ts",
+          "lines": "13,32,47",
+          "fact": "failureCode / failureMetricCode / failureDetail"
+        },
+        {
+          "path": "local-runtime-v2/src/service/bunny/telemetry/state-trace.ts",
+          "lines": "whole file (486 lines)",
+          "fact": "state trace"
+        }
+      ],
+      "mobile": [
+        "dsh-go/tooling/android-node-probe/bunny-runtime-diagnostics.mjs:4,57,72-74,131",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/diagnostics/DiagnosticsPlugin.kt:52",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/diagnostics/BunnyStorage.kt:72,135",
+        "dsh-go/app/lib/bunny/bunny_diagnostics.dart:273,489-494,564,608"
+      ],
+      "dynamicEvidence": [
+        "S4-25 diagnostics export during task change (100 trials)",
+        "S5-10 chief meter stats"
+      ],
+      "rationale": "Mobile diagnostics is allowlisted-code, bounded (events 96/failures 24/samples 32) and exports no chat text, but lacks explicit privacy class and URL/credential sanitizer present in official shared diagnostics.",
+      "reuse": [
+        "privacyClass field",
+        "sanitizeObservabilityText + URL credential masking",
+        "upload default semantics"
+      ],
+      "tasks": [
+        "Add privacyClass and scrubber to mobile diagnostics event schema",
+        "Ensure storage export groups meet Stage 7 field list"
+      ],
+      "gaps": [
+        "privacy taxonomy",
+        "URL/credential redaction helper"
+      ]
+    },
+    {
+      "id": "11-13",
+      "topic": "Plugin Lifecycle",
+      "category": "不适合 Android",
+      "official": [
+        {
+          "path": "harness/src/agent-host/assembly/local-turn-plugin-hooks.ts",
+          "lines": "291,328,586-589",
+          "fact": "LocalPluginHooks; fail-open config hooks; handler metrics and killed process counter"
+        },
+        {
+          "path": "harness/src/agent-host/assembly/local-turn-plugin-capabilities.ts",
+          "lines": "whole file (806 lines)",
+          "fact": "plugin capabilities wiring"
+        },
+        {
+          "path": "local-runtime-v2/src/service/plugin-system/initialize.ts",
+          "lines": "29,192",
+          "fact": "initializePluginService; activateMiniApp; cloud/oauth/mcp plugin runtime"
+        }
+      ],
+      "mobile": [
+        "dsh-go/tooling/android-node-probe/bunny-plugin-publication.mjs:4,9-10,22-23",
+        "dsh-go/tooling/android-node-probe/bunny-plugins/remote.mjs"
+      ],
+      "dynamicEvidence": [
+        "S4-27 plugin disabled pending ops (300 trials)"
+      ],
+      "rationale": "Official plugin-system assumes desktop/cloud plugin runtime (cloud client, OAuth, MCP config, miniapp activation) unsuitable for Android sandbox; mobile publication guard blocks new callers during publish/restore and allows only lifecycle SessionEnd.",
+      "reuse": [
+        "fail-open hook timeout + handler/killed metrics as low-priority mobile plugin call budget"
+      ],
+      "tasks": [
+        "Low priority: add plugin call timeout budget and failure counters"
+      ],
+      "gaps": [
+        "plugin hook timeout metrics (low priority)"
+      ]
+    }
+  ]
+}

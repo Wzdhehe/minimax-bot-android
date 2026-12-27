@@ -1,0 +1,2083 @@
+{
+  "meta": {
+    "task": "T-MCode-Bunny-Reliability-V6",
+    "baseline": "3eb06818ad3389ccb59612d82917d8f9d478d97d",
+    "generatedAt": "2026-12-27T06:42:13.100Z",
+    "node": "v22.19.0",
+    "environment": {
+      "cpu": 2,
+      "memMiB": 5120,
+      "os": "Debian 12 (bookworm) x86_64",
+      "mount": "NAS (autocommit ~50 ms)",
+      "evidenceLevel": "EXECUTED_MOBILE"
+    },
+    "notes": [
+      "All benchmark runs execute real product modules with synthetic data; no network, credentials or device.",
+      "Absolute latencies include NAS fsync cost (~50 ms per autocommit); compare trends/relative values, not device promises.",
+      "Stage 3 wall clock is real; RSS first-vs-last is not a leak verdict (see 04-MEMORY-LEAK.md)."
+    ]
+  },
+  "dbScale": {
+    "sizes": {
+      "100": {
+        "messages": 210,
+        "dbBytes": 442368,
+        "bytesPerMessage": 2106.5,
+        "buildMs": 271.8,
+        "buildMsPerMessage": 1.2943,
+        "latestPage50": {
+          "n": 50,
+          "min": 16.62359800000013,
+          "p50": 17.287706999999955,
+          "p95": 22.406451999999717,
+          "p99": 31.078914000000168,
+          "max": 31.965516999999636,
+          "mean": 18.734
+        },
+        "taskSessionPageAll": {
+          "n": 1,
+          "min": 8.963925000000017,
+          "p50": 8.963925000000017,
+          "p95": 8.963925000000017,
+          "p99": 8.963925000000017,
+          "max": 8.963925000000017,
+          "mean": 8.964
+        },
+        "appendInTx": {
+          "n": 100,
+          "min": 0.023454000000128872,
+          "p50": 0.02792200000021694,
+          "p95": 0.07846599999993487,
+          "p99": 0.1113180000002103,
+          "max": 0.2672389999997904,
+          "mean": 0.038
+        },
+        "appendAutocommit": {
+          "n": 10,
+          "min": 51.140252000000146,
+          "p50": 54.130669000000125,
+          "p95": 59.319453999999496,
+          "p99": 59.319453999999496,
+          "max": 79.88663599999973,
+          "mean": 56.526
+        },
+        "permissionClaim": {
+          "n": 20,
+          "min": 51.96990900000037,
+          "p50": 54.517901000000165,
+          "p95": 64.51471199999924,
+          "p99": 64.51471199999924,
+          "max": 66.40972600000077,
+          "mean": 55.601
+        },
+        "pageAllMs": 8.9,
+        "pageAllPages": 1,
+        "pageAllRows": 60,
+        "contextDeleteMs": 33.41,
+        "scheduleDeleteMs": 34.21,
+        "noteDeleteMs": 33.12,
+        "reopenFirstQueryMs": 233.07,
+        "memory": {
+          "rssBefore": 78614528,
+          "rssAfterBuild": 87310336,
+          "rssAfterPage": 91754496,
+          "rssAfterAll": 92082176,
+          "heapUsedAfterAll": 13102984,
+          "externalAfterAll": 3370207,
+          "arrayBuffersAfterAll": 79514,
+          "gcRss": 91955200,
+          "gcHeapUsed": 9636296
+        },
+        "fds": 23,
+        "activeResources": 0,
+        "integrity": "ok",
+        "walBytesAfterBuild": 725152,
+        "walBytesAfterCheckpoint": 0,
+        "rows": {
+          "taskEvents": 220,
+          "permissions": 21,
+          "notes": 1,
+          "briefs": 10,
+          "schedules": 9,
+          "contextSummaries": 4,
+          "contextNotes": 4
+        }
+      },
+      "1000": {
+        "messages": 1110,
+        "dbBytes": 1548288,
+        "bytesPerMessage": 1394.9,
+        "buildMs": 316,
+        "buildMsPerMessage": 0.2847,
+        "latestPage50": {
+          "n": 50,
+          "min": 16.5315159999991,
+          "p50": 16.98432099999991,
+          "p95": 20.115258999998332,
+          "p99": 21.173914000000877,
+          "max": 30.238726999999926,
+          "mean": 17.976
+        },
+        "taskSessionPageAll": {
+          "n": 1,
+          "min": 8.55492299999969,
+          "p50": 8.55492299999969,
+          "p95": 8.55492299999969,
+          "p99": 8.55492299999969,
+          "max": 8.55492299999969,
+          "mean": 8.555
+        },
+        "appendInTx": {
+          "n": 100,
+          "min": 0.019957000000431435,
+          "p50": 0.02406399999927089,
+          "p95": 0.04684799999995448,
+          "p99": 0.08875500000067404,
+          "max": 0.20218799999929615,
+          "mean": 0.029
+        },
+        "appendAutocommit": {
+          "n": 10,
+          "min": 51.94160699999884,
+          "p50": 54.973801000000094,
+          "p95": 68.48355300000003,
+          "p99": 68.48355300000003,
+          "max": 84.56306700000096,
+          "mean": 60.409
+        },
+        "permissionClaim": {
+          "n": 20,
+          "min": 51.15436800000134,
+          "p50": 60.58424299999933,
+          "p95": 94.15482300000076,
+          "p99": 94.15482300000076,
+          "max": 104.2596250000006,
+          "mean": 66.368
+        },
+        "pageAllMs": 63.3,
+        "pageAllPages": 6,
+        "pageAllRows": 600,
+        "contextDeleteMs": 29.86,
+        "scheduleDeleteMs": 29.64,
+        "noteDeleteMs": 29.99,
+        "reopenFirstQueryMs": 230.25,
+        "memory": {
+          "rssBefore": 91967488,
+          "rssAfterBuild": 94044160,
+          "rssAfterPage": 94162944,
+          "rssAfterAll": 94167040,
+          "heapUsedAfterAll": 12111568,
+          "externalAfterAll": 3385839,
+          "arrayBuffersAfterAll": 87666,
+          "gcRss": 94167040,
+          "gcHeapUsed": 9785376
+        },
+        "fds": 23,
+        "activeResources": 0,
+        "integrity": "ok",
+        "walBytesAfterBuild": 1837552,
+        "walBytesAfterCheckpoint": 0,
+        "rows": {
+          "taskEvents": 1290,
+          "permissions": 30,
+          "notes": 1,
+          "briefs": 10,
+          "schedules": 9,
+          "contextSummaries": 4,
+          "contextNotes": 4
+        }
+      },
+      "5000": {
+        "messages": 5110,
+        "dbBytes": 6627328,
+        "bytesPerMessage": 1296.9,
+        "buildMs": 564.8,
+        "buildMsPerMessage": 0.1105,
+        "latestPage50": {
+          "n": 50,
+          "min": 16.523502000000008,
+          "p50": 17.005741000000853,
+          "p95": 22.477012999999715,
+          "p99": 24.201139000000694,
+          "max": 30.336247999999614,
+          "mean": 18.219
+        },
+        "taskSessionPageAll": {
+          "n": 1,
+          "min": 21.41899999999987,
+          "p50": 21.41899999999987,
+          "p95": 21.41899999999987,
+          "p99": 21.41899999999987,
+          "max": 21.41899999999987,
+          "mean": 21.419
+        },
+        "appendInTx": {
+          "n": 100,
+          "min": 0.017042000001310953,
+          "p50": 0.019937000000936678,
+          "p95": 0.06219699999928707,
+          "p99": 0.07950899999923422,
+          "max": 0.17686999999932596,
+          "mean": 0.028
+        },
+        "appendAutocommit": {
+          "n": 10,
+          "min": 51.11244100000113,
+          "p50": 54.81096699999944,
+          "p95": 57.25318100000004,
+          "p99": 57.25318100000004,
+          "max": 66.7104159999999,
+          "mean": 55.602
+        },
+        "permissionClaim": {
+          "n": 20,
+          "min": 51.00745399999869,
+          "p50": 54.38388000000123,
+          "p95": 56.81101699999999,
+          "p99": 56.81101699999999,
+          "max": 65.66561700000238,
+          "mean": 54.53
+        },
+        "pageAllMs": 317.1,
+        "pageAllPages": 30,
+        "pageAllRows": 3000,
+        "contextDeleteMs": 29.94,
+        "scheduleDeleteMs": 31.26,
+        "noteDeleteMs": 32.46,
+        "reopenFirstQueryMs": 191.34,
+        "memory": {
+          "rssBefore": 94175232,
+          "rssAfterBuild": 94646272,
+          "rssAfterPage": 95084544,
+          "rssAfterAll": 95129600,
+          "heapUsedAfterAll": 14186728,
+          "externalAfterAll": 3385839,
+          "arrayBuffersAfterAll": 87666,
+          "gcRss": 95129600,
+          "gcHeapUsed": 9850496
+        },
+        "fds": 23,
+        "activeResources": 0,
+        "integrity": "ok",
+        "walBytesAfterBuild": 6789792,
+        "walBytesAfterCheckpoint": 0,
+        "rows": {
+          "taskEvents": 6090,
+          "permissions": 110,
+          "notes": 1,
+          "briefs": 10,
+          "schedules": 9,
+          "contextSummaries": 4,
+          "contextNotes": 4
+        }
+      },
+      "10000": {
+        "messages": 10110,
+        "dbBytes": 12922880,
+        "bytesPerMessage": 1278.2,
+        "buildMs": 861.3,
+        "buildMsPerMessage": 0.0852,
+        "latestPage50": {
+          "n": 50,
+          "min": 16.550873000000138,
+          "p50": 17.33220000000074,
+          "p95": 24.176351999998587,
+          "p99": 25.15071799999714,
+          "max": 32.70885199999975,
+          "mean": 18.619
+        },
+        "taskSessionPageAll": {
+          "n": 1,
+          "min": 35.06087800000023,
+          "p50": 35.06087800000023,
+          "p95": 35.06087800000023,
+          "p99": 35.06087800000023,
+          "max": 35.06087800000023,
+          "mean": 35.061
+        },
+        "appendInTx": {
+          "n": 100,
+          "min": 0.018104000002495013,
+          "p50": 0.02097900000080699,
+          "p95": 0.04791000000113854,
+          "p99": 0.1965859999982058,
+          "max": 0.3697990000000573,
+          "mean": 0.03
+        },
+        "appendAutocommit": {
+          "n": 10,
+          "min": 50.786802999999054,
+          "p50": 54.87500600000203,
+          "p95": 59.35967900000105,
+          "p99": 59.35967900000105,
+          "max": 65.01050499999837,
+          "mean": 55.652
+        },
+        "permissionClaim": {
+          "n": 20,
+          "min": 51.09169099999781,
+          "p50": 54.263505999999325,
+          "p95": 72.32035600000017,
+          "p99": 72.32035600000017,
+          "max": 111.87568499999907,
+          "mean": 59.67
+        },
+        "pageAllMs": 606.1,
+        "pageAllPages": 60,
+        "pageAllRows": 6000,
+        "contextDeleteMs": 36.42,
+        "scheduleDeleteMs": 29.91,
+        "noteDeleteMs": 30.32,
+        "reopenFirstQueryMs": 264.66,
+        "memory": {
+          "rssBefore": 95137792,
+          "rssAfterBuild": 95264768,
+          "rssAfterPage": 95264768,
+          "rssAfterAll": 95264768,
+          "heapUsedAfterAll": 13401040,
+          "externalAfterAll": 3385839,
+          "arrayBuffersAfterAll": 87666,
+          "gcRss": 95268864,
+          "gcHeapUsed": 9923624
+        },
+        "fds": 23,
+        "activeResources": 0,
+        "integrity": "ok",
+        "walBytesAfterBuild": 13122232,
+        "walBytesAfterCheckpoint": 0,
+        "rows": {
+          "taskEvents": 12110,
+          "permissions": 200,
+          "notes": 1,
+          "briefs": 10,
+          "schedules": 9,
+          "contextSummaries": 4,
+          "contextNotes": 4
+        }
+      },
+      "50000": {
+        "messages": 50110,
+        "dbBytes": 63651840,
+        "bytesPerMessage": 1270.2,
+        "buildMs": 3783.9,
+        "buildMsPerMessage": 0.0755,
+        "latestPage50": {
+          "n": 50,
+          "min": 17.75770200000261,
+          "p50": 18.33724199999415,
+          "p95": 27.40508000000409,
+          "p99": 30.78079499999876,
+          "max": 33.801285999994434,
+          "mean": 20.07
+        },
+        "taskSessionPageAll": {
+          "n": 1,
+          "min": 154.66945000000123,
+          "p50": 154.66945000000123,
+          "p95": 154.66945000000123,
+          "p99": 154.66945000000123,
+          "max": 154.66945000000123,
+          "mean": 154.669
+        },
+        "appendInTx": {
+          "n": 100,
+          "min": 0.019415999995544553,
+          "p50": 0.02341300000261981,
+          "p95": 0.05254799999966053,
+          "p99": 0.07232500000100117,
+          "max": 0.18391300000075717,
+          "mean": 0.028
+        },
+        "appendAutocommit": {
+          "n": 10,
+          "min": 53.20103899999958,
+          "p50": 55.03881700000056,
+          "p95": 63.31539900000644,
+          "p99": 63.31539900000644,
+          "max": 74.4428870000047,
+          "mean": 58.921
+        },
+        "permissionClaim": {
+          "n": 20,
+          "min": 53.70701299999928,
+          "p50": 55.282231000004685,
+          "p95": 61.24066099999618,
+          "p99": 61.24066099999618,
+          "max": 74.08071200000268,
+          "mean": 56.929
+        },
+        "pageAllMs": 3196.6,
+        "pageAllPages": 300,
+        "pageAllRows": 30000,
+        "contextDeleteMs": 36.09,
+        "scheduleDeleteMs": 41.73,
+        "noteDeleteMs": 31.92,
+        "reopenFirstQueryMs": 205.11,
+        "memory": {
+          "rssBefore": 95297536,
+          "rssAfterBuild": 103268352,
+          "rssAfterPage": 106696704,
+          "rssAfterAll": 109408256,
+          "heapUsedAfterAll": 20857952,
+          "externalAfterAll": 3385839,
+          "arrayBuffersAfterAll": 87666,
+          "gcRss": 109445120,
+          "gcHeapUsed": 9754952
+        },
+        "fds": 23,
+        "activeResources": 0,
+        "integrity": "ok",
+        "walBytesAfterBuild": 64148432,
+        "walBytesAfterCheckpoint": 0,
+        "rows": {
+          "taskEvents": 60110,
+          "permissions": 1000,
+          "notes": 1,
+          "briefs": 10,
+          "schedules": 9,
+          "contextSummaries": 4,
+          "contextNotes": 4
+        }
+      },
+      "100000": {
+        "messages": 100110,
+        "dbBytes": 127176704,
+        "bytesPerMessage": 1270.4,
+        "buildMs": 7002.7,
+        "buildMsPerMessage": 0.07,
+        "latestPage50": {
+          "n": 50,
+          "min": 17.79358999998658,
+          "p50": 18.499316000001272,
+          "p95": 24.740644000004977,
+          "p99": 31.09154700001818,
+          "max": 32.18397399998503,
+          "mean": 20.135
+        },
+        "taskSessionPageAll": {
+          "n": 1,
+          "min": 331.27966000000015,
+          "p50": 331.27966000000015,
+          "p95": 331.27966000000015,
+          "p99": 331.27966000000015,
+          "max": 331.27966000000015,
+          "mean": 331.28
+        },
+        "appendInTx": {
+          "n": 100,
+          "min": 0.01752299998770468,
+          "p50": 0.021180000010645017,
+          "p95": 0.050733999989461154,
+          "p99": 0.09392499999376014,
+          "max": 0.1784029999980703,
+          "mean": 0.026
+        },
+        "appendAutocommit": {
+          "n": 10,
+          "min": 54.56093000000692,
+          "p50": 55.495882999995956,
+          "p95": 63.040752999979304,
+          "p99": 63.040752999979304,
+          "max": 69.28818200001842,
+          "mean": 57.879
+        },
+        "permissionClaim": {
+          "n": 20,
+          "min": 53.73671299999114,
+          "p50": 57.927728000009665,
+          "p95": 69.44412300002296,
+          "p99": 69.44412300002296,
+          "max": 69.5596090000181,
+          "mean": 59.432
+        },
+        "pageAllMs": 6404.7,
+        "pageAllPages": 600,
+        "pageAllRows": 60000,
+        "contextDeleteMs": 35.18,
+        "scheduleDeleteMs": 32.62,
+        "noteDeleteMs": 34.22,
+        "reopenFirstQueryMs": 251.35,
+        "memory": {
+          "rssBefore": 115441664,
+          "rssAfterBuild": 118018048,
+          "rssAfterPage": 124084224,
+          "rssAfterAll": 124084224,
+          "heapUsedAfterAll": 18938384,
+          "externalAfterAll": 3385839,
+          "arrayBuffersAfterAll": 87666,
+          "gcRss": 124088320,
+          "gcHeapUsed": 10008936
+        },
+        "fds": 23,
+        "activeResources": 0,
+        "integrity": "ok",
+        "walBytesAfterBuild": 128045512,
+        "walBytesAfterCheckpoint": 0,
+        "rows": {
+          "taskEvents": 120110,
+          "permissions": 2000,
+          "notes": 1,
+          "briefs": 10,
+          "schedules": 9,
+          "contextSummaries": 4,
+          "contextNotes": 4
+        }
+      }
+    },
+    "errors": [],
+    "startedAt": "2026-12-27T04:34:19.184Z",
+    "finishedAt": "2026-12-27T04:39:04.606Z"
+  },
+  "soak": {
+    "trackA": {
+      "label": "trackA-120m",
+      "summary": {
+        "rounds": 139192,
+        "minutesActual": 120,
+        "actualMs": 7200161,
+        "plannedMs": 7200000,
+        "errorCount": 0,
+        "peakRss": 328245248,
+        "finalRss": 328245248,
+        "finalHeap": 203989544,
+        "finalGcRss": 328245248,
+        "maxLoopDelayMs": 980.943,
+        "samples": 241,
+        "db": {
+          "file": "/workspace/review/v6-runs/tmp/soak-trackA-120m-V6C6K2/main.db",
+          "bytesBeforeCheckpoint": 122441728,
+          "mainBytes": 122408960,
+          "walBytes": 0,
+          "taskEventRows": 139192,
+          "permissionRows": 139192
+        },
+        "counters": {
+          "rounds": 139192,
+          "permissionTransitions": 139192,
+          "approvalSends": 139192,
+          "approvalAcks": 55676,
+          "queueAdvanceStarts": 0,
+          "diagnosticsTurns": 278384,
+          "browserGateCalls": 139192,
+          "dispatchClaims": 278384,
+          "taskEvents": 139192,
+          "noteOps": 13918,
+          "briefOps": 5568,
+          "scheduleOps": 6960,
+          "schedulerCycles": 13919,
+          "schedulerSubmits": 27838,
+          "expectedErrors": 27838,
+          "unexpectedErrors": 0,
+          "streams": 0,
+          "gcRetainedRss": 328245248
+        }
+      },
+      "analysis": {
+        "samples": 241,
+        "warmupSkipped": 36,
+        "coldFirst": {
+          "at": "2026-12-27T04:36:27.588Z"
+        },
+        "series": {
+          "rss": {
+            "first": 84791296,
+            "last": 328245248,
+            "min": 84791296,
+            "max": 328245248,
+            "steadyMean": 233596798.127,
+            "steadyQuartiles": {
+              "first": 165574856.784,
+              "second": 210717756.235,
+              "third": 255457561.098,
+              "last": 301783802.98
+            },
+            "slopePerHour": 104908754.816,
+            "slopePer1000Rounds": 1505892.211
+          },
+          "heapUsed": {
+            "first": 13026584,
+            "last": 203989544,
+            "min": 13026584,
+            "max": 206594672,
+            "steadyMean": 124731851.902,
+            "steadyQuartiles": {
+              "first": 64601142.275,
+              "second": 104032452.078,
+              "third": 144249654.275,
+              "last": 185304679.529
+            },
+            "slopePerHour": 93797774.538,
+            "slopePer1000Rounds": 1346392.57
+          },
+          "heapTotal": {
+            "first": 18739200,
+            "last": 247586816,
+            "min": 18739200,
+            "max": 247586816,
+            "steadyMean": 156092286.127,
+            "steadyQuartiles": {
+              "first": 90033292.549,
+              "second": 133909002.039,
+              "third": 177167741.49,
+              "last": 222431432.784
+            },
+            "slopePerHour": 101448376.577,
+            "slopePer1000Rounds": 1456222.177
+          },
+          "external": {
+            "first": 3693100,
+            "last": 3505440,
+            "min": 3505440,
+            "max": 3693100,
+            "steadyMean": 3505440,
+            "steadyQuartiles": {
+              "first": 3505440,
+              "second": 3505440,
+              "third": 3505440,
+              "last": 3505440
+            },
+            "slopePerHour": 0,
+            "slopePer1000Rounds": 0
+          },
+          "arrayBuffers": {
+            "first": 404437,
+            "last": 87686,
+            "min": 87686,
+            "max": 404437,
+            "steadyMean": 87686,
+            "steadyQuartiles": {
+              "first": 87686,
+              "second": 87686,
+              "third": 87686,
+              "last": 87686
+            },
+            "slopePerHour": 0,
+            "slopePer1000Rounds": 0
+          },
+          "fds": {
+            "first": 23,
+            "last": 23,
+            "min": 23,
+            "max": 23,
+            "steadyMean": 23,
+            "steadyQuartiles": {
+              "first": 23,
+              "second": 23,
+              "third": 23,
+              "last": 23
+            },
+            "slopePerHour": 0,
+            "slopePer1000Rounds": 0
+          },
+          "dbTotalBytes": {
+            "first": 267616,
+            "last": 126586768,
+            "min": 267616,
+            "max": 126586768,
+            "steadyMean": 74647489.951,
+            "steadyQuartiles": {
+              "first": 35296003.451,
+              "second": 61234365.176,
+              "third": 87377366.275,
+              "last": 114169302.275
+            },
+            "slopePerHour": 61238912.33,
+            "slopePer1000Rounds": 879033.252
+          },
+          "gcRss": {
+            "first": 85663744,
+            "last": 328245248,
+            "min": 85663744,
+            "max": 328273920,
+            "steadyMean": 233663532.956,
+            "steadyQuartiles": {
+              "first": 165659427.137,
+              "second": 210677920.627,
+              "third": 255574658.51,
+              "last": 301884436.078
+            },
+            "slopePerHour": 104931475.892,
+            "slopePer1000Rounds": 1506222.118
+          },
+          "gcHeapUsed": {
+            "first": 10644928,
+            "last": 199540056,
+            "min": 10644928,
+            "max": 199540056,
+            "steadyMean": 118632186.693,
+            "steadyQuartiles": {
+              "first": 58749944.314,
+              "second": 98386587.922,
+              "third": 137970386.667,
+              "last": 178653748.078
+            },
+            "slopePerHour": 93209738.833,
+            "slopePer1000Rounds": 1337945.551
+          },
+          "loopDelayMeanMs": {
+            "first": 37.147,
+            "last": 32.979,
+            "min": 32.661,
+            "max": 37.147,
+            "steadyMean": 33.458,
+            "steadyQuartiles": {
+              "first": 33.019,
+              "second": 33.202,
+              "third": 33.46,
+              "last": 34.147
+            },
+            "slopePerHour": -0.384,
+            "slopePer1000Rounds": -0.006
+          },
+          "loopDelayMaxMs": {
+            "first": 0,
+            "last": 58.655,
+            "min": 0,
+            "max": 980.943,
+            "steadyMean": 138.216,
+            "steadyQuartiles": {
+              "first": 86.087,
+              "second": 110.065,
+              "third": 126.586,
+              "last": 230.214
+            },
+            "slopePerHour": -26.796,
+            "slopePer1000Rounds": -0.384
+          },
+          "cpuPercentOneCore": {
+            "first": 1.27,
+            "last": 4.56,
+            "min": 1.27,
+            "max": 4.6,
+            "steadyMean": 3.122,
+            "steadyQuartiles": {
+              "first": 2.799,
+              "second": 2.947,
+              "third": 3.089,
+              "last": 3.648
+            },
+            "slopePerHour": -0.235,
+            "slopePer1000Rounds": -0.003
+          },
+          "activeResources": {
+            "first": 0,
+            "last": 0,
+            "min": 0,
+            "max": 0,
+            "steadyMean": 0,
+            "steadyQuartiles": {
+              "first": 0,
+              "second": 0,
+              "third": 0,
+              "last": 0
+            },
+            "slopePerHour": 0,
+            "slopePer1000Rounds": 0
+          },
+          "rounds": {
+            "first": 0,
+            "last": 139192,
+            "min": 0,
+            "max": 139192,
+            "steadyMean": 80064.868,
+            "steadyQuartiles": {
+              "first": 35288.431,
+              "second": 64822.863,
+              "third": 94539.02,
+              "last": 125026.588
+            },
+            "slopePerHour": 69666.229,
+            "slopePer1000Rounds": 1000
+          }
+        },
+        "hours": 2,
+        "rounds": 139192,
+        "lastCounters": {
+          "rounds": 139192,
+          "permissionTransitions": 139192,
+          "approvalSends": 139192,
+          "approvalAcks": 55676,
+          "queueAdvanceStarts": 0,
+          "diagnosticsTurns": 278384,
+          "browserGateCalls": 139192,
+          "dispatchClaims": 278384,
+          "taskEvents": 139192,
+          "noteOps": 13918,
+          "briefOps": 5568,
+          "scheduleOps": 6960,
+          "schedulerCycles": 13919,
+          "schedulerSubmits": 27838,
+          "expectedErrors": 27838,
+          "unexpectedErrors": 0,
+          "streams": 0,
+          "gcRetainedRss": 328273920
+        },
+        "firstAt": "2026-12-27T04:36:27.588Z",
+        "lastAt": "2026-12-27T06:36:27.541Z"
+      }
+    },
+    "trackC": {
+      "label": "trackC-10k",
+      "summary": {
+        "rounds": 10000,
+        "minutesActual": 8.1,
+        "actualMs": 486090,
+        "plannedMs": 5400000,
+        "errorCount": 0,
+        "peakRss": 126455808,
+        "finalRss": 125493248,
+        "finalHeap": 21950896,
+        "finalGcRss": 125018112,
+        "maxLoopDelayMs": 2455.765,
+        "samples": 18,
+        "db": {
+          "file": "/workspace/review/v6-runs/tmp/soak-trackC-10k-F5xT8J/main.db",
+          "bytesBeforeCheckpoint": 8953856,
+          "mainBytes": 8921088,
+          "walBytes": 0,
+          "taskEventRows": 10000,
+          "permissionRows": 10000
+        },
+        "counters": {
+          "rounds": 10000,
+          "permissionTransitions": 10000,
+          "approvalSends": 10000,
+          "approvalAcks": 3334,
+          "approvalExecuted": 3333,
+          "approvalDenied": 1667,
+          "approvalCancelled": 1667,
+          "approvalFailed": 1667,
+          "approvalExpired": 1666,
+          "modeSwitches": 1666,
+          "diagnosticsTurns": 10000,
+          "browserGateCalls": 10000,
+          "dispatchClaims": 20000,
+          "taskEvents": 10000,
+          "noteOps": 1332,
+          "briefOps": 500,
+          "scheduleOps": 800,
+          "schedulerCycles": 2500,
+          "schedulerSubmits": 5000,
+          "restarts": 19,
+          "restartRecovered": 0,
+          "expectedErrors": 1666,
+          "unexpectedErrors": 0,
+          "gcRetainedRss": 125018112
+        }
+      },
+      "analysis": {
+        "samples": 18,
+        "warmupSkipped": 2,
+        "coldFirst": {
+          "at": "2026-12-27T05:20:58.693Z"
+        },
+        "series": {
+          "rss": {
+            "first": 84094976,
+            "last": 125493248,
+            "min": 84094976,
+            "max": 126455808,
+            "steadyMean": 122962944,
+            "steadyQuartiles": {
+              "first": 116002816,
+              "second": 124604416,
+              "third": 125125632,
+              "last": 126118912
+            },
+            "slopePerHour": 96526886.854,
+            "slopePer1000Rounds": 1334873.823
+          },
+          "heapUsed": {
+            "first": 13045736,
+            "last": 21950896,
+            "min": 13045736,
+            "max": 28784888,
+            "steadyMean": 22820623.5,
+            "steadyQuartiles": {
+              "first": 17498004,
+              "second": 20006606,
+              "third": 25524592,
+              "last": 28253292
+            },
+            "slopePerHour": 25988437.541,
+            "slopePer1000Rounds": 352207.012
+          },
+          "heapTotal": {
+            "first": 18739200,
+            "last": 50970624,
+            "min": 18739200,
+            "max": 50970624,
+            "steadyMean": 49692672,
+            "steadyQuartiles": {
+              "first": 46120960,
+              "second": 50708480,
+              "third": 50970624,
+              "last": 50970624
+            },
+            "slopePerHour": 49798623.806,
+            "slopePer1000Rounds": 691773.598
+          },
+          "external": {
+            "first": 3693100,
+            "last": 3509509,
+            "min": 3509509,
+            "max": 3693100,
+            "steadyMean": 3509509,
+            "steadyQuartiles": {
+              "first": 3509509,
+              "second": 3509509,
+              "third": 3509509,
+              "last": 3509509
+            },
+            "slopePerHour": 0,
+            "slopePer1000Rounds": 0
+          },
+          "arrayBuffers": {
+            "first": 404437,
+            "last": 87686,
+            "min": 87686,
+            "max": 404437,
+            "steadyMean": 87686,
+            "steadyQuartiles": {
+              "first": 87686,
+              "second": 87686,
+              "third": 87686,
+              "last": 87686
+            },
+            "slopePerHour": 0,
+            "slopePer1000Rounds": 0
+          },
+          "fds": {
+            "first": 23,
+            "last": 23,
+            "min": 23,
+            "max": 23,
+            "steadyMean": 23,
+            "steadyQuartiles": {
+              "first": 23,
+              "second": 23,
+              "third": 23,
+              "last": 23
+            },
+            "slopePerHour": 0,
+            "slopePer1000Rounds": 0
+          },
+          "dbTotalBytes": {
+            "first": 251136,
+            "last": 13016688,
+            "min": 251136,
+            "max": 13016688,
+            "steadyMean": 8792450,
+            "steadyQuartiles": {
+              "first": 5495982,
+              "second": 7390958,
+              "third": 9708594,
+              "last": 12574266
+            },
+            "slopePerHour": 64420050.934,
+            "slopePer1000Rounds": 884199.241
+          },
+          "gcRss": {
+            "first": 85188608,
+            "last": 125018112,
+            "min": 85188608,
+            "max": 126455808,
+            "steadyMean": 122931456,
+            "steadyQuartiles": {
+              "first": 115995648,
+              "second": 124604416,
+              "third": 125062144,
+              "last": 126063616
+            },
+            "slopePerHour": 95412590.925,
+            "slopePer1000Rounds": 1319659.175
+          },
+          "gcHeapUsed": {
+            "first": 10657776,
+            "last": 12808192,
+            "min": 10657776,
+            "max": 13071568,
+            "steadyMean": 12841025,
+            "steadyQuartiles": {
+              "first": 12603528,
+              "second": 12845562,
+              "third": 12917278,
+              "last": 12997732
+            },
+            "slopePerHour": 3314945.529,
+            "slopePer1000Rounds": 45783.711
+          },
+          "loopDelayMeanMs": {
+            "first": 44.198,
+            "last": 42.627,
+            "min": 42.627,
+            "max": 51.05,
+            "steadyMean": 47.342,
+            "steadyQuartiles": {
+              "first": 44.334,
+              "second": 46.799,
+              "third": 48.484,
+              "last": 49.751
+            },
+            "slopePerHour": 15.218,
+            "slopePer1000Rounds": 0.21
+          },
+          "loopDelayMaxMs": {
+            "first": 0,
+            "last": 77.136,
+            "min": 0,
+            "max": 2455.765,
+            "steadyMean": 1581.322,
+            "steadyQuartiles": {
+              "first": 736.903,
+              "second": 1430.52,
+              "third": 1826.882,
+              "last": 2330.984
+            },
+            "slopePerHour": 7982.087,
+            "slopePer1000Rounds": 109.961
+          },
+          "cpuPercentOneCore": {
+            "first": 13.5,
+            "last": 4.99,
+            "min": 3.92,
+            "max": 13.5,
+            "steadyMean": 4.694,
+            "steadyQuartiles": {
+              "first": 4.112,
+              "second": 4.57,
+              "third": 4.938,
+              "last": 5.157
+            },
+            "slopePerHour": 6.099,
+            "slopePer1000Rounds": 0.084
+          },
+          "activeResources": {
+            "first": 0,
+            "last": 0,
+            "min": 0,
+            "max": 0,
+            "steadyMean": 0,
+            "steadyQuartiles": {
+              "first": 0,
+              "second": 0,
+              "third": 0,
+              "last": 0
+            },
+            "slopePerHour": 0,
+            "slopePer1000Rounds": 0
+          },
+          "rounds": {
+            "first": 0,
+            "last": 10000,
+            "min": 0,
+            "max": 10000,
+            "steadyMean": 5942.688,
+            "steadyQuartiles": {
+              "first": 2289.25,
+              "second": 4785.75,
+              "third": 7206.75,
+              "last": 9489
+            },
+            "slopePerHour": 72866.166,
+            "slopePer1000Rounds": 1000
+          }
+        },
+        "hours": 0.135,
+        "rounds": 10000,
+        "lastCounters": {
+          "rounds": 10000,
+          "permissionTransitions": 10000,
+          "approvalSends": 10000,
+          "approvalAcks": 3334,
+          "approvalExecuted": 3333,
+          "approvalDenied": 1667,
+          "approvalCancelled": 1667,
+          "approvalFailed": 1667,
+          "approvalExpired": 1666,
+          "modeSwitches": 1666,
+          "diagnosticsTurns": 10000,
+          "browserGateCalls": 10000,
+          "dispatchClaims": 20000,
+          "taskEvents": 10000,
+          "noteOps": 1332,
+          "briefOps": 500,
+          "scheduleOps": 800,
+          "schedulerCycles": 2500,
+          "schedulerSubmits": 5000,
+          "restarts": 19,
+          "restartRecovered": 0,
+          "expectedErrors": 1666,
+          "unexpectedErrors": 0,
+          "gcRetainedRss": 125112320
+        },
+        "firstAt": "2026-12-27T05:20:58.693Z",
+        "lastAt": "2026-12-27T05:29:04.716Z"
+      }
+    },
+    "trackB": {
+      "segmentsPlanned": 24,
+      "segmentsDone": 24,
+      "totalRounds": 139597,
+      "totalMinutes": 120,
+      "errorCount": 0,
+      "aggregate": {
+        "segments": 24,
+        "errors": 0,
+        "totalRounds": 139597,
+        "totalMinutes": 120,
+        "finalRss": {
+          "min": 129318912,
+          "median": 130068480,
+          "mean": 130196821.3,
+          "max": 131072000,
+          "slopePerSegment": 22731.02
+        },
+        "finalGcRss": {
+          "min": 129318912,
+          "median": 130232320,
+          "mean": 130315093.3,
+          "max": 131346432,
+          "slopePerSegment": 19819.3
+        },
+        "finalHeap": {
+          "min": 23693656,
+          "median": 25400248,
+          "mean": 25318187.7,
+          "max": 27158776,
+          "slopePerSegment": 49607.91
+        },
+        "finalGcHeap": {
+          "min": 20197632,
+          "median": 20482480,
+          "mean": 20450800,
+          "max": 20574384,
+          "slopePerSegment": 7328.4
+        },
+        "peakRss": {
+          "min": 129703936,
+          "median": 130355200,
+          "mean": 130863616,
+          "max": 135086080,
+          "slopePerSegment": 43266.23
+        },
+        "roundsPerSegment": {
+          "min": 5637,
+          "median": 5839,
+          "mean": 5816.5,
+          "max": 5907,
+          "slopePerSegment": 5.41
+        },
+        "perSegment": [
+          {
+            "segment": "trackB-seg-01",
+            "minutes": 5,
+            "rounds": 5758,
+            "errors": 0,
+            "finalRss": 129859584,
+            "peakRss": 134279168,
+            "finalHeap": 26290712,
+            "finalGcRss": 129863680,
+            "finalGcHeap": 20379416,
+            "maxLoopDelayMs": 1111.491,
+            "dbMainBytes": 5165056
+          },
+          {
+            "segment": "trackB-seg-02",
+            "minutes": 5,
+            "rounds": 5786,
+            "errors": 0,
+            "finalRss": 129724416,
+            "peakRss": 129724416,
+            "finalHeap": 23693656,
+            "finalGcRss": 129994752,
+            "finalGcHeap": 20403128,
+            "maxLoopDelayMs": 482.869,
+            "dbMainBytes": 5181440
+          },
+          {
+            "segment": "trackB-seg-03",
+            "minutes": 5,
+            "rounds": 5829,
+            "errors": 0,
+            "finalRss": 129703936,
+            "peakRss": 129703936,
+            "finalHeap": 26030416,
+            "finalGcRss": 129974272,
+            "finalGcHeap": 20471320,
+            "maxLoopDelayMs": 169.083,
+            "dbMainBytes": 5222400
+          },
+          {
+            "segment": "trackB-seg-04",
+            "minutes": 5,
+            "rounds": 5637,
+            "errors": 0,
+            "finalRss": 130068480,
+            "peakRss": 130068480,
+            "finalHeap": 24595808,
+            "finalGcRss": 130068480,
+            "finalGcHeap": 20197632,
+            "maxLoopDelayMs": 703.07,
+            "dbMainBytes": 5062656
+          },
+          {
+            "segment": "trackB-seg-05",
+            "minutes": 5,
+            "rounds": 5853,
+            "errors": 0,
+            "finalRss": 131072000,
+            "peakRss": 131072000,
+            "finalHeap": 24985536,
+            "finalGcRss": 131346432,
+            "finalGcHeap": 20497008,
+            "maxLoopDelayMs": 161.219,
+            "dbMainBytes": 5238784
+          },
+          {
+            "segment": "trackB-seg-06",
+            "minutes": 5,
+            "rounds": 5756,
+            "errors": 0,
+            "finalRss": 129830912,
+            "peakRss": 129830912,
+            "finalHeap": 24981056,
+            "finalGcRss": 130101248,
+            "finalGcHeap": 20371168,
+            "maxLoopDelayMs": 489.161,
+            "dbMainBytes": 5185536
+          },
+          {
+            "segment": "trackB-seg-07",
+            "minutes": 5,
+            "rounds": 5839,
+            "errors": 0,
+            "finalRss": 129884160,
+            "peakRss": 130121728,
+            "finalHeap": 25400248,
+            "finalGcRss": 129892352,
+            "finalGcHeap": 20483088,
+            "maxLoopDelayMs": 965.738,
+            "dbMainBytes": 5238784
+          },
+          {
+            "segment": "trackB-seg-08",
+            "minutes": 5,
+            "rounds": 5831,
+            "errors": 0,
+            "finalRss": 130998272,
+            "peakRss": 130998272,
+            "finalHeap": 24039968,
+            "finalGcRss": 131002368,
+            "finalGcHeap": 20466752,
+            "maxLoopDelayMs": 299.106,
+            "dbMainBytes": 5222400
+          },
+          {
+            "segment": "trackB-seg-09",
+            "minutes": 5,
+            "rounds": 5826,
+            "errors": 0,
+            "finalRss": 129712128,
+            "peakRss": 129720320,
+            "finalHeap": 25514368,
+            "finalGcRss": 129712128,
+            "finalGcHeap": 20461880,
+            "maxLoopDelayMs": 204.472,
+            "dbMainBytes": 5246976
+          },
+          {
+            "segment": "trackB-seg-10",
+            "minutes": 5,
+            "rounds": 5688,
+            "errors": 0,
+            "finalRss": 129941504,
+            "peakRss": 129941504,
+            "finalHeap": 24298048,
+            "finalGcRss": 130232320,
+            "finalGcHeap": 20278768,
+            "maxLoopDelayMs": 366.477,
+            "dbMainBytes": 5103616
+          },
+          {
+            "segment": "trackB-seg-11",
+            "minutes": 5,
+            "rounds": 5760,
+            "errors": 0,
+            "finalRss": 130138112,
+            "peakRss": 130138112,
+            "finalHeap": 24372536,
+            "finalGcRss": 130142208,
+            "finalGcHeap": 20381400,
+            "maxLoopDelayMs": 274.727,
+            "dbMainBytes": 5185536
+          },
+          {
+            "segment": "trackB-seg-12",
+            "minutes": 5,
+            "rounds": 5765,
+            "errors": 0,
+            "finalRss": 130293760,
+            "peakRss": 131497984,
+            "finalHeap": 25222952,
+            "finalGcRss": 130293760,
+            "finalGcHeap": 20383056,
+            "maxLoopDelayMs": 177.996,
+            "dbMainBytes": 5177344
+          },
+          {
+            "segment": "trackB-seg-13",
+            "minutes": 5,
+            "rounds": 5847,
+            "errors": 0,
+            "finalRss": 129990656,
+            "peakRss": 129990656,
+            "finalHeap": 25968352,
+            "finalGcRss": 130285568,
+            "finalGcHeap": 20489672,
+            "maxLoopDelayMs": 239.206,
+            "dbMainBytes": 5234688
+          },
+          {
+            "segment": "trackB-seg-14",
+            "minutes": 5,
+            "rounds": 5818,
+            "errors": 0,
+            "finalRss": 130023424,
+            "peakRss": 130023424,
+            "finalHeap": 24879024,
+            "finalGcRss": 130318336,
+            "finalGcHeap": 20452920,
+            "maxLoopDelayMs": 139.985,
+            "dbMainBytes": 5222400
+          },
+          {
+            "segment": "trackB-seg-15",
+            "minutes": 5,
+            "rounds": 5839,
+            "errors": 0,
+            "finalRss": 130355200,
+            "peakRss": 130355200,
+            "finalHeap": 25322640,
+            "finalGcRss": 130359296,
+            "finalGcHeap": 20483272,
+            "maxLoopDelayMs": 132.841,
+            "dbMainBytes": 5230592
+          },
+          {
+            "segment": "trackB-seg-16",
+            "minutes": 5,
+            "rounds": 5850,
+            "errors": 0,
+            "finalRss": 129867776,
+            "peakRss": 129867776,
+            "finalHeap": 25976168,
+            "finalGcRss": 130142208,
+            "finalGcHeap": 20497824,
+            "maxLoopDelayMs": 329.777,
+            "dbMainBytes": 5238784
+          },
+          {
+            "segment": "trackB-seg-17",
+            "minutes": 5,
+            "rounds": 5857,
+            "errors": 0,
+            "finalRss": 130318336,
+            "peakRss": 131141632,
+            "finalHeap": 24904144,
+            "finalGcRss": 130322432,
+            "finalGcHeap": 20507280,
+            "maxLoopDelayMs": 306.446,
+            "dbMainBytes": 5255168
+          },
+          {
+            "segment": "trackB-seg-18",
+            "minutes": 5,
+            "rounds": 5841,
+            "errors": 0,
+            "finalRss": 130097152,
+            "peakRss": 130805760,
+            "finalHeap": 25277592,
+            "finalGcRss": 130097152,
+            "finalGcHeap": 20483640,
+            "maxLoopDelayMs": 290.456,
+            "dbMainBytes": 5230592
+          },
+          {
+            "segment": "trackB-seg-19",
+            "minutes": 5,
+            "rounds": 5863,
+            "errors": 0,
+            "finalRss": 129318912,
+            "peakRss": 133632000,
+            "finalHeap": 26151328,
+            "finalGcRss": 129318912,
+            "finalGcHeap": 20510456,
+            "maxLoopDelayMs": 174.326,
+            "dbMainBytes": 5255168
+          },
+          {
+            "segment": "trackB-seg-20",
+            "minutes": 5,
+            "rounds": 5835,
+            "errors": 0,
+            "finalRss": 130998272,
+            "peakRss": 130998272,
+            "finalHeap": 25466464,
+            "finalGcRss": 131002368,
+            "finalGcHeap": 20479472,
+            "maxLoopDelayMs": 183.894,
+            "dbMainBytes": 5246976
+          },
+          {
+            "segment": "trackB-seg-21",
+            "minutes": 5,
+            "rounds": 5886,
+            "errors": 0,
+            "finalRss": 130932736,
+            "peakRss": 130932736,
+            "finalHeap": 25623888,
+            "finalGcRss": 131203072,
+            "finalGcHeap": 20537416,
+            "maxLoopDelayMs": 154.796,
+            "dbMainBytes": 5292032
+          },
+          {
+            "segment": "trackB-seg-22",
+            "minutes": 5,
+            "rounds": 5885,
+            "errors": 0,
+            "finalRss": 130797568,
+            "peakRss": 135086080,
+            "finalHeap": 25907760,
+            "finalGcRss": 131088384,
+            "finalGcHeap": 20545768,
+            "maxLoopDelayMs": 185.86,
+            "dbMainBytes": 5279744
+          },
+          {
+            "segment": "trackB-seg-23",
+            "minutes": 5,
+            "rounds": 5841,
+            "errors": 0,
+            "finalRss": 130748416,
+            "peakRss": 130748416,
+            "finalHeap": 25575064,
+            "finalGcRss": 130748416,
+            "finalGcHeap": 20482480,
+            "maxLoopDelayMs": 282.329,
+            "dbMainBytes": 5255168
+          },
+          {
+            "segment": "trackB-seg-24",
+            "minutes": 5,
+            "rounds": 5907,
+            "errors": 0,
+            "finalRss": 130048000,
+            "peakRss": 130048000,
+            "finalHeap": 27158776,
+            "finalGcRss": 130052096,
+            "finalGcHeap": 20574384,
+            "maxLoopDelayMs": 277.61,
+            "dbMainBytes": 5287936
+          }
+        ]
+      },
+      "perSegment": [
+        {
+          "segment": "trackB-seg-01",
+          "minutes": 5,
+          "rounds": 5758,
+          "errors": 0,
+          "finalRss": 129859584,
+          "peakRss": 134279168,
+          "finalHeap": 26290712,
+          "finalGcRss": 129863680,
+          "finalGcHeap": 20379416,
+          "maxLoopDelayMs": 1111.491,
+          "dbMainBytes": 5165056
+        },
+        {
+          "segment": "trackB-seg-02",
+          "minutes": 5,
+          "rounds": 5786,
+          "errors": 0,
+          "finalRss": 129724416,
+          "peakRss": 129724416,
+          "finalHeap": 23693656,
+          "finalGcRss": 129994752,
+          "finalGcHeap": 20403128,
+          "maxLoopDelayMs": 482.869,
+          "dbMainBytes": 5181440
+        },
+        {
+          "segment": "trackB-seg-03",
+          "minutes": 5,
+          "rounds": 5829,
+          "errors": 0,
+          "finalRss": 129703936,
+          "peakRss": 129703936,
+          "finalHeap": 26030416,
+          "finalGcRss": 129974272,
+          "finalGcHeap": 20471320,
+          "maxLoopDelayMs": 169.083,
+          "dbMainBytes": 5222400
+        },
+        {
+          "segment": "trackB-seg-04",
+          "minutes": 5,
+          "rounds": 5637,
+          "errors": 0,
+          "finalRss": 130068480,
+          "peakRss": 130068480,
+          "finalHeap": 24595808,
+          "finalGcRss": 130068480,
+          "finalGcHeap": 20197632,
+          "maxLoopDelayMs": 703.07,
+          "dbMainBytes": 5062656
+        },
+        {
+          "segment": "trackB-seg-05",
+          "minutes": 5,
+          "rounds": 5853,
+          "errors": 0,
+          "finalRss": 131072000,
+          "peakRss": 131072000,
+          "finalHeap": 24985536,
+          "finalGcRss": 131346432,
+          "finalGcHeap": 20497008,
+          "maxLoopDelayMs": 161.219,
+          "dbMainBytes": 5238784
+        },
+        {
+          "segment": "trackB-seg-06",
+          "minutes": 5,
+          "rounds": 5756,
+          "errors": 0,
+          "finalRss": 129830912,
+          "peakRss": 129830912,
+          "finalHeap": 24981056,
+          "finalGcRss": 130101248,
+          "finalGcHeap": 20371168,
+          "maxLoopDelayMs": 489.161,
+          "dbMainBytes": 5185536
+        },
+        {
+          "segment": "trackB-seg-07",
+          "minutes": 5,
+          "rounds": 5839,
+          "errors": 0,
+          "finalRss": 129884160,
+          "peakRss": 130121728,
+          "finalHeap": 25400248,
+          "finalGcRss": 129892352,
+          "finalGcHeap": 20483088,
+          "maxLoopDelayMs": 965.738,
+          "dbMainBytes": 5238784
+        },
+        {
+          "segment": "trackB-seg-08",
+          "minutes": 5,
+          "rounds": 5831,
+          "errors": 0,
+          "finalRss": 130998272,
+          "peakRss": 130998272,
+          "finalHeap": 24039968,
+          "finalGcRss": 131002368,
+          "finalGcHeap": 20466752,
+          "maxLoopDelayMs": 299.106,
+          "dbMainBytes": 5222400
+        },
+        {
+          "segment": "trackB-seg-09",
+          "minutes": 5,
+          "rounds": 5826,
+          "errors": 0,
+          "finalRss": 129712128,
+          "peakRss": 129720320,
+          "finalHeap": 25514368,
+          "finalGcRss": 129712128,
+          "finalGcHeap": 20461880,
+          "maxLoopDelayMs": 204.472,
+          "dbMainBytes": 5246976
+        },
+        {
+          "segment": "trackB-seg-10",
+          "minutes": 5,
+          "rounds": 5688,
+          "errors": 0,
+          "finalRss": 129941504,
+          "peakRss": 129941504,
+          "finalHeap": 24298048,
+          "finalGcRss": 130232320,
+          "finalGcHeap": 20278768,
+          "maxLoopDelayMs": 366.477,
+          "dbMainBytes": 5103616
+        },
+        {
+          "segment": "trackB-seg-11",
+          "minutes": 5,
+          "rounds": 5760,
+          "errors": 0,
+          "finalRss": 130138112,
+          "peakRss": 130138112,
+          "finalHeap": 24372536,
+          "finalGcRss": 130142208,
+          "finalGcHeap": 20381400,
+          "maxLoopDelayMs": 274.727,
+          "dbMainBytes": 5185536
+        },
+        {
+          "segment": "trackB-seg-12",
+          "minutes": 5,
+          "rounds": 5765,
+          "errors": 0,
+          "finalRss": 130293760,
+          "peakRss": 131497984,
+          "finalHeap": 25222952,
+          "finalGcRss": 130293760,
+          "finalGcHeap": 20383056,
+          "maxLoopDelayMs": 177.996,
+          "dbMainBytes": 5177344
+        },
+        {
+          "segment": "trackB-seg-13",
+          "minutes": 5,
+          "rounds": 5847,
+          "errors": 0,
+          "finalRss": 129990656,
+          "peakRss": 129990656,
+          "finalHeap": 25968352,
+          "finalGcRss": 130285568,
+          "finalGcHeap": 20489672,
+          "maxLoopDelayMs": 239.206,
+          "dbMainBytes": 5234688
+        },
+        {
+          "segment": "trackB-seg-14",
+          "minutes": 5,
+          "rounds": 5818,
+          "errors": 0,
+          "finalRss": 130023424,
+          "peakRss": 130023424,
+          "finalHeap": 24879024,
+          "finalGcRss": 130318336,
+          "finalGcHeap": 20452920,
+          "maxLoopDelayMs": 139.985,
+          "dbMainBytes": 5222400
+        },
+        {
+          "segment": "trackB-seg-15",
+          "minutes": 5,
+          "rounds": 5839,
+          "errors": 0,
+          "finalRss": 130355200,
+          "peakRss": 130355200,
+          "finalHeap": 25322640,
+          "finalGcRss": 130359296,
+          "finalGcHeap": 20483272,
+          "maxLoopDelayMs": 132.841,
+          "dbMainBytes": 5230592
+        },
+        {
+          "segment": "trackB-seg-16",
+          "minutes": 5,
+          "rounds": 5850,
+          "errors": 0,
+          "finalRss": 129867776,
+          "peakRss": 129867776,
+          "finalHeap": 25976168,
+          "finalGcRss": 130142208,
+          "finalGcHeap": 20497824,
+          "maxLoopDelayMs": 329.777,
+          "dbMainBytes": 5238784
+        },
+        {
+          "segment": "trackB-seg-17",
+          "minutes": 5,
+          "rounds": 5857,
+          "errors": 0,
+          "finalRss": 130318336,
+          "peakRss": 131141632,
+          "finalHeap": 24904144,
+          "finalGcRss": 130322432,
+          "finalGcHeap": 20507280,
+          "maxLoopDelayMs": 306.446,
+          "dbMainBytes": 5255168
+        },
+        {
+          "segment": "trackB-seg-18",
+          "minutes": 5,
+          "rounds": 5841,
+          "errors": 0,
+          "finalRss": 130097152,
+          "peakRss": 130805760,
+          "finalHeap": 25277592,
+          "finalGcRss": 130097152,
+          "finalGcHeap": 20483640,
+          "maxLoopDelayMs": 290.456,
+          "dbMainBytes": 5230592
+        },
+        {
+          "segment": "trackB-seg-19",
+          "minutes": 5,
+          "rounds": 5863,
+          "errors": 0,
+          "finalRss": 129318912,
+          "peakRss": 133632000,
+          "finalHeap": 26151328,
+          "finalGcRss": 129318912,
+          "finalGcHeap": 20510456,
+          "maxLoopDelayMs": 174.326,
+          "dbMainBytes": 5255168
+        },
+        {
+          "segment": "trackB-seg-20",
+          "minutes": 5,
+          "rounds": 5835,
+          "errors": 0,
+          "finalRss": 130998272,
+          "peakRss": 130998272,
+          "finalHeap": 25466464,
+          "finalGcRss": 131002368,
+          "finalGcHeap": 20479472,
+          "maxLoopDelayMs": 183.894,
+          "dbMainBytes": 5246976
+        },
+        {
+          "segment": "trackB-seg-21",
+          "minutes": 5,
+          "rounds": 5886,
+          "errors": 0,
+          "finalRss": 130932736,
+          "peakRss": 130932736,
+          "finalHeap": 25623888,
+          "finalGcRss": 131203072,
+          "finalGcHeap": 20537416,
+          "maxLoopDelayMs": 154.796,
+          "dbMainBytes": 5292032
+        },
+        {
+          "segment": "trackB-seg-22",
+          "minutes": 5,
+          "rounds": 5885,
+          "errors": 0,
+          "finalRss": 130797568,
+          "peakRss": 135086080,
+          "finalHeap": 25907760,
+          "finalGcRss": 131088384,
+          "finalGcHeap": 20545768,
+          "maxLoopDelayMs": 185.86,
+          "dbMainBytes": 5279744
+        },
+        {
+          "segment": "trackB-seg-23",
+          "minutes": 5,
+          "rounds": 5841,
+          "errors": 0,
+          "finalRss": 130748416,
+          "peakRss": 130748416,
+          "finalHeap": 25575064,
+          "finalGcRss": 130748416,
+          "finalGcHeap": 20482480,
+          "maxLoopDelayMs": 282.329,
+          "dbMainBytes": 5255168
+        },
+        {
+          "segment": "trackB-seg-24",
+          "minutes": 5,
+          "rounds": 5907,
+          "errors": 0,
+          "finalRss": 130048000,
+          "peakRss": 130048000,
+          "finalHeap": 27158776,
+          "finalGcRss": 130052096,
+          "finalGcHeap": 20574384,
+          "maxLoopDelayMs": 277.61,
+          "dbMainBytes": 5287936
+        }
+      ]
+    }
+  },
+  "fixtureFootprint": {
+    "liveProbe": "20000:563",
+    "generatedAt": "2026-12-27T05:30:47.100Z",
+    "node": "v22.19.0",
+    "entries": 20000,
+    "sampleJsonChars": 559,
+    "heapUsedBefore": 10494688,
+    "heapUsedFilled": 41801000,
+    "heapUsedAfterGc": 35046912,
+    "rssBefore": 84242432,
+    "rssAfterGc": 134770688,
+    "retainedHeapBytes": 24552224,
+    "retainedHeapBytesPerEntry": 1227.6,
+    "rssDeltaBytes": 50528256,
+    "note": "Map<string,string> with the exact JSON.stringify({ask}) payload produced by makePermissionAsk; product code has no equivalent unbounded map."
+  },
+  "fixtureFootprint80k": {
+    "liveProbe": "80000:586",
+    "generatedAt": "2026-12-27T05:48:47.863Z",
+    "node": "v22.19.0",
+    "entries": 80000,
+    "payload": "uuid",
+    "sampleJsonChars": 586,
+    "heapUsedBefore": 10497192,
+    "heapUsedFilled": 120953696,
+    "heapUsedAfterGc": 112207344,
+    "rssBefore": 83828736,
+    "rssAfterGc": 218263552,
+    "retainedHeapBytes": 101710152,
+    "retainedHeapBytesPerEntry": 1271.4,
+    "rssDeltaBytes": 134434816,
+    "note": "Map<string,string> with the exact JSON.stringify({ask}) payload produced by makePermissionAsk; product code has no equivalent unbounded map. payload=uuid uses the 41-char perm_<uuid> requestId shape used by track A (586-char JSON)."
+  },
+  "faultInjection": {
+    "scenarios": 30,
+    "trials": 5752,
+    "passed": 5752,
+    "failed": 0,
+    "totalMs": 24316,
+    "notes": [
+      {
+        "id": 18,
+        "at": "2026-12-27T06:41:22.124Z",
+        "note": "real SIGKILL crash trials",
+        "crashTrials": 12,
+        "versions": [
+          1,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1,
+          2,
+          2
+        ],
+        "maxVersion": 2
+      },
+      {
+        "id": 20,
+        "at": "2026-12-27T06:41:32.926Z",
+        "note": "real child SIGKILL crash trials",
+        "crashTrials": 8
+      }
+    ],
+    "perScenario": [
+      {
+        "id": 1,
+        "name": "首事件前断流",
+        "trials": 100,
+        "passed": 100,
+        "ms": 41
+      },
+      {
+        "id": 2,
+        "name": "半途断流",
+        "trials": 100,
+        "passed": 100,
+        "ms": 52
+      },
+      {
+        "id": 3,
+        "name": "网络恢复",
+        "trials": 120,
+        "passed": 120,
+        "ms": 12
+      },
+      {
+        "id": 4,
+        "name": "限流",
+        "trials": 100,
+        "passed": 100,
+        "ms": 11
+      },
+      {
+        "id": 5,
+        "name": "额度不足",
+        "trials": 100,
+        "passed": 100,
+        "ms": 20
+      },
+      {
+        "id": 6,
+        "name": "工具执行中取消",
+        "trials": 100,
+        "passed": 100,
+        "ms": 87
+      },
+      {
+        "id": 7,
+        "name": "审批允许后进程退出",
+        "trials": 100,
+        "passed": 100,
+        "ms": 48
+      },
+      {
+        "id": 8,
+        "name": "审批排队过期",
+        "trials": 100,
+        "passed": 100,
+        "ms": 205
+      },
+      {
+        "id": 9,
+        "name": "审批重复提交",
+        "trials": 1000,
+        "passed": 1000,
+        "ms": 555
+      },
+      {
+        "id": 10,
+        "name": "审批迟到",
+        "trials": 100,
+        "passed": 100,
+        "ms": 59
+      },
+      {
+        "id": 11,
+        "name": "浏览器手动关闭",
+        "trials": 100,
+        "passed": 100,
+        "ms": 9
+      },
+      {
+        "id": 12,
+        "name": "浏览器接管后取消",
+        "trials": 100,
+        "passed": 100,
+        "ms": 16
+      },
+      {
+        "id": 13,
+        "name": "Ubuntu 启动失败",
+        "trials": 100,
+        "passed": 100,
+        "ms": 30
+      },
+      {
+        "id": 14,
+        "name": "Ubuntu 执行中断",
+        "trials": 100,
+        "passed": 100,
+        "ms": 30
+      },
+      {
+        "id": 15,
+        "name": "Ubuntu 临时盘不足",
+        "trials": 100,
+        "passed": 100,
+        "ms": 134
+      },
+      {
+        "id": 16,
+        "name": "SQLite 写失败",
+        "trials": 100,
+        "passed": 100,
+        "ms": 128
+      },
+      {
+        "id": 17,
+        "name": "SQLite busy",
+        "trials": 20,
+        "passed": 20,
+        "ms": 10331
+      },
+      {
+        "id": 18,
+        "name": "压缩中强退子进程",
+        "trials": 12,
+        "passed": 12,
+        "ms": 9867
+      },
+      {
+        "id": 19,
+        "name": "已派工后模型失败",
+        "trials": 100,
+        "passed": 100,
+        "ms": 293
+      },
+      {
+        "id": 20,
+        "name": "定时任务执行时进程退出",
+        "trials": 100,
+        "passed": 100,
+        "ms": 218
+      },
+      {
+        "id": 21,
+        "name": "后台恢复重复投递",
+        "trials": 1000,
+        "passed": 1000,
+        "ms": 1025
+      },
+      {
+        "id": 22,
+        "name": "Worker 取消后迟到结果",
+        "trials": 100,
+        "passed": 100,
+        "ms": 51
+      },
+      {
+        "id": 23,
+        "name": "Worker 完成时主聊仍在处理",
+        "trials": 100,
+        "passed": 100,
+        "ms": 56
+      },
+      {
+        "id": 24,
+        "name": "文件生成后任务取消",
+        "trials": 100,
+        "passed": 100,
+        "ms": 131
+      },
+      {
+        "id": 25,
+        "name": "诊断导出期间任务变化",
+        "trials": 100,
+        "passed": 100,
+        "ms": 29
+      },
+      {
+        "id": 26,
+        "name": "模型切换更小上下文",
+        "trials": 100,
+        "passed": 100,
+        "ms": 116
+      },
+      {
+        "id": 27,
+        "name": "插件禁用后待执行操作",
+        "trials": 300,
+        "passed": 300,
+        "ms": 51
+      },
+      {
+        "id": 28,
+        "name": "权限模式变化",
+        "trials": 100,
+        "passed": 100,
+        "ms": 92
+      },
+      {
+        "id": 29,
+        "name": "子 Agent 意外递归",
+        "trials": 100,
+        "passed": 100,
+        "ms": 70
+      },
+      {
+        "id": 30,
+        "name": "同任务多次恢复",
+        "trials": 1000,
+        "passed": 1000,
+        "ms": 549
+      }
+    ]
+  }
+}

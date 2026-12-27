@@ -1,0 +1,251 @@
+{
+  "meta": {
+    "stage": "s4",
+    "scenarios": 30,
+    "trials": 5752,
+    "passed": 5752,
+    "generatedFrom": "results/s4-faults.jsonl"
+  },
+  "scenarios": [
+    {
+      "id": 1,
+      "name": "首事件前断流",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-stream-context.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 2,
+      "name": "半途断流",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-stream-context.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 3,
+      "name": "网络恢复",
+      "trials": 120,
+      "passed": 120,
+      "test": "tests/s4-stream-context.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 4,
+      "name": "限流",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-stream-context.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 5,
+      "name": "额度不足",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-stream-context.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 6,
+      "name": "工具执行中取消",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-approval.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 7,
+      "name": "审批允许后进程退出",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-approval.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 8,
+      "name": "审批排队过期",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-approval.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 9,
+      "name": "审批重复提交",
+      "trials": 1000,
+      "passed": 1000,
+      "test": "tests/s4-approval.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 10,
+      "name": "审批迟到",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-approval.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 11,
+      "name": "浏览器手动关闭",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-browser-ubuntu.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 12,
+      "name": "浏览器接管后取消",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-browser-ubuntu.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 13,
+      "name": "Ubuntu 启动失败",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-browser-ubuntu.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 14,
+      "name": "Ubuntu 执行中断",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-browser-ubuntu.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 15,
+      "name": "Ubuntu 临时盘不足",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-browser-ubuntu.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 16,
+      "name": "SQLite 写失败",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 17,
+      "name": "SQLite busy",
+      "trials": 20,
+      "passed": 20,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 18,
+      "name": "压缩中强退子进程",
+      "trials": 12,
+      "passed": 12,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 19,
+      "name": "已派工后模型失败",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 20,
+      "name": "定时任务执行时进程退出",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 21,
+      "name": "后台恢复重复投递",
+      "trials": 1000,
+      "passed": 1000,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 22,
+      "name": "Worker 取消后迟到结果",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-stream-context.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 23,
+      "name": "Worker 完成时主聊仍在处理",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 24,
+      "name": "文件生成后任务取消",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 25,
+      "name": "诊断导出期间任务变化",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 26,
+      "name": "模型切换更小上下文",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-stream-context.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 27,
+      "name": "插件禁用后待执行操作",
+      "trials": 300,
+      "passed": 300,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 28,
+      "name": "权限模式变化",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-approval.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 29,
+      "name": "子 Agent 意外递归",
+      "trials": 100,
+      "passed": 100,
+      "test": "tests/s4-storage-schedule.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    },
+    {
+      "id": 30,
+      "name": "同任务多次恢复",
+      "trials": 1000,
+      "passed": 1000,
+      "test": "tests/s4-approval.test.mjs",
+      "evidence": "results/s4-faults.jsonl"
+    }
+  ]
+}

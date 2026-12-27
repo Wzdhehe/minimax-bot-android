@@ -121,8 +121,11 @@ export function createBriefs(db, now = Date.now, scope) {
     const revision=row?.rev??0;
     const state=tracking(id,revision);
     if(scope && id && refresh){
-      const priorState=JSON.stringify(state);
       const bins=digestEvents(db,id,scope);
+      // Sparse manual edits and legacy rows omit untouched headings. Compare
+      // equivalent empty tracking records without writing them back on read.
+      for(const key of Object.keys(bins)) state[key]??={suffix:'',sources:[]};
+      const priorState=JSON.stringify(state);
       const next={...sections};
       // Replace only our exact suffix. Explicit edits to a generated section
       // freeze it instead of resurrecting deleted or corrected text.
