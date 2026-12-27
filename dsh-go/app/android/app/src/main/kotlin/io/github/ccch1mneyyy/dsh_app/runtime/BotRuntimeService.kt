@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package io.github.ccch1mneyyy.dsh_app.runtime
+import io.github.ccch1mneyyy.dsh_app.diagnostics.BunnyServiceFacts
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -66,13 +67,14 @@ class BotRuntimeService : Service() {
     private fun foreground(notification: Notification) {
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(ID, notification)
+        BunnyServiceFacts.botForeground = true
     }
     private fun update() {
         val phase = BotRuntimeManager.status()["phase"]
-        if (phase == "stopped" || phase == "failed") { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        if (phase == "stopped" || phase == "failed") { stopForeground(STOP_FOREGROUND_REMOVE); BunnyServiceFacts.botForeground = false; stopSelf() }
         else requireNotNull(getSystemService(NotificationManager::class.java)).notify(ID, notification())
     }
-    override fun onDestroy() { notices?.close(); BotRuntimeManager.removeObserver(observer); BotRuntimeManager.stop(); super.onDestroy() }
+    override fun onDestroy() { BunnyServiceFacts.botForeground = false; notices?.close(); BotRuntimeManager.removeObserver(observer); BotRuntimeManager.stop(); super.onDestroy() }
     companion object {
         const val START = "minimax.bot.START"
         const val STOP = "minimax.bot.STOP"

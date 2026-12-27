@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package io.github.ccch1mneyyy.dsh_app.runtime
+import io.github.ccch1mneyyy.dsh_app.diagnostics.BunnyServiceFacts
 
 import android.content.Context
 import android.os.Handler
@@ -66,6 +67,7 @@ internal class BunnyNotifications(private val app: Context) {
 
     fun poll(wake:Boolean=false) {
         val live = BotRuntimeEndpoint.descriptor() ?: return
+        BunnyServiceFacts.noticePolls.incrementAndGet()
         val request = Request.Builder().url(live.getValue("baseUrl") + "/bunny/notifications")
             .header("Authorization", "Bearer " + live.getValue("token"))
             .post(JSONObject().put("online",BunnyBackground.online(app)).put("wake",wake).toString().toRequestBody("application/json".toMediaType())).build()
