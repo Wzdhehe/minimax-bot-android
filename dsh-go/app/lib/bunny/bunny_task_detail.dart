@@ -24,6 +24,7 @@ import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
 
 part 'bunny_task_activity.dart';
+part 'bunny_task_rows.dart';
 part 'bunny_queue.dart';
 
 /// Chat with a work model using the same composer and bubbles as the main
@@ -64,6 +65,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   bool _hasMore = false;
   int _olderThrough = 0;
   final _scroll = ScrollController();
+  final _showBottom = ValueNotifier(false);
+  _TaskRows? _rows;
+
+  void _trackBottom() {
+    _showBottom.value = _scroll.hasClients && _scroll.position.hasContentDimensions &&
+        _scroll.position.extentAfter >= 180;
+  }
   final _arrivals = BunnyArrivals();
   bool _loadedOnce = false;
   final _phonePrompts = BunnyPhonePrompts();
@@ -147,11 +155,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   final _timeline = ValueNotifier<List<BunnyTaskTimelineItem>>([]);
   BunnyData? _live;
 
-  void _updateTail(BunnyData parsed) {
+  void _updateTail(BunnyData parsed, {bool eventsChanged = true}) {
     _cursor = parsed['nextCursor'] as int;
     _hasMore = parsed['hasMore'] as bool;
+    final hadLive = _live != null;
     _live = parsed['live'] as BunnyData?;
-    _rebuildTimeline();
+    // Draft, queue or task metadata alone cannot change persisted rows.
+    if (eventsChanged || hadLive || _live != null) _rebuildTimeline();
   }
 
   void _rebuildTimeline() {
@@ -163,6 +173,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_trackBottom);
     _browserTask = BunnyBrowser.state.value?['task'] as String?;
     BunnyBrowser.watch();
     BunnyBrowser.state.addListener(_browserChanged);
@@ -189,6 +200,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     WidgetsBinding.instance.removeObserver(this);
     _timeline.dispose();
     _scroll.dispose();
+    _showBottom.dispose();
     super.dispose();
   }
 
@@ -568,7 +580,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _task = parsed['task'] as BunnyTaskModel;
         _visualState(response);
         _events.addAll(events);
-        _updateTail(parsed);
+        _updateTail(parsed, eventsChanged: events.isNotEmpty);
       });
       if (follow) _followLatest();
       if (events.isNotEmpty) await _markSeen();
@@ -713,18 +725,22 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            _body(context, theme, zh, bubble),
+                            NotificationListener<ScrollMetricsNotification>(
+                              onNotification: (metrics) {
+                                if (metrics.depth == 0 && mounted) _trackBottom();
+                                return false;
+                              },
+                              child: _body(context, theme, zh, bubble),
+                            ),
                             Positioned(
                               left: 0,
                               right: 0,
                               bottom: 6,
                               child: Center(
-                                child: ListenableBuilder(
-                                  listenable: _scroll,
-                                  builder: (context, _) {
-                                    if (!_scroll.hasClients ||
-                                        !_scroll.position.hasContentDimensions ||
-                                        _scroll.position.extentAfter < 180) {
+                                child: ValueListenableBuilder<bool>(
+                                  valueListenable: _showBottom,
+                                  builder: (context, visible, _) {
+                                    if (!visible) {
                                       return const SizedBox.shrink();
                                     }
                                     return IconButton.filledTonal(
@@ -825,117 +841,138 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     }
     final colors = theme.colorScheme;
     final items = _timeline.value;
-    final marks = bunnyTimelineMarks([
-      for (final item in items) {'id': item.id, 'createdAtMs': item.createdAtMs},
-    ]);
     final pending = task.pendingRequest;
     final pinned = pending != null && pending.requestId == widget.focusRequest;
     final showPending = pending != null && (pinned || !_pendingInTimeline(pending));
     final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final focus = pinned ? widget.focusRequest : null;
+    final previous = _rows;
+    final plan = previous != null && identical(previous.items, items) && previous.focus == focus
+        ? previous
+        : (_rows = _TaskRows(items, focus));
+    final prefix = <Widget>[
+      if (_olderThrough > 0)
+        TextButton(
+          key: const Key('bunny.task.earlier'),
+          onPressed: _loadingMore ? null : _loadEarlier,
+          child: Text(zh ? '加载更早的消息' : 'Load earlier messages'),
+        ),
+      if (showPending) ...[
+        const SizedBox(height: 10),
+        _arrivals.wrap('pending:${pending.requestId}', _requestCard(pending, pending: true)),
+      ],
+      if (_error != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(
+            bunnyTaskErrorText(_error!, zh),
+            key: const Key('bunny.task.refreshError'),
+            style: TextStyle(fontSize: 12, color: colors.error),
+          ),
+        ),
+      const SizedBox(height: 12),
+      if (items.isEmpty && !_loading)
+        Padding(
+          key: const Key('bunny.task.timeline.empty'),
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Text(
+            zh ? '还没有可显示的任务记录' : 'No task events recorded yet',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+          ),
+        ),
+    ];
+    final suffix = <Widget>[
+      if (BunnyBrowser.state.value?['task'] == widget.sessionId || BunnyBrowser.summary(widget.sessionId)!=null)
+        BunnyBrowserCard(task: widget.sessionId, call: widget.call),
+      if (task.children.isNotEmpty && !_hasMore)
+        BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),
+      if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)
+        BunnyReviewPanel(task: task, call: widget.call, refresh: _load),
+      if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(agent: true),
+      if (_hasMore || _moreError != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Column(
+            children: [
+              if (_moreError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    bunnyTaskErrorText(_moreError!, zh),
+                    key: const Key('bunny.task.loadMoreError'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: colors.error),
+                  ),
+                ),
+              if (_hasMore)
+                FilledButton.tonal(
+                  key: const Key('bunny.task.loadMore'),
+                  onPressed: _loadingMore ? null : _loadMore,
+                  child: Text(_loadingMore ? (zh ? '加载中…' : 'Loading…') : (zh ? '加载更多' : 'Load more')),
+                ),
+            ],
+          ),
+        ),
+    ];
+    final tailStart = prefix.length + plan.rows.length;
+    // Each footer type occurs at most once. Preserve the browser and panels
+    // across timeline insertions without pinning offscreen children.
+    final edges = <Key, int>{
+      for (var i = 0; i < prefix.length; i++) if (prefix[i].key case final key?) key: i,
+      for (var i = 0; i < suffix.length; i++) ValueKey(suffix[i].runtimeType): tailStart + i,
+    };
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
+      child: ListView.builder(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
         padding: EdgeInsets.fromLTRB(16, _actionError == null ? MediaQuery.viewPaddingOf(context).top + kToolbarHeight + 12 : 12, 16, 32),
-        children: [
-          if (_olderThrough > 0)
-            TextButton(
-              key: const Key('bunny.task.earlier'),
-              onPressed: _loadingMore ? null : _loadEarlier,
-              child: Text(zh ? '加载更早的消息' : 'Load earlier messages'),
-            ),
-          if (showPending) ...[
-            const SizedBox(height: 10),
-            _arrivals.wrap('pending:${pending.requestId}', _requestCard(pending, pending: true)),
-          ],
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                bunnyTaskErrorText(_error!, zh),
-                key: const Key('bunny.task.refreshError'),
-                style: TextStyle(fontSize: 12, color: colors.error),
-              ),
-            ),
-          const SizedBox(height: 12),
-          if (items.isEmpty && !_loading)
-            Padding(
-              key: const Key('bunny.task.timeline.empty'),
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                zh ? '还没有可显示的任务记录' : 'No task events recorded yet',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-              ),
-            ),
-          for (final group in _activityGroups(items)) ...[
-            if (_activity(group.first)) ...[
-              _ActivitySummary(
-                group: group,
-                zh: zh,
-                timeline: _timeline,
-                openFile: (file) => unawaited(_openArtifact(file)),
-              ),
-              for (final entry in group)
-                for (final file in entry.tool?.artifacts ?? const <BunnyTaskArtifact>[])
-                  _ArtifactRow(artifact: file, zh: zh, onOpen: () => unawaited(_openArtifact(file))),
-            ] else
-              for (final item in group)
-                if (!pinned || item.request?.requestId != widget.focusRequest) ...[
-                  if (marks[item.id] != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Center(
-                        child: Text(
-                          bunnyFormatTimeMark(context, marks[item.id]!),
-                          key: Key('bunny.task.time.${item.id}'),
-                          style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant, fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                    ),
-                  if (item.kind == BunnyTaskItemKind.request || item.kind == BunnyTaskItemKind.message)
-                    _arrivals.wrap(
-                      'task:${item.seq}',
-                      _timelineItem(context, item, zh, nowMs, bubble),
-                      outgoing: item.role == 'user',
-                    )
-                  else
-                    _timelineItem(context, item, zh, nowMs, bubble),
-                ],
-          ],
-          if (BunnyBrowser.state.value?['task'] == widget.sessionId || BunnyBrowser.summary(widget.sessionId)!=null)
-            BunnyBrowserCard(task: widget.sessionId, call: widget.call),
-          if (task.children.isNotEmpty && !_hasMore)
-            BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),
-          if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)
-            BunnyReviewPanel(task: task, call: widget.call, refresh: _load),
-          if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(agent: true),
-          if (_hasMore || _moreError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Column(
+        itemCount: tailStart + suffix.length,
+        findChildIndexCallback: (key) {
+          final index = plan.positions[key];
+          return index == null ? edges[key] : prefix.length + index;
+        },
+        itemBuilder: (context, index) {
+          if (index < prefix.length) return prefix[index];
+          if (index >= tailStart) {
+            final footer = suffix[index - tailStart];
+            return KeyedSubtree(key: ValueKey(footer.runtimeType), child: footer);
+          }
+          final row = plan.rows[index - prefix.length];
+          final item = row.item;
+          Widget child;
+          if (row.activity case final group?) {
+            child = _ActivitySummary(
+              group: group, zh: zh, timeline: _timeline,
+              openFile: (file) => unawaited(_openArtifact(file)),
+            );
+          } else if (row.file case final file?) {
+            child = _ArtifactRow(artifact: file, zh: zh, onOpen: () => unawaited(_openArtifact(file)));
+          } else {
+            child = _timelineItem(context, item, zh, nowMs, bubble);
+            if (item.kind == BunnyTaskItemKind.request || item.kind == BunnyTaskItemKind.message) {
+              child = _arrivals.wrap('task:${item.seq}', child, outgoing: item.role == 'user');
+            }
+            if (plan.marks[item.id] case final mark?) {
+              child = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_moreError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        bunnyTaskErrorText(_moreError!, zh),
-                        key: const Key('bunny.task.loadMoreError'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: colors.error),
-                      ),
-                    ),
-                  if (_hasMore)
-                    FilledButton.tonal(
-                      key: const Key('bunny.task.loadMore'),
-                      onPressed: _loadingMore ? null : _loadMore,
-                      child: Text(_loadingMore ? (zh ? '加载中…' : 'Loading…') : (zh ? '加载更多' : 'Load more')),
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Center(child: Text(
+                      bunnyFormatTimeMark(context, mark),
+                      key: Key('bunny.task.time.${item.id}'),
+                      style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant, fontWeight: FontWeight.w500),
+                    )),
+                  ),
+                  child,
                 ],
-              ),
-            ),
-        ],
+              );
+            }
+          }
+          return KeyedSubtree(key: row.key, child: child);
+        },
       ),
     );
   }
