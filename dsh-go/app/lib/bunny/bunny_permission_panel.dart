@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'bunny_tasks.dart';
+import 'bunny_diagnostics.dart';
 
 import 'package:flutter/material.dart';
 
@@ -14,6 +15,20 @@ typedef ApprovalCall = Future<ApprovalMap> Function(String, ApprovalMap);
 
 /// Both routes share a request latch. Only IDs are retained, never parameters.
 class ApprovalLedger extends ChangeNotifier {
+  ApprovalLedger({this.submitLimit = const Duration(seconds: 10), this.readLimit = const Duration(seconds: 5)});
+  final Duration submitLimit, readLimit;
+  void _close(String id, ApprovalMap receipt) {
+    final tag = receipt['approval'];
+    if (tag is int && tag >= 0 && tag <= 0xffffffff) {
+      final elapsed = Stopwatch()..start();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        bunnyLog.record('approvalFrame', 'ok', approval: tag, ms: elapsed.elapsedMilliseconds);
+      });
+    }
+    _closed.add(id);
+    if (_closed.length > 512) _closed.remove(_closed.first);
+  }
+
   static final shared = ApprovalLedger();
   final _inflight = <String>{}, _closed = <String>{}, _unknown = <String, ApprovalMap>{};
   bool closed(String id) => _closed.contains(id);
@@ -24,10 +39,10 @@ class ApprovalLedger extends ChangeNotifier {
     if (owner == null || !_inflight.add(id)) return;
     notifyListeners();
     try {
-      final reply = await call('permission', {'op': 'receipt', ...owner});
+      final reply = await call('permission', {'op': 'receipt', ...owner}).timeout(readLimit);
       if (reply['requestId'] != id) return;
       if (reply['accepted'] == true || reply['outcome'] == 'expired') {
-        _closed.add(id);
+        _close(id, reply);
       } else if (reply['outcome'] != 'pending') {
         return;
       }
@@ -48,14 +63,14 @@ class ApprovalLedger extends ChangeNotifier {
       ApprovalMap reply;
       try {
         if (uncertain(id)) throw StateError('receipt_only');
-        reply = await call(action, body);
+        reply = await call(action, body).timeout(submitLimit);
         if (action == 'send' && (reply['accepted'] != true || reply['requestId'] != id))
           throw StateError('missing_receipt');
         if (action == 'task/permission' && (reply['requestId'] != id || reply['status'] != 'answered'))
           throw StateError('missing_receipt');
       } catch (_) {
         _unknown[id] = owner;
-        reply = await call('permission', {'op': 'receipt', ...owner});
+        reply = await call('permission', {'op': 'receipt', ...owner}).timeout(readLimit);
         if (reply['requestId'] != id) throw StateError('missing_receipt');
         if (reply['outcome'] == 'pending') {
           _unknown.remove(id);
@@ -64,10 +79,9 @@ class ApprovalLedger extends ChangeNotifier {
         if (reply['accepted'] != true && reply['outcome'] != 'expired') throw StateError('missing_receipt');
       }
       _unknown.remove(id);
-      _closed.add(id);
-      if (_closed.length > 512) _closed.remove(_closed.first);
+      _close(id, reply);
       // Expiry has no decision. Reconcile without starting an approved turn.
-      if (action == 'send' && reply['outcome'] == 'expired') return reply;
+      if (reply['outcome'] == 'expired') return reply;
       final wanted = body['decision'] ?? body['permission']?['decision'];
       if (reply['decision'] != wanted) throw StateError('permission_changed');
       return reply;
@@ -192,7 +206,8 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
       final seen = <String>{};
       final now = DateTime.now().millisecondsSinceEpoch;
       final items = widget.entries
-          .where((e) => e.id.isNotEmpty && seen.add(e.id) && !ApprovalLedger.shared.closed(e.id) && e.expires > now)
+          .where((e) => e.id.isNotEmpty && seen.add(e.id) && !ApprovalLedger.shared.closed(e.id) &&
+              (e.expires > now || ApprovalLedger.shared.busy(e.id) || ApprovalLedger.shared.uncertain(e.id)))
           .toList();
       if (items.isEmpty) return widget.composer;
       final current = items.where((e) => e.id == selected).firstOrNull ?? items.first;
@@ -234,7 +249,9 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
                 ),
               ],
             ),
-            if (ApprovalLedger.shared.uncertain(current.id))
+            if (ApprovalLedger.shared.uncertain(current.id) && ApprovalLedger.shared.busy(current.id))
+              Padding(padding: const EdgeInsets.all(12), child: Text(l.bunnyApprovalSubmitting))
+            else if (ApprovalLedger.shared.uncertain(current.id))
               TextButton.icon(
                 key: const Key('bunny.approvals.receipt'),
                 icon: const Icon(Icons.refresh),
@@ -329,7 +346,11 @@ class _BodyState extends State<ApprovalBody> {
                       ),
                     ],
                   ),
-                  if (widget.target != null) widget.target!,
+                  if (widget.target != null) ...[
+                    widget.target!,
+                    Text(zh ? '本次网页操作需单独确认，请核对目标网站和操作范围。' :
+                        'This browser action needs separate consent. Check the site and scope.'),
+                  ],
                   Text(text.isEmpty ? l.bunnyApprovalHidden : text),
                   if (widget.error != null || failed || unknown)
                     Text(
@@ -386,7 +407,7 @@ Future<void> decideTaskPermission(ApprovalCall call, BunnyTaskRequest request, S
   final body = {'requestId': request.requestId, 'decision': decision};
   if (request.version == null) {
     // Old unversioned cards have no receipt route. Preserve explicit rejections.
-    final reply = await call('task/permission', body);
+    final reply = await call('task/permission', body).timeout(const Duration(seconds: 10));
     if (reply['requestId'] != request.requestId || reply['decision'] != decision || reply['status'] != 'answered') {
       throw StateError('missing_receipt');
     }
@@ -423,7 +444,11 @@ class ApprovalHistory extends StatelessWidget {
     final steps = ask['steps'];
     final question = steps is List && steps.isNotEmpty && steps.first is Map ? steps.first['question'] : null;
     return Text(
-      [label, if (question is String) approvalPreview(question, zh: zh).split('\n').first].join(' · '),
+      [label,
+        if (ask['followup'] == 'cancelled') zh ? '后续已取消' : 'Follow-up cancelled',
+        if (ask['followup'] == 'failed' && p['outcome'] == 'executed')
+          zh ? '后续回复失败，请先核对结果，勿重复执行' : 'Reply failed. Check result before retrying',
+        if (question is String) approvalPreview(question, zh: zh).split('\n').first].join(' · '),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.bodySmall,

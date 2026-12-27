@@ -372,6 +372,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   bool loadingOlder = false, uploading = false, recording = false, transcribing = false;
   String? _activeId;
   int _progressCount = 0;
+  String? _lastProjectTurn;
   bool _localTurnAuthorized = false;
   String? selectedId;
   BunnyData? replyQuote;
@@ -752,7 +753,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     });
     try {
       if (reconnect) await client.connect();
-      final state = await client.call('state');
+      final state = await client.call('state').timeout(const Duration(seconds: 12));
       if (!mounted || id != generation) return;
       if (state['preview'] != true) throw const FormatException();
       final incoming = (state['messages'] as List? ?? const [])
@@ -774,7 +775,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         var pages = 0;
         var cursor = latestCursor;
         while (cursor != null && pages < _historyBridgeMaxPages && !overlaps(latest)) {
-          final page = await client.call('history', {'before': cursor});
+          final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
           if (!mounted || id != generation) return;
           final older = (page['messages'] as List? ?? const [])
               .whereType<Map>()
@@ -936,7 +937,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final id = generation;
     setState(() => loadingOlder = true);
     try {
-      final page = await client.call('history', {'before': cursor});
+      final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
       if (!mounted || id != generation) return;
       final older = (page['messages'] as List? ?? const [])
           .whereType<Map>()
@@ -970,10 +971,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final epoch = _visibilityEpoch;
       _progressInFlight = true;
       try {
-        final progress = await client.call('progress');
+        final progress = await client.call('progress').timeout(const Duration(seconds: 12));
         if (!mounted || id != generation || (!_localTurnAuthorized && epoch != _visibilityEpoch)) return;
         final active = progress['active'];
+        if (active is Map && active['projectCreated'] == true && active['id'] is String &&
+            active['id'] != _lastProjectTurn) {
+          _lastProjectTurn = active['id'] as String;
+          unawaited(_sidebarKey.currentState?.reload());
+        }
         if (active == null) {
+          unawaited(_sidebarKey.currentState?.reload());
           await _load(reconnect: false);
           return;
         }
@@ -1035,7 +1042,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _taskInboxTimer?.cancel();
     _taskInboxFetching = true;
     try {
-      final response = await client.call('task/inbox');
+      final response = await client.call('task/inbox').timeout(const Duration(seconds: 12));
       if (!mounted || !_canPoll || epoch != _visibilityEpoch || data == null || failed) return;
       final inbox = bunnyParseTaskInbox(response);
       final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}:${inbox.reports.replies}';
@@ -1680,7 +1687,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!mounted) return;
     if (result['outcome'] == 'expired') {
       _showError(_attachmentError('permission_expired'));
-      await _load(reconnect: false);
+      unawaited(_load(reconnect: false));
       return;
     }
     setState(() {

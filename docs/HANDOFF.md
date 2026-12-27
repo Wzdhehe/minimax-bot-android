@@ -1270,3 +1270,7 @@ Flutter redesign、tasks、home_state、scrolling 共 77 项通过。静态分�
 C 的五次提交通过 bundle 导入至 cc854a27，24 个文件逐一比对一致。设置的关于分组可启动 60 秒采样，回到聊天复现后停止并导出。详细采样默认关闭。MCode 交付为 3eb06818a 历史基线，原记录与工具见 docs/research/bunny-reliability-v6 和 dsh-go/tooling/bunny-reliability/v6。长时间测试未覆盖新采样代码。
 
 复现 DEF-V6-001 后在比较前对缺失的简报追踪栏目做内存归一化。S5-14 验证过期写入和普通读取不增加 SQLite 写次数，随后有效修改仅递增一次。集成复测 Node 722、Flutter 189、Kotlin/JVM 12 全部通过。JVM 范围为诊断与通知台账及相关依赖。未构建 APK、验证完整服务接线、重跑多小时 Soak 或测量设备功耗。A2 与 B 分支单独待集成。
+
+### V7 C · 主聊回复投递与双会话审批
+
+从 767cf15d 独立开发。主聊按 send_to_user 投递，补发仅开放回复工具，任务页主动追加单独标记来源。主聊和任务在执行前再查持久授权，Flutter 对提交和回执读取分别设定等待上限，未确认时只读核对。队列、工具及下一帧用进程内脱敏值关联。Node 201/201，Flutter 九文件 141/141，最后三文件复跑 78/78，统计重叠。未构建 APK，未真机验收。依赖原有浏览器接口。详见 [V7 C 验收记录](qa/bunny-v7-chief-approval.md)。

@@ -296,9 +296,18 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       _actionError = null;
     });
     try {
-      await widget.call('task/stop', {'sessionId': widget.sessionId, 'version': version, 'advance': advance, if (index != 0) 'index': index});
-      await BunnyBrowser.closeTask(widget.sessionId);
-      if (mounted) await _load();
+      await widget.call('task/stop', {'sessionId': widget.sessionId, 'version': version, 'advance': advance, if (index != 0) 'index': index})
+          .timeout(const Duration(seconds: 12));
+      try {
+        await BunnyBrowser.closeTask(widget.sessionId).timeout(const Duration(seconds: 5));
+      } catch (_) {
+        if (mounted) _showActionError(zh ? '请核对浏览器是否已关闭' : 'Check whether the browser closed');
+      }
+      if (mounted) unawaited(_load());
+    } on TimeoutException {
+      if (!mounted) return;
+      unawaited(_load());
+      _showActionError(zh ? '停止结果未确认，请刷新核对' : 'Stop not confirmed. Refresh to check.');
     } on BunnyConflictException {
       if (!mounted) return;
       await _load();
@@ -327,7 +336,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       final result = await widget.call('task/stop', {
         'sessionId': widget.sessionId, 'version': task.interruptVersion,
         'op': op, 'index': index, 'to': ?to,
-      });
+      }).timeout(const Duration(seconds: 12));
       if (!mounted) return;
       if (op == 'edit') {
         restore(result);
@@ -390,7 +399,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       final outcome = await widget.call('task/append', {
         'sessionId': widget.sessionId, ...payload, 'requestId': requestId,
         if (immediate && displayed?.interruptVersion != null) 'interruptVersion': displayed!.interruptVersion,
-      });
+      }).timeout(const Duration(seconds: 15));
       if (!mounted) return true;
 
       _appendRequestId = null;
@@ -399,7 +408,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _appending = false;
         _actionError = null;
       });
-      await _load();
+      unawaited(_load());
       if (mounted && outcome['advanced'] == false) {
         _showActionError(lookupL10n(Localizations.localeOf(context)).bunnyWorkspaceChanged);
       }
@@ -419,19 +428,19 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     _pollTimer?.cancel();
     if (mounted) {
       setState(() {
-        _loading = true;
+        _loading = _task == null;
         _loadingMore = false;
         _error = null;
         _moreError = null;
       });
     }
     try {
-      var response = await widget.call('task', {'sessionId': widget.sessionId});
+      var response = await widget.call('task', {'sessionId': widget.sessionId}).timeout(const Duration(seconds: 12));
       var parsed = bunnyParseTaskPage(response, widget.sessionId, 0);
       final latest = (parsed['task'] as BunnyTaskModel).latestSeq;
       final older = parsed['hasMore'] == true && latest > 50 ? latest - 50 : 0;
       if (older > 0 && mounted && generation == _generation) {
-        response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': older});
+        response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': older}).timeout(const Duration(seconds: 12));
         parsed = bunnyParseTaskPage(response, widget.sessionId, older);
       }
       if (!mounted || generation != _generation) return;
@@ -467,8 +476,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       if (!mounted || generation != _generation) return;
       setState(() {
         _loading = false;
-        _error = error;
+        if (_task == null) {
+          _error = error;
+        } else {
+          _actionError = _zh ? '刷新失败，已保留上次状态。请核对后再操作。' : 'Refresh failed. Showing last known state.';
+        }
       });
+      if (_task != null) _schedulePoll();
     }
   }
 
@@ -481,7 +495,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     try {
       final response = await widget.call('task', {
         'sessionId': widget.sessionId, 'afterSeq': after, 'limit': end - after,
-      });
+      }).timeout(const Duration(seconds: 12));
       final parsed = bunnyParseTaskPage(response, widget.sessionId, after);
       if (!mounted || generation != _generation) return;
       final earlier = (parsed['events'] as List<BunnyData>).where((e) => (e['seq'] as int) <= end);
@@ -508,7 +522,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       _moreError = null;
     });
     try {
-      final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor});
+      final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor}).timeout(const Duration(seconds: 12));
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       if (!mounted || generation != _generation) return;
       final events = parsed['events'] as List<Map<String, dynamic>>;
@@ -567,7 +581,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final epoch = _visibilityEpoch;
     _polling = true;
     try {
-      final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor});
+      final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor}).timeout(const Duration(seconds: 12));
       if (!mounted || generation != _generation || epoch != _visibilityEpoch) return;
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       final events = parsed['events'] as List<Map<String, dynamic>>;
@@ -781,7 +795,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                       if (_task?.queuedMessages.isNotEmpty == true) _queueBar(_task!, restore),
                       if (_task != null && !_isCancelled(_task!.state))
                         BunnyApprovalQueue([
-                          if (pending != null && pending.kind == 'permission' && _isActionableRequest(pending))
+                          if (pending != null && pending.kind == 'permission' && (_isActionableRequest(pending) ||
+                              ApprovalLedger.shared.uncertain(pending.requestId) || ApprovalLedger.shared.busy(pending.requestId)))
                             (id:pending.requestId,expires:taskDeadline(pending),
                               child:BunnyTaskRequestCard(request:pending,panel:true,interactive:true,pending:true,
                                 taskTitle:title,onAnswer:(text)=>_answerTaskRequest(pending.requestId,text),
@@ -1341,6 +1356,8 @@ class _StageRow extends StatelessWidget {
 }
 
 String? _actionOutcome(String? outcome, bool zh) => switch (outcome) {
+  'queue_expired' => zh ? '已批准，但排队超时未执行。请重新申请。' : 'Approval expired in queue. Request again.',
+  'queue_cancelled' => zh ? '排队已取消，未执行' : 'Cancelled before execution.',
   'needs_review' => zh
       ? '无法确认获批操作是否已执行。请先核对结果，再决定是否重试。'
       : 'The approved action may have run. Check the result before retrying.',

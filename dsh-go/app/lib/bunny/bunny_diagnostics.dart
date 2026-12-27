@@ -36,6 +36,7 @@ const _mode = kReleaseMode
 class BunnyLog {
   static const _actions = {
     'diagnostics',
+    'approvalFrame',
     'mainFailure',
     'tasks',
     'files',
@@ -69,6 +70,9 @@ class BunnyLog {
   };
   static const _codes = {
     'allowed',
+    'queue_expired',
+    'queue_cancelled',
+    'bunny_empty_reply',
     'awaiting_approval',
     'awaiting_user',
     'blocked',
@@ -432,6 +436,8 @@ class BunnyLog {
               'atMs',
               'turn',
               'step',
+              'approval',
+              'queueMs',
               'ms',
               'retries',
               'firstEventMs',
@@ -461,13 +467,13 @@ class BunnyLog {
   final _events = Queue<Map<String, Object>>();
   String _safe(Object? code) => code is String && _codes.contains(code) ? code : 'unknown';
 
-  void record(String action, Object? code, {int? ms, int? http}) {
+  void record(String action, Object? code, {int? ms, int? http, int? approval}) {
     final name = _actions.contains(action) ? action : 'other';
     final result = _safe(code);
     if (name == 'lifecycle') _lifecycle = result;
     final last = _events.lastOrNull;
     final at = DateTime.now().toUtc().toIso8601String();
-    if (last != null && last['action'] == name && last['result'] == result && last['http'] == http) {
+    if (last != null && last['action'] == name && last['result'] == result && last['http'] == http && last['approval'] == approval) {
       last['count'] = (last['count'] as int) + 1;
       last['lastAt'] = at;
       if (ms != null) last['ms'] = ms;
@@ -481,6 +487,7 @@ class BunnyLog {
       'count': 1,
       if (ms != null) 'ms': ms,
       if (http != null) 'http': http,
+      if (approval != null) 'approval': approval,
     };
     _events.add(event);
     if (http != null ||

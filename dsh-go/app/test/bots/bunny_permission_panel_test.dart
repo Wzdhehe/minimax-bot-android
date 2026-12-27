@@ -48,6 +48,79 @@ Map<String, dynamic> row(String id) {
 }
 
 void main() {
+  testWidgets('main hung submit then offline lookup, minimize, restore and reconcile once', (tester) async {
+    final client = FakeBunnyClient();
+    final ack = Completer<ApprovalMap>();
+    client.state['messages'] = [row('timeout')];
+    var reads = 0;
+    client.handler = (action, body) async {
+      if (action == 'send') return ack.future;
+      if (action == 'permission') {
+        if (++reads == 1) throw StateError('offline');
+        return {'__handled__': true, 'requestId': 'perm_abcdefghtimeout',
+          'accepted': true, 'decision': 'allow', 'outcome': 'executed'};
+      }
+      return {};
+    };
+    final settings = await memorySettings();
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final allow = find.byKey(const Key('bunny.approval.allow.timeout'));
+    await tester.tap(allow);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pump();
+    final receipt = find.byKey(const Key('bunny.approvals.receipt'));
+    expect(receipt, findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.approvals.minimize')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bunny.approvals.restore')));
+    await tester.pump();
+    await tester.tap(receipt);
+    await tester.pump();
+    ack.complete({'__handled__': true, 'requestId': 'perm_abcdefghtimeout', 'accepted': true});
+    await tester.pump();
+    expect(allow, findsNothing);
+    expect(reads, 2);
+    expect(client.calls.where((c) => c.$1 == 'send'), hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  for (final main in [true, false]) {
+    testWidgets('${main ? "main" : "task"} hard deadline, late ack and read-only retry', (tester) async {
+      final ledger = ApprovalLedger();
+      final action = main ? 'send' : 'task/permission';
+      final owner = {'requestId': 'hung', if (main) 'askId': 'a' else 'sessionId': 's'};
+      final ack = Completer<ApprovalMap>();
+      final calls = <String>[];
+      Future<ApprovalMap> call(String op, ApprovalMap body) async {
+        calls.add(op);
+        if (op == action) return ack.future;
+        expectSync(body, {'op': 'receipt', ...owner});
+        if (calls.length == 2) return Completer<ApprovalMap>().future;
+        return {'requestId': 'hung', 'accepted': true, 'outcome': 'queue_cancelled'};
+      }
+      final result = expectLater(ledger.decide(call, action, {'decision': 'allow'}, owner),
+          throwsA(isA<TimeoutException>()));
+      await tester.pump(const Duration(seconds: 10));
+      expect(ledger.busy('hung'), isTrue);
+      await expectLater(ledger.decide(call, action, {'decision': 'deny'}, owner), throwsStateError);
+      await tester.pump(const Duration(seconds: 5));
+      await result;
+      expect(ledger.busy('hung'), isFalse);
+      expect(ledger.uncertain('hung'), isTrue);
+      ack.complete({'requestId': 'hung', 'accepted': true, 'status': 'answered', 'decision': 'allow'});
+      await tester.pump();
+      expect(ledger.uncertain('hung'), isTrue);
+      await ledger.refresh(call, 'hung');
+      expect(ledger.closed('hung'), isTrue);
+      expect(calls, [action, 'permission', 'permission']);
+      ledger.dispose();
+    });
+  }
+
   test('synthetic permission turn cannot appear as a retryable user message', () {
     final rows = bunnyBuildTaskTimeline([
       {
@@ -290,6 +363,9 @@ void main() {
     await tester.pump();
     expect(count, 1);
     expect(allow, findsNothing);
+    await tester.pump(const Duration(seconds: 13));
+    expect(allow, findsNothing);
+    expect(count, 1);
     await tester.pumpWidget(const SizedBox());
     reload.complete(detailResponse(task, []));
     await tester.pump(const Duration(seconds: 2));
