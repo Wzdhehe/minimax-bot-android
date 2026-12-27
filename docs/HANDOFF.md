@@ -1220,3 +1220,7 @@ fix/v5-storage 基于 ba558377e。仅 Bunny 主动导出使用 bunnyStorage，�
 ## V5 A · Ubuntu 启动资源
 
 接 f1e2256，带附件冷启从 APK 校验合成临时盘，无附件复用已校验只读文件。保留既有缓存和回滚资源。CacheTest 80 项检查、Grants、Node 25 项通过，Android Ubuntu Java 源编译通过。未上机，352 MB 和实际节省 UNKNOWN。详见 [核查报告](qa/bunny-v5-storage.md)。
+
+## V5 A · 系统对账
+
+接 fb1ab72。导出增加可选 androidUid 和每类最大文件分配字节数，未增加权限。Flutter 诊断 8、JVM 目录测试 1 复测通过，Linux Preview 普通聊天三轮零 Ubuntu 桥接。系统计量失败不影响目录数据；HyperOS 上各项值仍为 UNKNOWN。

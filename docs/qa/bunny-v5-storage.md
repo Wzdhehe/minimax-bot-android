@@ -48,3 +48,9 @@
 - Kotlin JVM 编译 BunnyStorage.kt 和 BunnyStorageTest.kt，API 35 类库，JUnitCore 1 项通过。用真实临时目录、链接和稀疏文件测试，块数由测试替身给出，Android lstat 和 FD 遍历未上机。
 - 在 runtime/bunny-ubuntu 以 JDK 21 的 javac -source 17 -target 17 编译 java/bunny/ubuntu/*.java、TaskBroker.java、test/*.java 和 test/broker/{Host,Grants}.java。java bunny.ubuntu.CacheTest 80 项检查通过，java bunny.ubuntu.Grants 通过。另以 API 35 类库编译 java、client、android 下的 Ubuntu Java 全集通过。环境缺 javac --release 17 对应符号表，使用上述源和目标版本会提示系统模块路径警告。
 - node --test test/tools.test.mjs test/broker/*.test.mjs，25 项通过。未构建 APK，未跑真机、真实 QEMU 或受限权限场景。
+
+## Android 系统计量对账
+
+storage.androidUid 使用 StorageStatsManager.queryStatsForUid 查询当前 UID 所在安装卷，不请求使用情况访问权限。appBytes 含系统统计的代码成本；dataBytesIncludingCache 包含 cacheBytes，两者不能相加。可将前者减去缓存与系统显示的非缓存数据作近似对照。目录扫描的 total 也包含 cache 和 codeCache，不能再加到系统数据上。各类 largestFileAllocatedBytes 可区分单个大文件和大量小文件，不输出文件名。旧环境内 node_modules 单列 legacyModules。只在主动导出时并行查系统统计，目录统计结束后至多再等 350 ms，服务不支持、仍在忙或超时则省略该组。Android 的进程外系统调用可能稍后才返回，未返回前不重复启动查询。
+
+若两组相差很大，先核对 complete、读取错误、安装卷、外部专属目录和系统统计刷新时间。若 ubuntuRoot 和 ubuntuKernel 缺失，请连同 ubuntuOtherCache、ubuntuJobs 和 ubuntuTransfer 一并看，清单读取失败时无法按当前哈希细分。没有目录证据前，不删除旧摘要或用户数据。旧 RuntimePlugin 注册时 RuntimeController.init 检查安装状态，未调用 install。Linux Preview test-bunny-performance-preview.py 使用本地桥接替身跑三轮聊天，没有 Ubuntu 调用；这不能证明设备目录为空。

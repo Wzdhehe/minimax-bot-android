@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package io.github.ccch1mneyyy.dsh_app.diagnostics
 
+import android.app.usage.StorageStatsManager
 import android.content.Context
+import android.os.Process
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
@@ -53,13 +57,15 @@ private class Usage {
     var directories = 0
     var logical = 0L
     var allocated = 0L
+    var largest = 0L
     fun add(s: StorageStat) {
         if (s.type == 'd') directories++ else { files++; logical += s.size }
         // POSIX st_blocks is in 512-byte units, independent of filesystem block size.
         allocated += s.blocks * 512L
+        if (s.type == 'f') largest = maxOf(largest, s.blocks * 512L)
     }
     fun result() = mapOf("files" to files, "directories" to directories,
-        "logicalBytes" to logical, "allocatedBytes" to allocated)
+        "logicalBytes" to logical, "allocatedBytes" to allocated, "largestFileAllocatedBytes" to largest)
 }
 
 internal class StorageAudit(private val tree: StorageTree, private val assets: Map<String,String> = emptyMap(),
@@ -89,6 +95,7 @@ internal class StorageAudit(private val tree: StorageTree, private val assets: M
                 path.startsWith("app_flutter/BunnyDeliverables/") -> "workspace"
             path.startsWith("no_backup/bot-state/") -> "botState"
             path.startsWith("no_backup/mmx/") -> "mmx"
+            path.startsWith("files/runtime/rootfs/") && "/node_modules/" in path -> "legacyModules"
             path.startsWith("files/runtime/logs/") -> "logs"
             path.startsWith("files/runtime/staging/") || path.startsWith("files/runtime.reset/") ||
                 path.startsWith("files/runtime-keep/") -> "legacyStaging"
@@ -140,10 +147,29 @@ internal class StorageAudit(private val tree: StorageTree, private val assets: M
     }
 }
 
+// Same-UID query only, no usage-access permission. Some OEM implementations
+// block on the storage service. Bound the wait and never stack such queries.
+private val querying = AtomicBoolean()
+private fun uidStats(context: Context): FutureTask<Map<String,Long>>? {
+    if (!querying.compareAndSet(false,true)) return null
+    val query = FutureTask {
+        try {
+            val manager = context.getSystemService(StorageStatsManager::class.java)!!
+            val stats = manager.queryStatsForUid(context.applicationInfo.storageUuid,Process.myUid())
+            mapOf("appBytes" to stats.appBytes, "dataBytesIncludingCache" to stats.dataBytes,
+                "cacheBytes" to stats.cacheBytes)
+        } finally { querying.set(false) }
+    }
+    try { Thread(query,"bunny-storage-uid").start() }
+    catch (_: Exception) { querying.set(false); return null }
+    return query
+}
+
 private val measuring = AtomicBoolean()
 internal fun bunnyStorage(context: Context): Map<String,Any> {
     if (!measuring.compareAndSet(false,true)) return mapOf("complete" to false)
     return try {
+        val platform = uidStats(context)
         // Only read the tiny signed catalog. Never instantiate Ubuntu or WebView.
         val catalog = runCatching {
             val bytes = ByteArray(131072)
@@ -162,8 +188,14 @@ internal fun bunnyStorage(context: Context): Map<String,Any> {
         }.getOrDefault(emptyMap())
         val info = context.applicationInfo
         val report = StorageAudit(AndroidStorageTree,catalog).scan(Paths.get(info.dataDir))
-        val apk = AndroidStorageTree.stat(Paths.get(info.sourceDir))
-        if (apk.type == 'f') report + ("baseApkBytes" to apk.size) else report
+        val result = report.toMutableMap()
+        runCatching { AndroidStorageTree.stat(Paths.get(info.sourceDir)) }.getOrNull()?.let {
+            if (it.type == 'f') result["baseApkBytes"] = it.size
+        }
+        runCatching { platform?.get(350,TimeUnit.MILLISECONDS) }.getOrNull()?.let {
+            result["androidUid"] = it
+        }
+        result
     } catch (_: Exception) { mapOf("complete" to false) }
     finally { measuring.set(false) }
 }

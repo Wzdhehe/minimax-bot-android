@@ -40,6 +40,7 @@ void main() {
         scans++;
         return {
           'complete': false, 'visited': 5, 'secret': '/private',
+          'androidUid': {'appBytes': 100, 'dataBytesIncludingCache': 60, 'cacheBytes': 10, 'path': '/private'},
           'total': {'logicalBytes': 123, 'allocatedBytes': 512},
           'groups': {
             'secret': {'files': 8},
@@ -55,6 +56,7 @@ void main() {
     expect(data['complete'], isFalse);
     expect(data['groups'], {'wal': {'files': 1}});
     expect(data['total']['allocatedBytes'], 512);
+    expect(data['androidUid'], {'appBytes': 100, 'dataBytesIncludingCache': 60, 'cacheBytes': 10});
     expect(jsonEncode(data), isNot(contains('/private')));
   });
 

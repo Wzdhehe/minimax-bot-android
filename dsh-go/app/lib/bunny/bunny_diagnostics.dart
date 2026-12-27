@@ -497,17 +497,19 @@ class BunnyLog {
         for (final key in keys)
           if (data[key] is int && data[key] >= 0) key: data[key] as int,
       };
-      const sizes = ['files', 'directories', 'logicalBytes', 'allocatedBytes'];
+      const sizes = ['files', 'directories', 'logicalBytes', 'allocatedBytes', 'largestFileAllocatedBytes'];
       const categories = [
         'webView', 'cache', 'codeCache', 'ubuntuKernel', 'ubuntuRoot', 'ubuntuStaging',
         'ubuntuOtherCache', 'ubuntuJobs', 'ubuntuTransfer', 'ubuntuOther', 'backups',
         'wal', 'sqliteAux', 'databases', 'workspace', 'botState', 'mmx', 'logs',
-        'legacyStaging', 'legacyRuntime', 'preferences', 'flutter', 'otherPrivate', 'other',
+        'legacyStaging', 'legacyRuntime', 'legacyModules', 'preferences', 'flutter', 'otherPrivate', 'other',
       ];
       final groups = raw['groups'] as Map;
       return {
         'complete': raw['complete'] == true,
         ...counters(raw, ['baseApkBytes', 'visited', 'elapsedMs', 'errors', 'skipped', 'duplicates']),
+        if (raw['androidUid'] is Map)
+          'androidUid': counters(raw['androidUid'] as Map, ['appBytes', 'dataBytesIncludingCache', 'cacheBytes']),
         'total': counters(raw['total'] as Map, sizes),
         'groups': {
           for (final key in categories)
