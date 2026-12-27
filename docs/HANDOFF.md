@@ -1220,3 +1220,5 @@ Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin Phone
 V5 Chief 阶段：assignment_create 可附 review_risk。仅风险模式下，新标记只增加复核，不能取消文件、权限、失败等事件触发的复核。旧派工无标记时仅走结构证据。复核仅在已有开关允许且收到结构化 revise 或 uncertain + followup=request_sources 时可进入返工路径。保留来源不足拒绝通过及伪派发校验，单凭这些拒绝不能启动补查。任务插话逐条追加。Chief、调度、宿主及工具组合 132 项通过。
 
 V5 项目简报阶段：删除文本前缀分类和关键词打分。用户追加只留原事件指针，报告以摘录保留，确认事项走已有分栏写入和审批。修复写入空栏目后读取导致版本额外递增。Node 综合 625 项、Linux Preview 四个脚本均通过。详见 docs/qa/bunny-v5-model-decisions.md。
+
+V5 最终复测：Flutter notes、permission panel、tasks、browser 共 70 项通过。审计表与 D 类保护迁移计划见 [自然语言决策审计](qa/bunny-v5-model-decisions.md)。真实模型语义效果和 Android 真机未验证。
