@@ -17,6 +17,18 @@ class Release(unittest.TestCase):
             for name in names:
                 z.writestr(name,b'test')
 
+    def test_guest_cache_uses_manifest_and_checks_root_length(self):
+        for size in (5, 6):
+            with zipfile.ZipFile(self.path, 'w') as z:
+                z.writestr('assets/ubuntu/root.dat', b'x' * size)
+                z.writestr('assets/ubuntu/boot.json',
+                           b'{"files":{"Image":{"bytes":12},"root.zst":{"bytes":5}}}')
+            if size == 5:
+                self.assertIn('17 bytes combined', r.guest_storage(self.path))
+            else:
+                with self.assertRaisesRegex(ValueError, 'root_size_mismatch'):
+                    r.guest_storage(self.path)
+
     def test_transport(self):
         dest = self.path.with_suffix('.node')
         self.make(['../node-full-icu-arm64.zip'])

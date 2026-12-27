@@ -151,6 +151,20 @@ def inspect(path):
     return sizes,unpacked
 
 
+def guest_storage(path):
+    with zipfile.ZipFile(path) as z:
+        manifest = z.getinfo('assets/ubuntu/boot.json')
+        require(manifest.file_size <= 1 << 20, 'oversized_boot_manifest')
+        files = json.loads(z.read(manifest))['files']
+        kernel, root = (files[name]['bytes'] for name in ('Image', 'root.zst'))
+        require(all(type(n) is int and n > 0 for n in (kernel, root)), 'bad_guest_size')
+        require(root == z.getinfo(apk_inventory.ROOT).file_size, 'root_size_mismatch')
+    return (f'On demand, Guest caches a {kernel}-byte kernel. A boot without overlays '
+            f'also caches the {root}-byte compressed rootfs ({kernel + root} bytes combined). '
+            'Overlay jobs stream the root into a temporary disk plus inputs. '
+            'An existing cached root may remain. These are logical sizes, excluding filesystem overhead.')
+
+
 def report(tmp, path):
     sdk=Path(os.environ['ANDROID_HOME'])
     cert,digest=gate.apk_gate(sdk,path)
@@ -170,7 +184,7 @@ def report(tmp, path):
     lines += [f'| {k} | {v} |' for k,v in sorted(sizes.items())]
     lines += ['',f'Download and minimum installed APK footprint {apk.stat().st_size} bytes.',
               f'First extraction estimate up to {extra} bytes for bundled mbot assets, excluding user data and ART.',
-              'Python shares the compressed rootfs. Guest kernel and root cache estimate 153 MiB. Temporary disks depend on inputs.']
+              guest_storage(apk)]
     lines += apk_inventory.release_summary(apk, digest)
     (dest/'APK-SIZE-REPORT.md').write_text('\n'.join(lines)+'\n')
     (dest/'TEST-REPORT.md').write_text(f'''Bunny ARM64 Debug Preview · {commit}
