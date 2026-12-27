@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import zipfile
 
+import apk_inventory
+
 ABI = 'lib/arm64-v8a/'
 ASSETS = 'assets/flutter_assets/'
 # Flutter 493b58a7, engine 95122026668d749d712dbdb069255e7385e5029f.
@@ -39,6 +41,23 @@ def apk_name(mode, commit):
     return f'Bunny-Mobile-ARM64-Preview-{suffix}{commit[:12]}.apk'
 
 
+def aot_mode(data):
+    exports = apk_inventory.elf(data)['dart_exports']
+    snapshot = exports.get('_kDartSnapshotData')
+    require(snapshot and not snapshot['executable'] and
+            exports.get('_kDartSnapshotText', {}).get('executable'), 'missing_aot_snapshots')
+    start = snapshot['offset']
+    header = data[start:start+min(snapshot['size'], 1024)]
+    # Pinned gen_snapshot: magic, length, kind, 32-byte version, NUL-terminated features.
+    require(header[:4] == bytes.fromhex('f5f5dcdc') and
+            header[20:52] == b'6b959e9909a17b8e29b0663a6d99e646', 'snapshot_version')
+    features, terminator, _ = header[52:].partition(bytes(1))
+    flags = features.split()
+    require(terminator and b'arm64' in flags and b'android' in flags
+            and flags[0] in (b'product', b'release'), 'snapshot_features')
+    return 'release' if flags[0] == b'product' else 'profile'
+
+
 def payload(z, mode):
     require(mode in ENGINES, 'invalid_mode')
     paths = z.namelist()
@@ -60,9 +79,7 @@ def payload(z, mode):
     else:
         require(not debug and not any(Path(p).name.startswith('libVkLayer') for p in paths),
                 'debug_payload_in_aot')
-        data = z.read(ABI+'libapp.so')
-        require(all(s in data for s in (b'kDartIsolateSnapshotData', b'kDartIsolateSnapshotInstructions')),
-                'missing_aot_snapshots')
+        require(aot_mode(z.read(ABI+'libapp.so')) == mode, 'wrong_snapshot_mode')
     return dict(aot=mode != 'debug', vmServiceSnapshot=mode == 'profile', debugAssets=debug)
 
 

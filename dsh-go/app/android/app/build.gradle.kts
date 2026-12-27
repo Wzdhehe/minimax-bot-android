@@ -30,6 +30,11 @@ val singlePreview = bunnyPreview && providers.gradleProperty("bunnySingleArm64")
 val previewMode = providers.gradleProperty("bunnyBuildMode").orElse("debug").get()
 require(previewMode == "debug" || (singlePreview && previewMode in setOf("profile", "release")))
 val previewVariant = "arm64" + previewMode.replaceFirstChar { it.uppercase() }
+// Local qualification only. The signed workflow does not accept shrink flags.
+val shrinkStage = providers.gradleProperty("bunnyShrinkStage").orElse("off").get()
+require(shrinkStage == "off" || (singlePreview && previewMode == "release" &&
+    shrinkStage in setOf("code", "obfuscate", "resources") &&
+    System.getenv("GITHUB_ACTIONS") != "true" && providers.gradleProperty("shrink").orNull != "false"))
 val mobileProducts = File(mobileTooling, if (bunnyPreview) "build/bunny-preview" else "build/product")
 
 // Optional, pre-reviewed local staging only. No network work in Gradle.
@@ -164,17 +169,21 @@ android {
 
     buildTypes {
         release {
-            // Use the release key when configured; local builds without key.properties fall back to debug.
-            signingConfig = signingConfigs.getByName(if (keyProps.isEmpty) "debug" else "release")
+            // Keep legacy Bot behavior. Preview is signed outside Gradle.
+            signingConfig = if (bunnyPreview) null else
+                signingConfigs.getByName(if (keyProps.isEmpty) "debug" else "release")
             // Ours on top of Flutter's: phone control's privileged process and
             // its TLS libraries are reached by class name (see the file).
             proguardFiles("proguard-rules.pro")
             if (bunnyPreview) {
                 // Flutter enables both by default. Qualify AOT independently first.
-                isShrinkResources = false
-                isMinifyEnabled = false
+                isShrinkResources = shrinkStage == "resources"
+                isMinifyEnabled = shrinkStage != "off"
                 isDebuggable = false
-                signingConfig = null // Sign outside Gradle, never with a debug fallback.
+                if (isMinifyEnabled) {
+                    proguardFiles("bunny-keep.pro")
+                    if (shrinkStage == "code") proguardFiles("bunny-no-obfuscation.pro")
+                }
             }
         }
         if (bunnyPreview) getByName("profile") {
@@ -216,7 +225,8 @@ for ((flavor, abi) in listOf("X64" to "x86_64", "Arm64" to "arm64-v8a")) {
     tasks.configureEach {
         if (name.startsWith("pre${flavor}") && name.endsWith("Build")) {
             dependsOn(verifier)
-            if (bunnyPreview && name != "pre${previewVariant.replaceFirstChar { it.uppercase() }}Build" &&
+            if (bunnyPreview && name in setOf("pre${flavor}DebugBuild", "pre${flavor}ProfileBuild", "pre${flavor}ReleaseBuild") &&
+                name != "pre${previewVariant.replaceFirstChar { it.uppercase() }}Build" &&
                 !(name == "preX64DebugBuild" && !singlePreview)) {
                 doFirst { error("Unexpected Bunny Preview variant") }
             }

@@ -77,6 +77,7 @@ def elf(data):
 
     debug = symbols = 0
     icu = {}
+    dart = {}
     for section in sections:
         key, kind, _, _, offset, size, link, _, _, stride = section
         tag = label(ni, key)
@@ -86,13 +87,23 @@ def elf(data):
             symbols += size
         if kind == 11 and stride == 24 and offset+size <= len(data):
             for pos in range(offset, offset+size, stride):
-                k, _, _, defined, addr, length = struct.unpack_from('<IBBHQQ', data, pos)
+                k, binding, visibility, defined, addr, length = struct.unpack_from('<IBBHQQ', data, pos)
+                if (0 < defined < sn and length and binding >> 4 == 1 and visibility == 0
+                        and data.startswith(b'_kDartSnapshot', sections[link][4]+k)):
+                    symbol = label(link, k)
+                    section = sections[defined]
+                    delta = addr-section[3]
+                    if (symbol in (b'_kDartSnapshotData', b'_kDartSnapshotText') and
+                            section[1] == 1 and section[2] & 2 and 0 <= delta <= section[5]-length
+                            and section[4]+delta+length <= len(data)):
+                        dart[symbol.decode()] = dict(offset=section[4]+delta, size=length,
+                                                     executable=bool(section[2] & 4))
                 if defined and length and data.startswith(b'icudt', sections[link][4]+k):
                     name = label(link, k)
                     if re.fullmatch(rb'icudt\d+_dat', name):
                         icu[name.decode()] = length
     return dict(load_alignment=min(loads), debug_bytes=debug, static_symbols_bytes=symbols,
-                icu_embedded=icu)
+                icu_embedded=icu, dart_exports=dart)
 
 
 def offset(fp, entry):

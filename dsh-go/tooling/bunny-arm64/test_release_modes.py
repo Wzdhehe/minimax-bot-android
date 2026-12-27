@@ -4,6 +4,7 @@ import io
 import os
 from pathlib import Path
 import runpy
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,6 +16,36 @@ import update_check
 
 
 class Modes(unittest.TestCase):
+    def snapshot(self, mode):
+        raw = bytearray(1024)
+        raw[:6] = bytes.fromhex('7f454c460201')
+        struct.pack_into('<H', raw, 18, 183)
+        struct.pack_into('<QQ', raw, 32, 64, 128)
+        struct.pack_into('<5H', raw, 54, 56, 1, 64, 5, 1)
+        struct.pack_into('<II6Q', raw, 64, 1, 5, 0, 0, 0, 1024, 1024, 65536)
+        for i, (kind, flags, off, size) in enumerate([(3, 2, 448, 64), (11, 2, 512, 48),
+                                                      (1, 2, 576, 256), (1, 6, 832, 64)], 1):
+            struct.pack_into('<II4QIIQQ', raw, 128+64*i, 0, kind, flags, off, off, size, 1, 0, 8, 24)
+        for i, name in enumerate((b'_kDartSnapshotData', b'_kDartSnapshotText')):
+            off = 449+32*i
+            raw[off:off+len(name)] = name
+            struct.pack_into('<IBBHQQ', raw, 512+24*i, 1+32*i, 17, 0, 3+i, 576+256*i, 128 if not i else 64)
+        raw[576:580] = bytes.fromhex('f5f5dcdc')
+        raw[596:628] = b'6b959e9909a17b8e29b0663a6d99e646'
+        raw[628:649] = (b'product' if mode == 'release' else b'release')+b' arm64 android'
+        return raw
+
+    def test_snapshot_mode_is_independent_of_packaging(self):
+        for mode in ('profile', 'release'):
+            raw = self.snapshot(mode)
+            self.assertEqual(b.aot_mode(raw), mode)
+            raw[596] ^= 1
+            with self.assertRaisesRegex(ValueError, 'snapshot_version'):
+                b.aot_mode(raw)
+            raw[512+4] = 1
+            with self.assertRaisesRegex(ValueError, 'missing_aot'):
+                b.aot_mode(raw)
+
     def fixture(self, mode, extra=None):
         blob = io.BytesIO()
         with zipfile.ZipFile(blob, 'w') as z:
@@ -25,7 +56,7 @@ class Modes(unittest.TestCase):
                 z.writestr(b.ASSETS+'kernel_blob.bin', b'dart')
                 z.writestr(b.ABI+'libVkLayer_khronos_validation.so', b'layer')
             else:
-                z.writestr(b.ABI+'libapp.so', b'_kDartIsolateSnapshotData\0_kDartIsolateSnapshotInstructions')
+                z.writestr(b.ABI+'libapp.so', self.snapshot(mode))
                 if mode == 'profile':
                     z.writestr(b.ABI+'libvmservice_snapshot.so', b'service')
             if extra:
@@ -177,3 +208,37 @@ echo "Signer #1 certificate SHA-256 digest: $MOCK_CERT"
                 self.assertEqual(result.returncode == 0, not change)
                 self.assertNotIn(env['BUNNY_STORE_PASS'], result.stdout+result.stderr)
                 self.assertFalse(list(Path(directory).glob('sign.*')))
+
+    def test_read_only_observation(self):
+        import observe_aot as probe
+        from test_acceptance import logs, ps
+        def read(*cmd):
+            if cmd[0] == 'logcat':
+                self.assertEqual(cmd[1], '-d')
+                return logs(probe.device.START) if '--pid=100' in cmd else ''
+            self.assertEqual(cmd[0], 'shell')
+            return {'pm': 'package:/app/base.apk', 'sha256sum': 'abc  base.apk', 'date': '99.5',
+                    'ps': ps(), 'getconf': '16384'}[cmd[1]]
+        with patch.object(probe.time, 'sleep'):
+            self.assertTrue(probe.observe(read, 'abc')['isolated'])
+            with self.assertRaisesRegex(ValueError, 'installed_bytes_differ'):
+                probe.observe(read, 'other')
+            with self.assertRaisesRegex(ValueError, 'shared_uid'):
+                probe.observe(lambda *c: ps(10100) if c[1]=='ps' else read(*c), 'abc')
+
+    def test_comparison_accounts_for_zip_and_signer(self):
+        import compare_modes
+        info = dict(commit='a'*40, package=release.PACKAGE, nodeArchiveSHA256='b'*64,
+                    permissions=[], exported=[], mode='debug', bytes=150, certificateSHA256='c'*64)
+        inv = dict(entries=[dict(path=b.ABI+'libnode.so', sha256='d'*64)],
+                   groups={'Debug':dict(packed=130)}, overhead=20)
+        new = dict(info, mode='release', bytes=140, certificateSHA256='e'*64)
+        other = dict(inv, groups={'AOT':dict(packed=115)}, overhead=25)
+        result = compare_modes.compare((info, inv), (new, other))
+        self.assertFalse(result['sameCertificate'])
+        self.assertEqual(result['deltaBytes'], -10)
+        self.assertEqual(result['groupDeltaBytes'], {'Debug':-130, 'AOT':115, 'ZIP overhead':5})
+        with self.assertRaisesRegex(ValueError, 'different_commit'):
+            compare_modes.compare((info, inv), (dict(new, commit='0'*40), other))
+        with self.assertRaisesRegex(ValueError, 'node_drift'):
+            compare_modes.compare((info, inv), (new, dict(other, entries=[dict(inv['entries'][0], sha256='x')])))

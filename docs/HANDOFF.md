@@ -3,6 +3,16 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V6 B · Release AOT
+
+从 15f270868 独立开发。第一阶段保留默认 Debug，增加双环境 ARM64 Profile / Release 选择和仅限专用构建的非调试资源准入。JVM BotCodeAssetsTest 6 项通过（本地模拟生成的 BuildConfig），尚无 SDK / Guest 暂存，未产出 APK。AOT 不使用 Gradle 调试签名。
+
+第二阶段加入分模式引擎、Dart 载荷、权限、唤醒、签名和库存门禁及只读 update_check.py。Profile 沿用 Flutter 的可调试签名，稳定密钥只用于 Release。历史发布清单确认 678a2f631fc3 是临时证书，指纹不同时停止升级。ARM64 Python 48 项、原设备脚本主机测试 6 项通过。实际 Profile / Release 官方引擎经本地 LLVM 19 strip 后加载区摘要一致，尚未构建 APK。
+
+第三阶段接通手动单选、受控 Release 签名与双重校验。精确缓存只保存已验外层 Node 归档，命中仍核对生产任务、版本、源码、双摘要及 ELF。旧 APK Debug 引擎加载区校验通过。actionlint 及脚本语法通过，Python 50 + 72 + 6 + 11 项通过（含模拟签名），未使用真实签名材料或触发 Actions。
+
+第四阶段以固定 Flutter 引擎的两个 ARM64 gen_snapshot 编译最小样例，实测使用 _kDartSnapshotData/Text，按快照头区分 Profile 和 Release。已修正检查，加入只读观察、同提交库存对比和本地分阶段 R8 选项。详见 [V6 构建与验收](qa/bunny-v6-release.md)。正式 APK、签名和真机仍待主控，禁止在旧临时证书安装上直接换签。
+
 ## V5 三组集成
 
 基于 ba558377e，保留 B 的 0c74b379、A 的 1d9269318、C 的 6d3ff190b 历史。仅本文追加记录冲突，均已保留。打包报告按 APK 的 boot.json 区分无叠加层时的缓存与带输入的临时盘，并核对 root.dat 长度。B 的 10.14 MB 为同输入镜像实验，整包变化和手机已有 352 MB 用户数据来源仍待验证。旧缓存不自动清除。
@@ -1244,11 +1254,3 @@ V5 Chief 阶段：assignment_create 可附 review_risk。仅风险模式下，�
 V5 项目简报阶段：删除文本前缀分类和关键词打分。用户追加只留原事件指针，报告以摘录保留，确认事项走已有分栏写入和审批。修复写入空栏目后读取导致版本额外递增。Node 综合 625 项、Linux Preview 四个脚本均通过。详见 docs/qa/bunny-v5-model-decisions.md。
 
 V5 最终复测：Flutter notes、permission panel、tasks、browser 共 70 项通过。审计表与 D 类保护迁移计划见 [自然语言决策审计](qa/bunny-v5-model-decisions.md)。真实模型语义效果和 Android 真机未验证。
-
-## V6 B · Release AOT
-
-从 15f270868 独立开发。第一阶段保留默认 Debug，增加双环境 ARM64 Profile / Release 选择和仅限专用构建的非调试资源准入。JVM BotCodeAssetsTest 6 项通过（本地模拟生成的 BuildConfig），尚无 SDK / Guest 暂存，未产出 APK。AOT 不使用 Gradle 调试签名。
-
-第二阶段加入分模式引擎、Dart 载荷、权限、唤醒、签名和库存门禁及只读 update_check.py。Profile 沿用 Flutter 的可调试签名，稳定密钥只用于 Release。历史发布清单确认 678a2f631fc3 是临时证书，指纹不同时停止升级。ARM64 Python 48 项、原设备脚本主机测试 6 项通过。实际 Profile / Release 官方引擎经本地 LLVM 19 strip 后加载区摘要一致，尚未构建 APK。
-
-第三阶段接通手动单选、受控 Release 签名与双重校验。精确缓存只保存已验外层 Node 归档，命中仍核对生产任务、版本、源码、双摘要及 ELF。旧 APK Debug 引擎加载区校验通过。actionlint 及脚本语法通过，Python 50 + 72 + 6 + 11 项通过（含模拟签名），未使用真实签名材料或触发 Actions。
