@@ -274,6 +274,18 @@ void main() {
     );
   }
 
+  test('video approval binds public ref and mode', () {
+    for (final action in ['播放视频', '暂停视频']) {
+      final q = 'Browser · $action e1_2';
+      expect(bunnyBrowserAutomatic('default', permission(q), q), isFalse);
+      for (final mode in ['auto', 'bypassPermissions']) {
+        expect(bunnyBrowserAutomatic(mode, permission(q), q), isTrue);
+        expect(bunnyBrowserAutomatic(mode, permission(q, expires: 1), q), isFalse);
+        expect(bunnyBrowserAutomatic(mode, permission(q), '$q seek'), isFalse);
+      }
+    }
+  });
+
   test('automatic mode only accepts current structured public browser requests', () {
     const q = 'Browser · 点击同站链接 e8_1';
     const nav = 'Browser · https://example.org/docs\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。';

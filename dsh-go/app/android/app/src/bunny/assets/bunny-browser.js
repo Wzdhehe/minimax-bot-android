@@ -152,12 +152,26 @@
     state.loads=(state.loads||0)+1;
     return {updated:true};
   }
+  const media = el => ({
+    currentTime: Number.isFinite(el.currentTime) ? el.currentTime : null,
+    duration: Number.isFinite(el.duration) ? el.duration : null,
+    paused:el.paused, ended:el.ended, readyState:el.readyState,
+    error:el.error ? 'media_unavailable' : state.mediaError?.get(el) || null
+  });
   function describe(el,pinned=null) {
     if (!el.isConnected || el.closest('[aria-disabled=true],:disabled') || getComputedStyle(el).pointerEvents==='none') return null;
     const pos=point(el,el.getClientRects(),true,pinned);
     if(!pos) return null;
     const label=clean(el.getAttribute('aria-label') || el.placeholder || el.innerText || '').slice(0,90);
     if (dangerous.test(label)) return null;
+    if(el.matches('video[controls]')) {
+      if(el.mediaKeys || el.srcObject || el.closest('form,[contenteditable]')) return null;
+      const url=new URL(el.currentSrc || el.src || el.querySelector('source')?.src);
+      if(url.protocol!=='https:' || url.origin!==location.origin || url.username || url.password ||
+         privatePage.test(url.pathname) || dangerous.test(url.pathname) || secret.test(url.href)) return null;
+      // Keep the source local for stale checks. Never return the URL to the model.
+      return {kind:'video',label:label || 'Video',pos,src:url.href};
+    }
     if(el.matches('button[hx-get],a[hx-get],a[data-turbo-frame]')) return fragment(el,label,pos);
     if(el.matches('button[type=button][aria-expanded][aria-controls]:not([role=tab])') &&
        !el.closest('form,[contenteditable]') && label) {
@@ -204,13 +218,29 @@
     }
     return null;
   }
-  if (['click','fragment','fill','select','select_option'].includes(action)) {
+  if (['play','pause','click','fragment','fill','select','select_option'].includes(action)) {
     const old=state.refs.get(input.ref);
     if(!old) return stale();
     const {el,info}=old;
     let fresh;
     try { fresh=describe(el,info.pos); } catch { return stale(); }
     if(JSON.stringify(fresh)!==JSON.stringify(info)) return stale();
+    if(action==='play' || action==='pause') {
+      if(info.kind!=='video') return stale();
+      if(!command.commit) return info.pos;
+      state.refs.clear();
+      state.mediaError ??= new WeakMap();
+      state.mediaError.delete(el);
+      if(action==='pause') el.pause();
+      else {
+        if(el.error || el.ended) return reject('media_unavailable');
+        el.play().catch(error=>{
+          if(el.paused && !el.ended && error.name!=='AbortError')
+            state.mediaError.set(el,error.name==='NotAllowedError'?'user_gesture_required':'media_unavailable');
+        });
+      }
+      return {requested:action};
+    }
     if(action==='fragment') {
       state.refs.clear();
       if(info.kind!=='fragment' || state.pending!==old || !command.commit) return stale();
@@ -279,7 +309,7 @@
   state.refs.clear();
   state.pending=null;
   const elements=[],icons=[];
-  for(const el of [...document.querySelectorAll('a[href],input[type=search],select,summary,button[role=tab],button[aria-expanded][aria-controls],button[hx-get],a[hx-get]')].slice(0,1200)) {
+  for(const el of [...document.querySelectorAll('video[controls],a[href],input[type=search],select,summary,button[role=tab],button[aria-expanded][aria-controls],button[hx-get],a[hx-get]')].slice(0,1200)) {
     let info;
     try { info=describe(el); } catch { continue; }
     if(!info || (action==='locate' && info.kind!=='icon')) continue;
@@ -287,7 +317,7 @@
     if(info.kind==='icon') icons.push(info.box);
     const ref='e'+epoch+'_'+(elements.length+1);
     state.refs.set(ref,{el,info});
-    elements.push({ref,kind:info.kind,label:info.label,options:info.options});
+    elements.push({ref,kind:info.kind,label:info.label,options:info.options,...(info.kind==='video'?{media:media(el)}:{})});
     if(elements.length===32 || icons.length===6) break;
   }
   if(action==='locate') return {icons,elements,title:'',text:'',aspect:innerWidth/innerHeight};

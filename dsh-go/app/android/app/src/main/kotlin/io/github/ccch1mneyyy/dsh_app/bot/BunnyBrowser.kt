@@ -394,7 +394,7 @@ internal object BunnyBrowser {
                             view.web.clearFocus()
                             publish()
                         }
-                        reply.complete(failure(if(code in setOf("protected_page","stale_ref","invalid_option","fragment_blocked")) code else "page_changed_or_protected"))
+                        reply.complete(failure(if(code in setOf("protected_page","stale_ref","invalid_option","fragment_blocked","media_unavailable")) code else "page_changed_or_protected"))
                     } else {
                         val boxes=data.optJSONArray("probe")
                         if(action=="inspect" && hints==null && boxes!=null && boxes.length()>0 && live()) {
@@ -523,7 +523,7 @@ internal object BunnyBrowser {
                         if(!view.can(cmd.action)) reply.complete(failure("history_unavailable"))
                         else { view.history(cmd.action); inspect() }
                     }
-                    "click","fill","select","select_option" -> {
+                    "play","pause","click","fill","select","select_option" -> {
                         if(!seenRefs.containsKey(cmd.ref)) {
                             reply.complete(failure("stale_ref"))
                             return@whenReady

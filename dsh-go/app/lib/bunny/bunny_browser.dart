@@ -464,7 +464,7 @@ class BunnyBrowserTarget extends StatelessWidget {
   final String question;
   @override
   Widget build(BuildContext context) {
-    final ref = RegExp(r'^Browser · (?:点击同站链接|填写搜索框|选择选项) (e[0-9]+_[0-9]+)').firstMatch(question)?.group(1);
+    final ref = RegExp(r'^Browser · (?:点击同站链接|填写搜索框|选择选项|播放视频|暂停视频) (e[0-9]+_[0-9]+)').firstMatch(question)?.group(1);
     if (ref == null) return const SizedBox.shrink();
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     return ValueListenableBuilder<Map?>(
@@ -507,7 +507,7 @@ bool bunnyBrowserAutomatic(String mode, BunnyTaskRequest r, String question) {
   }
   if (RegExp(r'sign[ _-]?in|login|captcha|password|token|auth|checkout|pay|bank|logout|delete|submit|send|purchase|支付|银行|登录|密码|验证码|删除|提交|发送|购买', caseSensitive: false).hasMatch(question)) return false;
   if (RegExp(r'^Browser · (?:后退|前进|重新加载)\n仅限当前网站的公开页面$').hasMatch(question)) return true;
-  if (RegExp(r'^Browser · (?:点击同站链接 e\d{1,10}_\d{1,4}|(?:填写搜索框|选择选项) e\d{1,10}_\d{1,4}「[^「」\r\n]{1,100}」)$')
+  if (RegExp(r'^Browser · (?:(?:点击同站链接|播放视频|暂停视频) e\d{1,10}_\d{1,4}|(?:填写搜索框|选择选项) e\d{1,10}_\d{1,4}「[^「」\r\n]{1,100}」)$')
       .hasMatch(question)) {
     return true;
   }

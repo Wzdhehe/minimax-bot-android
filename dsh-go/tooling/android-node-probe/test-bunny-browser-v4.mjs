@@ -90,3 +90,13 @@ test('explicit close uses the existing empty-input, owner-bound close path',asyn
   for(let i=0;i<2;i++) assert.equal(JSON.parse(await browser.browserResult(run,client,null,{action:'close'})).closed,true);
   assert.equal(closed,2);
 });
+
+test('video commands bind one ref and never accept URL, seek or generated approval',()=>{
+  for(const [op,label] of [['play','播放视频'],['pause','暂停视频']]){
+    assert.ok(browser.browserTool.parameters.properties.action.enum.includes(op));
+    const input={ref:'e11_1'};
+    assert.equal(browser.browserQuestion({action:op,input}),'Browser · '+label+' e11_1');
+    for(const extra of [{url:'https://example.org/'},{time:99},{ref:'video'},{approval:true}])
+      assert.equal(browser.browserQuestion({action:op,input:{...input,...extra}}),null);
+  }
+});
