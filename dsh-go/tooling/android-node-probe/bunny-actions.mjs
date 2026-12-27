@@ -13,7 +13,7 @@ import { dispatchReceipts } from './bunny-dispatch-receipts.mjs';
 import { browserOwner, browserGuide, browserSkill, skillTool, browserArgs, browserFailure, browserTool, textBrowserTool, browserQuestion, browserResult } from './bunny-browser.mjs';
 import { phoneStatus, phoneQuestion, phoneTool, runPhone, visionTarget } from './bunny-phone.mjs';
 import { mmxTool, mmxQuestion, mmxValue, runMmx } from './bunny-mmx.mjs';
-import { webTools, isWeb, webInput, webResult } from './bunny-web-tools.mjs';
+import { consentWebTools as webTools, webSearchQuestion, isWeb, webInput, webResult } from './bunny-web-tools.mjs';
 import { fileTools, isFileTool, executeFileTool, mutationTarget } from './bunny-file-tools.mjs';
 import { historyTools, isHistoryTool } from '../../runtime/minimax-bot-host/bunny-history.mjs';
 import { isNote, noteTools } from '../../runtime/minimax-bot-host/bunny-notes.mjs';
@@ -412,6 +412,7 @@ function isTrashPath(value) {
 // any sensitive deliverable mutation, "auto" only asks for deletion-like moves
 // into Trash, and "bypassPermissions" never asks.
 export function permissionRequired(mode, name, params, context = {}) {
+  if (name==='web_search' && webInput(name,params)?.encyclopedia) return {highRisk:true};
   if (isRemote(name) || isUbuntu(name)) return {highRisk:true};
   if (name === 'browser') return browserQuestion(params) === '' ? null : {highRisk:true};
   if ((isChief(name) && APPROVAL_ACTIONS.has(name)) || name === 'phone_flow' || isNote(name) || name === 'mmx' || (APPROVAL_ACTIONS.has(name) && isSchedule(name))) return {highRisk:true};
@@ -506,7 +507,7 @@ function permissionQuestion(name, params, files, target = null) {
   if (name === 'browser') return browserQuestion(params);
   if (name === 'phone_flow') return phoneQuestion(params);
   if (name === 'mmx') return mmxQuestion(params);
-  if (name === 'web_search') return '允许 Bunny 将以下搜索词发送给 MiniMax？\n' + params.query;
+  if (name === 'web_search') return webSearchQuestion(params);
   if (name === 'web_fetch') return '允许 Bunny 访问以下公开网页？\n' + webInput(name,params).url;
   if (name === 'write') return 'Bunny 请求覆盖交付文件「' + target.target + '」的全部内容，是否允许？';
   if (name === 'edit') return 'Bunny 请求修改交付文件「' + target.target + '」' +
@@ -1219,7 +1220,17 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     : {...files};
   if(run.role==='task' && checkpoint?.track)turnFiles.store=checkpoint.track(turnFiles.store);
   const recoveredFiles=run.role==='task'?checkpoint?.evidence?.(turnFiles.store):'';
-  turnFiles.web = (name,params) => webResult(client,run.model,signal,name,params);
+  async function executeWeb(name,params,approved) {
+    const result=await webResult(client,run.model,signal,name,params,approved);
+    if (resultFailed(result)) {
+      run.browser=false;
+      run.refreshBrowser=null;
+      run.blockBrowser?.();
+      run.browserAllowed=()=>false;
+    }
+    return result;
+  }
+  turnFiles.web = (name,params) => executeWeb(name,params);
   run.fileIds = createdFiles;
   const continuity=run.role==='task' && !run.peerOnly ? progress?.continuity : undefined;
   const checklist=run.role==='task' && !run.peerOnly && !run.recovery ? taskPlan(continuity) : null;
@@ -1320,6 +1331,10 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
           } catch (error) {
             result = JSON.stringify({ok:false,error:cronError(error)});
           }
+        } else if (run.permission.action==='web_search' && webInput('web_search',run.permission.params)?.encyclopedia) {
+          const grant=run.permission;
+          if (!grant.requestId || grant.digest!==permissionDigest(grant.action,grant.params)) throw Error('invalid_approval');
+          result=await executeWeb(grant.action,grant.params,grant.params);
         } else result = await executeDeliverable(run.permission.action, run.permission.params, turnFiles, createdFiles,
           { targetVersion: run.permission.targetVersion, zipBudget: attachmentBudget });
         const failed = resultFailed(result);
@@ -1361,6 +1376,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     run.permissionResultOutcome = outcome;
     if ((run.permission.action==='browser' || isWeb(run.permission.action)) && outcome==='denied') {
       // This reply may explain the denial but cannot re-route the same action.
+      if (isWeb(run.permission.action)) run.blockBrowser?.();
       run.webDenied=true;
       run.browser=false;
       run.refreshBrowser=null;

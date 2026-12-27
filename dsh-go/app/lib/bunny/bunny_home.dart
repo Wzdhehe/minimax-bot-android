@@ -736,7 +736,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _refreshSettings() async {
     final mic = await settings.readShowMic();
     final mmx = await BunnyMmx.ready();
-    if (!mounted) return;
+    if (!mounted || (_mmxReady == mmx && _showMic == mic)) return;
     setState(() {
       _mmxReady = mmx;
       _showMic = mic;
@@ -2595,7 +2595,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   String get _replyAuthor {
     if (widget.taskChat == null) return 'Bunny';
     final model = widget.taskChat?.catalog['assistant'];
-    return model is Map && model['modelId'] is String ? model['modelId'] as String : label('工作模型', 'Agent');
+    return model is Map && model['modelId'] is String ? bunnyModelName(model) : label('工作模型', 'Agent');
   }
 
   // Keep each outgoing bubble's choice while polling or recycling rows.

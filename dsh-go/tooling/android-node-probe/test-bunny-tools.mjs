@@ -1227,3 +1227,42 @@ for(const apiFormat of formats){
   assert.deepEqual(b.tools,c.tools);
   assert.ok(!requestToolNames(b,apiFormat).includes('rename_folder'));
 }
+for(const role of ['assistant','task']) for(const mode of ['default','auto','bypassPermissions']){
+ const model=modelFor('anthropic-messages'), params={query:'Moon',provider:'wikipedia_en'};
+ const run={role,model,permissionMode:mode,source:{kind:role==='task'?'task':'main',sessionId:'s'}};
+ const ctx={check(){},input:[{role:'user',content:'Research'}]};
+ await coordinate(run,{...ctx,client:scriptedClient([toolEvents(model.apiFormat,'web_search',params)])},()=>{});
+ assert.match(run.ask.steps[0].question,/en.wikipedia.org/);
+ for(const allow of [true,false]){
+ const c=scriptedClient([textEvents(model.apiFormat,'done')]), stream=c.stream.bind(c);
+ let sent=0;
+ c.stream=async x=>{if(!x.web)return stream(x);sent++;assert.deepEqual(x.web,{encyclopedia:'en',term:'Moon'});x.onEvent({web:{untrusted:true,source:'https://en.wikipedia.org',organic:[]}})};
+ await coordinate({...run,permission:{...run.ask.permission,allow}},{...ctx,client:c},()=>{});
+ assert.equal(sent,allow?1:0);
+ }
+}
+console.log('PASS Wikipedia consent');
+for (const mode of ['auto','bypassPermissions']) {
+  const model=modelFor('anthropic-messages');
+  const run={model,role:'task',source:{sessionId:'s',kind:'task'},permissionMode:mode,browser:true};
+  const ctx={check(){},input:[{role:'user',content:'public information'}]};
+  const steps=[toolEvents(model.apiFormat,'web_search',{query:'Moon'}),
+    toolEvents(model.apiFormat,'browser',{action:'navigate',input:{url:'https://example.org/'}})];
+  const client=scriptedClient(steps), stream=client.stream.bind(client);
+  const sent=[];
+  client.stream=async x=>{
+    if(!x.web) return stream(x);
+    sent.push(x.web);
+    throw Object.assign(Error('fixture'),{code:'provider_rate_limit'});
+  };
+  await coordinate(run,{...ctx,client},()=>{});
+  if(mode==='auto'){
+    const approval=run.ask.permission;
+    delete run.ask;
+    await coordinate(Object.assign(run,{permission:{...approval,allow:true}}),{...ctx,client},()=>{});
+  }
+  assert.deepEqual(sent,[{query:'Moon'}]);
+  assert.equal(run.ask,undefined);
+  assert.equal(steps.length,0);
+}
+console.log('PASS search failure blocks unsolicited browser');

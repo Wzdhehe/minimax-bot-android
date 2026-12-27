@@ -4,6 +4,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import 'bunny_model_sheet.dart' show bunnyModelName;
+
 typedef BunnyTaskCall = Future<Map<String, dynamic>> Function(String action, [Map<String, dynamic>? body]);
 
 /// Material 3 expanded window width: tablets pin the task sidebar beside the
@@ -191,7 +193,7 @@ class BunnyTaskModel {
     final effort = _nonEmpty(model?['effort']);
     String? modelLabel;
     if (effective != null) {
-      modelLabel = effective;
+      modelLabel = bunnyModelName({'providerId': provider, 'modelId': effective});
       if (effort != null) modelLabel = '$modelLabel · $effort';
       if (provider != null) modelLabel = '$modelLabel ($provider)';
     }
