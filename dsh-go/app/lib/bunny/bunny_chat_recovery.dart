@@ -22,6 +22,7 @@
           'context_window_too_small' ||
           'request_too_large' => label('上下文不足，请精简内容或切换模型', 'Shorten the input or switch models'),
           'missing_key' || 'invalid_provider' || 'invalid_endpoint' => label('请检查模型配置', 'Check model settings'),
+          'bunny_empty_reply' => label('模型未送达回复，请先核对已有进度', 'No reply delivered. Check existing progress first'),
           'broker_cancelled' => label('已取消', 'Cancelled'),
           'unexpected_action' ||
           'invalid_field' ||
@@ -30,7 +31,7 @@
           'provider_rejected' ||
           'provider_request_failed' ||
           'provider_overloaded' ||
-          'bunny_empty_reply' ||
+
           'bunny_model_unavailable' ||
           'broker_invalid_response' ||
           'broker_unavailable' => label('模型异常，请检查模型状态', 'Check model availability'),

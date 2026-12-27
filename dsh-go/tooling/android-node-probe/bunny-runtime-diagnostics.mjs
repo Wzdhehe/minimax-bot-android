@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {createHmac,randomBytes} from 'node:crypto';
 // Closed vocabulary at the producer. No request, tool argument, message,
 // session key, exception text or provider response is retained.
 const codes = new Set((
@@ -7,7 +8,7 @@ const codes = new Set((
   'broker_stream_failed broker_request_invalid broker_unavailable broker_rejected broker_cancelled '+
   'invalid_provider missing_key invalid_endpoint bunny_model_failed bunny_model_timeout '+
   'context_window_too_small request_too_large reply_limit tool_loop_limit stream_interrupted '+
-  'stream_event_limit conflicting_stream_event invalid_action unexpected_action invalid_request '+
+  'bunny_empty_reply stream_event_limit conflicting_stream_event invalid_action unexpected_action invalid_request '+
   'tool_not_allowed version_conflict permission_failed permission_expired permission_denied '+
   'permission_outcome_not_recorded stale_approval invalid_approval ask_state_changed '+
   'browser_disabled browser_busy browser_stopped browser_unavailable browser_timeout '+
@@ -74,15 +75,21 @@ export function runtimeDiagnostics(now=Date.now) {
     if (status==='failed') push(failures,row,24);
     sample();
   }
+  // Process-local correlation only. Never retain request IDs in trace memory.
+  const salt=randomBytes(32);
+  const ticket=id=>typeof id==='string' && id.length>0 && id.length<=256
+    ? createHmac('sha256',salt).update(id).digest().readUInt32BE(0) : undefined;
   function begin(run) {
     const turn=++turns,role=run.role==='task'?'task':'assistant';
     const starts=new Map();
     const started=now();
     const dt=t=>Math.max(0,now()-t);
-    const log=(stage,status,fields)=>add(role,turn,stage,status,fields);
+    const approval=ticket(run.permission?.requestId);
+    const log=(stage,status,fields)=>add(role,turn,stage,status,{...(approval!=null?{approval}:{}),...fields});
     const mode=['default','auto','bypassPermissions'].includes(run.permissionMode)?run.permissionMode:'unknown';
     log('turn','started',{mode});
     if (run.permission) log('approval',run.permission.allow?'allowed':'denied',{
+      ...(Number.isSafeInteger(run.permission.claimedAt)?{queueMs:dt(run.permission.claimedAt)}:{}),
       tool:tools.has(run.permission.action)?run.permission.action:'other'});
     return {
       tool(event) {
@@ -124,7 +131,12 @@ export function runtimeDiagnostics(now=Date.now) {
     };
   }
   sample(true);
-  return {begin,
+  return {begin,ticket,
+    decision(role,id,status) {
+      const approval=ticket(id);
+      if (approval!=null && ['allowed','denied','queue_cancelled','queue_expired'].includes(status))
+        add(role==='task'?'task':'assistant',0,'approval',status,{approval});
+    },
     failure(role,error) { add(role==='task'?'task':'assistant',0,'executor','failed',{code:safeCode(error)}); },
     snapshot() {
       sample(true);
