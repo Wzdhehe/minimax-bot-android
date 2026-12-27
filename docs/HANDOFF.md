@@ -1212,3 +1212,7 @@ Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin Phone
 接 8ac1c82。参考 DeftHand e1232773 的本地手势与动作前校验，沿用 Bunny 的单应用授权和浏览器 seek 的先查后移思路。Skydive 继续只控制分组偏好，不改工具目录或权限。新增 seek / seek_up，当前可见标签命中即停，否则最多滚动三次。每批限一个查找，含查找至多六步，展开后至多八个动作。每次滚动仍经过 PhoneSurface.step，重复页面、撤销、过期、窗口异常和失败都停止，不自动重放。不在设备上保存新快照。查找只定位，不会点击。
 条件计划若已执行步骤且跳过末尾获批的 expect，DONE 后补做该项一次。verifiedAt 只表示对应标签核验通过。未明确核验的操作不能据此推断业务成功。保留现有浏览器、截图审批及主聊/任务隔离。
 复测 Node test-bunny-{phone,dispatch-browser,browser-v4,tools,chief-runtime,permission-decisions}.mjs 62、Flutter bunny_phone 与 bunny_home 18、Kotlin PhoneFlowTest 24、Linux test-bunny-phone-chain-preview.py 1 均通过，无失败或跳过。Linux 用本地模型和设备替身验证主聊与派工、一次审批、四步顺序、重复拒绝。未测 Android 真机，未接入特权服务、虚拟屏、任意坐标注入或录制。
+
+## V5 Codex B · ARM64 Preview 体积
+
+基线 ba558377e，独立分支 fix/v5-apk-size。见 [实物清单、同输入实验与复验步骤](V5-APK-SIZE.md)。历史 678a2f631fc3 实包 478,404,645 B。Guest Zstd 7 → 19，固定 2 MiB 窗口，生产函数同 CPIO 缩小 10,141,116 B，解压 SHA 一致，构建耗时上升。需重新生成 boot 资产。新增 release 静态清单、显式基准检查与 Guest 工具。宿主 40+11 通过，整包前后差及设备验证 UNKNOWN。未触发 Actions 或发布。
