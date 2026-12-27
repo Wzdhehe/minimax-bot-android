@@ -31,10 +31,11 @@ internal object BunnyBrowser {
 
     // Native broker worker only. Do not block the UI waiting for the provider.
     fun capture(id:String,model:String,cancelled:()->Boolean):ByteArray? {
+        val stamp=retirement.ticket()
         val result=CompletableFuture<ByteArray?>()
         main.post {
             val view=page
-            val bytes=if(enabled && vision && !cancelled() && !result.isDone && activity.get()!=null &&
+            val bytes=if(retirement.accepts(stamp) && enabled && vision && !cancelled() && !result.isDone && activity.get()!=null &&
                 view!=null && view.ready && view.isShown && !lease.manual)
                 frame.consume(id,model,lease.generation,view.document) else null
             if(!result.complete(bytes)) bytes?.fill(0)
@@ -66,7 +67,8 @@ internal object BunnyBrowser {
     private val seenRefs = mutableMapOf<String,String>()
 
     private var settings:android.content.SharedPreferences? = null
-    private val enabled get() = settings?.getBoolean("enabled",true)==true
+    private val retirement=BrowserRetirement()
+    private val enabled get() = retirement.active && settings?.getBoolean("enabled",true)==true
     private val vision get() = settings?.getBoolean("vision",true)==true
     private fun preferences() = mapOf("enabled" to enabled,"vision" to vision,"publicAuto" to (enabled && settings?.contains("enabled")==true))
 
@@ -97,6 +99,7 @@ internal object BunnyBrowser {
     private fun mount() {
         val view=page ?: return
         val target=slots.lastOrNull { it.task == lease.owner }?.box
+        if (target==null && view.parent!=null) view.pauseMedia()
         if (view.parent === target) return
         (view.parent as? ViewGroup)?.removeView(view)
         target?.addView(view,FrameLayout.LayoutParams(-1,-1))
@@ -120,7 +123,7 @@ internal object BunnyBrowser {
             publish()
         }
     }
-    fun retire() { main.post { close() } }
+    fun retire() = retirement.invalidate({ work -> main.post { work() } }, ::close)
     private var instance=0L
     private fun displayUrl(url:String?)=url?.substringBefore('?')?.substringBefore('#')?.take(320)
     private fun state() = mapOf("task" to lease.owner, "host" to page?.origin,
@@ -204,7 +207,7 @@ internal object BunnyBrowser {
                 close()
             }
             "browserTarget" -> {
-                require(lease.owner==task && !lease.manual)
+                require(enabled && lease.owner==task && !lease.manual)
                 return requireNotNull(seenRefs[args["ref"] as String])
             }
             "browserApprove" -> {
@@ -233,7 +236,14 @@ internal object BunnyBrowser {
                 when (method) {
                     "browserTake","browserReturn" -> {
                         val manual=method=="browserTake"
-                        if(!manual) require(view.ready && !view.failed)
+                        require(enabled)
+                        if(!manual) {
+                            require(args["instance"]!=null && args["host"]==view.origin)
+                            require(view.ready && !view.failed && view.manual)
+                            val committed=requireNotNull(view.committedUrl).substringBefore('#')
+                            require(view.web.url?.substringBefore('#')==committed && PublicWeb.host(committed)==view.origin)
+                            if(phase=="user_gesture_required" || phase=="protected_page") phase="ready"
+                        } else view.pauseMedia()
                         lease.handoff(manual)
                         interrupt(if(manual) "user_control" else "browser_stopped")
                         handback=!manual
@@ -276,9 +286,14 @@ internal object BunnyBrowser {
 
     // Called on a native broker worker. No WebView calls or blocking waits on that thread's caller (UI).
     fun command(web:JSONObject,cancelled:()->Boolean):JSONObject {
+        val stamp=retirement.ticket()
         val result=CompletableFuture<JSONObject>()
         main.post {
             try {
+                if(!retirement.accepts(stamp)) {
+                    result.complete(failure("browser_stopped"))
+                    return@post
+                }
                 if(web.length()==1 && web.optString("browser")=="status") {
                     result.complete(JSONObject(preferences()).put("browser",true))
                     return@post
@@ -353,7 +368,7 @@ internal object BunnyBrowser {
         val reply:CompletableFuture<JSONObject>,val cancelled:()->Boolean) {
         private fun live():Boolean {
             if (reply.isDone) return false
-            if (!lease.controls(ticket) || cancelled() || page!==view || activity.get()==null) {
+            if (!enabled || !lease.controls(ticket) || cancelled() || page!==view || activity.get()==null) {
                 if (running===reply) interrupt(if(lease.manual) "user_control" else "browser_stopped")
                 reply.complete(failure(if(lease.manual) "user_control" else "browser_stopped"))
                 return false
@@ -386,6 +401,8 @@ internal object BunnyBrowser {
                         seenRefs.clear()
                         val code=data.optString("error")
                         if(code=="protected_page") {
+                            phase=code
+                            view.pauseMedia()
                             frame.clear()
                             approvedPage=null
                             lease.handoff(true)
@@ -425,6 +442,16 @@ internal object BunnyBrowser {
             seenRefs.clear()
             for(i in 0 until elements.length()) {
                 val el=elements.getJSONObject(i)
+                if(cmd.action=="play" && el.optJSONObject("media")?.optString("error")=="user_gesture_required") {
+                    phase="user_gesture_required"
+                    seenRefs.clear()
+                    lease.handoff(true)
+                    handback=false
+                    view.manual=true
+                    publish()
+                    reply.complete(failure(phase))
+                    return
+                }
                 seenRefs[el.getString("ref")]=el.getString("label")
             }
             if(cmd.action=="inspect") {

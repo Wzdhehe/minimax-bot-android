@@ -1298,3 +1298,9 @@ C 的五次提交通过 bundle 导入至 cc854a27，24 个文件逐一比对一�
 ### V8 浏览器一 · 原生视频 · fix/v8-browser
 
 基线 5b689a6d33822f68937e7d362a96e9d36371954e。V7 实测本地视频无法就绪，补同站受限 Range、MP4/WebM、视频引用与审批。自制 HTTPS WebM 课程经 Chromium 核查真实播放、暂停、进度、自然结束、下一章及无手势拒播。JVM 152 和配套 Node 64、工具 Node 46、Flutter 15、DOM 16 组通过。未测 Android WebView 和真实站点。账号切换及接管收紧继续跟进。
+
+### V8 浏览器二 · 交还与撤权 · fix/v8-browser
+
+在取消审批前后及宿主交还时核验页面、来源和任务。登录、验证码、付款与拒播转人工，后台和关闭释放媒体。账号有效身份切换不会总是重启运行时，主控须单独检查并合入 [V8 浏览器接线](qa/v8-browser-wiring.patch)。未直接修改 Profiles 或主 Agent 入口。见 [报告、复现命令和小米 14 步骤](qa/bunny-v8-browser.md)。
+
+宿主 JVM 153，通过临时接线后 154，两次配套 Node 各 64。工具 Node 47、Flutter 16、DOM 16 组、实际 Chromium 无声视频及两条 Linux Preview 模拟链通过。未测真机、真实账号和站点。仍仅支持同站匿名受限媒体，保留脚本及登录隔离。未构建 APK。

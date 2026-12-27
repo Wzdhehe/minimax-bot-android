@@ -6,6 +6,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BrowserDynamicTest {
+    @Test fun accountRetirementBlocksOldAndQueuedOperations() {
+        val gate=BrowserRetirement()
+        val queue=mutableListOf<()->Unit>()
+        var disposed=0
+        val old=gate.ticket()
+        repeat(2) { gate.invalidate({ queue.add(it) }) { disposed++ } }
+        assertFalse(gate.accepts(old))
+        val pending=gate.ticket()
+        queue.first()()
+        assertFalse(gate.active)
+        queue.last()()
+        assertEquals(1,disposed)
+        assertTrue(gate.accepts(gate.ticket()))
+        assertFalse(gate.accepts(pending))
+        assertFalse(gate.accepts(old))
+    }
+
     @Test fun videoRequiresBoundedRangeAndMatchingResponse() {
         assertTrue(BrowserMedia.video("video/mp4"))
         assertTrue(BrowserMedia.video("video/webm"))

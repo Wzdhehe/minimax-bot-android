@@ -1,0 +1,46 @@
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/accounts/Profiles.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/accounts/Profiles.kt
+@@ -45,3 +45,8 @@
+     }
++    companion object {
++        // Optional host hook. Must only invalidate tickets and enqueue disposal.
++        @Volatile var onProfileInvalidated:(()->Unit)?=null
++    }
+     private fun invalidate(){
++        onProfileInvalidated?.invoke()
+         epoch=UUID.randomUUID().toString()
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt
+@@ -75,2 +75,3 @@
+     fun register(binding:FlutterPlugin.FlutterPluginBinding) {
++        io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated=::retire
+         settings=binding.applicationContext.getSharedPreferences("bunny_browser",Context.MODE_PRIVATE)
+--- a/dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserDynamicTest.kt
++++ b/dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserDynamicTest.kt
+@@ -8,2 +8,26 @@
+ class BrowserDynamicTest {
++    @Test fun changingSignedInProfilesRetiresTheCurrentBrowser() {
++        val disk=object:io.github.ccch1mneyyy.dsh_app.accounts.Vault {
++            override fun read()=JSONObject("""{"active":"a","rows":{"a":{"login":{},"name":"A"},"b":{"login":{},"name":"B"}}}""")
++            override fun write(record:JSONObject?) {}
++        }
++        val profiles=io.github.ccch1mneyyy.dsh_app.accounts.Profiles(disk,{_,_->error("network")},{})
++        val gate=BrowserRetirement()
++        val pending=mutableListOf<()->Unit>()
++        val original=io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated
++        try {
++            io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated={
++                gate.invalidate({pending.add(it)}) {}
++            }
++            val ticket=gate.ticket()
++            profiles.action("switch",mapOf("id" to "b","epoch" to profiles.version()))
++            assertEquals("b",profiles.active)
++            assertFalse(gate.accepts(ticket))
++            pending.single()()
++            assertTrue(gate.active)
++            assertFalse(gate.accepts(ticket))
++        } finally {
++            io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated=original
++        }
++    }
+     @Test fun accountRetirementBlocksOldAndQueuedOperations() {

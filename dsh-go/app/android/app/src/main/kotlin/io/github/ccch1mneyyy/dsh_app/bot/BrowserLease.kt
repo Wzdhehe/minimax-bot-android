@@ -143,3 +143,22 @@ internal class BrowserLease(private val clock: () -> Long) {
     fun invalidate() { generation++; grant = null }
     fun clear() { invalidate(); owner = null; token = null; manual = false; needsInspect = false }
 }
+
+/** Invalidate queued work on the calling thread, then dispose the UI on Main.
+ * An earlier close must not reopen a second pending retirement. */
+internal class BrowserRetirement {
+    private val generation=java.util.concurrent.atomic.AtomicLong()
+    @Volatile private var settled=0L
+    val active get()=generation.get()==settled
+    fun ticket()=settled
+    fun accepts(ticket:Long)=ticket==generation.get() && ticket==settled
+    fun invalidate(post:(()->Unit)->Unit,close:()->Unit) {
+        val next=generation.incrementAndGet()
+        post {
+            if(generation.get()==next) {
+                close()
+                settled=next
+            }
+        }
+    }
+}

@@ -118,6 +118,11 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert item('video')['media']['error']
         page.goto(base+'/private')
         assert command()=={'error':'protected_page'}
+        for field in ['<input autocomplete=one-time-code>', '<img alt="CAPTCHA">',
+                      '<form><button>Pay now</button></form>', '<input type=password>']:
+            page.set_content('<p>Private details</p>'+field)
+            for op in ['inspect','locate','play','fill']:
+                assert command(op,'e1_1',True)=={'error':'protected_page'}, (field,op)
         # Fresh context, silent audio track and no prior gesture.
         page.close()
         page=browser.new_page(service_workers='block')
@@ -134,6 +139,19 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert passive('play',old)=={'error':'stale_ref'}
         state=passive('inspect')['elements'][0]['media']
         assert state['paused'] and state['error']=='user_gesture_required',state
+        # A real pointer gesture on the browser's native player, then a fresh inspection.
+        page.locator('video').click(position={'x':150,'y':50})
+        wait("document.querySelector('video').currentTime>0.1")
+        epoch+=1
+        resumed=page.evaluate(asset,dict(action='inspect',epoch=epoch,committed=page.url,input={},handback=True))
+        media=resumed['elements'][0]['media']
+        assert media['currentTime']>0 and not media['paused'] and media['error'] is None
+        pause=re.search(r'"""(document.querySelectorAll[^\n]+?v=>v.pause\(\)\))"""',host)[1]
+        page.evaluate(pause)
+        assert item('video')['media']['paused']
+        page.route('https://outside.invalid/**',lambda route:route.abort())
+        page.set_content('<video controls src="https://outside.invalid/clip.webm"></video>')
+        assert not command()['elements']
         page.close()
         assert page.is_closed()
         print('PASS TLS, Range, chapter selection, video playback, pause, progress, ended, next, failure, protected page, close')

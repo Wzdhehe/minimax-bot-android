@@ -38,7 +38,12 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     private var touched=false
     val canShareIcons get() = !closed && !touched && !manual && ready && web.isShown
     @Volatile private var paused=false
+    fun pauseMedia() {
+        if (!closed && ready) web.evaluateJavascript(
+            """document.querySelectorAll('video,audio').forEach(v=>v.pause())""",null)
+    }
     fun pause() {
+        pauseMedia()
         paused=true
         network.dispatcher.cancelAll()
         web.onPause()
@@ -144,7 +149,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                     is java.net.ProtocolException -> "http"
                     is java.io.InterruptedIOException -> "timeout"
                     is java.io.IOException -> "network"
-                    else -> if(ex.message=="redirect") "redirect" else "blocked"
+                    else -> ex.message?.takeIf { it in setOf("redirect","rate_limited","unsupported") } ?: "blocked"
                 }
                 handler.post { if (!closed && serial==document) fail(reason) }
             }
@@ -205,6 +210,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                     url=try { BrowserUrls.redirect(origin,checked,requireNotNull(response.header("Location")),visited.size-1) }
                     catch (_:Exception) { error("redirect") }
                 } else {
+                    if(response.code==429) error("rate_limited")
                     if(!response.isSuccessful)throw java.net.ProtocolException()
                     require(!closed && serial==document && !failed)
                     require(response.header("Content-Disposition")?.contains("attachment",true)!=true)
@@ -216,8 +222,8 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                         require(video && range!=null && response.code==206)
                         require(response.header("Content-Encoding") in listOf(null,"identity"))
                     }
-                    require(if(main) mime in setOf("text/html","text/plain") else
-                        video || mime in setOf("text/css","image/png","image/jpeg","image/webp","image/gif","image/avif","font/woff2"))
+                    if(main && mime !in setOf("text/html","text/plain")) error("unsupported")
+                    if(!main) require(video || mime in setOf("text/css","image/png","image/jpeg","image/webp","image/gif","image/avif","font/woff2"))
                     val limit=if(token==null) BrowserMedia.LIMIT else {
                         require(mime=="text/html" && type?.charset(Charsets.UTF_8)==Charsets.UTF_8)
                         65536L
@@ -252,6 +258,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     }
     private fun configure() {
         addView(web,0,LayoutParams(-1,-1))
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web,false)
         web.settings.apply {
             allowContentAccess=false
             allowFileAccess=false
@@ -428,6 +435,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     fun point(x:Float,y:Float) = pointer.move(x,y)
     fun destroy() {
         if(closed) return
+        pauseMedia()
         closed=true
         clearDeadline()
         pending.set(null)
@@ -437,6 +445,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         network.connectionPool.evictAll()
         (parent as? ViewGroup)?.removeView(this)
         removeView(web)
+        if(!failed) web.stopLoading()
         web.destroy()
     }
 }

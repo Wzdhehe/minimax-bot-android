@@ -37,14 +37,21 @@
     return privatePage.test(name) || secret.test(name) && el.type!=='hidden' ||
       /(?:^|\s)(?:username|current-password|new-password|one-time-code|cc-\S+)(?:$|\s)/i.test(el.autocomplete||'');
   };
+  const sensitiveControls=document.querySelectorAll('img[alt],img[src],button,[role=button],[role=dialog],h1,h2');
   const fields = document.querySelectorAll('input,textarea,[contenteditable],iframe,select,form');
   if (privatePage.test(document.title+' '+location.hostname+' '+decodeURIComponent(location.pathname)) || fields.length>512 ||
+      sensitiveControls.length>1024 || [...sensitiveControls].some(el=>{
+        const label=(nameOf(el)+' '+(el.getAttribute('alt')||'')+' '+el.innerText).normalize('NFKC');
+        return /captcha|one.time.code|pay now|验证码|付款|支付|结算|身份验证/i.test(label) ||
+          (el.matches('[role=dialog],h1,h2') && privatePage.test(label));
+      }) ||
       [...fields].some(el => el.matches('input[type=password],input[autocomplete*="cc-" i],input[type=tel],input[type=email]') ||
           privateField(el))) {
     state.refs.clear();
     return reject('protected_page');
   }
   if(command.handback) {
+    state.mediaError=new WeakMap();
     state.refs.clear();
     state.pending=null;
     // Never resume a private/editor session or retain manually entered search text.
@@ -156,7 +163,7 @@
     currentTime: Number.isFinite(el.currentTime) ? el.currentTime : null,
     duration: Number.isFinite(el.duration) ? el.duration : null,
     paused:el.paused, ended:el.ended, readyState:el.readyState,
-    error:el.error ? 'media_unavailable' : state.mediaError?.get(el) || null
+    error:el.error ? 'media_unavailable' : el.paused && !el.ended ? state.mediaError?.get(el) || null : null
   });
   function describe(el,pinned=null) {
     if (!el.isConnected || el.closest('[aria-disabled=true],:disabled') || getComputedStyle(el).pointerEvents==='none') return null;

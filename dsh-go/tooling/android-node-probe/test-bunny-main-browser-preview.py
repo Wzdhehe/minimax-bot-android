@@ -36,7 +36,7 @@ scenario = r"""
                     target.shutdown(socket.SHUT_WR)
                 for text in ['今年国考报名时间', '不要使用内置浏览器，查考试公告', '继续']:
                     browser(enabled=True,vision=False)
-                    response('Data only')
+                    action('send_to_user',dict(content=['Data only'],end_turn=True))
                     request('bunny/send',dict(text=text))
                     assert 'Data only' in wait_for('completed')['messages'][-1]['text']
 
@@ -55,7 +55,7 @@ scenario = r"""
                 action('browser',dict(action='inspect'))
                 browser(ok=True,text='Example Domain')
                 browser(enabled=True,vision=False)
-                response('Example Domain')
+                action('send_to_user',dict(content=['Example Domain'],end_turn=True))
                 request('bunny/send',decision)
                 assert 'Example Domain' in wait_for('completed')['messages'][-1]['text']
                 request('bunny/send',decision,expect=409)

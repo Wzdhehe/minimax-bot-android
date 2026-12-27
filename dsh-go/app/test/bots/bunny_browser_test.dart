@@ -87,6 +87,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, ['browserApprove', 'allow']);
   });
+  test('handback stops if page changes while cancelling an approval', () async {
+    for (final change in [{'instance': 2}, {'host': 'other.example'}, {'task': 'b'}, {'manual': false}]) {
+      BunnyBrowser.state.value = {'task': 'a', 'instance': 1, 'manual': true, 'interactive': true, 'host': 'course.example'};
+      await expectLater(BunnyBrowser.resume('a', (action, [body]) async {
+        expect(action, 'task');
+        BunnyBrowser.state.value = {...BunnyBrowser.state.value!, ...change};
+        return {'task': {'sessionId': 'a'}};
+      }, false), throwsStateError);
+      expect(calls, isEmpty);
+    }
+  });
   test('main handback resumes the original conversation without task endpoints', () async {
     BunnyBrowser.state.value={'task':BunnyBrowser.mainOwner,'manual':true,'interactive':true};
     await BunnyBrowser.resume(BunnyBrowser.mainOwner,(action,[body]) async {
