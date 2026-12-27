@@ -22,6 +22,7 @@ import 'bunny_spaces.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
+import 'bunny_row_anchor.dart';
 
 part 'bunny_task_activity.dart';
 part 'bunny_task_rows.dart';
@@ -67,10 +68,49 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   final _scroll = ScrollController();
   final _showBottom = ValueNotifier(false);
   _TaskRows? _rows;
+  bool? _tailFirst;
+  final _anchors = <String, BuildContext>{};
+  double get _distanceToTail => _tailFirst == true
+      ? _scroll.position.extentBefore
+      : _scroll.position.extentAfter;
+
+  // Keep the same message under a reader when a reversed tail grows.
+  // Never interrupt an active gesture or apply a stale correction.
+  void _preserveReader() {
+    if (_tailFirst != true || !_scroll.hasClients || _distanceToTail < 72 ||
+        _scroll.position.isScrollingNotifier.value) return;
+    final generation = _generation;
+    final pixels = _scroll.offset;
+    final center = MediaQuery.sizeOf(context).height / 2;
+    double? y;
+    String? id;
+    for (final entry in _anchors.entries) {
+      final box = entry.value.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final top = box.localToGlobal(Offset.zero).dy;
+      if (y == null || (top - center).abs() < (y - center).abs()) {
+        y = top;
+        id = entry.key;
+      }
+    }
+    final before = y;
+    if (before == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _generation || !_scroll.hasClients ||
+          _scroll.position.isScrollingNotifier.value || _scroll.offset != pixels) return;
+      final box = _anchors[id]?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return;
+      final delta = before - box.localToGlobal(Offset.zero).dy;
+      if (delta.abs() > .5) {
+        _scroll.jumpTo((pixels + delta).clamp(0.0, _scroll.position.maxScrollExtent).toDouble());
+      }
+    });
+  }
+
 
   void _trackBottom() {
     _showBottom.value = _scroll.hasClients && _scroll.position.hasContentDimensions &&
-        _scroll.position.extentAfter >= 180;
+        _distanceToTail >= 180;
   }
   final _arrivals = BunnyArrivals();
   bool _loadedOnce = false;
@@ -94,8 +134,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   void _followLatest([int attempts = 4]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients || _scroll.position.isScrollingNotifier.value) return;
-      if (_scroll.position.extentAfter <= 1) return;
-      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      if (_distanceToTail <= 1) return;
+      _scroll.jumpTo(_tailFirst == true ? 0 : _scroll.position.maxScrollExtent);
       if (attempts > 1) _followLatest(attempts - 1);
     });
   }
@@ -188,8 +228,11 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   void _browserChanged() {
     final task = BunnyBrowser.state.value?['task'] as String?;
     if (!mounted || _browserTask == task) return;
+    _preserveReader();
     setState(() => _browserTask = task);
-    if (task == widget.sessionId) _followLatest();
+    if (task == widget.sessionId && (!_scroll.hasClients || _distanceToTail < 72)) {
+      _followLatest();
+    }
   }
 
   @override
@@ -448,6 +491,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _observeTail(response, parsed);
         _tailPace.observe(changed: true);
         _updateTail(parsed);
+        // Choose once. Short transcripts stay top-aligned. Pinned approvals
+        // open at the head. Never flip the axis during pagination or polling.
+        if (_tailFirst == null && _timeline.value.isNotEmpty) {
+          final plan = _rows = _TaskRows(_timeline.value, null);
+          _tailFirst = widget.focusRequest == null && plan.rows.length >= 32;
+        }
         _loading = false;
         _error = null;
         _moreError = null;
@@ -575,7 +624,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       if (!changed && _task?.pendingRequest == null) return;
       _markNewEvents(events, parsed['task'] as BunnyTaskModel);
       final follow = (events.isNotEmpty || (_live == null && parsed['live'] != null)) &&
-          _scroll.hasClients && _scroll.position.extentAfter < 72;
+          _scroll.hasClients && _distanceToTail < 72;
+      if (!follow) _preserveReader();
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
         _visualState(response);
@@ -936,18 +986,24 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       for (var i = 0; i < prefix.length; i++) ?prefix[i].key: i,
       for (var i = 0; i < suffix.length; i++) ValueKey(suffix[i].runtimeType): tailStart + i,
     };
+    final count = tailStart + suffix.length;
+    final reversed = _tailFirst == true;
+    int physical(int index) => reversed ? count - 1 - index : index;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
+        reverse: reversed,
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
         padding: EdgeInsets.fromLTRB(16, _actionError == null ? MediaQuery.viewPaddingOf(context).top + kToolbarHeight + 12 : 12, 16, 32),
-        itemCount: tailStart + suffix.length,
+        itemCount: count,
         findChildIndexCallback: (key) {
           final index = plan.positions[key];
-          return index == null ? edges[key] : prefix.length + index;
+          final logical = index == null ? edges[key] : prefix.length + index;
+          return logical == null ? null : physical(logical);
         },
-        itemBuilder: (context, index) {
+        itemBuilder: (context, slot) {
+          final index = physical(slot);
           if (index < prefix.length) return prefix[index];
           if (index >= tailStart) {
             final footer = suffix[index - tailStart];
@@ -984,6 +1040,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                 ],
               );
             }
+          }
+          if (reversed && row.file == null) {
+            child = BunnyRowAnchor(_anchors, item.seq.toString(), child);
           }
           return KeyedSubtree(key: row.key, child: child);
         },

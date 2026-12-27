@@ -32,6 +32,7 @@ import 'bunny_local_files.dart';
 import 'bunny_files.dart';
 import 'bunny_execution.dart';
 import 'bunny_markdown.dart';
+import 'bunny_row_anchor.dart';
 import 'bunny_model_sheet.dart';
 import 'bunny_schedules.dart';
 import 'bunny_notifications.dart';
@@ -3568,7 +3569,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                   );
                                             final anchor = (i >= tail.length || i < approvals.length) &&
                                                 row['_pending'] != true && row['_error'] == null && !id.startsWith('local-');
-                                            final keyed = anchor ? _ChatAnchor(_mountedRows, id, entry) : entry;
+                                            final keyed = anchor ? BunnyRowAnchor(_mountedRows, id, entry) : entry;
                                             return KeyedSubtree(key: ValueKey(id), child: _arrivals.wrap(
                                               id, keyed, outgoing: row['role'] == 'user',
                                             ));

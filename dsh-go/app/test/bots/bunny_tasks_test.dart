@@ -1034,9 +1034,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('user 60'), findsOneWidget);
     final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
-    scroll.jumpTo(0);
+    expect(scroll.position.axisDirection, AxisDirection.up);
+    expect(scroll.offset, 0);
+    scroll.jumpTo(scroll.position.maxScrollExtent);
     await tester.pumpAndSettle();
+    final anchor = tester.getTopLeft(find.text('user 12'));
     await tester.tap(find.byKey(const Key('bunny.task.earlier')));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('user 12')).dy, closeTo(anchor.dy, 1));
+    scroll.jumpTo(scroll.position.maxScrollExtent);
     await tester.pumpAndSettle();
     expect(find.text('user 1'), findsOneWidget);
     expect(calls.last, {'sessionId': 'task-1', 'afterSeq': 0, 'limit': 10});

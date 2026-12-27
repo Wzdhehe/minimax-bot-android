@@ -21,34 +21,6 @@ class _ChatHistoryIndex {
   final positions = <String, int>{};
 }
 
-// Track render anchors only for mounted rows. No GlobalKey for every message
-// ever scrolled through, and no need to walk the transcript to find a box.
-class _ChatAnchor extends StatefulWidget {
-  const _ChatAnchor(this.registry, this.id, this.child);
-  final Map<String, BuildContext> registry;
-  final String id;
-  final Widget child;
-  @override
-  State<_ChatAnchor> createState() => _ChatAnchorState();
-}
-
-class _ChatAnchorState extends State<_ChatAnchor> {
-  @override
-  void initState() {
-    super.initState();
-    widget.registry[widget.id] = context;
-  }
-
-  @override
-  void dispose() {
-    if (identical(widget.registry[widget.id], context)) widget.registry.remove(widget.id);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
-}
-
 // Keep MemoryImage's byte identity stable for the lifetime of this tile.
 // Only the small metadata thumbnail is used, never the original attachment.
 class _HistoryThumbnail extends StatefulWidget {
