@@ -123,9 +123,12 @@ test('project digest filters tools, keeps manual sections, survives moves and re
   f.event('t',3,'message.assistant',{text:'通过两项测试\n待确认：版本号'});
   f.event('t',4,'tool.finished',{text:'secret data'});
   const a=f.briefs.read('alpha');
-  assert.match(a.sections['已定事项'],/SQLite/);
+  assert.equal(a.sections['已定事项'],'');
+  assert.ok(a.sources['进展'].some(s=>s.seq===2));
+  assert.doesNotMatch(a.summary,/SQLite/);
   assert.match(a.sections['进展'],/通过两项/);
-  assert.match(a.sections['待定问题'],/版本号/);
+  assert.match(a.sections['进展'],/版本号/);
+  assert.equal(a.sections['待定问题'],'');
   assert.doesNotMatch(a.summary,/隔离内容|secret/);
   assert.equal(f.briefs.read('alpha').revision,a.revision);
   const manual='保留用户文字\n- 重要\n- 重要';
@@ -285,7 +288,7 @@ test('valid memories fit together with the separate ledger regardless of query',
   assert.equal(result,f.notes.context().system);
 });
 
-test('rank report evidence and decisions, maintain goal and source under project moves',t=>{
+test('retain bounded report evidence without inferring decisions, maintain source under project moves',t=>{
   const f=fixture(t);
   f.db.exec('CREATE TABLE bunny_task_reports(session_id,report_key,meta_json,created_at_ms,dedupe_key)');
   f.db.prepare('INSERT INTO bunny_task_reports VALUES(?,?,?,?,?)').run('t','r1',JSON.stringify({
@@ -295,14 +298,16 @@ test('rank report evidence and decisions, maintain goal and source under project
   f.event('t',2,'message.user',{text:'目标：保持可回滚'});
   f.event('t',3,'task.ended',{state:'completed'});
   const a=f.briefs.read('alpha');
-  assert.match(a.sections['约定'],/可回滚/);
-  assert.match(a.sections['已定事项'],/双库/);
+  assert.equal(a.sections['约定'],'');
+  assert.equal(a.sections['已定事项'],'');
+  assert.match(a.sections['最新进展'],/双库/);
   assert.match(a.sections['最新进展'],/42/);
   assert.match(a.sections['最新进展'],/ci.example/);
-  assert.match(a.sections['待定问题'],/核验真机/);
+  assert.match(a.sections['最新进展'],/核验真机/);
+  assert.equal(a.sections['待定问题'],'');
   assert.doesNotMatch(a.summary,/谢谢|验证码/);
   assert.equal(a.sources['最新进展'][0].report,'r1');
-  assert.equal(a.sources['约定'][0].seq,2);
+  assert.ok(a.sources['进展'].some(s=>s.seq===2));
   f.space='beta';
   assert.doesNotMatch(f.briefs.read('alpha').summary,/双库/);
 });
@@ -546,10 +551,12 @@ test('project brief traces user constraints, current next step and reported file
   f.event('t',3,'message.assistant',{text:'约束：猜测\n下一步：打包'});
   f.event('t',4,'task.ended',{state:'completed'});
   const a=f.briefs.read('alpha');
-  assert.match(a.sections['约定'],/不能改接口/);
-  assert.match(a.sections['下一步'],/实机验证/);
+  assert.equal(a.sections['约定'],'');
+  assert.ok(a.sources['进展'].some(s=>s.seq===2));
+  assert.match(a.sections['最新进展'],/实机验证/);
+  assert.equal(a.sections['下一步'],'');
   assert.match(a.sections['进展'],/demo\.apk/);
-  assert.equal(a.sources['下一步'][0].report,'r');
+  assert.equal(a.sources['最新进展'][0].report,'r');
   assert.doesNotMatch(a.summary,/private|密码|\.\.\/x|猜测|打包/);
   await f.restart();
   assert.equal(f.briefs.read('alpha').revision,a.revision);
@@ -557,7 +564,8 @@ test('project brief traces user constraints, current next step and reported file
   assert.equal(f.briefs.read('alpha').sections['下一步'],'');
   f.event('t',6,'message.user',{text:'下一步：补文档'});
   const b=f.briefs.read('alpha');
-  assert.match(b.sections['下一步'],/补文档/);
+  assert.equal(b.sections['下一步'],'');
+  assert.ok(b.sources['进展'].some(s=>s.seq===6));
   f.briefs.write('alpha',{revision:b.revision,sections:[{heading:'下一步',content:'手动保留'}]});
   f.event('t',7,'message.assistant',{text:'下一步：发布'});
   assert.equal(f.briefs.read('alpha').sections['下一步'],'手动保留');
@@ -739,4 +747,16 @@ test('contradictory replacement targets and malformed output leave existing memo
   const state=f.upkeep.handle({op:'list'});
   assert.deepEqual(state.candidates,[]);
   assert.deepEqual(state.items.map(i=>i.text),['Markdown']);
+});
+
+test('approved update to a previously empty section advances exactly one revision', t=>{
+  const f=fixture(t);
+  f.event('t',1,'task.created',{title:'Test'});
+  f.event('t',2,'message.user',{text:'决定：只是解释这个标签，不是实际决定'});
+  const a=f.briefs.read('alpha');
+  assert.equal(a.sections['已定事项'],'');
+  f.briefs.write('alpha',{revision:a.revision,sections:[{heading:'约定',content:'Keep source links'}]});
+  const b=f.briefs.read('alpha');
+  assert.equal(b.sections['约定'],'Keep source links');
+  assert.equal(b.revision,a.revision+1);
 });

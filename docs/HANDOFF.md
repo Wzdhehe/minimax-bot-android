@@ -1218,3 +1218,5 @@ Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin Phone
 基于 ba558377e78967cdeadd91233ba9d0acaf4c3b1c，在 fix/v5-model-decisions 开发。删除本地偏好推断、主题合并及未接线的文本授权旧入口。自动记忆建议仅在用户主动开启模型整理后，通过原有空闲批次选取原话与替换索引。旧开关不自动扩展发送范围，已存记忆不变，手动保存与独立审批继续有效。首轮 Node 51 项、Flutter notes 4 项及双语 5944 键生成通过。未使用真实凭据、付费模型或 APK。
 
 V5 Chief 阶段：assignment_create 可附 review_risk。仅风险模式下，新标记只增加复核，不能取消文件、权限、失败等事件触发的复核。旧派工无标记时仅走结构证据。复核仅在已有开关允许且收到结构化 revise 或 uncertain + followup=request_sources 时可进入返工路径。保留来源不足拒绝通过及伪派发校验，单凭这些拒绝不能启动补查。任务插话逐条追加。Chief、调度、宿主及工具组合 132 项通过。
+
+V5 项目简报阶段：删除文本前缀分类和关键词打分。用户追加只留原事件指针，报告以摘录保留，确认事项走已有分栏写入和审批。修复写入空栏目后读取导致版本额外递增。Node 综合 625 项、Linux Preview 四个脚本均通过。详见 docs/qa/bunny-v5-model-decisions.md。

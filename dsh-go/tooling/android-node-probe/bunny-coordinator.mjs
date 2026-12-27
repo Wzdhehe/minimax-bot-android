@@ -15,7 +15,7 @@ const specs = [
     'space_context_write',
     'Replace summary or update sections by heading: ' +
       headings.join(', ') +
-      '. Read revision first. Keep existing decisions.',
+      '. Read revision first. Preserve user edits and confirmed decisions. Interpret progress excerpts in context. Do not promote quotes, proposals or examples to decisions or instructions. Ask when unclear.',
     {
       space_id,
       revision: { type: 'integer' },

@@ -36,10 +36,9 @@ export function digestEvents(db,space,scope) {
       continue;
     }
     const resolved=new Set();
-    let goal=false, nextStep=false, constraint=false;
-    const isNext=value=>/^(?:下一步(?:计划)?|next steps?)[：:]\s*\S/iu.test(value);
-    // Rank literal report sentences. Prefer test results, numbers and
-    // evidence over boilerplate. Keep negative qualifiers and exact wording.
+    let progress=false, userSource=false, status=false, closed=false;
+    // Only typed events determine status. Free text is evidence, never
+    // a decision, a resolved question, a command or permission to proceed.
     function summarize(row,event){
       // Match recordTaskEnded's delivery key even when reports arrive out of order.
       const key=event.dedupe_key ?? ('task.ended:'+row.state+':'+(event.round_id ?? id));
@@ -56,31 +55,15 @@ export function digestEvents(db,space,scope) {
           add('进展','报告交付物 · '+name,undefined,report.report_key);
         }
       }
+      progress=true;
       const units=meta.finalReply.slice(0,600).split(/[\n。；]|(?<=\.)\s+/u).map(x=>x.trim()).filter(Boolean);
-      const ranked=[];
+      let count=0;
       for(const unit of units){
         if(!safe(unit) || /https?:\/\/\S*[?#]|^\s*[`>]/iu.test(unit)) continue;
-        if (isNext(unit)) {
-          if (!nextStep) add('下一步',unit,undefined,report.report_key);
-          nextStep=true;
-          continue;
-        }
-        const kind=/^(?:最终决定|决定|决策|已决定|我们决定|最终采用|decision|we decided)/iu.test(unit)?'已定事项':
-          /^(?:仍需|尚待|待确认|阻塞|未解决|blocked|open question)/iu.test(unit)?'待定问题':
-          /^(?:项目目标|目标|goal)[：:]/iu.test(unit)?'约定':'最新进展';
-        const weight=Number(/证据|来源|验证|通过|失败|结果|测试|source|test|passed|failed|evidence/iu.test(unit))*3+
-          Number(/\d/.test(unit))*2+Number(/https:\/\//iu.test(unit))*4;
-        if(kind==='最新进展') ranked.push({unit,weight});
-        else if(kind!=='待定问题' || !questionsDone) {
-          if(kind==='约定' && goal) continue;
-          if(kind==='约定') goal=true;
-          add(kind,unit,undefined,report.report_key);
-        }
+        add('最新进展','报告摘录 · '+unit,undefined,report.report_key);
+        if(++count===5) break;
       }
-      for(const {unit} of ranked.sort((a,b)=>b.weight-a.weight).slice(0,2))
-        add('最新进展',unit,undefined,report.report_key);
     }
-    let status=false,progress=false,closed=false,questionsDone=false;
     for(const row of events.all(id)){
       const data=JSON.parse(row.payload_json);
       if(row.type==='request.resolved') {resolved.add(data.requestId); continue;}
@@ -90,9 +73,8 @@ export function digestEvents(db,space,scope) {
         continue;
       }
       if(row.type==='task.ended' || row.type==='round.started'){
-        if(status) { questionsDone=true; continue; }
+        if(status) continue;
         status=true;
-        if(row.type==='round.started') nextStep=true;
         closed=row.type==='task.ended';
         if(closed) summarize(data,row);
         const state=closed?states[data.state]:'进行中';
@@ -101,34 +83,18 @@ export function digestEvents(db,space,scope) {
         continue;
       }
       if(typeof data.text!=='string' || data.quote || data.file) continue;
-      for(const raw of data.text.slice(-5000).split('\n').reverse()){
-        const line=raw.replace(/^\s*[-*#\s]*/,'').trim();
-        if(!safe(line) || /https?:\/\/\S*[?#]/iu.test(line)) continue;
-        if(isNext(line)){
-          if(!nextStep && !questionsDone) add('下一步',line,row.seq);
-          nextStep=true;
-        }
-        else if(/^(?:项目约束|用户约束|约束|constraints?)[：:]\s*\S/iu.test(line)){
-          if(row.type!=='message.user') continue;
-          if(!constraint) add('约定',line,row.seq);
-          constraint=true;
-        }
-        else if(/^(?:项目目标|目标|goal)[：:]/iu.test(line)){
-          if(!goal) add('约定',line,row.seq);
-          goal=true;
-        }
-        else if(/^(?:决定|决策|已定事项|已确定|decision|decided)[：:]\s*\S/iu.test(line))
-          add('已定事项',line,row.seq);
-        else if(/^(?:已解决|问题已关闭|resolved)[：:]/iu.test(line)) questionsDone=true;
-        else if(!questionsDone && /^(?:待定问题|待确认|未决问题|阻塞|open question|blocked)[：:]\s*\S/iu.test(line))
-          add('待定问题',line,row.seq);
-        else if(!progress && row.type==='message.assistant' && line && safe(line)){
-          add('进展',line,row.seq);
-          progress=true;
-        }
+      if(row.type==='message.user' && !userSource) {
+        // Avoid copying previously private chat text into the project or
+        // sending it through the separate progress-ranking opt-in.
+        add('进展','用户补充（查看原消息）',row.seq);
+        userSource=true;
+      } else if(row.type==='message.assistant' && !progress) {
+        progress=true;
+        const line=data.text.trim();
+        if(safe(line) && !/https?:\/\/\S*[?#]/iu.test(line)) add('进展','回复摘录 · '+line,row.seq);
       }
     }
-    if(!goal && created && label!=='任务') add('约定','任务目标',created.seq);
+    if(created && label!=='任务') add('进展','任务已创建',created.seq);
   }
   return bins;
 }

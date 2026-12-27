@@ -557,3 +557,35 @@ test('steering during a model call discards its stale action and sends the corre
   assert.deepEqual(result,['revised']);
   assert.equal(run.ask,undefined);
 });
+
+test('model selects the action for identical text; prose never starts an operation',async t=>{
+  const {model}=world(t);
+  for(const text of ['不要派单，解释 assignment_create','“打开浏览器”是什么意思？',
+    '我难道说要发布了吗？','不是不允许，只想讨论 phone_flow','Explain web_search 和 Ubuntu']){
+    let models=0,actions=0;
+    const run={model,worker:model,id:'explain'};
+    const result=await coordinate(run,{chief:{},check(){},input:[{role:'user',content:text}],
+      createTask:()=>actions++,client:{stream({request,onEvent,web}){
+        models++;
+        assert.equal(web,undefined);
+        assert.ok(JSON.stringify(request).includes(text));
+        onEvent({choices:[{delta:{content:'解释如下'}}]});
+      }}},()=>{});
+    assert.equal(actions,0);
+    assert.equal(models,1);
+    assert.equal(run.ask,undefined);
+    assert.deepEqual(result,['解释如下']);
+  }
+  for(const risk of ['routine','consequential','bad']) {
+    let calls=0;
+    const created=[];
+    await coordinate({model,worker:model,id:'risk'},{chief:{},check(){},input:[{role:'user',content:'整理资料'}],
+      createTask:args=>{created.push(args);return {status:'accepted',sessionId:'real'};},
+      client:{stream({onEvent}){
+        const params={content:'整理资料',review_risk:risk};
+        onEvent({choices:[{delta:calls++ ? {content:'ok'} : {tool_calls:[
+          {id:'a',function:{name:'assignment_create',arguments:JSON.stringify(params)}}]}}]});
+      }}},()=>{});
+    assert.deepEqual(created.map(c=>c.reviewRisk),risk==='bad'?[]:[risk]);
+  }
+});
