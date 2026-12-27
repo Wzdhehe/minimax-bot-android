@@ -279,3 +279,21 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
     disable(){ controller?.abort(); },
     async close(){ closed=true; clearTimeout(timer); controller?.abort(); await running; }};
 }
+
+// Called inside scheduler.append's insertion transaction, exclusively from
+// /task/append. Permission/answer continuations preserve the initiating input.
+export function taskInputOrigin(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS preview_direct_inputs (
+    input_id INTEGER PRIMARY KEY REFERENCES bunny_task_inputs(input_id) ON DELETE CASCADE)`);
+  const mark=db.prepare(`INSERT OR IGNORE INTO preview_direct_inputs
+    SELECT input_id FROM bunny_task_inputs WHERE session_id=? AND kind='append'
+    ORDER BY input_id DESC LIMIT 1`);
+  const latest=db.prepare(`SELECT d.input_id AS local FROM bunny_task_inputs i
+    LEFT JOIN preview_direct_inputs d ON d.input_id=i.input_id
+    WHERE i.session_id=? AND i.kind='append' AND i.state IN ('done','failed')
+    AND i.updated_at_ms<=? ORDER BY i.updated_at_ms DESC,i.input_id DESC LIMIT 1`);
+  return {
+    mark:id=>mark.run(id),
+    local:report=>!!latest.get(report.sessionId,report.createdAtMs)?.local,
+  };
+}

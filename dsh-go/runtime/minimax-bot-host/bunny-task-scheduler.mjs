@@ -728,7 +728,7 @@ export function createBunnyTaskScheduler({
         row.source.sessionId === sessionId) return row;
   }
   function settledOutcome(row) {
-    return row?.status === 'completed' && ['executed','failed','denied'].includes(row.outcome)
+    return row?.status === 'completed' && ['executed','failed','denied','queue_expired','queue_cancelled'].includes(row.outcome)
       ? row.outcome : 'needs_review';
   }
 

@@ -28,11 +28,11 @@ export function toolGuidance(agent, tools, chief) {
   if (has('android_alarm_set')) lines.push('Opening the system clock does not confirm an alarm. Ask the user to verify there.');
   if (has('android_location_get')) lines.push('Use only the minimum location precision needed.');
   if (has('tool_search','mcp_invoke')) lines.push('Discover remote schemas with tool_search before mcp_invoke. Never forward unrelated private data.');
-  if (has('self_reminder')) lines.push('Use self_reminder only for one follow-up on a user-supplied public HTTPS status URL. Never poll assignments.');
+  if (has('self_reminder')) lines.push('Use self_reminder only for one follow-up on a user-supplied public HTTPS status URL. Never poll assignments. A proposal or approval is not a scheduled reminder. Only promise a check after the creation receipt, never re-arm it on wake.');
   if (has('cron_read','cron_create')) lines.push('For reminders or future work, check local time with cron_read before proposing cron_create. Read before edits or deletion. One change per turn, always seek explicit approval. Do not run it now.');
   if (has('remember')) lines.push('Use remember for stable personal preferences only with consent.');
   if (has('work_ledger')) lines.push('Keep temporary constraints, decisions, open questions and next steps separate in work_ledger.');
-  if (has('send_to_user')) lines.push('For substantial work use send_to_user alone for meaningful progress, then keep working. Avoid repeated updates. Set end_turn=true for final delivery. Simple answers may be plain text.');
+  if (has('send_to_user')) lines.push('For substantial work use send_to_user alone for meaningful progress, then keep working. Avoid repeated updates. Set end_turn=true for final delivery. Send even a simple answer once via send_to_user. Ordinary text is private draft.');
   if (has('session_list','session_get')) lines.push('Check existing tasks with session_list and session_get before repeating work. Follow up in the same task. Wait for reports without polling. Verify criteria and files, request targeted rework if needed and summarize the outcome to the user. Never grant acceptance for them.');
   if (has('bunny_task_model_list','bunny_task_model_set')) lines.push('If the task model fails, list options with bunny_task_model_list. Only use bunny_task_model_set for the user’s exact choice. Never silently switch.');
   if (has('bunny_task_space_context_write','bunny_task_space_context_read')) lines.push('Read the current project brief before edits. Merge stale revisions and preserve unrelated sections.');

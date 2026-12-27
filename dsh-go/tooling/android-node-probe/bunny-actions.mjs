@@ -1165,7 +1165,7 @@ export async function coordinate(run, options, markRead) {
   }
 }
 
-async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
+async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
   const spaceFacts=hasSpace && input[0]?.role==='system' ? input[0].content : '';
   if (turnFacts || spaceFacts) input=input.slice(spaceFacts?1:0).map(m=>({...m}));
   if(turnFacts && input.at(-1)?.role==='user') Object.assign(input.at(-1),turnFacts);
@@ -1200,9 +1200,14 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
   const prepareRemote=async call=>toolRuntime.prepare ? toolRuntime.prepare(call,remoteCtx) :
     {version:permissionDigest(call.name,{sessionId:remoteCtx.sessionId,params:call.params}),endpoint:call.params.service};
   const segments = [];
+  // A main input (including an Ask answer) starts a fresh delivery scope.
+  // Task, helper and system report pipelines retain their own projections.
+  const throughSend = run.replyThroughSend === true && !!chief && !!publish;
+  let askedForDelivery=false, repairing=false, retriedPreface=false;
   let publishedCount=0;
   const sentCalls=new Set();
   let lastProgress=[];
+  const deliveredParts=new Set();
   const createdFiles = [];
   const addCreatedFile = id => {
     if (typeof id === 'string' && id && !createdFiles.includes(id)) createdFiles.push(id);
@@ -1250,6 +1255,14 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
     try { return JSON.parse(result)?.ok === false; } catch { return true; }
   }
   if (run.permission?.action) {
+    check();
+    // Queue admission and context preparation can outlive the grant.
+    if (run.permission.allow && checkClaim && !checkClaim(run.permission)) {
+      onPermissionOutcome?.(run.permission.requestId,'queue_expired',null);
+      run.permissionResultOutcome='queue_expired';
+      if (run.role==='task') throw Error('permission_expired');
+      return ['已批准，但排队超时未执行。若仍需要，请重新申请。'];
+    }
     const signature = permissionSignature(run.permission.action, run.permission.params);
     const permissionRequestId = typeof run.permission.requestId === 'string' && run.permission.requestId
       ? run.permission.requestId : undefined;
@@ -1390,7 +1403,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       if (typeof value !== 'string' || !value) return;
       if (current === null) current = '';
       current += value;
-      if(typeof run.widgetsEnabled==='function' && (agent==='assistant'||agent==='task'))
+      if(typeof run.widgetsEnabled==='function' && ((!throughSend && agent==='assistant')||agent==='task'))
         run.widgetDraft=/^\s*<mavis-widget(?:\s|>)/.test(current) ? current.slice(0,32768) : null;
     };
     // Public thinking summaries returned by the provider are kept separately from
@@ -1457,7 +1470,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
     const base = agent!=='worker' && typeof run.system==='string' ? run.system : systemPromptFor(agent);
     const plannedSystem = base + toolGuidance(agent,tools,chief) +
       (agent!=='worker' ? '\nMatch the original user language throughout. 中文用户的进度、工具说明、任务提示和结论都用中文，保留专名、代码和原文引述。' : '') +
-      (has('send_to_user') ? '\nPublish progress only via send_to_user with end_turn=false, before the next tool step. Do not repeat published updates in the final reply.' : '') +
+      (has('send_to_user') ? '\nDeliver every user reply via send_to_user alone. Simple answer: end_turn=true. For multi-step work first acknowledge with end_turn=false and continue. Never repeat sent updates. Only report dispatch or scheduling after a successful tool receipt.' : '') +
       (agent==='assistant' && run.directOnly ? '\nHandle this request directly. Do not delegate or start helpers.' : '') +
       (has('web_search') ? '\nFor ordinary research prefer web_search.' : '') +
       (has('web_fetch') ? '\nFor supplied links prefer web_fetch unless interaction was requested.' : '') +
@@ -1709,7 +1722,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
     }
     flush();
     if (blocks.reduce((sum, text) => sum + text.length, 0) > MAX_SEGMENT_TEXT) throw Error('reply_limit');
-    if (!blocks.length && !actions.length && !(publishedCount && agent==='assistant'))
+    if (!blocks.length && !actions.length && !((throughSend || publishedCount) && agent==='assistant'))
       throw Error('bunny_empty_reply');
     for (const entry of actions) {
       if (entry.overflow) { entry.params = {}; continue; }
@@ -1856,7 +1869,9 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
       }
       if(!run.peerOnly && (agent==='task' || agent==='assistant') && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
       const { segments: stepSegments, actions, offered, discover } = await streamOnce(model, messages,
-        run.webDenied ? [] : budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
+        throughSend && agent==='assistant' && (run.webDenied || repairing)
+          ? tools.filter(t=>t.name==='send_to_user')
+          : run.webDenied ? [] : budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
       if(!depth) frames.children?.acknowledge();
       if(agent==='child' && run.steering?.take) {
         const added=run.steering.take();
@@ -1871,7 +1886,7 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
         await frames.children.beforeFinish()) continue;
       // A reply planned before the correction must not execute stale tool calls.
       if(agent==='task' && run.takeSteering && await steer()) continue;
-      if (run.webDenied && actions.length) {
+      if (run.webDenied && actions.some(a=>!throughSend || a.name!=='send_to_user')) {
         segments.push('已按你的选择停止本次操作。');
         return;
       }
@@ -1886,6 +1901,34 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
           actions.some(a=>prohibited.has(a.name))) {
         segments.splice(0,segments.length,'这条消息无需派发任务。');
         return;
+      }
+      const guarded=throughSend && agent==='assistant' && !depth &&
+        offered.some(t=>t.name==='send_to_user');
+      if (guarded) {
+        const sends=actions.filter(a=>a.name==='send_to_user');
+        if (repairing && sends.length!==actions.length) throw Error('bunny_empty_reply');
+        const silent=actions.length===1 && sends.length && !sends[0].overflow &&
+          sends[0].params.end_turn===true && Object.keys(sends[0].params).length===1;
+        if (silent && publishedCount) return;
+        if (!actions.length || silent) {
+          if (askedForDelivery) {
+            if (publishedCount && !silent) return;
+            throw Error('bunny_empty_reply');
+          }
+          askedForDelivery=repairing=true;
+          // Hidden assistant context, never a new user instruction or a UI bubble.
+          if (stepSegments.length) messages.push({role:'assistant',content:stepSegments.join('\n')});
+          roundHint='Your draft was not delivered. Use send_to_user alone with content and end_turn=true. '+
+            sentCalls.size+' calls already delivered. Do not repeat them or rerun previous actions.';
+          continue;
+        }
+        if (!publishedCount && !retriedPreface && !sends.length && stepSegments.length) {
+          retriedPreface=true;
+          roundHint='No tools from that step ran. First send progress via send_to_user alone with end_turn=false.';
+          continue;
+        }
+        stepSegments.length=0;
+        roundHint='';
       }
       if(actions.some(a=>a.name==='discover_tools')){
         if(!discover || actions.length!==1) throw Error('unexpected_action');
@@ -1911,6 +1954,13 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
         const prose = receipts.claims(stepSegments);
         const published = Array.isArray(send) && send.every(x=>typeof x==='string') && receipts.claims(send);
         if (prose) stepSegments.length = 0;
+        if (guarded && published && !askedForDelivery) {
+          // Existing receipt validation is a safety boundary. Let the model
+          // correct ambiguous wording without granting a second write.
+          askedForDelivery=repairing=true;
+          roundHint='Delivery withheld: unsupported dispatch claim or task link. Clarify examples and plans, preserve other findings. Send only verified outcomes via send_to_user. Host evidence: '+receipts.summary();
+          continue;
+        }
         if ((prose && !actions.length) || published) {
           segments.splice(0,segments.length,receipts.summary());
           return;
@@ -1932,13 +1982,21 @@ async function coordinateTurn(run, { discoveries, refitHistory, turnFacts, hasSp
           throw Error('invalid_field');
         const parts=content.map(x=>x.trim());
         segments.length=0;
-        if (end_turn) { segments.push(...parts); return; }
-        const key=JSON.stringify([a.id,parts]);
+        const key=JSON.stringify(parts);
+        repairing=false;
+        if (end_turn) {
+          if (!sentCalls.has(key)) segments.push(...parts.filter(part=>!deliveredParts.has(part)));
+          return;
+        }
         if (!sentCalls.has(key)) {
-          await publish(parts);
-          sentCalls.add(key);
-          lastProgress=parts;
-          publishedCount+=parts.length;
+          const fresh=parts.filter(part=>!deliveredParts.has(part));
+          if (fresh.length) {
+            await publish(fresh);
+            for(const part of fresh) deliveredParts.add(part);
+            lastProgress=fresh;
+            publishedCount+=fresh.length;
+            sentCalls.add(key);
+          }
         }
         check();
         messages.push({role:'assistant',content:'',toolCall:{id:a.id,name:a.name,args:a.params}});
