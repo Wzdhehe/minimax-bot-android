@@ -121,3 +121,59 @@ class Modes(unittest.TestCase):
                         'BotRuntimeService', 'MY_PACKAGE_REPLACED', 'extractNativeLibs', 'allowBackup']:
             with self.assertRaises(ValueError):
                 release.manifest(xml.replace(removed, 'missing'), 'release')
+
+    def test_cache_requires_live_producer_and_both_pins(self):
+        record, _ = release.gate.provenance()
+        run = str(record['sourceReview']['runId'])
+        env = dict(NODE_RUN=run, GITHUB_REPOSITORY='Wzdhehe/minimax-bot-android', GITHUB_REF_NAME='feat/t-plugins')
+        authority = dict(producer_commit=lambda *_: record['producer']['commit'], github_api=None)
+        with patch.dict(os.environ, **env), tempfile.TemporaryDirectory() as directory:
+            receipt = release.cached_receipt(record, authority)
+            self.assertEqual(receipt['outerArtifactSha256'], record['sourceReview']['outerArtifactSha256'])
+            with self.assertRaisesRegex(ValueError, 'unexpected_cache_commit'):
+                release.cached_receipt(record, dict(authority, producer_commit=lambda *_: 'a'*40))
+            os.environ.update(BUNNY_NODE_CACHE='true')
+            tmp = Path(directory)
+            (tmp/'artifact.zip').write_bytes(b'corrupt')
+            with patch.object(release, 'cached_receipt', return_value=receipt), \
+                    self.assertRaisesRegex(ValueError, 'artifact_digest_mismatch'):
+                release.inputs(tmp)
+            os.environ.update(NODE_RUN='1')
+            with self.assertRaisesRegex(ValueError, 'unreviewed_cache_run'):
+                release.cached_receipt(record, authority)
+
+    @unittest.skipUnless(os.name == 'posix', 'Linux Actions shell')
+    def test_signing_step_with_mock_signer(self):
+        import base64
+        import secrets
+        import subprocess
+        script = Path(__file__).with_name('sign-preview.sh').absolute()
+        with tempfile.TemporaryDirectory() as directory:
+            fake = Path(directory)/'build-tools/36.0.0/apksigner'
+            fake.parent.mkdir(parents=True)
+            fake.write_text('''#!/bin/bash
+set -eu
+if [[ "$1" == sign ]]; then
+  [[ -s "$3" && -z "${BUNNY_STORE_B64:-}" && "$*" != *"$BUNNY_STORE_PASS"* ]]
+  [[ "$*" == *"--ks-pass env:BUNNY_STORE_PASS --key-pass env:BUNNY_KEY_PASS"* ]]
+  echo "$BUNNY_STORE_PASS" >&2
+  exit "${SIMULATED_EXIT:-0}"
+fi
+[[ -z "${BUNNY_STORE_PASS:-}" && -z "${BUNNY_KEY_PASS:-}" ]]
+echo "Verified using v2 scheme (APK Signature Scheme v2): true"
+echo "Verified using v3 scheme (APK Signature Scheme v3): true"
+echo "Signer #1 certificate SHA-256 digest: $MOCK_CERT"
+''')
+            fake.chmod(0o700)
+            env = dict(PATH=os.environ['PATH'], ANDROID_HOME=directory, RUNNER_TEMP=directory,
+                       BUNNY_MODE='release', GITHUB_REF='refs/heads/feat/t-plugins',
+                       BUNNY_STORE_B64=base64.b64encode(b'fixture').decode(),
+                       BUNNY_STORE_PASS=secrets.token_hex(), BUNNY_KEY_ALIAS='fixture',
+                       BUNNY_KEY_PASS=secrets.token_hex(), MOCK_CERT='a'*64, BUNNY_CERT_SHA256='A'*64)
+            for change in [{}, dict(BUNNY_MODE='debug'), dict(BUNNY_MODE='profile'),
+                           dict(BUNNY_KEY_PASS=''), dict(MOCK_CERT='b'*64), dict(SIMULATED_EXIT='1')]:
+                result = subprocess.run(['bash', script], env=dict(env, **change), cwd=directory,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, not change)
+                self.assertNotIn(env['BUNNY_STORE_PASS'], result.stdout+result.stderr)
+                self.assertFalse(list(Path(directory).glob('sign.*')))

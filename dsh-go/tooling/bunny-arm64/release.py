@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -72,17 +73,34 @@ def review(candidate, info, record, pin):
         print('Unchanged library, ICU configuration, versions, licenses and producer inputs',flush=True)
 
 
+def cached_receipt(record, authority):
+    run = os.environ['NODE_RUN']
+    review = record['sourceReview']
+    require(run == str(review['runId']), 'unreviewed_cache_run')
+    repo = os.environ['GITHUB_REPOSITORY']
+    commit = authority['producer_commit'](run, repo, os.environ['GITHUB_REF_NAME'], authority['github_api'])
+    require(commit == record['producer']['commit'], 'unexpected_cache_commit')
+    return dict(review, repository=repo, commit=commit)
+
+
 def inputs(tmp):
-    info = json.loads((tmp/'source.json').read_text())
+    record, pin = gate.provenance()
     artifact = tmp/'artifact.zip'
-    with artifact.open('xb') as dst:
-        subprocess.run(['gh','api',f"repos/{info['repository']}/actions/artifacts/{info['artifactId']}/zip"],
-                       check=True,stdout=dst,stderr=subprocess.DEVNULL)
+    if os.environ.get('BUNNY_NODE_CACHE') == 'true':
+        require(artifact.is_file() and not artifact.is_symlink(), 'invalid_cache')
+        info = cached_receipt(record, runpy.run_path(str(PROBE/'verify-arm64-source-run.py')))
+    else:
+        info = json.loads((tmp/'source.json').read_text())
+        with artifact.open('xb') as dst:
+            subprocess.run(['gh','api',f"repos/{info['repository']}/actions/artifacts/{info['artifactId']}/zip"],
+                           check=True,stdout=dst,stderr=subprocess.DEVNULL)
+    require(info['commit'] == record['producer']['commit'] and
+            all(info.get(k)==record["sourceReview"][k] for k in ("runId","artifactId","outerArtifactSha256")),
+            "unexpected_producer_receipt")
     candidate = tmp/'node.zip'
     extract(artifact, candidate, info['outerArtifactSha256'])
-    record, pin = gate.provenance()
+    require(sha(candidate) == record['archiveSha256'], 'unreviewed_inner_archive')
     print('Candidate SHA256', sha(candidate), 'reviewed', record['archiveSha256'], flush=True)
-    require(all(info.get(k)==record["sourceReview"][k] for k in ("runId","artifactId","outerArtifactSha256")), "unexpected_producer_receipt")
     review(candidate, info, record, pin)
     gate.inspect_archive(candidate, record, pin)
     sql = json.loads((PROBE/'sqlite-runtime-pin.json').read_text())
@@ -212,6 +230,17 @@ if __name__=='__main__':
     tmp=Path(os.environ['RUNNER_TEMP'])
     if sys.argv[1]=='inputs':
         inputs(tmp)
+    elif sys.argv[1]=='unsigned':
+        require(os.environ.get('BUNNY_MODE') == 'release', 'release_only')
+        path = Path(sys.argv[2])
+        build_mode.verify(path, 'release')
+        manifest(output('apkanalyzer','manifest','print',path),'release')
+        inspect(path)
+        sdk = Path(os.environ['ANDROID_HOME'])
+        output(sdk/'build-tools/36.0.0/zipalign', '-c', '-P', '16', '4', path)
+        summary = gate.product.verify(gate.runner['STAGED'], gate.ABI, preview=True)
+        system = gate.product.document(sdk/'ndk'/gate.consumer.NDK_REVISION/'meta/system_libs.json')
+        gate.runner['check_zip'](path, summary, {n for n, api in system.items() if int(api) <= 26})
     elif sys.argv[1]=='apk':
         report(tmp,Path(sys.argv[2]))
     else:

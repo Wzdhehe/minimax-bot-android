@@ -3,6 +3,11 @@ name: Bunny Mobile ARM64 Preview
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Single ARM64 build mode (release requires protected signing)
+        type: choice
+        options: [debug, profile, release]
+        default: debug
       commit:
         description: Full SHA on feat/t-plugins (blank uses the dispatched head)
         type: string
@@ -10,6 +15,7 @@ on:
         description: Successful android-node-arm64-source run with the reviewed archive
         type: string
         required: true
+        default: '51928171802'
       compare_run:
         description: Optional second Node producer run for read-only comparison instead of packaging
         type: string
@@ -46,9 +52,12 @@ jobs:
     if: (inputs.compare_run == '') && github.repository_id == '1442982636' && github.ref == 'refs/heads/feat/t-plugins' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Build Bunny ARM64'))
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    environment: ${{ inputs.mode == 'release' && 'bunny-preview-signing' || 'bunny-debug' }}
     outputs:
       sha: ${{ steps.ref.outputs.sha }}
     env:
+      BUNNY_MODE: ${{ inputs.mode || 'debug' }}
+      BUNNY_CERT_SHA256: ${{ vars.BUNNY_CERT_SHA256 }}
       A: dsh-go/tooling/bunny-arm64
       P: dsh-go/tooling/android-node-probe
       U: dsh-go/runtime/bunny-ubuntu
@@ -64,16 +73,43 @@ jobs:
         run: |
           [[ "$TARGET" =~ ^[a-f0-9]{40}$ ]]
           git merge-base --is-ancestor "$TARGET" "$GITHUB_SHA"
+          case "$BUNNY_MODE" in
+            release)
+              test "$TARGET" = "$GITHUB_SHA"
+              [[ "$BUNNY_CERT_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
+              ;;
+            debug|profile) ;;
+            *) exit 2 ;;
+          esac
           git checkout --detach "$TARGET"
+          if test -f "$A/build_mode.py"; then
+            echo "v6=true" >> "$GITHUB_OUTPUT"
+          else
+            test "$BUNNY_MODE" = debug
+          fi
           echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
           python3 -B "$A/gate.py" pins
           python3 -B -m unittest discover -s "$A" -p 'test_release*.py'
+      - id: node-cache
+        if: steps.ref.outputs.v6 == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/artifact.zip
+          key: bunny-reviewed-arm64-v1-${{ runner.os }}-${{ env.NODE_RUN }}-${{ hashFiles('dsh-go/tooling/android-node-probe/node-arm64-*.json', 'dsh-go/tooling/android-node-probe/build*source.py', '.github/workflows/android-node-arm64-source.yml') }}
       - name: Verify producer identity and both archive digests
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 -B "$P/verify-arm64-source-run.py" "$NODE_RUN" > "$RUNNER_TEMP/source.json"
+          export BUNNY_NODE_CACHE="${{ steps.node-cache.outputs.cache-hit }}"
+          if [[ "$BUNNY_NODE_CACHE" != true ]]; then
+            python3 -B "$P/verify-arm64-source-run.py" "$NODE_RUN" > "$RUNNER_TEMP/source.json"
+          fi
           python3 -B "$A/release.py" inputs
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: steps.ref.outputs.v6 == 'true' && steps.node-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/artifact.zip
+          key: ${{ steps.node-cache.outputs.cache-primary-key }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.22.2
@@ -107,7 +143,24 @@ jobs:
       - name: Verify Flutter lock, pinned plugins and Bunny runtime bundle
         run: bash "$A/dependencies.sh"
       - name: Build and inspect single Preview APK
+        id: assemble
         run: bash "$A/release.sh"
+      - name: Sign verified non-debuggable Preview
+        if: env.BUNNY_MODE == 'release'
+        env:
+          BUNNY_STORE_B64: ${{ secrets.BUNNY_STORE_B64 }}
+          BUNNY_STORE_PASS: ${{ secrets.BUNNY_STORE_PASS }}
+          BUNNY_KEY_ALIAS: ${{ secrets.BUNNY_KEY_ALIAS }}
+          BUNNY_KEY_PASS: ${{ secrets.BUNNY_KEY_PASS }}
+        run: bash "$A/sign-preview.sh"
+      - name: Recheck signed Release including Guest and native provenance
+        if: env.BUNNY_MODE == 'release'
+        env:
+          BRIDGE: ${{ steps.assemble.outputs.bridge }}
+        run: |
+          work=dsh-go/tooling/mobile-runtime-bundle/build/bunny-ubuntu/arm64-v8a
+          python3 -B "$U/verify_bundle.py" "$work/boot" "$work/engine" --apk "$RUNNER_TEMP/signed.apk" --bridge "$BRIDGE"
+          python3 -B "$A/release.py" apk "$RUNNER_TEMP/signed.apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: bunny-preview-${{ github.run_id }}-${{ github.run_attempt }}
@@ -134,12 +187,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          apk="Bunny-Mobile-ARM64-Preview-${TARGET:0:12}.apk"
+          mode="${{ inputs.mode || 'debug' }}"
+          test "$(jq -r '.mode // "debug"' BUILD-INFO.json)" = "$mode"
+          prefix=""
+          if [[ "$mode" != debug ]]; then prefix="${mode^}-"; fi
+          apk="Bunny-Mobile-ARM64-Preview-${prefix}${TARGET:0:12}.apk"
+          inventory=()
+          if [[ -f APK-INVENTORY.json ]]; then inventory+=(APK-INVENTORY.json); fi
           sha256sum --strict -c SHA256SUMS.txt
           test "$(jq -r .commit BUILD-INFO.json)" = "$TARGET"
           digest=$(sha256sum "$apk" | cut -d' ' -f1)
           test "$digest" = "$(jq -r .sha256 BUILD-INFO.json)"
           tag="bunny-preview-$(date -u +%Y%m%d)-${TARGET:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$TARGET" --title "Bunny Mobile ARM64 Preview ${TARGET:0:12}" --notes-file TEST-REPORT.md "$apk" SHA256SUMS.txt BUILD-INFO.json APK-SIZE-REPORT.md TEST-REPORT.md
-          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets | jq -e --arg name "$apk" --arg digest "sha256:$digest" --argjson size "$(stat -c%s "$apk")" '.assets | length==5 and any(.[]; .name==$name and .digest==$digest and .size==$size)'
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$TARGET" --title "Bunny Mobile ARM64 Preview $mode ${TARGET:0:12}" --notes-file TEST-REPORT.md "$apk" SHA256SUMS.txt BUILD-INFO.json APK-SIZE-REPORT.md TEST-REPORT.md "${inventory[@]}"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets | jq -e --arg name "$apk" --arg digest "sha256:$digest" --argjson size "$(stat -c%s "$apk")" --argjson count "$((5+${#inventory[@]}))" '.assets | length==$count and any(.[]; .name==$name and .digest==$digest and .size==$size)'
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease

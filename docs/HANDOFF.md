@@ -1250,3 +1250,5 @@ V5 最终复测：Flutter notes、permission panel、tasks、browser 共 70 项�
 从 15f270868 独立开发。第一阶段保留默认 Debug，增加双环境 ARM64 Profile / Release 选择和仅限专用构建的非调试资源准入。JVM BotCodeAssetsTest 6 项通过（本地模拟生成的 BuildConfig），尚无 SDK / Guest 暂存，未产出 APK。AOT 不使用 Gradle 调试签名。
 
 第二阶段加入分模式引擎、Dart 载荷、权限、唤醒、签名和库存门禁及只读 update_check.py。Profile 沿用 Flutter 的可调试签名，稳定密钥只用于 Release。历史发布清单确认 678a2f631fc3 是临时证书，指纹不同时停止升级。ARM64 Python 48 项、原设备脚本主机测试 6 项通过。实际 Profile / Release 官方引擎经本地 LLVM 19 strip 后加载区摘要一致，尚未构建 APK。
+
+第三阶段接通手动单选、受控 Release 签名与双重校验。精确缓存只保存已验外层 Node 归档，命中仍核对生产任务、版本、源码、双摘要及 ELF。旧 APK Debug 引擎加载区校验通过。actionlint 及脚本语法通过，Python 50 + 72 + 6 + 11 项通过（含模拟签名），未使用真实签名材料或触发 Actions。

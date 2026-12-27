@@ -29,7 +29,7 @@ INPUTS = (SOURCE_WORKFLOW,
           'dsh-go/tooling/android-node-probe/test_source_recipe.py')
 
 
-def verify(run_id, repository, branch, api, root=ROOT):
+def producer_commit(run_id, repository, branch, api, root=ROOT):
     if not isinstance(run_id, str) or not re.fullmatch(r'[1-9][0-9]{0,19}', run_id):
         raise ValueError('arm64_source_run_invalid')
     if repository not in REPOSITORY_NAMES or branch != 'feat/t-plugins':
@@ -58,6 +58,12 @@ def verify(run_id, repository, branch, api, root=ROOT):
             raise ValueError('arm64_source_inputs_invalid') from None
         if content != (root / name).read_bytes():
             raise ValueError('arm64_source_inputs_changed')
+    return commit
+
+
+def verify(run_id, repository, branch, api, root=ROOT):
+    commit = producer_commit(run_id, repository, branch, api, root)
+    base = f'repos/{repository}/actions/runs/{run_id}'
     record = api(base + '/artifacts?per_page=100')
     artifacts = record.get('artifacts', [])
     if record.get('total_count') != len(artifacts):
