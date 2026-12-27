@@ -3638,7 +3638,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
     return PerformancePage(bunnyLog.performance, Scene.mainChat.bit |
       (waiting ? Scene.thinking.bit : 0) |
-      (waiting && _widgetDraft?.isNotEmpty == true ? Scene.stream.bit : 0) |
+      (waiting && _widgetDraft.value?.isNotEmpty == true ? Scene.stream.bit : 0) |
       (busy || loadingOlder ? Scene.history.bit : 0) |
       (pendingPermissions.isNotEmpty ? Scene.approval.bit : 0), child: surface);
   }
