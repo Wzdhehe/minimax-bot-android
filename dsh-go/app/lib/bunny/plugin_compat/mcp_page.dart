@@ -24,7 +24,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     super.dispose();
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state){
-    if(state==AppLifecycleState.resumed)load();
+    if(state==AppLifecycleState.resumed && ModalRoute.isCurrentOf(context)==true && TickerMode.valuesOf(context).enabled)load();
   }
   Future<void> load([String op='list',PluginInfo fields=const {}]) async {
     if(busy){if(op=='list')reload=true;return;}
@@ -65,7 +65,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     final enabled=row['enabled']==true, connected=row['connected']==true;
     final stale=row['plugin']!=null && !sources.any((s)=>s['id']==row['id'] && s['revision']==row['revision']);
     Widget action(String op,String label)=>TextButton(onPressed:busy?null:()=>act(op,label,row),child:Text(label));
-    return Card(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    return Card(margin:const EdgeInsets.only(top:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       SwitchListTile(title:Text(row['id']),subtitle:Text("${row['transport']} · ${row['url']}"),value:enabled,
         onChanged:busy?null:(v)=>act(v?'enable':'disable','',row)),
       if(stale)const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('插件已停用或版本变化，请核对插件后重新配置。')),
@@ -83,7 +83,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     final status=data[kind] as Map;
     final fields={'owner':data['owner'],'generation':status['generation']};
     final granted=status['granted']==true;
-    return Card(child:Column(children:[
+    return Card(margin:const EdgeInsets.only(top:8),child:Column(children:[
       ListTile(leading:Icon(icon),title:Text(title),subtitle:Text(subtitle),
         trailing:granted?Switch(
           value:status['generation']!='',
@@ -100,7 +100,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     return ListView(padding:const EdgeInsets.all(16),children:[
       if(calendar!=null || data['clock']!=null || data['location']!=null)...[
         Text('本机连接器',style:Theme.of(context).textTheme.titleLarge),
-        if(calendar!=null)Card(child:Column(children:[
+        if(calendar!=null)Card(margin:const EdgeInsets.only(top:8),child:Column(children:[
           ListTile(leading:const Icon(Icons.calendar_month_outlined),title:const Text('日历 · 只读'),
             subtitle:const Text('每次读取前都会询问。仅向当前模型提供可见日程的标题和时间，每次最多 7 天、25 条。'),
             trailing:calendar['granted']==true?Switch(
@@ -118,7 +118,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
           (data['location'] as Map)['precise']==true ? '每次确认后在前台定位一次。可选择区域、大致或精确坐标。' : '开启后每次确认才能在前台定位一次。精确位置可在系统权限中开启。'),
         const SizedBox(height:20),
       ],
-      Row(children:[Expanded(child:Text('远程 MCP',style:Theme.of(context).textTheme.titleLarge)),
+      Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[Text('远程 MCP',style:Theme.of(context).textTheme.titleLarge),
         IconButton(tooltip:'刷新',onPressed:busy?null:()=>load(),icon:const Icon(Icons.refresh)),
         FilledButton(onPressed:busy||data['owner']==null?null:()=>add(),child:const Text('添加服务'))]),
       const SizedBox(height:12),

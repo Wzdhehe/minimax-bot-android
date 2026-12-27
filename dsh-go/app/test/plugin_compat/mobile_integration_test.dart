@@ -4,30 +4,55 @@ import 'dart:convert';
 import 'package:dsh_app/bunny/plugin_compat/mobile_pages.dart';
 import 'package:dsh_app/bunny/plugin_compat/mobile_bridge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const channel = MethodChannel('minimax/bot-settings');
   testWidgets('MCP readiness follows enabled service, revision and OAuth status', (tester) async {
-    final source = {'id':'sample.api','plugin':'sample','url':'https://example.org/','transport':'sse','revision':'r1'};
-    final service = <String,dynamic>{...source,'enabled':true,'requiresLogin':true,'connected':false};
+    final source = {
+      'id': 'sample.api',
+      'plugin': 'sample',
+      'url': 'https://example.org/',
+      'transport': 'sse',
+      'revision': 'r1',
+    };
+    final service = <String, dynamic>{...source, 'enabled': true, 'requiresLogin': true, 'connected': false};
     final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async => {'services':[service]});
-    addTearDown(() => messenger.setMockMethodCallHandler(channel,null));
-    final admin = MobileAdmin((op,[args]) async => {
-      'remote':true,
-      'items':<Map<String,dynamic>>[if(args?['op']=='mcpSources') source else
-        {'name':'sample','enabled':true,'revision':'r1','skills':[], 'servers':['api'],'unsupported':[]}]
-    });
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => {
+        'services': [service],
+      },
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final admin = MobileAdmin(
+      (op, [args]) async => {
+        'remote': true,
+        'items': <Map<String, dynamic>>[
+          if (args?['op'] == 'mcpSources')
+            source
+          else
+            {
+              'name': 'sample',
+              'enabled': true,
+              'revision': 'r1',
+              'skills': [],
+              'servers': ['api'],
+              'unsupported': [],
+            },
+        ],
+      },
+    );
     Future<dynamic> connected() async => (await admin.list()).single['connected'];
     expect(await connected(), isEmpty);
-    service['connected']=true;
+    service['connected'] = true;
     expect(await connected(), ['api']);
-    service['revision']='stale';
+    service['revision'] = 'stale';
     expect(await connected(), isEmpty);
-    service['revision']='r1';
-    service['enabled']=false;
+    service['revision'] = 'r1';
+    service['enabled'] = false;
     expect(await connected(), isEmpty);
   });
   testWidgets('Device prompt, open, poll and local sign-out', (tester) async {
@@ -47,6 +72,9 @@ void main() {
     Future<void> nop() async {}
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: const [Locale('zh')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: MobileAccountPage(providers: nop, media: nop, asr: nop),
       ),
     );
@@ -68,7 +96,8 @@ void main() {
     var polls = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {
       final op = call.arguments['op'];
-      if (op == 'status') return pending;
+      if (op == 'status') return {'authenticated': false, 'epoch': 'one'};
+      if (op == 'login') return pending;
       expect(call.arguments['userCode'], 'TEST-123');
       expect(call.arguments['epoch'], 'one');
       if (op == 'verificationImage') {
@@ -77,14 +106,21 @@ void main() {
         );
       }
       expect(op, 'poll');
-      if (++polls == 1) throw PlatformException(code: 'account_unavailable');
+      if (++polls == 1) return pending;
       return {'authenticated': true};
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     Future<void> nop() async {}
-    await tester.pumpWidget(MaterialApp(
-      home: MobileAccountPage(providers: nop, media: nop, asr: nop),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: const [Locale('zh')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: MobileAccountPage(providers: nop, media: nop, asr: nop),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('登录 MiniMax'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('用手机扫码登录'));
     await tester.pumpAndSettle();

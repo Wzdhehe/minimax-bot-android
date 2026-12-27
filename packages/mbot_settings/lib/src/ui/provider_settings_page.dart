@@ -228,7 +228,10 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                     color:
                                         Theme.of(context).colorScheme.primary)),
                             const SizedBox(height: 20),
-                            Text(t('empty'),
+                            Text(widget.allowDefault ? t('empty')
+                                : Localizations.localeOf(context).languageCode == 'zh'
+                                    ? '自定义供应商可选。登录 MiniMax 后可使用订阅模型，使用其他服务时再添加自己的 API Key。'
+                                    : 'Custom providers are optional. Sign in to MiniMax to use subscription models, or add your own API key for another service.',
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context)
                                     .textTheme

@@ -11,11 +11,12 @@ import '../l10n/l10n.dart';
 class BunnyMmx {
   static const channel = MethodChannel('minimax/bot-settings');
 
-  static Future<Map> state() async => (await channel.invokeMethod<Map>('mmxState'))!;
+  static Future<Map> state({bool compact = false}) async =>
+      (await channel.invokeMethod<Map>('mmxState', compact ? {'compact': true} : null))!;
 
   static Future<bool> ready() async {
     try {
-      return (await state())['ready'] == true;
+      return (await state(compact: true))['ready'] == true;
     } catch (_) {
       return false;
     }
@@ -34,9 +35,11 @@ class BunnyMmx {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final messenger = ScaffoldMessenger.of(context);
     final data = <String, dynamic>{'id': id, 'question': question};
-    var problem = zh ? '请先在设置 → MMX CLI 中选择已保存 Key 的供应商。' : 'Choose a saved provider in Settings → MMX CLI.';
+    var problem = zh ? '请在账号页授权 MMX，或在 MMX CLI 选择自备 Key。' : 'Authorize MMX under Accounts or select your own key in MMX CLI.';
     try {
-      if (!await ready()) throw StateError('disabled');
+      final source = await state(compact: true);
+      if (source['ready'] != true) throw StateError('disabled');
+      if (source['provider'] != null) data['provider'] = source['provider'];
       if (!context.mounted) return false;
       final image = question.startsWith('MMX · vision describe\n');
       if (image || question.startsWith('MMX · speech transcribe\n')) {
@@ -98,7 +101,7 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    current = ModalRoute.isCurrentOf(context) == true && TickerMode.of(context);
+    current = ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled;
     _schedule();
   }
 
@@ -110,7 +113,9 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
     timer = null;
     final jobs = state?['jobs'] as List?;
     if (!current || busy || dirty || jobs == null || jobs.isEmpty ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
     timer = Timer(const Duration(seconds: 15), () {
       if (mounted && current && !busy && !dirty) _load(job: jobs[index++ % jobs.length] as String);
     });
@@ -134,22 +139,43 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
     });
     try {
       if (job != null) {
-        final status = await BunnyMmx.channel.invokeMethod<String>('mmxPoll', {'task': job});
+        final status = await BunnyMmx.channel.invokeMethod<String>('mmxPoll', {'task': job, 'provider': state?['provider']});
         statuses[job] = status ?? 'Unknown';
         if (status == 'Failed') message = tr('视频生成失败', 'Video generation failed');
       }
-      if (verify) await BunnyMmx.channel.invokeMethod('mmxVerify');
+      if (verify) await BunnyMmx.channel.invokeMethod('mmxVerify', {'provider': state?['provider']});
       final next = save
           ? (await BunnyMmx.channel.invokeMethod<Map>('mmxSave', {'provider': selected, 'voice': voice.text}))!
           : await BunnyMmx.state();
       if (!mounted) return;
+      final switched = state?['provider'] != next['provider'];
+      if (switched) {
+        statuses.clear();
+        verified = false;
+      }
       state = next;
-      selected = next['ready'] == true ? next['provider'] as String : null;
+      selected = next['followAccount'] == true ? 'mmx-current'
+          : next['ready'] == true ? next['provider'] as String : null;
       voice.text = next['voice'] as String;
       dirty = false;
-      if (verify) verified = true;
+      if (verify && !switched) verified = true;
       if (save) message = tr('设置已保存', 'Settings saved');
     } catch (_) {
+      if (mounted && (verify || job != null)) {
+        try {
+          final current = await BunnyMmx.state();
+          if (mounted && current['provider'] != state?['provider']) {
+            statuses.clear();
+            verified = false;
+            state = current;
+            selected = current['followAccount'] == true ? 'mmx-current' : current['provider'] as String?;
+          }
+        } catch (_) {
+          statuses.clear();
+          verified = false;
+          state = null;
+        }
+      }
       if (mounted) {
         message = verify
             ? tr('验证失败，请检查 Key、地区、套餐权限和网络。', 'Verification failed. Check key, region, plan and connection.')
@@ -203,7 +229,9 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final options = (state?['providers'] as List? ?? []).whereType<Map>();
+    final providers = (state?['providers'] as List? ?? []).whereType<Map>();
+    final options = providers.where((p) => !p['id'].toString().startsWith('mmx-'));
+    final linked = providers.any((p) => p['id'].toString().startsWith('mmx-'));
     final enabled = state?['ready'] == true && !dirty;
     final files = (state?['files'] as List? ?? []).whereType<Map>().toList();
     final jobs = state?['jobs'] as List? ?? [];
@@ -224,10 +252,10 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
           children: [
             if (busy) const LinearProgressIndicator(),
             if (state != null) ...[
-              Text(tr('API Key 登录', 'API key authentication'), style: theme.textTheme.titleLarge),
+              Text(tr('媒体与语音', 'Media and voice'), style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
               Text(
-                lookupL10n(Localizations.localeOf(context)).bunnyExecMmxShared,
+                tr('MMX CLI 和语音输入共用所选凭据。订阅登录不包含媒体授权。','MMX CLI and voice input share credentials. Media requires separate authorization.'),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
@@ -240,6 +268,7 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
                 ),
                 items: [
                   DropdownMenuItem(value: '', child: Text(tr('关闭 MMX CLI 和语音输入', 'Disable MMX CLI and voice input'))),
+                  DropdownMenuItem(value: 'mmx-current', child: Text(tr('跟随当前账号', 'Follow current account'))),
                   for (final p in options)
                     DropdownMenuItem(
                       value: p['id'] as String,
@@ -256,13 +285,13 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
                         message = null;
                       }),
               ),
-              if (options.isEmpty)
+              if (selected == 'mmx-current' && !linked)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     tr(
-                      '没有可用的官方供应商。请先添加并启用 MiniMax 供应商，保存 API Key。',
-                      'Add an enabled official MiniMax provider with a saved key first.',
+                      '请在设置 → MiniMax 账号中授权 MMX 与语音识别，或选择自备 Key。',
+                      'Authorize MMX and transcription under MiniMax account, or select your own key.',
                     ),
                   ),
                 ),
@@ -290,16 +319,16 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
                   ),
                   OutlinedButton(
                     onPressed: busy || !enabled ? null : () => _load(verify: true),
-                    child: Text(tr('验证 Key', 'Verify key')),
+                    child: Text(selected == 'mmx-current' ? tr('验证授权', 'Verify authorization') : tr('验证 Key', 'Verify key')),
                   ),
                 ],
               ),
-              if (verified && enabled) Text(tr('Key 验证成功，各项能力取决于套餐权限。', 'Key verified. Features depend on your plan.')),
+              if (verified && enabled) Text(tr('凭据验证成功，各项能力取决于套餐权限。', 'Credentials verified. Features depend on your plan.')),
               if (enabled)
                 Text(
                   tr(
-                    '联网搜索和语音输入也使用此 Key。',
-                    'Search and voice input also use this key.',
+                    '语音输入同样使用此凭据。',
+                    'Voice input also uses these credentials.',
                   ),
                 ),
             ],

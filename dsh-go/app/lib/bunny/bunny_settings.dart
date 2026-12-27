@@ -146,18 +146,24 @@ class BunnySettingsPage extends StatefulWidget {
 class _BunnySettingsPageState extends State<BunnySettingsPage> {
   bool _showMic = true;
   bool _loaded = false;
+  bool? _voiceReady;
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
   String _label(String zh, String en) => _zh ? zh : en;
 
   @override
   void initState() {
     super.initState();
+    if (widget.toolsOnly) return;
+    BunnyMmx.ready().then((ready) {
+      if (mounted) setState(() => _voiceReady = ready);
+    });
     widget.settings.readShowMic().then((show) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _showMic = show;
           _loaded = true;
         });
+      }
     });
   }
 
@@ -328,10 +334,13 @@ class _BunnySettingsPageState extends State<BunnySettingsPage> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l.bunnyExecMmxTitle),
-                    subtitle: Text(l.bunnyExecMmxShared),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () =>
-                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BunnyMmxPage())),
+                    subtitle: Text([
+                      _label('MMX CLI 和语音输入共用所选凭据。', 'MMX CLI and voice input share credentials.'),
+                      if (_voiceReady != null)
+                        _voiceReady! ? _label('凭据已配置', 'Credentials configured')
+                            : _label('请在 MMX CLI 配置凭据', 'Configure credentials in MMX CLI'),
+                    ].join('\n')),
+
                   ),
                   SwitchListTile(
                     key: const Key('bunny.settings.mic'),

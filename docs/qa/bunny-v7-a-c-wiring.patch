@@ -1,0 +1,40 @@
+--- a/dsh-go/app/lib/bunny/bunny_tasks.dart
++++ b/dsh-go/app/lib/bunny/bunny_tasks.dart
+@@ -3,6 +3,8 @@
+ import 'dart:convert';
+
+ import 'package:flutter/material.dart';
++
++import 'bunny_model_sheet.dart' show bunnyModelName;
+
+ typedef BunnyTaskCall = Future<Map<String, dynamic>> Function(String action, [Map<String, dynamic>? body]);
+
+@@ -191,7 +193,7 @@
+     final effort = _nonEmpty(model?['effort']);
+     String? modelLabel;
+     if (effective != null) {
+-      modelLabel = effective;
++      modelLabel = bunnyModelName({'providerId': provider, 'modelId': effective});
+       if (effort != null) modelLabel = '$modelLabel · $effort';
+       if (provider != null) modelLabel = '$modelLabel ($provider)';
+     }
+--- a/dsh-go/app/lib/bunny/bunny_home.dart
++++ b/dsh-go/app/lib/bunny/bunny_home.dart
+@@ -735,7 +735,7 @@
+   Future<void> _refreshSettings() async {
+     final mic = await settings.readShowMic();
+     final mmx = await BunnyMmx.ready();
+-    if (!mounted) return;
++    if (!mounted || (_mmxReady == mmx && _showMic == mic)) return;
+     setState(() {
+       _mmxReady = mmx;
+       _showMic = mic;
+@@ -2588,7 +2588,7 @@
+   String get _replyAuthor {
+     if (widget.taskChat == null) return 'Bunny';
+     final model = widget.taskChat?.catalog['assistant'];
+-    return model is Map && model['modelId'] is String ? model['modelId'] as String : label('工作模型', 'Agent');
++    return model is Map && model['modelId'] is String ? bunnyModelName(model) : label('工作模型', 'Agent');
+   }
+
+   // Keep each outgoing bubble's choice while polling or recycling rows.

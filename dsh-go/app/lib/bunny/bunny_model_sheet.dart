@@ -80,12 +80,17 @@ Map<String, dynamic>? bunnyModelEntry(Map<String, dynamic>? data, Map selection)
   return null;
 }
 
+String bunnyModelName(Map selection) =>
+    selection['providerId'] == 'bunny-subscription' && selection['modelId'] == 'ds1214'
+        ? 'DeepSeek-Flash'
+        : "${selection['modelId'] ?? ''}";
+
 /// The current model, thinking effort and context window of one role, e.g.
 /// `MiniMax-M3.1-Flash · max · 512K`.
 String bunnyModelSummary(BuildContext context, Map<String, dynamic>? data, String role) {
   final selection = data?[role];
   if (selection is! Map) return _label(context, '未选择', 'Not selected');
-  final id = '${selection['modelId'] ?? ''}';
+  final id = bunnyModelName(selection);
   if (id.isEmpty) return _label(context, '未选择', 'Not selected');
   final entry = bunnyModelEntry(data, selection);
   final efforts = (entry?['efforts'] as List? ?? const []).whereType<String>().toList();
@@ -248,7 +253,7 @@ class _BunnyModelSheetState extends State<BunnyModelSheet> {
                           child: Icon(Icons.hub_outlined, color: colors.primary, size: 21),
                         ),
                       ),
-                      title: Text('${option['modelId']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      title: Text(bunnyModelName(option), maxLines: 2, overflow: TextOverflow.ellipsis),
                       subtitle: Text(_modelSubtitle(option, selected: identical(option, model))),
                       trailing: identical(option, model) ? const Icon(Icons.check_circle_rounded) : null,
                       onTap: () => _selectModel(option),

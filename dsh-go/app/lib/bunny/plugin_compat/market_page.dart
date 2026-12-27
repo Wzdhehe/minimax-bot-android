@@ -59,8 +59,9 @@ class _Market extends State<BunnyMarketPage> {
   Future<void> reload() => load('');
   void merge(PluginInfo page, String cursor, bool cached) {
     final more = page['next'] as String? ?? '';
-    if (more.isNotEmpty && (more == cursor || (cursor.isNotEmpty && seen.contains(more))))
+    if (more.isNotEmpty && (more == cursor || (cursor.isNotEmpty && seen.contains(more)))) {
       throw const FormatException();
+    }
     final rows = <String, Map>{};
     final tags = <String, Map>{};
     for (final source in [if (cursor.isNotEmpty && data != null) data!, page]) {
@@ -110,18 +111,20 @@ class _Market extends State<BunnyMarketPage> {
           return;
         } catch (_) {}
       }
-      if (mounted)
+      if (mounted) {
         setState(() {
           offline = data != null;
           failed = cursor.isNotEmpty || data == null;
         });
+      }
     } finally {
       if (mounted) {
         setState(() => loading = false);
-        if (!failed && (keyword.isNotEmpty || tag.isNotEmpty))
+        if (!failed && (keyword.isNotEmpty || tag.isNotEmpty)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) nearEnd();
           });
+        }
       }
     }
   }
@@ -196,10 +199,11 @@ class _Market extends State<BunnyMarketPage> {
       }
       if (mounted) setState(() => tab = 1);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().contains('LOGIN_REQUIRED') ? '请先登录 MiniMax 账号' : '操作未完成，请检查账号权限或插件兼容性')),
         );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -228,11 +232,12 @@ class _Market extends State<BunnyMarketPage> {
                   context,
                   MaterialPageRoute(builder: (_) => widget.importPage!(mode)),
                 );
-                if (mounted && target != null)
+                if (mounted && target != null) {
                   setState(() {
                     tab = target;
                     revision++;
                   });
+                }
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(enabled: false, child: Text('插件')),
@@ -278,7 +283,7 @@ class _Market extends State<BunnyMarketPage> {
                         padding: const EdgeInsets.all(16),
                         itemCount: items.length + 1 + (next.isEmpty ? 0 : 1),
                         itemBuilder: (ctx, i) {
-                          if (i == 0)
+                          if (i == 0) {
                             return Column(
                               children: [
                                 TextField(
@@ -313,13 +318,25 @@ class _Market extends State<BunnyMarketPage> {
                                   Text(data == null ? '市场暂不可用，请下拉刷新' : '没有符合条件的插件'),
                               ],
                             );
-                          if (i > items.length)
+                          }
+                          if (i > items.length) {
                             return TextButton(
                               onPressed: loading ? null : () => load(next),
                               child: Text(failed ? '重试加载' : '加载更多'),
                             );
+                          }
                           final p = items[i - 1];
+                          final status = Text(switch (p['action']) {
+                            'installed' => '已安装',
+                            'local' => '本地',
+                            'update' => '可更新',
+                            'install' => '查看',
+                            _ => '不可用',
+                          });
+                          final compact = MediaQuery.textScalerOf(context).scale(14) > 19 ||
+                              MediaQuery.sizeOf(context).width < 360;
                           return Card(
+                            margin: const EdgeInsets.only(top: 8),
                             child: ListTile(
                               leading: const Icon(Icons.extension_outlined),
                               title: Text(p['title']),
@@ -328,15 +345,10 @@ class _Market extends State<BunnyMarketPage> {
                                 children: [
                                   Text(p['description'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
                                   if (p['compatibility'] is String) Text(p['compatibility']),
+                                  if (compact) status,
                                 ],
                               ),
-                              trailing: Text(switch (p['action']) {
-                                'installed' => '已安装',
-                                'local' => '本地',
-                                'update' => '可更新',
-                                'install' => '查看',
-                                _ => '不可用',
-                              }),
+                              trailing: compact ? null : status,
                               onTap: busy ? null : () => inspect(p['name']),
                             ),
                           );
