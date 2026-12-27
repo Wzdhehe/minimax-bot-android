@@ -14,6 +14,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 import gate
+import apk_inventory
 
 ROOT = Path(__file__).resolve().parents[3]
 PROBE = ROOT / 'dsh-go/tooling/android-node-probe'
@@ -170,6 +171,7 @@ def report(tmp, path):
     lines += ['',f'Download and minimum installed APK footprint {apk.stat().st_size} bytes.',
               f'First extraction estimate up to {extra} bytes for bundled mbot assets, excluding user data and ART.',
               'Python shares the compressed rootfs. Guest kernel and root cache estimate 153 MiB. Temporary disks depend on inputs.']
+    lines += apk_inventory.release_summary(apk, digest)
     (dest/'APK-SIZE-REPORT.md').write_text('\n'.join(lines)+'\n')
     (dest/'TEST-REPORT.md').write_text(f'''Bunny ARM64 Debug Preview · {commit}
 
