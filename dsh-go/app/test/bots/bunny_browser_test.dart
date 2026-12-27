@@ -21,6 +21,30 @@ void main() {
     messenger.setMockMethodCallHandler(BunnyBrowser.channel, null);
     BunnyBrowser.state.value = null;
   });
+  testWidgets('manual address and load cancellation are page scoped', (tester) async {
+    BunnyBrowser.state.value = {'task': 'a', 'instance': 7, 'manual': true, 'phase': 'loading'};
+    messenger.setMockMethodCallHandler(BunnyBrowser.channel, (call) async {
+      calls.add(call.method);
+      expect(call.arguments, {'task': 'a', 'instance': 7,
+        if (call.method == 'browserNavigate') 'url': 'https://example.org/page'});
+      return true;
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: BunnyBrowserCard(
+      full: true, task: 'a', call: (action, [body]) async => throw StateError('unexpected task command'),
+    ))));
+    await tester.tap(find.byTooltip('Stop loading'));
+    await tester.pump();
+    for (final stale in [false, true]) {
+      await tester.tap(find.byTooltip('Enter address'));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.enterText(find.byKey(const ValueKey('bunny.browser.address')), 'example.org/page');
+      if (stale) BunnyBrowser.state.value = {...BunnyBrowser.state.value!, 'instance': 8};
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+    expect(calls, ['browserStopLoading', 'browserNavigate']);
+  });
   testWidgets('approval binds the host label and original task before submitting', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     const question = 'Browser · 点击同站链接 e1_2';

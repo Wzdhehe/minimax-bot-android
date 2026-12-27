@@ -16,6 +16,26 @@ class BrowserLeaseTest {
         try { block(); fail("expected rejection") } catch (_: IllegalArgumentException) {}
     }
 
+    @Test fun repeatedCloseAndReopenCannotReviveCallbacks() {
+        repeat(100) { index ->
+            val request="perm_repeat-01-$index"
+            val token="session-$index"
+            lease.approve("a",request,open.question!!)
+            val ticket=lease.claim(open,request,token)
+            assertTrue(lease.controls(ticket))
+            lease.handoff(true)
+            assertFalse(lease.controls(ticket))
+            blocked { lease.claim(inspect,null,token) }
+            lease.handoff(false)
+            val inspected=lease.claim(inspect,null,token)
+            lease.inspected(inspected)
+            lease.invalidate()
+            assertFalse(lease.controls(inspected))
+            assertTrue(lease.release("a",token,true))
+            assertFalse(lease.release("a",token,true))
+        }
+    }
+
     private fun start(): Long {
         lease.approve("a", id, open.question!!)
         return lease.claim(open, id)

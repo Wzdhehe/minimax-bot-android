@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BrowserDynamicTest {
+    @Test fun manualAndRedirectTargetsRejectEncodedSecrets() {
+        val url="https://example.org/docs"
+        for(query in listOf("?token%253Dprivate","?access_token=private","?api_key%3Dprivate","?session%253Dprivate")) {
+            assertThrows(IllegalArgumentException::class.java) { BrowserUrls.check(url+query,"example.org") }
+            assertThrows(IllegalArgumentException::class.java) { BrowserUrls.redirect("example.org",url,query,0) }
+        }
+    }
+
     @Test fun privateRedirectAndExtraParametersNeverQualifyAsFragments() {
         val host="example.org"
         BrowserUrls.fragment("https://example.org/docs?page=42",host)

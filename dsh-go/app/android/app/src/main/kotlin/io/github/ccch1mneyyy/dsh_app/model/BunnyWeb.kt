@@ -6,8 +6,11 @@ import java.io.Closeable
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.URI
+import java.net.URLDecoder
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Response
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -17,7 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Only DNS names over HTTPS. Validate the addresses OkHttp actually connects
- * to, including all answers on every new connection. No proxy or redirects. */
+ * to, including all answers on every new connection. No proxy or automatic redirects. */
 internal object PublicWeb {
     fun host(url: String): String {
         val uri = URI(url)
@@ -27,6 +30,28 @@ internal object PublicWeb {
             host.matches(Regex("[a-z0-9.-]+[.][a-z]{2,63}")) &&
             listOf(".local", ".internal", ".localhost", ".home.arpa", ".onion").none { host.endsWith(it) })
         return host
+    }
+
+    private val secret = Regex("""(?i)[\p{Cc}\p{Cf}\\]|(?:authorization|password|passwd|api[-_ ]?key|token|secret|cookie|验证码|密码)\s*[:=：]|[?&](?:key|code|signature|session|auth)=|bearer\s+\S+|\bsk-[a-z0-9_-]{12,}""")
+
+    fun publicText(raw: String) {
+        var decoded = raw
+        repeat(3) {
+            require(!secret.containsMatchIn(decoded))
+            if (!Regex("%[0-9a-fA-F]{2}").containsMatchIn(decoded)) return
+            decoded = URLDecoder.decode(decoded, "UTF-8")
+        }
+        error("invalid_encoding")
+    }
+
+    fun next(from: String, location: String, hops: Int): String {
+        require(hops in 0..3 && location.isNotBlank() && location.length <= 2048)
+        publicText(location)
+        val target = from.toHttpUrl().resolve(location) ?: error("invalid_redirect")
+        val url = target.toString()
+        require(host(url) == host(from) && target.host == host(from))
+        publicText(url)
+        return url
     }
 
     fun allowed(address: InetAddress): Boolean {
@@ -58,13 +83,49 @@ internal fun publicWebClient() = OkHttpClient.Builder()
         }).build()
 
 internal class BunnyWeb : Closeable, MmxTransport {
+    private class Trail(var source: String)
+    private class Encyclopedia(val language: String)
     private val client = publicWebClient()
+    // Only anonymous GETs carry a trail. One OkHttp call shares its deadline
+    // and cancellation across all hops. Never forward authenticated headers.
+    private val fetchClient = client.newBuilder().addInterceptor { chain ->
+        follow(chain.request(), chain::proceed)
+    }.build()
+
+    internal fun follow(initial: Request, proceed: (Request) -> Response): Response {
+        var request = initial
+        require(request.method == "GET" && request.headers.size == 0)
+        val trail = requireNotNull(request.tag(Trail::class.java))
+        val visited = mutableSetOf(request.url.toString())
+        var response = proceed(request)
+        while (response.code in setOf(301, 302, 303, 307, 308)) {
+            val location = response.use { requireNotNull(it.header("Location")) }
+            val next = PublicWeb.next(request.url.toString(), location, visited.size - 1)
+            require(visited.add(next))
+            request = Request.Builder().url(next).get().build()
+            trail.source = next
+            response = proceed(request)
+        }
+        return response
+    }
+
     fun prepare(provider: NativeProvider, web: JSONObject): Request {
         val keys = web.keys().asSequence().toSet()
         val builder = Request.Builder()
-        if (keys == setOf("query")) {
+        if (keys == setOf("encyclopedia", "term")) {
+            val lang = web.get("encyclopedia") as String
+            val term = web.get("term") as String
+            require(lang in setOf("zh", "en") && term.isNotBlank() && term.length <= 450)
+            PublicWeb.publicText(term)
+            val url = "https://$lang.wikipedia.org/w/rest.php/v1/search/page".toHttpUrl()
+                .newBuilder().addQueryParameter("q", term).addQueryParameter("limit", "10").build()
+            builder.url(url).header("Accept", "application/json")
+                .header("User-Agent", "BunnyAndroid/1.0 (https://github.com/Wzdhehe/minimax-bot-android)")
+                .tag(Encyclopedia::class.java, Encyclopedia(lang))
+        } else if (keys == setOf("query")) {
             val query = web.get("query") as String
             require(query.isNotBlank() && query.length <= 512 && query.none { it.isISOControl() })
+            PublicWeb.publicText(query)
             val search = provider.search(query)
             builder.url(search.url).post(search.body.toRequestBody("application/json".toMediaType()))
             search.headers.forEach { (name, value) -> builder.header(name, value) }
@@ -72,13 +133,17 @@ internal class BunnyWeb : Closeable, MmxTransport {
             require(keys == setOf("url"))
             val url = web.get("url") as String
             val host = PublicWeb.host(url)
-            builder.url(url).get()
+            PublicWeb.publicText(url)
+            builder.url(url).get().tag(Trail::class.java, Trail(url))
             require(builder.build().url.host == host)
         }
         return builder.build()
     }
 
-    fun open(request: Request) = OkHttpProviderCall(client.newCall(request))
+    fun open(request: Request): ProviderCall {
+        val transport = if (request.tag(Trail::class.java) != null) fetchClient else client
+        return OkHttpProviderCall(transport.newCall(request))
+    }
     private val mediaClient by lazy { client.newBuilder().readTimeout(180,TimeUnit.SECONDS)
         .writeTimeout(90,TimeUnit.SECONDS).callTimeout(180,TimeUnit.SECONDS).build() }
     override fun media(request: Request) = OkHttpProviderCall(mediaClient.newCall(request))
@@ -114,8 +179,9 @@ internal class BunnyWeb : Closeable, MmxTransport {
     }
 
     fun result(provider: NativeProvider, request: Request, response: ProviderResponse): JSONObject {
-        val search = request.method == "POST"
-        if (response.status !in 200..299) throw ModelBrokerFailure(ModelBrokerCode.PROVIDER_REJECTED)
+        val encyclopedia = request.tag(Encyclopedia::class.java)
+        val search = request.method == "POST" || encyclopedia != null
+        if (response.status !in 200..299) throw ModelBrokerFailure(providerStatus(response.status))
         val type = response.contentType?.substringBefore(';')?.trim()?.lowercase()
         require(if (search) type == "application/json" else
             type in setOf("text/plain","text/html","text/markdown","text/csv","application/json","application/xhtml+xml"))
@@ -129,19 +195,27 @@ internal class BunnyWeb : Closeable, MmxTransport {
         }
         val text = bytes.toByteArray().decodeToString(throwOnInvalidSequence = true)
         require(!text.contains('\u0000'))
-        val value = JSONObject().put("source",request.url.toString()).put("untrusted",true)
+        val source = if (encyclopedia != null) "https://${request.url.host}/" else
+            request.tag(Trail::class.java)?.source ?: request.url.toString()
+        val value = JSONObject().put("source", source).put("untrusted",true)
         if (search) {
             requireNativeJsonBudget(text, ModelBrokerCode.INVALID_RESPONSE)
             val raw = JSONObject(text)
             require(raw.optJSONObject("base_resp")?.optInt("status_code",0) == 0 || !raw.has("base_resp"))
-            val items = raw.getJSONArray("organic")
+            val items = raw.getJSONArray(if (encyclopedia != null) "pages" else "organic")
             val hits = JSONArray()
             for (i in 0 until minOf(10,items.length())) {
                 val item = items.getJSONObject(i)
-                val link = item.get("link") as String
-                if (runCatching { PublicWeb.host(link) }.isFailure) continue
+                val link = if (encyclopedia == null) item.get("link") as String else {
+                    val key = item.optString("key")
+                    if (key.isBlank() || key in setOf(".", "..")) continue
+                    source.toHttpUrl().newBuilder().addPathSegment("wiki").addPathSegment(key).build().toString()
+                }
+                if (runCatching { PublicWeb.host(link); PublicWeb.publicText(link) }.isFailure) continue
+                val snippet = if (encyclopedia != null) pageText(item.optString("excerpt").take(4096)).first
+                    else item.optString("snippet")
                 hits.put(JSONObject().put("link",link).put("title",item.optString("title").take(300))
-                    .put("snippet",item.optString("snippet").take(800)).put("date",item.optString("date").take(64)))
+                    .put("snippet",snippet.take(800)).put("date",item.optString("date").take(64)))
             }
             value.put("organic",hits)
         } else {

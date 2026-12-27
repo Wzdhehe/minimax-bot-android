@@ -100,7 +100,7 @@ class BunnyBrowser {
 
   static Future<void> closeTask(String task, {int? instance}) async {
     if (state.value?['task'] == task) {
-      await channel.invokeMethod('browserClose', {'task': task, if(instance!=null)'instance':instance});
+      await channel.invokeMethod('browserClose', {'task': task, 'instance': ?instance});
     }
   }
 
@@ -153,10 +153,33 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
     setState(() => busy = true);
     final task = widget.task;
     final instance = BunnyBrowser.state.value?['instance'] as int?;
-    final args = {'task': task, if (instance != null) 'instance': instance};
+    final args = {'task': task, 'instance': ?instance};
     final call = widget.call;
     try {
-      if (name == 'Return') {
+      if (name == 'Navigate') {
+        final address = await showDialog<String>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: Text(zh ? '打开公开网页' : 'Open public page'),
+            content: TextField(
+              key: const ValueKey('bunny.browser.address'),
+              autofocus: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.go,
+              decoration: const InputDecoration(hintText: 'https://example.org/'),
+              onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
+            ),
+          ),
+        );
+        if (!mounted || address == null || address.isEmpty || instance == null) return;
+        final current = BunnyBrowser.state.value;
+        if (current?['task'] != task || current?['manual'] != true || current?['instance'] != instance) return;
+        final url = address.contains('://') ? address : 'https://$address';
+        await BunnyBrowser.channel.invokeMethod('browserNavigate', {...args, 'url': url});
+      } else if (name == 'Return') {
         await BunnyBrowser.resume(task, call, zh);
       } else if (name == 'Stop') {
         final l = lookupL10n(Localizations.localeOf(context));
@@ -385,6 +408,17 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
                       icon: const Icon(Icons.refresh),
                     ),
                   if (full && manual) ...[
+                    IconButton(
+                      tooltip: zh ? '输入网址' : 'Enter address',
+                      onPressed: busy ? null : () => command('Navigate'),
+                      icon: const Icon(Icons.edit_location_alt_outlined),
+                    ),
+                    if (phase == 'loading')
+                      IconButton(
+                        tooltip: zh ? '停止加载' : 'Stop loading',
+                        onPressed: busy ? null : () => command('StopLoading'),
+                        icon: const Icon(Icons.cancel_outlined),
+                      ),
                     IconButton(
                       tooltip: zh ? '网页后退' : 'Back a page',
                       onPressed: busy || state['back'] != true ? null : () => command('Back'),

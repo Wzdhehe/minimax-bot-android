@@ -1274,3 +1274,14 @@ C 的五次提交通过 bundle 导入至 cc854a27，24 个文件逐一比对一�
 ### V7 A · 账号、模型、设置与页面性能
 
 独立分支 fix/v7-account-settings，基线 767cf15d10f5cc0d28dc2db4725f93945760574a。授权尝试按页面隔离、稳定身份去重、订阅 DeepSeek-Flash 请求 ds1214、媒体与语音凭据来源、设置分组及卡片间距已接线。保留 B 的搜索接口。C 的共享署名和刷新改动单列在 docs/qa/bunny-v7-a-c-wiring.patch，未应用。Flutter 定向 65 项、供应商 6 项、Node 59 项和 JVM 两组通过。Linux Preview 复用同 pin 的旧运行时，三个输入文件不同，须用本轮产物复验。小米 14 授权、帧时、功耗和温度尚无设备结果。详见 [V7 A 验收记录](qa/bunny-v7-account-settings.md)。
+### V7 Web / 搜索与抓取 · fix/v7-web-browser
+- 基线 767cf15d。web_fetch 已是独立匿名 GET，本轮增加受限同站跳转。MiniMax 仍默认，新增可选中英文 Wikipedia 条目搜索，不能当作通用搜索。
+- C 接口见 docs/qa/v7-web-c-wiring.patch（含联测）。共享入口未改，未接线时不发布新参数且拒绝未经确认的百科请求。已在副本验证主聊/任务三模式允许和拒绝。JVM 125、配套 64、独立 Node 3 通过，未用真实凭据或付费服务。
+
+### V7 Web / 浏览器 · fix/v7-web-browser
+- 卡片接管全屏后输入 HTTPS 地址或停止加载，独立于停止任务。模型 close 复用 close_tab。切页后撤销旧文档回调，校验最终 URL，遇到受保护页面交人。保留 CSP 和同域隔离。
+- 宿主 JVM 148、配套 Node 64、工具/审批/浏览器 Node 45、Flutter 14、Chromium 16 组以及主聊/派工 Linux Preview 两条模拟链通过。课程为本地动画课和模拟人工交还，未做真实登录、视频站或设备验收。
+
+### V7 Web / 联测收尾 · fix/v7-web-browser
+- 搜索/抓取共用 providerStatus，增加真实重定向循环的模拟响应、主机及错误矩阵。JVM 累计 150 通过，配套 Node 64、工具专项 45 通过。最终接线补丁在干净副本验证允许、拒绝和限流后阻断浏览器，两项 Linux Preview 再跑通过。
+- 详见 docs/qa/bunny-v7-web-browser.md。C 入口待单独合入 docs/qa/v7-web-c-wiring.patch，合入前不会向模型公布百科选项。Flutter 使用宿主缓存的 test_api 0.7.12，未提交生成文件或依赖更改。真实服务与设备均未验收。

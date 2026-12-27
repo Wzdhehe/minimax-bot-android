@@ -238,4 +238,53 @@ with sync_playwright() as pw:
     probe.set_content('<body>Static article<img src="https://fixture.example/missing.png"></body>')
     assert probe.evaluate(predicate)
     print('PASS empty document vs readable article after failed subresource')
+    # A script-free animated geometry lesson under the production policy.
+    # The test driver stands in for a person at a mock identity boundary.
+    course=browser.new_page(viewport={"width":390,"height":700},service_workers="block")
+    course.set_default_timeout(3000)
+    base='https://course.example'
+    pages={
+        '/':'<a href="/course">Enter course</a>',
+        '/course':'<a href="/chapter">Chapter one</a>',
+        '/chapter':"""<title>Members</title><input type=password>
+            <a href="/geometry">Manual fixture handoff</a>""",
+        '/geometry':"""<title>Geometry</title>
+            <style>
+            @keyframes orbit {to { transform: rotate(360deg) }}
+            #radius { width:140px; margin:90px; height:5px; background:teal;
+                animation:orbit 4s linear infinite paused }
+            details[open] ~ #radius { animation-play-state:running }
+            details[open] ~ #paused { display:none }
+            summary { padding:10px }
+            </style>
+            <h1>Rotating diameter</h1>
+            <details><summary>Play or pause</summary><p>Playing</p></details>
+            <p id=paused>Paused</p><div id=radius></div>"""
+    }
+    course.route('**/*',lambda r:r.fulfill(content_type='text/html',
+        headers={'Content-Security-Policy':policy},body=pages[r.request.url[len(base):]]))
+    course.goto(base+'/')
+    def check_course(action='inspect',**params):
+        global epoch
+        epoch+=1
+        return course.evaluate(script,dict(epoch=epoch,action=action,input=params,commit=True,
+            committed=course.url,handback=action=='inspect'))
+    def press(label):
+        entry=next(e for e in check_course()['elements'] if e['label']==label)
+        return check_course('click',ref=entry['ref'])
+    for label in ['Enter course','Chapter one']:
+        course.goto(press(label)['destination'])
+    assert check_course()=={'error':'protected_page'}
+    # No credential input, no model command during manual control.
+    course.get_by_text('Manual fixture handoff').click()
+    course.wait_for_url(base+'/geometry')
+    assert course.evaluate(script,dict(action='inspect',input={},committed=base+'/course'))=={
+        'error':'page_changed_or_protected'}
+    assert 'Paused' in check_course()['text']
+    for status,play in [('Playing','running'),('Paused','paused')]:
+        press('Play or pause')
+        course.wait_for_function("s=>document.getAnimations()[0].playState===s",arg=play)
+        assert status in check_course()['text']
+    course.close()
+    print('PASS course entry, chapter, protected handoff, stale URL, real CSS animation play/pause')
     browser.close()

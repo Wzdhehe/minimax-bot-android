@@ -51,6 +51,7 @@ internal object BunnyBrowser {
     private fun interrupt(code:String) {
         frame.clear()
         approvedPage=null
+        running?.let { main.removeCallbacksAndMessages(it) }
         running?.complete(failure(code))
         running=null
         step=null
@@ -132,7 +133,6 @@ internal object BunnyBrowser {
     private fun close() {
         main.removeCallbacks(expireBackground)
         main.removeCallbacks(forgetFrame)
-        running?.let { main.removeCallbacksAndMessages(it) }
         interrupt("browser_stopped")
         handback=false
         lease.clear()
@@ -141,6 +141,42 @@ internal object BunnyBrowser {
         page=null
         old?.destroy()
         publish()
+    }
+
+    private fun navigate(host:Activity,url:String) {
+        val origin=PublicWeb.host(url)
+        BrowserUrls.check(url,origin)
+        val previous=page
+        val view=previous?.takeIf { it.origin==origin } ?: run {
+            // A renderer or worker from a retired origin must not affect its replacement.
+            var source:BrowserPage?=null
+            var lastDocument=-1
+            BrowserPage(host,origin) { status ->
+                if (source!=null && page===source) {
+                    if (status=="gone") close() else {
+                        if (status!="progress") phase=status
+                        if (status=="loading") {
+                            // Includes manual taps, retry and history. Redirect updates
+                            // for the same document retain their instance.
+                            val serial=requireNotNull(source).document
+                            if (lastDocument!=serial) {
+                                lastDocument=serial
+                                instance++
+                                seenRefs.clear()
+                            }
+                        }
+                        publish()
+                    }
+                }
+            }.also { source=it }
+        }
+        if(view!==previous) {
+            page=view
+            previous?.destroy()
+            mount()
+        }
+        view.manual=lease.manual
+        view.open(url)
     }
 
     fun ui(method:String,args:Map<*,*>):Any {
@@ -204,6 +240,20 @@ internal object BunnyBrowser {
                         view.manual=manual
                         view.web.clearFocus()
                         publish()
+                    }
+                    "browserNavigate","browserStopLoading" -> {
+                        require(enabled && lease.manual && args["instance"]!=null)
+                        if (method=="browserNavigate") {
+                            val url=args["url"] as String
+                            BrowserUrls.check(url,PublicWeb.host(url))
+                            lease.invalidate()
+                            interrupt("user_control")
+                            navigate(requireNotNull(activity.get()),url)
+                        } else {
+                            require(!view.ready && !view.failed)
+                            lease.invalidate()
+                            interrupt("user_control")
+                        }
                     }
                     "browserBack","browserForward","browserReload" -> {
                         require(lease.manual)
@@ -281,23 +331,7 @@ internal object BunnyBrowser {
                     }
                 } }
                 if (cmd.action=="navigate") {
-                    val url=cmd.input.getString("url")
-                    val origin=PublicWeb.host(url)
-                    val previous=page
-                    val view=previous?.takeIf { it.origin==origin } ?: BrowserPage(host,origin) { status ->
-                        if (status=="gone") close() else {
-                            if (status!="progress") phase=status
-                            if (status=="loading") seenRefs.clear()
-                            publish()
-                        }
-                    }
-                    if(view!==previous) {
-                        page=view
-                        previous?.destroy()
-                        mount()
-                    }
-                    instance++
-                    view.open(url)
+                    navigate(host,cmd.input.getString("url"))
                 }
                 publish()
                 Operation(cmd,ticket,requireNotNull(page),result,cancelled).start()
@@ -335,8 +369,10 @@ internal object BunnyBrowser {
             if (!live()) return
             require(view.isAttachedToWindow && view.isShown && view.ready &&
                 view.web.url?.substringBefore('#')?.let { PublicWeb.host(it) }==view.origin)
+            val committed=requireNotNull(view.committedUrl).substringBefore('#')
+            require(view.web.url?.substringBefore('#')==committed)
             val doc=view.document
-            val params=JSONObject().put("action",action).put("input",input).put("commit",commit).put("epoch",++epoch)
+            val params=JSONObject().put("action",action).put("input",input).put("commit",commit).put("epoch",++epoch).put("committed",committed)
             if(handback) {
                 require(action=="inspect")
                 params.put("handback",true)
@@ -344,12 +380,14 @@ internal object BunnyBrowser {
             if(hints!=null) params.put("hints",hints)
             view.web.evaluateJavascript(view.script+"("+params+")") { raw ->
                 if (live()) try {
-                    require(doc==view.document && view.ready)
+                    require(doc==view.document && view.ready && view.web.url?.substringBefore('#')==committed)
                     val data=JSONObject(raw)
                     if (data.has("error")) {
                         seenRefs.clear()
                         val code=data.optString("error")
-                        if(code=="protected_page" && handback) {
+                        if(code=="protected_page") {
+                            frame.clear()
+                            approvedPage=null
                             lease.handoff(true)
                             handback=false
                             view.manual=true

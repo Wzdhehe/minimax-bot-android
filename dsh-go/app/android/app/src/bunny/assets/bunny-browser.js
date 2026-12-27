@@ -5,6 +5,10 @@
   const {action, input, epoch} = command;
   const reject = error => ({error});
   const stale = () => reject('stale_ref');
+  // The host passes the validated final URL, never a model-supplied field.
+  if (command.committed !== undefined &&
+      new URL(command.committed).href.split('#')[0] !== location.href.split('#')[0])
+    return reject('page_changed_or_protected');
   // Named properties on window can be DOM elements. Do not trust them.
   let state = window.__bunnyPage;
   if (!state || !(state.refs instanceof Map)) {
