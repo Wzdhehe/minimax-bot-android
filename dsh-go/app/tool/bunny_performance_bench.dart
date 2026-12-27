@@ -3,7 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../lib/bunny/bunny_frame_window.dart';
+import 'package:dsh_app/bunny/bunny_frame_window.dart';
 
 void main(List<String> args) {
   final enabled = args.contains('--enabled');
@@ -24,8 +24,9 @@ void main(List<String> args) {
         }
       }
       if (enabled) {
-        if (i % 100 == 0)
+        if (i % 100 == 0) {
           window.mark(i * 8333, Scene.mainChat.bit | (i % 200 == 0 ? Scene.scroll.bit : Scene.fling.bit), 120);
+        }
         window.add(i * 8333, ui, raster, ui + raster + 1500);
       }
     }
