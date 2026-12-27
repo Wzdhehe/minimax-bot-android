@@ -52,6 +52,33 @@ class BunnyWebTest {
         }
     }
 
+    @Test fun limitedSearchIsKeylessAndExplicit() = BunnyWeb().use { web ->
+        val third = NativeProvider("openai-chat", "https://chat.example.org", key)
+        val input = JSONObject().put("encyclopedia", "zh").put("term", "科学 &limit=99")
+        val req = web.prepare(third, input)
+        assertEquals("zh.wikipedia.org",req.url.host)
+        assertEquals("10", req.url.queryParameter("limit"))
+        assertEquals("科学 &limit=99", req.url.queryParameter("q"))
+        assertNull(req.header("Authorization"))
+        assertNull(req.header("Cookie"))
+        val value = web.result(third,req,data("""{"pages":[{"key":"Moon","title":"Moon","excerpt":"<span>Moon</span>"}]}"""))
+        assertEquals("https://zh.wikipedia.org/wiki/Moon",value.getJSONArray("organic").getJSONObject(0).getString("link"))
+        assertFalse(value.toString().contains("limit=99"))
+        assertTrue(runCatching { web.prepare(third,input.put("encyclopedia","other")) }.isFailure)
+        val fetch = web.prepare(third,JSONObject().put("url","https://public.example.org"))
+        assertEquals(0,fetch.headers.size)
+        assertEquals(ModelBrokerCode.RATE_LIMIT, (runCatching { web.result(third,req,data("",status=429)) }.exceptionOrNull() as ModelBrokerFailure).code)
+    }
+
+    @Test fun relativeRedirectsMustStayPublicAndOnOrigin() {
+        val from="https://example.org/a"
+        assertEquals("https://example.org/b",PublicWeb.next(from,"/b",0))
+        for (target in listOf("//other.example.org","http://example.org","https://localhost","/b?%2574oken=1","/b?code=1","#credentials")) {
+            assertTrue(target,runCatching { PublicWeb.next(from,target,0) }.isFailure)
+        }
+        assertTrue(runCatching { PublicWeb.next(from,"/b",4) }.isFailure)
+    }
+
     @Test fun defaultBrokerRejectsWebBeforeResolvingProvider() {
         var resolved = false
         NativeModelBroker({ _,_ -> resolved = true; provider }).use { broker ->

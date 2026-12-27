@@ -1270,3 +1270,7 @@ Flutter redesign、tasks、home_state、scrolling 共 77 项通过。静态分�
 C 的五次提交通过 bundle 导入至 cc854a27，24 个文件逐一比对一致。设置的关于分组可启动 60 秒采样，回到聊天复现后停止并导出。详细采样默认关闭。MCode 交付为 3eb06818a 历史基线，原记录与工具见 docs/research/bunny-reliability-v6 和 dsh-go/tooling/bunny-reliability/v6。长时间测试未覆盖新采样代码。
 
 复现 DEF-V6-001 后在比较前对缺失的简报追踪栏目做内存归一化。S5-14 验证过期写入和普通读取不增加 SQLite 写次数，随后有效修改仅递增一次。集成复测 Node 722、Flutter 189、Kotlin/JVM 12 全部通过。JVM 范围为诊断与通知台账及相关依赖。未构建 APK、验证完整服务接线、重跑多小时 Soak 或测量设备功耗。A2 与 B 分支单独待集成。
+
+### V7 Web / 搜索与抓取 · fix/v7-web-browser
+- 基线 767cf15d。web_fetch 已是独立匿名 GET，本轮增加受限同站跳转。MiniMax 仍默认，新增可选中英文 Wikipedia 条目搜索，不能当作通用搜索。
+- C 接口见 docs/qa/v7-web-c-wiring.patch（含联测）。共享入口未改，未接线时不发布新参数且拒绝未经确认的百科请求。已在副本验证主聊/任务三模式允许和拒绝。JVM 125、配套 64、独立 Node 3 通过，未用真实凭据或付费服务。
