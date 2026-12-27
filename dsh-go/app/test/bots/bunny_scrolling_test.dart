@@ -54,76 +54,80 @@ RowData _message(int i) => {
     },
 };
 
+void registerChat(int n) {
+  testWidgets('mixed chat $n', (t) async {
+    final c = FakeBunnyClient();
+    c.state['messages'] = List.generate(n, _message);
+    final app = bunnyApp(BunnyHome(client: c, settings: await memorySettings()));
+    final old = debugOnRebuildDirtyWidget;
+    int homes = 0, bubbles = 0, markdown = 0;
+    bool bubble(Widget w) =>
+        w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('bunny.bubble.sample-');
+    debugOnRebuildDirtyWidget = (e, b) {
+      if (e.widget is BunnyHome) homes++;
+      if (bubble(e.widget)) bubbles++;
+      if (e.widget is GptMarkdown) markdown++;
+      old?.call(e, b);
+    };
+    try {
+      final rss = ProcessInfo.currentRss;
+      final sw = Stopwatch()..start();
+      await t.pumpWidget(app);
+      await t.pumpAndSettle();
+      final cold = sw.elapsedMilliseconds;
+      final home = find.byType(BunnyHome);
+      final dynamic state = t.state(home);
+      final measured = _Measured(state.messages as List<RowData>);
+      expect(measured.length, n);
+      state.messages = measured;
+      Future<void> rebuild() async {
+        t.element(home).markNeedsBuild();
+        await t.pump();
+      }
+
+      expect(markdown, greaterThan(0));
+      await rebuild();
+      measured.reads = 0;
+      markdown = 0;
+      for (int j = 0; j < 5; j++) {
+        await rebuild();
+      }
+      final reads = measured.reads;
+      final repeated = markdown;
+      int mounted() => find.byWidgetPredicate(bubble, skipOffstage: false).evaluate().length;
+      final start = mounted();
+      homes = bubbles = markdown = 0;
+      const center = Offset(400, 270);
+      await t.dragFrom(center, const Offset(0, 70));
+      for (final dy in [220.0, 220.0, -110.0]) {
+        await t.flingFrom(center, Offset(0, dy), 4500);
+        for (int j = 0; j < 12; j++) {
+          await t.pump(const Duration(milliseconds: 16));
+        }
+      }
+      final end = mounted();
+      debugPrint(
+        'CHAT pid=$pid n=$n coldMs=$cold reads5=$reads md5=$repeated dragHome=$homes bubbles=$bubbles md=$markdown mounted=$start/$end rssDeltaKiB=${(ProcessInfo.currentRss - rss) ~/ 1024}',
+      );
+      expect(start, inInclusiveRange(1, 40));
+      expect(end, inInclusiveRange(1, 40));
+      expect((state.scroll as ScrollController).offset, greaterThan(0));
+      await t.tap(find.byKey(const Key('bunny.jumpBottom')));
+      await t.pumpAndSettle();
+      expect((state.scroll as ScrollController).offset, 0);
+      expect(reads, 0);
+      expect(repeated, 0);
+      expect(homes, 0);
+    } finally {
+      debugOnRebuildDirtyWidget = old;
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+}
+
 void main() {
   for (final n in [100, 1000, 5000, 10000]) {
-    testWidgets('mixed chat $n', (t) async {
-      final c = FakeBunnyClient();
-      c.state['messages'] = List.generate(n, _message);
-      final app = bunnyApp(BunnyHome(client: c, settings: await memorySettings()));
-      final old = debugOnRebuildDirtyWidget;
-      int homes = 0, bubbles = 0, markdown = 0;
-      bool bubble(Widget w) =>
-          w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('bunny.bubble.sample-');
-      debugOnRebuildDirtyWidget = (e, b) {
-        if (e.widget is BunnyHome) homes++;
-        if (bubble(e.widget)) bubbles++;
-        if (e.widget is GptMarkdown) markdown++;
-        old?.call(e, b);
-      };
-      try {
-        final rss = ProcessInfo.currentRss;
-        final sw = Stopwatch()..start();
-        await t.pumpWidget(app);
-        await t.pumpAndSettle();
-        final cold = sw.elapsedMilliseconds;
-        final home = find.byType(BunnyHome);
-        final dynamic state = t.state(home);
-        final measured = _Measured(state.messages as List<RowData>);
-        expect(measured.length, n);
-        state.messages = measured;
-        Future<void> rebuild() async {
-          t.element(home).markNeedsBuild();
-          await t.pump();
-        }
-
-        expect(markdown, greaterThan(0));
-        await rebuild();
-        measured.reads = 0;
-        markdown = 0;
-        for (int j = 0; j < 5; j++) {
-          await rebuild();
-        }
-        final reads = measured.reads;
-        final repeated = markdown;
-        int mounted() => find.byWidgetPredicate(bubble, skipOffstage: false).evaluate().length;
-        final start = mounted();
-        homes = bubbles = markdown = 0;
-        const center = Offset(400, 270);
-        await t.dragFrom(center, const Offset(0, 70));
-        for (final dy in [220.0, 220.0, -110.0]) {
-          await t.flingFrom(center, Offset(0, dy), 4500);
-          for (int j = 0; j < 12; j++) {
-            await t.pump(const Duration(milliseconds: 16));
-          }
-        }
-        final end = mounted();
-        debugPrint(
-          'CHAT n=$n coldMs=$cold reads5=$reads md5=$repeated dragHome=$homes bubbles=$bubbles md=$markdown mounted=$start/$end rssDeltaKiB=${(ProcessInfo.currentRss - rss) ~/ 1024}',
-        );
-        expect(start, inInclusiveRange(1, 40));
-        expect(end, inInclusiveRange(1, 40));
-        expect((state.scroll as ScrollController).offset, greaterThan(0));
-        await t.tap(find.byKey(const Key('bunny.jumpBottom')));
-        await t.pumpAndSettle();
-        expect((state.scroll as ScrollController).offset, 0);
-        expect(reads, 0);
-        expect(repeated, 0);
-        expect(homes, 0);
-      } finally {
-        debugOnRebuildDirtyWidget = old;
-        await t.pumpWidget(const SizedBox());
-      }
-    });
+    registerChat(n);
   }
   testWidgets('stream updates the draft alone and respects a reader away from the tail', (t) async {
     final client = FakeBunnyClient();
