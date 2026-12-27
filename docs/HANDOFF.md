@@ -1244,3 +1244,7 @@ V5 Chief 阶段：assignment_create 可附 review_risk。仅风险模式下，�
 V5 项目简报阶段：删除文本前缀分类和关键词打分。用户追加只留原事件指针，报告以摘录保留，确认事项走已有分栏写入和审批。修复写入空栏目后读取导致版本额外递增。Node 综合 625 项、Linux Preview 四个脚本均通过。详见 docs/qa/bunny-v5-model-decisions.md。
 
 V5 最终复测：Flutter notes、permission panel、tasks、browser 共 70 项通过。审计表与 D 类保护迁移计划见 [自然语言决策审计](qa/bunny-v5-model-decisions.md)。真实模型语义效果和 Android 真机未验证。
+
+## V6 A Flutter 聊天滚动（独立分支 fix/v6-flutter-scrolling）
+
+基线 15f270868。主聊按历史版本索引时间和审批，动态尾部单独构建，锚点只登记已挂载行。回底按钮独立监听。合成 100 至 10000 条的五次无变化重建历史读取从 15N 降到 0。仅 Flutter 宿主证据，设备帧耗时、功耗 UNKNOWN。

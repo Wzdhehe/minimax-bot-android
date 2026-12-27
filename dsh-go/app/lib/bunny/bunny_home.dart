@@ -50,6 +50,7 @@ import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
 
 part 'bunny_preferences.dart';
+part 'bunny_chat_rows.dart';
 
 typedef BunnyData = Map<String, dynamic>;
 
@@ -358,7 +359,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   BunnyData? data;
   final _arrivals = BunnyArrivals();
-  List<BunnyData> messages = [];
+  List<BunnyData> _messages = [];
+  _ChatHistoryIndex? _history;
+  List<BunnyData> get messages => _messages;
+  set messages(List<BunnyData> value) {
+    _messages = value;
+    _history = null;
+  }
   String? nextCursor;
   bool busy = false, failed = false, sending = false, waiting = false, activeRead = false;
   bool loadingOlder = false, uploading = false, recording = false, transcribing = false;
@@ -505,7 +512,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         _showError(l.bunnyNoticesGone);
         return;
       }
-      final target = _rowKeys[row['id']]?.currentContext;
+      final target = _mountedRows[row['id']];
       if (target != null &&
           target.mounted &&
           ModalRoute.isCurrentOf(context) == true &&
@@ -541,9 +548,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Map<String, dynamic>? _lastPayload;
   final Map<String, Map<String, dynamic>> _payloads = {};
   final Set<String> _skipping = {};
-  final Map<String, GlobalKey> _rowKeys = {};
+  final _mountedRows = <String, BuildContext>{};
   double _composerHeight = 112;
-  bool _showJumpToBottom = false;
+  final _showJumpToBottom = ValueNotifier(false);
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GlobalKey<BunnyTaskSidebarState> _sidebarKey = GlobalKey<BunnyTaskSidebarState>();
 
@@ -639,7 +646,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (widget.taskChat == null || widget.client == null) client.close();
     _draftFocus.dispose();
     draft.dispose();
-    _rowKeys.clear();
+    _mountedRows.clear();
+    _showJumpToBottom.dispose();
     super.dispose();
   }
 
@@ -647,8 +655,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!scroll.hasClients) return;
     final position = scroll.position;
     if (position.maxScrollExtent - position.pixels < 200) _loadOlder();
-    if (_showJumpToBottom && position.pixels <= _jumpToBottomThreshold && mounted) {
-      setState(() => _showJumpToBottom = false);
+    if (_showJumpToBottom.value && position.pixels <= _jumpToBottomThreshold && mounted) {
+      _showJumpToBottom.value = false;
     }
   }
 
@@ -661,14 +669,14 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     // button once away from the bottom. Finger down browses older history:
     // hide it while the user moves back up.
     final show = drag.delta.dy < 0 && notification.metrics.pixels > _jumpToBottomThreshold;
-    if (show != _showJumpToBottom && mounted) setState(() => _showJumpToBottom = show);
+    if (mounted) _showJumpToBottom.value = show;
     return false;
   }
 
   void _jumpToBottom() {
     if (!scroll.hasClients) return;
     scroll.jumpTo(0);
-    if (_showJumpToBottom && mounted) setState(() => _showJumpToBottom = false);
+    if (_showJumpToBottom.value && mounted) _showJumpToBottom.value = false;
   }
 
   Widget _jumpToBottomButton(BuildContext context) {
@@ -705,10 +713,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     String? bestId;
     double? bestY;
     double? bestDistance;
-    for (final row in messages) {
-      final id = '${row['id']}';
-      if (row['_pending'] == true || row['_error'] != null || id.startsWith('local-')) continue;
-      final render = _rowKeys[id]?.currentContext?.findRenderObject();
+    for (final entry in _mountedRows.entries) {
+      final id = entry.key;
+      final render = entry.value.findRenderObject();
       if (render is! RenderBox || !render.attached || !render.hasSize) continue;
       final y = render.localToGlobal(Offset.zero).dy;
       final distance = (y - center).abs();
@@ -861,7 +868,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         void keepAnchor() {
           if (!mounted || !scroll.hasClients) return;
           final current = scroll.position;
-          final render = _rowKeys[anchor.id]?.currentContext?.findRenderObject();
+          final render = _mountedRows[anchor.id]?.findRenderObject();
           if (render is RenderBox && render.attached && render.hasSize) {
             final renderY = render.localToGlobal(Offset.zero).dy;
             final deltaY = renderY - anchor.y;
@@ -1455,6 +1462,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         messages.removeWhere((m) => '${m['id']}' == replaceId && m['_pending'] == false && m['_error'] != null);
       }
       _arrivals.mark(localId);
+      _history = null;
       messages.add(optimistic);
       selectedId = null;
       sending = true;
@@ -1503,6 +1511,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       // Do not leave a generic retry bubble for either operation.
       if (propagateFailure) {
         setState(() {
+          _history = null;
           messages.removeWhere((row) => row['id'] == localId);
           _payloads.remove(localId);
           if (identical(_lastPayload, savedPayload)) _lastPayload = null;
@@ -1517,6 +1526,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       if (errorCode == 'permission_expired' || errorCode == 'ask_state_changed') {
         setState(() {
+          _history = null;
           messages.removeWhere((row) => '${row['id']}' == localId);
           _payloads.remove(localId);
           if (_lastPayload == savedPayload) _lastPayload = null;
@@ -1604,7 +1614,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         if (p is! Map || p['action'] != 'browser') continue;
         await client.call('skip', {'askId': row['id']});
         if (!mounted) throw StateError('closed');
-        setState(() => row['ask'] = {...ask, 'status': 'skipped'});
+        setState(() {
+          _history = null;
+          row['ask'] = {...ask, 'status': 'skipped'};
+        });
       }
     } else {
       return _taskCall(action,body);
@@ -1661,6 +1674,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       return;
     }
     setState(() {
+      _history = null;
       for (final row in messages.where((m) => m['id'] == id)) {
         final ask = row['ask'];
         if (ask is Map && ask['permission']?['requestId'] == permission['requestId']) {
@@ -3326,11 +3340,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         (messages.isNotEmpty && BunnyBrowser.summary(BunnyBrowser.mainOwner)!=null ? BunnyBrowser.mainOwner : null);
     // Keep pending approvals at the reachable end even if progress or task
     // notices arrive later. Persisted history remains chronological.
-    bool approval(BunnyData row) {
-      final ask = row['ask'];
-      return ask is Map && ask['permission'] is Map && ask['status'] == 'pending';
-    }
-    final approvals = messages.where(approval).toList();
+    final history = _history ??= _ChatHistoryIndex(messages);
+    final approvals = history.approvals;
     final pendingPermissions = <ApprovalEntry>[
       for (final row in approvals)
         (
@@ -3351,8 +3362,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             ),
           ),
     ];
-    final rows = <BunnyData>[
-      ...messages.where((row) => !approval(row) && row['permissionDecision'] != true),
+    final tail = <BunnyData>[
       if (browserTask != null) {'id': '__browser__$browserTask', '_browser': true, 'role': 'assistant'},
       if (!failed)
         for (final entry in _taskRequests)
@@ -3362,7 +3372,15 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
       ...approvals,
     ];
-    final timeMarks = bunnyTimelineMarks(messages);
+    final timeMarks = history.marks;
+    final rowCount = history.regular.length + tail.length;
+    int? locate(Key key) {
+      if (key is! ValueKey<String>) return null;
+      final position = history.positions[key.value];
+      if (position != null) return rowCount - 1 - position;
+      final index = tail.indexWhere((row) => '${row['id']}' == key.value);
+      return index < 0 ? null : tail.length - 1 - index;
+    }
     final empty = browserTask == null && messages.isEmpty && !waiting && _taskRequests.isEmpty;
     final media = MediaQuery.of(context);
     final topInset = media.padding.top + kToolbarHeight;
@@ -3515,9 +3533,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                           physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
                                           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                                           padding: listPadding,
-                                          itemCount: rows.length + (nextCursor != null ? 1 : 0),
+                                          findChildIndexCallback: locate,
+                                          itemCount: rowCount + (nextCursor != null ? 1 : 0),
                                           itemBuilder: (context, i) {
-                                            if (i >= rows.length) {
+                                            if (i >= rowCount) {
                                               return Center(
                                                 child: loadingOlder
                                                     ? const Padding(
@@ -3535,7 +3554,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                       ),
                                               );
                                             }
-                                            final row = rows[rows.length - 1 - i];
+                                            final row = i < tail.length
+                                                ? tail[tail.length - 1 - i]
+                                                : history.regular[rowCount - 1 - i];
                                             final id = '${row['id']}';
                                             final requestEntry = row['_taskRequest'];
                                             final Widget child;
@@ -3560,13 +3581,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                       child,
                                                     ],
                                                   );
-                                            final keyed = row['_thinking'] == true || requestEntry is BunnyTaskInboxEntry
-                                                ? entry
-                                                : KeyedSubtree(
-                                                    key: _rowKeys.putIfAbsent(id, () => GlobalKey()),
-                                                    child: entry,
-                                                  );
-                                            return RepaintBoundary(key: ValueKey(id), child: _arrivals.wrap(
+                                            final anchor = (i >= tail.length || i < approvals.length) &&
+                                                row['_pending'] != true && row['_error'] == null && !id.startsWith('local-');
+                                            final keyed = anchor ? _ChatAnchor(_mountedRows, id, entry) : entry;
+                                            return KeyedSubtree(key: ValueKey(id), child: _arrivals.wrap(
                                               id, keyed, outgoing: row['role'] == 'user',
                                             ));
                                           },
@@ -3574,12 +3592,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                     ),
                             ),
                     ),
-                    if (_showJumpToBottom && !failed && data != null)
+                    if (!failed && data != null)
                       Positioned(
                         left: 0,
                         right: 0,
                         bottom: _composerHeight + 12,
-                        child: Center(child: _jumpToBottomButton(context)),
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: _showJumpToBottom,
+                          builder: (context, show, _) => show
+                              ? Center(child: _jumpToBottomButton(context))
+                              : const SizedBox.shrink(),
+                        ),
                       ),
                     Positioned(top: 0, left: 0, right: 0, child: _topBar(context)),
                     Positioned(
