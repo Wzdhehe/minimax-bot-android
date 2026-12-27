@@ -770,7 +770,10 @@ void main() {
     expect(find.descendant(of: find.byKey(const Key('bunny.task.state')), matching: find.text('已完成')), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('bunny.task.title'))).data, '汇总 CSV 并生成报告');
     expect(find.text('默认空间'), findsOneWidget);
-    expect(find.byKey(const Key('bunny.fading.glass.fade')),findsOneWidget);
+    final bar = find.byType(AppBar);
+    expect(find.descendant(of: bar, matching: find.byKey(const Key('bunny.fading.glass.fill'))), findsOneWidget);
+    expect(find.descendant(of: bar, matching: find.byType(BackdropFilter)), findsNothing);
+    expect(find.descendant(of: bar, matching: find.byType(ShaderMask)), findsNothing);
     expect(find.text('report.md 包含每月汇总'), findsOneWidget);
     Navigator.of(tester.element(find.byKey(const Key('bunny.task.title')))).pop();
     await tester.pumpAndSettle();

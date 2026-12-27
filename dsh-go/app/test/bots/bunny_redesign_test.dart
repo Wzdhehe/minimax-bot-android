@@ -20,21 +20,38 @@ void main() {
     expect(light.colorScheme.surfaceContainer, const Color(0xFFF2F2F5));
   });
 
-  testWidgets('glass follows the system inset and becomes solid in high contrast', (tester) async {
-    for (final contrast in [false, true]) {
-      await tester.pumpWidget(MaterialApp(
-        theme: bunnyTheme(ThemeData.dark()),
-        home: MediaQuery(
-          data: MediaQueryData(padding: const EdgeInsets.only(top: 40), highContrast: contrast),
-          child: const BunnyFadingGlassBackdrop(child: SizedBox(height: 96)),
-        ),
-      ));
-      expect(find.byType(BackdropFilter), contrast ? findsNothing : findsOneWidget);
-      if (!contrast) {
+  testWidgets('toolbar tint tracks theme, inset and high contrast without filtering', (tester) async {
+    for (final base in [ThemeData.light(), ThemeData.dark()]) {
+      final theme = bunnyTheme(base);
+      for (final contrast in [false, true]) {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          themeAnimationDuration: Duration.zero,
+          home: MediaQuery(
+            data: MediaQueryData(padding: const EdgeInsets.only(top: 40), highContrast: contrast),
+            child: const BunnyFadingGlassBackdrop(child: SizedBox(height: 96)),
+          ),
+        ));
+        expect(find.byType(BackdropFilter), findsNothing);
+        expect(find.byType(ShaderMask), findsNothing);
         final fill = tester.widget<DecoratedBox>(find.byKey(const Key('bunny.fading.glass.fill')));
-        final gradient = (fill.decoration as BoxDecoration).gradient! as LinearGradient;
-        expect(gradient.stops![1], 40 / 96);
-        expect(gradient.colors.first.a, greaterThan(.9));
+        final decoration = fill.decoration as BoxDecoration;
+        if (contrast) {
+          expect(decoration.gradient, isNull);
+          expect(decoration.color, theme.colorScheme.surface);
+        } else {
+          final gradient = decoration.gradient! as LinearGradient;
+          expect(gradient.stops![1], 40 / 96);
+          expect(gradient.colors.first.a, greaterThan(.9));
+          expect(gradient.colors.last.a, 0);
+          for (final color in gradient.colors) {
+            expect(color.withValues(alpha: 1), theme.colorScheme.surface);
+          }
+        }
+        final style = bunnyTopButton(tester.element(find.byType(BunnyFadingGlassBackdrop)));
+        final dark = base.brightness == Brightness.dark;
+        expect(style.backgroundColor!.resolve({}), dark ? const Color(0xFF303030) : Colors.white);
+        expect(style.foregroundColor!.resolve({}), dark ? Colors.white : Colors.black);
       }
     }
   });
@@ -52,24 +69,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Only the top bar and sheets use blur, the composer is opaque', (tester) async {
+  testWidgets('Only sheets blur, the toolbar uses a gradient and the composer is opaque', (tester) async {
     final client = FakeBunnyClient();
     final settings = await memorySettings();
     await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: settings)));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.top.glass')), findsOneWidget);
     expect(find.byKey(const Key('bunny.composer.surface')), findsOneWidget);
-    // The top bar uses one bounded blur and a graded surface tint,
-    // masked by an eased alpha fade at its bottom edge. The composer uses
-    // an opaque rounded surface without sampling the scrolling list.
-    final topFilters = find.descendant(
-      of: find.byKey(const Key('bunny.top.glass')),
-      matching: find.byType(BackdropFilter),
-    );
-    expect(topFilters, findsOneWidget);
-    final fade = find.byKey(const Key('bunny.fading.glass.fade'));
-    expect(fade, findsOneWidget);
-    expect(tester.widget<ShaderMask>(fade).blendMode, BlendMode.dstIn);
+    final top = find.byKey(const Key('bunny.top.glass'));
+    expect(find.descendant(of: top, matching: find.byType(ShaderMask)), findsNothing);
+    expect(find.descendant(of: top, matching: find.byType(BackdropFilter)), findsNothing);
     final topFill = tester.widget<DecoratedBox>(find.byKey(const Key('bunny.fading.glass.fill')));
     final tint = (topFill.decoration as BoxDecoration).gradient! as LinearGradient;
     expect(tint.colors.first.a, greaterThan(.9));
@@ -86,7 +95,7 @@ void main() {
       of: find.byKey(const Key('bunny.composer.surface')), matching: find.byType(AnimatedContainer),
     ).first);
     expect((composer.decoration as BoxDecoration).color!.a, 1);
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNothing);
 
     await tester.tap(find.byKey(const Key('bunny.models')));
     await tester.pump();

@@ -3184,11 +3184,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final topInset = MediaQuery.paddingOf(context).top;
-    final actionStyle = IconButton.styleFrom(
-      backgroundColor: colors.surfaceContainerLow.withValues(alpha: theme.brightness == Brightness.dark ? .92 : .96),
-      shape: const CircleBorder(),
-      foregroundColor: colors.onSurface,
-    );
+    final actionStyle = bunnyTopButton(context);
     final header = Container(
       key: const Key('bunny.topBar'),
       height: topInset + kToolbarHeight,
@@ -3234,9 +3230,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             child: Container(
             padding: const EdgeInsets.fromLTRB(14, 7, 9, 7),
             decoration: BoxDecoration(
-              color: colors.surfaceContainerLow.withValues(alpha: theme.brightness == Brightness.dark ? .38 : .52),
+              color: bunnyTopFill(context),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: bunnyGlassHairline(context), width: .5),
+              border: Border.fromBorderSide(bunnyTopEdge(context)),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text('Bunny', style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -.6)),

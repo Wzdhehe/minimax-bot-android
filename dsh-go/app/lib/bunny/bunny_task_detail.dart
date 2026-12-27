@@ -643,69 +643,83 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           behavior: bunnyNoStretchScrollBehavior,
           child: Scaffold(
             extendBodyBehindAppBar: true,
-            appBar: AppBar(
-              centerTitle: true,
-              backgroundColor: Colors.transparent,
-              flexibleSpace: const BunnyFadingGlassBackdrop(child: SizedBox.expand()),
-              title: TextButton(
-                key: const Key('bunny.task.header'),
-                onPressed: _task == null
-                    ? null
-                    : () => showModalBottomSheet<void>(
-                        context: context,
-                        showDragHandle: true,
-                        useSafeArea: true,
-                        builder: (context) => SingleChildScrollView(child: _header(context, theme, zh, _task!)),
-                      ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      key: const Key('bunny.task.title'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+            appBar: PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight),
+              child: IconButtonTheme(
+                data: IconButtonThemeData(style: bunnyTopButton(context)),
+                child: AppBar(
+                  centerTitle: true,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  backgroundColor: Colors.transparent,
+                  flexibleSpace: const BunnyFadingGlassBackdrop(child: SizedBox.expand()),
+                  title: TextButton(
+                    key: const Key('bunny.task.header'),
+                    style: TextButton.styleFrom(
+                      backgroundColor: bunnyTopFill(context),
+                      disabledBackgroundColor: bunnyTopFill(context),
+                      side: bunnyTopEdge(context),
+                      shape: const StadiumBorder(),
                     ),
-                    if (_task != null && MediaQuery.sizeOf(context).width < 500)
-                      KeyedSubtree(
-                        key: const Key('bunny.task.state'),
-                        child: Text(
-                          bunnyTaskStateLabel(_task!.state, zh),
-                          style: TextStyle(fontSize: 11, color: bunnyTaskStateColor(context, _task!.state)),
+                    onPressed: _task == null
+                        ? null
+                        : () => showModalBottomSheet<void>(
+                            context: context,
+                            showDragHandle: true,
+                            useSafeArea: true,
+                            builder: (context) => SingleChildScrollView(child: _header(context, theme, zh, _task!)),
+                          ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          key: const Key('bunny.task.title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                         ),
+                        if (_task != null && MediaQuery.sizeOf(context).width < 500)
+                          KeyedSubtree(
+                            key: const Key('bunny.task.state'),
+                            child: Text(
+                              bunnyTaskStateLabel(_task!.state, zh),
+                              style: TextStyle(fontSize: 11, color: bunnyTaskStateColor(context, _task!.state)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    if (_task != null && MediaQuery.sizeOf(context).width >= 500) _StateChip(state: _task!.state, zh: zh),
+                    if (_task != null && _isActive(_task!.state))
+                      IconButton(
+                        key: const Key('bunny.task.stop'),
+                        tooltip: labels.bunnyWorkspaceStop,
+                        onPressed: _stopping || _appending || _task!.interruptVersion == null ? null : () => _stopTask(),
+                        icon: const Icon(Icons.stop_circle_outlined),
+                      ),
+                    TaskFilesAction(call: widget.call, session: widget.sessionId),
+                    IconButton(
+                      key: const Key('bunny.task.history'),
+                      tooltip: lookupL10n(Localizations.localeOf(context)).bunnyHistorySearch,
+                      icon: const Icon(Icons.search_rounded),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BunnyHistoryPage(call: widget.call, task: widget.sessionId),
+                        ),
+                      ),
+                    ),
+                    if (MediaQuery.sizeOf(context).width >= 500)
+                      IconButton(
+                        key: const Key('bunny.task.refresh'),
+                        tooltip: zh ? '刷新任务' : 'Refresh task',
+                        icon: const Icon(Icons.refresh_rounded),
+                        onPressed: _loading ? null : _load,
                       ),
                   ],
                 ),
               ),
-              actions: [
-                if (_task != null && MediaQuery.sizeOf(context).width >= 500) _StateChip(state: _task!.state, zh: zh),
-                if (_task != null && _isActive(_task!.state))
-                  IconButton(
-                    key: const Key('bunny.task.stop'),
-                    tooltip: labels.bunnyWorkspaceStop,
-                    onPressed: _stopping || _appending || _task!.interruptVersion == null ? null : () => _stopTask(),
-                    icon: const Icon(Icons.stop_circle_outlined),
-                  ),
-                TaskFilesAction(call: widget.call, session: widget.sessionId),
-                IconButton(
-                  key: const Key('bunny.task.history'),
-                  tooltip: lookupL10n(Localizations.localeOf(context)).bunnyHistorySearch,
-                  icon: const Icon(Icons.search_rounded),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => BunnyHistoryPage(call: widget.call, task: widget.sessionId),
-                    ),
-                  ),
-                ),
-                if (MediaQuery.sizeOf(context).width >= 500)
-                  IconButton(
-                    key: const Key('bunny.task.refresh'),
-                    tooltip: zh ? '刷新任务' : 'Refresh task',
-                    icon: const Icon(Icons.refresh_rounded),
-                    onPressed: _loading ? null : _load,
-                  ),
-              ],
             ),
             body: SafeArea(
               top: false,

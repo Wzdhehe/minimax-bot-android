@@ -159,8 +159,24 @@ class BunnyGlassBackdrop extends StatelessWidget {
   }
 }
 
-/// Keep scrolled text faintly visible below the toolbar and lift the tint
-/// toward the system icons. Only the backdrop fades, never the controls.
+/// Opaque controls stay readable independently of the content scrolling below.
+Color bunnyTopFill(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? const Color(0xFF303030) : Colors.white;
+
+BorderSide bunnyTopEdge(BuildContext context) => BorderSide(
+  color: Theme.of(context).brightness == Brightness.dark ? const Color(0x26FFFFFF) : const Color(0x1A000000),
+  width: .5,
+);
+
+ButtonStyle bunnyTopButton(BuildContext context) => IconButton.styleFrom(
+  backgroundColor: bunnyTopFill(context),
+  disabledBackgroundColor: bunnyTopFill(context),
+  foregroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+  side: bunnyTopEdge(context),
+  shape: const CircleBorder(),
+);
+
+/// A single surface tint behind the toolbar. Never sample the scrolling list.
 class BunnyFadingGlassBackdrop extends StatelessWidget {
   const BunnyFadingGlassBackdrop({super.key, required this.child});
 
@@ -174,51 +190,23 @@ class BunnyFadingGlassBackdrop extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final inset = MediaQuery.paddingOf(context).top;
     final edge = inset / (inset + kToolbarHeight);
-    final stops = [0.0, edge, edge + (1 - edge) * .48, edge + (1 - edge) * .8, 1.0];
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: contrast
-                ? ColoredBox(color: surface)
-                : ClipRect(
-                    child: ShaderMask(
-                      key: const Key('bunny.fading.glass.fade'),
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (bounds) => LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: stops,
-                        colors: const [
-                          Color(0xff000000), Color(0xfa000000), Color(0xcd000000),
-                          Color(0x65000000), Color(0x00000000),
-                        ],
-                      ).createShader(bounds),
-                      child: BackdropFilter(
-                        filterConfig: const ImageFilterConfig.blur(sigmaX: 3, sigmaY: 3, bounded: true),
-                        child: DecoratedBox(
-                          key: const Key('bunny.fading.glass.fill'),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              stops: stops,
-                              colors: [
-                                for (final alpha in dark
-                                    ? const [.96, .87, .67, .43, .0]
-                                    : const [.94, .82, .58, .34, .0])
-                                  surface.withValues(alpha: alpha),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-          ),
+    return DecoratedBox(
+      key: const Key('bunny.fading.glass.fill'),
+      decoration: BoxDecoration(
+        color: contrast ? surface : null,
+        gradient: contrast ? null : LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0, edge, edge + (1 - edge) * .48, edge + (1 - edge) * .8, 1],
+          colors: [
+            for (final alpha in dark
+                ? const [.96, .85, .54, .17, .0]
+                : const [.94, .80, .47, .14, .0])
+              surface.withValues(alpha: alpha),
+          ],
         ),
-        child,
-      ],
+      ),
+      child: child,
     );
   }
 }
