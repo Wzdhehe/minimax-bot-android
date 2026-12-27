@@ -20,7 +20,7 @@
 +  if (name === 'web_search') return webSearchQuestion(params);
    if (name === 'web_fetch') return '允许 Bunny 访问以下公开网页？\n' + webInput(name,params).url;
    if (name === 'write') return 'Bunny 请求覆盖交付文件「' + target.target + '」的全部内容，是否允许？';
-@@ -1215,5 +1216,14 @@
+@@ -1215,5 +1216,15 @@
    if(run.role==='task' && checkpoint?.track)turnFiles.store=checkpoint.track(turnFiles.store);
    const recoveredFiles=run.role==='task'?checkpoint?.evidence?.(turnFiles.store):'';
 -  turnFiles.web = (name,params) => webResult(client,run.model,signal,name,params);
@@ -30,13 +30,14 @@
 +      run.browser=false;
 +      run.refreshBrowser=null;
 +      run.blockBrowser?.();
++      run.browserAllowed=()=>false;
 +    }
 +    return result;
 +  }
 +  turnFiles.web = (name,params) => executeWeb(name,params);
    run.fileIds = createdFiles;
    const continuity=run.role==='task' && !run.peerOnly ? progress?.continuity : undefined;
-@@ -1308,4 +1318,8 @@
+@@ -1308,4 +1319,8 @@
              result = JSON.stringify({ok:false,error:cronError(error)});
            }
 +        } else if (run.permission.action==='web_search' && webInput('web_search',run.permission.params)?.encyclopedia) {
@@ -45,17 +46,15 @@
 +          result=await executeWeb(grant.action,grant.params,grant.params);
          } else result = await executeDeliverable(run.permission.action, run.permission.params, turnFiles, createdFiles,
            { targetVersion: run.permission.targetVersion, zipBudget: attachmentBudget });
-@@ -1347,5 +1361,5 @@
-       isRemote(run.permission.action)?JSON.stringify({ok:outcome==='executed'}):result);
-     run.permissionResultOutcome = outcome;
--    if ((run.permission.action==='browser' || isWeb(run.permission.action)) && outcome==='denied') {
-+    if ((run.permission.action==='browser' || isWeb(run.permission.action)) && outcome!=='executed') {
+@@ -1349,4 +1364,5 @@
+     if ((run.permission.action==='browser' || isWeb(run.permission.action)) && outcome==='denied') {
        // This reply may explain the denial but cannot re-route the same action.
++      if (isWeb(run.permission.action)) run.blockBrowser?.();
        run.webDenied=true;
+       run.browser=false;
 --- a/dsh-go/tooling/android-node-probe/test-bunny-tools.mjs
 +++ b/dsh-go/tooling/android-node-probe/test-bunny-tools.mjs
-@@ -1227,3 +1227,18 @@
-   assert.deepEqual(b.tools,c.tools);
+@@ -1228,2 +1228,41 @@
    assert.ok(!requestToolNames(b,apiFormat).includes('rename_folder'));
  }
 +for(const role of ['assistant','task']) for(const mode of ['default','auto','bypassPermissions']){
@@ -73,3 +72,27 @@
 + }
 +}
 +console.log('PASS Wikipedia consent');
++for (const mode of ['auto','bypassPermissions']) {
++  const model=modelFor('anthropic-messages');
++  const run={model,role:'task',source:{sessionId:'s',kind:'task'},permissionMode:mode,browser:true};
++  const ctx={check(){},input:[{role:'user',content:'public information'}]};
++  const steps=[toolEvents(model.apiFormat,'web_search',{query:'Moon'}),
++    toolEvents(model.apiFormat,'browser',{action:'navigate',input:{url:'https://example.org/'}})];
++  const client=scriptedClient(steps), stream=client.stream.bind(client);
++  const sent=[];
++  client.stream=async x=>{
++    if(!x.web) return stream(x);
++    sent.push(x.web);
++    throw Object.assign(Error('fixture'),{code:'provider_rate_limit'});
++  };
++  await coordinate(run,{...ctx,client},()=>{});
++  if(mode==='auto'){
++    const approval=run.ask.permission;
++    delete run.ask;
++    await coordinate(Object.assign(run,{permission:{...approval,allow:true}}),{...ctx,client},()=>{});
++  }
++  assert.deepEqual(sent,[{query:'Moon'}]);
++  assert.equal(run.ask,undefined);
++  assert.equal(steps.length,0);
++}
++console.log('PASS search failure blocks unsolicited browser');

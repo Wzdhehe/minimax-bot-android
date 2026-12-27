@@ -7,9 +7,10 @@ import java.net.InetAddress
 import java.net.Proxy
 import java.net.URI
 import java.net.URLDecoder
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Response
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -88,20 +89,26 @@ internal class BunnyWeb : Closeable, MmxTransport {
     // Only anonymous GETs carry a trail. One OkHttp call shares its deadline
     // and cancellation across all hops. Never forward authenticated headers.
     private val fetchClient = client.newBuilder().addInterceptor { chain ->
-        var request = chain.request()
+        follow(chain.request(), chain::proceed)
+    }.build()
+
+    internal fun follow(initial: Request, proceed: (Request) -> Response): Response {
+        var request = initial
+        require(request.method == "GET" && request.headers.size == 0)
         val trail = requireNotNull(request.tag(Trail::class.java))
         val visited = mutableSetOf(request.url.toString())
-        var response = chain.proceed(request)
+        var response = proceed(request)
         while (response.code in setOf(301, 302, 303, 307, 308)) {
             val location = response.use { requireNotNull(it.header("Location")) }
             val next = PublicWeb.next(request.url.toString(), location, visited.size - 1)
             require(visited.add(next))
             request = Request.Builder().url(next).get().build()
             trail.source = next
-            response = chain.proceed(request)
+            response = proceed(request)
         }
-        response
-    }.build()
+        return response
+    }
+
     fun prepare(provider: NativeProvider, web: JSONObject): Request {
         val keys = web.keys().asSequence().toSet()
         val builder = Request.Builder()
@@ -174,8 +181,7 @@ internal class BunnyWeb : Closeable, MmxTransport {
     fun result(provider: NativeProvider, request: Request, response: ProviderResponse): JSONObject {
         val encyclopedia = request.tag(Encyclopedia::class.java)
         val search = request.method == "POST" || encyclopedia != null
-        if (response.status == 429) throw ModelBrokerFailure(ModelBrokerCode.RATE_LIMIT)
-        if (response.status !in 200..299) throw ModelBrokerFailure(ModelBrokerCode.PROVIDER_REJECTED)
+        if (response.status !in 200..299) throw ModelBrokerFailure(providerStatus(response.status))
         val type = response.contentType?.substringBefore(';')?.trim()?.lowercase()
         require(if (search) type == "application/json" else
             type in setOf("text/plain","text/html","text/markdown","text/csv","application/json","application/xhtml+xml"))

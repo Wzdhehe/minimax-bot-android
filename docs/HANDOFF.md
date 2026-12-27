@@ -1278,3 +1278,7 @@ C 的五次提交通过 bundle 导入至 cc854a27，24 个文件逐一比对一�
 ### V7 Web / 浏览器 · fix/v7-web-browser
 - 卡片接管全屏后输入 HTTPS 地址或停止加载，独立于停止任务。模型 close 复用 close_tab。切页后撤销旧文档回调，校验最终 URL，遇到受保护页面交人。保留 CSP 和同域隔离。
 - 宿主 JVM 148、配套 Node 64、工具/审批/浏览器 Node 45、Flutter 14、Chromium 16 组以及主聊/派工 Linux Preview 两条模拟链通过。课程为本地动画课和模拟人工交还，未做真实登录、视频站或设备验收。
+
+### V7 Web / 联测收尾 · fix/v7-web-browser
+- 搜索/抓取共用 providerStatus，增加真实重定向循环的模拟响应、主机及错误矩阵。JVM 累计 150 通过，配套 Node 64、工具专项 45 通过。最终接线补丁在干净副本验证允许、拒绝和限流后阻断浏览器，两项 Linux Preview 再跑通过。
+- 详见 docs/qa/bunny-v7-web-browser.md。C 入口待单独合入 docs/qa/v7-web-c-wiring.patch，合入前不会向模型公布百科选项。Flutter 使用宿主缓存的 test_api 0.7.12，未提交生成文件或依赖更改。真实服务与设备均未验收。

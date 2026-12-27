@@ -4,6 +4,9 @@ package io.github.ccch1mneyyy.dsh_app.model
 import java.net.InetAddress
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.Protocol
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONObject
@@ -53,7 +56,7 @@ class BunnyWebTest {
     }
 
     @Test fun limitedSearchIsKeylessAndExplicit() = BunnyWeb().use { web ->
-        val third = NativeProvider("openai-chat", "https://chat.example.org", key)
+        val third = NativeProvider("openai-completions", "https://chat.example.org", key)
         val input = JSONObject().put("encyclopedia", "zh").put("term", "科学 &limit=99")
         val req = web.prepare(third, input)
         assertEquals("zh.wikipedia.org",req.url.host)
@@ -77,6 +80,47 @@ class BunnyWebTest {
             assertTrue(target,runCatching { PublicWeb.next(from,target,0) }.isFailure)
         }
         assertTrue(runCatching { PublicWeb.next(from,"/b",4) }.isFailure)
+    }
+
+    @Test fun anonymousRedirectChainIsBoundedAndReportsFinalSource() = BunnyWeb().use { web ->
+        fun fetch() = web.prepare(provider,JSONObject().put("url","https://example.org/a"))
+        fun reply(request:Request, next:String?):Response {
+            assertEquals(0,request.headers.size)
+            return Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(if(next==null) 200 else 302).message("fixture")
+                .apply { if(next!=null) header("Location",next) }
+                .header("Set-Cookie","fixture=ignored").body("".toResponseBody()).build()
+        }
+        val page=fetch()
+        var calls=0
+        web.follow(page) { req -> reply(req,if(++calls==5) null else "/hop$calls") }.close()
+        assertEquals(5,calls)
+        assertEquals("https://example.org/hop4",web.result(provider,page,data("ok","text/plain")).getString("source"))
+        for (redirect in listOf("/a","https://other.example.org/","/path?token=unsafe","/loop")) {
+            calls=0
+            assertThrows(IllegalArgumentException::class.java) {
+                web.follow(fetch()) { req ->
+                    calls++
+                    reply(req,if(redirect=="/loop") "/loop$calls" else redirect)
+                }
+            }
+            assertEquals(if(redirect=="/loop") 5 else 1,calls)
+        }
+    }
+
+    @Test fun chatIdentityIsIndependentFromSearchEntitlement() = BunnyWeb().use { web ->
+        for(host in listOf("agent.minimax.cn/mavis/api/v1/llm/v1","third.example.org",
+                "api.minimax.cn","api.minimax.io","api.minimaxi.com")) {
+            val chat=NativeProvider("openai-completions","https://$host",key)
+            val search=runCatching { web.prepare(chat,JSONObject().put("query","public")) }
+            assertEquals(host.startsWith("api."),search.isSuccess)
+            val read=web.prepare(chat,JSONObject().put("url","https://example.org/doc"))
+            assertEquals(0,read.headers.size)
+            for(status in listOf(402,403,408,429,503)) {
+                val failure=assertThrows(ModelBrokerFailure::class.java) { web.result(chat,read,data("",status=status)) }
+                assertEquals(providerStatus(status),failure.code)
+            }
+        }
     }
 
     @Test fun defaultBrokerRejectsWebBeforeResolvingProvider() {

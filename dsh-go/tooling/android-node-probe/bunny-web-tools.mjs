@@ -88,7 +88,8 @@ export async function webResult(client,model,signal,name,p,approved) {
   } catch (e) {
     if (signal?.aborted) throw Error('aborted');
     const error = ['provider_rejected','provider_rate_limit','provider_timeout','provider_network',
-      'provider_quota','provider_sensitive_response','invalid_endpoint'].includes(e?.code) ? e.code :
+      'provider_quota','provider_overloaded','broker_invalid_response','missing_key',
+      'provider_sensitive_response','invalid_endpoint'].includes(e?.code) ? e.code :
       name === 'web_search' ? 'search_unavailable' : 'web_unavailable';
     return JSON.stringify({ok:false,error});
   }
