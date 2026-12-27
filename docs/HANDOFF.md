@@ -1270,3 +1270,7 @@ Flutter redesign、tasks、home_state、scrolling 共 77 项通过。静态分�
 C 的五次提交通过 bundle 导入至 cc854a27，24 个文件逐一比对一致。设置的关于分组可启动 60 秒采样，回到聊天复现后停止并导出。详细采样默认关闭。MCode 交付为 3eb06818a 历史基线，原记录与工具见 docs/research/bunny-reliability-v6 和 dsh-go/tooling/bunny-reliability/v6。长时间测试未覆盖新采样代码。
 
 复现 DEF-V6-001 后在比较前对缺失的简报追踪栏目做内存归一化。S5-14 验证过期写入和普通读取不增加 SQLite 写次数，随后有效修改仅递增一次。集成复测 Node 722、Flutter 189、Kotlin/JVM 12 全部通过。JVM 范围为诊断与通知台账及相关依赖。未构建 APK、验证完整服务接线、重跑多小时 Soak 或测量设备功耗。A2 与 B 分支单独待集成。
+
+### V7 A · 账号、模型、设置与页面性能
+
+独立分支 fix/v7-account-settings，基线 767cf15d10f5cc0d28dc2db4725f93945760574a。授权尝试按页面隔离、稳定身份去重、订阅 DeepSeek-Flash 请求 ds1214、媒体与语音凭据来源、设置分组及卡片间距已接线。保留 B 的搜索接口。C 的共享署名和刷新改动单列在 docs/qa/bunny-v7-a-c-wiring.patch，未应用。Flutter 定向 65 项、供应商 6 项、Node 59 项和 JVM 两组通过。Linux Preview 复用同 pin 的旧运行时，三个输入文件不同，须用本轮产物复验。小米 14 授权、帧时、功耗和温度尚无设备结果。详见 [V7 A 验收记录](qa/bunny-v7-account-settings.md)。
