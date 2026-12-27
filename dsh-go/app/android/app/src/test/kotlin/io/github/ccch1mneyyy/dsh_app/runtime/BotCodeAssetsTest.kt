@@ -19,6 +19,7 @@ class BotCodeAssetsTest {
     private fun assets(
         abi: String = "arm64-v8a", arch: String? = "aarch64", supported: List<String> = listOf(abi),
         pkg: String = preview, debug: Boolean = true, revision: String = pin, layout: String = "primary+bunny",
+        release: Boolean = false,
         change: (JSONObject) -> Unit = {},
     ): BotCodeAssets {
         val entries = JSONObject()
@@ -29,7 +30,7 @@ class BotCodeAssetsTest {
         val doc = JSONObject().put("schemaVersion", 1).put("pinCommit", revision).put("databaseLayout", layout)
             .put("abi", abi).put("files", entries)
         change(doc)
-        return BotCodeAssets(pkg, debug, supported, arch) { path ->
+        return BotCodeAssets(pkg, debug, supported, arch, release) { path ->
             require(path.startsWith("mbot/"))
             (if (path == "mbot/product-manifest.json") doc.toString() else path.removePrefix("mbot/")).byteInputStream()
         }
@@ -42,6 +43,17 @@ class BotCodeAssetsTest {
             assertEquals("/app/base.apk!/lib/$abi", code.nativeDirectory("/app/base.apk"))
             for ((name, path) in files) assertArrayEquals(path.toByteArray(), code.read(name))
         }
+    }
+
+    @Test fun releaseAdmissionIsBoundToNonDebugArm64Preview() {
+        val code = assets(debug = false, release = true)
+        assertEquals(RuntimeDatabaseLayout.BUNNY, code.layout)
+        for (name in files.keys) code.read(name)
+        assertThrows(IOException::class.java) { assets(release = true) }
+        assertThrows(IOException::class.java) { assets("x86_64", "amd64", debug = false, release = true) }
+        assertThrows(IOException::class.java) { assets(debug = false, release = true, layout = "primary") }
+        assertThrows(IOException::class.java) { assets(debug = false, release = true, revision = oldPin) }
+        assertThrows(IOException::class.java) { assets(debug = false, release = true) { it.put("schemaVersion", 2) } }
     }
 
     @Test fun previewRequiresDebugDualLayoutAndDedicatedPin() {

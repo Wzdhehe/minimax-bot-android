@@ -26,6 +26,10 @@ require(bunnyDefines.size <= 1 && bunnyDefines.all { it in setOf("BUNNY_PREVIEW=
     "Pass a single boolean BUNNY_PREVIEW define"
 }
 val bunnyPreview = bunnyDefines.singleOrNull() == "BUNNY_PREVIEW=true"
+val singlePreview = bunnyPreview && providers.gradleProperty("bunnySingleArm64").orNull == "true"
+val previewMode = providers.gradleProperty("bunnyBuildMode").orElse("debug").get()
+require(previewMode == "debug" || (singlePreview && previewMode in setOf("profile", "release")))
+val previewVariant = "arm64" + previewMode.replaceFirstChar { it.uppercase() }
 val mobileProducts = File(mobileTooling, if (bunnyPreview) "build/bunny-preview" else "build/product")
 
 // Optional, pre-reviewed local staging only. No network work in Gradle.
@@ -64,7 +68,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures { buildConfig = true }
     defaultConfig {
+        buildConfigField("boolean", "BUNNY_RELEASE", (singlePreview && previewMode == "release").toString())
         // Install the Bot product alongside upstream DSH without overwriting
         // its app data. The namespace stays stable for existing JNI bindings.
         applicationId = if (bunnyPreview) "io.github.ccch1mneyyy.dsh_app.bunny.preview" else "io.github.ccch1mneyyy.dsh_app.mbot"
@@ -107,7 +113,7 @@ android {
         getByName("main").java.srcDirs(File(ubuntuModule, "java"), File(ubuntuModule, "client"),
             File(ubuntuModule, "android"))
         // Overlay all launcher aliases and system splash resources only for the preview.
-        if (bunnyPreview) getByName("debug").apply {
+        if (bunnyPreview) getByName(previewMode).apply {
             res.srcDir("src/bunny/res")
             manifest.srcFile("src/bunny/AndroidManifest.xml")
             assets.srcDir("src/bunny/assets")
@@ -163,16 +169,27 @@ android {
             // Ours on top of Flutter's: phone control's privileged process and
             // its TLS libraries are reached by class name (see the file).
             proguardFiles("proguard-rules.pro")
+            if (bunnyPreview) {
+                // Flutter enables both by default. Qualify AOT independently first.
+                isShrinkResources = false
+                isMinifyEnabled = false
+                isDebuggable = false
+                signingConfig = null // Sign outside Gradle, never with a debug fallback.
+            }
+        }
+        if (bunnyPreview) getByName("profile") {
+            isDebuggable = true
+            signingConfig = null
         }
     }
 }
 
 // Keep unrelated variants out of AGP's native dependency graph for the single APK.
 // All existing staging and pre-build checks still apply to the selected variant.
-if (bunnyPreview && providers.gradleProperty("bunnySingleArm64").orNull == "true") {
+if (singlePreview) {
     require(ubuntuMode == "required" && ubuntuBundle != null)
     androidComponents.beforeVariants(androidComponents.selector().all()) { variant ->
-        if (variant.name != "arm64Debug") variant.enable = false
+        if (variant.name != previewVariant) variant.enable = false
     }
 }
 
@@ -182,7 +199,7 @@ ubuntuBundle?.let { bundle ->
         commandLine(providers.gradleProperty("mbotPython").orElse("python3").get(),
             "-B", "verify_bundle.py", File(bundle,"boot").absolutePath, File(bundle,"engine").absolutePath)
     }
-    tasks.configureEach { if (name == "preArm64DebugBuild") dependsOn(checkUbuntu) }
+    tasks.configureEach { if (name in setOf("preArm64DebugBuild", "preArm64ProfileBuild", "preArm64ReleaseBuild")) dependsOn(checkUbuntu) }
 }
 
 // A missing or stale product assembly is a build failure, not an apparently
@@ -199,8 +216,9 @@ for ((flavor, abi) in listOf("X64" to "x86_64", "Arm64" to "arm64-v8a")) {
     tasks.configureEach {
         if (name.startsWith("pre${flavor}") && name.endsWith("Build")) {
             dependsOn(verifier)
-            if (bunnyPreview && name !in setOf("preX64DebugBuild", "preArm64DebugBuild")) {
-                doFirst { error("Bunny Preview requires x64 or arm64 debug") }
+            if (bunnyPreview && name != "pre${previewVariant.replaceFirstChar { it.uppercase() }}Build" &&
+                !(name == "preX64DebugBuild" && !singlePreview)) {
+                doFirst { error("Unexpected Bunny Preview variant") }
             }
         }
     }

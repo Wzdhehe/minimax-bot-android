@@ -46,6 +46,7 @@ if __name__ == '__main__':
     mode.add_argument('--fetch', action='store_true', help='fetch pinned build inputs on this host')
     mode.add_argument('--verify-only', action='store_true')
     mode.add_argument('--build-apk', action='store_true', help='local build host only, requires verified Node/SQLite staging')
+    parser.add_argument('--mode', choices=('debug', 'profile', 'release'), default='debug')
     a = parser.parse_args()
     output = a.out.absolute()
     prepare(a.cache.resolve(), output, a.fetch, a.verify_only)
@@ -53,6 +54,9 @@ if __name__ == '__main__':
     if a.build_apk:
         env = dict(os.environ, ORG_GRADLE_PROJECT_bunnyUbuntuBundle=str(output),
                    ORG_GRADLE_PROJECT_bunnyUbuntuMode='required')
-        subprocess.run(['flutter', 'build', 'apk', '--debug', '--target-platform', 'android-arm64',
+        env['ORG_GRADLE_PROJECT_bunnyBuildMode'] = a.mode
+        if a.mode != 'debug':
+            env['ORG_GRADLE_PROJECT_bunnySingleArm64'] = 'true'
+        subprocess.run(['flutter', 'build', 'apk', '--'+a.mode, '--target-platform', 'android-arm64',
                         '--flavor', 'arm64', '--dart-define=BUNNY_PREVIEW=true'],
                        cwd=DSH/'app', env=env, check=True)

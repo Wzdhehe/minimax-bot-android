@@ -18,6 +18,7 @@ internal class BotCodeAssets(
     debuggable: Boolean,
     supportedAbis: List<String>,
     processArch: String?,
+    releasePreview: Boolean = false,
     private val open: (String) -> InputStream,
 ) {
     constructor(context: Context) : this(
@@ -25,6 +26,7 @@ internal class BotCodeAssets(
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
         Build.SUPPORTED_ABIS.toList(),
         if (Process.is64Bit()) System.getProperty("os.arch") else null,
+        io.github.ccch1mneyyy.dsh_app.BuildConfig.BUNNY_RELEASE,
         { path -> context.assets.open(path) },
     )
 
@@ -50,7 +52,10 @@ internal class BotCodeAssets(
         if (manifest.getString("pinCommit") != pinCommit) throw IOException("bot_assets_invalid")
         layout = RuntimeDatabaseLayout.fromManifest(manifest.opt("databaseLayout"))
         abi = manifest.getString("abi")
-        if (preview && (!debuggable || layout != RuntimeDatabaseLayout.BUNNY || manifest.optInt("schemaVersion") != 1))
+        // Only the dedicated ARM64 build can opt into non-debug admission.
+        if (releasePreview && (!preview || debuggable || abi != "arm64-v8a"))
+            throw IOException("bot_assets_invalid")
+        if (preview && ((!debuggable && !releasePreview) || layout != RuntimeDatabaseLayout.BUNNY || manifest.optInt("schemaVersion") != 1))
             throw IOException("bot_assets_invalid")
         // A device may advertise translated ABIs. Preview loads directly from
         // this process's signed APK and must match the running 64-bit VM.

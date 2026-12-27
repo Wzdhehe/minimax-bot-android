@@ -1244,3 +1244,7 @@ V5 Chief 阶段：assignment_create 可附 review_risk。仅风险模式下，�
 V5 项目简报阶段：删除文本前缀分类和关键词打分。用户追加只留原事件指针，报告以摘录保留，确认事项走已有分栏写入和审批。修复写入空栏目后读取导致版本额外递增。Node 综合 625 项、Linux Preview 四个脚本均通过。详见 docs/qa/bunny-v5-model-decisions.md。
 
 V5 最终复测：Flutter notes、permission panel、tasks、browser 共 70 项通过。审计表与 D 类保护迁移计划见 [自然语言决策审计](qa/bunny-v5-model-decisions.md)。真实模型语义效果和 Android 真机未验证。
+
+## V6 B · Release AOT
+
+从 15f270868 独立开发。第一阶段保留默认 Debug，增加双环境 ARM64 Profile / Release 选择和仅限专用构建的非调试资源准入。JVM BotCodeAssetsTest 6 项通过（本地模拟生成的 BuildConfig），尚无 SDK / Guest 暂存，未产出 APK。AOT 不使用 Gradle 调试签名。
