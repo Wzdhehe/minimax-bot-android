@@ -119,13 +119,13 @@ def verify_staging(record):
     product.matches(staged / 'assets/mbot/bootstrap.cjs', common.digest(product.NATIVE / 'bootstrap.cjs'))
 
 
-def apk_gate(sdk, apk):
+def apk_gate(sdk, apk, mode='debug'):
     record, _ = provenance()
     verify_staging(record)
     ndk = sdk / 'ndk' / consumer.NDK_REVISION
     check_ndk(ndk)
     before = common.digest(apk)
-    certificate = runner['verify_apk'](sdk, apk)
+    certificate = runner['verify_apk'](sdk, apk, mode)
     exe = '.exe' if sys.platform == 'win32' else ''
     aapt = sdk / 'build-tools/36.0.0' / ('aapt2' + exe)
     backup_manifest(common.output(aapt, 'dump', 'xmltree', apk, '--file', 'AndroidManifest.xml'))
@@ -147,6 +147,7 @@ def apk_gate(sdk, apk):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['pins', 'recipes', 'inputs', 'prepare', 'verify', 'apk'])
+    parser.add_argument('--build-mode', choices=['debug', 'profile', 'release'], default='debug')
     for name in ('sdk', 'node', 'sqlite', 'source', 'apk', 'mobile'):
         parser.add_argument('--' + name, type=lambda s: Path(s).resolve())
     args = parser.parse_args()
@@ -170,7 +171,10 @@ def main():
     check_ndk(args.sdk / 'ndk' / consumer.NDK_REVISION)
     if args.mode == 'apk':
         require(args.apk, 'apk_required')
-        apk_gate(args.sdk, args.apk)
+        import build_mode
+        cert, _ = apk_gate(args.sdk, args.apk, args.build_mode)
+        build_mode.signer(args.build_mode, cert)
+        build_mode.verify(args.apk, args.build_mode)
         return
     if args.mode == 'prepare':
         runner['prepare'](args.sdk, args.node, args.sqlite, args.source)

@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import gate
 import apk_inventory
+import build_mode
 
 ROOT = Path(__file__).resolve().parents[3]
 PROBE = ROOT / 'dsh-go/tooling/android-node-probe'
@@ -91,11 +92,13 @@ def inputs(tmp):
     require(sha(tmp/'sqlite.tgz') == sql['sha256'], 'sqlite_digest')
 
 
-def manifest(xml):
+def manifest(xml, mode=None):
     root = ET.fromstring(xml)
     require(root.get('package') == PACKAGE, 'wrong_package')
     app = root.find('application')
     permissions = sorted({p.get(ANDROID+'name') for p in root.findall('uses-permission')})
+    if mode is not None:
+        build_mode.merged(root, ANDROID, mode, permissions)
     forbidden = {'WRITE_SECURE_SETTINGS','MANAGE_EXTERNAL_STORAGE','READ_PHONE_STATE'}
     require(not any(p.split('.')[-1] in forbidden for p in permissions), 'unsafe_permission')
     components = {c.get(ANDROID+'name'):c for c in app if c.tag in
@@ -167,29 +170,38 @@ def guest_storage(path):
 
 def report(tmp, path):
     sdk=Path(os.environ['ANDROID_HOME'])
-    cert,digest=gate.apk_gate(sdk,path)
-    meta=manifest(output('apkanalyzer','manifest','print',path))
+    mode=os.environ.get('BUNNY_MODE','debug')
+    cert,digest=gate.apk_gate(sdk,path,mode)
+    signing=build_mode.signer(mode,cert)
+    flutter=build_mode.verify(path,mode)
+    meta=manifest(output('apkanalyzer','manifest','print',path),mode)
     sizes,extra=inspect(path)
     commit=output('git','rev-parse','HEAD')
     run=os.environ['GITHUB_RUN_ID']
     dest=tmp/'release'
     dest.mkdir()
-    apk=dest/f'Bunny-Mobile-ARM64-Preview-{commit[:12]}.apk'
+    apk=dest/build_mode.apk_name(mode,commit)
     shutil.copyfile(path,apk)
     require(sha(apk)==digest,'changed_apk')
     info=dict(**meta,commit=commit,run=run,nodeRun=os.environ['NODE_RUN'],sha256=digest,
-              bytes=apk.stat().st_size,certificateSHA256=cert,variant='arm64Debug',signing='ephemeral debug')
+              bytes=apk.stat().st_size,certificateSHA256=cert,variant='arm64'+mode.title(),
+              mode=mode,shortCommit=commit[:12],signing=signing,flutter=flutter,
+              nodeArchiveSHA256=gate.provenance()[0]['archiveSha256'],
+              checks=['zipalign -P 16 4','ELF PT_LOAD / DT_NEEDED','signed APK','isolated services',
+                      'staged Node full ICU and SQLite','Flutter engine and Dart mode'])
     (dest/'BUILD-INFO.json').write_text(json.dumps(info,indent=2)+'\n')
     lines=['# APK size','', '| Module | APK bytes |','|---|---:|']
     lines += [f'| {k} | {v} |' for k,v in sorted(sizes.items())]
     lines += ['',f'Download and minimum installed APK footprint {apk.stat().st_size} bytes.',
               f'First extraction estimate up to {extra} bytes for bundled mbot assets, excluding user data and ART.',
               guest_storage(apk)]
-    lines += apk_inventory.release_summary(apk, digest)
+    lines += apk_inventory.release_summary(apk, digest, dest/'APK-INVENTORY.json')
     (dest/'APK-SIZE-REPORT.md').write_text('\n'.join(lines)+'\n')
-    (dest/'TEST-REPORT.md').write_text(f'''Bunny ARM64 Debug Preview · {commit}
+    (dest/'TEST-REPORT.md').write_text(f'''Bunny ARM64 {mode.title()} Preview · {commit}
 
-Temporary debug certificate {cert}. Different certificates require uninstalling and may erase data.
+{signing}, certificate SHA256 {cert}. Version {meta["version"]} ({meta["code"]}).
+Only update with an identical package, signer and newer versionCode. Stop on mismatch.
+Never uninstall or clear data for this test. Debuggable builds are for dedicated test devices only.
 APK SHA-256 {digest}. ARM64 gate, isolated services, signatures, Ubuntu and 16 KiB static checks passed.
 No Android or Xiaomi device validation. Do not enable accessibility for first tests.
 ''')

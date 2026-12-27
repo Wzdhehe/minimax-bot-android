@@ -121,9 +121,11 @@ def check_zip(apk, summary, system_libs):
     return len(libs)
 
 
-def check_manifest(badging, tree):
+def check_manifest(badging, tree, mode='debug'):
     require(re.search(r"^package: name='" + re.escape(PACKAGE) + "'", badging, re.M), 'wrong_package')
-    require(re.search(r'^application-debuggable\s*$', badging, re.M), 'not_debuggable')
+    require(mode in ('debug', 'profile', 'release'), 'invalid_build_mode')
+    debug = bool(re.search(r'^application-debuggable\s*$', badging, re.M))
+    require(debug == (mode != 'release'), 'unexpected_debuggable')
     # aapt2 prints numeric booleans with optional "(type 0x12)" prefixes.
     services = re.split(r'(?m)^\s*E: service\b', tree)[1:]
     entries = [re.split(r'(?m)^\s*E:', service, maxsplit=1)[0] for service in services]
@@ -135,7 +137,7 @@ def check_manifest(badging, tree):
                           matches[0], re.M | re.I), 'wrong_service_flags')
 
 
-def verify_apk(sdk, apk):
+def verify_apk(sdk, apk, mode='debug'):
     summary = product.verify(STAGED, ABI, preview=True)
     tools = sdk / 'build-tools/36.0.0'
     exe = '.exe' if sys.platform == 'win32' else ''
@@ -145,7 +147,7 @@ def verify_apk(sdk, apk):
     certs = re.findall(r'^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$', signature, re.M)
     require(len(certs) == 1, 'expected_one_signer')
     check_manifest(common.output(aapt, 'dump', 'badging', apk),
-                   common.output(aapt, 'dump', 'xmltree', apk, '--file', 'AndroidManifest.xml'))
+                   common.output(aapt, 'dump', 'xmltree', apk, '--file', 'AndroidManifest.xml'), mode)
     common.output(tools / ('zipalign' + exe), '-c', '-P', '16', '4', apk)
     platforms = product.document(sdk / 'ndk' / consumer.NDK_REVISION / 'meta/system_libs.json')
     count = check_zip(apk, summary, {name for name, api in platforms.items() if int(api) <= 26})

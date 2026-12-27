@@ -191,11 +191,13 @@ def check(report, baseline=None, limit=None):
         errors.append('APK exceeds budget')
 
 
-def release_summary(path, expected_sha):
+def release_summary(path, expected_sha, destination=None):
     result = summarize(audit(path))
     check(result)
     if result['issues'] or result['sha256'] != expected_sha:
         raise ValueError('APK inventory mismatch: '+str(result['issues'][:4]))
+    if destination:
+        destination.write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
     lines = ['', '## Exclusive entry totals (bytes)', '',
              '| Category | Entries | ZIP payload | Expanded |',
              '|---|---:|---:|---:|']

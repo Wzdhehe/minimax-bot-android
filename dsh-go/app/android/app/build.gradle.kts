@@ -179,7 +179,7 @@ android {
         }
         if (bunnyPreview) getByName("profile") {
             isDebuggable = true
-            signingConfig = null
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
