@@ -485,6 +485,40 @@ class BunnyLog {
     };
   }
 
+  // Export only. The channel is not part of the activity-driven sample.
+  Future<Map<String, Object>> _storage() async {
+    const unavailable = <String, Object>{'complete': false};
+    try {
+      final raw = await const MethodChannel('dsh/diagnostics')
+          .invokeMethod<Object?>('bunnyStorage')
+          .timeout(const Duration(seconds: 2));
+      if (raw is! Map || raw['groups'] is! Map || raw['total'] is! Map) return unavailable;
+      Map<String, int> counters(Map data, List<String> keys) => {
+        for (final key in keys)
+          if (data[key] is int && data[key] >= 0) key: data[key] as int,
+      };
+      const sizes = ['files', 'directories', 'logicalBytes', 'allocatedBytes'];
+      const categories = [
+        'webView', 'cache', 'codeCache', 'ubuntuKernel', 'ubuntuRoot', 'ubuntuStaging',
+        'ubuntuOtherCache', 'ubuntuJobs', 'ubuntuTransfer', 'ubuntuOther', 'backups',
+        'wal', 'sqliteAux', 'databases', 'workspace', 'botState', 'mmx', 'logs',
+        'legacyStaging', 'legacyRuntime', 'preferences', 'flutter', 'otherPrivate', 'other',
+      ];
+      final groups = raw['groups'] as Map;
+      return {
+        'complete': raw['complete'] == true,
+        ...counters(raw, ['baseApkBytes', 'visited', 'elapsedMs', 'errors', 'skipped', 'duplicates']),
+        'total': counters(raw['total'] as Map, sizes),
+        'groups': {
+          for (final key in categories)
+            if (groups[key] is Map) key: counters(groups[key] as Map, sizes),
+        },
+      };
+    } catch (_) {
+      return unavailable;
+    }
+  }
+
   Future<String> report({Future<Object?> Function()? runtimeTrace}) async {
     Object? raw;
     if (runtimeTrace != null) {
@@ -525,6 +559,7 @@ class BunnyLog {
       'requests': _requests,
       'uiProcessSamples': _samples.toList(),
       'frameStages': _frames,
+      'storage': await _storage(),
       'processRssBytes': ProcessInfo.currentRss,
       'runtime': {'phase': _safe(status?['phase']), 'code': _safe(status?['code'])},
       'errors': [
@@ -568,7 +603,7 @@ Future<void> exportBunnyLog(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  zh ? '包含近期请求、审批和工具状态、脱敏错误码、设备型号及性能采样。无聊天正文、附件或密钥。请核对后选择保存位置。' : 'Recent requests, approval and tool status, sanitized error codes, device model and performance samples. No chat text, attachments or keys. Review before saving.',
+                  zh ? '包含近期请求、审批和工具状态、脱敏错误码、设备型号、分类存储统计及性能采样。无聊天正文、附件或密钥。请核对后选择保存位置。' : 'Recent requests, approval and tool status, sanitized error codes, device model, storage totals and performance samples. No chat text, attachments or keys. Review before saving.',
                 ),
                 const Divider(),
                 SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),

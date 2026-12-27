@@ -30,6 +30,34 @@ void main() {
       (call) async => {'phase': 'failed', 'code': 'bot_bootstrap_failed', 'token': 'secret'},
     );
   });
+  testWidgets('only explicit reports request storage and export numeric categories', (tester) async {
+    final log = BunnyLog();
+    var scans = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('dsh/diagnostics'),
+      (call) async {
+        if (call.method != 'bunnyStorage') return {};
+        scans++;
+        return {
+          'complete': false, 'visited': 5, 'secret': '/private',
+          'total': {'logicalBytes': 123, 'allocatedBytes': 512},
+          'groups': {
+            'secret': {'files': 8},
+            'wal': {'files': 1, 'path': '/private', 'logicalBytes': 'secret'},
+          },
+        };
+      },
+    );
+    await log.sample(force: true);
+    expect(scans, 0);
+    final data = jsonDecode(await log.report())['storage'];
+    expect(scans, 1);
+    expect(data['complete'], isFalse);
+    expect(data['groups'], {'wal': {'files': 1}});
+    expect(data['total']['allocatedBytes'], 512);
+    expect(jsonEncode(data), isNot(contains('/private')));
+  });
+
 
   testWidgets('context metrics export only bounded counters and known labels', (tester) async {
     final log = BunnyLog();

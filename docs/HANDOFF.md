@@ -1212,3 +1212,7 @@ Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin Phone
 接 8ac1c82。参考 DeftHand e1232773 的本地手势与动作前校验，沿用 Bunny 的单应用授权和浏览器 seek 的先查后移思路。Skydive 继续只控制分组偏好，不改工具目录或权限。新增 seek / seek_up，当前可见标签命中即停，否则最多滚动三次。每批限一个查找，含查找至多六步，展开后至多八个动作。每次滚动仍经过 PhoneSurface.step，重复页面、撤销、过期、窗口异常和失败都停止，不自动重放。不在设备上保存新快照。查找只定位，不会点击。
 条件计划若已执行步骤且跳过末尾获批的 expect，DONE 后补做该项一次。verifiedAt 只表示对应标签核验通过。未明确核验的操作不能据此推断业务成功。保留现有浏览器、截图审批及主聊/任务隔离。
 复测 Node test-bunny-{phone,dispatch-browser,browser-v4,tools,chief-runtime,permission-decisions}.mjs 62、Flutter bunny_phone 与 bunny_home 18、Kotlin PhoneFlowTest 24、Linux test-bunny-phone-chain-preview.py 1 均通过，无失败或跳过。Linux 用本地模型和设备替身验证主聊与派工、一次审批、四步顺序、重复拒绝。未测 Android 真机，未接入特权服务、虚拟屏、任意坐标注入或录制。
+
+## V5 A · 导出时分类存储统计
+
+fix/v5-storage 基于 ba558377e。仅 Bunny 主动导出使用 bunnyStorage，后台有界扫描、文件系统分配量与逻辑大小分列，数据只含固定分类和计数。Flutter 诊断 8 项、Kotlin 存储 1 项通过，未打包，设备 352 MB 构成及实际节省 UNKNOWN。[路径核查和复验](qa/bunny-v5-storage.md)
