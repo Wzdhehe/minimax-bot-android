@@ -346,6 +346,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   late final VoiceBridge voice = widget.voice ?? MethodChannelVoiceBridge();
   late final BunnySettings settings = widget.settings ?? BunnySettings();
   late final BunnyDeliverablesMirror mirror = widget.mirror ?? DeviceBunnyDeliverablesMirror();
+  final _markdownCache = BunnyMarkdownCache();
   final _widgetDraft = ValueNotifier<String?>(null);
   bool get _widgetsEnabled => (widget.taskChat?.catalog ?? data)?['widgetsEnabled']==true;
   Future<void> _setWidgets(bool enabled) async {
@@ -588,6 +589,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   @override
+  void didHaveMemoryPressure() => _markdownCache.clear();
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     bunnyLog.record('lifecycle', state.name);
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
@@ -648,6 +652,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     draft.dispose();
     _mountedRows.clear();
     _showJumpToBottom.dispose();
+    _markdownCache.clear();
     _widgetDraft.dispose();
     super.dispose();
   }
@@ -2167,6 +2172,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!mounted) return;
     // Older pages would otherwise reintroduce a deleted message on merge.
     setState(() {
+      _markdownCache.clear();
       messages = [];
       nextCursor = null;
       loadingOlder = false;
@@ -2518,6 +2524,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         },
                         markdown:(segment)=>BunnyMarkdown(
                         text: segment,
+                        cache: _markdownCache,
                         files: files,
                         onOpenFile: _openCardFile,
                         onOpenTask: (taskId) => unawaited(_openTaskFromLink(taskId)),

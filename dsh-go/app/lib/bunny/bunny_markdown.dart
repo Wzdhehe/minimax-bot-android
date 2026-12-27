@@ -11,6 +11,8 @@ import '../ui/chat/render/table_syntax.dart';
 import 'bunny_files.dart';
 import 'bunny_tasks.dart';
 
+part 'bunny_markdown_cache.dart';
+
 final RegExp _deliverWrapperTag = RegExp(r'</?deliver-assets\b[^>]*>', caseSensitive: false);
 final RegExp _mediaTag = RegExp(r'<media\b([^>]*?)/?>(?:\s*</media>)?', caseSensitive: false);
 final RegExp _fileTag = RegExp(r'<file\b([^>]*?)/?>(?:\s*</file>)?', caseSensitive: false);
@@ -99,6 +101,7 @@ class BunnyMarkdown extends StatefulWidget {
   const BunnyMarkdown({
     super.key,
     required this.text,
+    this.cache,
     this.files = const [],
     this.onOpenFile,
     this.onOpenTask,
@@ -108,6 +111,7 @@ class BunnyMarkdown extends StatefulWidget {
   });
 
   final String text;
+  final BunnyMarkdownCache? cache;
   final List<BunnyFileEntry> files;
   final ValueChanged<BunnyFileEntry>? onOpenFile;
   final ValueChanged<String>? onOpenTask, onOpenSpace, onOpenSchedule;
@@ -253,7 +257,8 @@ class _BunnyMarkdownState extends State<BunnyMarkdown> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final body = widget.style ?? TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface);
-    final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(widget._withFileLinks(bunnyNormalizeDeliverAssets(widget.text)))));
+    final prepared = widget.files.isEmpty ? widget.cache?._get(widget.text) : null;
+    final source = prepared?.source ?? _prepare(widget._withFileLinks(bunnyNormalizeDeliverAssets(widget.text)));
     TextStyle heading(double size) => TextStyle(
       fontSize: size,
       fontWeight: FontWeight.w700,
@@ -312,7 +317,9 @@ class _BunnyMarkdownState extends State<BunnyMarkdown> {
     );
     return _rendered = GptMarkdownTheme(
       gptThemeData: data,
-      child: GptMarkdown(
+      child: prepared?.paragraphs != null
+          ? Directionality(textDirection: TextDirection.ltr, child: _Prose(prepared!.paragraphs!, body))
+          : GptMarkdown(
         source,
         style: body,
         followLinkColor: false,
