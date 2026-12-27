@@ -126,11 +126,34 @@ int _jsonEnd(String s, int start) {
   return -1;
 }
 
-List<MavisPart> splitMavis(String s, {bool streaming = false}) {
+// Resume only immediately after a complete, top-level widget. At that
+// boundary inline and fence state are neutral. Preserve duplicate IDs and
+// the eight-card budget across appends, including malformed cards.
+class MavisStreamCursor {
+  String _prefix = '';
+  List<MavisPart> _parts = const [];
+  Set<String> _seen = const {};
+  int _count = 0;
+
+  List<MavisPart> append(String source) {
+    if (!source.startsWith(_prefix) || source.length > 131072) {
+      _prefix = '';
+      _parts = const [];
+      _seen = const {};
+      _count = 0;
+    }
+    return _splitMavis(source, true, this);
+  }
+}
+
+List<MavisPart> splitMavis(String s, {bool streaming = false}) => _splitMavis(s, streaming, null);
+
+List<MavisPart> _splitMavis(String s, bool streaming, MavisStreamCursor? stream) {
   if (!s.contains('<')) return [MavisPart(s)];
   if (s.length > 131072) return [const MavisPart(_failed, plain: true)];
-  final parts = <MavisPart>[], seen = <String>{};
-  int i = 0, from = 0, count = 0;
+  final parts = <MavisPart>[...?stream?._parts], seen = <String>{...?stream?._seen};
+  int i = stream?._prefix.length ?? 0;
+  int from = i, count = stream?._count ?? 0;
   String fence = '';
   var inline = 0;
   void emit(int end) {
@@ -251,6 +274,12 @@ List<MavisPart> splitMavis(String s, {bool streaming = false}) {
         }
       }
       from = i = pos;
+      if (stream != null) {
+        stream._prefix = s.substring(0, pos);
+        stream._seen = Set.of(seen);
+        stream._parts = List.of(parts);
+        stream._count = count;
+      }
     } catch (_) {
       broken();
       return parts;

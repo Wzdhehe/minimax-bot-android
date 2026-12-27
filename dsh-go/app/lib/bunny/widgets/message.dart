@@ -32,16 +32,20 @@ class WidgetMessage extends StatefulWidget {
 
 class _Segments extends State<WidgetMessage> {
   List<MavisPart>? cache;
+  MavisStreamCursor? _stream;
   @override
   void didUpdateWidget(WidgetMessage old) {
     super.didUpdateWidget(old);
-    if (old.text != widget.text || old.streaming != widget.streaming) cache = null;
+    if (!widget.streaming || !widget.eligible) _stream = null;
+    if (old.text != widget.text || old.streaming != widget.streaming || old.eligible != widget.eligible) cache = null;
   }
 
   @override
   Widget build(BuildContext context) {
     if (!widget.eligible) return widget.markdown(widget.text);
-    final parts = cache ??= splitMavis(widget.text, streaming: widget.streaming);
+    final parts = cache ??= widget.streaming
+        ? (_stream ??= MavisStreamCursor()).append(widget.text)
+        : splitMavis(widget.text);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,

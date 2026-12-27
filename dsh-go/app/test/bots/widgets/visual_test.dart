@@ -35,6 +35,27 @@ Widget page(Widget content, {bool dark = false, double scale = 1}) => MaterialAp
   ),
 );
 void main() {
+  test('stream resumes closed widgets with the same limits and output as full replay', () {
+    final stream = MavisStreamCursor();
+    final first = examples.first;
+    final card = stream.append(first).firstWhere((part) => part.envelope != null);
+    final more = stream.append('$first\ntail');
+    expect(identical(card, more.firstWhere((part) => part.envelope != null)), isTrue);
+    List<Object> snapshot(List<MavisPart> parts) => [
+      for (final p in parts) (p.text, p.pending, p.plain, p.envelope?.data.single.content),
+    ];
+    for (final text in [
+      '$first\n$first',
+      '$first\n```\n$first\n```',
+      '$first\n<mavis-widget',
+      examples.take(10).join('\n'),
+      'edit\n${examples[1]}',
+      '${examples[1]}\n${'x' * 131072}',
+      'plain',
+    ]) {
+      expect(snapshot(stream.append(text)), snapshot(splitMavis(text, streaming: true)));
+    }
+  });
   test('mixed, duplicate, fenced, inline, unsupported, malformed and interrupted', () {
     final first = examples.first;
     expect(splitMavis('plain').single.text, 'plain');
