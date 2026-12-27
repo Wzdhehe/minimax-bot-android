@@ -2,7 +2,7 @@
 // Host-side regression checks for deliverable permissions and deletion.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { coordinate, permissionAnswerAllows, permissionRequired } from './bunny-actions.mjs';
+import { coordinate, permissionRequired } from './bunny-actions.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 
 function testDb() {
@@ -226,13 +226,15 @@ assert.ok(permissionRequired('auto', 'delete_deliverable', { id: 'f1' }));
 assert.ok(permissionRequired('auto', 'delete_folder', { folder: 'a' }));
 assert.equal(permissionRequired('auto', 'rename_deliverable', { id: 'f1', newName: 'b.txt' }), null);
 assert.ok(permissionRequired('default', 'rename_deliverable', { id: 'f1', newName: 'b.txt' }));
-assert.equal(permissionAnswerAllows('允许'), true);
-assert.equal(permissionAnswerAllows('Allow'), true);
-assert.equal(permissionAnswerAllows('yes'), true);
-assert.equal(permissionAnswerAllows('拒绝'), false);
-assert.equal(permissionAnswerAllows('不允许'), false);
-assert.equal(permissionAnswerAllows('deny'), false);
-assert.equal(permissionAnswerAllows(''), false);
+// Free text is never a permission decision, even with an allow-looking prefix.
+for (const content of ['允许','Allow','yes','拒绝','不允许','deny','允许这个词是什么意思？','“yes”']) {
+  const store=fakeStore({f1:{id:'f1',name:'joke.txt',folder:'',mime:'text/plain',size:3,type:'doc'}});
+  const client=scriptedClient([toolEvents('move_deliverable',{id:'f1',folder:'Trash'})]);
+  const run={id:'p',model,read:false,worker:null,permissionMode:'default'};
+  await coordinate(run,{client,input:[{role:'user',content}],check(){},files:{store}},()=>{});
+  assert.equal(store.calls.length,0);
+  assert.equal(run.ask.status,'pending');
+}
 
 // Default mode intercepts a Trash move into a pending permission ask.
 {

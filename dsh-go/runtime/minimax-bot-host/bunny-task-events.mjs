@@ -659,6 +659,7 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
         ? view.queuedMessages.slice(0, 32).filter(v => typeof v === 'string').map(v => safeText(v, 240)) : [];
     }
     const assignment = isPlainObject(view.assignment) ? view.assignment : {};
+    if (['routine','consequential'].includes(assignment.reviewRisk)) task.reviewRisk=assignment.reviewRisk;
     if (typeof assignment.goal === 'string' && assignment.goal) task.goal = safeText(assignment.goal, 16000);
     if (typeof assignment.userWords === 'string' && assignment.userWords) task.userWords = safeText(assignment.userWords, 16000);
     task.doneWhen = Array.isArray(assignment.doneWhen)

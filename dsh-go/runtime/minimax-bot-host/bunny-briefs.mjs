@@ -170,7 +170,7 @@ export function createBriefs(db, now = Date.now, scope) {
       // Preserve user prefixes while retaining ownership of an unchanged
       // generated suffix. Never re-add a suffix the editor deleted.
       if(prior?.suffix && next[key].endsWith(prior.suffix)) continue;
-      state[key]={locked:Boolean(prior?.locked || prior?.suffix)};
+      state[key]=prior?.locked || prior?.suffix ? {locked:true} : {suffix:'',sources:[]};
     }
     store(id,current.revision,next,state);
     return read(id,false);

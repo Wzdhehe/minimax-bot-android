@@ -37,7 +37,7 @@ export const ASSIGNMENT_CREATE_LIMITS = Object.freeze({
 const CHECK_MARK = /\s*⟦check:(\{.*\})⟧\s*$/u;
 const CHECK_KINDS = new Set(['file_exists', 'contains', 'not_contains', 'heading']);
 const ALLOWED_INPUT_KEYS = new Set([
-  'callerSessionId', 'title', 'content', 'doneWhen', 'userWords', 'requestId', 'space', 'model',
+  'callerSessionId', 'title', 'content', 'doneWhen', 'userWords', 'requestId', 'space', 'model', 'reviewRisk',
 ]);
 
 function isPlainObject(value) {
@@ -139,6 +139,8 @@ export function normalizeCreateInput(input, { allowModel = true } = {}) {
       throw assignmentError('bunny_assignment_invalid');
     }
   }
+  if (input.reviewRisk !== undefined && !['routine','consequential'].includes(input.reviewRisk))
+    throw assignmentError('bunny_assignment_invalid');
   const callerSessionId = checkIdentifier(input.callerSessionId);
   const text = (value, limit, name) => {
     if (!nonEmptyText(value)) throw assignmentError('bunny_assignment_invalid');
@@ -176,6 +178,7 @@ export function normalizeCreateInput(input, { allowModel = true } = {}) {
   return {
     callerSessionId, title, content, doneWhen, userWords, requestId,
     ...(space !== undefined ? { space } : {}),
+    ...(input.reviewRisk ? {reviewRisk:input.reviewRisk} : {}),
     ...(allowModel && input.model !== undefined ? { model: input.model } : {}),
   };
 }
@@ -608,6 +611,7 @@ export function createBunnyAssignments({
       requestId: normalized.requestId,
       requestAssignerSessionId: caller.sessionId,
       goal: normalized.content,
+      ...(normalized.reviewRisk ? {reviewRisk:normalized.reviewRisk} : {}),
       doneWhen: [...normalized.doneWhen],
       userWords: normalized.userWords,
       pendingStart: { content: instruction, queuedAt: timestamp },

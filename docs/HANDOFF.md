@@ -1216,6 +1216,7 @@ Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin Phone
 ## V5 Codex B · ARM64 Preview 体积
 
 基线 ba558377e，独立分支 fix/v5-apk-size。见 [实物清单、同输入实验与复验步骤](V5-APK-SIZE.md)。历史 678a2f631fc3 实包 478,404,645 B。Guest Zstd 7 → 19，固定 2 MiB 窗口，生产函数同 CPIO 缩小 10,141,116 B，解压 SHA 一致，构建耗时上升。需重新生成 boot 资产。新增 release 静态清单、显式基准检查与 Guest 工具。宿主 40+11 通过，整包前后差及设备验证 UNKNOWN。未触发 Actions 或发布。
+
 ## V5 A · 导出时分类存储统计
 
 fix/v5-storage 基于 ba558377e。仅 Bunny 主动导出使用 bunnyStorage，后台有界扫描、文件系统分配量与逻辑大小分列，数据只含固定分类和计数。Flutter 诊断 8 项、Kotlin 存储 1 项通过，未打包，设备 352 MB 构成及实际节省 UNKNOWN。[路径核查和复验](qa/bunny-v5-storage.md)
@@ -1227,3 +1228,13 @@ fix/v5-storage 基于 ba558377e。仅 Bunny 主动导出使用 bunnyStorage，�
 ## V5 A · 系统对账
 
 接 fb1ab72。导出增加可选 androidUid 和每类最大文件分配字节数，未增加权限。Flutter 诊断 8、JVM 目录测试 1 复测通过，Linux Preview 普通聊天三轮零 Ubuntu 桥接。系统计量失败不影响目录数据；HyperOS 上各项值仍为 UNKNOWN。
+
+### Bunny V5 · Codex C · 模型决策与语义边界
+
+基于 ba558377e78967cdeadd91233ba9d0acaf4c3b1c，在 fix/v5-model-decisions 开发。删除本地偏好推断、主题合并及未接线的文本授权旧入口。自动记忆建议仅在用户主动开启模型整理后，通过原有空闲批次选取原话与替换索引。旧开关不自动扩展发送范围，已存记忆不变，手动保存与独立审批继续有效。首轮 Node 51 项、Flutter notes 4 项及双语 5944 键生成通过。未使用真实凭据、付费模型或 APK。
+
+V5 Chief 阶段：assignment_create 可附 review_risk。仅风险模式下，新标记只增加复核，不能取消文件、权限、失败等事件触发的复核。旧派工无标记时仅走结构证据。复核仅在已有开关允许且收到结构化 revise 或 uncertain + followup=request_sources 时可进入返工路径。保留来源不足拒绝通过及伪派发校验，单凭这些拒绝不能启动补查。任务插话逐条追加。Chief、调度、宿主及工具组合 132 项通过。
+
+V5 项目简报阶段：删除文本前缀分类和关键词打分。用户追加只留原事件指针，报告以摘录保留，确认事项走已有分栏写入和审批。修复写入空栏目后读取导致版本额外递增。Node 综合 625 项、Linux Preview 四个脚本均通过。详见 docs/qa/bunny-v5-model-decisions.md。
+
+V5 最终复测：Flutter notes、permission panel、tasks、browser 共 70 项通过。审计表与 D 类保护迁移计划见 [自然语言决策审计](qa/bunny-v5-model-decisions.md)。真实模型语义效果和 Android 真机未验证。

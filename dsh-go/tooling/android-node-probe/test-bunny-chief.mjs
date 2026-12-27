@@ -155,7 +155,11 @@ test('risk review selects consequential work, sensitive tools, errors and incomp
   const plain=[{type:'message.user',payload:{text:'Weather please'}}];
   assert.equal(needsReview(task,plain,[]),false);
   assert.ok(needsReview(task,plain,[{id:'a'}]));
-  assert.ok(needsReview({goal:'发布应用'},plain,[]));
+  assert.ok(needsReview({goal:'发布应用',reviewRisk:'consequential'},plain,[]));
+  for (const goal of ['不要发布应用','“删除”是什么意思？','do not deploy','不需要 review 吗？']) {
+    assert.equal(needsReview({goal},plain,[]),false);
+    assert.equal(needsReview({goal,reviewRisk:'routine'},plain,[{id:'file'}]),true);
+  }
   for(const e of [{type:'tool.started',payload:{name:'phone_flow'}},{truncated:true},
       {payload:{status:'failed'}},{payload:{permission:{}}}]) assert.ok(needsReview(task,[e],[]));
 });

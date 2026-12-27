@@ -3177,7 +3177,7 @@ class L10nEn extends L10n {
 
   @override
   String get bunnyChiefNoteHint =>
-      'After 30 idle minutes, explicit preferences in chat and task follow-ups are identified on device. Only approved suggestions are saved.';
+      'Turn on model suggestions to review possible memories. Only suggestions you approve are saved.';
 
   @override
   String get bunnyMemoryModel => 'Use the model for memory suggestions';
@@ -3191,7 +3191,7 @@ class L10nEn extends L10n {
 
   @override
   String get bunnyMemoryModelHint =>
-      'Send newly selected statements and saved preferences to the main chat model to identify durable preferences and corrections. Charges may apply.';
+      'After 30 idle minutes, send batches of short new chat messages and task follow-ups with saved preferences to the main chat model to identify lasting preferences and corrections. Charges may apply.';
 
   @override
   String get bunnyChiefAdopt => 'Save to memory';

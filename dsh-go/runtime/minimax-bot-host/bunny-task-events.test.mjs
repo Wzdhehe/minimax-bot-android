@@ -236,6 +236,7 @@ test('task query lists sanitized summaries and pages events strictly within the 
     },
     assignment: {
       goal: '整理报告',
+      reviewRisk:'consequential',
       doneWhen: ['完成任务 ⟦check:{"kind":"file_exists","file":"C:\\\\Users\\\\secret\\\\out.txt"}⟧', '检查内容'],
       userWords: '用户原话 /home/alice/secret',
       assignedAt: 1000,
@@ -294,6 +295,7 @@ test('task query lists sanitized summaries and pages events strictly within the 
   assert.equal(detail.mainSessionId, 'root');
   assert.equal(detail.task.sessionId, 'task-a');
   assert.equal(detail.task.goal, '整理报告');
+  assert.equal(detail.task.reviewRisk,'consequential');
   assert.equal(detail.task.userWords, '用户原话 [path]');
   assert.deepEqual(detail.task.doneWhen, ['完成任务', '检查内容']);
   assert.equal(detail.task.assignedAtMs, 1000);

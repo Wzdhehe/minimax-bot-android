@@ -726,9 +726,10 @@ with tempfile.TemporaryDirectory() as work:
                 wait_for('completed')
                 state=request('bunny/notes',dict(op='list'))
                 scan=request('bunny/notes',dict(op='tidy',version=state['version']))
-                candidate,=scan['candidates']
-                assert candidate['text']=='I prefer concise tables'
-                request('bunny/notes',dict(op='dismiss',id=candidate['id'],version=state['version']))
+                # No idle classification consent. Even a sentence that looked
+                # like a preference to V4 must not appear as a suggestion.
+                assert not scan.get('semantic') and not scan['candidates']
+                assert scan['items']==state['items']
             if step == 7:
                 state = request('bunny/notes', dict(op='list'))
                 assert not state['candidates']

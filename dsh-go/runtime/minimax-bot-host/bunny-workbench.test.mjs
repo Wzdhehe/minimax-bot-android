@@ -19,7 +19,7 @@ test('settings validate limits, keep current space and reject stale writes',asyn
   db.close();
 });
 
-function fixture(ask,extra={}) {
+function fixture(ask,extra={},rework) {
   const db=new DatabaseSync(':memory:');
   const task={sessionId:'a',turnId:'turn',state:'completed',latestSeq:4,goal:'g',userWords:'request',doneWhen:['criteria']};
   const file={name:'output',id:'x',text:'content',version:'v1'};
@@ -29,7 +29,7 @@ function fixture(ask,extra={}) {
     {type:'tool.finished',payload:{text:'unrelated'}},
     {type:'message.assistant',payload:{turnId:task.turnId,text:'answer'}},
   ]})};
-  const review=createIndependentReview({db,ask,getTask:async id=>id==='a'?{...task}:null,files:()=>[file],events});
+  const review=createIndependentReview({db,ask,rework,getTask:async id=>id==='a'?{...task}:null,files:()=>[file],events});
   return {review,task,file,db,status:()=>review.status(task,[file])};
 }
 const verdict=JSON.stringify({verdict:'pass',reason:'ok'});
@@ -282,4 +282,17 @@ test('PTC persists independently of Skydive and rejects non-boolean settings',()
   assert.throws(()=>board.ptc(1),/bunny_space_invalid/);
   assert.equal(board.skydive(),true);
   db.close();
+});
+
+test('uncertain prose and malformed followups cannot authorize rework',async()=>{
+  for (const [fields,count] of [[{},0],[{followup:'request_sources',extra:true},0],
+    [{followup:'yes'},0],[{followup:'request_sources'},1]]) {
+    let observed=0;
+    const f=fixture(async()=>JSON.stringify({verdict:'uncertain',reason:'引用“缺少证据”，不用补查',...fields}),
+      {},async()=>{observed++;});
+    await f.review.start('a','turn',{automatic:true,wait:true,allowRework:true,
+      missing:(v,code)=>v==='uncertain' && code==='request_sources'});
+    assert.equal(observed,count);
+    f.db.close();
+  }
 });
