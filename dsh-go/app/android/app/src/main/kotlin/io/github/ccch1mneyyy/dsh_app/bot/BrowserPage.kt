@@ -101,6 +101,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         network.dispatcher.cancelAll()
         pending.set(null)
         current=null
+        committedUrl=null
         fragmentEpoch++
         loadingFragment=false
         val serial=++document
@@ -237,6 +238,8 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             allowFileAccess=false
             javaScriptEnabled=true
             javaScriptCanOpenWindowsAutomatically=false
+            useWideViewPort=true
+            loadWithOverviewMode=true
             domStorageEnabled=false
             cacheMode=WebSettings.LOAD_NO_CACHE
             mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -316,6 +319,10 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                 val serial=document
                 view.evaluateJavascript("""(function(){return !!document.body && (document.body.innerText.trim().length>0 || Array.from(document.images).some(i=>i.naturalWidth>1));})()""") { visible ->
                     if(view!==web || closed || failed || ready || serial!=document) return@evaluateJavascript
+                    if(view.url?.substringBefore('#')!=target.substringBefore('#')) {
+                        fail("redirect")
+                        return@evaluateJavascript
+                    }
                     if(visible!="true") { fail("blank"); return@evaluateJavascript }
                     val action=retry?.second ?: return@evaluateJavascript
                     clearDeadline()

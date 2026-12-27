@@ -77,3 +77,16 @@ test('revocation removes stale browser schemas before the first model request',a
     }}},()=>{});
   assert.ok(!names.includes('browser') && !names.includes('skill'));
 });
+
+test('explicit close uses the existing empty-input, owner-bound close path',async()=>{
+  assert.deepEqual(browser.browserArgs({action:'close'}),{action:'close_tab'});
+  assert.equal(browser.browserQuestion({action:'close',input:{url:'https://example.org'}}),null);
+  let closed=0;
+  const run={browser:true,role:'task',model:{},source:{sessionId:'a'},browserLease:'lease',onBrowserClosed(){closed++;}};
+  const client={stream({web,onEvent}){
+    assert.deepEqual(web,{browser:'close',session:'a',lease:'lease',input:{}});
+    onEvent({web:{browser:true,ok:true,closed:true}});
+  }};
+  for(let i=0;i<2;i++) assert.equal(JSON.parse(await browser.browserResult(run,client,null,{action:'close'})).closed,true);
+  assert.equal(closed,2);
+});

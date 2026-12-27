@@ -1274,3 +1274,7 @@ C 的五次提交通过 bundle 导入至 cc854a27，24 个文件逐一比对一�
 ### V7 Web / 搜索与抓取 · fix/v7-web-browser
 - 基线 767cf15d。web_fetch 已是独立匿名 GET，本轮增加受限同站跳转。MiniMax 仍默认，新增可选中英文 Wikipedia 条目搜索，不能当作通用搜索。
 - C 接口见 docs/qa/v7-web-c-wiring.patch（含联测）。共享入口未改，未接线时不发布新参数且拒绝未经确认的百科请求。已在副本验证主聊/任务三模式允许和拒绝。JVM 125、配套 64、独立 Node 3 通过，未用真实凭据或付费服务。
+
+### V7 Web / 浏览器 · fix/v7-web-browser
+- 卡片接管全屏后输入 HTTPS 地址或停止加载，独立于停止任务。模型 close 复用 close_tab。切页后撤销旧文档回调，校验最终 URL，遇到受保护页面交人。保留 CSP 和同域隔离。
+- 宿主 JVM 148、配套 Node 64、工具/审批/浏览器 Node 45、Flutter 14、Chromium 16 组以及主聊/派工 Linux Preview 两条模拟链通过。课程为本地动画课和模拟人工交还，未做真实登录、视频站或设备验收。

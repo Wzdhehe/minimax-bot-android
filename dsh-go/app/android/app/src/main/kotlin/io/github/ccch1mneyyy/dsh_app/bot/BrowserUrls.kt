@@ -14,6 +14,7 @@ internal object BrowserUrls {
     )
     fun check(url:String, origin:String):String {
         require(url.length <= 2048 && url.none { it=='\\' || it.isISOControl() })
+        PublicWeb.publicText(url)
         val raw=url.substringBefore('#')
         require(PublicWeb.host(raw)==origin && raw.toHttpUrl().host==origin)
         val decoded=URLDecoder.decode(url,"UTF-8")
