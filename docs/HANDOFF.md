@@ -1216,3 +1216,7 @@ Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin Phone
 ## V5 A · 导出时分类存储统计
 
 fix/v5-storage 基于 ba558377e。仅 Bunny 主动导出使用 bunnyStorage，后台有界扫描、文件系统分配量与逻辑大小分列，数据只含固定分类和计数。Flutter 诊断 8 项、Kotlin 存储 1 项通过，未打包，设备 352 MB 构成及实际节省 UNKNOWN。[路径核查和复验](qa/bunny-v5-storage.md)
+
+## V5 A · Ubuntu 启动资源
+
+接 f1e2256，带附件冷启从 APK 校验合成临时盘，无附件复用已校验只读文件。保留既有缓存和回滚资源。CacheTest 80 项检查、Grants、Node 25 项通过，Android Ubuntu Java 源编译通过。未上机，352 MB 和实际节省 UNKNOWN。详见 [核查报告](qa/bunny-v5-storage.md)。

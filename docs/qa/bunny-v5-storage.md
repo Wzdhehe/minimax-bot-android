@@ -27,3 +27,24 @@
 - baseApkBytes 单列基础 APK 的逻辑长度，不并入 total。范围为内部 applicationInfo.dataDir，含缓存，不遍历共享存储、外部文件、系统 ART、分包、已删除但仍打开的文件或其他 UID。与系统的用户数据口径不能直接相减。
 - total 和 groups 的 logicalBytes 是常规文件长度之和，allocatedBytes 是文件及目录 st_blocks × 512 的文件系统分配量。预分配块可以高于逻辑长度，稀疏文件可低于逻辑长度。共享块、压缩和文件系统预留无法精确分摊。按设备和 inode 去重，硬链接按首次出现计。目录本身会有分配块。
 - complete 仅表示扫描范围内是否完整。上限 12000 条、24 层、1200 ms 协作截止，单个系统调用可能跨过时限，Flutter 等待上限 2 秒。遇到读错、超时、并发导出等按不完整或不可用处理，不能把缺项当零。skipped 为目录链接等排除项，duplicates 为重复 inode。目录遍历用固定父 FD 和 O_NOFOLLOW，文件只做 lstat，不输出路径、文件名、摘要或内容。只额外读取 APK 内的限长 boot.json 区分当前镜像。
+
+## 运行时优化和证据边界
+
+基线 WorkerClient.begin 先执行 prepare → Cache.unpack，对内核和 root.zst 校验或安装，随后 Guest.boot 再次验证或复制校验。改动后只在已授权 Guest.boot 取用时处理资产。缓存命中保留完整摘要校验，缺失或损坏时从同一签名 APK 修复，长度和摘要不匹配不启动引擎，临时文件 fsync 后原子发布。多 WorkerClient 在同一宿主进程内串行发布。目录创建拒绝替代目录的链接，保留任务锁、独立 UID 和只读 FD。
+
+| 场景 | 原路径 | 新路径 |
+|---|---|---|
+| Ubuntu 未执行 | 最新基线已延迟装载 | 保持原状，不能解释 352 MB |
+| 无附件热启动新 Guest | 同一缓存两轮校验 | 启动前一次校验，直接交只读镜像 |
+| 带初始附件，尚无镜像缓存 | 永久写入 root.zst，再读入临时 initrd | 从 APK 的 root.dat 经长度和 SHA 检查直接合成临时 initrd，省去一份持久 root.zst 写入 |
+| 已有旧镜像或回滚数据 | 内容寻址 | 不主动删除。带附件仍需一份临时启动盘，既有缓存不会因此变小 |
+| 同一任务追加文件 | 串口增量输入 | 保持原路径，不重复启动 |
+
+实际设备节省、解包耗时和资源占比 UNKNOWN。测试用 1 MiB 合成根镜像和替身引擎断言启动期间与结束后缓存中没有额外 root 文件，不是设备测量。若用户从未执行 Ubuntu，本次 Guest 优化不会直接减少其已有数据。
+
+### 宿主验证
+
+- Flutter 3.47.9 离线 pub get，flutter test --no-pub --reporter expanded test/bots/bunny_diagnostics_test.dart，8 项通过。本地依赖解析造成的生成文件和锁文件差异未提交。
+- Kotlin JVM 编译 BunnyStorage.kt 和 BunnyStorageTest.kt，API 35 类库，JUnitCore 1 项通过。用真实临时目录、链接和稀疏文件测试，块数由测试替身给出，Android lstat 和 FD 遍历未上机。
+- 在 runtime/bunny-ubuntu 以 JDK 21 的 javac -source 17 -target 17 编译 java/bunny/ubuntu/*.java、TaskBroker.java、test/*.java 和 test/broker/{Host,Grants}.java。java bunny.ubuntu.CacheTest 80 项检查通过，java bunny.ubuntu.Grants 通过。另以 API 35 类库编译 java、client、android 下的 Ubuntu Java 全集通过。环境缺 javac --release 17 对应符号表，使用上述源和目标版本会提示系统模块路径警告。
+- node --test test/tools.test.mjs test/broker/*.test.mjs，25 项通过。未构建 APK，未跑真机、真实 QEMU 或受限权限场景。

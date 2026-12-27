@@ -21,6 +21,7 @@ public final class Guest implements AutoCloseable {
     }
     private final Cache cache;
     private final Cache.Spec kernel,root;
+    private final Cache.Source kernelSource,rootSource;
     interface Engine {
         void start(Path kernel,Path initrd) throws IOException;
         InputStream output() throws IOException;
@@ -46,6 +47,12 @@ public final class Guest implements AutoCloseable {
 
     Guest(Engine engine, Path jobs, Cache cache, Cache.Spec kernel, Cache.Spec root,
           List<Cache.Spec> wheels, List<Input> inputs) {
+        this(engine,jobs,cache,kernel,root,wheels,inputs,null,null);
+    }
+    Guest(Engine engine, Path jobs, Cache cache, Cache.Spec kernel, Cache.Spec root,
+          List<Cache.Spec> wheels, List<Input> inputs, Cache.Source kernelSource, Cache.Source rootSource) {
+        this.kernelSource=kernelSource;
+        this.rootSource=rootSource;
         if(!kernel.name.equals("Image") || !root.name.equals("root.zst")) throw new IllegalArgumentException();
         this.engine=engine;this.jobs=jobs;this.cache=cache;this.kernel=kernel;this.root=root;
         this.wheels=new ArrayList<>(wheels);this.inputs=new ArrayList<>(inputs);
@@ -53,16 +60,23 @@ public final class Guest implements AutoCloseable {
 
     private void boot() throws IOException {
         if(serial!=null) return;
-        Path image=cache.verified(kernel,()->closed);
+        // Verify cached bytes once, at the point of use. A cold install hashes
+        // the signed asset as it writes its fsynced atomic publication.
+        Path image=kernelSource==null ? cache.verified(kernel,()->closed)
+            : cache.install(kernel,kernelSource,()->closed);
         // root.zst already contains a complete cpio trailer. Without an
         // overlay, pass the verified read-only file directly to the engine.
         if(inputs.isEmpty() && wheels.isEmpty()) {
-            start(image,cache.verified(root,()->closed));
+            start(image,rootSource==null ? cache.verified(root,()->closed)
+                : cache.install(root,rootSource,()->closed));
             return;
         }
         try (JobDirectory job=JobDirectory.create(jobs)) {
             Path initrd=job.initrd();
-            Boot.compose(initrd,cache,root,wheels,inputs,()->closed);
+            // With an overlay, stream APK -> temporary initrd, never first
+            // persist a second copy of root.zst. Both paths hash before start.
+            if(rootSource==null) Boot.compose(initrd,cache,root,wheels,inputs,()->closed);
+            else Boot.compose(initrd,cache,root,wheels,inputs,()->closed,rootSource);
             start(image,initrd);
         }
     }

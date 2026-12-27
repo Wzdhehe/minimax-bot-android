@@ -19,9 +19,25 @@ public final class Cache {
             this.name=name; this.bytes=bytes; this.sha256=sha256;
         }
     }
+    private static final Object WRITER = new Object();
     private final Path root;
+    private final java.util.function.LongSupplier usable;
+
+    // Only below the host-owned no_backup root. Never resolve an application
+    // directory alias before creating children or recovering staging files.
+    static Path directory(Path dir) throws IOException {
+        try { Files.createDirectory(dir); }
+        catch(FileAlreadyExistsException exists) {
+            if(!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS)) throw new IOException("unsafe_directory");
+        }
+        return dir;
+    }
     public Cache(Path privateDir) throws IOException {
-        root=Files.createDirectories(privateDir).toRealPath();
+        this(privateDir,()->privateDir.toFile().getUsableSpace());
+    }
+    Cache(Path privateDir, java.util.function.LongSupplier free) throws IOException {
+        root=directory(privateDir);
+        usable=free;
     }
     // Called once by the sole Android cache writer before its first install.
     // A process kill can leave an unfinished image larger than the free space
@@ -38,12 +54,15 @@ public final class Cache {
     /** On device these are the only two boot assets and both come from this APK. */
     public void unpack(Spec kernel,Spec disk,Source compressedKernel,Source guest,BooleanSupplier stop) throws IOException {
         if(!kernel.name.equals("Image") || !disk.name.equals("root.zst"))throw new IOException("invalid_boot");
-        install(kernel,()->{
+        install(kernel,kernelImage(compressedKernel),stop);
+        install(disk,guest,stop);
+    }
+    static Source kernelImage(Source compressedKernel) {
+        return ()->{
             InputStream in=compressedKernel.open();
             try{return new java.util.zip.GZIPInputStream(in,65536);}
             catch(IOException e){in.close();throw e;}
-        },stop);
-        install(disk,guest,stop);
+        };
     }
     private static MessageDigest digest() {
         try {return MessageDigest.getInstance("SHA-256");}
@@ -85,10 +104,14 @@ public final class Cache {
         }
         return p;
     }
-    public synchronized Path install(Spec s, Source source, BooleanSupplier stop) throws IOException {
+    public Path install(Spec s, Source source, BooleanSupplier stop) throws IOException {
+        // The service may replace its WorkerClient while an old writer unwinds.
+        synchronized(WRITER) { return publish(s,source,stop); }
+    }
+    private Path publish(Spec s, Source source, BooleanSupplier stop) throws IOException {
         check(stop);
         try {return verified(s,stop);} catch(InterruptedIOException e){throw e;} catch(IOException missing){/* repair */}
-        if(root.toFile().getUsableSpace()<s.bytes+(32L<<20)) throw new IOException("insufficient_space");
+        if(usable.getAsLong()<s.bytes+(32L<<20)) throw new IOException("insufficient_space");
         Path tmp=Files.createTempFile(root,"unpack-",".part");
         try {
             try(InputStream in=source.open(); FileOutputStream out=new FileOutputStream(tmp.toFile())){

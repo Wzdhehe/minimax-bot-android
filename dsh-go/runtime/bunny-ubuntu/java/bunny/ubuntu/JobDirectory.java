@@ -25,10 +25,11 @@ final class JobDirectory implements AutoCloseable {
     }
 
     static synchronized JobDirectory create(Path jobs) throws IOException {
-        return new JobDirectory(Files.createTempDirectory(Files.createDirectories(jobs),"task-"));
+        return new JobDirectory(Files.createTempDirectory(Cache.directory(jobs),"task-"));
     }
 
     static synchronized void recover(Path jobs) throws IOException {
+        if(!Files.isDirectory(jobs,LinkOption.NOFOLLOW_LINKS)) throw new IOException("unsafe_directory");
         try(DirectoryStream<Path> dirs=Files.newDirectoryStream(jobs,"task-*")) {
             for(Path dir:dirs) {
                 if(!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS)) continue;

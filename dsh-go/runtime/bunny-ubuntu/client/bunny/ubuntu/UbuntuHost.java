@@ -17,7 +17,11 @@ public final class UbuntuHost {
     private static TaskBroker current;
     private static volatile String last="";
     private UbuntuHost(){}
-    private static Path root(Context c){return c.getNoBackupFilesDir().toPath().resolve("ubuntu-v2");}
+    private static Path root(Context c) throws IOException {
+        Path dir=c.getNoBackupFilesDir().toPath().resolve("ubuntu-v2");
+        if(Files.isSymbolicLink(dir)) throw new IOException("unsafe_directory");
+        return dir;
+    }
     private static String checkedApk;
     private static void checkBundle(Context c) throws IOException {
         if(!c.getPackageName().endsWith(".bunny.preview") || Build.VERSION.SDK_INT<29 ||
@@ -40,7 +44,7 @@ public final class UbuntuHost {
         if(current==null && !probe){
             Context app=c.getApplicationContext();
             ActivityManager am=c.getApplicationContext().getSystemService(ActivityManager.class);
-            current=new TaskBroker(root(c).resolve("transfer"),(inputs,stop)->{
+            current=new TaskBroker(Cache.directory(root(c)).resolve("transfer"),(inputs,stop)->{
                 if(stop.getAsBoolean())throw new InterruptedIOException("cancelled");
                 return new WorkerClient(app).begin(inputs,stop);
             },()->{

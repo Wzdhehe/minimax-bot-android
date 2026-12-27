@@ -24,6 +24,11 @@ final class Boot {
     private void pad(long n) throws IOException {out.write(new byte[(int)(-n&3)]);}
     static void compose(Path file, Cache cache, Cache.Spec root, List<Cache.Spec> wheels,
                         List<Guest.Input> inputs, BooleanSupplier stop) throws IOException {
+        compose(file,cache,root,wheels,inputs,stop,
+            ()->Files.newInputStream(cache.sourceForCheckedCopy(root),LinkOption.NOFOLLOW_LINKS));
+    }
+    static void compose(Path file, Cache cache, Cache.Spec root, List<Cache.Spec> wheels,
+                        List<Guest.Input> inputs, BooleanSupplier stop, Cache.Source source) throws IOException {
         Map<String,Guest.Input> parts=new LinkedHashMap<>();
         if(!root.name.equals("root.zst") || wheels.size()>128 || inputs.size()>64)
             throw new IOException("invalid_boot");
@@ -43,9 +48,8 @@ final class Boot {
         if(file.getParent().toFile().getUsableSpace()<total+root.bytes+(32L<<20)) throw new IOException("insufficient_space");
         // Cache.copy validates the root SHA before engine.start. Do not read it twice.
         Cache.check(stop);
-        Path ramdisk=cache.sourceForCheckedCopy(root);
         try(OutputStream out=new BufferedOutputStream(Files.newOutputStream(file, StandardOpenOption.CREATE_NEW));
-            InputStream in=Files.newInputStream(ramdisk,LinkOption.NOFOLLOW_LINKS)){
+            InputStream in=source.open()){
             Cache.copy(in,out,root.bytes,root.sha256,stop);
             Boot b=new Boot(out);
             b.pad(root.bytes);
