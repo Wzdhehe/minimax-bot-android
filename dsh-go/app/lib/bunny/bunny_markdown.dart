@@ -95,7 +95,7 @@ String bunnyMarkdownPreview(String text, {bool zh = true}) {
 /// Renders assistant replies as Markdown, LaTeX and horizontally scrollable
 /// tables using the same gpt_markdown + val_latex stack as the main chat,
 /// without depending on the DSH workspace or ProviderScope.
-class BunnyMarkdown extends StatelessWidget {
+class BunnyMarkdown extends StatefulWidget {
   const BunnyMarkdown({
     super.key,
     required this.text,
@@ -175,6 +175,39 @@ class BunnyMarkdown extends StatelessWidget {
     return out.join('\n');
   }
 
+  @override
+  State<BunnyMarkdown> createState() => _BunnyMarkdownState();
+}
+
+class _BunnyMarkdownState extends State<BunnyMarkdown> {
+  // One configuration per mounted segment. Returning the same child skips
+  // GptMarkdown.build and parsing without keeping an offscreen transcript.
+  Widget? _rendered;
+  List<(String, String)> _links = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _rendered = null;
+  }
+
+  @override
+  void didUpdateWidget(BunnyMarkdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text || oldWidget.style != widget.style ||
+        widget.files.length != _links.length) {
+      _rendered = null;
+      return;
+    }
+    for (var i = 0; i < _links.length; i++) {
+      final file = widget.files[i];
+      if (_links[i] != (file.name, file.id)) {
+        _rendered = null;
+        break;
+      }
+    }
+  }
+
   Widget _codeBuilder(BuildContext context, String name, String code, bool closed) {
     final colors = Theme.of(context).colorScheme;
     final language = name.trim().split(RegExp(r'\s+')).first;
@@ -215,10 +248,12 @@ class BunnyMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_rendered case final cached?) return cached;
+    _links = [for (final file in widget.files) (file.name, file.id)];
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final body = style ?? TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface);
-    final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(_withFileLinks(bunnyNormalizeDeliverAssets(text)))));
+    final body = widget.style ?? TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface);
+    final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(widget._withFileLinks(bunnyNormalizeDeliverAssets(widget.text)))));
     TextStyle heading(double size) => TextStyle(
       fontSize: size,
       fontWeight: FontWeight.w700,
@@ -275,14 +310,14 @@ class BunnyMarkdown extends StatelessWidget {
         ),
       ),
     );
-    return GptMarkdownTheme(
+    return _rendered = GptMarkdownTheme(
       gptThemeData: data,
       child: GptMarkdown(
         source,
         style: body,
         followLinkColor: false,
         isStreaming: false,
-        onLinkTap: (url, title) => unawaited(_openLink(context, url)),
+        onLinkTap: (url, title) => unawaited(widget._openLink(context, url)),
         inlineLatexBuilder: MarkdownMath.inline,
         blockLatexBuilder: MarkdownMath.block,
         codeBuilder: _codeBuilder,

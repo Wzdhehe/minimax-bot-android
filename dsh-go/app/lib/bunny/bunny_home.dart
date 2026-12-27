@@ -346,7 +346,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   late final VoiceBridge voice = widget.voice ?? MethodChannelVoiceBridge();
   late final BunnySettings settings = widget.settings ?? BunnySettings();
   late final BunnyDeliverablesMirror mirror = widget.mirror ?? DeviceBunnyDeliverablesMirror();
-  String? _widgetDraft;
+  final _widgetDraft = ValueNotifier<String?>(null);
   bool get _widgetsEnabled => (widget.taskChat?.catalog ?? data)?['widgetsEnabled']==true;
   Future<void> _setWidgets(bool enabled) async {
     final result=await _taskCall('widgets',{'enabled':enabled});
@@ -648,6 +648,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     draft.dispose();
     _mountedRows.clear();
     _showJumpToBottom.dispose();
+    _widgetDraft.dispose();
     super.dispose();
   }
 
@@ -847,7 +848,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       setState(() {
         data = state;
-        _widgetDraft=active is Map?active['widgetDraft'] as String?:null;
+        _widgetDraft.value=active is Map?active['widgetDraft'] as String?:null;
         messages = merged.messages;
         nextCursor = merged.nextCursor;
         waiting = activeId != null;
@@ -861,12 +862,15 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       });
       if (followLatest) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && id == generation) _jumpToBottom();
+          if (mounted && id == generation && scroll.hasClients &&
+              !scroll.position.isScrollingNotifier.value) {
+            _jumpToBottom();
+          }
         });
       } else if (anchor != null) {
         var passes = 0;
         void keepAnchor() {
-          if (!mounted || !scroll.hasClients) return;
+          if (!mounted || id != generation || !scroll.hasClients || scroll.position.isScrollingNotifier.value) return;
           final current = scroll.position;
           final render = _mountedRows[anchor.id]?.findRenderObject();
           if (render is RenderBox && render.attached && render.hasSize) {
@@ -895,7 +899,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         WidgetsBinding.instance.addPostFrameCallback((_) => keepAnchor());
       } else if (anchorPixels != null && anchorMax != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !scroll.hasClients) return;
+          if (!mounted || id != generation || !scroll.hasClients || scroll.position.isScrollingNotifier.value) return;
           final current = scroll.position;
           final target = (anchorPixels + (current.maxScrollExtent - anchorMax))
               .clamp(current.minScrollExtent, current.maxScrollExtent)
@@ -980,7 +984,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           return;
         }
         final preview=active is Map ? active['widgetDraft'] as String? : null;
-        if(preview!=_widgetDraft)setState(()=>_widgetDraft=preview);
+        final hadPreview = _widgetDraft.value?.isNotEmpty == true;
+        _widgetDraft.value = preview;
+        // Only insertion/removal changes list indices. Subsequent chunks
+        // update the draft itself, including its selection and quote payload.
+        if (hadPreview != (preview?.isNotEmpty == true)) setState(() {});
         final read = active is Map && active['read'] == true;
         _progressPace.observe(changed: read != activeRead);
         if (read != activeRead) setState(() => activeRead = read);
@@ -2764,15 +2772,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final reference = kind == 'reference';
     final sizeRaw = row['fileSize'];
     final sizeLabel = sizeRaw is int ? bunnyFileSize(sizeRaw) : label('大小未知', 'Size unknown');
-    final thumbRaw = row['fileThumb'];
-    Uint8List? thumb;
-    if (thumbRaw is String && thumbRaw.isNotEmpty) {
-      try {
-        thumb = base64Decode(thumbRaw);
-      } catch (_) {
-        thumb = null;
-      }
-    }
     final textColor = colors.onPrimary.withValues(alpha: .92);
     return Padding(
       padding: const EdgeInsets.only(top: 6),
@@ -2785,29 +2784,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (thumb != null)
-              ClipRRect(
-                key: Key('bunny.user.thumb.$id'),
-                borderRadius: BorderRadius.circular(8),
-                child: Image.memory(
-                  thumb,
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) =>
-                      SizedBox(width: 48, height: 48, child: Icon(Icons.image_outlined, size: 19, color: textColor)),
-                ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-                child: Icon(
-                  local ? Icons.insert_drive_file_outlined : Icons.attach_file_rounded,
-                  size: 16,
-                  color: textColor,
-                ),
-              ),
+            _HistoryThumbnail(id: id, raw: row['fileThumb'], local: local, color: textColor),
             const SizedBox(width: 5),
             Flexible(
               child: Column(
@@ -3367,8 +3344,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (!failed)
         for (final entry in _taskRequests)
           {'id': '__task_request__${entry.request.requestId}', '_taskRequest': entry, 'role': 'assistant'},
-      if(waiting && _widgetDraft!=null && _widgetDraft!.isNotEmpty)
-        {'id':'__draft__$_activeId','role':'assistant','text':_widgetDraft,'_stream':true},
+      if (waiting && _widgetDraft.value?.isNotEmpty == true)
+        {'id':'__draft__$_activeId','role':'assistant','_stream':true},
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
       ...approvals,
     ];
@@ -3566,6 +3543,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                               child = _taskRequestBubble(requestEntry);
                                             } else if (row['_thinking'] == true) {
                                               child = const BunnyThinkingBubble();
+                                            } else if (i < tail.length && row['_stream'] == true) {
+                                              child = ValueListenableBuilder<String?>(
+                                                valueListenable: _widgetDraft,
+                                                builder: (_, text, _) => _assistantBubble({...row, 'text': text ?? ''}),
+                                              );
                                             } else if (row['role'] == 'user') {
                                               child = _userBubble(row);
                                             } else {

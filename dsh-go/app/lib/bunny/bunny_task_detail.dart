@@ -919,7 +919,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     // Each footer type occurs at most once. Preserve the browser and panels
     // across timeline insertions without pinning offscreen children.
     final edges = <Key, int>{
-      for (var i = 0; i < prefix.length; i++) if (prefix[i].key case final key?) key: i,
+      for (var i = 0; i < prefix.length; i++) ?prefix[i].key: i,
       for (var i = 0; i < suffix.length; i++) ValueKey(suffix[i].runtimeType): tailStart + i,
     };
     return RefreshIndicator(

@@ -9,6 +9,7 @@ import 'package:dsh_app/bunny/widgets/plots.dart';
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_task_detail.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../bunny_test_support.dart';
@@ -104,6 +105,15 @@ void main() {
     expect(simulation('force', [10, 2]).lines.first.last.dy, 62.5);
   });
   testWidgets('real main and task bubbles restore same definition', (tester) async {
+    // The host sample has a one-second timeout. This test deliberately
+    // disposes both pages sooner, so provide the platform response.
+    const channel = MethodChannel('dsh/diagnostics');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'bunnySample');
+      return <String, dynamic>{};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 1100);
