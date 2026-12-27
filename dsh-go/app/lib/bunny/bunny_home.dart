@@ -362,6 +362,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   BunnyData? data;
   final _arrivals = BunnyArrivals();
+  // JSON responses already own typed row maps. Only ask rows have
+  // in-place transitions. Reactions use a copied row and drafts are local.
+  static BunnyData _historyRow(Map row) =>
+      row is BunnyData && row['ask'] == null ? row : BunnyData.from(row);
+
   List<BunnyData> _messages = [];
   _ChatHistoryIndex? _history;
   List<BunnyData> get messages => _messages;
@@ -688,7 +693,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     // Skip busy frames rather than requeueing an idle task during animation.
     _warmTimer = Timer(const Duration(milliseconds: 80), () {
       if (!mounted || SchedulerBinding.instance.transientCallbackCount != 0 || generation != version ||
-          !_canPoll || waiting || !scroll.hasClients || scroll.position.isScrollingNotifier.value) return;
+          !_canPoll || waiting || !scroll.hasClients || scroll.position.isScrollingNotifier.value) {
+        return;
+      }
       final index = _history;
       if (index == null) return;
       final step = travel > 0 ? -1 : 1;
@@ -813,7 +820,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (state['preview'] != true) throw const FormatException();
       final incoming = (state['messages'] as List? ?? const [])
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
+          .map(_historyRow)
           .toList();
       final currentIds = messages
           .where((row) => row['_pending'] != true && row['_error'] == null && !'${row['id']}'.startsWith('local-'))
@@ -834,7 +841,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           if (!mounted || id != generation) return;
           final older = (page['messages'] as List? ?? const [])
               .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
+              .map(_historyRow)
               .toList();
           pages += 1;
           final next = page['nextCursor'] as String?;
@@ -905,7 +912,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         }
       }
       setState(() {
-        data = state;
+        // Keep the catalog independent of the original message page.
+        data = BunnyData.of(state)..remove('messages');
         _widgetDraft.value=active is Map?active['widgetDraft'] as String?:null;
         messages = merged.messages;
         nextCursor = merged.nextCursor;
@@ -996,7 +1004,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (!mounted || id != generation) return;
       final older = (page['messages'] as List? ?? const [])
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
+          .map(_historyRow)
           .toList();
       final merged = mergeBunnyOlder(
         current: messages,

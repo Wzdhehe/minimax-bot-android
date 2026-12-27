@@ -78,7 +78,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   // Never interrupt an active gesture or apply a stale correction.
   void _preserveReader() {
     if (_tailFirst != true || !_scroll.hasClients || _distanceToTail < 72 ||
-        _scroll.position.isScrollingNotifier.value) return;
+        _scroll.position.isScrollingNotifier.value) {
+      return;
+    }
     final generation = _generation;
     final pixels = _scroll.offset;
     final center = MediaQuery.sizeOf(context).height / 2;
@@ -97,7 +99,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     if (before == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _generation || !_scroll.hasClients ||
-          _scroll.position.isScrollingNotifier.value || _scroll.offset != pixels) return;
+          _scroll.position.isScrollingNotifier.value || _scroll.offset != pixels) {
+        return;
+      }
       final box = _anchors[id]?.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) return;
       final delta = before - box.localToGlobal(Offset.zero).dy;

@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 // Track render anchors only for mounted rows. No GlobalKey for every message
 // ever scrolled through, and no need to walk the transcript to find a box.
 class BunnyRowAnchor extends StatefulWidget {
-  const BunnyRowAnchor(this.registry, this.id, this.child);
+  const BunnyRowAnchor(this.registry, this.id, this.child, {super.key});
   final Map<String, BuildContext> registry;
   final String id;
   final Widget child;

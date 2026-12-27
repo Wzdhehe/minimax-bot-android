@@ -262,4 +262,22 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('bunny.menu.reply.page22')), findsOneWidget);
   });
+
+  testWidgets('catalog releases its page and only writable ask rows need copies', (t) async {
+    final client = FakeBunnyClient();
+    final message = RowData.unmodifiable(_message(0));
+    final ask = RowData.unmodifiable(_message(7));
+    final page = [message, ask];
+    client.handler = (action, body) async =>
+        action == 'state' ? {...client.state, '__handled__': true, 'messages': page} : {};
+    await t.pumpWidget(bunnyApp(BunnyHome(client: client, settings: await memorySettings())));
+    await t.pumpAndSettle();
+    final dynamic state = t.state(find.byType(BunnyHome));
+    expect(state.data, isNot(contains('messages')));
+    expect(state.messages, hasLength(2));
+    expect(identical(state.messages[0], message), isTrue);
+    expect(identical(state.messages[1], ask), isFalse);
+    expect(state.messages[1], ask);
+    await t.pumpWidget(const SizedBox());
+  });
 }
