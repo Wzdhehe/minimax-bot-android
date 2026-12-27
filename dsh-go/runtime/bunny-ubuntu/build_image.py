@@ -109,7 +109,7 @@ def embed_office(c, wheels):
 def compressed_root(dest):
     # Feed a single frame to the pinned ARM64 kernel. Limit window size to 2 MiB.
     with dest.open('wb') as out, subprocess.Popen(
-            ['zstd', '-q', '-T1', '-7', '--long=21', '-c'],
+            ['zstd', '-q', '-T1', '-19', '--long=21', '-c'],
             stdin=subprocess.PIPE, stdout=out) as proc:
         with proc.stdin as stream:
             yield stream
