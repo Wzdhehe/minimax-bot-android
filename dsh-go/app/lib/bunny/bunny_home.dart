@@ -550,6 +550,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Map<String, dynamic>? _lastPayload;
   final Map<String, Map<String, dynamic>> _payloads = {};
   final Set<String> _skipping = {};
+  final _rowCache = _ChatRowCache();
   final _mountedRows = <String, BuildContext>{};
   double _composerHeight = 112;
   final _showJumpToBottom = ValueNotifier(false);
@@ -588,6 +589,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _refreshSettings();
     _load();
   }
+
+  @override
+  void didHaveMemoryPressure() => _rowCache.clear();
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -650,6 +654,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _draftFocus.dispose();
     draft.dispose();
     _mountedRows.clear();
+    _rowCache.clear();
     _showJumpToBottom.dispose();
     _widgetDraft.dispose();
     super.dispose();
@@ -734,8 +739,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshSettings() async {
-    final mic = await settings.readShowMic();
-    final mmx = await BunnyMmx.ready();
+    final (mic, mmx) = await (settings.readShowMic(), BunnyMmx.ready()).wait;
     if (!mounted || (_mmxReady == mmx && _showMic == mic)) return;
     setState(() {
       _mmxReady = mmx;
@@ -1230,7 +1234,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await Navigator.of(context).push(BunnySlideRoute<void>(
       builder: (_) => _BunnyPreferences(home: this),
     ));
-    if (mounted) await _sidebarKey.currentState?.reload();
   }
 
   Future<void> _setting(String choice) async {
@@ -1351,10 +1354,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _providers() async {
+    final port = _SettingsProviderPort();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MbotProviderSettingsPage(
-          port: const NativeBotProviders(),
+          port: port,
           allowDefault: false,
           testProvider: (provider, model) async {
             // Saving a provider retires the old endpoint. Resolve only when requested.
@@ -1370,9 +1374,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (mounted) {
+    await port.settled;
+    if (mounted && port.changed) {
       await _refreshSettings();
-      await _load();
+      if (mounted) await _load();
     }
   }
 
@@ -2174,6 +2179,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<void> _afterCleanup() async {
     if (!mounted) return;
+    _rowCache.clear();
     // Older pages would otherwise reintroduce a deleted message on merge.
     setState(() {
       messages = [];
@@ -2185,6 +2191,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _lastPayload = null;
     });
     await _reloadMessages();
+    if (mounted) await _sidebarKey.currentState?.reload();
   }
 
   Future<void> _reloadMessages() async {
@@ -2607,15 +2614,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         inherit: false, fontSize: 16, height: 1.5, color: color, decoration: TextDecoration.none,
       );
       const lines = 8;
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: Directionality.of(ctx),
-        textScaler: MediaQuery.textScalerOf(ctx),
-        locale: Localizations.localeOf(ctx),
-        maxLines: lines,
-      )..layout(maxWidth: box.maxWidth);
-      final long = painter.didExceedMaxLines;
-      painter.dispose();
+      final long = _rowCache.overflows(ctx, text, style, box.maxWidth, lines);
       if (!long) return Text(text, style: style);
       final expanded = _expandedOutgoing.contains(id);
       return Column(
@@ -2793,7 +2792,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _HistoryThumbnail(id: id, raw: row['fileThumb'], local: local, color: textColor),
+            _HistoryThumbnail(cache: _rowCache, id: id, raw: row['fileThumb'], local: local, color: textColor),
             const SizedBox(width: 5),
             Flexible(
               child: Column(

@@ -19,6 +19,10 @@ enum Scene {
   transition,
   background,
   unknown,
+  settingsDetail,
+  opening,
+  returning,
+  backGesture,
 }
 
 extension SceneBit on Scene {
@@ -114,15 +118,26 @@ Map<String, int?> _percentiles(List<int> values) {
 // Only run during summary/export. Scene counters overlap intentionally.
 Map<String, Object> summarizeFrames(List<FrameRow> rows, int start) {
   rows.sort((a, b) => a.at.compareTo(b.at));
-  Map<String, Object> stats(Scene? scene) {
+  // Only at export. Keep the raw frequency for budget math (e.g. 119.88 Hz).
+  String band(double? hz) {
+    if (hz == null) return 'unknown';
+    for (final target in const [60, 90, 120]) {
+      if ((hz - target).abs() <= 1) return '$target';
+    }
+    return 'other';
+  }
+
+  Map<String, Object?> stats(Scene? scene, [String? rate]) {
+    final groups = <String>{};
     final ui = <int>[], raster = <int>[], span = <int>[];
     int slowUi = 0, slowRaster = 0, over = 0, severe = 0, run = 0, longest = 0, unknown = 0;
     int? last;
     for (final r in rows) {
-      if (scene != null && r.tags & scene.bit == 0) {
+      if ((scene != null && r.tags & scene.bit == 0) || (rate != null && band(r.hz) != rate)) {
         run = 0;
         continue;
       }
+      if (rate == null) groups.add(band(r.hz));
       ui.add(r.ui);
       raster.add(r.raster);
       span.add(r.span);
@@ -152,6 +167,8 @@ Map<String, Object> summarizeFrames(List<FrameRow> rows, int start) {
       'uiOver': slowUi,
       'rasterOver': slowRaster,
       'overBudget': over,
+      'overBudgetPercent': ui.length == unknown ? null : (10000 * over / (ui.length - unknown)).round() / 100,
+      if (rate == null) 'byRefreshHz': {for (final key in groups) key: stats(scene, key)},
       'severe': severe,
       'maxConsecutive': longest,
       'buildUs': _percentiles(ui),
