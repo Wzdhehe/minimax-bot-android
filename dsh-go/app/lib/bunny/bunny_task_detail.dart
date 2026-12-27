@@ -345,19 +345,6 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     if (task == null || _appending || _stopping) return false;
     final zh = _zh;
     final text = payload['text'] as String;
-    if (payload.length == 1 && BunnyBrowser.isResume(text, widget.sessionId)) {
-      setState(() => _appending = true);
-      try {
-        await BunnyBrowser.resume(widget.sessionId, widget.call, zh);
-        if (mounted) await _load();
-        return true;
-      } catch (_) {
-        if (mounted) _showActionError(lookupL10n(Localizations.localeOf(context)).bunnyBrowserResumeError);
-        return false;
-      } finally {
-        if (mounted) setState(() => _appending = false);
-      }
-    }
     final signature = jsonEncode(payload);
     if (text.isEmpty) return false;
     if (text.length > 16000) {

@@ -100,7 +100,7 @@ void main() {
   });
 
   for (final fail in [false, true]) {
-    testWidgets('browser chain: typed handback reaches main send, failure=$fail', (tester) async {
+    testWidgets('browser chain: typed text never hands back control, failure=$fail', (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       final client = FakeBunnyClient();
       if (fail) client.failSend = 'offline';
@@ -123,8 +123,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('bunny.send')));
       await tester.pump();
-      expect(client.sentBodies.single['text'],contains('browser inspect'));
-      expect(native.where((m)=>m.startsWith('browser')), ['browserReturn',if (fail) 'browserTake']);
+      expect(client.sentBodies.single['text'],'继续浏览');
+      expect(native.where((m)=>m.startsWith('browser')), isEmpty);
       expect(client.calls.where((c)=>c.$1.startsWith('task/append')),isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
     });

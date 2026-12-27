@@ -1,0 +1,278 @@
+{
+  "schema": "bunny-deep-review-v4-defects",
+  "baseline": "9c938a968831e1a01bddbd646b7d60f0009005c0",
+  "generatedAt": "2026-12-26T18:02:03.939Z",
+  "summary": {
+    "P0": 0,
+    "P1": 1,
+    "P2": 2,
+    "P3": 2,
+    "total": 5
+  },
+  "defects": [
+    {
+      "id": "DEF-V4-001",
+      "title": "主聊审批 FIFO 中已接受的授权超过原始 TTL 后被静默标记为 failed 且不执行",
+      "severity": "P2",
+      "evidence": "CONFIRMED",
+      "module": "主聊审批 / bunny-preview 审批队列",
+      "baseline_sha": "9c938a968831e1a01bddbd646b7d60f0009005c0",
+      "files": [
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "243-256",
+          "note": "createApprovalQueue：进队 job.expired() 为真即 cancel()"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "417-431",
+          "note": "claim 成功后 acknowledge 立即回执并把 resume 入队；job.expired 用 claimed.expiresAt，cancel 调 permissions.finish(failed)"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1753",
+          "note": "scheduleApproval 包装（stop/closed 时 cancel）"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1789-1799",
+          "note": "onFinish 调 approvals.advance()"
+        },
+        {
+          "path": "dsh-go/app/lib/bunny/bunny_permission_panel.dart",
+          "lines": "16-79",
+          "note": "ApprovalLedger：accepted=true 即 _closed；不区分 outcome=failed 未执行"
+        }
+      ],
+      "functions": [
+        "createApprovalQueue",
+        "createPreviewSendController",
+        "scheduleApproval",
+        "ApprovalLedger.decide"
+      ],
+      "call_chain": [
+        "Flutter BunnyApprovalQueue 提交 /send {acknowledge:true, askId, permission:{decision:'allow',...}}",
+        "bunny-preview.mjs createPreviewSendController → permissions.claim 成功（status=claimed, decision=allow）",
+        "acknowledge 分支调用 scheduleApproval(job) → createApprovalQueue.schedule；busy() 为 current||closed 为真，job 留在 pending",
+        "第一个活动 run 持续到 now() >= claimed.expiresAt 后完成 → onFinish 调 approvals.advance()",
+        "advance(): job.expired() 为真 → job.cancel() → permissions.finish(requestId,'failed',null,now())",
+        "第二个 resumed turn 永不启动；UI 只看到 accepted:true 已关闭"
+      ],
+      "root_cause": "授权卡片的待决策 TTL（PERMISSION_TTL_MS，自 createdAt 起）在 claim 之后仍被当作排队执行的截止时间；approval queue 的过期路径把已批准授权写成 failed 而非 needs_review，也不通知模型或 UI。",
+      "trigger": "主聊已有一个活动 run（例如前一个已批准操作仍在流式输出）时用户又批准第二个权限；第一个 run 结束时间超过第二个授权记录的 expiresAt。",
+      "minimal_repro": "cd dsh-go/tooling/bunny-reliability/v4 && node --test --test-concurrency=1 tests/r02-approval.test.mjs（用例名含 DEF-V4-001；文件 tests/r02-approval.test.mjs:163）",
+      "actual": "第二个请求回执 accepted=true、decision='allow'；submissions=1、started=1；记录 status='completed'、outcome='failed'；permissionReceipt 返回 {accepted:true, decision:'allow', outcome:'failed'}，工具从未执行。",
+      "expected": "已持久化 claim 的允许要么在受理后获得新的执行窗口并被执行一次，要么至少转为 needs_review 并在审批面板/历史明确显示“已批准但未执行，可重试”，不得静默计为失败。",
+      "user_impact": "用户点了允许但操作没有发生，卡片却消失/标记已处理；任务或对话停滞，用户可能重复触发或以为文件已改动。",
+      "fix": "1) createApprovalQueue 不再用 claimed.expiresAt 判过期；改为受理时刻 + 执行窗口，或 claimed 的排队不按卡片 TTL 失效；2) 必须过期时调 permissions.markUncertain(requestId, now, 'approval_queue_expired') 而不是 finish('failed')；3) Flutter ApprovalLedger/receipt 对 outcome='failed'|'needs_review' 展示未执行并允许重新请求（新 requestId）。",
+      "regression_test": "保留 r02 'DEF-V4-001' 用例并改断言为新行为：队列等待超过原 TTL 后仍执行一次且 outcome='executed'；新增“排队中用户停止会话”用例应标 needs_review 而非 failed；Flutter widget 测试 failed/needs_review 文案。",
+      "suggested_group": "B（审批面板/续接）+ 协调者（bunny-preview）",
+      "shared_files": true,
+      "cross_group_conflict": "bunny-preview.mjs 为主聊控制器共享文件（协调者/B 均改）；bunny_permission_panel.dart 为 B 组新增文件，需与 D 组历史展示对齐。"
+    },
+    {
+      "id": "DEF-V4-002",
+      "title": "浏览器自然语言拒绝“我不希望使用浏览器”被解析为启用交互式浏览器，且非 deny 措辞不撤销既有任务会话",
+      "severity": "P1",
+      "evidence": "STATIC_CONFIRMED",
+      "module": "浏览器路由策略",
+      "baseline_sha": "9c938a968831e1a01bddbd646b7d60f0009005c0",
+      "files": [
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+          "lines": "205",
+          "note": "allowed(id)=route('main')!=='deny' && route(id)==='interactive'"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+          "lines": "210",
+          "note": "deny 正则缺少 不希望/不想/别打开网页/浏览器别用了 等"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+          "lines": "216",
+          "note": "explicit 正则 '用…浏览器' 命中'使用浏览器'子串"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+          "lines": "218-220",
+          "note": "兜底对非 deny/非交互写法 put data，仅豁免裸 继续/continue/retry/重试"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1759-1764",
+          "note": "onStart 仅 routes.denied('main') 时释放全部 lease + 传播；data 只释放 MAIN_BROWSER"
+        }
+      ],
+      "functions": [
+        "browserPolicy.user",
+        "browserPolicy.allowed",
+        "main onStart route update"
+      ],
+      "call_chain": [
+        "用户主聊发送 '我不希望使用浏览器'",
+        "preview onStart: routes.user('main', body.text)",
+        "browserPolicy.user: deny 不匹配；explicit 正则匹配 '用浏览器' 子串 → put('main','interactive')",
+        "routes.allowed('main') 为真 → 主聊 run 提供 browser 工具（browserQuestion 仍逐动作审批）",
+        "其他拒绝表达（'不要打开网页'）走兜底 put('main','data')，不写 deny，既有 interactive 任务仍 allowed，lease 不释放"
+      ],
+      "root_cause": "路由判定用两个独立正则按顺序匹配；deny 词表不完整，explicit 没有否定前缀/词边界检查，导致否定句被正向子串命中；非 deny 的拒绝无法触发 deny 传播逻辑。",
+      "trigger": "主聊输入 '我不希望使用浏览器'、'不想用浏览器'、'不要打开网页'、'浏览器别用了' 等未覆盖表达。",
+      "minimal_repro": "cd dsh-go/tooling/bunny-reliability/v4 && node --test --test-concurrency=1 tests/r03-browser.test.mjs（用例：browser policy language matrix / default is data …）",
+      "actual": "'我不希望使用浏览器' → route(main)='interactive'，allowed(main)=true，denied(main)=false；'不要打开网页，直接回答' → denied(main)=false、allowed(main)=false，但已 interactive 的 task-y 仍 allowed(task-y)=true。",
+      "expected": "所有拒绝表达统一进入 deny：route('main')='deny'，所有 interactive 会话改为 deny，释放 browser leases；绝不把拒绝句判为 interactive。",
+      "user_impact": "用户明确不用浏览器，主聊仍获得浏览器工具并可能发起浏览器查询（旧真机反馈 #19 的直接根因之一）；已有任务会话在拒绝后仍保留浏览器授权。",
+      "fix": "1) deny 词表加入 不希望|不想|别用|别打开|浏览器别|不要打开|上网搜|用网页 等否定+浏览器/网页/上网 组合；2) 归一化后先判 deny，再判 explicit，explicit 加边界/否定前瞻（如 (?<!不)(?<!不要)(?<!别)(?:用|使用)…）；3) 任何拒绝导致的降级都按 deny 传播并释放 lease；4) 表驱动回归（中英各 20 句）。",
+      "regression_test": "r03 语言矩阵扩展到 30+ 句并断言 denied=true、allowed(task)=false；新增 preview onStart 级测试确认释放 lease（可用替身 releaseBrowser 记录）。",
+      "suggested_group": "C（浏览器策略）+ D（主聊/任务路由接线）",
+      "shared_files": true,
+      "cross_group_conflict": "bunny-browser.mjs 属 C；bunny-preview.mjs onStart/append 属主聊接线（协调者/D），需一组统一改。"
+    },
+    {
+      "id": "DEF-V4-003",
+      "title": "任务追加普通引导会把继承的 interactive 浏览器路由降为 data 并释放页面租约",
+      "severity": "P2",
+      "evidence": "STATIC_CONFIRMED",
+      "module": "浏览器路由 / 任务追加",
+      "baseline_sha": "9c938a968831e1a01bddbd646b7d60f0009005c0",
+      "files": [
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+          "lines": "218-220",
+          "note": "非 deny/非交互文本兜底 put(id,'data')"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "2096",
+          "note": "task append 准入前 onUserConstraint → routes.user(id,text)"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "2103",
+          "note": "append 后 !routes.allowed(sessionId) → releaseBrowser(sessionId)"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1103-1110",
+          "note": "releaseBrowser 发 browser:'release' 给 broker"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1726-1727",
+          "note": "新建任务继承 main 的 route"
+        }
+      ],
+      "functions": [
+        "browserPolicy.user",
+        "append handler onUserConstraint",
+        "releaseBrowser"
+      ],
+      "call_chain": [
+        "主聊用浏览器后创建任务 → routes.inherit(task,'main') 使 task interactive",
+        "用户在任务运行中追加普通引导 '重点看价格那一栏' 或 '好的，继续'",
+        "scheduler.append 在事务内调 onUserConstraint(task,text) → routes.user 兜底写 data",
+        "append 返回后 preview 发现 !allowed(task) → releaseBrowser(task) → broker 收到 browser:'release'",
+        "已打开页面被关闭；后续任务步骤不再获得 browser 工具"
+      ],
+      "root_cause": "browserPolicy.user 把“每轮消息重新判定路由”的策略无差别套用到任务会话的追加引导；普通引导不含浏览器关键词就默认降级 data，而会话级浏览器租约依赖同一路由存活。",
+      "trigger": "任务已拥有 interactive 浏览器授权（继承或此前消息授予），用户追加任何不含 deny/交互/裸继续 的引导。",
+      "minimal_repro": "cd dsh-go/tooling/bunny-reliability/v4 && node --test --test-concurrency=1 tests/r03-browser.test.mjs（用例：ordinary task guidance downgrades an inherited interactive route）",
+      "actual": "追加后 allowed(task-1)=false；preview 随即 releaseBrowser 关闭页面。",
+      "expected": "任务内普通引导保留既有 interactive 路由与租约；只有明确拒绝/停用或产品定义的新会话边界才降级并释放。",
+      "user_impact": "长页面交互任务在用户补充要求后中断：页面关闭、后续步骤失去浏览器工具，需要用户重新授权并重新打开页面。",
+      "fix": "bunny-browser.user 对已有 route='interactive' 的 task id 在非明确 deny 时保持原路由（或仅在 deny/explicit 时变更）；把每轮授权语义限制在主聊新消息；preview append 仅在 denied 或显式 switch 时 releaseBrowser。补测试。",
+      "regression_test": "r03 用例扩展：interactive task 追加普通句/带附件句/引用句仍 allowed，追加 '别用浏览器' 后 denied+release；主聊降级逻辑另测。",
+      "suggested_group": "C（策略）+ D（任务追加）",
+      "shared_files": true,
+      "cross_group_conflict": "c698a4c 引入的 onUserConstraint（D/主聊）与 C 的 browserPolicy.user 语义冲突。"
+    },
+    {
+      "id": "DEF-V4-004",
+      "title": "MMX 页面 15 秒周期定时器不随页面遮挡或应用后台暂停",
+      "severity": "P3",
+      "evidence": "STATIC_CONFIRMED",
+      "module": "Flutter 生命周期 / MMX 页面",
+      "baseline_sha": "9c938a968831e1a01bddbd646b7d60f0009005c0",
+      "files": [
+        {
+          "path": "dsh-go/app/lib/bunny/bunny_mmx.dart",
+          "lines": "94-106",
+          "note": "initState 创建 Timer.periodic(15s)"
+        },
+        {
+          "path": "dsh-go/app/lib/bunny/bunny_mmx.dart",
+          "lines": "110-113",
+          "note": "仅 dispose 取消"
+        }
+      ],
+      "functions": [
+        "_MmxPageState.initState",
+        "Timer.periodic callback",
+        "dispose"
+      ],
+      "call_chain": [
+        "打开 MMX 页面 initState 创建 15s 周期定时器",
+        "用户进入其他页面或应用退到后台：Flutter 路由仍挂载该 State",
+        "每次回调检查 mounted/busy/dirty/jobs/isCurrent/resumed 后 return（不发请求）",
+        "定时器持续唤醒直到整个页面 dispose"
+      ],
+      "root_cause": "未像 bunny_schedules.dart / bunny_motion.dart 一样监听 WidgetsBindingObserver 与 TickerMode 并同步 cancel/重建定时器。",
+      "trigger": "打开过 MMX 页面后切换到其他页面或锁屏/后台，页面仍在 Navigator 栈中保持 mounted。",
+      "minimal_repro": "静态：阅读 dsh-go/app/lib/bunny/bunny_mmx.dart:94-113；对照 bunny_schedules.dart:106-121 的 _syncTimer。本轮无 Flutter 运行环境。",
+      "actual": "15 秒周期唤醒持续存在；回调早退，无网络请求。",
+      "expected": "不可见或非 resumed 时取消定时器，恢复且页面为当前路由时重建（与 schedules/motion 一致）。",
+      "user_impact": "轻微额外唤醒与电量消耗；无功能错误。",
+      "fix": "mix in WidgetsBindingObserver，didChangeDependencies 读取 TickerMode，按 bunny_schedules.dart:106-121 实现 _syncTimer，dispose removeObserver。",
+      "regression_test": "Flutter widget 测试：TickerMode(enabled:false) 后 timer 为 null；resumed+可见后重建；应用 paused 后取消。",
+      "suggested_group": "A（功耗/生命周期）",
+      "shared_files": false,
+      "cross_group_conflict": "无"
+    },
+    {
+      "id": "DEF-V4-005",
+      "title": "Flutter 诊断导出请求被 BunnyLog 归类为 other",
+      "severity": "P3",
+      "evidence": "STATIC_CONFIRMED",
+      "module": "诊断日志 / Flutter 客户端",
+      "baseline_sha": "9c938a968831e1a01bddbd646b7d60f0009005c0",
+      "files": [
+        {
+          "path": "dsh-go/app/lib/bunny/bunny_diagnostics.dart",
+          "lines": "20-51",
+          "note": "_actions 白名单无 diagnostics"
+        },
+        {
+          "path": "dsh-go/app/lib/bunny/bunny_home.dart",
+          "lines": "97-99,101-113",
+          "note": "_trace record(action='diagnostics', code, ms)"
+        },
+        {
+          "path": "dsh-go/app/lib/bunny/bunny_home.dart",
+          "lines": "120-123",
+          "note": "_diagnostics() → _request('diagnostics', null)"
+        }
+      ],
+      "functions": [
+        "BunnyLog.record",
+        "BunnyClient._trace",
+        "BunnyClient._diagnostics"
+      ],
+      "call_chain": [
+        "导出报告调用 runtimeTrace → _diagnostics() → _request('diagnostics')",
+        "_trace finally record('diagnostics', code, ms) ",
+        "BunnyLog._actions 不含 diagnostics → name='other'"
+      ],
+      "root_cause": "新增 /bunny/diagnostics 客户端动作时未同步 BunnyLog._actions 白名单。",
+      "trigger": "任意一次诊断导出（成功或失败）后查看报告 events/requests。",
+      "minimal_repro": "静态：bunny_diagnostics.dart:20-51 与 bunny_home.dart:97-99,101-113,120-123 对照；本轮无 Dart 运行环境。",
+      "actual": "本次导出请求记入 other 统计，无法从报告区分导出成功/失败与耗时。",
+      "expected": "记录为 diagnostics 动作（并出现在 requests 分项）。",
+      "user_impact": "仅诊断可读性下降。",
+      "fix": "BunnyLog._actions 加入 'diagnostics'；可选将对应错误码加入 _codes；补 Flutter 测试。",
+      "regression_test": "bunny_diagnostics 测试：record('diagnostics','ok',ms:5) 后 report requests 含 diagnostics 而非 other。",
+      "suggested_group": "协调者（诊断日志）",
+      "shared_files": false,
+      "cross_group_conflict": "无"
+    }
+  ]
+}

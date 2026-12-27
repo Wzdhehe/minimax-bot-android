@@ -53,12 +53,6 @@ class BunnyBrowser {
     }
   }
 
-  static bool isResume(String text, String? task) =>
-      task != null &&
-      state.value?['task'] == task &&
-      state.value?['manual'] == true &&
-      const {'继续操作', '继续浏览', '交还浏览器', 'resume browsing'}.contains(text.trim().toLowerCase());
-
   static Future<void> cancelPending(String task, BunnyTaskCall call) async {
     if (state.value?['interactive'] != true || state.value?['task'] != task) return;
     if (task == mainOwner) {

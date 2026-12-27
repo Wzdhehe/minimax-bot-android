@@ -196,39 +196,19 @@ export function browserOwner(run) {
   return null;
 }
 
-// Store only routing decisions. Neither assistant prompts, peer messages, nor
-// compressed history can turn an ordinary investigation into browser consent.
-export function browserPolicy(db) {
-  db.exec('CREATE TABLE IF NOT EXISTS preview_browser_route (owner TEXT PRIMARY KEY, route TEXT NOT NULL)');
-  const get=db.prepare('SELECT route FROM preview_browser_route WHERE owner=?');
-  const put=db.prepare('INSERT OR REPLACE INTO preview_browser_route VALUES (?,?)');
-  const route=id=>get.get(id)?.route??'data';
-  const allowed=id=>route('main')!=='deny' && route(id)==='interactive';
-  function user(id,text) {
-    if(typeof text!=='string')return;
-    const s=text.normalize('NFKC').toLowerCase().replace(/https?:\/\/[^\s,，。！？；、;]+/g,' URL ');
-    const deny=/(?:不要|不许|禁止|别|不要再用|不用|不能|不得|无需|不需要|停用|禁用|不准|拒绝)[^，,。！？；;\n]{0,24}(?:浏览器|browser)|(?:浏览器|browser)[^，,。！？；;\n]{0,10}(?:禁用|不要用|禁止使用)|(?:never|do not|don't|without|avoid|disable|no)\b[^.?!\n]{0,32}browser|(?:仅|只)(?:用|使用)(?:\s*)(?:mmx|web_fetch|web_search)/u.test(s);
-    if(deny) {
-      put.run(id,'deny');
-      if(id==='main')db.exec("UPDATE preview_browser_route SET route='deny' WHERE route='interactive'");
-      return;
-    }
-    const explicit=/(?:用|开|启用|操作|交还|恢复|允许|切换到|通过|启动)\s*(?:内置|内嵌|应用内|自带|bunny\s*)?(?:浏览器|browser)|(?:use|open|enable|resume|control)\b[^.?!\n]{0,24}browser|browser inspect|浏览器(?:打开|访问|点击|操作)|继续浏览|resume browsing/u.test(s);
-    if(explicit)put.run(id,'interactive');
-    else if(route(id)!=='deny') {
-      if(/(?:点击|滚动|翻页|交互|展开|下拉|click|scroll).{0,25}(?:网页|页面|链接|按钮|URL|page|button|link)|(?:网页|页面|URL|page).{0,25}(?:点击|滚动|翻页|交互|展开|click|scroll)/u.test(s))put.run(id,'interactive');
-      else if(!/^(?:继续|继续操作|continue|retry|重试)[。.!！ ]*$/.test(s.trim()))put.run(id,'data');
-    }
-  }
-  return {user,allowed,
-    inherit(id,parent){put.run(id,route(parent));},
-    block(id){put.run(id,'deny');},
-    denied(id){return route(id)==='deny';},
-    async status(id,probe) {
-      if(allowed(id)) {
+// The model selects tools. This latch only revokes capability within a run.
+// Native settings, ownership, skill and approval checks still apply.
+export function browserPolicy() {
+  let blocked=false;
+  return {
+    allowed:()=>!blocked,
+    block(){blocked=true;},
+    async status(probe) {
+      if(!blocked) {
         const result=await probe();
-        if(allowed(id))return result;
+        if(!blocked)return result;
       }
       return {browser:false,browserVision:false};
-    }};
+    },
+  };
 }

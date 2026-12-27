@@ -11,6 +11,7 @@ start = head.index("    if (web?.browser === 'status')")
 end = head.index("    if (web?.phone", start)
 head = head[:start]+"""
     if (web?.browser) {
+      if (modelId==='assistant' && web.browser==='status') throw Error('browser_unavailable');
       if (modelId!=='worker') throw Error('wrong_role');
       browserLog.push(JSON.stringify(web)); write('/proc/self/cwd/browser-log', browserLog.join(String.fromCharCode(10)));
       if (web.browser==='release') throw Error('fixture_end');

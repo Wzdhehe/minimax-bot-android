@@ -1,0 +1,203 @@
+{
+  "task": "T-MCode-Bunny-Deep-Review-V4",
+  "repository": "https://github.com/Wzdhehe/minimax-bot-android",
+  "branch": "feat/t-plugins",
+  "baseline_sha": "9c938a968831e1a01bddbd646b7d60f0009005c0",
+  "baseline_committed_at": "2026-12-26T16:57:25Z",
+  "known_joint_delivery": "098cd3970f2663725970a14d1be0aa05422751b8",
+  "later_commits": [
+    "8ac1c82cfd",
+    "9c938a9688"
+  ],
+  "old_apk_sha": "678a2f631fc315f32f5b8d75d2788c0c080f8e4f",
+  "v4_start": "e0703ca59f6ea711b016137ff623645ef81c9481",
+  "updated_at": "2026-12-26T18:02:03.930Z",
+  "stages": {
+    "1": {
+      "status": "complete",
+      "doc": "stages/STAGE-1.md",
+      "summary": "基线冻结、仓库地图、ABCD 调用链与高风险初审"
+    },
+    "2": {
+      "status": "complete",
+      "doc": "stages/STAGE-2.md",
+      "summary": "功耗/内存/生命周期/存储清单与 A 组前后对比"
+    },
+    "3": {
+      "status": "complete",
+      "doc": "stages/STAGE-3.md",
+      "summary": "权限/浏览器/聊天/诊断专项审查"
+    },
+    "4": {
+      "status": "complete",
+      "doc": "stages/STAGE-4.md",
+      "summary": "最小复现、故障注入、联合回归"
+    },
+    "5": {
+      "status": "complete",
+      "doc": "stages/STAGE-5.md",
+      "summary": "30 分钟真实时长 soak 完成（60,131 轮、0 错误、RSS 平台期）；2h/6h 未执行"
+    },
+    "6": {
+      "status": "complete",
+      "doc": "stages/STAGE-6.md",
+      "summary": "最终报告、任务分配、自检与打包"
+    }
+  },
+  "completed": [
+    "远端与本地基线冻结；只读 worktree 对照 e0703ca 与 678a2f6；diff 分区导出",
+    "V4 独立测试 7 文件 25 项（Node 22.19 沙箱）",
+    "V3 既有行为测试 33/33 重跑",
+    "既有宿主探测脚本 15 文件 153 项通过；3 文件阻塞并记录原因",
+    "宿主机微基准（权限/诊断/路由/派工）+ 派生轮询对比",
+    "30 分钟真实时长 soak（真实时钟、单进程、可续写 jsonl）",
+    "缺陷 5 项（P0 0 / P1 1 / P2 2 / P3 2）与 defects.json",
+    "17 份主文档 + README + stages/1-6 + 独立交付副本",
+    "路径行号自检 tools/check-refs.mjs（141 处引用，33 文件，0 问题）",
+    "30 分钟 soak 完成：60,131 轮、0 错误、6,013,100 诊断回合、2,405 scheduler 周期；12-BENCHMARK.md 与 benchmarks.json 生成"
+  ],
+  "tests": {
+    "v4": {
+      "files": 7,
+      "tests": 25,
+      "pass": 25,
+      "fail": 0,
+      "skipped": 0,
+      "note": "node run-v4.mjs 全量最终结果见 results/test-runs/summary.json"
+    },
+    "v3": {
+      "files": 18,
+      "tests": 33,
+      "pass": 33,
+      "fail": 0,
+      "skipped": 0
+    },
+    "product_probe": {
+      "files_attempted": 18,
+      "files_passed": 15,
+      "tests_passed": 153,
+      "files_failed": 0,
+      "files_blocked": 3,
+      "blocked": {
+        "test-bunny-chat.mjs": "多进程 harness，需要 argv bundle/wrapper/library 与构建产物",
+        "test-bunny-assignment.mjs": "显式 BLOCKED：需 Linux SQLite FD addon 与 pinned official source",
+        "test-bunny-store.mjs": "缺 tooling/model-sdk-probe/node_modules/esbuild"
+      }
+    },
+    "flutter": {
+      "status": "BLOCKED",
+      "reason": "沙箱无 flutter/dart"
+    },
+    "kotlin": {
+      "status": "BLOCKED",
+      "reason": "沙箱无 java/kotlin/gradle/android sdk"
+    },
+    "chromium": {
+      "status": "NOT_RUN",
+      "reason": "本轮仅本地替身；Chromium 不能替代 Android WebView 验收"
+    },
+    "device": {
+      "status": "NOT_RUN",
+      "reason": "禁止连接用户手机；提供手动验收清单 15-DEVICE-ACCEPTANCE.md"
+    }
+  },
+  "defects": {
+    "P0": 0,
+    "P1": 1,
+    "P2": 2,
+    "P3": 2,
+    "list": [
+      {
+        "id": "DEF-V4-001",
+        "severity": "P2",
+        "evidence": "CONFIRMED",
+        "title": "主聊审批 FIFO 中已接受的授权超过原始 TTL 后被静默标记为 failed 且不执行"
+      },
+      {
+        "id": "DEF-V4-002",
+        "severity": "P1",
+        "evidence": "STATIC_CONFIRMED",
+        "title": "浏览器自然语言拒绝“我不希望使用浏览器”被解析为启用，且非 deny 措辞不撤销既有任务会话"
+      },
+      {
+        "id": "DEF-V4-003",
+        "severity": "P2",
+        "evidence": "STATIC_CONFIRMED",
+        "title": "任务追加普通引导把继承的 interactive 浏览器路由降为 data 并释放页面租约"
+      },
+      {
+        "id": "DEF-V4-004",
+        "severity": "P3",
+        "evidence": "STATIC_CONFIRMED",
+        "title": "MMX 页面 15 秒周期定时器不随页面遮挡或应用后台暂停"
+      },
+      {
+        "id": "DEF-V4-005",
+        "severity": "P3",
+        "evidence": "STATIC_CONFIRMED",
+        "title": "Flutter 诊断导出请求被 BunnyLog 归类为 other"
+      }
+    ]
+  },
+  "evidence_paths": {
+    "docs": "docs/research/bunny-deep-review-v4/",
+    "tooling": "dsh-go/tooling/bunny-reliability/v4/",
+    "v4_summary": "dsh-go/tooling/bunny-reliability/v4/results/test-runs/summary.json",
+    "v4_logs": "evidence/logs/v4-test-logs/ (交付 ZIP 内；工作副本 /workspace/review/evidence/)",
+    "benchmarks_raw": "dsh-go/tooling/bunny-reliability/v4/results/benchmarks-raw.json",
+    "static_inventory": "dsh-go/tooling/bunny-reliability/v4/results/static-inventory.json",
+    "soak": "dsh-go/tooling/bunny-reliability/v4/results/soak-30m.json",
+    "product_probe_logs": "evidence/logs/product-probe/ (交付 ZIP 内)",
+    "defects": "docs/research/bunny-deep-review-v4/defects.json",
+    "benchmarks": "docs/research/bunny-deep-review-v4/benchmarks.json"
+  },
+  "blockers": [
+    "Node v22.19.0 != 任务书 24.22.3（宿主测试通过，Node 24 行为未覆盖）",
+    "无 Flutter/Dart：Flutter 测试与 Widget 运行 BLOCKED",
+    "无 JDK/Kotlin/Android SDK：Kotlin 测试与 APK 构建 BLOCKED",
+    "无用户 APK 文件：APK 内部体积构成 UNKNOWN（仅引用 HANDOFF 478,404,645 字节与用户设备 831 MB）",
+    "GitHub 直连不稳定：使用 codeload tarball 与 GitHub 连接器；官方源码未重新全量拉取，官方差异保持 STATIC/UNKNOWN",
+    "沙箱约 30 分钟活动限制：2h/6h soak 未执行；30 min 已完成"
+  ],
+  "next": [
+    "修复 DEF-V4-002/003（C+D）与 DEF-V4-001（B+协调者）后复跑 V4 r02/r03 与 product probe",
+    "在具备 Flutter/JDK/Android 工具链的环境复跑 Flutter、Kotlin、Chromium 与 APK 构建",
+    "小米 14 按 15-DEVICE-ACCEPTANCE.md 手动验收 26 项旧反馈",
+    "补做 2h/6h soak、10000/50000 条消息压力、100 次进程 kill 恢复、任务取消后迟到审批",
+    "在 release/profile 构建上测量 APK 与安装占用，再制定瘦身"
+  ],
+  "failures": [],
+  "resume_commands": [
+    "cd /workspace/review/repo/dsh-go/tooling/bunny-reliability/v4 && node run-v4.mjs --resume",
+    "cd /workspace/review/repo/dsh-go/tooling/bunny-reliability/v4 && node run-v4.mjs --from=r03-browser.test.mjs",
+    "cd /workspace/review/repo/dsh-go/tooling/bunny-reliability/v4 && node bench/bench-v4.mjs",
+    "cd /workspace/review/repo/dsh-go/tooling/bunny-reliability/v4 && node tools/inventory.mjs && node tools/check-refs.mjs",
+    "cd /workspace/review/repo/dsh-go/tooling/bunny-reliability/v4 && setsid nohup node soak/soak.mjs --minutes=30 --label=soak-30m >/dev/null 2>&1 &",
+    "cd /workspace/review/repo/dsh-go/tooling/bunny-reliability/v4 && node --test --test-concurrency=1 tests/r*.mjs",
+    "cd /workspace/review/repo/dsh-go && node --test --test-concurrency=1 tooling/bunny-reliability/v3/tests/t*.mjs"
+  ],
+  "notes": [
+    "所有测试只使用合成数据与本地替身；未调用真实收费模型、未连接手机、未使用真实凭据",
+    "测试依赖 re2js 以 npm install --no-save 装在 tooling/mobile-runtime-bundle/node_modules（gitignore，不入补丁/ZIP）",
+    "原始日志归档在 evidence/，仓库内仅保留摘要 JSON"
+  ],
+  "soak": {
+    "label": "soak-30m",
+    "plannedMs": 1800000,
+    "actualMs": 1800024,
+    "rounds": 60131,
+    "errors": 0,
+    "rssFirst": 79294464,
+    "rssLast": 122118144,
+    "rssMax": 123027456,
+    "heapFirst": 11190144,
+    "heapLast": 12255232,
+    "heapMax": 34250240,
+    "cpuPercentMean": 17.2,
+    "eventLoopLagMaxMs": 44,
+    "activeResourcesDelta": -1,
+    "samples": 121,
+    "result": "dsh-go/tooling/bunny-reliability/v4/results/soak-30m.json",
+    "raw": "交付 ZIP evidence/logs/v4-test-logs/soak-30m.jsonl"
+  }
+}

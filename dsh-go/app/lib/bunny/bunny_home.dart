@@ -119,7 +119,7 @@ class BunnyClient {
 
   Future<Object?> _diagnostics() async {
     if (_base == null || _auth == null) return null;
-    return _request('diagnostics', null);
+    return call('diagnostics');
   }
 
   Future<void> _connect() async {
@@ -1374,22 +1374,6 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _sendComposer() async {
     final text = draft.text.trim();
     if (text.isEmpty || !ready || waiting || sending || uploading || transcribing) return;
-    final browserTask = _browserTask;
-    if (widget.taskChat == null && _dispatchProject == null && attachment == null && replyQuote == null &&
-        BunnyBrowser.isResume(text, browserTask)) {
-      // Main handback sends through _sendPayload, which owns its own busy state.
-      final taskHandback = browserTask != BunnyBrowser.mainOwner;
-      if (taskHandback) setState(() => sending = true);
-      try {
-        await BunnyBrowser.resume(browserTask!, _browserCall, Localizations.localeOf(context).languageCode == 'zh');
-        if (mounted && draft.text.trim() == text) draft.clear();
-      } catch (_) {
-        if (mounted) _showError(lookupL10n(Localizations.localeOf(context)).bunnyBrowserResumeError);
-      } finally {
-        if (taskHandback && mounted) setState(() => sending = false);
-      }
-      return;
-    }
     final payload = <String, dynamic>{
       'text': text,
       if (widget.taskChat == null && _dispatchProject != null) 'dispatchProject': _dispatchProject!['id'],

@@ -175,7 +175,7 @@ export function createPermissionStore({ db, now = Date.now }) {
   }
 
   function finish(requestId, outcome, result, nowMs = now()) {
-    if (outcome !== 'executed' && outcome !== 'failed') throw Error('permission_outcome_invalid');
+    if (!['executed','failed','queue_expired','queue_cancelled'].includes(outcome)) throw Error('permission_outcome_invalid');
     if (!Number.isFinite(nowMs)) throw Error('permission_time_invalid');
     const res = finishStmt.run(outcome, result ?? null, nowMs, requestId);
     return res.changes === 1;

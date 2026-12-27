@@ -245,7 +245,7 @@ export function createApprovalQueue(busy) {
   function advance() {
     while (!busy() && pending.length) {
       const job = pending.shift();
-      if (job.expired()) job.cancel();
+      if (job.expired()) job.cancel('queue_expired');
       else { job.start(); break; }
     }
   }
@@ -420,8 +420,10 @@ export function createPreviewSendController({
         const accepted = permissionReceipt(claimed, {...claimed.source, askId, requestId:claimed.requestId}, now());
         scheduleApproval({
           expired: () => now() >= claimed.expiresAt,
-          cancel: () => {
-            if (permission.allow) permissions.finish(claimed.requestId, 'failed', null, now());
+          cancel: (reason = 'queue_cancelled') => {
+            // Acknowledgement records consent only. Keep the execution deadline
+            // and tell history/receipt consumers that no tool ever started.
+            if (permission.allow) permissions.finish(claimed.requestId, reason, null, now());
           },
           start() {
             run.submission = resume();
@@ -633,7 +635,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (!(run.permission?.action==='phone_flow' && run.permission.allow)) {
         Object.assign(run,await phoneStatus(ctx.client,run.model,ctx.signal));
       }
-      bindBrowser(run,ctx,MAIN_BROWSER,'main');
+      bindBrowser(run,ctx,MAIN_BROWSER);
+      if(run.autonomous || run.cron)run.blockBrowser();
       run.refreshPhone=()=>phoneStatus(ctx.client,ctx.model,ctx.signal);
       run.requireBrowserSkill=true;
       Object.assign(run,await run.refreshBrowser());
@@ -1089,11 +1092,15 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const ubuntuSessions = createUbuntuSessions();
   // A grant or Ask can span rounds. Retire only on a terminal scheduler event.
   const browserLeases = new Map();
-  const routes=browserPolicy(main.rawDb);
-  function bindBrowser(run,ctx,owner,key) {
-    run.browserAllowed=()=>routes.allowed(key);
-    run.blockBrowser=()=>routes.block(key);
-    run.refreshBrowser=()=>routes.status(key,()=>browserStatus(ctx.client,ctx.model,ctx.signal));
+  // Task provenance only. No prompts, text classification or inherited grants.
+  main.rawDb.exec('CREATE TABLE IF NOT EXISTS preview_user_dispatch (session TEXT PRIMARY KEY)');
+  const markUserDispatch=main.rawDb.prepare('INSERT OR IGNORE INTO preview_user_dispatch VALUES (?)');
+  const userDispatch=main.rawDb.prepare('SELECT 1 FROM preview_user_dispatch WHERE session=?');
+  function bindBrowser(run,ctx,owner) {
+    const gate=browserPolicy();
+    run.browserAllowed=gate.allowed;
+    run.blockBrowser=gate.block;
+    run.refreshBrowser=()=>gate.status(()=>browserStatus(ctx.client,ctx.model,ctx.signal));
     run.onBrowserClosed=()=>{
       if(browserLeases.get(owner)?.lease===run.browserLease)browserLeases.delete(owner);
       run.browser=false;
@@ -1142,7 +1149,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         ...(round.recovery || round.peerWake ? {} : {
           ubuntu: await ubuntuSessions.connect({mode:round.permissionMode,resolveSkill:taskSkills?.bundle,client:ctx.client,model:ctx.model,session:ctx.sessionId,
             signal:ctx.signal,store:files,attachments:{items:media.items,store:attachments,provider:localProvider}}),
-          requireBrowserSkill:true, ...await routes.status(ctx.sessionId,()=>browserStatus(ctx.client,ctx.model,ctx.signal)),
+          requireBrowserSkill:true,
           refreshPhone:()=>phoneStatus(ctx.client,ctx.model,ctx.signal),
 
           ...(round.permission?.action === 'phone_flow' && round.permission.allow
@@ -1173,7 +1180,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       run.ptc=board.ptc();
       run.ptcEnabled=ptcGuard();
       if (run.ptc) run.ptcStore=ptcStore(run.source.sessionId);
-      if(!round.recovery && !round.peerWake)bindBrowser(run,ctx,ctx.sessionId,ctx.sessionId);
+      if(!round.recovery && !round.peerWake && !schedules.hasOpenDelivery(ctx.sessionId)
+          && userDispatch.get(ctx.sessionId)) {
+        bindBrowser(run,ctx,ctx.sessionId);
+        Object.assign(run,await run.refreshBrowser());
+      }
       run.browserLease=browserLeases.get(ctx.sessionId)?.lease ?? randomUUID();
       run.onBrowserCommand=()=>browserLeases.set(ctx.sessionId,{
         providerId:ctx.model.providerId,modelId:ctx.model.modelId,lease:run.browserLease,
@@ -1724,7 +1735,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       model,
     });
     if(created?.sessionId && !created.reused && !mainRun.autonomous && !mainRun.cron)
-      routes.inherit(created.sessionId,'main');
+      markUserDispatch.run(created.sessionId);
     // Bind before kick: even a fast worker can report before dispatch resolves.
     if (mainRun.cron && created?.sessionId) schedules.bindSession(mainRun.cron.runId, created.sessionId);
     if (!handoff && created?.sessionId && !created.reused) chiefWake.track(created.sessionId,mainRun.id);
@@ -1756,12 +1767,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     attachments, localProvider, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run,body) {
-      if(!run.permission && (!body.askId || /浏览器|browser/i.test(body.text))) {
-        routes.user('main',body.text);
-        if(routes.denied('main')) {
-          for(const owner of browserLeases.keys())releaseBrowser(owner);
-        } else if(!routes.allowed('main'))releaseBrowser(MAIN_BROWSER);
-      }
       run.widgetsEnabled=widgets.enabled;
       leaves.supersede();
       // A project approval resumes the original user turn. Never use the
@@ -2093,14 +2098,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if (Number.isSafeInteger(file.size)) extras.fileSize = file.size;
       }
       const result=await tasks.append({
-        onUserConstraint:(id,text)=>routes.user(id,text),
         onUserAppend:upkeep.capture,
+        onUserConstraint:id=>markUserDispatch.run(id),
         ...(Object.keys(extras).length ? { extras } : {}),
         sessionId: body.sessionId, text: body.text, interruptVersion:body.interruptVersion,
         ...(body.requestId !== undefined ? { requestId: body.requestId } : {}),
       });
       if (!result.reused) {
-        if(!routes.allowed(body.sessionId))releaseBrowser(body.sessionId);
         links.invalidate(body.sessionId);
       }
       return result;

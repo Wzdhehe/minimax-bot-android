@@ -407,6 +407,8 @@ class ApprovalHistory extends StatelessWidget {
     final label = switch (p['outcome']) {
       'expired' => zh ? '已过期' : 'Expired',
       'executed' => zh ? '已执行' : 'Executed',
+      'queue_expired' => zh ? '已批准，但排队超时未执行，请重新申请' : 'Approved but not run. Queue timed out. Request again.',
+      'queue_cancelled' => zh ? '已批准，但排队已取消，未执行' : 'Approved but not run. Queue cancelled.',
       'failed' => zh ? '执行失败' : 'Execution failed',
       'needs_review' => zh ? '结果待核对' : 'Check result',
       'denied' => zh ? '已拒绝' : 'Denied',

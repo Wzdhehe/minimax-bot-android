@@ -128,9 +128,6 @@ void main() {
 
   test('return cancels only the owner browser request and never approves', () async {
     BunnyBrowser.state.value = {'task': 'task-1', 'manual': true, 'interactive': true};
-    expect(BunnyBrowser.isResume('继续操作', 'task-1'), isTrue);
-    expect(BunnyBrowser.isResume('继续操作', 'task-2'), isFalse);
-    expect(BunnyBrowser.isResume('页面说继续操作', 'task-1'), isFalse);
     var kind = 'browser';
     Future<Map<String, dynamic>> call(String action, [Map<String, dynamic>? body]) async {
       calls.add(action);

@@ -1472,7 +1472,7 @@ export function createBunnyTaskScheduler({
         });
         if (peerWake) onPeerQueued?.(view);
         if (!peerWake && !scheduled && !rework) {
-          // The browser owner must see the user's exact instruction before
+          // Notify the host of direct user input before
           // admission, including turns with a quote or an attachment.
           onUserConstraint?.(sessionId, content);
           if (!extras) onUserAppend?.(inserted);

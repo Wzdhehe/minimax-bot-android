@@ -63,6 +63,15 @@ void main() {
     ]);
     expect(rows.single.text, '允许');
   });
+  testWidgets('queued approval history distinguishes expiry and cancellation', (tester) async {
+    for (final outcome in ['queue_expired', 'queue_cancelled']) {
+      await tester.pumpWidget(bunnyApp(Scaffold(body: ApprovalHistory({
+        'permission': {'outcome': outcome},
+      }))));
+      expect(find.textContaining(outcome == 'queue_expired' ? '排队超时未执行' : '排队已取消，未执行'), findsOneWidget);
+    }
+  });
+
   testWidgets('main approval remains actionable while generating and advances on host acknowledgement', (tester) async {
     final client = FakeBunnyClient();
     final ack = Completer<Map<String, dynamic>>();

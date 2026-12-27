@@ -1,0 +1,225 @@
+{
+  "schema": "bunny-deep-review-v4-benchmarks",
+  "baseline": "9c938a968831e1a01bddbd646b7d60f0009005c0",
+  "generatedAt": "2026-12-26T18:01:11.414Z",
+  "caveat": "Linux sandbox Node host measurements; not phone measurements; Node CPU% must not be converted to phone power",
+  "host_benchmarks": {
+    "environment": {
+      "node": "v22.19.0",
+      "platform": "linux",
+      "arch": "x64",
+      "cpuCount": 2,
+      "measuredAt": "2026-12-26T17:59:53.560Z"
+    },
+    "benchmarks": {
+      "permissionTransitions": {
+        "iterations": 1000,
+        "totalMs": 86.61,
+        "perOpUs": 86.62,
+        "p50Us": 74.15,
+        "p95Us": 143.59,
+        "p99Us": 178.77
+      },
+      "permissionRows": {
+        "rows": 1100,
+        "dbBytesMemoryDbNotComparable": null,
+        "sampleReceiptBytes": 113
+      },
+      "permissionFileDb": {
+        "rows": 200,
+        "totalMs": 8818.04,
+        "bytesPerRowApprox": 430,
+        "note": "sandbox filesystem, synchronous=OFF, 200 rows"
+      },
+      "diagnosticsTurns": {
+        "iterations": 10000,
+        "totalMs": 98.12,
+        "perOpUs": 9.81,
+        "p50Us": 8.04,
+        "p95Us": 12.29,
+        "p99Us": 24.76
+      },
+      "diagnosticsSnapshot": {
+        "events": 96,
+        "failures": 0,
+        "samples": 32,
+        "jsonBytes": 13878
+      },
+      "diagnosticsSnapshotMs": {
+        "p50": 0.004,
+        "p95": 0.009
+      },
+      "browserRoute": {
+        "iterations": 10000,
+        "totalMs": 52.07,
+        "perOpUs": 5.21,
+        "p50Us": 3.91,
+        "p95Us": 10.06,
+        "p99Us": 19.15
+      },
+      "dispatchClaims": {
+        "iterations": 2000,
+        "totalMs": 7.04,
+        "perOpUs": 3.52,
+        "p50Us": 2.63,
+        "p95Us": 6.26,
+        "p99Us": 9.73
+      },
+      "derivedPolling": {
+        "note": "DERIVED from bunny_home.dart task-inbox backoff; task/inbox HTTP requests only; not a phone power measurement",
+        "newSteadySeconds": 30,
+        "newIdleRequestsPerHourSteady": 120,
+        "oldSteadySeconds": 16,
+        "oldIdleRequestsPerHourSteady": 225,
+        "reductionRatioSteady": 1.88
+      }
+    },
+    "memory": {
+      "rss": 88801280,
+      "heapUsed": 15528152,
+      "heapTotal": 20885504,
+      "external": 3376557,
+      "arrayBuffers": 79530
+    }
+  },
+  "derived_polling": {
+    "note": "DERIVED from bunny_home.dart task-inbox backoff; task/inbox HTTP requests only; not a phone power measurement",
+    "newSteadySeconds": 30,
+    "newIdleRequestsPerHourSteady": 120,
+    "oldSteadySeconds": 16,
+    "oldIdleRequestsPerHourSteady": 225,
+    "reductionRatioSteady": 1.88
+  },
+  "soak_30m": {
+    "label": "soak-30m",
+    "startedAt": "2026-12-26T17:29:47.964Z",
+    "finishedAt": "2026-12-26T17:59:47.989Z",
+    "plannedMs": 1800000,
+    "actualMs": 1800024,
+    "node": "v22.19.0",
+    "rounds": 60131,
+    "operations": {
+      "rounds": 60131,
+      "permissionTransitions": 3006550,
+      "diagnosticsTurns": 6013100,
+      "browserRouteCalls": 6013100,
+      "dispatchClaims": 2405240,
+      "schedulerCycles": 2405
+    },
+    "errors": 0,
+    "diagnosticsSnapshot": {
+      "events": 96,
+      "failures": 24,
+      "samples": 32
+    },
+    "sqlite": {
+      "permissionRows": 1603093,
+      "dbBytes": 589824
+    },
+    "summary": {
+      "rssFirst": 79294464,
+      "rssLast": 122118144,
+      "rssMax": 123027456,
+      "heapFirst": 11190144,
+      "heapLast": 12255232,
+      "heapMax": 34250240,
+      "cpuPercentMean": 17.2,
+      "eventLoopLagMaxMs": 44,
+      "activeResourcesDelta": -1,
+      "samples": 121
+    },
+    "samples": 121,
+    "trend_derived": {
+      "quarterSamples": 30,
+      "rssFirstQuarterMean": 119798442.7,
+      "rssLastQuarterMean": 122352844.8,
+      "heapFirstQuarterMean": 21295718.1,
+      "heapLastQuarterMean": 20605410.9
+    },
+    "series_derived": {
+      "rss": {
+        "min": 79294464,
+        "max": 123027456,
+        "mean": 121743309.22,
+        "first": 79294464,
+        "last": 122118144
+      },
+      "heapUsed": {
+        "min": 10311856,
+        "max": 34250240,
+        "mean": 20929888.53,
+        "first": 11190144,
+        "last": 12255232
+      },
+      "external": {
+        "min": 3370220,
+        "max": 3501296,
+        "mean": 3496345.5,
+        "first": 3370220,
+        "last": 3497227
+      },
+      "cpuPercentOneCore": {
+        "min": 14.9,
+        "max": 79.1,
+        "mean": 17.16,
+        "first": 79.1,
+        "last": 15.1
+      },
+      "maxLagMs": {
+        "min": 0,
+        "max": 44,
+        "mean": 38.23,
+        "first": 0,
+        "last": 44
+      },
+      "eventLoopLagMs": {
+        "min": 0,
+        "max": 17,
+        "mean": 1.31,
+        "first": 0,
+        "last": 1
+      },
+      "activeResources": {
+        "min": 0,
+        "max": 1,
+        "mean": 0.99,
+        "first": 1,
+        "last": 0
+      },
+      "activeRequests": {
+        "min": 0,
+        "max": 0,
+        "mean": 0,
+        "first": 0,
+        "last": 0
+      },
+      "handles": {
+        "min": 0,
+        "max": 0,
+        "mean": 0,
+        "first": 0,
+        "last": 0
+      }
+    },
+    "json": "dsh-go/tooling/bunny-reliability/v4/results/soak-30m.json",
+    "jsonl": "交付 ZIP 内 evidence/logs/v4-test-logs/soak-30m.jsonl（原始生成于 dsh-go/tooling/bunny-reliability/v4/results/soak-30m.jsonl，打包时移出仓库）"
+  },
+  "tests": {
+    "tests": 25,
+    "pass": 25,
+    "fail": 0,
+    "skipped": 0
+  },
+  "targets": {
+    "continuous_30m": "done",
+    "continuous_2h": "not_run",
+    "segmented_6h": "not_run",
+    "task_concurrency_1_2_4": "done",
+    "permission_transitions_1000": "done",
+    "model_turns_1000": "done",
+    "kill_restart_100": "not_run",
+    "messages_10000_50000": "not_run",
+    "network_disconnect": "partial(stub)",
+    "start_destroy_repeat": "done(fixture+soak)"
+  }
+}

@@ -512,7 +512,7 @@ console.log('PASS: P2b structured permission decisions persisted, bounded, one-t
   queue.cancel();
   queue.advance();
   assert.equal(h.runs.length,1);
-  assert.equal(h.permissions.get(b.card.requestId).outcome,'failed');
+  assert.equal(h.permissions.get(b.card.requestId).outcome,'queue_cancelled');
   await assert.rejects(h.controller(b.body),/closed/);
   busy = true;
   const c = submit('c');
@@ -521,7 +521,7 @@ console.log('PASS: P2b structured permission decisions persisted, bounded, one-t
   busy = false;
   queue.advance();
   assert.equal(h.runs.length,1);
-  assert.equal(h.permissions.get(c.card.requestId).outcome,'failed');
+  assert.equal(h.permissions.get(c.card.requestId).outcome,'queue_expired');
   const d = submit('d');
   assert.equal(h.permissions.revoke(d.card.requestId,'other'),false);
   assert.equal(h.permissions.revoke(d.card.requestId,'d'),true);

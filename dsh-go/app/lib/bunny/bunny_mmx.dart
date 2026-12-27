@@ -74,7 +74,7 @@ class BunnyMmxPage extends StatefulWidget {
   State<BunnyMmxPage> createState() => _MmxPageState();
 }
 
-class _MmxPageState extends State<BunnyMmxPage> {
+class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
   final voice = TextEditingController();
   Map? state;
   String? selected;
@@ -88,26 +88,37 @@ class _MmxPageState extends State<BunnyMmxPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
     });
-    timer = Timer.periodic(const Duration(seconds: 15), (_) {
-      final jobs = state?['jobs'] as List?;
-      if (!mounted ||
-          busy ||
-          dirty ||
-          jobs == null ||
-          jobs.isEmpty ||
-          ModalRoute.of(context)?.isCurrent != true ||
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-        return;
-      }
-      _load(job: jobs[index++ % jobs.length] as String);
+  }
+
+  bool current = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    current = ModalRoute.isCurrentOf(context) == true && TickerMode.of(context);
+    _schedule();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _schedule();
+
+  void _schedule() {
+    timer?.cancel();
+    timer = null;
+    final jobs = state?['jobs'] as List?;
+    if (!current || busy || dirty || jobs == null || jobs.isEmpty ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    timer = Timer(const Duration(seconds: 15), () {
+      if (mounted && current && !busy && !dirty) _load(job: jobs[index++ % jobs.length] as String);
     });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
     voice.dispose();
     super.dispose();
@@ -115,6 +126,7 @@ class _MmxPageState extends State<BunnyMmxPage> {
 
   Future<void> _load({bool save = false, bool verify = false, String? job}) async {
     if (busy) return;
+    timer?.cancel();
     setState(() {
       busy = true;
       message = null;
@@ -148,6 +160,7 @@ class _MmxPageState extends State<BunnyMmxPage> {
         setState(() {
           busy = false;
         });
+        _schedule();
       }
     }
   }
@@ -238,6 +251,7 @@ class _MmxPageState extends State<BunnyMmxPage> {
                     : (id) => setState(() {
                         selected = id == '' ? null : id;
                         dirty = true;
+                        timer?.cancel();
                         verified = false;
                         message = null;
                       }),
@@ -260,6 +274,7 @@ class _MmxPageState extends State<BunnyMmxPage> {
                   if (!dirty) {
                     setState(() {
                       dirty = true;
+                      timer?.cancel();
                     });
                   }
                 },

@@ -29,16 +29,17 @@ scenario = r"""
                 assert request('bunny/spaces',dict(op='ptc')) == dict(ptc=False)
                 assert request('bunny/spaces',dict(op='skydive')) == dict(skydive=True)
 
-                for text in ['今年国考报名时间', '不要使用内置浏览器，查考试公告', '继续']:
-                    response('Data only')
-                    request('bunny/send',dict(text=text))
-                    assert 'Data only' in wait_for('completed')['messages'][-1]['text']
-                    assert not Path(work,'browser-log').exists()
                 def browser(**data):
                     target=providers.pop(0)
                     raw(target,[dict(web=dict(browser=True,**data))],False)
                     target.sendall(b'data: [DONE]\n\n')
                     target.shutdown(socket.SHUT_WR)
+                for text in ['今年国考报名时间', '不要使用内置浏览器，查考试公告', '继续']:
+                    browser(enabled=True,vision=False)
+                    response('Data only')
+                    request('bunny/send',dict(text=text))
+                    assert 'Data only' in wait_for('completed')['messages'][-1]['text']
+
                 browser(enabled=True,vision=False)
                 action('skill',dict(name='control-in-app-browser'))
                 browser(enabled=True,vision=False)
@@ -63,8 +64,8 @@ scenario = r"""
                 assert any(r.get('tool')=='browser' and r['status']=='completed' for r in diag['events'])
                 assert 'example.com' not in json.dumps(diag) and card['requestId'] not in json.dumps(diag)
                 calls=[json.loads(line) for line in Path(work,'browser-log').read_text().splitlines()]
-                assert [c['browser'] for c in calls]==['status','status','status','navigate','inspect','status'],calls
-                nav,inspect=calls[3:5]
+                assert [c['browser'] for c in calls]==['status']*3+['status','status','status','navigate','inspect','status'],calls
+                nav,inspect=calls[6:8]
                 assert nav['approval']==card['requestId'] and nav['session']==inspect['session']=='bunny_main'
                 assert nav['lease']==inspect['lease']
                 assert not request('bunny/spaces',dict(op='list'))['tasks']

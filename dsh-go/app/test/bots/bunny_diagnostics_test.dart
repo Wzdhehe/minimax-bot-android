@@ -164,6 +164,7 @@ void main() {
       log.record(i.isEven ? 'state' : 'task', 'ok');
     }
     log.request('state', 22, failed: true);
+    log.request('diagnostics', 12);
     log.frameSample(20000, 300);
     final row = {
       'stage': 'model',
@@ -194,6 +195,7 @@ void main() {
     expect(data['runtimeTrace']['failures'][0]['step'], isNull);
     expect(data['runtimeTrace']['samples'][0]['cpuMs'], 2);
     expect(data['requests']['state']['exceptions'], 1);
+    expect(data['requests']['diagnostics']['count'], 1);
     expect(data['frameStages']['over16667Us'], 1);
   });
 

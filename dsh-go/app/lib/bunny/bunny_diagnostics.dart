@@ -18,6 +18,7 @@ final bunnyLog = BunnyLog();
 // Store only known labels. Never retain bodies, identifiers or exception text.
 class BunnyLog {
   static const _actions = {
+    'diagnostics',
     'mainFailure',
     'tasks',
     'files',

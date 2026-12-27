@@ -24,6 +24,40 @@ final class _Image extends PlatformFile {
 }
 
 void main() {
+  testWidgets('MMX polls only visible foreground jobs and stops when empty', (tester) async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    int polls = 0;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    messenger.setMockMethodCallHandler(BunnyMmx.channel, (call) async {
+      if (call.method == 'mmxPoll') {
+        polls++;
+        return 'Running';
+      }
+      return {'voice': 'test', 'jobs': polls < 2 ? ['job'] : []};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(BunnyMmx.channel, null));
+    await tester.pumpWidget(bunnyApp(const BunnyMmxPage()));
+    await tester.pumpAndSettle();
+    final nav = Navigator.of(tester.element(find.byType(BunnyMmxPage)));
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 31));
+    expect(polls, 0);
+    nav.pop();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    expect(polls, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(seconds: 31));
+    expect(polls, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 31));
+    expect(polls, 2);
+  });
+
   testWidgets('Vision cancels, bounds streamed input and passes only approved bytes to Main', (tester) async {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final approvals = <Map>[];
