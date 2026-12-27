@@ -19,7 +19,93 @@ public class CacheTest {
     static String sha(byte[] b)throws Exception{
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b));
     }
+    private static void storage(Path d) throws Exception {
+        byte[] kernel="kernel".getBytes(), disk=new byte[1024*1024], doc="fixture".getBytes();
+        Arrays.fill(disk,(byte)71);
+        Cache.Spec image=new Cache.Spec("Image",kernel.length,sha(kernel));
+        Cache.Spec root=new Cache.Spec("root.zst",disk.length,sha(disk));
+        var attachment=new Guest.Input("note",doc.length,sha(doc),()->new ByteArrayInputStream(doc));
+        Path jobs=d.resolve("jobs"), dir=d.resolve("cache");
+        Cache c=new Cache(dir);
+        AtomicInteger starts=new AtomicInteger(), opens=new AtomicInteger();
+        Cache.Source imageSource=()->new ByteArrayInputStream(kernel);
+        Cache.Source diskSource=()->{opens.incrementAndGet();return new ByteArrayInputStream(disk);};
+        Guest.Engine engine=new Guest.Engine(){
+            public void start(Path k,Path initrd)throws IOException{
+                check(Arrays.equals(Files.readAllBytes(k),kernel));
+                try(InputStream in=Files.newInputStream(initrd)){
+                    check(Arrays.equals(in.readNBytes(disk.length),disk));
+                }
+                if(starts.getAndIncrement()==0){
+                    check(!Files.exists(dir.resolve(root.sha256)));
+                    check(Files.size(initrd)>root.bytes);
+                } else check(initrd.equals(dir.resolve(root.sha256)));
+            }
+            public InputStream output(){return new ByteArrayInputStream("BUNNY1\nACK\n=NDI=\nEND\n".getBytes());}
+            public OutputStream input(){return OutputStream.nullOutputStream();}
+            public void stop(){}
+        };
+        // A fresh file task must not leave a second root image behind.
+        try(Guest g=new Guest(engine,jobs,c,image,root,List.of(),List.of(attachment),imageSource,diskSource)){
+            check(opens.get()==0);
+            check(new String(g.call(doc,5000)).equals("42"));
+        }
+        check(opens.get()==1 && !Files.exists(dir.resolve(root.sha256)));
+        try(var rows=Files.list(jobs)){check(rows.findAny().isEmpty());}
+        // Short, missing and corrupt assets never reach the engine.
+        for(Cache.Source bad:List.<Cache.Source>of(()->{throw new FileNotFoundException();},
+                ()->new ByteArrayInputStream(doc),()->new ByteArrayInputStream(new byte[disk.length]))){
+            try(Guest g=new Guest(engine,jobs,c,image,root,List.of(),List.of(attachment),imageSource,bad)){
+                reject(()->g.call(doc,5000));
+            }
+            try(var rows=Files.list(jobs)){check(rows.findAny().isEmpty());}
+            check(starts.get()==1);
+        }
+        // No overlay: persist once and share the verified file, including after restart.
+        Cache.Source unexpected=()->{throw new AssertionError("unnecessary asset extraction");};
+        for(int i=0;i<2;i++){
+            try(Guest g=new Guest(engine,jobs,new Cache(dir),image,root,List.of(),List.of(),
+                    unexpected,i==0?diskSource:unexpected)){
+                check(new String(g.call(doc,5000)).equals("42"));
+            }
+        }
+        check(starts.get()==3 && opens.get()==2);
+        // Interrupted upgrade, stale temporary and low space leave both previous assets and user files intact.
+        var next=new Cache.Spec("root.zst",doc.length,sha(doc));
+        Path user=Files.write(d.resolve("keep.txt"),doc);
+        Cache low=new Cache(dir,()->0);
+        reject(()->low.install(next,unexpected,()->false));
+        check(low.install(root,unexpected,()->false).equals(dir.resolve(root.sha256)));
+        reject(()->c.install(next,()->new ByteArrayInputStream(doc),()->true));
+        Files.write(dir.resolve("unpack-123.part"),kernel);
+        new Cache(dir).recoverUnpacks();
+        check(!Files.exists(dir.resolve("unpack-123.part")));
+        check(Arrays.equals(disk,Files.readAllBytes(c.verified(root,()->false))));
+        check(Arrays.equals(doc,Files.readAllBytes(user)));
+        // Two host owners race on the next release. Only one publishes the new hash.
+        var pool=Executors.newFixedThreadPool(2);
+        AtomicInteger writes=new AtomicInteger();
+        try{
+            var load=(Cache.Source)()->{writes.incrementAndGet();return new ByteArrayInputStream(doc);};
+            var left=pool.submit(()->new Cache(dir).install(next,load,()->false));
+            var right=pool.submit(()->new Cache(dir).install(next,load,()->false));
+            check(left.get().equals(right.get()) && writes.get()==1);
+        } finally {pool.shutdownNow();}
+        check(Arrays.equals(disk,Files.readAllBytes(c.verified(root,()->false))));
+        Path alias=Files.createSymbolicLink(d.resolve("alias"),d);
+        reject(()->new Cache(alias));
+        reject(()->JobDirectory.recover(alias));
+        reject(()->JobDirectory.create(alias));
+        check(Arrays.equals(doc,Files.readAllBytes(user)));
+    }
     public static void main(String[] args)throws Exception{
+        Path scratch=Files.createTempDirectory("ubuntu-storage");
+        try { storage(scratch); }
+        finally {
+            try(var paths=Files.walk(scratch)){
+                for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(p);
+            }
+        }
         Path d=Files.createTempDirectory("ubuntu-install");
         try{
             Path orphan=Files.createDirectory(d.resolve("task-stale"));

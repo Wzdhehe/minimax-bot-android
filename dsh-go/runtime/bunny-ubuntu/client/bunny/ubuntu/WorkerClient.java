@@ -32,9 +32,9 @@ public final class WorkerClient {
         add(boot.getJSONObject("files"));
         if(boot.getInt("format")!=3 || catalog.size()!=2)throw new IOException("invalid_format");
         if(!catalog.containsKey("Image")||!catalog.containsKey("root.zst"))throw new IOException("invalid_catalog");
-        Path base=context.getNoBackupFilesDir().toPath().resolve("ubuntu-v2");
+        Path base=Cache.directory(context.getNoBackupFilesDir().toPath().resolve("ubuntu-v2"));
         cache=new Cache(base.resolve("cache"));
-        jobs=Files.createDirectories(base.resolve("jobs"));
+        jobs=Cache.directory(base.resolve("jobs"));
         JobDirectory.recover(jobs);
     }
     private JSONObject asset(String file)throws IOException,JSONException{
@@ -55,17 +55,13 @@ public final class WorkerClient {
             if(catalog.put(name,s)!=null)throw new IOException("invalid_catalog");
         }
     }
-    /** IO thread only. Extract signed assets locally. Never consult a remote source. */
-    public void prepare(java.util.function.BooleanSupplier stop)throws IOException{
-        recoverBeforeInstall(cache);
-        cache.unpack(catalog.get("Image"),catalog.get("root.zst"),
-            ()->context.getAssets().open("ubuntu/kernel.dat"),
-            ()->context.getAssets().open("ubuntu/root.dat"),stop);
-    }
-    public Guest begin(List<Guest.Input> inputs, java.util.function.BooleanSupplier stop)throws IOException{
-        prepare(stop);
+    /** Asset handles are opened only on the approved Guest boot path. */
+    public Guest begin(List<Guest.Input> inputs, java.util.function.BooleanSupplier stop)throws IOException {
         Cache.check(stop);
+        recoverBeforeInstall(cache);
         return new Guest(new IsolatedEngine(context),jobs,cache,catalog.get("Image"),catalog.get("root.zst"),
-            Collections.emptyList(),inputs);
+            Collections.emptyList(),inputs,
+            Cache.kernelImage(()->context.getAssets().open("ubuntu/kernel.dat")),
+            ()->context.getAssets().open("ubuntu/root.dat"));
     }
 }

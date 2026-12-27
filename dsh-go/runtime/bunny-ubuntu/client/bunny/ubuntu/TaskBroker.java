@@ -109,7 +109,7 @@ public final class TaskBroker implements AutoCloseable {
         watchdog.allowCoreThreadTimeOut(true);
         this.pressure=pressure;
         this.factory=factory;
-        staging=Files.createDirectories(dir);
+        staging=Cache.directory(dir);
         try (DirectoryStream<Path> files=Files.newDirectoryStream(staging)) {
             for (Path f:files) if (f.getFileName().toString().matches("[0-9a-f-]{36}[.](in|out)"))
                 Files.deleteIfExists(f);

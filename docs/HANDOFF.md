@@ -1216,3 +1216,14 @@ Node phone/dispatch-browser/browser-v4 50、Flutter bunny_phone 8、Kotlin Phone
 ## V5 Codex B · ARM64 Preview 体积
 
 基线 ba558377e，独立分支 fix/v5-apk-size。见 [实物清单、同输入实验与复验步骤](V5-APK-SIZE.md)。历史 678a2f631fc3 实包 478,404,645 B。Guest Zstd 7 → 19，固定 2 MiB 窗口，生产函数同 CPIO 缩小 10,141,116 B，解压 SHA 一致，构建耗时上升。需重新生成 boot 资产。新增 release 静态清单、显式基准检查与 Guest 工具。宿主 40+11 通过，整包前后差及设备验证 UNKNOWN。未触发 Actions 或发布。
+## V5 A · 导出时分类存储统计
+
+fix/v5-storage 基于 ba558377e。仅 Bunny 主动导出使用 bunnyStorage，后台有界扫描、文件系统分配量与逻辑大小分列，数据只含固定分类和计数。Flutter 诊断 8 项、Kotlin 存储 1 项通过，未打包，设备 352 MB 构成及实际节省 UNKNOWN。[路径核查和复验](qa/bunny-v5-storage.md)
+
+## V5 A · Ubuntu 启动资源
+
+接 f1e2256，带附件冷启从 APK 校验合成临时盘，无附件复用已校验只读文件。保留既有缓存和回滚资源。CacheTest 80 项检查、Grants、Node 25 项通过，Android Ubuntu Java 源编译通过。未上机，352 MB 和实际节省 UNKNOWN。详见 [核查报告](qa/bunny-v5-storage.md)。
+
+## V5 A · 系统对账
+
+接 fb1ab72。导出增加可选 androidUid 和每类最大文件分配字节数，未增加权限。Flutter 诊断 8、JVM 目录测试 1 复测通过，Linux Preview 普通聊天三轮零 Ubuntu 桥接。系统计量失败不影响目录数据；HyperOS 上各项值仍为 UNKNOWN。
