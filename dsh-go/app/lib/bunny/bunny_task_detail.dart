@@ -154,13 +154,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
 
   bool _observeTail(BunnyData response, BunnyData parsed) => _tailSnapshot.update([
-    response['task'], response['widgetDraft'],response['widgetsEnabled'],parsed['live'], parsed['nextCursor'], parsed['hasMore'],
+    response['task'], response['widgetsEnabled'],parsed['live'], parsed['nextCursor'], parsed['hasMore'],
   ]);
-  String? _widgetDraft;
+  final _widgetDraft = ValueNotifier<String?>(null);
   void _visualState(BunnyData response){
     _catalog['widgetSession']=widget.sessionId;
     _catalog['widgetsEnabled']=response['widgetsEnabled']==true;
-    _widgetDraft=response['widgetDraft'] as String?;
+    _widgetDraft.value = response['widgetDraft'] as String?;
   }
   late final BunnyData _catalog = {...?widget.catalog};
   bool _appending = false;
@@ -214,6 +214,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     _generation++;
     _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _widgetDraft.dispose();
     _timeline.dispose();
     _scroll.dispose();
     _showBottom.dispose();
@@ -633,7 +634,11 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       final events = parsed['events'] as List<Map<String, dynamic>>;
       final changed = _observeTail(response, parsed) || events.isNotEmpty;
-      _tailPace.observe(changed: changed);
+      // Draft-only chunks keep the same poll cadence and leave the timeline,
+      // composer and active selection mounted.
+      final draft = response['widgetDraft'] as String?;
+      _tailPace.observe(changed: changed || draft != _widgetDraft.value);
+      _widgetDraft.value = draft;
       // Pending prompts may need another opportunity when their route is visible.
       if (!changed && _task?.pendingRequest == null) return;
       _markNewEvents(events, parsed['task'] as BunnyTaskModel);
@@ -835,9 +840,19 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                           ],
                         ),
                       ),
-                      if(_widgetDraft case final String preview)
-                        ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.22),
-                          child:SingleChildScrollView(child:bubble({'role':'assistant','id':'__draft__','text':preview,'_stream':true}))),
+                      ValueListenableBuilder<String?>(
+                        valueListenable: _widgetDraft,
+                        builder: (context, preview, _) => preview == null
+                            ? const SizedBox.shrink()
+                            : RepaintBoundary(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .22),
+                                  child: SingleChildScrollView(
+                                    child: bubble({'role':'assistant','id':'__draft__','text':preview,'_stream':true}),
+                                  ),
+                                ),
+                              ),
+                      ),
                       if (_task?.queuedMessages.isNotEmpty == true) _queueBar(_task!, restore),
                       if (_task != null && !_isCancelled(_task!.state))
                         BunnyApprovalQueue([

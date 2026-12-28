@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import 'bunny_art.dart';
+import 'bunny_motion_visibility.dart';
 import 'bunny_settings.dart';
 import 'bunny_spaces.dart';
 import 'bunny_tasks.dart';
@@ -988,32 +989,29 @@ class _RunningDot extends StatefulWidget {
   State<_RunningDot> createState() => _RunningDotState();
 }
 
-class _RunningDotState extends State<_RunningDot> with SingleTickerProviderStateMixin {
-  AnimationController? _controller;
+class _RunningDotState extends State<_RunningDot> with SingleTickerProviderStateMixin, WidgetsBindingObserver,
+    BunnyMotionVisibility<_RunningDot> {
+  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final _opacity = _controller.drive(CurveTween(curve: Curves.easeInOut)).drive(Tween(begin: .35, end: 1.0));
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    if (reduce) {
-      _controller?.dispose();
-      _controller = null;
-      return;
+  void motionChanged(bool playing) {
+    if (playing) {
+      _controller.repeat(reverse: true);
+    } else {
+      _controller.stop();
     }
-    _controller ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
-      ..repeat(reverse: true);
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    if (controller == null) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       return Icon(
         Icons.radio_button_checked_rounded,
         size: 19,
@@ -1024,10 +1022,7 @@ class _RunningDotState extends State<_RunningDot> with SingleTickerProviderState
     return Semantics(
       label: widget.semanticLabel,
       child: FadeTransition(
-        opacity: Tween<double>(
-          begin: .35,
-          end: 1,
-        ).animate(CurvedAnimation(parent: controller, curve: Curves.easeInOut)),
+        opacity: _opacity,
         child: Container(
           key: const Key('bunny.task.runningDot'),
           width: 10,

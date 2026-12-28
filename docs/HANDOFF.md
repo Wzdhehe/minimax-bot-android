@@ -1337,3 +1337,16 @@ Node 24.22.3 宿主联合回归 463/463。复跑命令与边界见 docs/qa/bunny
 基于 V8 19b0732b，已合入 Flutter 3c6619ea、Android b7889a39、Node c74ac01c。原生通知请求已接入主聊和任务审批的绝对到期时间，普通查询保持原格式。v9-android-idle-wiring.patch 已应用。C 渲染尚未合入。
 
 Node 520/520，Kotlin/JVM 空闲专项 24/24，两条 Linux Preview 模拟审批链通过。Flutter 在 dsh-go/app 运行 flutter test --no-pub --concurrency=2 --reporter=expanded test/bots/bunny_{v9_idle,poll_wiring,mmx,permission_panel,performance,v8_performance,tasks,home_state}_test.dart，122/122。虚拟一小时 Android 空闲读取 720→122，活跃 720→720。透明覆盖 600 秒 Flutter 收件箱计时器回调为零。无 APK、真机耗电或帧率结论。C 合并后需复测共用页面的可见性、动画与计时器。
+### V9 C · Flutter 静帧与动画能耗
+
+基于 fix/v8-combined@19b0732b，独立分支 fix/v9-render-idle。主控纳入分支后单独应用 [任务草稿局部刷新接线](qa/v9-render-idle-wiring.patch)，保留 A 的轮询与代次保护。未动 bunny_home.dart 和 V8 接线。60 秒虚拟时钟下高档位滑块与离屏缓存思考点各从 600 次主动帧请求降至 0，已跳过的折叠问题卡从 60 降至 0。前台反馈保留。接线后十次草稿更新任务页重建 10→0。Flutter 完整批次 533 通过，调色板预览指定输出目录后连同 V9 复跑 11/11 通过，批次重叠。设置转场和快速滚动未测得实际 FPS，未构建 APK、未接真机。详见[根因、复跑与小米 14 验收](qa/bunny-v9-render-idle.md)。
+
+### V9 联合分支收尾 · fix/v9-combined
+
+在 7786756a 合入 C efdde11e，已验证 ZIP、SHA256SUMS 和 Git bundle。任务详情接线已应用，侧栏保留 A 组请求合并和 C 组动效可见性控制。V9 补丁均已应用。Flutter 联合回归 165/165，含 V9 A、C、任务列表、主聊、审批、动效、性能和生命周期。复跑命令在 dsh-go/app 下执行。
+
+```bash
+flutter test --no-pub -r expanded --concurrency=3 test/bots/bunny_{v9_render_idle,v9_idle,ask_card,delivery,motion,permission_panel,tasks,home,redesign,v8_performance,poll_wiring,performance,mmx,home_state,v8_wiring}_test.dart
+```
+
+合并后虚拟帧测试中，已滑出视口的思考点、隐藏审批及静态浏览器在 600 次显式 pump 内主动请求帧数为零。任务草稿 10 次更新未重建整页。此前 7786756a 的 Node、JVM 与 Preview 结果见上节，本次 C 只改 Flutter 产品代码，未重跑其他层。未构建 APK，真机耗电、快速滚动和长时后台仍需独立验收。

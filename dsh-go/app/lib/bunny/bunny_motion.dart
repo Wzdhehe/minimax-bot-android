@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'bunny_motion_visibility.dart';
+
 /// Only arrivals visible during their first layout get an entrance. A history
 /// page, a recycled list child or a pending card moving into history stays still.
 class BunnyArrivals {
@@ -67,30 +69,14 @@ class BunnyThinkingDots extends StatefulWidget {
   State<BunnyThinkingDots> createState() => _BunnyThinkingDotsState();
 }
 
-class _BunnyThinkingDotsState extends State<BunnyThinkingDots> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _BunnyThinkingDotsState extends State<BunnyThinkingDots> with SingleTickerProviderStateMixin, WidgetsBindingObserver,
+    BunnyMotionVisibility<BunnyThinkingDots> {
   Timer? _cycle;
-  bool _enabled = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => _sync(state);
-
   late final _motion = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _enabled = !MediaQuery.disableAnimationsOf(context) && TickerMode.valuesOf(context).enabled;
-    _sync(WidgetsBinding.instance.lifecycleState);
-  }
-
-  void _sync(AppLifecycleState? state) {
-    if (!_enabled || state == AppLifecycleState.hidden || state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+  void motionChanged(bool playing) {
+    if (!playing) {
       _cycle?.cancel();
       _cycle = null;
       _motion.stop();
@@ -102,7 +88,6 @@ class _BunnyThinkingDotsState extends State<BunnyThinkingDots> with SingleTicker
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _cycle?.cancel();
     _motion.dispose();
     super.dispose();
