@@ -57,7 +57,7 @@ internal class McpRegistry(
                 if(s.has(k))result[k]=s.get(k)
             if(ui){
                 result["requiresLogin"]=s.has("clientId")
-                result["connected"]=s.has("access") && (s.has("refresh") || s.optLong("expires")>now()+15000)
+                result["connected"]=!s.optBoolean("rejected") && s.has("access") && (s.has("refresh") || s.optLong("expires")>now()+15000)
                 result["canRefresh"]=s.has("refresh")
                 result["canRevoke"]=s.has("revoke")
                 val pending=s.has("state") && s.optLong("until")>now()
@@ -66,12 +66,13 @@ internal class McpRegistry(
                     !s.getBoolean("enabled") -> "disabled"
                     !s.has("clientId") -> "configured"
                     pending -> "authorizing"
+                    s.optBoolean("rejected") -> "authorization_rejected"
                     !s.has("access") -> if(s.has("state")) "authorization_expired" else "login_required"
                     s.optLong("expires")>now()+15000 -> "authorized"
                     s.has("refresh") -> "refresh_required"
                     else -> "expired"
                 }
-            }else if(s.has("clientId") && (!s.has("access") || (!s.has("refresh") && s.optLong("expires")<=now()+15000)))result["enabled"]=false
+            }else if(s.has("clientId") && (s.optBoolean("rejected") || !s.has("access") || (!s.has("refresh") && s.optLong("expires")<=now()+15000)))result["enabled"]=false
             result
         }.toList()
         return mapOf("owner" to owner,"services" to items)
@@ -81,6 +82,7 @@ internal class McpRegistry(
         require(result.optString("token_type","Bearer").equals("Bearer",true))
         val access=result.getString("access_token")
         require(access.matches(Regex("[!-~]{1,8192}")))
+        s.remove("rejected")
         s.put("access",access)
         if(result.has("refresh_token")){
             val refresh=result.getString("refresh_token")
@@ -131,10 +133,10 @@ internal class McpRegistry(
             s.remove("expires")
         }
         when(op){
-            "remove" -> {require(!s.has("access"));change(owner,id,null);return null}
+            "remove" -> {require(!s.has("access") || s.optBoolean("rejected"));change(owner,id,null);return null}
             "disable","enable" -> s.put("enabled",op=="enable")
             "login" -> {
-                require(s.getBoolean("enabled") && !s.has("access"))
+                require(s.getBoolean("enabled") && (!s.has("access") || s.optBoolean("rejected")))
                 val verifier=nonce()
                 val state=nonce()
                 val q=mapOf("client_id" to s.getString("clientId"),"response_type" to "code",
@@ -150,7 +152,7 @@ internal class McpRegistry(
                 val credentials=listOf("refresh","access").filter{s.has(it)}.map{s.getString(it)}.distinct()
                 // Retire the local grant and every outstanding approval even if
                 // the issuer is offline or this process dies during revocation.
-                for(k in listOf("access","refresh","expires","state","until","verifier"))s.remove(k)
+                for(k in listOf("access","refresh","expires","state","until","verifier","rejected"))s.remove(k)
                 change(owner,id,s.put("generation",version()))
                 if(op=="revoke"){
                     var failed=false
@@ -187,13 +189,22 @@ internal class McpRegistry(
         // A matching denial or timeout is terminal, including after restart.
         val code=fields["code"]
         require(valid && !code.isNullOrBlank() && !fields.containsKey("error"))
+        // A fresh login cannot inherit a rejected grant's refresh token.
+        s.remove("refresh")
         exchange(s,mapOf("grant_type" to "authorization_code","redirect_uri" to MCP_CALLBACK,
             "code" to code,"code_verifier" to verifier))
         change(owner,id,s.put("generation",version()))
     }
+    // A late 401 must not invalidate a newer login or a rotated token.
+    @Synchronized fun reject(owner:String,id:String,generation:String,access:String) {
+        val s=row(owner,id)
+        if(s.optString("generation")==generation && s.optString("access")==access)
+            change(owner,id,s.put("rejected",true).put("generation",version()))
+    }
     @Synchronized fun service(owner:String,id:String,generation:String,access:Boolean=false):JSONObject {
         val s=row(owner,id)
         require(s.getString("generation")==generation && s.getBoolean("enabled"))
+        if(s.optBoolean("rejected"))throw McpAuthorizationRequired()
         if(access && s.has("clientId")){
             if(!s.has("access"))throw McpAuthorizationRequired()
             if(s.getLong("expires")<=now()+15000){

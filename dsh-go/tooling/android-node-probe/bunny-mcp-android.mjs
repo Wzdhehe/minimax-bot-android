@@ -25,8 +25,12 @@ export function androidMcp(client,plugins,audit) {
   function close(){epoch++;current?.runtime.close();current=null;}
   async function channel(model,command,signal){
     let data;
-    await client.stream({providerId:model.providerId,modelId:model.modelId,web:{mcp:command},signal,
-      onEvent(e){ensure(!data && e?.web?.mcp,'invalid_response');data=e.web.mcp;}});
+    try {
+      await client.stream({providerId:model.providerId,modelId:model.modelId,web:{mcp:command},signal,
+        onEvent(e){ensure(!data && e?.web?.mcp,'invalid_response');data=e.web.mcp;}});
+    }catch{
+      ensure(false,signal?.aborted?'cancelled':'service_unavailable');
+    }
     if(data?.ok!==true)ensure(false,['timeout','connection_failed','auth_required','service_changed','cancelled']
       .includes(data?.error)?data.error:'service_unavailable');
     return data;
@@ -42,16 +46,18 @@ export function androidMcp(client,plugins,audit) {
       return;
     }
     ctx.check();
-    if(start!==epoch || ticket<applied)return;
-    applied=ticket;
+    if(start!==epoch)return;
     const {owner,services}=snapshot;
     const local=deviceTools(snapshot);
-    if(!id(owner)||!Array.isArray(services)){close();return;}
+    if(!id(owner)||!Array.isArray(services)){if(ticket>applied)close();return;}
     const available=sources();
     const rows=services.filter(s=>s && id(s.id) && s.enabled===true && (!s.plugin || available.some(p=>
       p.id===s.id && p.plugin===s.plugin && p.url===s.url && p.revision===s.revision && p.transport===s.transport)))
       .map(s=>({...s,declared:available.find(p=>p.plugin===s.plugin && p.id===s.id)?.declared}));
     const stamp=keyOf(owner,rows,[...local.values()].map(x=>[x.op,x.generation,x.zone,x.tool.parameters]));
+    // A late result may join an equivalent runtime, never replace a newer one.
+    if(ticket<applied && current?.stamp!==stamp)return;
+    applied=Math.max(applied,ticket);
     if(current?.stamp!==stamp) {
       current?.runtime.close();
       current=null;

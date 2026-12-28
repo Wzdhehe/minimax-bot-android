@@ -163,4 +163,26 @@ class McpMobileTest {
         assertEquals(0,io.pendingTimers())
         assertTrue(io.command(q.put("op","read").put("handle",handle)){false}.getBoolean("done"))
     }
+
+    @Test fun rejectedAccessRequiresFreshConsentWithoutReplaying(){
+        registry.complete(login())
+        val old=generation()
+        var calls=0
+        val client=OkHttpClient.Builder().addInterceptor{chain->
+            calls++
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(401).message("Denied")
+                .body("private".toResponseBody()).build()
+        }.build()
+        val io=McpExchange(registry,client)
+        val q=JSONObject(config).put("op","open").put("service","demo").put("revision",old)
+            .put("action","tool_search").put("approval","perm_12345678").put("method","POST")
+            .put("headers",JSONObject()).put("body","""{"jsonrpc":"2.0","method":"tools/list"}""")
+        assertTrue(runCatching{io.command(q){false}}.exceptionOrNull() is McpAuthorizationRequired)
+        assertTrue(runCatching{io.command(q){false}}.isFailure)
+        assertEquals(1,calls)
+        assertEquals(0,io.pendingTimers())
+        assertFalse(registry.catalog(false).toString().contains("enabled=true"))
+        assertTrue(registry.catalog(true).toString().contains("state=authorization_rejected"))
+        assertNotNull(op("login"))
+    }
 }

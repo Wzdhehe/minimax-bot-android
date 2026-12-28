@@ -1354,3 +1354,7 @@ flutter test --no-pub -r expanded --concurrency=3 test/bots/bunny_{v9_render_idl
 ### V10 C · 连接器生命周期第一阶段
 
 fix/v10-plugin-connectors 独立基线 791224f5。已修复晚到目录覆盖、重复派发、异常响应关闭、拒绝授权后 PKCE 待办残留和取消读取。Node 32/32、JVM 18/18、Linux Preview 通过。MCP 专属 Preview 测试已直接更新三处模拟回复为 send_to_user，合入 C 时无需再应用 B 的测试夹具补丁。真实账号、设备与远端未验。
+
+### V10 C · 连接器复查交付
+
+在 7a3106b 上补齐相同快照并发复用、异常脱敏、OAuth 401 失效及恢复。Node 34/34、JVM 19/19、Linux Preview 通过。A 组状态与错误映射、脱敏样例、复跑和小米 14 待验见 docs/qa/bunny-v10-plugin-connectors.md。C 已更新专属模拟夹具，无需重复 B 的测试补丁。未改共享产品入口或 Flutter。

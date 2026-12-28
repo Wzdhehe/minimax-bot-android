@@ -391,3 +391,41 @@ test('task plugin discovery, simultaneous requests, separate invocation approval
   service.url='https://other.example/mcp';
   assert.equal(await device.turn(rootRun,c),undefined);
 });
+
+test('identical concurrent catalogues keep both session views without crossing sessions',async t=>{
+  const wait=Promise.withResolvers();
+  let count=0;
+  const device=androidMcp({async stream({onEvent}){
+    if(++count===1)await wait.promise;
+    replyTo(onEvent,{owner:'local',services:[sample]});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const first=device.turn(rootRun,ctx);
+  const other={...ctx,sessionId:'other'};
+  const second=await device.turn({...rootRun,source:{sessionId:'other'}},other);
+  wait.resolve();
+  const main=await first;
+  assert.ok(main);
+  assert.ok((await main.listTools(ctx)).length);
+  assert.ok((await second.listTools(other)).length);
+  assert.deepEqual(await second.listTools(ctx),[]);
+  assert.equal(count,2);
+});
+
+test('native failures use only safe codes and never echo device data',async t=>{
+  let failure='timeout';
+  const device=androidMcp({stream({web:{mcp:q},onEvent}){
+    if(q.op==='catalog')return replyTo(onEvent,{owner:'local',services:[],clock:{generation:'v1',granted:true,zone:'UTC'}});
+    if(failure==='throw')throw Error('private-body');
+    replyTo(onEvent,{ok:false,error:failure,detail:'private-body'});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const rt=await device.turn(rootRun,ctx);
+  const call={name:'android_clock_read',params:{}};
+  let i=0;
+  for(const code of ['timeout','connection_failed','auth_required','service_changed','private-body','throw']){
+    failure=code;
+    const grant={...ctx,permission:{allow:true,requestId:'perm_0000000'+i++,action:call.name,targetVersion:rt.prepare(call,ctx).version}};
+    await assert.rejects(rt.invokeTool(call,grant),e=>e.message===(i>4?'service_unavailable':code));
+  }
+});

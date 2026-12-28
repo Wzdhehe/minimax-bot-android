@@ -105,6 +105,10 @@ internal class McpExchange(private val registry:McpRegistry,private val client:C
             p.response=response
             registry.service(owner,id,gen)
             check(!cancelled() && streams[handle]===p)
+            if(response.code==401 && auth.has("access")){
+                registry.reject(owner,id,gen,auth.getString("access"))
+                throw McpAuthorizationRequired()
+            }
             val h=JSONObject()
             for(k in listOf("content-type","mcp-session-id"))response.header(k)?.let {h.put(k,it)}
             return result.put("status",response.code).put("headers",h).put("handle",handle)
