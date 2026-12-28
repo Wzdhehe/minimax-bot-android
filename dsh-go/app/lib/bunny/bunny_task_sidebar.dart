@@ -46,7 +46,7 @@ class BunnyTaskSidebar extends StatefulWidget {
   State<BunnyTaskSidebar> createState() => BunnyTaskSidebarState();
 }
 
-class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
+class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingObserver {
   final _search = TextEditingController();
   List<BunnyTaskModel> _tasks = const [];
   Map<String, int> _seen = const {};
@@ -83,11 +83,42 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    WidgetsBinding.instance.addObserver(this);
+    _foreground = _visibleState(WidgetsBinding.instance.lifecycleState);
+  }
+
+  bool _foreground = false, _onscreen = false, _requested = true;
+  Future<void>? _running;
+  bool get _visible => _foreground && _onscreen;
+  bool _visibleState(AppLifecycleState? state) =>
+      state != AppLifecycleState.hidden && state != AppLifecycleState.paused && state != AppLifecycleState.detached;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _onscreen = TickerMode.valuesOf(context).enabled;
+    _syncVisibility();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive) return;
+    _foreground = _visibleState(state);
+    _syncVisibility();
+  }
+
+  void _syncVisibility() {
+    if (!_visible && _running != null) {
+      _generation++;
+      _requested = true;
+    } else if (_visible && _requested && _running == null) {
+      unawaited(_load());
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _generation++;
     _search.dispose();
     super.dispose();
@@ -95,8 +126,28 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
 
   Future<void> reload() => _load();
 
-  Future<void> _load() async {
-    final generation = ++_generation;
+  // Collapse refresh bursts into at most one pending pass. A search or a
+  // mutation during pagination invalidates the old snapshot, not its Future.
+  Future<void> _load() {
+    if (!mounted) return Future.value();
+    _requested = true;
+    _generation++;
+    if (!_visible) return Future.value();
+    return _running ??= _drain();
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (mounted && _visible && _requested) {
+        _requested = false;
+        await _read(_generation);
+      }
+    } finally {
+      _running = null;
+    }
+  }
+
+  Future<void> _read(int generation) async {
     if (mounted) {
       setState(() {
         _loading = true;
@@ -106,6 +157,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> {
     var seen = <String, int>{};
     try {
       seen = await widget.settings.readTaskSeenSeqs();
+      if (!mounted || generation != _generation) return;
       _archiveDays = await widget.settings.archiveDays();
     } catch (_) {
       seen = <String, int>{};

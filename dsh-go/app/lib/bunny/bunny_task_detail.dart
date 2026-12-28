@@ -114,16 +114,30 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   bool _covered = false;
   int _visibilityEpoch = 0;
   bool _tailDue = false;
+  bool _reloadDue = true;
+  bool _readingPage = false;
+
+  void _resumeReads() {
+    if (!mounted || _hidden || _covered || _readingPage) return;
+    if (_reloadDue) {
+      unawaited(_load());
+    } else {
+      _schedulePoll(immediate: true);
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final covered = !TickerMode.valuesOf(context).enabled;
-    if (covered == _covered) return;
+    if (covered == _covered) {
+      if (_reloadDue && !_readingPage) _resumeReads();
+      return;
+    }
     _covered = covered;
     _visibilityEpoch++;
     _pollTimer?.cancel();
-    if (!covered && !_hidden) _schedulePoll(immediate: true);
+    _resumeReads();
   }
 
   @override
@@ -135,7 +149,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     } else if (state == AppLifecycleState.resumed && _hidden) {
       _hidden = false;
       _tailPace.observe(changed: true);
-      _schedulePoll(immediate: true);
+      _resumeReads();
     }
   }
 
@@ -183,7 +197,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _hidden = lifecycle == AppLifecycleState.hidden || lifecycle == AppLifecycleState.paused;
     _task = widget.initialSummary;
-    unawaited(_load());
+    // didChangeDependencies first resolves TickerMode, including stacked tabs.
   }
 
   String? _browserTask;
@@ -424,7 +438,26 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
+    if (_readingPage || _hidden || _covered) {
+      _reloadDue = true;
+      return;
+    }
+    // A tab first revealed after suspension has no accepted snapshot.
+    // Read from its last committed cursor (zero) in place of a second poll.
+    final catchUp = _reloadDue && !_loadedOnce && _visibilityEpoch > 0;
+    _reloadDue = false;
+    _readingPage = true;
+    final epoch = _visibilityEpoch;
     final generation = ++_generation;
+    bool stale() {
+      if (!mounted || generation != _generation) return true;
+      // Never start another segment or mark unseen history as read after
+      // the route lost visibility. Reconcile once on return.
+      if (epoch != _visibilityEpoch) _reloadDue = true;
+      return _reloadDue;
+    }
+
     _pollTimer?.cancel();
     if (mounted) {
       setState(() {
@@ -435,12 +468,17 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       });
     }
     try {
-      var response = await widget.call('task', {'sessionId': widget.sessionId}).timeout(const Duration(seconds: 12));
+      var response = await widget.call('task', {
+        'sessionId': widget.sessionId,
+        if (catchUp) 'afterSeq': _cursor,
+      }).timeout(const Duration(seconds: 12));
+      if (stale()) return;
       var parsed = bunnyParseTaskPage(response, widget.sessionId, 0);
       final latest = (parsed['task'] as BunnyTaskModel).latestSeq;
       final older = parsed['hasMore'] == true && latest > 50 ? latest - 50 : 0;
       if (older > 0 && mounted && generation == _generation) {
         response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': older}).timeout(const Duration(seconds: 12));
+        if (stale()) return;
         parsed = bunnyParseTaskPage(response, widget.sessionId, older);
       }
       if (!mounted || generation != _generation) return;
@@ -471,9 +509,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _followLatest();
       }
       await _markSeen();
-      _schedulePoll();
     } catch (error) {
-      if (!mounted || generation != _generation) return;
+      if (stale()) return;
       setState(() {
         _loading = false;
         if (_task == null) {
@@ -482,13 +519,22 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           _actionError = _zh ? '刷新失败，已保留上次状态。请核对后再操作。' : 'Refresh failed. Showing last known state.';
         }
       });
-      if (_task != null) _schedulePoll();
+    } finally {
+      _readingPage = false;
+      if (mounted && generation == _generation) {
+        if (_reloadDue) {
+          _resumeReads();
+        } else {
+          _schedulePoll();
+        }
+      }
     }
   }
 
   Future<void> _loadEarlier() async {
     if (_loading || _loadingMore || _olderThrough <= 0) return;
     final generation = _generation;
+    _pollTimer?.cancel();
     final end = _olderThrough;
     final after = end > 50 ? end - 50 : 0;
     setState(() { _loadingMore = true; _moreError = null; });
@@ -516,6 +562,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
 
   Future<void> _loadMore() async {
     if (_loading || _loadingMore || _polling || !_hasMore) return;
+    _pollTimer?.cancel();
     final generation = _generation;
     setState(() {
       _loadingMore = true;
@@ -544,6 +591,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _loadingMore = false;
         _moreError = error;
       });
+      _schedulePoll();
     }
   }
 
@@ -559,10 +607,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     _pollTimer?.cancel();
     final task = _task;
     if (!mounted || _hidden || _covered || task == null || (!_isActive(task.state) && task.review?['verdict'] != 'checking')) return;
-    if (immediate && _polling) {
-      _tailDue = true;
+    if (_readingPage || _loadingMore || _polling) {
+      _tailDue = _tailDue || immediate;
       return;
     }
+    immediate = immediate || _tailDue;
+    _tailDue = false;
     final delay = task.state == 'running'
         ? _tailPace.delay(_live == null ? 650 : 280, 1000)
         : const Duration(seconds: 3);
@@ -573,10 +623,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
 
   Future<void> _refreshTail() async {
     if (!mounted || _hidden || _covered || _loading) return;
-    if (_polling || _loadingMore) {
-      _schedulePoll();
-      return;
-    }
+    if (_polling || _loadingMore || _readingPage) return;
     final generation = _generation;
     final epoch = _visibilityEpoch;
     _polling = true;
@@ -604,8 +651,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       // Keep the last good replay; the next one-shot poll retries while active.
     } finally {
       _polling = false;
-      if (mounted && generation == _generation) _schedulePoll(immediate: _tailDue);
-      _tailDue = false;
+      if (mounted) _schedulePoll();
     }
   }
 

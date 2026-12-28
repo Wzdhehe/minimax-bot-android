@@ -91,6 +91,7 @@ class BunnyPerformance with WidgetsBindingObserver {
   void didChangeMetrics() => _display();
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final wasVisible = _visible;
     _state = state;
     if (!active) return;
     if (clock() >= _window!.deadline) {
@@ -100,7 +101,7 @@ class BunnyPerformance with WidgetsBindingObserver {
     if (_life.length >= 64) _life.removeAt(0);
     _life.add({'offsetUs': clock() - _window!.start, 'state': state.name});
     _display();
-    _poll();
+    if (wasVisible != _visible) _poll();
   }
 
   void _poll() {
