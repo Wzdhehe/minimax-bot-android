@@ -141,6 +141,14 @@ export async function mobilePlugins(db, remote = false, publish) {
   }
   const builtin = Buffer.from(BUNNY_CODE_REVIEW);
   const cache=marketCache(db);
+  // At most one revision per live package. Never hash a ZIP on list()/turn().
+  const revisions=new WeakMap();
+  function revision(state) {
+    if(state.digest)return state.digest;
+    if(!revisions.has(state))revisions.set(state,sha(state.bytes));
+    return revisions.get(state);
+  }
+  const catalogs=new Map();
   let publishing=false,desynced=false;
   // Publish a private candidate. Never hold a SQLite transaction over async
   // callbacks on the shared host connection. The durable row is committed last.
@@ -165,6 +173,7 @@ export async function mobilePlugins(db, remote = false, publish) {
     } finally {publishing=false;}
   }
   function commit(id, r, expires) {
+    if(id.startsWith("plugin:"))revision(r.state);
     const body = JSON.stringify(r.state);
     check(
       Buffer.byteLength(body) <= 12000000 &&
@@ -180,6 +189,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       save.run(id,body,sha(body));
       forgetPackage(id);
       records.set(id,r);
+      catalogs.clear();
     });
   }
   const core = await parse("builtin", builtin);
@@ -207,6 +217,7 @@ export async function mobilePlugins(db, remote = false, publish) {
         state.digest,
       );
       check(idFor(state.kind, pkg, state.scope) === row.id);
+      if(row.id.startsWith("plugin:"))revision(state);
       records.set(row.id, { state, pkg });
     } catch {
       broken.add(row.id);
@@ -249,26 +260,30 @@ export async function mobilePlugins(db, remote = false, publish) {
   }
   function turn(sessionId = Symbol(), role="assistant") {
     check(["assistant","task"].includes(role),"INVALID_ACTION");
-    const selected = winners(role);
+    if(desynced || publishing)return null;
+    let cached=catalogs.get(role);
+    if(!cached){
+      const selected=winners(role);
+      const {catalog}=renderAvailableSkillsCatalog(
+        selected.map(s=>({
+          name:s.name,description:s.description,firstDescriptionLine:s.description,
+          locationUri:"skill://mobile/"+encodeURIComponent(s.name),sourceExternal:true,
+        })),
+        {budgetChars:6000,externalDescriptionChars:160},
+      );
+      cached={selected,catalog,index:new Map(selected.map(s=>[s.name,s]))};
+      catalogs.set(role,cached);
+    }
+    const {selected,catalog,index}=cached;
     const receiptKey = typeof sessionId === "string" && sessionId ? JSON.stringify([role,sessionId]) : sessionId;
     if (!selected.length) return null;
     const local = typeof sessionId === "string" && sessionId ? receipts : new ManagedSkillReceipts();
     const active = name => {
-      const item = selected.find(s => s.name === name);
-      return item && winners(role).some(s => s.enabled && s.epoch === item.epoch && s.read === item.read);
+      const item = index.get(name);
+      return item && !desynced && !publishing && (cached===catalogs.get(role) || winners(role).some(s => s.enabled && s.epoch === item.epoch && s.read === item.read));
     };
     const loaded = name => local.hasLoaded(receiptKey, name) && active(name);
     const loadedSkills = () => local.loadedSkills(receiptKey).filter(loaded);
-    const { catalog } = renderAvailableSkillsCatalog(
-      selected.map((s) => ({
-        name: s.name,
-        description: s.description,
-        firstDescriptionLine: s.description,
-        locationUri: "skill://mobile/" + encodeURIComponent(s.name),
-        sourceExternal: true,
-      })),
-      { budgetChars: 6000, externalDescriptionChars: 160 },
-    );
     return {
       loaded,
       loadedSkills,
@@ -294,7 +309,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       },
       fileTools,
       file(action,args){
-        const item=selected.find(s=>s.name===args?.name);
+        const item=index.get(args?.name);
         if(!item || !active(item.name))
           return JSON.stringify({ok:false,error:'SKILL_UNAVAILABLE'});
         if(!local.hasLoaded(receiptKey,item.name)) return JSON.stringify({ok:false,error:'SKILL_REQUIRED',skill:item.name});
@@ -302,13 +317,13 @@ export async function mobilePlugins(db, remote = false, publish) {
       },
       bundle(name, file) {
         if (!loaded(name)) return;
-        const item = selected.find(s => s.name === name)?.expand?.();
+        const item = index.get(name)?.expand?.();
         const source = item?.scripts?.get(file);
         if (!source || !item.resources) return;
         return {source, files: item.resources.filter(f => f.path !== "scripts/" + file)};
       },
       script(name, file) {
-        const item=selected.find(s=>s.name===name);
+        const item=index.get(name);
         return loaded(name) ? item.expand?.().scripts.get(file) : undefined;
       },
       async load(args, invoke) {
@@ -333,7 +348,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       read(args) {
         if (!active(args?.name) || Object.keys(args).length !== 1)
           return JSON.stringify({ok:false,error:"SKILL_UNAVAILABLE"});
-        const entry = selected.find(s => s.name === args.name);
+        const entry = index.get(args.name);
         const item = entry.expand?.() ?? entry;
         return JSON.stringify({
           ok: true,
@@ -374,7 +389,7 @@ export async function mobilePlugins(db, remote = false, publish) {
         check(git && a.kind==="local" && prev.state.git?.host===git.host && prev.state.git.repo.toLowerCase()===git.repo.toLowerCase() &&
           prev.state.git.path===git.path,"CONFLICT");
         next.previous=prev.pkg.info.version;
-        plan=await request({...next,op:"previewUpdate"});
+        plan=await request({...next,op:"previewUpdate"},git);
       }
       const digest=git ? sha(JSON.stringify([git,sha(result),plan?.revision])) : sha(result);
       if(!a.confirm)return {digest,name:pkg.info.name,version:pkg.info.version,skills:pkg.skills.map(s=>s.name),
@@ -412,7 +427,7 @@ export async function mobilePlugins(db, remote = false, publish) {
             enabled: r.state.enabled,
             source: r.state.kind,
             ...(r.state.git?{git:{...r.state.git}}:{}),
-            revision:r.state.digest || sha(r.state.bytes),
+            revision:revision(r.state),
             mobile: true,
             added:r.state.added??[],
             scriptCount:r.pkg.skills.reduce((n,s)=>n+(s.runnable?s.files.length:0),0),
@@ -472,10 +487,14 @@ export async function mobilePlugins(db, remote = false, publish) {
               a.previous === prev.pkg.info.version)),
         "CONFLICT",
       );
-      if (a.expectedRevision != null) check(prev && a.expectedRevision===sha(prev.state.bytes),"CONFLICT");
+      // Only repository() may update a repository installation. Its origin
+      // argument is private and cannot be supplied in the JSON request.
+      if(prev?.state.git)check(origin,"CONFLICT");
+      const review=prev && sha(JSON.stringify([key,kind,revision(prev.state),sha(bytes),origin]));
+      if (a.expectedRevision != null) check(prev && a.expectedRevision===review,"CONFLICT");
       if (op === "previewUpdate") {
         check(prev && a.previous === prev.pkg.info.version,"CONFLICT");
-        return {...updatePlan(prev.pkg,pkg), revision:sha(prev.state.bytes)};
+        return {...updatePlan(prev.pkg,pkg), revision:review};
       }
       const old=new Set(prev?capabilities(prev.pkg):[]);
       await commit(key, {
@@ -503,6 +522,7 @@ export async function mobilePlugins(db, remote = false, publish) {
         remove.run(id);
         forgetPackage(id);
         records.delete(id);
+        catalogs.clear();
         broken.delete(id);
       });
       return {};
@@ -518,11 +538,13 @@ export async function mobilePlugins(db, remote = false, publish) {
         "PLUGIN_DISABLED",
       );
       const disabled = new Set(state.disabled);
+      if(disabled.has(name)===!a.enabled)return {};
       if (a.enabled) disabled.delete(name);
       else disabled.add(name);
       state.disabled = [...disabled];
     } else {
       check(!a.enabled || r.pkg.skills.length || (remote && r.pkg.servers?.length), "UNSUPPORTED");
+      if(state.enabled===a.enabled)return {};
       state.enabled = a.enabled;
     }
     await commit(id, { state, pkg: r.pkg });
@@ -530,7 +552,7 @@ export async function mobilePlugins(db, remote = false, publish) {
   }
   function snapshot(records) {
       return [...records].filter(([k])=>k.startsWith("plugin:")).map(([, {pkg,state}])=>({
-        name:pkg.info.name, revision:state.digest || sha(state.bytes), enabled:state.enabled,
+        name:pkg.info.name, revision:revision(state), enabled:state.enabled,
         hooks:[], // Package commands are not part of the Android execution profile.
         skills:pkg.skills.filter(s=>!state.disabled.includes(s.name)).map(s=>s.name),
         servers:pkg.servers.flatMap(s=>{
