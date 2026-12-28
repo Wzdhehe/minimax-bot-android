@@ -39,7 +39,15 @@ class _TaskRows {
   final Map<String, BunnyTimeMark> marks;
   final rows = <_TaskRow>[];
   final positions = <Key, int>{};
+  // Reply targets are persistent message IDs. Unread markers use event IDs.
+  final byMessage = <String, _TaskRow>{};
+  final byEvent = <String, _TaskRow>{};
   void _add(_TaskRow row) {
+    if (row.item.kind == BunnyTaskItemKind.message) {
+      byEvent[row.item.id] = row;
+      final id = row.item.messageExtras['messageId'];
+      if (id is String && id.isNotEmpty) byMessage[id] = row;
+    }
     positions[row.key] = rows.length;
     rows.add(row);
   }

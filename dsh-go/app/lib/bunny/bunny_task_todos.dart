@@ -6,7 +6,8 @@ import 'bunny_tasks.dart';
 
 /// The detail page owns polling. Keep the timeline outside this listener.
 class BunnyTodoBar extends StatefulWidget {
-  const BunnyTodoBar({super.key, required this.items, required this.state});
+  const BunnyTodoBar({super.key, required this.items, required this.state, this.available = double.infinity});
+  final double available;
   final List<BunnyTodo> items;
   final String state;
 
@@ -59,16 +60,20 @@ class _BunnyTodoBarState extends State<BunnyTodoBar> {
         MediaQuery.viewPaddingOf(context).vertical -
         MediaQuery.viewInsetsOf(context).bottom -
         kToolbarHeight;
+    final limit = (height * .35).clamp(48.0, (widget.available * .45).clamp(48.0, double.infinity));
     return Material(
       key: const Key('bunny.todo'),
       color: colors.surface,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: (height * .35).clamp(48.0, double.infinity)),
+        constraints: BoxConstraints(maxHeight: limit),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             InkWell(
-              onTap: () => setState(() => expanded = !expanded),
+              onTap: () {
+                if (!expanded && limit < 96) FocusScope.of(context).unfocus();
+                setState(() => expanded = !expanded);
+              },
               child: Semantics(
                 button: true,
                 expanded: expanded,

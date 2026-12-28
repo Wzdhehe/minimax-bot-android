@@ -199,6 +199,9 @@ class BunnyMarkdown extends StatefulWidget {
 class _BunnyMarkdownState extends State<BunnyMarkdown> {
   // One configuration per mounted segment. Returning the same child skips
   // GptMarkdown.build and parsing without keeping an offscreen transcript.
+  // A short, single line without syntax or attachments has no spans to
+  // resolve. Keep every ambiguous character on the Markdown path.
+  static final _plain = RegExp(r'^[A-Za-z0-9\u3400-\u9fff][A-Za-z0-9\u3400-\u9fff ，。！？、：；…]*$');
   Widget? _rendered;
   List<(String, String)> _links = const [];
 
@@ -270,6 +273,9 @@ class _BunnyMarkdownState extends State<BunnyMarkdown> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final body = widget.style ?? TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface);
+    if (_links.isEmpty && widget.text.length <= 512 && _plain.hasMatch(widget.text)) {
+      return _rendered = Text(widget.text, style: body);
+    }
     final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(widget._withFileLinks(bunnyNormalizeDeliverAssets(widget.text)))));
     TextStyle heading(double size) => TextStyle(
       fontSize: size,

@@ -298,7 +298,10 @@ function clean(text, max) {
 export function quoteOf(value) {
   if (!value) return;
   if (!['assistant', 'user'].includes(value.role)) throw Error('invalid_quote');
-  return { role: value.role, text: clean(value.text, 16000) };
+  // A chat navigation key is stored alongside the quote, never sent to the model.
+  const id = value.messageId;
+  const valid = typeof id === 'string' && id.length <= 256 && /^[^\s\x00-\x1f\x7f]+$/u.test(id);
+  return { role: value.role, text: clean(value.text, 16000), ...(valid ? {messageId: id} : {}) };
 }
 
 const MAX_THUMB = 160 * 1024;
@@ -1236,7 +1239,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
   const requestKeys = new Map();
   let guideLoaded = run.permission?.action==='browser' && run.permission.allow;
   const needsGuide = !!run.requireBrowserSkill;
-  if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify(run.quote) + '\nReply: ' + input.at(-1).content;
+  if (run.quote) input.at(-1).content = 'Quoted message: ' + JSON.stringify({role: run.quote.role, text: run.quote.text}) + '\nReply: ' + input.at(-1).content;
   const remoteCtx={sessionId:sessionId??run.source?.sessionId,signal,check,role:run.role??'assistant'};
   const lifecycle = event => toolRuntime?.lifecycle?.(event, remoteCtx);
   async function compactTurn(list) {

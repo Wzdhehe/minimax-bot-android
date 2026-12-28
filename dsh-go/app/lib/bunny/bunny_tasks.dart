@@ -1041,6 +1041,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
         createdAtMs: at,
         role: type == 'message.user' ? 'user' : 'assistant',
         messageExtras: {
+          if (payload['messageId'] is String) 'messageId': payload['messageId'],
           if (payload['quote'] is Map) 'quote': payload['quote'],
           if (payload['file'] is String) 'file': payload['file'],
           if (payload['fileSize'] is int) 'fileSize': payload['fileSize'],

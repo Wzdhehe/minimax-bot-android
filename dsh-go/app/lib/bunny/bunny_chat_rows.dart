@@ -6,6 +6,8 @@ part of 'bunny_home.dart';
 class _ChatHistoryIndex {
   _ChatHistoryIndex(List<BunnyData> messages) : marks = bunnyTimelineMarks(messages) {
     for (final row in messages) {
+      final id = '${row['id']}';
+      if (row['_pending'] != true && row['_error'] == null && !id.startsWith('local-')) committed.add(id);
       final ask = row['ask'];
       if (ask is Map && ask['permission'] is Map && ask['status'] == 'pending') {
         approvals.add(row);
@@ -16,6 +18,7 @@ class _ChatHistoryIndex {
     }
   }
   final Map<String, BunnyTimeMark> marks;
+  final committed = <String>{};
   final regular = <BunnyData>[];
   final approvals = <BunnyData>[];
   final positions = <String, int>{};
@@ -36,6 +39,13 @@ class _ChatAnchorState extends State<_ChatAnchor> {
   @override
   void initState() {
     super.initState();
+    widget.registry[widget.id] = context;
+  }
+
+  @override
+  void didUpdateWidget(_ChatAnchor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.registry[oldWidget.id], context)) oldWidget.registry.remove(oldWidget.id);
     widget.registry[widget.id] = context;
   }
 
@@ -106,11 +116,27 @@ class _HistoryThumbnailState extends State<_HistoryThumbnail> {
 // Route-local LRU. Retain neither paragraphs nor full-resolution files.
 // MemoryImage keys compare byte identity, including after tile eviction.
 class _ChatRowCache {
+  final _previews = <String, String>{};
+
+  String preview(String text) {
+    final cacheable = text.length <= 16384;
+    final hit = cacheable ? _previews.remove(text) : null;
+    if (hit != null) return _previews[text] = hit;
+    final lines = text.characters.take(720).toString().split('\n');
+    final result = "${lines.take(12).join('\n')}…";
+    if (cacheable) {
+      if (_previews.length >= 24) _previews.remove(_previews.keys.first);
+      _previews[text] = result;
+    }
+    return result;
+  }
+
   final _thumbs = <String, Uint8List>{};
   int _bytes = 0;
   final _folds = <(String, TextStyle, double, int, TextDirection, TextScaler, Locale), bool>{};
 
   void clear() {
+    _previews.clear();
     _thumbs.clear();
     _bytes = 0;
     _folds.clear();
@@ -165,15 +191,17 @@ class _ChatRowCache {
 // Never use message contents, timestamps, or a turn ID as a message ID.
 class _QuoteLinks {
   String _key = '';
+  int _revision = 0;
   final _links = <String, String>{};
   ({String tail, String source})? pending;
   SharedPreferences? _prefs;
 
   Future<bool> load(String session) async {
+    final revision = ++_revision;
     final key = _key = 'bunny.chat.quoteIds.v1.$session';
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (key != _key) return false;
+      if (revision != _revision) return false;
       final saved = prefs.getString(key);
       if (saved != null) {
         final values = Map<String, String>.from(jsonDecode(saved) as Map);
@@ -206,6 +234,7 @@ class _QuoteLinks {
     }
     final target = added.single['id'];
     if (target is! String || target.isEmpty) return;
+    if (added.single['quote']['messageId'] != null) return;
     _links[target] = send.source;
     while (_links.length > 2048) {
       _links.remove(_links.keys.first);
@@ -213,10 +242,13 @@ class _QuoteLinks {
     unawaited(_prefs?.setString(_key, jsonEncode(_links)).catchError((_) => false));
   }
 
-  void clear() {
+  void clear({required bool sessionChanged}) {
+    _revision++;
     pending = null;
     _links.clear();
-    unawaited(_prefs?.remove(_key).catchError((_) => false));
+    if (!sessionChanged && _key.isNotEmpty) {
+      unawaited(_prefs?.remove(_key).catchError((_) => false));
+    }
   }
 }
 
@@ -243,4 +275,17 @@ class _ChatDecoration extends StatelessWidget {
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const BunnyUnreadLine(), child!])
         : child!,
   );
+}
+
+// Keep route transitions out of the chat's inherited dependencies.
+class _ChatVisibility extends StatelessWidget {
+  const _ChatVisibility(this.changed, this.child);
+  final void Function(bool, bool) changed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    changed(!TickerMode.valuesOf(context).enabled, ModalRoute.isCurrentOf(context) ?? true);
+    return child;
+  }
 }
