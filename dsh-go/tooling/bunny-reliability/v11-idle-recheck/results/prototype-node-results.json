@@ -1,0 +1,882 @@
+{
+  "meta": {
+    "variant": "v11-prototype-node",
+    "startedAt": "2026-12-28T10:27:28.722Z",
+    "node": "v24.14.0",
+    "platform": "win32",
+    "arch": "x64",
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13500HX",
+    "cores": 20,
+    "generatedSha256": "d5106f9c4d9d8a8eec390dfb9b9261dce98566ff78becdd5f2f5b10388742915",
+    "networkAttempts": {
+      "fetch": 0
+    },
+    "noiseBefore": 67,
+    "finishedAt": "2026-12-28T10:27:48.413Z",
+    "noiseAfter": 43
+  },
+  "startup": {
+    "10": {
+      "fixture": 10,
+      "prepareMs": 101.7884,
+      "metaBuildMs": 44.2804,
+      "metaCount": 1,
+      "baseline": {
+        "runs": [
+          {
+            "ms": 12.535,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 10,
+              "createHash": 11,
+              "jsonParse": 1,
+              "jsonStringify": 10
+            },
+            "records": 1,
+            "broken": 0
+          },
+          {
+            "ms": 11.6252,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 10,
+              "createHash": 11,
+              "jsonParse": 1,
+              "jsonStringify": 10
+            },
+            "records": 1,
+            "broken": 0
+          },
+          {
+            "ms": 11.228,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 10,
+              "createHash": 11,
+              "jsonParse": 1,
+              "jsonStringify": 10
+            },
+            "records": 1,
+            "broken": 0
+          },
+          {
+            "ms": 12.0234,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 10,
+              "createHash": 11,
+              "jsonParse": 1,
+              "jsonStringify": 10
+            },
+            "records": 1,
+            "broken": 0
+          },
+          {
+            "ms": 11.687,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 10,
+              "createHash": 11,
+              "jsonParse": 1,
+              "jsonStringify": 10
+            },
+            "records": 1,
+            "broken": 0
+          }
+        ],
+        "summary": {
+          "n": 5,
+          "min": 11.228,
+          "median": 11.687,
+          "p95": 12.535,
+          "max": 12.535,
+          "total": 59.098600000000005
+        },
+        "avgCountersPerOpen": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 10,
+          "createHash": 11,
+          "jsonParse": 1,
+          "jsonStringify": 10
+        },
+        "records": 1,
+        "broken": 0
+      },
+      "fast": {
+        "runs": [
+          {
+            "ms": 0.3472,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 3,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 1,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 0.2716,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 3,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 1,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 0.6183,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 3,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 1,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 0.4256,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 3,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 1,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 0.3374,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 3,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 1,
+            "broken": 0,
+            "fallbacks": 0
+          }
+        ],
+        "summary": {
+          "n": 5,
+          "min": 0.2716,
+          "median": 0.3472,
+          "p95": 0.6183,
+          "max": 0.6183,
+          "total": 2.0000999999999998
+        },
+        "avgCountersPerOpen": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 0,
+          "createHash": 3,
+          "jsonParse": 0,
+          "jsonStringify": 0
+        },
+        "records": 1,
+        "broken": 0,
+        "fallbacks": 0
+      },
+      "equivalent": true,
+      "itemSample": {
+        "packageNames": [
+          "sample0"
+        ],
+        "firstSkillReadLength": 388,
+        "firstSkillExpandDocuments": "present"
+      },
+      "speedupMedian": 33.660714285714285,
+      "integrity": {
+        "rowChecksumTamperBroken": true,
+        "rowChecksumTamperDidNotLoad": true,
+        "metaChecksumTamperFallback": true,
+        "metaTamperStillValid": true,
+        "staleBytesHashFallback": true,
+        "staleMetaStillValid": true
+      }
+    },
+    "100": {
+      "fixture": 100,
+      "prepareMs": 184.2121,
+      "metaBuildMs": 102.6964,
+      "metaCount": 2,
+      "baseline": {
+        "runs": [
+          {
+            "ms": 63.2346,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 100,
+              "createHash": 102,
+              "jsonParse": 2,
+              "jsonStringify": 100
+            },
+            "records": 2,
+            "broken": 0
+          },
+          {
+            "ms": 63.7791,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 100,
+              "createHash": 102,
+              "jsonParse": 2,
+              "jsonStringify": 100
+            },
+            "records": 2,
+            "broken": 0
+          },
+          {
+            "ms": 67.4382,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 100,
+              "createHash": 102,
+              "jsonParse": 2,
+              "jsonStringify": 100
+            },
+            "records": 2,
+            "broken": 0
+          },
+          {
+            "ms": 61.8116,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 100,
+              "createHash": 102,
+              "jsonParse": 2,
+              "jsonStringify": 100
+            },
+            "records": 2,
+            "broken": 0
+          },
+          {
+            "ms": 64.848,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 100,
+              "createHash": 102,
+              "jsonParse": 2,
+              "jsonStringify": 100
+            },
+            "records": 2,
+            "broken": 0
+          }
+        ],
+        "summary": {
+          "n": 5,
+          "min": 61.8116,
+          "median": 63.7791,
+          "p95": 67.4382,
+          "max": 67.4382,
+          "total": 321.1115
+        },
+        "avgCountersPerOpen": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 100,
+          "createHash": 102,
+          "jsonParse": 2,
+          "jsonStringify": 100
+        },
+        "records": 2,
+        "broken": 0
+      },
+      "fast": {
+        "runs": [
+          {
+            "ms": 0.7409,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 6,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 2,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 0.6717,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 6,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 2,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 0.9199,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 6,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 2,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 0.8274,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 6,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 2,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 2.1029,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 6,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 2,
+            "broken": 0,
+            "fallbacks": 0
+          }
+        ],
+        "summary": {
+          "n": 5,
+          "min": 0.6717,
+          "median": 0.8274,
+          "p95": 2.1029,
+          "max": 2.1029,
+          "total": 5.2628
+        },
+        "avgCountersPerOpen": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 0,
+          "createHash": 6,
+          "jsonParse": 0,
+          "jsonStringify": 0
+        },
+        "records": 2,
+        "broken": 0,
+        "fallbacks": 0
+      },
+      "equivalent": true,
+      "itemSample": {
+        "packageNames": [
+          "sample0",
+          "sample1"
+        ],
+        "firstSkillReadLength": 388,
+        "firstSkillExpandDocuments": "present"
+      },
+      "speedupMedian": 77.08375634517766,
+      "integrity": {
+        "rowChecksumTamperBroken": true,
+        "rowChecksumTamperDidNotLoad": true,
+        "metaChecksumTamperFallback": true,
+        "metaTamperStillValid": true,
+        "staleBytesHashFallback": true,
+        "staleMetaStillValid": true
+      }
+    },
+    "1000": {
+      "fixture": 1000,
+      "prepareMs": 2520.5005,
+      "metaBuildMs": 1428.3368,
+      "metaCount": 20,
+      "baseline": {
+        "runs": [
+          {
+            "ms": 547.9716,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 1000,
+              "createHash": 1020,
+              "jsonParse": 20,
+              "jsonStringify": 1000
+            },
+            "records": 20,
+            "broken": 0
+          },
+          {
+            "ms": 584.1695,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 1000,
+              "createHash": 1020,
+              "jsonParse": 20,
+              "jsonStringify": 1000
+            },
+            "records": 20,
+            "broken": 0
+          },
+          {
+            "ms": 541.2878,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 1000,
+              "createHash": 1020,
+              "jsonParse": 20,
+              "jsonStringify": 1000
+            },
+            "records": 20,
+            "broken": 0
+          },
+          {
+            "ms": 511.1345,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 1000,
+              "createHash": 1020,
+              "jsonParse": 20,
+              "jsonStringify": 1000
+            },
+            "records": 20,
+            "broken": 0
+          },
+          {
+            "ms": 521.2667,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 1000,
+              "createHash": 1020,
+              "jsonParse": 20,
+              "jsonStringify": 1000
+            },
+            "records": 20,
+            "broken": 0
+          }
+        ],
+        "summary": {
+          "n": 5,
+          "min": 511.1345,
+          "median": 541.2878,
+          "p95": 584.1695,
+          "max": 584.1695,
+          "total": 2705.8300999999997
+        },
+        "avgCountersPerOpen": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 1000,
+          "createHash": 1020,
+          "jsonParse": 20,
+          "jsonStringify": 1000
+        },
+        "records": 20,
+        "broken": 0
+      },
+      "fast": {
+        "runs": [
+          {
+            "ms": 4.4541,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 60,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 20,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 4.668,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 60,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 20,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 4.8428,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 60,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 20,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 7.9853,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 60,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 20,
+            "broken": 0,
+            "fallbacks": 0
+          },
+          {
+            "ms": 3.9017,
+            "counters": {
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 60,
+              "jsonParse": 0,
+              "jsonStringify": 0
+            },
+            "records": 20,
+            "broken": 0,
+            "fallbacks": 0
+          }
+        ],
+        "summary": {
+          "n": 5,
+          "min": 3.9017,
+          "median": 4.668,
+          "p95": 7.9853,
+          "max": 7.9853,
+          "total": 25.8519
+        },
+        "avgCountersPerOpen": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 0,
+          "createHash": 60,
+          "jsonParse": 0,
+          "jsonStringify": 0
+        },
+        "records": 20,
+        "broken": 0,
+        "fallbacks": 0
+      },
+      "equivalent": true,
+      "itemSample": {
+        "packageNames": [
+          "sample0",
+          "sample1",
+          "sample10",
+          "sample11",
+          "sample12",
+          "sample13",
+          "sample14",
+          "sample15",
+          "sample16",
+          "sample17",
+          "sample18",
+          "sample19",
+          "sample2",
+          "sample3",
+          "sample4",
+          "sample5",
+          "sample6",
+          "sample7",
+          "sample8",
+          "sample9"
+        ],
+        "firstSkillReadLength": 388,
+        "firstSkillExpandDocuments": "present"
+      },
+      "speedupMedian": 115.9571122536418,
+      "integrity": {
+        "rowChecksumTamperBroken": true,
+        "rowChecksumTamperDidNotLoad": true,
+        "metaChecksumTamperFallback": true,
+        "metaTamperStillValid": true,
+        "staleBytesHashFallback": true,
+        "staleMetaStillValid": true
+      }
+    }
+  },
+  "catalogProjection": {
+    "fixture": 1000,
+    "catalogItems": 1020,
+    "baseline": {
+      "composer500": {
+        "summary": {
+          "n": 500,
+          "min": 1.8951,
+          "median": 2.2098,
+          "p95": 3.0738,
+          "max": 13.0159,
+          "total": 1240.0013999999999
+        },
+        "counters": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 0,
+          "createHash": 510000,
+          "jsonParse": 0,
+          "jsonStringify": 510000
+        }
+      },
+      "resolve500": {
+        "summary": {
+          "n": 500,
+          "min": 2.211,
+          "median": 2.5369,
+          "p95": 3.713,
+          "max": 13.1463,
+          "total": 1428.8238
+        },
+        "counters": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 0,
+          "createHash": 510000,
+          "jsonParse": 0,
+          "jsonStringify": 1021000
+        }
+      }
+    },
+    "cachedPrototype": {
+      "composer500": {
+        "summary": {
+          "n": 500,
+          "min": 0.0153,
+          "median": 0.0179,
+          "p95": 0.0244,
+          "max": 4.1078,
+          "total": 13.573299999999982
+        },
+        "counters": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 0,
+          "createHash": 0,
+          "jsonParse": 0,
+          "jsonStringify": 0
+        }
+      },
+      "resolve500": {
+        "summary": {
+          "n": 500,
+          "min": 0.0008,
+          "median": 0.0009,
+          "p95": 0.001,
+          "max": 0.0363,
+          "total": 0.5444000000000032
+        },
+        "counters": {
+          "inflateRawSync": 0,
+          "deflateRawSync": 0,
+          "createHash": 0,
+          "jsonParse": 0,
+          "jsonStringify": 0
+        }
+      },
+      "invalidations": 2
+    },
+    "equivalence": {
+      "catalog": true,
+      "resolve": true
+    },
+    "invalidation": {
+      "cachedMatchesAfterDisable": true,
+      "selectionRemovedAfterDisable": true,
+      "staleSelectionError": "SELECTION_STALE",
+      "cachedMatchesAfterReenable": true
+    },
+    "invalidFormatError": "INVALID_SELECTION",
+    "speedupCatalogMedian": 123.45251396648045
+  },
+  "marketCacheWrite": {
+    "seedCount": 20,
+    "scenarios": {
+      "freshHead": {
+        "baseline": {
+          "impl": "baseline",
+          "scenario": "freshHead",
+          "summary": {
+            "n": 200,
+            "min": 5.016,
+            "median": 5.5355,
+            "p95": 6.258,
+            "max": 53.3441,
+            "total": 1167.7879999999996
+          },
+          "totalMs": 1169.982,
+          "ops": {
+            "prepare": 401,
+            "exec": 600,
+            "get": 1,
+            "all": 0,
+            "run": 400
+          },
+          "initOps": {
+            "prepare": 0,
+            "exec": 1,
+            "get": 0,
+            "all": 0,
+            "run": 0
+          },
+          "errorChecks": {
+            "invalidCursor": "invalid_cursor",
+            "page51": "invalid_page",
+            "selfCursor": "invalid_page",
+            "rowsUnchangedAfterErrors": true
+          },
+          "extra": {
+            "rows": 1,
+            "oldCursorRead": true
+          },
+          "finalRowsDigest": "4adae395ec6c877ff2d953ec982e28e67dab1d8b2dcccd38d9a9a1db90f29891",
+          "finalRowCount": 1,
+          "finalNonHead": 0,
+          "sampleFirstRead": "[{\"name\":\"proto383\",\"version\":\"1.0.0\",\"capabilities\":{\"skill_count\":1},\"display_name\":\"Proto 383\",\"author\":\"Test\",\"description\":\"Synthetic cache entry 383\"}]"
+        },
+        "fast": {
+          "impl": "fast",
+          "scenario": "freshHead",
+          "summary": {
+            "n": 200,
+            "min": 5.0081,
+            "median": 5.4236,
+            "p95": 6.3236,
+            "max": 9.1999,
+            "total": 1109.2817999999997
+          },
+          "totalMs": 1110.2965,
+          "ops": {
+            "prepare": 0,
+            "exec": 400,
+            "get": 1,
+            "all": 0,
+            "run": 400
+          },
+          "initOps": {
+            "prepare": 4,
+            "exec": 1,
+            "get": 0,
+            "all": 0,
+            "run": 0
+          },
+          "errorChecks": {
+            "invalidCursor": "invalid_cursor",
+            "page51": "invalid_page",
+            "selfCursor": "invalid_page",
+            "rowsUnchangedAfterErrors": true
+          },
+          "extra": {
+            "rows": 1,
+            "oldCursorRead": true
+          },
+          "finalRowsDigest": "4adae395ec6c877ff2d953ec982e28e67dab1d8b2dcccd38d9a9a1db90f29891",
+          "finalRowCount": 1,
+          "finalNonHead": 0,
+          "sampleFirstRead": "[{\"name\":\"proto383\",\"version\":\"1.0.0\",\"capabilities\":{\"skill_count\":1},\"display_name\":\"Proto 383\",\"author\":\"Test\",\"description\":\"Synthetic cache entry 383\"}]"
+        },
+        "equivalentFinalState": true,
+        "speedupMedian": 1.0206320525112471
+      },
+      "pageChain": {
+        "baseline": {
+          "impl": "baseline",
+          "scenario": "pageChain",
+          "summary": {
+            "n": 200,
+            "min": 4.9942,
+            "median": 5.605,
+            "p95": 6.3928,
+            "max": 9.0891,
+            "total": 1134.9526999999996
+          },
+          "totalMs": 1136.589,
+          "ops": {
+            "prepare": 401,
+            "exec": 400,
+            "get": 1,
+            "all": 0,
+            "run": 400
+          },
+          "initOps": {
+            "prepare": 0,
+            "exec": 1,
+            "get": 0,
+            "all": 0,
+            "run": 0
+          },
+          "errorChecks": {
+            "invalidCursor": "invalid_cursor",
+            "page51": "invalid_page",
+            "selfCursor": "invalid_page",
+            "rowsUnchangedAfterErrors": true
+          },
+          "extra": {
+            "rows": 20,
+            "nonHead": 19,
+            "readHit": 50
+          },
+          "finalRowsDigest": "d6732a6bf49788dad41d0524e22c82aa9cdb2aea0eb8260fbbd79054c4d3c985",
+          "finalRowCount": 20,
+          "finalNonHead": 19,
+          "sampleFirstRead": "[{\"name\":\"proto0\",\"version\":\"1.0.0\",\"capabilities\":{\"skill_count\":1},\"display_name\":\"Proto 0\",\"author\":\"Test\",\"description\":\"Synthetic cache entry 0\"}]"
+        },
+        "fast": {
+          "impl": "fast",
+          "scenario": "pageChain",
+          "summary": {
+            "n": 200,
+            "min": 4.9023,
+            "median": 5.3839,
+            "p95": 6.1773,
+            "max": 7.2542,
+            "total": 1091.6158000000003
+          },
+          "totalMs": 1092.7184,
+          "ops": {
+            "prepare": 0,
+            "exec": 400,
+            "get": 1,
+            "all": 0,
+            "run": 400
+          },
+          "initOps": {
+            "prepare": 4,
+            "exec": 1,
+            "get": 0,
+            "all": 0,
+            "run": 0
+          },
+          "errorChecks": {
+            "invalidCursor": "invalid_cursor",
+            "page51": "invalid_page",
+            "selfCursor": "invalid_page",
+            "rowsUnchangedAfterErrors": true
+          },
+          "extra": {
+            "rows": 20,
+            "nonHead": 19,
+            "readHit": 50
+          },
+          "finalRowsDigest": "d6732a6bf49788dad41d0524e22c82aa9cdb2aea0eb8260fbbd79054c4d3c985",
+          "finalRowCount": 20,
+          "finalNonHead": 19,
+          "sampleFirstRead": "[{\"name\":\"proto0\",\"version\":\"1.0.0\",\"capabilities\":{\"skill_count\":1},\"display_name\":\"Proto 0\",\"author\":\"Test\",\"description\":\"Synthetic cache entry 0\"}]"
+        },
+        "equivalentFinalState": true,
+        "speedupMedian": 1.0410668846003828
+      }
+    }
+  },
+  "errors": []
+}

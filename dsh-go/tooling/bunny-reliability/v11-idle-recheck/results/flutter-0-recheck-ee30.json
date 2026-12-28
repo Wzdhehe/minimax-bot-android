@@ -1,0 +1,305 @@
+{
+  "fixture": 0,
+  "env": {
+    "pid": 30696,
+    "variant": "v11-recheck",
+    "localFirst": true,
+    "realIdle": false,
+    "platform": "windows",
+    "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)"
+  },
+  "enter_exit_30": {
+    "variant": "v11-localFirst-cache-miss-then-live-each-cycle",
+    "localFirst": true,
+    "liveReloadEachCycle": true,
+    "cycleSummary": {
+      "n": 30,
+      "min": 83.36,
+      "median": 91.664,
+      "p95": 152.435,
+      "max": 157.293,
+      "samples": [
+        157.293,
+        152.435,
+        139.974,
+        128.644,
+        111.036,
+        110.059,
+        105.402,
+        100.902,
+        97.416,
+        98.328,
+        98.744,
+        90.119,
+        100.573,
+        87.871,
+        88.157,
+        87.634,
+        89.433,
+        93.172,
+        87.338,
+        90.187,
+        88.141,
+        88.181,
+        89.469,
+        99.831,
+        91.664,
+        83.47,
+        86.064,
+        86.406,
+        86.824,
+        83.36
+      ]
+    },
+    "cycleMs": [
+      157.293,
+      152.435,
+      139.974,
+      128.644,
+      111.036,
+      110.059,
+      105.402,
+      100.902,
+      97.416,
+      98.328,
+      98.744,
+      90.119,
+      100.573,
+      87.871,
+      88.157,
+      87.634,
+      89.433,
+      93.172,
+      87.338,
+      90.187,
+      88.141,
+      88.181,
+      89.469,
+      99.831,
+      91.664,
+      83.47,
+      86.064,
+      86.406,
+      86.824,
+      83.36
+    ],
+    "rssStart": 575700992,
+    "rssCheckpoints": [
+      724197376,
+      686927872,
+      701227008
+    ],
+    "rssAfter": 701227008,
+    "rssDelta": 125526016,
+    "osBefore": {
+      "cpu": 1.25,
+      "rss": 576471040,
+      "priv": 463241216,
+      "handles": 223,
+      "sysLoad": 35
+    },
+    "osAfter": {
+      "cpu": 5.84375,
+      "rss": 696758272,
+      "priv": 574095360,
+      "handles": 225,
+      "sysLoad": 40
+    },
+    "cpuDeltaSec": 4.594,
+    "handlesDelta": 2,
+    "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+    },
+    "perCycleOps": [
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      }
+    ],
+    "totalHostOps": {
+      "plugins.marketPage": 63,
+      "account.catalog": 31,
+      "plugins.versions": 61,
+      "account.status": 61
+    }
+  },
+  "finishedAt": "2026-12-28T11:41:17.817281Z"
+}

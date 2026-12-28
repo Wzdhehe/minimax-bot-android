@@ -1,0 +1,572 @@
+{
+  "note": "Diagnostic probes run during V11 memory recheck (temporary probe files removed from tool dir; raw captures archived here without VM service URIs or object ids). They establish that the residual 20 popped market trees observed when profiling inside a single runAsync suspension are a fake-async measurement artifact, released after a GC-in-runAsync followed by a pump in the fake-async zone.",
+  "probeV2_gcSequence": {
+    "afterWarmup_gc3": {
+      "selected": {
+        "TextEditingController": 0,
+        "ScrollController": 2,
+        "MaterialPageRoute": 2,
+        "StatefulElement": 97,
+        "FocusNode": 7,
+        "ScrollableState": 0,
+        "_RouteEntry": 2,
+        "OverlayEntry": 4,
+        "_Market": 0
+      },
+      "heapUsage": 292935360,
+      "rss": 753905664
+    },
+    "after20": {
+      "gc1": {
+        "selected": {
+          "TextEditingController": 20,
+          "ScrollController": 62,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 5317,
+          "FocusNode": 347,
+          "ScrollableState": 60,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 20
+        },
+        "heapUsage": 332048496,
+        "rss": 805949440
+      },
+      "gc2": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 295567280,
+        "rss": 763662336
+      },
+      "gc3": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 295440112,
+        "rss": 765722624
+      },
+      "gc4": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 295413232,
+        "rss": 764297216
+      },
+      "gc8": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 290125264,
+        "rss": 768622592
+      },
+      "marketCountAtEnd": 0
+    },
+    "after40": {
+      "gc1": {
+        "selected": {
+          "TextEditingController": 20,
+          "ScrollController": 62,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 5317,
+          "FocusNode": 347,
+          "ScrollableState": 60,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 20
+        },
+        "heapUsage": 336209504,
+        "rss": 824111104
+      },
+      "gc3_consecutive": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 290596288,
+        "rss": 776601600
+      },
+      "marketCountAtEnd": 0
+    },
+    "after60": {
+      "interleaved3": {
+        "selected": {
+          "TextEditingController": 20,
+          "ScrollController": 62,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 5317,
+          "FocusNode": 347,
+          "ScrollableState": 60,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 20
+        },
+        "heapUsage": 333472960,
+        "rss": 824598528
+      },
+      "consecutive3_more": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 296822480,
+        "rss": 779505664
+      },
+      "marketCountAtEnd": 0
+    }
+  },
+  "probeV3_baselineHeapSnapshot": {
+    "baseline_gc3": {
+      "selected": {
+        "TextEditingController": 0,
+        "ScrollController": 2,
+        "MaterialPageRoute": 2,
+        "StatefulElement": 97,
+        "FocusNode": 7,
+        "ScrollableState": 0,
+        "_RouteEntry": 2,
+        "OverlayEntry": 4,
+        "_Market": 0
+      },
+      "heapUsage": 292892016,
+      "rss": 753737728
+    },
+    "snapshot": {
+      "objects": 2380615,
+      "ms": 2243,
+      "rss": 1070170112
+    },
+    "afterSnapshot_gc3": {
+      "selected": {
+        "TextEditingController": 0,
+        "ScrollController": 2,
+        "MaterialPageRoute": 2,
+        "StatefulElement": 97,
+        "FocusNode": 7,
+        "ScrollableState": 0,
+        "_RouteEntry": 2,
+        "OverlayEntry": 4,
+        "_Market": 0
+      },
+      "heapUsage": 291030336,
+      "rss": 758898688
+    },
+    "after20": {
+      "gc1": {
+        "selected": {
+          "TextEditingController": 20,
+          "ScrollController": 62,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 5317,
+          "FocusNode": 347,
+          "ScrollableState": 60,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 20
+        },
+        "heapUsage": 335642656,
+        "rss": 817254400
+      },
+      "gc2": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 296209504,
+        "rss": 770760704
+      },
+      "gc3": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 295979408,
+        "rss": 768589824
+      },
+      "marketCountAtEnd": 0
+    },
+    "after40": {
+      "gc1": {
+        "selected": {
+          "TextEditingController": 20,
+          "ScrollController": 62,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 5317,
+          "FocusNode": 347,
+          "ScrollableState": 60,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 20
+        },
+        "heapUsage": 335243344,
+        "rss": 815128576
+      },
+      "gc3_consecutive": {
+        "selected": {
+          "TextEditingController": 0,
+          "ScrollController": 2,
+          "MaterialPageRoute": 2,
+          "StatefulElement": 97,
+          "FocusNode": 7,
+          "ScrollableState": 0,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "_Market": 0
+        },
+        "heapUsage": 293709488,
+        "rss": 775036928
+      },
+      "marketCountAtEnd": 0
+    }
+  },
+  "probeV4b_boundaryAndRoot": {
+    "cp20": {
+      "log": [
+        {
+          "gc": 1,
+          "TextEditingController": 20,
+          "StatefulElement": 5317,
+          "FocusNode": 347,
+          "_Market": 20,
+          "heap": 334264992
+        },
+        {
+          "gc": 2,
+          "TextEditingController": 20,
+          "StatefulElement": 5317,
+          "FocusNode": 347,
+          "_Market": 20,
+          "heap": 332988272
+        },
+        {
+          "gc": 3,
+          "TextEditingController": 20,
+          "StatefulElement": 5317,
+          "FocusNode": 347,
+          "_Market": 20,
+          "heap": 333976544
+        }
+      ],
+      "retainingPathLength": 120,
+      "retainingPathTail": [
+        {
+          "type": "@Instance",
+          "class": "_HashSet",
+          "field": "_buckets@4220832",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "StatefulElement",
+          "field": "_dependencies@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "StatefulElement",
+          "field": "_child@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "SingleChildRenderObjectElement",
+          "field": "_child@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_InheritedNotifierElement",
+          "field": "_child@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "SingleChildRenderObjectElement",
+          "field": "_child@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "DebugCreator",
+          "field": "element",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "RenderSemanticsAnnotations",
+          "field": "debugCreator",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "RenderRepaintBoundary",
+          "field": "_parent@167266271",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "RenderAnimatedOpacity",
+          "field": "_parent@167266271",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "RenderFractionalTranslation",
+          "field": "_parent@167266271",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "RenderIgnorePointer",
+          "field": "_parent@167266271",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "RenderAnimatedOpacity",
+          "field": "_parent@167266271",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "RenderFractionalTranslation",
+          "field": "_parent@167266271",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_RenderColoredBox",
+          "field": "_parent@167266271",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "SingleChildRenderObjectElement",
+          "field": "_renderObject@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "SingleChildRenderObjectElement",
+          "field": "_ancestorRenderObjectElement@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "StatefulElement",
+          "field": "_parent@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_AnimatedState",
+          "field": "_element@146042623",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_Closure",
+          "field": null,
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_Map",
+          "field": null,
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "HashedObserverList",
+          "field": "_map@2283023516",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "ProxyAnimation",
+          "field": "_listeners@2215091803",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_DualTransitionBuilderState",
+          "field": "_forwardAnimation@2710338117",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_Closure",
+          "field": null,
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_GrowableList",
+          "field": "0",
+          "idx": 0
+        },
+        {
+          "type": "@Instance",
+          "class": "ObserverList",
+          "field": "_list@2283023516",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "ReverseAnimation",
+          "field": "_statusListeners@2215091803",
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_Closure",
+          "field": null,
+          "idx": null
+        },
+        {
+          "type": "@Instance",
+          "class": "_GrowableList",
+          "field": "1",
+          "idx": 1
+        }
+      ]
+    },
+    "afterBoundary_gc1": {
+      "rss": 775057408
+    },
+    "afterBoundary_gc2": {
+      "rss": 772472832
+    },
+    "afterPump_gc": {
+      "rss": 776413184
+    }
+  },
+  "probeV5_profileVsHeap": {
+    "cp0": {
+      "profile": {
+        "TextEditingController": 0,
+        "StatefulElement": 97,
+        "_RenderObjectSemantics": 85,
+        "FocusNode": 7,
+        "_Market": 0,
+        "heap": 293007680
+      },
+      "heap": {
+        "objects": 2292765,
+        "StatefulElement": 97,
+        "_RenderObjectSemantics": 85,
+        "FocusNode": 7
+      }
+    },
+    "phaseA_immediate": {
+      "afterGc1": {
+        "TextEditingController": 20,
+        "StatefulElement": 5317,
+        "_RenderObjectSemantics": 9345,
+        "FocusNode": 347,
+        "_Market": 20,
+        "heap": 327509024
+      },
+      "afterGc3": {
+        "TextEditingController": 20,
+        "StatefulElement": 5317,
+        "_RenderObjectSemantics": 9345,
+        "FocusNode": 347,
+        "_Market": 20,
+        "heap": 334026864
+      },
+      "afterGc3Heap": {
+        "objects": 2839675,
+        "TextEditingController": 20,
+        "StatefulElement": 5317,
+        "_RenderObjectSemantics": 9345,
+        "FocusNode": 347,
+        "_Market": 20
+      },
+      "afterGc4": {
+        "TextEditingController": 20,
+        "StatefulElement": 5317,
+        "_RenderObjectSemantics": 9345,
+        "FocusNode": 347,
+        "_Market": 20,
+        "heap": 335650448
+      }
+    },
+    "phaseB_afterPump_gc1": {
+      "TextEditingController": 0,
+      "StatefulElement": 97,
+      "_RenderObjectSemantics": 85,
+      "FocusNode": 7,
+      "_Market": 0,
+      "heap": 290780816
+    },
+    "phaseC_afterPump2_gc1": {
+      "TextEditingController": 0,
+      "StatefulElement": 97,
+      "_RenderObjectSemantics": 85,
+      "FocusNode": 7,
+      "_Market": 0,
+      "heap": 296327072
+    }
+  }
+}

@@ -1,0 +1,2210 @@
+{
+  "meta": {
+    "startedAt": "2026-12-28T08:48:55.945Z",
+    "node": "v24.14.0",
+    "platform": "win32",
+    "arch": "x64",
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13500HX",
+    "cores": 20,
+    "totalMem": 16858472448,
+    "generatedSha256": "037fe4ce33974cf2bb85ba062ad9e2918cf9af1f8ef99806fd01b35c6e58a2f9",
+    "hookSha256": "09c8fcabff95f66282cd6b6468e8cfcecc383d67d05b309d80bdf2c85eb6c85b",
+    "gitSha": "42fed1c6c0fb38e545a06926d76c25b0d4a9c5af",
+    "nodeOptions": "--import file:///D:/mbotapp-qa-v11-idle/dsh-go/tooling/bunny-reliability/v11-idle/posix-path-hook.mjs",
+    "tmpDir": "D:\\tmp\\v11-idle",
+    "finishedAt": "2026-12-28T08:53:15.632Z"
+  },
+  "fixtures": {
+    "0": {
+      "prepare": {
+        "mode": "prepare",
+        "fixture": 0,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 1577,
+        "noise": {
+          "before": 48,
+          "after": 62
+        },
+        "result": {
+          "mode": "prepare",
+          "fixture": 0,
+          "importMs": 55.871,
+          "prepareMs": 36.822,
+          "n": 0,
+          "packages": 0,
+          "skills": 0,
+          "totalZipBytes": 0,
+          "installs": [],
+          "marketPages": 0,
+          "marketSeedMs": 0.0422
+        }
+      },
+      "measure": {
+        "mode": "measure",
+        "fixture": 0,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 3067,
+        "noise": {
+          "before": 54,
+          "after": 54
+        },
+        "result": {
+          "mode": "measure",
+          "fixture": 0,
+          "packages": 0,
+          "skills": 0,
+          "importMs": 58.0506,
+          "coldInit": {
+            "first": 12.1408,
+            "repeats": [
+              2.0454,
+              2.2125,
+              1.4512,
+              1.5935,
+              1.3206
+            ],
+            "summary": {
+              "n": 6,
+              "median": 2.0454,
+              "p95": 12.1408,
+              "max": 12.1408,
+              "min": 1.3206
+            }
+          },
+          "first": {
+            "first_list": 0.5459,
+            "first_skills": 0.0978,
+            "first_versions": 0.0295,
+            "first_prompt": 0.2253
+          },
+          "steady": {
+            "list": [
+              0.0388,
+              0.0189,
+              0.0171,
+              0.0161,
+              0.0178,
+              0.0266,
+              0.0285
+            ],
+            "skills": [
+              0.024,
+              0.0088,
+              0.0061,
+              0.0046,
+              0.0057,
+              0.0105,
+              0.0059
+            ],
+            "versions": [
+              0.0226,
+              0.0032,
+              0.0026,
+              0.0131,
+              0.0064,
+              0.0039,
+              0.0031
+            ],
+            "turn_prompt": [
+              0.0142,
+              0.0016,
+              0.001,
+              0.0009,
+              0.0009,
+              0.0012,
+              0.0012
+            ],
+            "market_read": [
+              0.0562,
+              0.0222,
+              0.0167,
+              0.0163,
+              0.0181,
+              0.0173,
+              0.0168
+            ],
+            "market_write": [
+              15.4556,
+              7.5522,
+              5.6268,
+              5.8479,
+              6.0952
+            ]
+          },
+          "steadySummary": {
+            "list": {
+              "n": 7,
+              "median": 0.0189,
+              "p95": 0.0388,
+              "max": 0.0388,
+              "min": 0.0161
+            },
+            "skills": {
+              "n": 7,
+              "median": 0.0061,
+              "p95": 0.024,
+              "max": 0.024,
+              "min": 0.0046
+            },
+            "versions": {
+              "n": 7,
+              "median": 0.0039,
+              "p95": 0.0226,
+              "max": 0.0226,
+              "min": 0.0026
+            },
+            "turn_prompt": {
+              "n": 7,
+              "median": 0.0012,
+              "p95": 0.0142,
+              "max": 0.0142,
+              "min": 0.0009
+            },
+            "market_read": {
+              "n": 7,
+              "median": 0.0173,
+              "p95": 0.0562,
+              "max": 0.0562,
+              "min": 0.0163
+            },
+            "market_write": {
+              "n": 5,
+              "median": 6.0952,
+              "p95": 15.4556,
+              "max": 15.4556,
+              "min": 5.6268
+            }
+          },
+          "counts": {
+            "list_items": 0,
+            "skills_items": 1,
+            "versions_items": 0,
+            "prompt_chars": 0
+          },
+          "opCounters": {
+            "first_list": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_skills": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_versions": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_prompt": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "list": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "skills": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "versions": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "turn_prompt": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "market_read": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "market_write": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            }
+          },
+          "end": {
+            "rss": 70381568,
+            "heapUsed": 13152688,
+            "heapTotal": 20979712,
+            "external": 7675685,
+            "arrayBuffers": 583559,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 0.203125,
+              "rss": 70602752,
+              "priv": 47198208,
+              "handles": 225,
+              "sysLoad": 60
+            }
+          }
+        }
+      },
+      "cycles": {
+        "mode": "cycles",
+        "fixture": 0,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 10067,
+        "noise": {
+          "before": 51,
+          "after": 28
+        },
+        "result": {
+          "mode": "cycles",
+          "fixture": 0,
+          "cycles": 30,
+          "cycleSummary": {
+            "n": 30,
+            "median": 0.0312,
+            "p95": 0.2309,
+            "max": 0.494,
+            "min": 0.02
+          },
+          "cycleMs": [
+            0.494,
+            0.209,
+            0.0921,
+            0.0362,
+            0.0547,
+            0.0493,
+            0.042,
+            0.0635,
+            0.0576,
+            0.0316,
+            0.2309,
+            0.0663,
+            0.0312,
+            0.0257,
+            0.0224,
+            0.0216,
+            0.0218,
+            0.0217,
+            0.0204,
+            0.0216,
+            0.1964,
+            0.0414,
+            0.0245,
+            0.022,
+            0.0238,
+            0.0211,
+            0.02,
+            0.0308,
+            0.0255,
+            0.0201
+          ],
+          "cpu": {
+            "userUs": 0,
+            "systemUs": 16000,
+            "totalMs": 16
+          },
+          "counters": {
+            "fetch": 0,
+            "httpRequest": 0,
+            "httpsRequest": 0,
+            "netConnect": 0,
+            "inflateRawSync": 0,
+            "deflateRawSync": 0,
+            "createHash": 0,
+            "jsonParse": 5
+          },
+          "checkpoints": [
+            {
+              "cycle": 1,
+              "rss": 71757824,
+              "handles": 225,
+              "promptChars": 0
+            },
+            {
+              "cycle": 10,
+              "rss": 71819264,
+              "handles": 225,
+              "promptChars": 0
+            },
+            {
+              "cycle": 20,
+              "rss": 71897088,
+              "handles": 225,
+              "promptChars": 0
+            },
+            {
+              "cycle": 30,
+              "rss": 71909376,
+              "handles": 225,
+              "promptChars": 0
+            }
+          ],
+          "start": {
+            "rss": 72015872,
+            "heapUsed": 10220816,
+            "heapTotal": 20717568,
+            "external": 7597882,
+            "arrayBuffers": 497507,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 0.25,
+              "rss": 71622656,
+              "priv": 47030272,
+              "handles": 225,
+              "sysLoad": 71
+            }
+          },
+          "end": {
+            "rss": 71995392,
+            "heapUsed": 10294224,
+            "heapTotal": 13377536,
+            "external": 7590074,
+            "arrayBuffers": 497523,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 0.265625,
+              "rss": 71999488,
+              "priv": 47337472,
+              "handles": 225,
+              "sysLoad": 26
+            }
+          },
+          "rssDelta": -20480,
+          "handlesDelta": 0,
+          "gcRan": true
+        }
+      },
+      "idle": {
+        "mode": "idle",
+        "fixture": 0,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 65849,
+        "noise": {
+          "before": 37,
+          "after": 0
+        },
+        "result": {
+          "mode": "idle",
+          "fixture": 0,
+          "elapsedMs": 60013,
+          "cpu": {
+            "userUs": 16000,
+            "systemUs": 16000,
+            "totalMs": 32
+          },
+          "start": {
+            "rss": 69804032,
+            "heapUsed": 11719280,
+            "heapTotal": 20193280,
+            "external": 7597953,
+            "arrayBuffers": 505827,
+            "cpu": {
+              "user": 109000,
+              "system": 62000
+            },
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 0.171875,
+              "rss": 69718016,
+              "priv": 45457408,
+              "handles": 225,
+              "sysLoad": 34
+            },
+            "at": 1798447758528
+          },
+          "mid": {
+            "rss": 65155072,
+            "heapUsed": 10183896,
+            "heapTotal": 12066816,
+            "external": 7589689,
+            "arrayBuffers": 497523,
+            "cpu": {
+              "user": 125000,
+              "system": 78000
+            },
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap",
+              "Timeout"
+            ],
+            "at": 1798447788537
+          },
+          "end": {
+            "rss": 65105920,
+            "heapUsed": 10192416,
+            "heapTotal": 12066816,
+            "external": 7589689,
+            "arrayBuffers": 497523,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "at": 1798447818542,
+            "os": {
+              "cpu": 0.21875,
+              "rss": 65228800,
+              "priv": 37363712,
+              "handles": 226,
+              "sysLoad": 0
+            }
+          },
+          "rssDelta": -4698112,
+          "handlesDelta": 1,
+          "requestsDuringIdle": 0,
+          "ops": {},
+          "countersDuringIdle": {
+            "fetch": 0,
+            "httpRequest": 0,
+            "httpsRequest": 0,
+            "netConnect": 0,
+            "inflateRawSync": 0,
+            "deflateRawSync": 0,
+            "createHash": 0,
+            "jsonParse": 1
+          },
+          "timers": {
+            "created": 0,
+            "cleared": 0,
+            "active": 0,
+            "intervals": 0,
+            "immediates": 0
+          }
+        }
+      }
+    },
+    "10": {
+      "prepare": {
+        "mode": "prepare",
+        "fixture": 10,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 2699,
+        "noise": {
+          "before": 13,
+          "after": 0
+        },
+        "result": {
+          "mode": "prepare",
+          "fixture": 10,
+          "importMs": 142.6437,
+          "prepareMs": 291.3849,
+          "n": 10,
+          "packages": 1,
+          "skills": 10,
+          "totalZipBytes": 4204,
+          "installs": [
+            {
+              "id": "plugin:sample0",
+              "installMs": 168.5113,
+              "enableMs": 9.3946,
+              "zipBytes": 4204
+            }
+          ],
+          "marketPages": 1,
+          "marketSeedMs": 11.4381
+        }
+      },
+      "measure": {
+        "mode": "measure",
+        "fixture": 10,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 5277,
+        "noise": {
+          "before": 2,
+          "after": 4
+        },
+        "result": {
+          "mode": "measure",
+          "fixture": 10,
+          "packages": 1,
+          "skills": 10,
+          "importMs": 198.5502,
+          "coldInit": {
+            "first": 200.3505,
+            "repeats": [
+              51.2578,
+              51.3943,
+              42.9517,
+              34.4338,
+              27.6378
+            ],
+            "summary": {
+              "n": 6,
+              "median": 51.2578,
+              "p95": 200.3505,
+              "max": 200.3505,
+              "min": 27.6378
+            }
+          },
+          "first": {
+            "first_list": 1.1688,
+            "first_skills": 0.4265,
+            "first_versions": 0.4838,
+            "first_prompt": 1.1211,
+            "first_view": 0.554
+          },
+          "steady": {
+            "list": [
+              0.1988,
+              0.1583,
+              0.1349,
+              0.1474,
+              0.1076,
+              0.1252,
+              0.0969
+            ],
+            "skills": [
+              0.0791,
+              0.0342,
+              0.0267,
+              0.0247,
+              0.026,
+              0.0271,
+              0.024
+            ],
+            "versions": [
+              0.1085,
+              0.0393,
+              0.0716,
+              0.0676,
+              0.0521,
+              0.0412,
+              0.0363
+            ],
+            "turn_prompt": [
+              0.0821,
+              0.0255,
+              0.0221,
+              0.0193,
+              0.0187,
+              0.0283,
+              0.055
+            ],
+            "market_read": [
+              0.9885,
+              0.2805,
+              0.2307,
+              0.2076,
+              0.1952,
+              0.1732,
+              0.1691
+            ],
+            "view": [
+              0.2491,
+              0.1347,
+              0.0889,
+              0.0713,
+              0.0659,
+              0.0631,
+              0.0603
+            ],
+            "market_write": [
+              8.238,
+              7.9449,
+              6.5812,
+              7.3811,
+              6.3407
+            ]
+          },
+          "steadySummary": {
+            "list": {
+              "n": 7,
+              "median": 0.1349,
+              "p95": 0.1988,
+              "max": 0.1988,
+              "min": 0.0969
+            },
+            "skills": {
+              "n": 7,
+              "median": 0.0267,
+              "p95": 0.0791,
+              "max": 0.0791,
+              "min": 0.024
+            },
+            "versions": {
+              "n": 7,
+              "median": 0.0521,
+              "p95": 0.1085,
+              "max": 0.1085,
+              "min": 0.0363
+            },
+            "turn_prompt": {
+              "n": 7,
+              "median": 0.0255,
+              "p95": 0.0821,
+              "max": 0.0821,
+              "min": 0.0187
+            },
+            "market_read": {
+              "n": 7,
+              "median": 0.2076,
+              "p95": 0.9885,
+              "max": 0.9885,
+              "min": 0.1691
+            },
+            "view": {
+              "n": 7,
+              "median": 0.0713,
+              "p95": 0.2491,
+              "max": 0.2491,
+              "min": 0.0603
+            },
+            "market_write": {
+              "n": 5,
+              "median": 7.3811,
+              "p95": 8.238,
+              "max": 8.238,
+              "min": 6.3407
+            }
+          },
+          "counts": {
+            "list_items": 1,
+            "skills_items": 11,
+            "versions_items": 10,
+            "prompt_chars": 1305
+          },
+          "opCounters": {
+            "first_list": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 60,
+              "createHash": 72,
+              "jsonParse": 12
+            },
+            "first_skills": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_versions": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_prompt": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "list": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "skills": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "versions": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "turn_prompt": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "market_read": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "first_view": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 1,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "view": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 1,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "market_write": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            }
+          },
+          "end": {
+            "rss": 79437824,
+            "heapUsed": 17284560,
+            "heapTotal": 22552576,
+            "external": 10359701,
+            "arrayBuffers": 3267575,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 1.234375,
+              "rss": 79618048,
+              "priv": 85823488,
+              "handles": 229,
+              "sysLoad": 0
+            }
+          }
+        }
+      },
+      "cycles": {
+        "mode": "cycles",
+        "fixture": 10,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 15537,
+        "noise": {
+          "before": 1,
+          "after": 18
+        },
+        "result": {
+          "mode": "cycles",
+          "fixture": 10,
+          "cycles": 30,
+          "cycleSummary": {
+            "n": 30,
+            "median": 0.1612,
+            "p95": 0.4921,
+            "max": 0.8888,
+            "min": 0.1034
+          },
+          "cycleMs": [
+            0.8888,
+            0.4212,
+            0.4921,
+            0.1849,
+            0.1613,
+            0.1837,
+            0.1559,
+            0.2019,
+            0.2051,
+            0.1273,
+            0.3098,
+            0.1701,
+            0.1612,
+            0.1474,
+            0.136,
+            0.1786,
+            0.3535,
+            0.3248,
+            0.1579,
+            0.144,
+            0.3,
+            0.1418,
+            0.134,
+            0.1207,
+            0.1082,
+            0.1034,
+            0.129,
+            0.139,
+            0.1303,
+            0.1181
+          ],
+          "cpu": {
+            "userUs": 15000,
+            "systemUs": 0,
+            "totalMs": 15
+          },
+          "counters": {
+            "fetch": 0,
+            "httpRequest": 0,
+            "httpsRequest": 0,
+            "netConnect": 0,
+            "inflateRawSync": 0,
+            "deflateRawSync": 0,
+            "createHash": 0,
+            "jsonParse": 5
+          },
+          "checkpoints": [
+            {
+              "cycle": 1,
+              "rss": 76865536,
+              "handles": 229,
+              "promptChars": 1305
+            },
+            {
+              "cycle": 10,
+              "rss": 76914688,
+              "handles": 229,
+              "promptChars": 1305
+            },
+            {
+              "cycle": 20,
+              "rss": 76947456,
+              "handles": 229,
+              "promptChars": 1305
+            },
+            {
+              "cycle": 30,
+              "rss": 76947456,
+              "handles": 229,
+              "promptChars": 1305
+            }
+          ],
+          "start": {
+            "rss": 76578816,
+            "heapUsed": 11666296,
+            "heapTotal": 22028288,
+            "external": 8159350,
+            "arrayBuffers": 685923,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 0.96875,
+              "rss": 76812288,
+              "priv": 83410944,
+              "handles": 229,
+              "sysLoad": 0
+            }
+          },
+          "end": {
+            "rss": 76959744,
+            "heapUsed": 11750040,
+            "heapTotal": 14950400,
+            "external": 7778501,
+            "arrayBuffers": 685939,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 1,
+              "rss": 76959744,
+              "priv": 83550208,
+              "handles": 229,
+              "sysLoad": 15
+            }
+          },
+          "rssDelta": 380928,
+          "handlesDelta": 0,
+          "gcRan": true
+        }
+      }
+    },
+    "100": {
+      "prepare": {
+        "mode": "prepare",
+        "fixture": 100,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 1748,
+        "noise": {
+          "before": 68,
+          "after": 51
+        },
+        "result": {
+          "mode": "prepare",
+          "fixture": 100,
+          "importMs": 53.1499,
+          "prepareMs": 218.0255,
+          "n": 100,
+          "packages": 2,
+          "skills": 100,
+          "totalZipBytes": 39275,
+          "installs": [
+            {
+              "id": "plugin:sample0",
+              "installMs": 80.2452,
+              "enableMs": 5.5273,
+              "zipBytes": 19638
+            },
+            {
+              "id": "plugin:sample1",
+              "installMs": 51.0305,
+              "enableMs": 6.0948,
+              "zipBytes": 19637
+            }
+          ],
+          "marketPages": 2,
+          "marketSeedMs": 11.9295
+        }
+      },
+      "measure": {
+        "mode": "measure",
+        "fixture": 100,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 3363,
+        "noise": {
+          "before": 42,
+          "after": 51
+        },
+        "result": {
+          "mode": "measure",
+          "fixture": 100,
+          "packages": 2,
+          "skills": 100,
+          "importMs": 54.6332,
+          "coldInit": {
+            "first": 127.1783,
+            "repeats": [
+              66.7843,
+              64.0739,
+              58.641,
+              57.3467,
+              51.8229
+            ],
+            "summary": {
+              "n": 6,
+              "median": 64.0739,
+              "p95": 127.1783,
+              "max": 127.1783,
+              "min": 51.8229
+            }
+          },
+          "first": {
+            "first_list": 0.6315,
+            "first_skills": 0.2818,
+            "first_versions": 0.2001,
+            "first_prompt": 0.5905,
+            "first_view": 0.2825
+          },
+          "steady": {
+            "list": [
+              0.0649,
+              0.0468,
+              0.0482,
+              0.0331,
+              0.0241,
+              0.0322,
+              0.0362
+            ],
+            "skills": [
+              0.0754,
+              0.0548,
+              0.0532,
+              0.0499,
+              0.0426,
+              0.0415,
+              0.0523
+            ],
+            "versions": [
+              0.1214,
+              0.1084,
+              0.0963,
+              0.1029,
+              0.0892,
+              0.0962,
+              0.0664
+            ],
+            "turn_prompt": [
+              0.0436,
+              0.0085,
+              0.0065,
+              0.0081,
+              0.0077,
+              0.0111,
+              0.0203
+            ],
+            "market_read": [
+              0.2475,
+              0.1286,
+              0.1061,
+              0.0953,
+              0.0889,
+              0.0817,
+              0.0866
+            ],
+            "view": [
+              0.0711,
+              0.0279,
+              0.0251,
+              0.0434,
+              0.025,
+              0.0203,
+              0.0199
+            ],
+            "market_write": [
+              6.0424,
+              5.2827,
+              5.2618,
+              5.3662,
+              5.4576
+            ]
+          },
+          "steadySummary": {
+            "list": {
+              "n": 7,
+              "median": 0.0362,
+              "p95": 0.0649,
+              "max": 0.0649,
+              "min": 0.0241
+            },
+            "skills": {
+              "n": 7,
+              "median": 0.0523,
+              "p95": 0.0754,
+              "max": 0.0754,
+              "min": 0.0415
+            },
+            "versions": {
+              "n": 7,
+              "median": 0.0963,
+              "p95": 0.1214,
+              "max": 0.1214,
+              "min": 0.0664
+            },
+            "turn_prompt": {
+              "n": 7,
+              "median": 0.0085,
+              "p95": 0.0436,
+              "max": 0.0436,
+              "min": 0.0065
+            },
+            "market_read": {
+              "n": 7,
+              "median": 0.0953,
+              "p95": 0.2475,
+              "max": 0.2475,
+              "min": 0.0817
+            },
+            "view": {
+              "n": 7,
+              "median": 0.0251,
+              "p95": 0.0711,
+              "max": 0.0711,
+              "min": 0.0199
+            },
+            "market_write": {
+              "n": 5,
+              "median": 5.3662,
+              "p95": 6.0424,
+              "max": 6.0424,
+              "min": 5.2618
+            }
+          },
+          "counts": {
+            "list_items": 2,
+            "skills_items": 101,
+            "versions_items": 100,
+            "prompt_chars": 6273
+          },
+          "opCounters": {
+            "first_list": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 600,
+              "createHash": 624,
+              "jsonParse": 24
+            },
+            "first_skills": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_versions": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_prompt": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "list": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "skills": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "versions": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "turn_prompt": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "market_read": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "first_view": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 1,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "view": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 1,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "market_write": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            }
+          },
+          "end": {
+            "rss": 118669312,
+            "heapUsed": 20043632,
+            "heapTotal": 54534144,
+            "external": 25559957,
+            "arrayBuffers": 18190525,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 0.84375,
+              "rss": 118837248,
+              "priv": 139931648,
+              "handles": 229,
+              "sysLoad": 57
+            }
+          }
+        }
+      },
+      "cycles": {
+        "mode": "cycles",
+        "fixture": 100,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 14040,
+        "noise": {
+          "before": 48,
+          "after": 31
+        },
+        "result": {
+          "mode": "cycles",
+          "fixture": 100,
+          "cycles": 30,
+          "cycleSummary": {
+            "n": 30,
+            "median": 0.4102,
+            "p95": 0.6756,
+            "max": 0.957,
+            "min": 0.312
+          },
+          "cycleMs": [
+            0.957,
+            0.6756,
+            0.6095,
+            0.5673,
+            0.6573,
+            0.411,
+            0.412,
+            0.5684,
+            0.6162,
+            0.4907,
+            0.5787,
+            0.4046,
+            0.4173,
+            0.363,
+            0.3758,
+            0.3602,
+            0.3498,
+            0.385,
+            0.3465,
+            0.312,
+            0.5675,
+            0.3738,
+            0.3145,
+            0.3874,
+            0.3728,
+            0.4253,
+            0.4102,
+            0.326,
+            0.3218,
+            0.3369
+          ],
+          "cpu": {
+            "userUs": 47000,
+            "systemUs": 16000,
+            "totalMs": 63
+          },
+          "counters": {
+            "fetch": 0,
+            "httpRequest": 0,
+            "httpsRequest": 0,
+            "netConnect": 0,
+            "inflateRawSync": 0,
+            "deflateRawSync": 0,
+            "createHash": 0,
+            "jsonParse": 5
+          },
+          "checkpoints": [
+            {
+              "cycle": 1,
+              "rss": 83161088,
+              "handles": 229,
+              "promptChars": 6273
+            },
+            {
+              "cycle": 10,
+              "rss": 83566592,
+              "handles": 229,
+              "promptChars": 6273
+            },
+            {
+              "cycle": 20,
+              "rss": 83566592,
+              "handles": 229,
+              "promptChars": 6273
+            },
+            {
+              "cycle": 30,
+              "rss": 83566592,
+              "handles": 229,
+              "promptChars": 6273
+            }
+          ],
+          "start": {
+            "rss": 82866176,
+            "heapUsed": 12793360,
+            "heapTotal": 31727616,
+            "external": 11488705,
+            "arrayBuffers": 2316131,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 0.40625,
+              "rss": 83095552,
+              "priv": 97230848,
+              "handles": 229,
+              "sysLoad": 38
+            }
+          },
+          "end": {
+            "rss": 83775488,
+            "heapUsed": 12589160,
+            "heapTotal": 15736832,
+            "external": 9408710,
+            "arrayBuffers": 2316147,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 0.515625,
+              "rss": 83775488,
+              "priv": 98181120,
+              "handles": 229,
+              "sysLoad": 19
+            }
+          },
+          "rssDelta": 909312,
+          "handlesDelta": 0,
+          "gcRan": true
+        }
+      },
+      "idle": {
+        "mode": "idle",
+        "fixture": 100,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 67096,
+        "noise": {
+          "before": 28,
+          "after": 8
+        },
+        "result": {
+          "mode": "idle",
+          "fixture": 100,
+          "elapsedMs": 60021,
+          "cpu": {
+            "userUs": 156000,
+            "systemUs": 47000,
+            "totalMs": 203
+          },
+          "start": {
+            "rss": 83304448,
+            "heapUsed": 19204136,
+            "heapTotal": 32514048,
+            "external": 11488781,
+            "arrayBuffers": 4396655,
+            "cpu": {
+              "user": 953000,
+              "system": 171000
+            },
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 1.125,
+              "rss": 83300352,
+              "priv": 97964032,
+              "handles": 229,
+              "sysLoad": 22
+            },
+            "at": 1798447880793
+          },
+          "mid": {
+            "rss": 72306688,
+            "heapUsed": 12453360,
+            "heapTotal": 15474688,
+            "external": 9408313,
+            "arrayBuffers": 2316147,
+            "cpu": {
+              "user": 1109000,
+              "system": 203000
+            },
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap",
+              "Timeout"
+            ],
+            "at": 1798447910805
+          },
+          "end": {
+            "rss": 72278016,
+            "heapUsed": 12461704,
+            "heapTotal": 15474688,
+            "external": 9408313,
+            "arrayBuffers": 2316147,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "at": 1798447940814,
+            "os": {
+              "cpu": 1.34375,
+              "rss": 72409088,
+              "priv": 79675392,
+              "handles": 230,
+              "sysLoad": 17
+            }
+          },
+          "rssDelta": -11026432,
+          "handlesDelta": 1,
+          "requestsDuringIdle": 0,
+          "ops": {},
+          "countersDuringIdle": {
+            "fetch": 0,
+            "httpRequest": 0,
+            "httpsRequest": 0,
+            "netConnect": 0,
+            "inflateRawSync": 0,
+            "deflateRawSync": 0,
+            "createHash": 0,
+            "jsonParse": 1
+          },
+          "timers": {
+            "created": 0,
+            "cleared": 0,
+            "active": 0,
+            "intervals": 0,
+            "immediates": 0
+          }
+        }
+      }
+    },
+    "1000": {
+      "prepare": {
+        "mode": "prepare",
+        "fixture": 1000,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 5988,
+        "noise": {
+          "before": 17,
+          "after": 21
+        },
+        "result": {
+          "mode": "prepare",
+          "fixture": 1000,
+          "importMs": 150.2345,
+          "prepareMs": 3754.3473,
+          "n": 1000,
+          "packages": 20,
+          "skills": 1000,
+          "totalZipBytes": 393640,
+          "installs": [
+            {
+              "id": "plugin:sample0",
+              "installMs": 265.5887,
+              "enableMs": 8.7978,
+              "zipBytes": 19638
+            },
+            {
+              "id": "plugin:sample1",
+              "installMs": 157.8891,
+              "enableMs": 8.911,
+              "zipBytes": 19637
+            },
+            {
+              "id": "plugin:sample2",
+              "installMs": 164.4678,
+              "enableMs": 8.3921,
+              "zipBytes": 19632
+            },
+            {
+              "id": "plugin:sample3",
+              "installMs": 129.6541,
+              "enableMs": 9.932,
+              "zipBytes": 19632
+            },
+            {
+              "id": "plugin:sample4",
+              "installMs": 111.9261,
+              "enableMs": 9.1533,
+              "zipBytes": 19638
+            },
+            {
+              "id": "plugin:sample5",
+              "installMs": 145.4097,
+              "enableMs": 7.9675,
+              "zipBytes": 19647
+            },
+            {
+              "id": "plugin:sample6",
+              "installMs": 129.9909,
+              "enableMs": 8.1609,
+              "zipBytes": 19651
+            },
+            {
+              "id": "plugin:sample7",
+              "installMs": 105.0572,
+              "enableMs": 7.7793,
+              "zipBytes": 19654
+            },
+            {
+              "id": "plugin:sample8",
+              "installMs": 120.5053,
+              "enableMs": 10.5435,
+              "zipBytes": 19646
+            },
+            {
+              "id": "plugin:sample9",
+              "installMs": 144.949,
+              "enableMs": 10.2423,
+              "zipBytes": 19628
+            },
+            {
+              "id": "plugin:sample10",
+              "installMs": 143.8439,
+              "enableMs": 7.7318,
+              "zipBytes": 19706
+            },
+            {
+              "id": "plugin:sample11",
+              "installMs": 97.1073,
+              "enableMs": 8.411,
+              "zipBytes": 19707
+            },
+            {
+              "id": "plugin:sample12",
+              "installMs": 156.154,
+              "enableMs": 12.0784,
+              "zipBytes": 19706
+            },
+            {
+              "id": "plugin:sample13",
+              "installMs": 133.3421,
+              "enableMs": 8.4322,
+              "zipBytes": 19716
+            },
+            {
+              "id": "plugin:sample14",
+              "installMs": 138.9979,
+              "enableMs": 10.9416,
+              "zipBytes": 19730
+            },
+            {
+              "id": "plugin:sample15",
+              "installMs": 115.8907,
+              "enableMs": 8.4896,
+              "zipBytes": 19734
+            },
+            {
+              "id": "plugin:sample16",
+              "installMs": 154.8506,
+              "enableMs": 8.6152,
+              "zipBytes": 19746
+            },
+            {
+              "id": "plugin:sample17",
+              "installMs": 125.6228,
+              "enableMs": 11.6523,
+              "zipBytes": 19743
+            },
+            {
+              "id": "plugin:sample18",
+              "installMs": 108.1162,
+              "enableMs": 10.9067,
+              "zipBytes": 19733
+            },
+            {
+              "id": "plugin:sample19",
+              "installMs": 184.1802,
+              "enableMs": 10.8593,
+              "zipBytes": 19716
+            }
+          ],
+          "marketPages": 20,
+          "marketSeedMs": 177.837
+        }
+      },
+      "measure": {
+        "mode": "measure",
+        "fixture": 1000,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 15984,
+        "noise": {
+          "before": 15,
+          "after": 23
+        },
+        "result": {
+          "mode": "measure",
+          "fixture": 1000,
+          "packages": 20,
+          "skills": 1000,
+          "importMs": 147.2746,
+          "coldInit": {
+            "first": 2360.2474,
+            "repeats": [
+              2007.7917,
+              1867.7919,
+              1807.4949,
+              1852.4384,
+              1552.2316
+            ],
+            "summary": {
+              "n": 6,
+              "median": 1867.7919,
+              "p95": 2360.2474,
+              "max": 2360.2474,
+              "min": 1552.2316
+            }
+          },
+          "first": {
+            "first_list": 2.3475,
+            "first_skills": 2.0476,
+            "first_versions": 3.2246,
+            "first_prompt": 3.2985,
+            "first_view": 1.456
+          },
+          "steady": {
+            "list": [
+              0.3728,
+              0.2425,
+              0.2147,
+              0.1837,
+              0.1768,
+              0.1914,
+              0.2552
+            ],
+            "skills": [
+              0.8527,
+              0.7291,
+              0.7192,
+              0.7711,
+              0.7795,
+              0.7553,
+              0.7583
+            ],
+            "versions": [
+              0.9739,
+              0.836,
+              0.8517,
+              0.8815,
+              0.7524,
+              0.5063,
+              0.8088
+            ],
+            "turn_prompt": [
+              0.1289,
+              0.0241,
+              0.0204,
+              0.0186,
+              0.0175,
+              0.0461,
+              0.0639
+            ],
+            "market_read": [
+              0.5134,
+              0.4177,
+              0.3559,
+              0.3033,
+              0.2784,
+              0.3116,
+              0.7378
+            ],
+            "view": [
+              0.5374,
+              0.4964,
+              0.3888,
+              0.3884,
+              0.3718,
+              0.4052,
+              0.8247
+            ],
+            "market_write": [
+              18.2525,
+              8.1543,
+              9.4042,
+              10.5392,
+              13.0682
+            ]
+          },
+          "steadySummary": {
+            "list": {
+              "n": 7,
+              "median": 0.2147,
+              "p95": 0.3728,
+              "max": 0.3728,
+              "min": 0.1768
+            },
+            "skills": {
+              "n": 7,
+              "median": 0.7583,
+              "p95": 0.8527,
+              "max": 0.8527,
+              "min": 0.7192
+            },
+            "versions": {
+              "n": 7,
+              "median": 0.836,
+              "p95": 0.9739,
+              "max": 0.9739,
+              "min": 0.5063
+            },
+            "turn_prompt": {
+              "n": 7,
+              "median": 0.0241,
+              "p95": 0.1289,
+              "max": 0.1289,
+              "min": 0.0175
+            },
+            "market_read": {
+              "n": 7,
+              "median": 0.3559,
+              "p95": 0.7378,
+              "max": 0.7378,
+              "min": 0.2784
+            },
+            "view": {
+              "n": 7,
+              "median": 0.4052,
+              "p95": 0.8247,
+              "max": 0.8247,
+              "min": 0.3718
+            },
+            "market_write": {
+              "n": 5,
+              "median": 10.5392,
+              "p95": 18.2525,
+              "max": 18.2525,
+              "min": 8.1543
+            }
+          },
+          "counts": {
+            "list_items": 20,
+            "skills_items": 1001,
+            "versions_items": 1000,
+            "prompt_chars": 6273
+          },
+          "opCounters": {
+            "first_list": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 6000,
+              "createHash": 6240,
+              "jsonParse": 240
+            },
+            "first_skills": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_versions": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "first_prompt": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "list": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "skills": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "versions": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "turn_prompt": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            },
+            "market_read": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "first_view": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 1,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "view": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 1,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 1
+            },
+            "market_write": {
+              "fetch": 0,
+              "httpRequest": 0,
+              "httpsRequest": 0,
+              "netConnect": 0,
+              "inflateRawSync": 0,
+              "deflateRawSync": 0,
+              "createHash": 0,
+              "jsonParse": 0
+            }
+          },
+          "end": {
+            "rss": 264404992,
+            "heapUsed": 95111344,
+            "heapTotal": 178999296,
+            "external": 106831875,
+            "arrayBuffers": 99747144,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 13.484375,
+              "rss": 264654848,
+              "priv": 361201664,
+              "handles": 229,
+              "sysLoad": 14
+            }
+          }
+        }
+      },
+      "cycles": {
+        "mode": "cycles",
+        "fixture": 1000,
+        "ok": true,
+        "exitCode": 0,
+        "signal": null,
+        "wallMs": 17396,
+        "noise": {
+          "before": 28,
+          "after": 21
+        },
+        "result": {
+          "mode": "cycles",
+          "fixture": 1000,
+          "cycles": 30,
+          "cycleSummary": {
+            "n": 30,
+            "median": 3.1635,
+            "p95": 4.6634,
+            "max": 5.176,
+            "min": 1.3565
+          },
+          "cycleMs": [
+            4.6634,
+            2.5239,
+            2.7178,
+            2.5514,
+            3.3692,
+            3.3647,
+            3.3272,
+            3.1635,
+            2.5563,
+            5.176,
+            2.3755,
+            1.4538,
+            2.5314,
+            1.5761,
+            1.5222,
+            2.1168,
+            3.205,
+            1.3565,
+            2.0108,
+            1.9377,
+            3.9082,
+            3.4523,
+            3.4224,
+            3.271,
+            3.3725,
+            3.6858,
+            3.1439,
+            3.2867,
+            3.3676,
+            3.0623
+          ],
+          "cpu": {
+            "userUs": 79000,
+            "systemUs": 16000,
+            "totalMs": 95
+          },
+          "counters": {
+            "fetch": 0,
+            "httpRequest": 0,
+            "httpsRequest": 0,
+            "netConnect": 0,
+            "inflateRawSync": 0,
+            "deflateRawSync": 0,
+            "createHash": 0,
+            "jsonParse": 5
+          },
+          "checkpoints": [
+            {
+              "cycle": 1,
+              "rss": 121225216,
+              "handles": 229,
+              "promptChars": 6273
+            },
+            {
+              "cycle": 10,
+              "rss": 121290752,
+              "handles": 229,
+              "promptChars": 6273
+            },
+            {
+              "cycle": 20,
+              "rss": 124735488,
+              "handles": 229,
+              "promptChars": 6273
+            },
+            {
+              "cycle": 30,
+              "rss": 124760064,
+              "handles": 229,
+              "promptChars": 6273
+            }
+          ],
+          "start": {
+            "rss": 123113472,
+            "heapUsed": 18246392,
+            "heapTotal": 55844864,
+            "external": 37637634,
+            "arrayBuffers": 27916119,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 3.46875,
+              "rss": 121028608,
+              "priv": 142475264,
+              "handles": 229,
+              "sysLoad": 17
+            }
+          },
+          "end": {
+            "rss": 124862464,
+            "heapUsed": 17346024,
+            "heapTotal": 89399296,
+            "external": 25767910,
+            "arrayBuffers": 18675571,
+            "activeResources": [
+              "PipeWrap",
+              "PipeWrap"
+            ],
+            "os": {
+              "cpu": 3.578125,
+              "rss": 124862464,
+              "priv": 177426432,
+              "handles": 229,
+              "sysLoad": 14
+            }
+          },
+          "rssDelta": 1748992,
+          "handlesDelta": 0,
+          "gcRan": true
+        }
+      }
+    }
+  },
+  "limit": {
+    "mode": "limit",
+    "fixture": 0,
+    "ok": true,
+    "exitCode": 0,
+    "signal": null,
+    "wallMs": 3544,
+    "noise": {
+      "before": 28,
+      "after": 26
+    },
+    "result": {
+      "mode": "limit",
+      "installedPluginsBeforeLimit": 127,
+      "error": "LIMIT",
+      "page51Error": "invalid_page"
+    }
+  },
+  "warnings": []
+}

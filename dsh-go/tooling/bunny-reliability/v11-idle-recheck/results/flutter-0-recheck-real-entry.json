@@ -1,0 +1,78 @@
+{
+  "fixture": 0,
+  "env": {
+    "pid": 16156,
+    "variant": "v11-recheck",
+    "localFirst": true,
+    "realIdle": false,
+    "platform": "windows",
+    "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)"
+  },
+  "real_entry": {
+    "open": {
+      "ms": 545.644,
+      "frames": 11,
+      "builds": 2744,
+      "paints": 2240,
+      "hostDelta": {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      "tappedLive": true
+    },
+    "tabs": {
+      "Skills": {
+        "ms": 118.407,
+        "frames": 8,
+        "builds": 442,
+        "paints": 1264,
+        "hostDelta": {
+          "plugins.skills": 1
+        }
+      },
+      "连接器": {
+        "ms": 73.096,
+        "frames": 8,
+        "builds": 576,
+        "paints": 1371,
+        "hostDelta": {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        }
+      },
+      "已安装": {
+        "ms": 56.394,
+        "frames": 8,
+        "builds": 504,
+        "paints": 1348,
+        "hostDelta": {
+          "plugins.list": 1
+        }
+      },
+      "发现": {
+        "ms": 48.054,
+        "frames": 8,
+        "builds": 382,
+        "paints": 1265,
+        "hostDelta": {}
+      }
+    },
+    "back": {
+      "ms": 48.838,
+      "frames": 4,
+      "builds": 470,
+      "paints": 555,
+      "hostDelta": {}
+    },
+    "post": {
+      "ms": 1.364,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0
+    },
+    "atChatAfterBack": true
+  },
+  "finishedAt": "2026-12-28T11:41:51.945879Z"
+}

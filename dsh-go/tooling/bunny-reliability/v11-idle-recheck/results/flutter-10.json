@@ -1,0 +1,2617 @@
+{
+  "fixture": 10,
+  "env": {
+    "pid": 33236,
+    "variant": "v11-recheck",
+    "localFirst": true,
+    "realIdle": false,
+    "platform": "windows",
+    "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)"
+  },
+  "startup_first_open": {
+    "variant": "v11-cache-first",
+    "cold": {
+      "startup": {
+        "ms": 817.604,
+        "frames": 1,
+        "builds": 467,
+        "paints": 265
+      },
+      "firstOpen": {
+        "ms": 143.534,
+        "frames": 1,
+        "builds": 670,
+        "paints": 226
+      },
+      "hostDelta": {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      "cards": 5,
+      "hasProgress": false,
+      "hasCacheHint": true,
+      "hasLiveButton": true,
+      "note": "first cycle in fresh test process"
+    },
+    "cycles": [
+      {
+        "startup": {
+          "ms": 73.294,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "firstOpen": {
+          "ms": 68.287,
+          "frames": 1,
+          "builds": 669,
+          "paints": 226
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 5,
+        "hasProgress": false,
+        "hasCacheHint": true,
+        "hasLiveButton": true
+      },
+      {
+        "startup": {
+          "ms": 62.025,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "firstOpen": {
+          "ms": 67.708,
+          "frames": 1,
+          "builds": 669,
+          "paints": 226
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 5,
+        "hasProgress": false,
+        "hasCacheHint": true,
+        "hasLiveButton": true
+      },
+      {
+        "startup": {
+          "ms": 50.498,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "firstOpen": {
+          "ms": 75.615,
+          "frames": 1,
+          "builds": 669,
+          "paints": 226
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 5,
+        "hasProgress": false,
+        "hasCacheHint": true,
+        "hasLiveButton": true
+      },
+      {
+        "startup": {
+          "ms": 52.738,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "firstOpen": {
+          "ms": 72.919,
+          "frames": 1,
+          "builds": 669,
+          "paints": 226
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 5,
+        "hasProgress": false,
+        "hasCacheHint": true,
+        "hasLiveButton": true
+      },
+      {
+        "startup": {
+          "ms": 58.071,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "firstOpen": {
+          "ms": 52.879,
+          "frames": 1,
+          "builds": 669,
+          "paints": 226
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 5,
+        "hasProgress": false,
+        "hasCacheHint": true,
+        "hasLiveButton": true
+      },
+      {
+        "startup": {
+          "ms": 49.77,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "firstOpen": {
+          "ms": 52.513,
+          "frames": 1,
+          "builds": 669,
+          "paints": 226
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 5,
+        "hasProgress": false,
+        "hasCacheHint": true,
+        "hasLiveButton": true
+      },
+      {
+        "startup": {
+          "ms": 45.876,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "firstOpen": {
+          "ms": 53.677,
+          "frames": 1,
+          "builds": 669,
+          "paints": 226
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 5,
+        "hasProgress": false,
+        "hasCacheHint": true,
+        "hasLiveButton": true
+      }
+    ],
+    "startupSummary": {
+      "ms": {
+        "n": 7,
+        "min": 45.876,
+        "median": 52.738,
+        "p95": 73.294,
+        "max": 73.294,
+        "samples": [
+          73.294,
+          62.025,
+          50.498,
+          52.738,
+          58.071,
+          49.77,
+          45.876
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0,
+        "samples": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 467.0,
+        "median": 467.0,
+        "p95": 467.0,
+        "max": 467.0,
+        "samples": [
+          467.0,
+          467.0,
+          467.0,
+          467.0,
+          467.0,
+          467.0,
+          467.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 265.0,
+        "median": 265.0,
+        "p95": 265.0,
+        "max": 265.0,
+        "samples": [
+          265.0,
+          265.0,
+          265.0,
+          265.0,
+          265.0,
+          265.0,
+          265.0
+        ]
+      }
+    },
+    "firstOpenSummary": {
+      "ms": {
+        "n": 7,
+        "min": 52.513,
+        "median": 67.708,
+        "p95": 75.615,
+        "max": 75.615,
+        "samples": [
+          68.287,
+          67.708,
+          75.615,
+          72.919,
+          52.879,
+          52.513,
+          53.677
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 1.0,
+        "median": 1.0,
+        "p95": 1.0,
+        "max": 1.0,
+        "samples": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 669.0,
+        "median": 669.0,
+        "p95": 669.0,
+        "max": 669.0,
+        "samples": [
+          669.0,
+          669.0,
+          669.0,
+          669.0,
+          669.0,
+          669.0,
+          669.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 226.0,
+        "median": 226.0,
+        "p95": 226.0,
+        "max": 226.0,
+        "samples": [
+          226.0,
+          226.0,
+          226.0,
+          226.0,
+          226.0,
+          226.0,
+          226.0
+        ]
+      }
+    },
+    "cards": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "hostDeltaSamples": [
+      {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      }
+    ],
+    "liveButtonVisible": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "cacheHintVisible": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "startup_live_first_open": {
+    "variant": "v11-cache-miss-then-live",
+    "cold": {
+      "startup": {
+        "ms": 44.772,
+        "frames": 1,
+        "builds": 467,
+        "paints": 265
+      },
+      "cacheMissOpen": {
+        "ms": 19.509,
+        "frames": 0,
+        "builds": 328,
+        "paints": 76
+      },
+      "liveLoad": {
+        "ms": 114.041,
+        "frames": 2,
+        "builds": 617,
+        "paints": 255
+      },
+      "total": {
+        "ms": 178.322,
+        "frames": 3,
+        "builds": 1412,
+        "paints": 596
+      },
+      "tappedLive": true,
+      "cacheMissHostDelta": {
+        "plugins.marketPage": 1
+      },
+      "liveHostDelta": {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      "hostDelta": {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      "cards": 6,
+      "hasProgress": false,
+      "note": "first cycle in fresh test process"
+    },
+    "cycles": [
+      {
+        "startup": {
+          "ms": 45.09,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "cacheMissOpen": {
+          "ms": 16.933,
+          "frames": 0,
+          "builds": 327,
+          "paints": 76
+        },
+        "liveLoad": {
+          "ms": 59.245,
+          "frames": 2,
+          "builds": 617,
+          "paints": 255
+        },
+        "total": {
+          "ms": 121.268,
+          "frames": 4,
+          "builds": 1411,
+          "paints": 596
+        },
+        "tappedLive": true,
+        "cacheMissHostDelta": {
+          "plugins.marketPage": 1
+        },
+        "liveHostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "hostDelta": {
+          "plugins.marketPage": 3,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 6,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 39.661,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "cacheMissOpen": {
+          "ms": 17.116,
+          "frames": 0,
+          "builds": 327,
+          "paints": 76
+        },
+        "liveLoad": {
+          "ms": 54.498,
+          "frames": 2,
+          "builds": 617,
+          "paints": 255
+        },
+        "total": {
+          "ms": 111.275,
+          "frames": 4,
+          "builds": 1411,
+          "paints": 596
+        },
+        "tappedLive": true,
+        "cacheMissHostDelta": {
+          "plugins.marketPage": 1
+        },
+        "liveHostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "hostDelta": {
+          "plugins.marketPage": 3,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 6,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 40.89,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "cacheMissOpen": {
+          "ms": 17.468,
+          "frames": 0,
+          "builds": 327,
+          "paints": 76
+        },
+        "liveLoad": {
+          "ms": 50.616,
+          "frames": 2,
+          "builds": 617,
+          "paints": 255
+        },
+        "total": {
+          "ms": 108.974,
+          "frames": 4,
+          "builds": 1411,
+          "paints": 596
+        },
+        "tappedLive": true,
+        "cacheMissHostDelta": {
+          "plugins.marketPage": 1
+        },
+        "liveHostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "hostDelta": {
+          "plugins.marketPage": 3,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 6,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 44.737,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "cacheMissOpen": {
+          "ms": 18.771,
+          "frames": 0,
+          "builds": 327,
+          "paints": 76
+        },
+        "liveLoad": {
+          "ms": 50.683,
+          "frames": 2,
+          "builds": 617,
+          "paints": 255
+        },
+        "total": {
+          "ms": 114.191,
+          "frames": 4,
+          "builds": 1411,
+          "paints": 596
+        },
+        "tappedLive": true,
+        "cacheMissHostDelta": {
+          "plugins.marketPage": 1
+        },
+        "liveHostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "hostDelta": {
+          "plugins.marketPage": 3,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 6,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 40.553,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "cacheMissOpen": {
+          "ms": 13.653,
+          "frames": 0,
+          "builds": 327,
+          "paints": 76
+        },
+        "liveLoad": {
+          "ms": 46.511,
+          "frames": 2,
+          "builds": 617,
+          "paints": 255
+        },
+        "total": {
+          "ms": 100.717,
+          "frames": 4,
+          "builds": 1411,
+          "paints": 596
+        },
+        "tappedLive": true,
+        "cacheMissHostDelta": {
+          "plugins.marketPage": 1
+        },
+        "liveHostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "hostDelta": {
+          "plugins.marketPage": 3,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 6,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 34.853,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "cacheMissOpen": {
+          "ms": 13.127,
+          "frames": 0,
+          "builds": 327,
+          "paints": 76
+        },
+        "liveLoad": {
+          "ms": 46.705,
+          "frames": 2,
+          "builds": 617,
+          "paints": 255
+        },
+        "total": {
+          "ms": 94.685,
+          "frames": 4,
+          "builds": 1411,
+          "paints": 596
+        },
+        "tappedLive": true,
+        "cacheMissHostDelta": {
+          "plugins.marketPage": 1
+        },
+        "liveHostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "hostDelta": {
+          "plugins.marketPage": 3,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 6,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 39.117,
+          "frames": 2,
+          "builds": 467,
+          "paints": 265
+        },
+        "cacheMissOpen": {
+          "ms": 16.438,
+          "frames": 0,
+          "builds": 327,
+          "paints": 76
+        },
+        "liveLoad": {
+          "ms": 40.511,
+          "frames": 2,
+          "builds": 617,
+          "paints": 255
+        },
+        "total": {
+          "ms": 96.066,
+          "frames": 4,
+          "builds": 1411,
+          "paints": 596
+        },
+        "tappedLive": true,
+        "cacheMissHostDelta": {
+          "plugins.marketPage": 1
+        },
+        "liveHostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "hostDelta": {
+          "plugins.marketPage": 3,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1,
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        "cards": 6,
+        "hasProgress": false
+      }
+    ],
+    "startupSummary": {
+      "ms": {
+        "n": 7,
+        "min": 34.853,
+        "median": 40.553,
+        "p95": 45.09,
+        "max": 45.09,
+        "samples": [
+          45.09,
+          39.661,
+          40.89,
+          44.737,
+          40.553,
+          34.853,
+          39.117
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0,
+        "samples": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 467.0,
+        "median": 467.0,
+        "p95": 467.0,
+        "max": 467.0,
+        "samples": [
+          467.0,
+          467.0,
+          467.0,
+          467.0,
+          467.0,
+          467.0,
+          467.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 265.0,
+        "median": 265.0,
+        "p95": 265.0,
+        "max": 265.0,
+        "samples": [
+          265.0,
+          265.0,
+          265.0,
+          265.0,
+          265.0,
+          265.0,
+          265.0
+        ]
+      }
+    },
+    "cacheMissOpenSummary": {
+      "ms": {
+        "n": 7,
+        "min": 13.127,
+        "median": 16.933,
+        "p95": 18.771,
+        "max": 18.771,
+        "samples": [
+          16.933,
+          17.116,
+          17.468,
+          18.771,
+          13.653,
+          13.127,
+          16.438
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 327.0,
+        "median": 327.0,
+        "p95": 327.0,
+        "max": 327.0,
+        "samples": [
+          327.0,
+          327.0,
+          327.0,
+          327.0,
+          327.0,
+          327.0,
+          327.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 76.0,
+        "median": 76.0,
+        "p95": 76.0,
+        "max": 76.0,
+        "samples": [
+          76.0,
+          76.0,
+          76.0,
+          76.0,
+          76.0,
+          76.0,
+          76.0
+        ]
+      }
+    },
+    "liveLoadSummary": {
+      "ms": {
+        "n": 7,
+        "min": 40.511,
+        "median": 50.616,
+        "p95": 59.245,
+        "max": 59.245,
+        "samples": [
+          59.245,
+          54.498,
+          50.616,
+          50.683,
+          46.511,
+          46.705,
+          40.511
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0,
+        "samples": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 617.0,
+        "median": 617.0,
+        "p95": 617.0,
+        "max": 617.0,
+        "samples": [
+          617.0,
+          617.0,
+          617.0,
+          617.0,
+          617.0,
+          617.0,
+          617.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 255.0,
+        "median": 255.0,
+        "p95": 255.0,
+        "max": 255.0,
+        "samples": [
+          255.0,
+          255.0,
+          255.0,
+          255.0,
+          255.0,
+          255.0,
+          255.0
+        ]
+      }
+    },
+    "totalSummary": {
+      "ms": {
+        "n": 7,
+        "min": 94.685,
+        "median": 108.974,
+        "p95": 121.268,
+        "max": 121.268,
+        "samples": [
+          121.268,
+          111.275,
+          108.974,
+          114.191,
+          100.717,
+          94.685,
+          96.066
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 4.0,
+        "median": 4.0,
+        "p95": 4.0,
+        "max": 4.0,
+        "samples": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 1411.0,
+        "median": 1411.0,
+        "p95": 1411.0,
+        "max": 1411.0,
+        "samples": [
+          1411.0,
+          1411.0,
+          1411.0,
+          1411.0,
+          1411.0,
+          1411.0,
+          1411.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 596.0,
+        "median": 596.0,
+        "p95": 596.0,
+        "max": 596.0,
+        "samples": [
+          596.0,
+          596.0,
+          596.0,
+          596.0,
+          596.0,
+          596.0,
+          596.0
+        ]
+      }
+    },
+    "cards": [
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    "hostDeltaSamples": [
+      {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      }
+    ],
+    "tappedLive": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "scroll": {
+    "cycles": [
+      {
+        "scroll": {
+          "ms": 33.186,
+          "frames": 4,
+          "builds": 335,
+          "paints": 184
+        },
+        "hostDelta": {},
+        "offsetAfter": 650.0
+      },
+      {
+        "scroll": {
+          "ms": 31.733,
+          "frames": 4,
+          "builds": 335,
+          "paints": 184
+        },
+        "hostDelta": {},
+        "offsetAfter": 650.0
+      },
+      {
+        "scroll": {
+          "ms": 28.895,
+          "frames": 4,
+          "builds": 335,
+          "paints": 184
+        },
+        "hostDelta": {},
+        "offsetAfter": 650.0
+      },
+      {
+        "scroll": {
+          "ms": 32.797,
+          "frames": 4,
+          "builds": 335,
+          "paints": 184
+        },
+        "hostDelta": {},
+        "offsetAfter": 650.0
+      },
+      {
+        "scroll": {
+          "ms": 34.453,
+          "frames": 4,
+          "builds": 335,
+          "paints": 184
+        },
+        "hostDelta": {},
+        "offsetAfter": 650.0
+      },
+      {
+        "scroll": {
+          "ms": 27.527,
+          "frames": 4,
+          "builds": 335,
+          "paints": 184
+        },
+        "hostDelta": {},
+        "offsetAfter": 650.0
+      },
+      {
+        "scroll": {
+          "ms": 27.972,
+          "frames": 4,
+          "builds": 335,
+          "paints": 184
+        },
+        "hostDelta": {},
+        "offsetAfter": 650.0
+      }
+    ],
+    "summary": {
+      "ms": {
+        "n": 7,
+        "min": 27.527,
+        "median": 31.733,
+        "p95": 34.453,
+        "max": 34.453,
+        "samples": [
+          33.186,
+          31.733,
+          28.895,
+          32.797,
+          34.453,
+          27.527,
+          27.972
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 4.0,
+        "median": 4.0,
+        "p95": 4.0,
+        "max": 4.0,
+        "samples": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 335.0,
+        "median": 335.0,
+        "p95": 335.0,
+        "max": 335.0,
+        "samples": [
+          335.0,
+          335.0,
+          335.0,
+          335.0,
+          335.0,
+          335.0,
+          335.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 184.0,
+        "median": 184.0,
+        "p95": 184.0,
+        "max": 184.0,
+        "samples": [
+          184.0,
+          184.0,
+          184.0,
+          184.0,
+          184.0,
+          184.0,
+          184.0
+        ]
+      }
+    },
+    "offsets": [
+      650.0,
+      650.0,
+      650.0,
+      650.0,
+      650.0,
+      650.0,
+      650.0
+    ],
+    "hostDeltaSamples": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "tabs": {
+    "Skills": {
+      "ms": {
+        "n": 5,
+        "min": 64.178,
+        "median": 67.048,
+        "p95": 72.847,
+        "max": 72.847,
+        "samples": [
+          72.504,
+          72.847,
+          66.367,
+          67.048,
+          64.178
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 940.0,
+        "median": 940.0,
+        "p95": 940.0,
+        "max": 940.0,
+        "samples": [
+          940.0,
+          940.0,
+          940.0,
+          940.0,
+          940.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 1267.0,
+        "median": 1267.0,
+        "p95": 1267.0,
+        "max": 1267.0,
+        "samples": [
+          1267.0,
+          1267.0,
+          1267.0,
+          1267.0,
+          1267.0
+        ]
+      },
+      "hostDeltas": [
+        {
+          "plugins.skills": 1
+        },
+        {
+          "plugins.skills": 1
+        },
+        {
+          "plugins.skills": 1
+        },
+        {
+          "plugins.skills": 1
+        },
+        {
+          "plugins.skills": 1
+        }
+      ]
+    },
+    "连接器": {
+      "ms": {
+        "n": 5,
+        "min": 40.603,
+        "median": 43.338,
+        "p95": 56.877,
+        "max": 56.877,
+        "samples": [
+          56.877,
+          46.911,
+          42.754,
+          40.603,
+          43.338
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 656.0,
+        "median": 656.0,
+        "p95": 656.0,
+        "max": 656.0,
+        "samples": [
+          656.0,
+          656.0,
+          656.0,
+          656.0,
+          656.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 1216.0,
+        "median": 1216.0,
+        "p95": 1216.0,
+        "max": 1216.0,
+        "samples": [
+          1216.0,
+          1216.0,
+          1216.0,
+          1216.0,
+          1216.0
+        ]
+      },
+      "hostDeltas": [
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        },
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        },
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        },
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        },
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        }
+      ]
+    },
+    "已安装": {
+      "ms": {
+        "n": 5,
+        "min": 40.637,
+        "median": 45.452,
+        "p95": 73.353,
+        "max": 73.353,
+        "samples": [
+          54.187,
+          45.452,
+          40.637,
+          73.353,
+          43.916
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 667.0,
+        "median": 667.0,
+        "p95": 667.0,
+        "max": 667.0,
+        "samples": [
+          667.0,
+          667.0,
+          667.0,
+          667.0,
+          667.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 1232.0,
+        "median": 1232.0,
+        "p95": 1232.0,
+        "max": 1232.0,
+        "samples": [
+          1232.0,
+          1232.0,
+          1232.0,
+          1232.0,
+          1232.0
+        ]
+      },
+      "hostDeltas": [
+        {
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        {
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        {
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        {
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        },
+        {
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        }
+      ]
+    },
+    "发现": {
+      "ms": {
+        "n": 5,
+        "min": 47.432,
+        "median": 50.982,
+        "p95": 59.404,
+        "max": 59.404,
+        "samples": [
+          59.404,
+          50.982,
+          47.432,
+          59.289,
+          50.254
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 720.0,
+        "median": 720.0,
+        "p95": 720.0,
+        "max": 720.0,
+        "samples": [
+          720.0,
+          720.0,
+          720.0,
+          720.0,
+          720.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 1240.0,
+        "median": 1240.0,
+        "p95": 1240.0,
+        "max": 1240.0,
+        "samples": [
+          1240.0,
+          1240.0,
+          1240.0,
+          1240.0,
+          1240.0
+        ]
+      },
+      "hostDeltas": [
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    },
+    "rounds": [
+      {
+        "Skills": {
+          "ms": 72.504,
+          "frames": 8,
+          "builds": 940,
+          "paints": 1267,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 56.877,
+          "frames": 8,
+          "builds": 656,
+          "paints": 1216,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 54.187,
+          "frames": 8,
+          "builds": 667,
+          "paints": 1232,
+          "hostDelta": {
+            "plugins.list": 1,
+            "ubuntu.status": 1
+          }
+        },
+        "发现": {
+          "ms": 59.404,
+          "frames": 8,
+          "builds": 720,
+          "paints": 1240,
+          "hostDelta": {}
+        }
+      },
+      {
+        "Skills": {
+          "ms": 72.847,
+          "frames": 8,
+          "builds": 940,
+          "paints": 1267,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 46.911,
+          "frames": 8,
+          "builds": 656,
+          "paints": 1216,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 45.452,
+          "frames": 8,
+          "builds": 667,
+          "paints": 1232,
+          "hostDelta": {
+            "plugins.list": 1,
+            "ubuntu.status": 1
+          }
+        },
+        "发现": {
+          "ms": 50.982,
+          "frames": 8,
+          "builds": 720,
+          "paints": 1240,
+          "hostDelta": {}
+        }
+      },
+      {
+        "Skills": {
+          "ms": 66.367,
+          "frames": 8,
+          "builds": 940,
+          "paints": 1267,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 42.754,
+          "frames": 8,
+          "builds": 656,
+          "paints": 1216,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 40.637,
+          "frames": 8,
+          "builds": 667,
+          "paints": 1232,
+          "hostDelta": {
+            "plugins.list": 1,
+            "ubuntu.status": 1
+          }
+        },
+        "发现": {
+          "ms": 47.432,
+          "frames": 8,
+          "builds": 720,
+          "paints": 1240,
+          "hostDelta": {}
+        }
+      },
+      {
+        "Skills": {
+          "ms": 67.048,
+          "frames": 8,
+          "builds": 940,
+          "paints": 1267,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 40.603,
+          "frames": 8,
+          "builds": 656,
+          "paints": 1216,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 73.353,
+          "frames": 8,
+          "builds": 667,
+          "paints": 1232,
+          "hostDelta": {
+            "plugins.list": 1,
+            "ubuntu.status": 1
+          }
+        },
+        "发现": {
+          "ms": 59.289,
+          "frames": 8,
+          "builds": 720,
+          "paints": 1240,
+          "hostDelta": {}
+        }
+      },
+      {
+        "Skills": {
+          "ms": 64.178,
+          "frames": 8,
+          "builds": 940,
+          "paints": 1267,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 43.338,
+          "frames": 8,
+          "builds": 656,
+          "paints": 1216,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 43.916,
+          "frames": 8,
+          "builds": 667,
+          "paints": 1232,
+          "hostDelta": {
+            "plugins.list": 1,
+            "ubuntu.status": 1
+          }
+        },
+        "发现": {
+          "ms": 50.254,
+          "frames": 8,
+          "builds": 720,
+          "paints": 1240,
+          "hostDelta": {}
+        }
+      }
+    ]
+  },
+  "back_to_chat": {
+    "cycles": [
+      {
+        "enter": {
+          "ms": 45.854,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368
+        },
+        "exit": {
+          "ms": 11.648,
+          "frames": 6,
+          "builds": 228,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 0.748,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 46.185,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368
+        },
+        "exit": {
+          "ms": 14.205,
+          "frames": 6,
+          "builds": 228,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 1.28,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 54.322,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368
+        },
+        "exit": {
+          "ms": 12.101,
+          "frames": 6,
+          "builds": 228,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 0.644,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 47.022,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368
+        },
+        "exit": {
+          "ms": 11.438,
+          "frames": 6,
+          "builds": 228,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 0.674,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 43.017,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368
+        },
+        "exit": {
+          "ms": 11.972,
+          "frames": 6,
+          "builds": 228,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 0.657,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 44.316,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368
+        },
+        "exit": {
+          "ms": 12.331,
+          "frames": 6,
+          "builds": 228,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 0.606,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 46.307,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368
+        },
+        "exit": {
+          "ms": 14.936,
+          "frames": 6,
+          "builds": 228,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 0.563,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      }
+    ],
+    "enterSummary": {
+      "ms": {
+        "n": 7,
+        "min": 43.017,
+        "median": 46.185,
+        "p95": 54.322,
+        "max": 54.322,
+        "samples": [
+          45.854,
+          46.185,
+          54.322,
+          47.022,
+          43.017,
+          44.316,
+          46.307
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 7.0,
+        "median": 7.0,
+        "p95": 7.0,
+        "max": 7.0,
+        "samples": [
+          7.0,
+          7.0,
+          7.0,
+          7.0,
+          7.0,
+          7.0,
+          7.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 894.0,
+        "median": 894.0,
+        "p95": 894.0,
+        "max": 894.0,
+        "samples": [
+          894.0,
+          894.0,
+          894.0,
+          894.0,
+          894.0,
+          894.0,
+          894.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 368.0,
+        "median": 368.0,
+        "p95": 368.0,
+        "max": 368.0,
+        "samples": [
+          368.0,
+          368.0,
+          368.0,
+          368.0,
+          368.0,
+          368.0,
+          368.0
+        ]
+      }
+    },
+    "exitSummary": {
+      "ms": {
+        "n": 7,
+        "min": 11.438,
+        "median": 12.101,
+        "p95": 14.936,
+        "max": 14.936,
+        "samples": [
+          11.648,
+          14.205,
+          12.101,
+          11.438,
+          11.972,
+          12.331,
+          14.936
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 6.0,
+        "median": 6.0,
+        "p95": 6.0,
+        "max": 6.0,
+        "samples": [
+          6.0,
+          6.0,
+          6.0,
+          6.0,
+          6.0,
+          6.0,
+          6.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 228.0,
+        "median": 228.0,
+        "p95": 228.0,
+        "max": 228.0,
+        "samples": [
+          228.0,
+          228.0,
+          228.0,
+          228.0,
+          228.0,
+          228.0,
+          228.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 96.0,
+        "median": 96.0,
+        "p95": 96.0,
+        "max": 96.0,
+        "samples": [
+          96.0,
+          96.0,
+          96.0,
+          96.0,
+          96.0,
+          96.0,
+          96.0
+        ]
+      }
+    },
+    "postFrames": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "atChat": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "hostDeltaSamples": [
+      {
+        "plugins.marketPage": 1
+      },
+      {
+        "plugins.marketPage": 1
+      },
+      {
+        "plugins.marketPage": 1
+      },
+      {
+        "plugins.marketPage": 1
+      },
+      {
+        "plugins.marketPage": 1
+      },
+      {
+        "plugins.marketPage": 1
+      },
+      {
+        "plugins.marketPage": 1
+      }
+    ]
+  },
+  "background_destroy": {
+    "background10s": {
+      "ms": 7.243,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+    },
+    "resume": {
+      "ms": 1.249,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+    },
+    "teardown": {
+      "ms": 4.053,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+    },
+    "destroy10s": {
+      "ms": 3.489,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+    },
+    "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 771571712,
+      "rssAfter": 771739648
+    }
+  },
+  "real_entry": {
+    "open": {
+      "ms": 204.785,
+      "frames": 11,
+      "builds": 3084,
+      "paints": 2427,
+      "hostDelta": {
+        "plugins.marketPage": 3,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1
+      },
+      "tappedLive": true
+    },
+    "tabs": {
+      "Skills": {
+        "ms": 70.665,
+        "frames": 8,
+        "builds": 942,
+        "paints": 1467,
+        "hostDelta": {
+          "plugins.skills": 1
+        }
+      },
+      "连接器": {
+        "ms": 46.642,
+        "frames": 8,
+        "builds": 658,
+        "paints": 1416,
+        "hostDelta": {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        }
+      },
+      "已安装": {
+        "ms": 42.995,
+        "frames": 8,
+        "builds": 669,
+        "paints": 1432,
+        "hostDelta": {
+          "plugins.list": 1,
+          "ubuntu.status": 1
+        }
+      },
+      "发现": {
+        "ms": 47.827,
+        "frames": 8,
+        "builds": 722,
+        "paints": 1440,
+        "hostDelta": {}
+      }
+    },
+    "back": {
+      "ms": 28.361,
+      "frames": 4,
+      "builds": 502,
+      "paints": 555,
+      "hostDelta": {}
+    },
+    "post": {
+      "ms": 0.62,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0
+    },
+    "atChatAfterBack": true
+  },
+  "enter_exit_30": {
+    "variant": "v11-localFirst-cache-miss-then-live-each-cycle",
+    "localFirst": true,
+    "liveReloadEachCycle": true,
+    "cycleSummary": {
+      "n": 30,
+      "min": 83.85,
+      "median": 91.493,
+      "p95": 115.123,
+      "max": 140.641,
+      "samples": [
+        110.704,
+        115.123,
+        104.079,
+        100.721,
+        98.715,
+        96.958,
+        97.454,
+        106.008,
+        91.391,
+        95.66,
+        103.155,
+        91.109,
+        89.162,
+        90.947,
+        88.454,
+        83.85,
+        89.397,
+        90.929,
+        97.565,
+        90.387,
+        90.859,
+        86.704,
+        91.493,
+        87.972,
+        88.49,
+        92.802,
+        140.641,
+        89.525,
+        99.728,
+        90.153
+      ]
+    },
+    "cycleMs": [
+      110.704,
+      115.123,
+      104.079,
+      100.721,
+      98.715,
+      96.958,
+      97.454,
+      106.008,
+      91.391,
+      95.66,
+      103.155,
+      91.109,
+      89.162,
+      90.947,
+      88.454,
+      83.85,
+      89.397,
+      90.929,
+      97.565,
+      90.387,
+      90.859,
+      86.704,
+      91.493,
+      87.972,
+      88.49,
+      92.802,
+      140.641,
+      89.525,
+      99.728,
+      90.153
+    ],
+    "rssStart": 789733376,
+    "rssCheckpoints": [
+      825499648,
+      825421824,
+      846135296
+    ],
+    "rssAfter": 846200832,
+    "rssDelta": 56467456,
+    "osBefore": {
+      "cpu": 9.484375,
+      "rss": 790654976,
+      "priv": 664076288,
+      "handles": 225,
+      "sysLoad": 43
+    },
+    "osAfter": {
+      "cpu": 13.046875,
+      "rss": 832229376,
+      "priv": 705355776,
+      "handles": 226,
+      "sysLoad": 33
+    },
+    "cpuDeltaSec": 3.563,
+    "handlesDelta": 1,
+    "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+    },
+    "perCycleOps": [
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2,
+        "plugins.list": 2,
+        "ubuntu.status": 2
+      }
+    ],
+    "totalHostOps": {
+      "plugins.marketPage": 63,
+      "account.catalog": 31,
+      "plugins.versions": 61,
+      "account.status": 61,
+      "plugins.list": 61,
+      "ubuntu.status": 61
+    }
+  },
+  "finishedAt": "2026-12-28T11:16:16.221255Z"
+}
