@@ -1,0 +1,57 @@
+{
+  "baseline": "165bf1b2aa9be35ca5f83339a570745ded50fc7a",
+  "branch": "qa/v12-runtime-review",
+  "scope": "V12 runtime independent acceptance (module-level, synthetic fixtures, in-memory SQLite or worktree temp SQLite); no product source changed; Preview HTTP/startPreview, Flutter UI, Android device, APK and real model/credentials not run.",
+  "independentSuite": {
+    "files": 6,
+    "tests": 22,
+    "windowsRaw": {
+      "pass": 19,
+      "fail": 3,
+      "skipped": 0,
+      "failedFiles": [
+        "p2-skill-toggle.test.mjs (3 x INVALID_SKILL: Windows POSIX path env boundary)"
+      ]
+    },
+    "windowsPosixShimTempCompat": {
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0
+    },
+    "diagnosticsRaw": {
+      "q1ProjectionFiles": "12.39 ms, SQL reads 4, writes 0",
+      "q1Detail": "SQL reads 4, writes 0",
+      "q2OriginPage": "11.90 ms, SQL reads 5, writes 0",
+      "q3SchedulerCold": "5.34 ms, reads 3, writes 1",
+      "q3SchedulerWarm": "3.34 ms, reads 2, writes 0"
+    },
+    "diagnosticsPosixShim": {
+      "q1ProjectionFiles": "11.68 ms, SQL reads 4, writes 0",
+      "q1Detail": "SQL reads 4, writes 0",
+      "q2OriginPage": "10.56 ms, SQL reads 5, writes 0",
+      "q3SchedulerCold": "5.67 ms, reads 3, writes 1",
+      "q3SchedulerWarm": "2.60 ms, reads 2, writes 0"
+    }
+  },
+  "baselineRegression": {
+    "productV12Test": {
+      "pass": 6,
+      "fail": 0
+    },
+    "existingV11P2WithShim": {
+      "pass": 4,
+      "fail": 0
+    },
+    "existingV11P2RawWindows": {
+      "pass": 0,
+      "fail": 4,
+      "reason": "INVALID_SKILL POSIX path semantics"
+    }
+  },
+  "unverified": [
+    "Preview HTTP route end-to-end and startPreview native fd wrapper (Windows host)",
+    "Linux Preview python scripts (not re-run here)",
+    "Flutter UI, Android device, APK build, ARM64, real MiniMax model/credentials",
+    "B/C integration UI after new combined SHA (future re-acceptance required)"
+  ]
+}

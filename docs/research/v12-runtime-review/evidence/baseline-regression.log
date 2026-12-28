@@ -1,0 +1,109 @@
+== baseline product V12 test: node --test --test-concurrency=1 test-bunny-workbench-v12.mjs (cwd dsh-go/tooling/android-node-probe) ==
+(node:35492) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ restart after interruption, TTL migration, closed and superseded writers, explicit clear (131.9032ms)
+✔ 1000 parallel task snapshots use constant read count and omit file contents (134.1578ms)
+ℹ 1000 projection + files 12.43 ms, SQL reads 4
+✔ deferred dispatch, reused request, repeated approval, crash recovery, deletion and owner isolation (1.7311ms)
+✔ references are metadata only, never authority, project crossing, stale and malformed inputs fail closed (3.9938ms)
+✔ main send and retry bind IDs every time without changing user text or granting tools (1.3503ms)
+✔ 1000 cold assignment rows seed once and warm workbench does not write (10.9555ms)
+ℹ scheduler cold 5.62 ms, reads 3, writes 1
+ℹ scheduler warm 2.78 ms, reads 2, writes 0
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 560.5391
+
+== existing V11 P2 regression WITH Windows POSIX path shim ==
+(node:17188) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ P2 single-skill toggle revokes only the toggled skill; sibling receipts, pending loads and selections stay valid (61.9684ms)
+✔ P2 whole-package disable re-enable invalidates every skill token, receipt and selection (10.3339ms)
+✔ P2 update, rollback and uninstall clear all receipts and selections even after a single-skill toggle created stamps (36.6082ms)
+✔ P2 account guard, session reset and quarantine still fail closed for every skill (7.949ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 311.7603
+
+== existing V11 P2 regression RAW Windows (no shim) ==
+(node:36420) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ P2 single-skill toggle revokes only the toggled skill; sibling receipts, pending loads and selections stay valid (9.6153ms)
+✖ P2 whole-package disable re-enable invalidates every skill token, receipt and selection (1.9837ms)
+✖ P2 update, rollback and uninstall clear all receipts and selections even after a single-skill toggle created stamps (2.8841ms)
+✖ P2 account guard, session reset and quarantine still fail closed for every skill (1.7682ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 246.2304
+
+✖ failing tests:
+
+test at dsh-go\tooling\bunny-reliability\v11\p2_skill_toggle_regression.test.mjs:57:1
+✖ P2 single-skill toggle revokes only the toggled skill; sibling receipts, pending loads and selections stay valid (9.6153ms)
+  Error: INVALID_SKILL
+      at check (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:44841:25)
+      at standalone (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45101:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async parse (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45126:19)
+      at async mobilePlugins (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45318:17)
+      at async setup (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v11/p2_skill_toggle_regression.test.mjs:45:13)
+      at async TestContext.<anonymous> (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v11/p2_skill_toggle_regression.test.mjs:58:21)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+
+test at dsh-go\tooling\bunny-reliability\v11\p2_skill_toggle_regression.test.mjs:159:1
+✖ P2 whole-package disable re-enable invalidates every skill token, receipt and selection (1.9837ms)
+  Error: INVALID_SKILL
+      at check (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:44841:25)
+      at standalone (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45101:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async parse (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45126:19)
+      at async mobilePlugins (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45318:17)
+      at async setup (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v11/p2_skill_toggle_regression.test.mjs:45:13)
+      at async TestContext.<anonymous> (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v11/p2_skill_toggle_regression.test.mjs:160:21)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at dsh-go\tooling\bunny-reliability\v11\p2_skill_toggle_regression.test.mjs:196:1
+✖ P2 update, rollback and uninstall clear all receipts and selections even after a single-skill toggle created stamps (2.8841ms)
+  Error: INVALID_SKILL
+      at check (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:44841:25)
+      at standalone (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45101:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async parse (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45126:19)
+      at async mobilePlugins (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45318:17)
+      at async setup (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v11/p2_skill_toggle_regression.test.mjs:45:13)
+      at async TestContext.<anonymous> (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v11/p2_skill_toggle_regression.test.mjs:197:21)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at dsh-go\tooling\bunny-reliability\v11\p2_skill_toggle_regression.test.mjs:287:1
+✖ P2 account guard, session reset and quarantine still fail closed for every skill (1.7682ms)
+  Error: INVALID_SKILL
+      at check (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:44841:25)
+      at standalone (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45101:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async parse (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45126:19)
+      at async mobilePlugins (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45318:17)
+      at async setup (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v11/p2_skill_toggle_regression.test.mjs:45:13)
+      at async TestContext.<anonymous> (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v11/p2_skill_toggle_regression.test.mjs:288:17)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+
+Command exited with code 1

@@ -1,0 +1,91 @@
+(node:33476) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ O1 approval continuation and deferred dispatch bind to the original user message, never the approval label; deletion fails closed (18.5164ms)
+✔ O2 archive policy only regroups history, keeps visible read, and directory exposes workbench fields (7.459ms)
+✔ O3 same-name tasks stay distinct by sessionId for origin, recall read and selective history clear; hidden tasks never reappear (4.5641ms)
+✔ O4 deleting origin message via history delete cleans origin; task history clear removes todos/events but preserves scheduler dedupe rows; sweep honours expiry (6.3405ms)
+(node:28088) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ P2-1 toggling one skill revokes only that skill; sibling receipts, pending loads, files and selections stay valid (9.6608ms)
+✖ P2-2 whole-package disable still revokes every sibling skill, pending load, receipt, file and selection (1.86ms)
+✖ P2-3 update/rollback/uninstall after a single-skill toggle clear per-skill stamps and revoke all siblings (1.6467ms)
+(node:14644) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Q1 1000-task workbench projection uses a constant number of SQL reads with no writes and leaks no file content (132.7406ms)
+ℹ Q1 1000 projection + files: 12.39 ms, SQL reads 4, writes 0
+ℹ Q1 detail getTask reads 4, writes 0
+✔ Q2 origin reverse query over 1000 tasks filters in memory with constant reads and 100-row paging (129.7535ms)
+ℹ Q2 origin=u offset=0: 11.90 ms, SQL reads 5, writes 0
+✔ Q3 1000-row scheduler cold seed writes once and warm list keeps constant reads without mutation (11.9681ms)
+ℹ Q3 scheduler cold: 5.34 ms, reads 3, writes 1
+ℹ Q3 scheduler warm: 3.34 ms, reads 2, writes 0
+(node:9324) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ A1 appended guidance steers only the active round, is idempotent, cancellable and restored into history (13.6622ms)
+✔ A2 guidance appended to a waiting-approval task is queued, never executed before the decision; deny still resumes with the host message only (6.8231ms)
+(node:31836) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ R1 taskRefs reject forged/extra fields, dedupe ids, and reminders escape untrusted titles without leaking task fields (1.9274ms)
+✔ R2 project scope: default chat accepts ungrouped/internal only, project chat accepts only its project, archived/missing fail closed (0.4933ms)
+✔ R3 main send revalidates referenced tasks on every retry, keeps user text, and grants no permission/file/tool authority (1.1524ms)
+✔ R4 approval/ask continuation restores host refs for allow, drops refs on deny, and rejects taskRefs carried by continuation (3.4193ms)
+✔ R5 referenced task links require observed/lookup evidence, never dispatch claims or invented links (3.2578ms)
+(node:32568) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ T1 todowrite four states: counts include cancelled, only completed counts, detail vs list projection, atomic snapshot and bookmark isolation (5.6356ms)
+✔ T2 explicit [] clear replaces the snapshot; replacement list drops old items; empty stays 0/0/null (1.7619ms)
+✔ T3 same-turn replacement, terminal stop trigger, explicit close and restart preserve display snapshot while old writers fail (125.1681ms)
+✔ T4 seven-day expiry drops model reminders/file cursors while display snapshot remains; legacy V4 migration runs before expiry cleanup (3.1334ms)
+✔ T5 scheduler cancelTask closes the live Todo writer; cancelled list is retained for display (7.4653ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 19
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1241.0649
+
+✖ failing tests:
+
+test at p2-skill-toggle.test.mjs:63:1
+✖ P2-1 toggling one skill revokes only that skill; sibling receipts, pending loads, files and selections stay valid (9.6608ms)
+  Error: INVALID_SKILL
+      at check (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:44841:25)
+      at standalone (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45101:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async parse (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45126:19)
+      at async mobilePlugins (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45318:17)
+      at async setup (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v12-runtime-review/p2-skill-toggle.test.mjs:56:13)
+      at async TestContext.<anonymous> (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v12-runtime-review/p2-skill-toggle.test.mjs:64:21)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+
+test at p2-skill-toggle.test.mjs:149:1
+✖ P2-2 whole-package disable still revokes every sibling skill, pending load, receipt, file and selection (1.86ms)
+  Error: INVALID_SKILL
+      at check (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:44841:25)
+      at standalone (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45101:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async parse (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45126:19)
+      at async mobilePlugins (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45318:17)
+      at async setup (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v12-runtime-review/p2-skill-toggle.test.mjs:56:13)
+      at async TestContext.<anonymous> (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v12-runtime-review/p2-skill-toggle.test.mjs:150:21)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at p2-skill-toggle.test.mjs:192:1
+✖ P2-3 update/rollback/uninstall after a single-skill toggle clear per-skill stamps and revoke all siblings (1.6467ms)
+  Error: INVALID_SKILL
+      at check (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:44841:25)
+      at standalone (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45101:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async parse (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45126:19)
+      at async mobilePlugins (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-plugins/mobile.generated.mjs:45318:17)
+      at async setup (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v12-runtime-review/p2-skill-toggle.test.mjs:56:13)
+      at async TestContext.<anonymous> (file:///D:/mbotapp-qa-v12-runtime-review/dsh-go/tooling/bunny-reliability/v12-runtime-review/p2-skill-toggle.test.mjs:193:21)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+
+Command exited with code 1

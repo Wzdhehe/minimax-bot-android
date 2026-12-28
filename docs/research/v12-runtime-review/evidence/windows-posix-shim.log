@@ -1,0 +1,47 @@
+(node:36716) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ O1 approval continuation and deferred dispatch bind to the original user message, never the approval label; deletion fails closed (7.9227ms)
+✔ O2 archive policy only regroups history, keeps visible read, and directory exposes workbench fields (5.6241ms)
+✔ O3 same-name tasks stay distinct by sessionId for origin, recall read and selective history clear; hidden tasks never reappear (4.4445ms)
+✔ O4 deleting origin message via history delete cleans origin; task history clear removes todos/events but preserves scheduler dedupe rows; sweep honours expiry (5.8454ms)
+(node:31924) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ P2-1 toggling one skill revokes only that skill; sibling receipts, pending loads, files and selections stay valid (52.1819ms)
+✔ P2-2 whole-package disable still revokes every sibling skill, pending load, receipt, file and selection (12.5479ms)
+✔ P2-3 update/rollback/uninstall after a single-skill toggle clear per-skill stamps and revoke all siblings (27.9335ms)
+(node:31988) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Q1 1000-task workbench projection uses a constant number of SQL reads with no writes and leaks no file content (132.3744ms)
+ℹ Q1 1000 projection + files: 11.68 ms, SQL reads 4, writes 0
+ℹ Q1 detail getTask reads 4, writes 0
+✔ Q2 origin reverse query over 1000 tasks filters in memory with constant reads and 100-row paging (135.5711ms)
+ℹ Q2 origin=u offset=0: 10.56 ms, SQL reads 5, writes 0
+✔ Q3 1000-row scheduler cold seed writes once and warm list keeps constant reads without mutation (11.2443ms)
+ℹ Q3 scheduler cold: 5.67 ms, reads 3, writes 1
+ℹ Q3 scheduler warm: 2.60 ms, reads 2, writes 0
+(node:22776) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ A1 appended guidance steers only the active round, is idempotent, cancellable and restored into history (23.4847ms)
+✔ A2 guidance appended to a waiting-approval task is queued, never executed before the decision; deny still resumes with the host message only (6.3879ms)
+(node:26116) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ R1 taskRefs reject forged/extra fields, dedupe ids, and reminders escape untrusted titles without leaking task fields (2.1127ms)
+✔ R2 project scope: default chat accepts ungrouped/internal only, project chat accepts only its project, archived/missing fail closed (0.6388ms)
+✔ R3 main send revalidates referenced tasks on every retry, keeps user text, and grants no permission/file/tool authority (1.673ms)
+✔ R4 approval/ask continuation restores host refs for allow, drops refs on deny, and rejects taskRefs carried by continuation (3.6472ms)
+✔ R5 referenced task links require observed/lookup evidence, never dispatch claims or invented links (4.4586ms)
+(node:17792) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ T1 todowrite four states: counts include cancelled, only completed counts, detail vs list projection, atomic snapshot and bookmark isolation (5.5794ms)
+✔ T2 explicit [] clear replaces the snapshot; replacement list drops old items; empty stays 0/0/null (1.5719ms)
+✔ T3 same-turn replacement, terminal stop trigger, explicit close and restart preserve display snapshot while old writers fail (132.488ms)
+✔ T4 seven-day expiry drops model reminders/file cursors while display snapshot remains; legacy V4 migration runs before expiry cleanup (3.4318ms)
+✔ T5 scheduler cancelTask closes the live Todo writer; cancelled list is retained for display (9.3962ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1242.3484
