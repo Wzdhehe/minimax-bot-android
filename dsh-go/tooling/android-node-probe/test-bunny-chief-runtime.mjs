@@ -188,3 +188,58 @@ test('delegated handoffs are scoped to one batch, never persisted or passed to a
   assert.equal(grant.read({index:0}).ok,false);
   assert.equal(parent.read({index:1}).text,'private b');
 });
+
+test('repeated requests share a timer, earlier changes and wall clock jumps take precedence',async t=>{
+  let wall=100000,elapsed=0,calls=0;
+  const timers=t.mock.method(globalThis,'setTimeout');
+  const runtime=wakeRuntime({clock:()=>wall,monotonic:()=>elapsed,handlers:{
+    clock(){calls++;runtime.request('clock',900000);},
+  }});
+  t.after(()=>runtime.close());
+  for(let i=0;i<100;i++)runtime.request('clock',900000);
+  assert.equal(timers.mock.callCount(),1);
+  runtime.request('clock',1000);
+  assert.equal(timers.mock.callCount(),2);
+  elapsed+=1000;wall+=1000;
+  await runtime.pulse();
+  assert.equal(calls,1);
+  const count=timers.mock.callCount();
+  for(let i=0;i<120;i++){
+    elapsed+=5000;wall+=5000;
+    runtime.checkTime();
+  }
+  assert.equal(timers.mock.callCount(),count);
+  for(const jump of [3600000,-7200000]){
+    wall+=jump;
+    runtime.checkTime();
+    await runtime.pulse();
+  }
+  assert.equal(calls,3);
+  await runtime.close();
+  wall+=3600000;
+  runtime.checkTime();
+  await runtime.pulse();
+  assert.equal(calls,3);
+});
+
+test('clock corrections do not start idle jobs or bypass report delays',async t=>{
+  let wall=1,elapsed=0;
+  const calls=[];
+  const runtime=wakeRuntime({clock:()=>wall,monotonic:()=>elapsed,handlers:{
+    clock:()=>calls.push('clock'),reports:()=>calls.push('reports'),
+  }});
+  t.after(()=>runtime.close());
+  wall+=3600000;
+  runtime.checkTime();
+  await runtime.pulse();
+  assert.deepEqual(calls,[]);
+  runtime.request('reports',2000);
+  runtime.request('clock',900000);
+  wall-=3600000;
+  runtime.checkTime();
+  await runtime.pulse();
+  assert.deepEqual(calls,['clock']);
+  wall+=2000;elapsed+=2000;
+  await runtime.pulse();
+  assert.deepEqual(calls,['clock','reports']);
+});

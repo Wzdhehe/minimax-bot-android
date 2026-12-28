@@ -14,7 +14,7 @@ function fixture(dispatch = async () => ({sessionId:'worker-1'}), timeoutMs, opt
   const add = patch => api.handle({op:'create', requestId:randomUUID(), kind:'task', timezone:'Asia/Shanghai',
     scheduleType:'once', runAtMs:time + 60000, prompt:'report', ...patch});
   const list = () => api.handle({op:'list'}).items;
-  return {...api, db, add, list, start, advance:ms => { time += ms; }, events};
+  return {...api, db, add, list, schedulerStart:api.start, start, advance:ms => { time += ms; }, events};
 }
 test('official daily expression follows local time and advances past DST gaps and double runs', () => {
   const at = (iso,h,m) => new Date(nextDaily(Date.parse(iso),'America/New_York',h,m)).toISOString();
@@ -509,7 +509,8 @@ test('external clock sleeps through ten idle minutes, restarts on create and res
     prompt:'test', scheduleType:'once', runAtMs:f.now()+60000});
   assert.ok(due <= elapsed + 10000);
   await run(20000);
-  assert.ok(reads >= 3);
+  assert.equal(reads, 2); // startup and create only
+  assert.equal(due, elapsed + 40000);
   const paused = schedules.handle({...job,op:'pause'});
   await run(10000);
   assert.equal(due, Infinity);
@@ -526,4 +527,100 @@ test('external clock sleeps through ten idle minutes, restarts on create and res
   await schedules.close();
   await f.close();
   f.db.close();
+});
+
+test('a distant reminder sleeps between safety checks and fires once at its slot',async t=>{
+  const f=fixture();
+  t.after(async()=>{await f.close();f.db.close();});
+  let due=Infinity;
+  f.schedulerStart({externalClock:true,requestClock:delay=>{due=Math.min(due,f.now()+delay);}});
+  const at=f.now()+8*3600000;
+  f.add({kind:'reminder',runAtMs:at});
+  let scans=0;
+  while(due<=at){
+    assert.ok(++scans<=3000);
+    f.advance(due-f.now());
+    due=Infinity;
+    await f.tick();
+    if(f.now()<at) assert.equal(f.events.length,0);
+  }
+  t.diagnostic('8h scheduler scans including initial and due: '+scans);
+  assert.ok(scans<=33);
+  assert.equal(f.now(),at);
+  assert.equal(f.events.length,1);
+  assert.equal(due,Infinity);
+});
+
+test('notification snapshots reuse timing metadata and invalidate on pause, resume, delivery and delete',async t=>{
+  const f=fixture();
+  t.after(async()=>{await f.close();f.db.close();});
+  const job=f.add({kind:'reminder'});
+  let reads=0;
+  const original=JSON.parse;
+  t.mock.method(JSON,'parse',(text,...rest)=>{
+    if(typeof text==='string' && text.includes(job.id)) reads++;
+    return original(text,...rest);
+  });
+  for(let i=0;i<120;i++){
+    const state=f.wakeState();
+    assert.equal(state.nextAtMs,job.nextAtMs);
+    state.active=true;
+  }
+  t.diagnostic('120 unchanged notification queries, schedule row decodes: '+reads);
+  assert.ok(reads<=1);
+  assert.equal(f.wakeState().active,false);
+  const paused=f.handle({...job,op:'pause'});
+  assert.equal(f.wakeState().nextAtMs,null);
+  f.handle({...paused,op:'resume'});
+  assert.equal(f.wakeState().nextAtMs,job.nextAtMs);
+  f.advance(60000);
+  await f.tick();
+  assert.equal(f.wakeState().nextAtMs,null);
+  const later=f.add({});
+  assert.equal(f.wakeState().networkAtMs,later.nextAtMs);
+  f.handle({...later,op:'delete'});
+  assert.equal(f.wakeState().networkAtMs,null);
+});
+
+test('earlier alarm preempts an overnight slot and offline work recovers exactly once',async t=>{
+  let connected=false;
+  const f=fixture(undefined,undefined,{online:()=>connected});
+  t.after(async()=>{await f.close();f.db.close();});
+  let due=Infinity;
+  f.schedulerStart({externalClock:true,requestClock:ms=>{due=Math.min(due,ms);}});
+  const tick=async()=>{due=Infinity;await f.tick();};
+  f.add({kind:'reminder',runAtMs:f.now()+86400000});
+  await tick();
+  assert.equal(due,900000);
+  const task=f.add({});
+  assert.equal(due,0);
+  await tick();
+  assert.equal(due,60000);
+  f.advance(60000);
+  await tick();
+  assert.equal(due,10000);
+  assert.equal(f.wakeState().nextAtMs,task.nextAtMs+60000);
+  connected=true;
+  assert.equal(f.wakeState().nextAtMs,task.nextAtMs);
+  await tick();
+  await tick();
+  assert.equal(f.listCronRuns({cronId:task.id}).runs.length,1);
+  assert.equal(due,900000);
+});
+
+test('standalone scheduler has no idle interval and cancels the next timeout on close',async t=>{
+  const f=fixture();
+  t.after(async()=>{await f.close();f.db.close();});
+  const intervals=t.mock.method(globalThis,'setInterval');
+  const timers=t.mock.method(globalThis,'setTimeout');
+  const clear=t.mock.method(globalThis,'clearTimeout');
+  f.schedulerStart();
+  f.schedulerStart();
+  assert.equal(intervals.mock.callCount(),0);
+  assert.equal(timers.mock.callCount(),0);
+  f.add({kind:'reminder'});
+  assert.equal(timers.mock.callCount(),1);
+  const handle=timers.mock.calls[0].result;
+  await f.close();
+  assert.ok(clear.mock.calls.some(call=>call.arguments[0]===handle));
 });

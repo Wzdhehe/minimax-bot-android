@@ -165,7 +165,11 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     WHERE bunny_cron_runs.status IN ('pending','unknown')`);
   const bind = db.prepare(`UPDATE bunny_cron_runs SET sessionId=?
     WHERE runId=? AND status IN ('pending','unknown') AND (sessionId IS NULL OR sessionId=?)`);
+  // This store is the sole schedule writer. Never retain prompts or model
+  // configuration between Android notification polls.
+  let timing;
   function save(job) {
+    timing=undefined;
     job.version++;
     const status = {dispatching:'pending',submitted:'delivered',missed:'missed',failed:'failed',unknown:'unknown'}[job.status];
     if (job.kind !== 'task' || !status || !Number.isSafeInteger(job.lastSlotMs)) {
@@ -209,9 +213,11 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
   let requestClock;
   function change(body,approved) {
     const result = applyChange(body,approved);
+    // Deletes and follow-up CAS edits bypass save().
+    if (body.op==='delete' || body.op==='reschedule') timing=undefined;
     // An idle external clock has no timer. Only admitted changes can restart it.
     // Follow-up reschedule returns an id/version receipt, not a full job.
-    if (!closed && (result?.nextAtMs != null || body.op === 'reschedule')) requestClock?.(0);
+    if (!closed && (result?.nextAtMs != null || ['reschedule','pause','delete','runNow'].includes(body.op))) requestClock?.(0);
     return result;
   }
   function applyChange(body,approved) {
@@ -367,7 +373,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     }
   }
 
-  let timer, closed = false;
+  let timer, timerAt, started=false, closed = false;
   const pending = new Set();
   function track(operation) {
     pending.add(operation);
@@ -482,8 +488,6 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
     const claimed = [];
     // Snapshot the clock and persist every claim before awaiting external work.
     const jobs = manual ? [manual] : list();
-    // Arm before awaiting dispatch. At most one final scan after the last slot.
-    if (!manual && jobs.some(job => !job.disabled && job.nextAtMs != null)) requestClock?.(10000);
     for (const job of jobs) {
       if (job.disabled || job.status === 'dispatching' || job.nextAtMs == null || (!manual && job.nextAtMs > time)) continue;
       // Offline time never consumes the single approved fetch. Ordinary local
@@ -515,6 +519,7 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
         const claim={...job,version:job.version+1,status:expired?'missed':'dispatching'};
         const taken=db.prepare('UPDATE bunny_mobile_schedules SET data=? WHERE id=? AND data=?')
           .run(JSON.stringify(claim),job.id,prev).changes;
+        if(taken) timing=undefined;
         if(taken && expired) notify({kind:'missed',id:source,sessionId:job.id});
         if(taken && !expired) claimed.push(track(visit(claim)));
         continue;
@@ -527,22 +532,38 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       save({...job, status:'dispatching'});
       claimed.push(track(submit(read(job.id), source)));
     }
+    if (!manual && requestClock && !closed) {
+      const {nextAtMs,active,networkAtMs}=wakeState();
+      // Retain the old cadence for blocked work. Distant deadlines only
+      // need a bounded wall-clock safety check, never a 10s scan loop.
+      if (nextAtMs!=null || active) {
+        const remaining=nextAtMs==null ? Infinity : nextAtMs-now();
+        const blocked=active || (networkAtMs!=null && networkAtMs<=time);
+        const safety=blocked ? 10000 : 15*minute;
+        requestClock(remaining<=0 ? 10000 : Math.min(remaining,safety));
+      }
+    }
     await Promise.allSettled(claimed);
   }
+  function wakeState() {
+    timing ??= list().map(j=>({
+      active:j.status==='dispatching',
+      at:j.disabled || !Number.isSafeInteger(j.nextAtMs) ? null : j.nextAtMs,
+      grace:j.followup ? 10*minute : j.kind==='task' ? minute : 0,
+    }));
+    let nextAtMs=null,networkAtMs=null,active=false;
+    const time=now();
+    for(const j of timing){
+      if(j.active){active=true;continue;}
+      if(j.at==null)continue;
+      if(j.grace)networkAtMs=Math.min(networkAtMs??Infinity,j.at);
+      const due=j.grace && j.at<=time && !online() ? j.at+j.grace : j.at;
+      nextAtMs=Math.min(nextAtMs??Infinity,due);
+    }
+    return {nextAtMs,networkAtMs,active};
+  }
   return {
-    // Expose times and activity only. Android never owns a second job queue.
-    wakeState(){
-      let nextAtMs=null,networkAtMs=null,active=false;
-      for(const j of list()){
-        if(j.status==='dispatching'){active=true;continue;}
-        if(j.disabled || !Number.isSafeInteger(j.nextAtMs))continue;
-        const network=j.kind==='task'||!!j.followup;
-        if(network)networkAtMs=Math.min(networkAtMs??Infinity,j.nextAtMs);
-        const due=network && j.nextAtMs<=now() && !online() ? j.nextAtMs+(j.followup?10:1)*minute : j.nextAtMs;
-        nextAtMs=Math.min(nextAtMs??Infinity,due);
-      }
-      return {nextAtMs,networkAtMs,active};
-    },
+    wakeState,
     handle, tick, now, listCronRuns, followup, pendingFollowup,
     commitFollowup(body) {
       check(body.op==='create' ? Boolean(body.followup) : ['delete','reschedule'].includes(body.op) && read(body.id)?.followup);
@@ -570,18 +591,24 @@ export function createSchedules({db, now = Date.now, dispatch, lookup, followup,
       db.prepare('INSERT OR IGNORE INTO bunny_cron_reports(runId) VALUES(?)').run(runId);
     },
     start({externalClock=false, requestClock:arm}={}) {
-      if (timer || closed) return;
+      if (started || closed) return;
+      started=true;
       for (const job of list()) if (job.status === 'unknown') track(reconcile(job));
       if (externalClock) {
         requestClock = arm;
         requestClock?.(2500);
         return;
       }
-      const poll = () => tick().catch(() => {});
-      timer = setInterval(poll, 10000);
-      timer.unref?.();
+      const poll = () => tick().catch(() => requestClock(10000));
+      requestClock=delay=>{
+        if (closed || (timer && timerAt<=now()+delay)) return;
+        clearTimeout(timer);
+        timerAt=now()+delay;
+        timer=setTimeout(()=>{timer=undefined;poll();},delay);
+        timer.unref?.();
+      };
       poll();
     },
-    async close() { closed = true; clearInterval(timer); for(const c of running.values()) c.abort(); await Promise.allSettled([...pending]); },
+    async close() { closed = true; clearTimeout(timer); for(const c of running.values()) c.abort(); await Promise.allSettled([...pending]); },
   };
 }

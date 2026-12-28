@@ -2041,6 +2041,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         pending.push({sessionId:mainSessionId, id, kind:ask.permission ? 'mainPermission' : 'mainAsk'});
       }
       if(typeof body?.online==='boolean'){
+        wakes.checkTime();
         const restored=!networkReady && body.online;
         networkReady=body.online;
         if(restored || body.wake===true)wakes.request('clock');
