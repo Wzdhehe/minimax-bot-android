@@ -125,11 +125,24 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
         !sources.any(
           (s) => const ['id', 'plugin', 'revision', 'url', 'transport'].every((k) => s[k] != null && s[k] == row[k]),
         );
-    final status = !enabled
-        ? '已停用'
-        : row['requiresLogin'] == true && !connected
-        ? '已启用 · 等待登录授权'
-        : '已启用 · 调用时仍需审批';
+    // New hosts expose a precise state. Older hosts omit it (or add a future
+    // value), so keep the original three-state copy as the compatibility path.
+    final status = switch (row['state']) {
+      'disabled' => '已停用',
+      'configured' => '已启用 · 无需登录，调用时仍需审批',
+      'authorizing' => '已启用 · 等待浏览器回调，返回后刷新',
+      'authorization_rejected' => '已启用 · 授权被拒绝，请重新登录',
+      'authorization_expired' => '已启用 · 授权已过期，请重新登录',
+      'login_required' => '已启用 · 未连接，请登录授权',
+      'authorized' => '已启用 · 已授权，调用时仍需审批',
+      'refresh_required' => '已启用 · 登录已过期，请刷新授权',
+      'expired' => '已启用 · 授权已过期，请重新授权',
+      _ => !enabled
+          ? '已停用'
+          : row['requiresLogin'] == true && !connected
+          ? '已启用 · 等待登录授权'
+          : '已启用 · 调用时仍需审批',
+    };
     Widget action(String op, String label) =>
         TextButton(onPressed: busy ? null : () => act(op, label, row), child: Text(label));
     return Card(

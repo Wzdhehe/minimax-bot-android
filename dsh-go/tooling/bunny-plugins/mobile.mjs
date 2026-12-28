@@ -159,6 +159,18 @@ export async function mobilePlugins(db, remote = false, publish) {
         if (token.name === skill.name && (!scope || scope === token.role)) pending.delete(token);
     }
   }
+  function forgetSkill(id, name) {
+    const row = records.get(id);
+    if (!row) return;
+    const scope = row.state.scope;
+    for (const skill of row.pkg.skills) {
+      if (skill.name !== name) continue;
+      for (const [session,role] of sessions)
+        if (!scope || scope === role) receipts.clearSkill(session, skill.name);
+      for (const token of pending)
+        if (token.name === skill.name && (!scope || scope === token.role)) pending.delete(token);
+    }
+  }
   const builtin = Buffer.from(BUNNY_CODE_REVIEW);
   const cache=marketCache(db);
   // At most one revision per live package. Never hash a ZIP on list()/turn().
@@ -171,6 +183,16 @@ export async function mobilePlugins(db, remote = false, publish) {
       revisions.set(state,installation ? sha(installation+":"+content) : state.digest || sha(content));
     }
     return revisions.get(state);
+  }
+  function skillStamp(state, name) {
+    return state.skillEpoch && Object.hasOwn(state.skillEpoch, name)
+      ? state.skillEpoch[name]
+      : state.changeId;
+  }
+  function skillEpoch(state, name) {
+    const content = state.kind === "builtin" ? coreRevision : revision(state);
+    const stamp = skillStamp(state, name);
+    return content + ":" + (stamp == null ? "" : String(stamp));
   }
   const catalogs=new Map();
   let publishing=false,desynced=false,outdated=false;
@@ -207,8 +229,22 @@ export async function mobilePlugins(db, remote = false, publish) {
       throw error;
     } finally {publishing=false;}
   }
-  function commit(id, r, guard, expires, backup) {
+  function commit(id, r, guard, expires, backup, singleSkill) {
+    const priorChange = r.state.changeId;
     r.state.changeId=randomUUID();
+    if(singleSkill!==undefined){
+      const previous = r.state.skillEpoch ?? {};
+      const next = {};
+      for(const skill of r.pkg.skills){
+        if(skill.name===singleSkill) next[skill.name]=randomUUID();
+        else next[skill.name]=Object.hasOwn(previous,skill.name)
+          ? previous[skill.name]
+          : priorChange == null ? null : priorChange;
+      }
+      r.state.skillEpoch = next;
+    } else {
+      delete r.state.skillEpoch;
+    }
     if(id.startsWith("plugin:"))revision(r.state);
     const body = JSON.stringify(r.state);
     check(
@@ -239,7 +275,7 @@ export async function mobilePlugins(db, remote = false, publish) {
         save.run(id,body,checksum);
       });
       checksums.set(id,checksum);
-      forgetPackage(id);
+      if(singleSkill!==undefined)forgetSkill(id,singleSkill);else forgetPackage(id);
       records.set(id,r);
       catalogs.clear();
     });
@@ -296,7 +332,7 @@ export async function mobilePlugins(db, remote = false, publish) {
         scope: state.scope ?? "global",
         expand: s.expand,
         read: s.read,
-        epoch: state,
+        epoch: skillEpoch(state, s.name),
       })),
     );
   }
@@ -325,7 +361,8 @@ export async function mobilePlugins(db, remote = false, publish) {
       const {state,pkg}=records.get(id);
       const source=id.startsWith("plugin:")?pkg.info.name:state.kind;
       const content=state.kind==="builtin"?coreRevision:revision(state);
-      const token=sha(JSON.stringify(["composer-v1",role,binding,kind,id,name,content,state.changeId]));
+      const change=kind==="skill"?skillStamp(state,name):state.changeId;
+      const token=sha(JSON.stringify(["composer-v1",role,binding,kind,id,name,content,change]));
       items.push({kind,id,...(name?{name}:{}),label:display(label)||name||pkg.info.name,
         description:display(description),source,revision:token});
     }
@@ -697,7 +734,8 @@ export async function mobilePlugins(db, remote = false, publish) {
       if(state.enabled===a.enabled)return {};
       state.enabled = a.enabled;
     }
-    await commit(id, { state, pkg: r.pkg },guard);
+    await commit(id, { state, pkg: r.pkg },guard,undefined,undefined,
+      name != null && id.startsWith("plugin:") ? name : undefined);
     return {};
   }
   function blockers({state,pkg}) {
