@@ -11,7 +11,7 @@ internal class BrowserCommand(val session: String, val action: String, val input
     init {
         require(session.matches(Regex("[A-Za-z0-9_-]{1,128}")))
         val keys = input.keys().asSequence().toSet()
-        if (action in setOf("click","fill","select","select_option")) require(ref.matches(Regex("e[0-9]{1,10}_[0-9]{1,4}")))
+        if (action in setOf("play","pause","click","fill","select","select_option")) require(ref.matches(Regex("e[0-9]{1,10}_[0-9]{1,4}")))
         fun publicText() {
             val text=input.get("text") as String
             require(text.length in 1..72 && text.trim()==text && !PhoneSafety.sensitiveValue(text) &&
@@ -30,6 +30,11 @@ internal class BrowserCommand(val session: String, val action: String, val input
                 val model=input.get("vision") as String
                 require(model.matches(Regex("[a-zA-Z0-9_.:-]{1,80} / [a-zA-Z0-9_./:-]{1,120}")))
                 "Browser · 图标定位\n允许发送当前公开网页的图标截图给 $model 识别一次？"
+            }
+            "play","pause" -> {
+                require(keys == setOf("ref"))
+                val verb=if(action=="play") "播放视频" else "暂停视频"
+                "Browser · $verb $ref"
             }
             "click" -> {
                 require(keys == setOf("ref"))
@@ -137,4 +142,23 @@ internal class BrowserLease(private val clock: () -> Long) {
     }
     fun invalidate() { generation++; grant = null }
     fun clear() { invalidate(); owner = null; token = null; manual = false; needsInspect = false }
+}
+
+/** Invalidate queued work on the calling thread, then dispose the UI on Main.
+ * An earlier close must not reopen a second pending retirement. */
+internal class BrowserRetirement {
+    private val generation=java.util.concurrent.atomic.AtomicLong()
+    @Volatile private var settled=0L
+    val active get()=generation.get()==settled
+    fun ticket()=settled
+    fun accepts(ticket:Long)=ticket==generation.get() && ticket==settled
+    fun invalidate(post:(()->Unit)->Unit,close:()->Unit) {
+        val next=generation.incrementAndGet()
+        post {
+            if(generation.get()==next) {
+                close()
+                settled=next
+            }
+        }
+    }
 }

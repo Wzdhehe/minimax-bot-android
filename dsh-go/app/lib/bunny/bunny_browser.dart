@@ -77,11 +77,23 @@ class BunnyBrowser {
   static final _returning = <String>{};
   static Future<void> resume(String task, BunnyTaskCall call, bool zh) async {
     if (!_returning.add(task)) throw StateError('busy');
-    final args = {'task': task};
+    final instance = state.value?['instance'];
+    final host = state.value?['host'];
+    final args = {'task': task, 'instance': ?instance, 'host': ?host};
+    void checkPage({required bool requireManual}) {
+      final page = state.value;
+      if (page?['task'] != task || page?['instance'] != instance || page?['host'] != host ||
+          (requireManual && page?['manual'] != true) || page?['failed'] == true || page?['phase'] == 'paused') {
+        throw StateError('browser_changed');
+      }
+    }
     try {
+      checkPage(requireManual: true);
       await cancelPending(task, call);
+      checkPage(requireManual: true);
       await channel.invokeMethod('browserReturn', args);
       try {
+        checkPage(requireManual: false);
         await call(task == mainOwner ? 'browserMainResume' : 'task/append', {
           'sessionId': task,
           'text': zh
@@ -282,9 +294,13 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
       final l = lookupL10n(Localizations.localeOf(context));
       final phase = state['phase'];
       final detail = switch (phase) {
+        'user_gesture_required' => zh ? '请手动点击视频播放' : 'Tap the video to play',
+        'protected_page' => zh ? '敏感页面已转人工 · 不共享登录状态' : 'Private page · manual only, no shared login',
+        'unsupported' => zh ? '暂不支持此网页格式' : 'Unsupported page format',
+        'rate_limited' => zh ? '网站限流，请稍后重试' : 'Site rate limit. Try again later.',
         'timeout' => l.bunnyBrowserTimeout,
         'blank' => zh ? '没有可显示的正文，网站可能依赖脚本' : 'No visible content. This site may require scripts.',
-        'partial' => zh ? '部分资源未加载' : 'Some resources were unavailable',
+        'partial' => zh ? '部分资源受限或未加载' : 'Some resources were blocked or unavailable',
         'dns' => zh ? '域名解析失败或地址受限' : 'DNS failed or address restricted',
         'tls' => zh ? '无法建立安全连接' : 'Secure connection failed',
         'http' => zh ? '网站返回错误' : 'Site returned an HTTP error',
@@ -464,7 +480,7 @@ class BunnyBrowserTarget extends StatelessWidget {
   final String question;
   @override
   Widget build(BuildContext context) {
-    final ref = RegExp(r'^Browser · (?:点击同站链接|填写搜索框|选择选项) (e[0-9]+_[0-9]+)').firstMatch(question)?.group(1);
+    final ref = RegExp(r'^Browser · (?:点击同站链接|填写搜索框|选择选项|播放视频|暂停视频) (e[0-9]+_[0-9]+)').firstMatch(question)?.group(1);
     if (ref == null) return const SizedBox.shrink();
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     return ValueListenableBuilder<Map?>(
@@ -507,7 +523,7 @@ bool bunnyBrowserAutomatic(String mode, BunnyTaskRequest r, String question) {
   }
   if (RegExp(r'sign[ _-]?in|login|captcha|password|token|auth|checkout|pay|bank|logout|delete|submit|send|purchase|支付|银行|登录|密码|验证码|删除|提交|发送|购买', caseSensitive: false).hasMatch(question)) return false;
   if (RegExp(r'^Browser · (?:后退|前进|重新加载)\n仅限当前网站的公开页面$').hasMatch(question)) return true;
-  if (RegExp(r'^Browser · (?:点击同站链接 e\d{1,10}_\d{1,4}|(?:填写搜索框|选择选项) e\d{1,10}_\d{1,4}「[^「」\r\n]{1,100}」)$')
+  if (RegExp(r'^Browser · (?:(?:点击同站链接|播放视频|暂停视频) e\d{1,10}_\d{1,4}|(?:填写搜索框|选择选项) e\d{1,10}_\d{1,4}「[^「」\r\n]{1,100}」)$')
       .hasMatch(question)) {
     return true;
   }

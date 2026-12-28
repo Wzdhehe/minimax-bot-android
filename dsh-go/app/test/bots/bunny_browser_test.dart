@@ -87,6 +87,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, ['browserApprove', 'allow']);
   });
+  test('handback stops if page changes while cancelling an approval', () async {
+    for (final change in [{'instance': 2}, {'host': 'other.example'}, {'task': 'b'}, {'manual': false}]) {
+      BunnyBrowser.state.value = {'task': 'a', 'instance': 1, 'manual': true, 'interactive': true, 'host': 'course.example'};
+      await expectLater(BunnyBrowser.resume('a', (action, [body]) async {
+        expect(action, 'task');
+        BunnyBrowser.state.value = {...BunnyBrowser.state.value!, ...change};
+        return {'task': {'sessionId': 'a'}};
+      }, false), throwsStateError);
+      expect(calls, isEmpty);
+    }
+  });
   test('main handback resumes the original conversation without task endpoints', () async {
     BunnyBrowser.state.value={'task':BunnyBrowser.mainOwner,'manual':true,'interactive':true};
     await BunnyBrowser.resume(BunnyBrowser.mainOwner,(action,[body]) async {
@@ -273,6 +284,18 @@ void main() {
       permissionExpiresAtMs: expiry,
     );
   }
+
+  test('video approval binds public ref and mode', () {
+    for (final action in ['播放视频', '暂停视频']) {
+      final q = 'Browser · $action e1_2';
+      expect(bunnyBrowserAutomatic('default', permission(q), q), isFalse);
+      for (final mode in ['auto', 'bypassPermissions']) {
+        expect(bunnyBrowserAutomatic(mode, permission(q), q), isTrue);
+        expect(bunnyBrowserAutomatic(mode, permission(q, expires: 1), q), isFalse);
+        expect(bunnyBrowserAutomatic(mode, permission(q), '$q seek'), isFalse);
+      }
+    }
+  });
 
   test('automatic mode only accepts current structured public browser requests', () {
     const q = 'Browser · 点击同站链接 e8_1';

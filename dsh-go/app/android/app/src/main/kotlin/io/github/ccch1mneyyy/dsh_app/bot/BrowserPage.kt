@@ -38,7 +38,12 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     private var touched=false
     val canShareIcons get() = !closed && !touched && !manual && ready && web.isShown
     @Volatile private var paused=false
+    fun pauseMedia() {
+        if (!closed && ready) web.evaluateJavascript(
+            """document.querySelectorAll('video,audio').forEach(v=>v.pause())""",null)
+    }
     fun pause() {
+        pauseMedia()
         paused=true
         network.dispatcher.cancelAll()
         web.onPause()
@@ -144,7 +149,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                     is java.net.ProtocolException -> "http"
                     is java.io.InterruptedIOException -> "timeout"
                     is java.io.IOException -> "network"
-                    else -> if(ex.message=="redirect") "redirect" else "blocked"
+                    else -> ex.message?.takeIf { it in setOf("redirect","rate_limited","unsupported") } ?: "blocked"
                 }
                 handler.post { if (!closed && serial==document) fail(reason) }
             }
@@ -174,7 +179,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         }
     }
 
-    private fun fetch(raw:String, main:Boolean, serial:Int, token:Long?=null, frame:String=""):Document {
+    private fun fetch(raw:String, main:Boolean, serial:Int, token:Long?=null, frame:String="", range:BrowserMedia?=null):Document {
         var url=raw
         val visited=mutableSetOf<String>()
         while(true) {
@@ -182,6 +187,11 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             val checked=BrowserUrls.check(url,origin)
             val request=Request.Builder().url(checked.substringBefore('#')).apply {
                 header("User-Agent",userAgent)
+                if(range!=null) {
+                    check(!main)
+                    header("Range",range.header)
+                    header("Accept-Encoding","identity")
+                }
                 if (main) header("Accept","text/html,text/plain;q=0.9")
                 if(token!=null) {
                     check(token==fragmentEpoch)
@@ -200,15 +210,21 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                     url=try { BrowserUrls.redirect(origin,checked,requireNotNull(response.header("Location")),visited.size-1) }
                     catch (_:Exception) { error("redirect") }
                 } else {
+                    if(response.code==429) error("rate_limited")
                     if(!response.isSuccessful)throw java.net.ProtocolException()
                     require(!closed && serial==document && !failed)
                     require(response.header("Content-Disposition")?.contains("attachment",true)!=true)
                     val body=requireNotNull(response.body)
                     val type=body.contentType()
                     val mime=type?.let { it.type+"/"+it.subtype } ?: "text/plain"
-                    require(if(main) mime in setOf("text/html","text/plain") else
-                        mime in setOf("text/css","image/png","image/jpeg","image/webp","image/gif","image/avif","font/woff2"))
-                    val limit=if(token==null) 2L*1024*1024 else {
+                    val video=!main && BrowserMedia.video(mime)
+                    if(range!=null || response.code==206) {
+                        require(video && range!=null && response.code==206)
+                        require(response.header("Content-Encoding") in listOf(null,"identity"))
+                    }
+                    if(main && mime !in setOf("text/html","text/plain")) error("unsupported")
+                    if(!main) require(video || mime in setOf("text/css","image/png","image/jpeg","image/webp","image/gif","image/avif","font/woff2"))
+                    val limit=if(token==null) BrowserMedia.LIMIT else {
                         require(mime=="text/html" && type?.charset(Charsets.UTF_8)==Charsets.UTF_8)
                         65536L
                     }
@@ -216,12 +232,21 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                     val bytes=body.bytes()
                     check(!closed && !paused && !failed && document==serial)
                     if(!main) resources.accept(serial,bytes.size)
-                    val headers=mapOf("Cache-Control" to "no-store","X-Content-Type-Options" to "nosniff",
+                    val headers=mutableMapOf("Cache-Control" to "no-store","X-Content-Type-Options" to "nosniff",
                         "Permissions-Policy" to "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()",
                         "Referrer-Policy" to "no-referrer","X-DNS-Prefetch-Control" to "off",
-                        "Content-Security-Policy" to "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'none'; frame-src 'none'; base-uri 'none'; script-src 'none'; connect-src 'none'; worker-src 'none'; object-src 'none'; script-src-attr 'none'; media-src 'none'; manifest-src 'none'")
-                    return Document(checked.toHttpUrl().toString(),WebResourceResponse(mime,type?.charset()?.name() ?: "UTF-8",
-                        200,"OK",headers,ByteArrayInputStream(bytes)),serial)
+                        "Content-Security-Policy" to "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'none'; frame-src 'none'; base-uri 'none'; script-src 'none'; connect-src 'none'; worker-src 'none'; object-src 'none'; script-src-attr 'none'; media-src 'self'; manifest-src 'none'")
+                    if(video) headers["Content-Length"]=bytes.size.toString()
+                    if(range!=null) {
+                        val content=requireNotNull(response.header("Content-Range"))
+                        range.validate(content,bytes.size)
+                        headers["Content-Range"]=content
+                        headers["Accept-Ranges"]="bytes"
+                    }
+                    return Document(checked.toHttpUrl().toString(),WebResourceResponse(mime,
+                        if(video) null else type?.charset()?.name() ?: "UTF-8",
+                        if(range==null) 200 else 206,if(range==null) "OK" else "Partial Content",
+                        headers,ByteArrayInputStream(bytes)),serial)
                 }
             }
         }
@@ -233,6 +258,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     }
     private fun configure() {
         addView(web,0,LayoutParams(-1,-1))
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web,false)
         web.settings.apply {
             allowContentAccess=false
             allowFileAccess=false
@@ -240,6 +266,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             javaScriptCanOpenWindowsAutomatically=false
             useWideViewPort=true
             loadWithOverviewMode=true
+            mediaPlaybackRequiresUserGesture=true
             domStorageEnabled=false
             cacheMode=WebSettings.LOAD_NO_CACHE
             mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -283,7 +310,10 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                         val doc=requireNotNull(pending.get())
                         require(view===web && doc.serial==serial && doc.url.substringBefore('#')==url.substringBefore('#') && pending.compareAndSet(doc,null))
                         doc.response
-                    } else fetch(url,false,serial).response
+                    } else {
+                        val range=r.requestHeaders.entries.firstOrNull { it.key.equals("Range",true) }?.value
+                        fetch(url,false,serial,range=range?.let { BrowserMedia.parse(it) }).response
+                    }
                 } catch (_:Exception) {
                     if(!r.isForMainFrame && view===web && !partial) {
                         handler.post {
@@ -317,7 +347,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
                 val target=current ?: return
                 if(view!==web || closed || failed || ready || pending.get()!=null || target.substringBefore('#')!=url.substringBefore('#')) return
                 val serial=document
-                view.evaluateJavascript("""(function(){return !!document.body && (document.body.innerText.trim().length>0 || Array.from(document.images).some(i=>i.naturalWidth>1));})()""") { visible ->
+                view.evaluateJavascript("""(function(){return !!document.body && (document.body.innerText.trim().length>0 || Array.from(document.images).some(i=>i.naturalWidth>1) || !!document.querySelector('video[controls]'));})()""") { visible ->
                     if(view!==web || closed || failed || ready || serial!=document) return@evaluateJavascript
                     if(view.url?.substringBefore('#')!=target.substringBefore('#')) {
                         fail("redirect")
@@ -405,6 +435,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     fun point(x:Float,y:Float) = pointer.move(x,y)
     fun destroy() {
         if(closed) return
+        pauseMedia()
         closed=true
         clearDeadline()
         pending.set(null)
@@ -414,6 +445,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         network.connectionPool.evictAll()
         (parent as? ViewGroup)?.removeView(this)
         removeView(web)
+        if(!failed) web.stopLoading()
         web.destroy()
     }
 }

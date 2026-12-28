@@ -25,12 +25,14 @@ scenario = r"""
                 def main(text):
                     request('bunny/send',dict(text=text))
                     return wait_for('completed')['messages'][-1]['text']
-                response('Earlier conversation')
+                action('send_to_user',dict(content=['Earlier conversation'],end_turn=True))
                 main('Hello')
                 response('Dispatched — task mvs_invented')
+                action('send_to_user',dict(content=['Dispatched — task mvs_invented'],end_turn=True))
                 assert '未取得' in main('为什么没有派发任务？')
                 action('assignment_create',dict(prompt='Use browser to open example.com and inspect the title'))
                 response('Dispatched — task mvs_wrong')
+                action('send_to_user',dict(content=['Dispatched — task mvs_wrong'],end_turn=True))
                 workers=providers[-16:]
                 def browser(**data):
                     target=workers.pop(0)

@@ -6,6 +6,62 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BrowserDynamicTest {
+    @Test fun accountRetirementBlocksOldAndQueuedOperations() {
+        val gate=BrowserRetirement()
+        val queue=mutableListOf<()->Unit>()
+        var disposed=0
+        val old=gate.ticket()
+        repeat(2) { gate.invalidate({ queue.add(it) }) { disposed++ } }
+        assertFalse(gate.accepts(old))
+        val pending=gate.ticket()
+        queue.first()()
+        assertFalse(gate.active)
+        queue.last()()
+        assertEquals(1,disposed)
+        assertTrue(gate.accepts(gate.ticket()))
+        assertFalse(gate.accepts(pending))
+        assertFalse(gate.accepts(old))
+    }
+
+    @Test fun videoRequiresBoundedRangeAndMatchingResponse() {
+        assertTrue(BrowserMedia.video("video/mp4"))
+        assertTrue(BrowserMedia.video("video/webm"))
+        assertFalse(BrowserMedia.video("application/octet-stream"))
+        val range=BrowserMedia.parse("bytes=10-")
+        assertEquals("bytes=10-2097161",range.header)
+        range.validate("bytes 10-19/20",10)
+        for(raw in listOf("bytes=-1","bytes=2-1","bytes=0-1,4-9","bytes=0-3\r\n","bytes=16777216-")) {
+            assertThrows(IllegalArgumentException::class.java) { BrowserMedia.parse(raw) }
+        }
+        for(raw in listOf(null,"bytes 10-20/20","bytes 0-9/10","bytes 10-19/16777217","bytes 10-18/19")) {
+            assertThrows(IllegalArgumentException::class.java) { range.validate(raw,10) }
+        }
+        val budget=BrowserLoadBudget()
+        budget.begin(4)
+        repeat(8) { budget.accept(4,BrowserMedia.LIMIT.toInt()) }
+        assertThrows(IllegalArgumentException::class.java) { budget.accept(4,1) }
+        budget.begin(5)
+        assertThrows(IllegalArgumentException::class.java) { budget.admit(4) }
+    }
+
+    @Test fun playbackCannotSeekOrSurviveTakeover() {
+        val lease=BrowserLease { 0L }
+        val nav=BrowserCommand("a","navigate",JSONObject().put("url","https://example.org/"))
+        lease.approve("a","perm_12345678",nav.question!!)
+        lease.claim(nav,"perm_12345678","token")
+        val input=JSONObject().put("ref","e9_1")
+        val play=BrowserCommand("a","play",input)
+        assertEquals("Browser · 播放视频 e9_1",play.question)
+        assertEquals("Browser · 暂停视频 e9_1",BrowserCommand("a","pause",input).question)
+        assertThrows(IllegalArgumentException::class.java) { BrowserCommand("a","play",JSONObject().put("ref","video")) }
+        assertThrows(IllegalArgumentException::class.java) { BrowserCommand("a","play",JSONObject(input.toString()).put("time",99)) }
+        lease.approve("a","perm_12345679",play.question!!)
+        lease.handoff(true)
+        assertThrows(IllegalArgumentException::class.java) { lease.claim(play,"perm_12345679","token") }
+        lease.handoff(false)
+        assertThrows(IllegalArgumentException::class.java) { lease.claim(play,"perm_12345679","token") }
+    }
+
     @Test fun manualAndRedirectTargetsRejectEncodedSecrets() {
         val url="https://example.org/docs"
         for(query in listOf("?token%253Dprivate","?access_token=private","?api_key%3Dprivate","?session%253Dprivate")) {
