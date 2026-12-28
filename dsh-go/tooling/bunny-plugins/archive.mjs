@@ -156,7 +156,11 @@ export async function parsePackage(data, store, digest) {
       else {
         try {
           const url = new URL(t.url);
-          if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) reason = "MCP_ENDPOINT";
+          // Match the static portion of Android PublicWeb.host. DNS and
+          // actual account/service consent remain native checks.
+          if (url.protocol !== "https:" || url.port || url.username || url.password || url.search || url.hash ||
+              !/^[a-z0-9.-]+[.][a-z]{2,63}$/.test(url.hostname) ||
+              /[.](local|internal|localhost|home[.]arpa|onion)$/.test(url.hostname)) reason = "MCP_ENDPOINT";
         } catch { reason = "MCP_ENDPOINT"; }
       }
       if (reason) rejected.add(reason);

@@ -28,6 +28,8 @@ export function capabilities(pkg) {
     ...pkg.skills.map(s=>s.name),
     ...pkg.skills.flatMap(s=>(s.files??[]).map(f=>s.name+'/'+f)),
     ...(pkg.info.hostRequirements??[]),
+    ...(pkg.servers??[]).flatMap(s=>Object.hasOwn(JSON.parse(s.configJson),"tools")
+      ? s.declaredTools.map(t=>"MCP "+s.name+"."+t.name) : ["MCP "+s.name+".*"]),
     ...(pkg.info.servers??[]).map(n=>'MCP '+n), ...(pkg.info.unsupported??[]),
   ];
 }

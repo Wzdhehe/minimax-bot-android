@@ -173,10 +173,21 @@ export async function mobilePlugins(db, remote = false, publish) {
     return revisions.get(state);
   }
   const catalogs=new Map();
-  let publishing=false,desynced=false;
+  let publishing=false,desynced=false,outdated=false;
+  const checksums=new Map();
+  const persisted=db.prepare("SELECT checksum FROM bunny_mobile_plugins_v1 WHERE id=?");
+  function currentRow(id) {
+    if(persisted.get(id)?.checksum!==checksums.get(id)){
+      // A different writer won. Require a reload instead of advertising stale data.
+      outdated=desynced=true;
+      throw Error("CONFLICT");
+    }
+  }
   // Publish a private candidate. Never hold a SQLite transaction over async
   // callbacks on the shared host connection. The durable row is committed last.
-  async function change(id,r,write) {
+  async function change(id,r,guard,write) {
+    guard();
+    currentRow(id);
     if(!publish){write();return;}
     const next=new Map(records);
     if(r)next.set(id,r);else next.delete(id);
@@ -191,12 +202,12 @@ export async function mobilePlugins(db, remote = false, publish) {
       write();
     } catch(error) {
       if(error?.beforePublish===true)throw error;
-      try { await publish(previous); }
+      try { await publish(outdated?[]:previous); }
       catch { desynced=true; throw Error('RUNTIME_RECOVERY_REQUIRED'); }
       throw error;
     } finally {publishing=false;}
   }
-  function commit(id, r, expires, backup) {
+  function commit(id, r, guard, expires, backup) {
     r.state.changeId=randomUUID();
     if(id.startsWith("plugin:"))revision(r.state);
     const body = JSON.stringify(r.state);
@@ -209,9 +220,12 @@ export async function mobilePlugins(db, remote = false, publish) {
     for (const [key, value] of records)
       if (key !== id) total += value.state.bytes?.length || 0;
     check(total <= 32000000, "LIMIT");
-    return change(id,r,()=>{
+    return change(id,r,guard,()=>{
+      guard();
       if(expires!==undefined)check(expires>Date.now(),'ARCHIVE_MISMATCH');
+      const checksum=sha(body);
       atomic(()=>{
+        currentRow(id);
         if(backup!==undefined){
           dropPrevious.run(id);
           if(backup){
@@ -222,8 +236,9 @@ export async function mobilePlugins(db, remote = false, publish) {
               .run(id,revision(r.state),old,sha(old),Buffer.byteLength(old));
           }
         }
-        save.run(id,body,sha(body));
+        save.run(id,body,checksum);
       });
+      checksums.set(id,checksum);
       forgetPackage(id);
       records.set(id,r);
       catalogs.clear();
@@ -242,6 +257,7 @@ export async function mobilePlugins(db, remote = false, publish) {
     return (["local","market"].includes(kind) ? "plugin:" : "skill:")+name;
   }
   for (const row of db.prepare("SELECT * FROM bunny_mobile_plugins_v1").all()) {
+    checksums.set(row.id,row.checksum);
     try {
       check(sha(row.body) === row.checksum);
       const state = JSON.parse(row.body);
@@ -462,7 +478,9 @@ export async function mobilePlugins(db, remote = false, publish) {
       },
     };
   }
-  async function request(a,origin,verified) {
+  async function request(a,guard,origin,verified) {
+    guard();
+    check(!outdated,"RUNTIME_RECOVERY_REQUIRED");
     const { op, id, name } = a;
     if(op==='marketPage') return cache(a);
     if(desynced){
@@ -489,13 +507,16 @@ export async function mobilePlugins(db, remote = false, publish) {
         check(git && a.kind==="local" && prev.state.git?.host===git.host && prev.state.git.repo.toLowerCase()===git.repo.toLowerCase() &&
           prev.state.git.path===git.path,"CONFLICT");
         next.previous=prev.pkg.info.version;
-        plan=await request({...next,op:"previewUpdate"},git,pkg);
+        plan=await request({...next,op:"previewUpdate"},guard,git,pkg);
       }
+      // Flutter compares revision with list(). The private review token
+      // still binds the exact candidate bytes through digest on confirmation.
+      const installed=prev && revision(prev.state);
       const digest=git ? sha(JSON.stringify([git,sha(result),plan?.revision])) : sha(result);
       if(!a.confirm)return {digest,name:pkg.info.name,version:pkg.info.version,skills:pkg.skills.map(s=>s.name),
-        unsupported:pkg.info.unsupported,...plan};
-      check(a.confirm===digest && a.expectedRevision===plan?.revision,"CONFLICT");
-      return request({...next,op:"install",expectedRevision:plan?.revision},git,pkg);
+        unsupported:pkg.info.unsupported,...plan,...(prev?{revision:installed}:{})};
+      check(a.confirm===digest && a.expectedRevision===installed,"CONFLICT");
+      return request({...next,op:"install",expectedRevision:plan?.revision},guard,git,pkg);
     }
     if (op === "versions") {
       check(Array.isArray(a.entries) && a.entries.length <= 1000);
@@ -533,6 +554,7 @@ export async function mobilePlugins(db, remote = false, publish) {
             ...(r.state.git?{git:{...r.state.git}}:{}),
             revision:revision(r.state),
             mobile: true,
+            blockers: blockers(r),
             added:r.state.added??[],
             scriptCount:r.pkg.skills.reduce((n,s)=>n+(s.runnable?s.files.length:0),0),
             unsupported: [
@@ -595,7 +617,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       // Only repository() may update a repository installation. Its origin
       // argument is private and cannot be supplied in the JSON request.
       if(prev?.state.git)check(origin,"CONFLICT");
-      const review=prev && sha(JSON.stringify([key,kind,revision(prev.state),sha(bytes),origin]));
+      const review=prev && sha(JSON.stringify([key,kind,revision(prev.state),prev.state.changeId,sha(bytes),origin]));
       if (a.expectedRevision != null) check(prev && a.expectedRevision===review,"CONFLICT");
       if (op === "previewUpdate") {
         check(prev && a.previous === prev.pkg.info.version,"CONFLICT");
@@ -614,10 +636,12 @@ export async function mobilePlugins(db, remote = false, publish) {
           ...(kind === "market" ? { digest } : {}),
         },
         pkg,
-      },kind==="market"?a.expires:undefined,kind==="local" && prev ? prev.state : null);
+      },guard,kind==="market"?a.expires:undefined,kind==="local" && prev ? prev.state : null);
       return { id: key };
     }
     const r = records.get(id);
+    if((op==="delete" || op==="enable") && a.expectedRevision!=null)
+      check(r && id.startsWith("plugin:") && a.expectedRevision===revision(r.state),"CONFLICT");
     if(op==="previewRollback" || op==="rollback"){
       check(r?.state.kind==="local","CONFLICT");
       const row=db.prepare("SELECT * FROM bunny_local_previous_v1 WHERE id=?").get(id);
@@ -626,7 +650,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       check(previous.kind==="local" && Array.isArray(previous.disabled),"CONFLICT");
       const pkg=await parse("local",decode(previous.bytes));
       check(idFor("local",pkg)===id && semver.lt(pkg.info.version,r.pkg.info.version),"CONFLICT");
-      const review=sha(JSON.stringify(["rollback",id,row.target,row.checksum]));
+      const review=sha(JSON.stringify(["rollback",id,row.target,row.checksum,r.state.changeId]));
       const plan=updatePlan(r.pkg,pkg);
       if(op==="previewRollback")return {...plan,revision:review};
       check(a.expectedRevision===review,"CONFLICT");
@@ -634,7 +658,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       const disabled=new Set([...previous.disabled,...r.state.disabled]);
       const state={...previous,restoreId:randomUUID(),enabled:false,added:plan.added,
         disabled:pkg.skills.map(s=>s.name).filter(n=>disabled.has(n))};
-      await commit(id,{state,pkg},undefined,null);
+      await commit(id,{state,pkg},guard,undefined,null);
       return {id};
     }
     if (op === "delete") {
@@ -642,8 +666,10 @@ export async function mobilePlugins(db, remote = false, publish) {
         broken.has(id) || (r && r.state.kind !== "builtin"),
         "NOT_REMOVABLE",
       );
-      await change(id,null,()=>{
-        atomic(()=>{ dropPrevious.run(id); remove.run(id); });
+      await change(id,null,guard,()=>{
+        guard();
+        atomic(()=>{ currentRow(id); dropPrevious.run(id); remove.run(id); });
+        checksums.delete(id);
         forgetPackage(id);
         records.delete(id);
         catalogs.clear();
@@ -671,8 +697,17 @@ export async function mobilePlugins(db, remote = false, publish) {
       if(state.enabled===a.enabled)return {};
       state.enabled = a.enabled;
     }
-    await commit(id, { state, pkg: r.pkg });
+    await commit(id, { state, pkg: r.pkg },guard);
     return {};
+  }
+  function blockers({state,pkg}) {
+    if(pkg.skills.some(s=>!state.disabled.includes(s.name)))return [];
+    if(pkg.servers.length){
+      if(!remote)return ["MCP_UNAVAILABLE"];
+      if(pkg.servers.some(hasTools))return [];
+      return ["NO_DECLARED_TOOLS"];
+    }
+    return [...pkg.info.unsupported,pkg.skills.length?"SKILLS_DISABLED":"NO_MOBILE_CAPABILITY"];
   }
   function snapshot(records) {
       return [...records].filter(([k])=>k.startsWith("plugin:")).map(([, {pkg,state}])=>({
@@ -693,12 +728,17 @@ export async function mobilePlugins(db, remote = false, publish) {
     composerCatalog,
     resolveSelections,
     clearSession,
-    runtimeSnapshot:()=>snapshot(records),
+    runtimeSnapshot:()=>outdated?[]:snapshot(records),
     available:()=>!desynced&&!publishing,
     failure:()=>publishing?"PLUGIN_BUSY":"RUNTIME_RECOVERY_REQUIRED",
     quarantine:()=>{desynced=true;},
-    request(a) {
-      const result = queue.then(() => request(a));
+    request(a,{signal,isCurrent}={}) {
+      // Trusted host options only. Never accept callbacks from the JSON body.
+      const guard=()=>{
+        check(!signal?.aborted,"CANCELLED");
+        check(!isCurrent || isCurrent()===true,"ACCOUNT_CHANGED");
+      };
+      const result = queue.then(() => request(a,guard));
       queue = result.catch(() => {});
       return result;
     },
