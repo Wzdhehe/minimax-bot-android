@@ -1398,3 +1398,11 @@ fix/v11-plugin-runtime 基于 fix/v10-combined 42fed1c6。composerCatalog 和 se
 ### V11 C · 聊天选择与设备连接器
 
 `fix/v11-plugin-ui` 从 `42fed1c6` 增量接通两种输入框的 `composerCatalog` 与 `selections`、本机缓存优先及按来源进入服务配置。详见 [V11 C 验证与接线](qa/v11-plugin-ui.md)。Flutter Preview 宿主模拟 260/260，A/B 合并后需真实会话权限和目录联调，Android 待验。不要重放 V10 补丁。
+
+## V11 联合集成 · 技能与插件选择
+
+fix/v11-combined 从 42fed1c6 合入 A 7087d758、B 2802ea15、C e0d9166e。主聊与任务会话共用加号和斜杠选择器。按角色读取目录，发送时校验账号、会话、来源和版本。每条消息在界面最多选 8 项。选择不授予工具执行权限。
+
+按 docs/qa/v11-plugin-store.md、v11-plugin-runtime.md、v11-plugin-ui.md 复跑。使用两份固定上游源码重新生成插件，Node 插件 85/85，bundle 26/26（有重复覆盖），运行时联合 585/585。Flutter Preview 开启 V10_WIRING，按 C 组全量命令再加 scrolling、settings，271/271。Linux Preview 重新打包后开启 BUNNY_V11_COMPOSER=1，MCP、store、chat 三条脚本通过。chat 原脚本在 V10 同样超时，模拟模型现补齐普通草稿后的 send_to_user，保留单次派工和项目归属断言。
+
+未构建 APK，未测真机、真实凭据或付费模型。独立 QA 分支 c521204c 仍为 V10 基线，需另对本次集成 SHA 复验。单文件 Skill 缺 description 仍按现有产品测试拒绝。详情见三组 docs/qa/v11-plugin-*.md。

@@ -51,6 +51,8 @@ scenario=r"""
                 action('assignment_create',dict(content='核对笔记本价格',user_words=words,request_id='valid',
                     done_when=['列出报价']))
                 response('已记录')
+                # The chief treats plain text as a draft and requests explicit delivery.
+                action('send_to_user',dict(content=['已记录'],end_turn=True))
                 request('bunny/send',decision)
                 current=wait_for('completed')
                 project=current['messages'][-1]['dispatchProject']
