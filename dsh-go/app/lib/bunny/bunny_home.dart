@@ -81,7 +81,27 @@ class BunnyClient {
   Uri? _base;
   String? _auth;
 
-  Future<void> connect() => _trace('connect', _connect);
+  Future<void>? _connecting;
+  Timer? _retry;
+  Completer<void>? _delay;
+  bool _closed = false;
+
+  Future<void> connect() => _connecting ??=
+      _trace('connect', _connect).whenComplete(() { _connecting = null; });
+
+  void _checkOpen() {
+    if (_closed) throw StateError('Bunny client closed');
+  }
+
+  Future<void> _retryDescriptor() async {
+    _checkOpen();
+    final signal = _delay = Completer<void>();
+    _retry = Timer(const Duration(milliseconds: 250), signal.complete);
+    await signal.future;
+    _delay = null;
+    _retry = null;
+    _checkOpen();
+  }
 
   Future<T> _trace<T>(String action, Future<T> Function() work) async {
     final clock = Stopwatch()..start();
@@ -126,18 +146,22 @@ class BunnyClient {
   }
 
   Future<void> _connect() async {
+    _checkOpen();
     _base = null;
     _auth = null;
     await _native.invokeMethod<void>('start');
+    _checkOpen();
     // The previous run may still be draining after a provider edit.
     // Wait only on a read. Never replay a message, a probe or a write.
     var service = await _native.invokeMapMethod<String, dynamic>('descriptor');
     for (var i = 0; service == null && i < 100; i++) {
+      _checkOpen();
       final status = await _native.invokeMapMethod<String, dynamic>('status');
       if (!const {'stopping', 'starting', 'ready'}.contains(status?['phase'])) break;
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await _retryDescriptor();
       service = await _native.invokeMapMethod<String, dynamic>('descriptor');
     }
+    _checkOpen();
     final url = service?['baseUrl'];
     final token = service?['token'];
     if (url is! String ||
@@ -292,7 +316,13 @@ class BunnyClient {
     }
   }
 
-  void close() => _http.close(force: true);
+  void close() {
+    _closed = true;
+    _retry?.cancel();
+    final signal = _delay;
+    if (signal != null && !signal.isCompleted) signal.complete();
+    _http.close(force: true);
+  }
 }
 
 /// A task owns its timeline and transport. The conversation widgets, draft,
@@ -391,6 +421,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   int _confirmedIdle = 0;
   bool _covered = false;
   bool _progressInFlight = false;
+  (int, String?)? _progressDue;
+  bool _inboxVisible = true;
+  bool _resumeDue = false;
+  int? _readingState;
+
+  void _recoverState() {
+    if (!_resumeDue || !mounted || !_canPoll || busy || sending) return;
+    _resumeDue = false;
+    // An interrupted first load has no active inbox to resume independently.
+    unawaited(_load(reconnect: false, refreshInbox: data == null || failed));
+  }
+
   bool _inboxTrailing = false;
   int _visibilityEpoch = 0;
 
@@ -402,17 +444,29 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     super.didChangeDependencies();
     if (widget.taskChat != null) return;
     final covered = !TickerMode.valuesOf(context).enabled;
-    if (covered == _covered) return;
-    _covered = covered;
-    _visibilityEpoch++;
-    if (covered) {
-      if (!_localTurnAuthorized) pollTimer?.cancel();
+    // A transparent modal leaves tickers enabled. Depend on current-route
+    // changes instead of waking every four seconds to check the route.
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    final visible = !covered && current;
+    final becameVisible = visible && !_inboxVisible;
+    _inboxVisible = visible;
+    if (!visible) {
       _taskInboxTimer?.cancel();
-    } else if (_canPoll && data != null && !failed) {
+      _taskInboxTimer = null;
+    }
+    if (covered != _covered) {
+      _covered = covered;
+      _visibilityEpoch++;
+      if (covered && !_localTurnAuthorized) pollTimer?.cancel();
+      if (_canPoll) {
+        _recoverState();
+        if (waiting && !busy && !sending && !failed) _poll(generation, _activeId, immediate: true);
+      }
+    }
+    if (becameVisible && _canPoll && data != null && !failed) {
       _confirmedIdle = 0;
       _taskInboxSeconds = 4;
       _scheduleTaskInbox();
-      if (waiting && !busy && !sending) _poll(generation, _activeId, immediate: true);
     }
   }
   StreamSubscription<NotifyTap>? _noticeTaps;
@@ -608,12 +662,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
     if (state != AppLifecycleState.resumed || !_backgrounded) return;
     _backgrounded = false;
-    if (_covered && !_localTurnAuthorized) return;
+    if (!sending && (data != null || _readingState != null)) _resumeDue = true;
+    if (_covered) return;
     // Coming back may have missed terminal state while the process was paused.
     // Refresh through the merge path so loaded older pages and the anchor stay.
-    if (mounted && data != null && !busy && !sending) {
-      unawaited(_load(reconnect: false, refreshInbox: false));
-    }
+    _recoverState();
     // A slow history read must not hold up task approvals.
     if (mounted && data != null && !failed) {
       _confirmedIdle = 0;
@@ -752,14 +805,31 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (sending) return;
     pollTimer?.cancel();
     final id = ++generation;
+    _readingState = id;
+    _resumeDue = false;
+    final epoch = _visibilityEpoch;
+    bool discardRead() {
+      if (!mounted || id != generation) return true;
+      // A lifecycle/report read can outlive its page. Do not walk history
+      // or publish an old approval. Local grants still need terminal cleanup.
+      if (!_localTurnAuthorized && (_resumeDue || (!refreshInbox && epoch != _visibilityEpoch))) {
+        _resumeDue = true;
+        busy = false;
+        return true;
+      }
+      return false;
+    }
     setState(() {
       busy = true;
       failed = false;
     });
     try {
-      if (reconnect) await client.connect();
+      if (reconnect) {
+        await client.connect();
+        if (!mounted || id != generation) return;
+      }
       final state = await client.call('state').timeout(const Duration(seconds: 12));
-      if (!mounted || id != generation) return;
+      if (discardRead()) return;
       if (state['preview'] != true) throw const FormatException();
       final incoming = (state['messages'] as List? ?? const [])
           .whereType<Map>()
@@ -781,7 +851,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         var cursor = latestCursor;
         while (cursor != null && pages < _historyBridgeMaxPages && !overlaps(latest)) {
           final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
-          if (!mounted || id != generation) return;
+          if (discardRead()) return;
           final older = (page['messages'] as List? ?? const [])
               .whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
@@ -917,7 +987,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       _openNoticeWhenReady();
       _progressPace.observe(changed: true);
-      if (activeId != null) _poll(id, activeId);
+      if (activeId != null && (!_resumeDue || _localTurnAuthorized)) _poll(id, activeId);
       if (refreshInbox) {
         _confirmedIdle = 0;
         _taskInboxSeconds = 4;
@@ -932,6 +1002,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           loadingOlder = false;
           _activeId = null;
         });
+      }
+    } finally {
+      if (_readingState == id) {
+        _readingState = null;
+        _recoverState();
       }
     }
   }
@@ -970,7 +1045,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     pollTimer = Timer(immediate ? Duration.zero : delay, () async {
       if (!mounted || id != generation || !_canTrackTurn) return;
       if (_progressInFlight) {
-        _poll(id, turnId);
+        // One trailing read, released by completion or timeout, never by
+        // another retry timer racing the original request.
+        _progressDue = (id, turnId);
         return;
       }
       final epoch = _visibilityEpoch;
@@ -1017,6 +1094,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         }
       } finally {
         _progressInFlight = false;
+        final due = _progressDue;
+        _progressDue = null;
+        if (mounted && due != null && due.$1 == generation && _canTrackTurn && waiting && !failed) {
+          _poll(due.$1, due.$2, immediate: true);
+        }
       }
     });
   }
@@ -1026,19 +1108,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _taskInboxTimer?.cancel();
     _taskInboxTimer = null;
     if (!mounted || !_canPoll || data == null || failed) return;
+    if (!_inboxVisible || _taskInboxFetching) return;
     _taskInboxTimer = Timer(immediate ? Duration.zero : Duration(seconds: _taskInboxSeconds), () {
       if (!mounted) return;
-      if (ModalRoute.of(context)?.isCurrent == false) {
-        _taskInboxSeconds = 4;
-        _scheduleTaskInbox();
-        return;
-      }
       unawaited(_refreshTaskInbox());
     });
   }
 
   Future<void> _refreshTaskInbox() async {
     if (!mounted || !_canPoll || data == null || failed) return;
+    if (!_inboxVisible) return;
     if (_taskInboxFetching) {
       _inboxTrailing = true;
       return;

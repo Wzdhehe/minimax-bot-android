@@ -92,12 +92,12 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _load();
-    });
   }
 
   bool current = false;
+  bool _stateDue = true;
+  bool get _visible => current && (WidgetsBinding.instance.lifecycleState == null ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -111,13 +111,20 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
   void _schedule() {
     timer?.cancel();
     timer = null;
+    if (_visible && _stateDue && !busy && !dirty) {
+      // Defer until the route has finished notifying its dependents.
+      scheduleMicrotask(() {
+        if (mounted && _visible && _stateDue && !busy && !dirty) unawaited(_load(reconcile: true));
+      });
+      return;
+    }
     final jobs = state?['jobs'] as List?;
     if (!current || busy || dirty || jobs == null || jobs.isEmpty ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
     timer = Timer(const Duration(seconds: 15), () {
-      if (mounted && current && !busy && !dirty) _load(job: jobs[index++ % jobs.length] as String);
+      if (mounted && _visible && !busy && !dirty) _load(job: jobs[index++ % jobs.length] as String);
     });
   }
 
@@ -129,19 +136,25 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<void> _load({bool save = false, bool verify = false, String? job}) async {
+  Future<void> _load({bool save = false, bool verify = false, bool reconcile = false, String? job}) async {
     if (busy) return;
+    _stateDue = false;
     timer?.cancel();
     setState(() {
       busy = true;
-      message = null;
+      if (!reconcile) message = null;
       if (save || verify) verified = false;
     });
     try {
       if (job != null) {
         final status = await BunnyMmx.channel.invokeMethod<String>('mmxPoll', {'task': job, 'provider': state?['provider']});
+        if (!mounted) return;
         statuses[job] = status ?? 'Unknown';
         if (status == 'Failed') message = tr('视频生成失败', 'Video generation failed');
+      }
+      if (job != null && !_visible) {
+        _stateDue = true;
+        return;
       }
       if (verify) await BunnyMmx.channel.invokeMethod('mmxVerify', {'provider': state?['provider']});
       final next = save
@@ -161,7 +174,10 @@ class _MmxPageState extends State<BunnyMmxPage> with WidgetsBindingObserver {
       if (verify && !switched) verified = true;
       if (save) message = tr('设置已保存', 'Settings saved');
     } catch (_) {
-      if (mounted && (verify || job != null)) {
+      if (!mounted) return;
+      if (job != null && !_visible) {
+        _stateDue = true;
+      } else if (verify || job != null) {
         try {
           final current = await BunnyMmx.state();
           if (mounted && current['provider'] != state?['provider']) {

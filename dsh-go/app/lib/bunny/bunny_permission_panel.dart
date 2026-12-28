@@ -154,6 +154,7 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       setState(() {});
+      _deadline = null; // Re-evaluate wall time on resume.
       schedule();
     }
   }
@@ -178,17 +179,25 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
     schedule();
   }
 
+  int? _deadline;
+
   void schedule() {
-    timer?.cancel();
     final now = DateTime.now().millisecondsSinceEpoch;
-    final times = widget.entries.map((e) => e.expires).where((end) => end > now).toList()..sort();
-    if (times.isNotEmpty)
-      timer = Timer(Duration(milliseconds: times.first - now), () {
-        if (mounted) {
-          setState(() {});
-          schedule();
-        }
-      });
+    int? next;
+    for (final entry in widget.entries) {
+      if (entry.expires > now && (next == null || entry.expires < next)) next = entry.expires;
+    }
+    if (next == _deadline && timer?.isActive == true) return;
+    timer?.cancel();
+    timer = null;
+    _deadline = next;
+    if (next == null) return;
+    timer = Timer(Duration(milliseconds: next - now), () {
+      if (mounted) {
+        setState(() {});
+        schedule();
+      }
+    });
   }
 
   @override

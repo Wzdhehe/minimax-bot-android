@@ -1321,3 +1321,7 @@ Node 24.22.3 宿主联合回归 463/463。复跑命令与边界见 docs/qa/bunny
 共同基线 5b689a6d。合入 A 23471877、B b4ece9ab、C b6456c1a（已校验交付包和 bundle）、主聊 03a04e4f。浏览器账号失效和搜索两份接线均已应用，历史补丁仅供对照。浏览器 JVM 脚本现在直接编译已接线源码，原生模型测试包含 BunnyWebSearchTest。Preview 在设置的设备分组提供联网搜索。通用 SearXNG 需要自行配置有权使用且允许 JSON 的公网 HTTPS 域名，Crossref 和百科限定用途。浏览器仅实测本地受控媒体，登录及受保护页面交还用户。
 
 联合 Node 489/489，浏览器联合 JVM 158/158，配套 Node 64/64，Chromium 本地 DOM 16 组及视频场景通过。Flutter 首轮 test/bots/bunny*test.dart 335 通过、3 条旧重试断言失败。保留文件授权失效与预算超限后的核对行为，分开测试提交结果未知时核对不重发、明确离线后手动发送重新授权。新增首页进入搜索设置再返回的测试。仅重跑受影响的 bunny_local_files、bunny_model_budget、bunny_v8_wiring 三个测试文件，普通及 --dart-define=BUNNY_PREVIEW=true 各 30/30，未再整轮重跑。只读设置进退三次额外 tasks/state/mmx/ubuntu 调用均 0，缩略图复用 5/5，万条任务滚动通过。未构建 APK，未验证 Android 整包、真机帧率功耗或真实搜索服务。
+
+### V9 A · Flutter 空闲轮询与页面生命周期 · fix/v9-flutter-idle
+
+基线 19b0732bccad73d1705bfb0a0e7805e746c32284。合并在途启动及侧栏刷新，关闭取消描述符等待；按路由、应用生命周期和在途读取控制收件箱、主聊、任务详情、MMX 的补查，复用审批截止表，避免重复恢复推迟采样。假时钟 600 秒透明覆盖空回调 150 → 0，侧栏突发读取并发峰 5 → 1。前台确认空闲 600 秒仍查收件箱 23 次，全屏覆盖 0 次。30 次恢复各读一次 state 和 task/inbox。既有与新增定向回归共 187 项通过，分析无错误和警告，11 条既有提示。离线 test_api 与锁版本有差异，未验真机功耗或系统级唤醒。无跨组补丁，未触碰 Node、原生服务或渲染区。复跑命令和纯手机验收见 docs/qa/bunny-v9-flutter-idle.md。

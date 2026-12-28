@@ -87,7 +87,12 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
   @override
   void didUpdateWidget(covariant BunnyTaskRequestCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _scheduleExpiry();
+    if (oldWidget.interactive != widget.interactive ||
+        oldWidget.request.status != widget.request.status ||
+        oldWidget.request.expiresAtMs != widget.request.expiresAtMs ||
+        oldWidget.request.requestId != widget.request.requestId) {
+      _scheduleExpiry();
+    }
     if (oldWidget.request.requestId != widget.request.requestId) {
       for (final controller in _custom.values) {
         controller.clear();
