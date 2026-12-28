@@ -1177,6 +1177,19 @@ export async function coordinate(run, options, markRead) {
   const frames = {trace:options.diagnostics?.begin(run)};
   const checkpoint=run.role==='task'?options.checkpoint:null;
   try {
+    if(run.selections) {
+      if(!options.composer || run.recovery || run.peerOnly || !['assistant','task'].includes(run.role??'assistant'))
+        throw Error('composer_reselect');
+      const session=run.role==='task'?run.source?.sessionId:undefined;
+      if(run.role==='task' && (!session || session!==options.sessionId)) throw Error('composer_reselect');
+      frames.validateSelections=async()=>{
+        const reminder=await options.composer.reminder(run.selections,session,options.signal);
+        options.check();
+        if(frames.selection && frames.selection!==reminder)throw Error('composer_reselect');
+        frames.selection=reminder;
+      };
+      await frames.validateSelections();
+    }
     const lifecycle=run.role!=='child' && options.toolRuntime?.lifecycle;
     const ctx={sessionId:options.sessionId??run.source?.sessionId,signal:options.signal,check:options.check};
     if(lifecycle && !run.permission)await lifecycle('UserPromptSubmit',ctx);
@@ -1337,6 +1350,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
           const call={name:grant.action,params:grant.params};
           const planned=await prepareRemote(call);
           if(planned.version!==grant.targetVersion)throw Error('stale_approval');
+          if(frames.validateSelections)await frames.validateSelections();
           result=JSON.stringify(await toolRuntime.invokeTool(call,{...remoteCtx,permission:grant}));
         } else if (isUbuntu(run.permission.action)) {
           if (run.permission.action==='ubuntu_skill' && !mobileSkills?.loaded(run.permission.params.skill)) {
@@ -1583,7 +1597,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     let attemptedRefit=false;
     let reminder;
     for(;;) {
-      reminder=turnState+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
+      reminder=(agent==='task'||agent==='assistant'?frames.selection??'':'')+turnState+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
       try {
         plan=planRequest(model,projectWidgets(messages),tools,file,agent,{usage,sessionId,frame,system:plannedSystem,reminder,optionalState:!!(snapshot?.text||notices)});
         break;
@@ -1952,10 +1966,12 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
         tools=tools.flatMap(t=>!isRemote(t.name)?[t]:active.has(t.name)?[active.get(t.name)]:[]);
       }
       if(!run.peerOnly && (agent==='task' || agent==='assistant') && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
+      if(!depth && frames.validateSelections)await frames.validateSelections();
       const { segments: stepSegments, actions, offered, discover } = await streamOnce(model, messages,
         throughSend && agent==='assistant' && (run.webDenied || repairing)
           ? tools.filter(t=>t.name==='send_to_user')
           : run.webDenied ? [] : budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
+      if(!depth && frames.validateSelections)await frames.validateSelections();
       if(!depth) frames.children?.acknowledge();
       if(agent==='child' && run.steering?.take) {
         const added=run.steering.take();

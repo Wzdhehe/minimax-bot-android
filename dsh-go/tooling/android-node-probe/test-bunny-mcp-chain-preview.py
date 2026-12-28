@@ -4,7 +4,7 @@ from pathlib import Path
 from preview_fixture import fixture, preview_parts
 
 head, tail = preview_parts()
-head = head.replace("['assistant'] * 25","['assistant'] * 48")
+head = head.replace("['assistant'] * 25","['assistant'] * 68")
 # Extra approval turns need separate HTTP sockets in addition to the model FDs.
 head=head.replace("range(200 if step == 12 else 100)", "range(180)")
 head=head.replace('const modelIds =','let counter=0;const modelIds =')
@@ -83,7 +83,12 @@ scenario=r"""
                             if f.exists() and f.stat().st_size:break
                             time.sleep(.002)
                         q=json.loads(f.read_text())
-                        if q['op']=='open':
+                        if q['op']=='catalog':
+                            catalog()
+                            if len(calls)==3:
+                                action('send_to_user',dict(content=['Connector discovery complete'],end_turn=True))
+                                return
+                        elif q['op']=='open':
                             assert q['service']=='demo.api' and q['revision']=='v1'
                             assert q['approval']==card['requestId']
                             rpc=json.loads(q['body'])
@@ -98,9 +103,6 @@ scenario=r"""
                         else:
                             assert q['op']=='close'
                             reply()
-                            if len(calls)==3:
-                                action('send_to_user',dict(content=['Connector discovery complete'],end_turn=True))
-                                return
                 server=threading.Thread(target=serve,daemon=True)
                 server.start()
                 request('bunny/send',decision)
@@ -108,7 +110,28 @@ scenario=r"""
                 server.join(1)
                 assert calls==['initialize','notifications/initialized','tools/list'],calls
                 request('bunny/send',decision,expect=409)
+                import os
+                # Optional integration after the store adapter is available.
+                if os.getenv('BUNNY_V11_COMPOSER')=='1':
+                    catalog()
+                    items=request('bunny/composerCatalog',{})['items']
+                    skill=next(r for r in items if r['kind']=='skill' and r['id']=='plugin:demo')
+                    refs=[{k:skill[k] for k in ('kind','name','id','revision')}]
+                    assert request('bunny/composerCatalog',dict(role='task'),expect=409)['error']=='composer_reselect'
+                    for _ in range(4):catalog()  # admission, device, coordinator, model
+                    action('skill',dict(name=skill['name']))
+                    catalog()
+                    catalog()
+                    action('send_to_user',dict(content=['Selected review complete'],end_turn=True))
+                    catalog()
+                    request('bunny/send',dict(text='Review',selections=refs))
+                    messages=wait_for('completed')['messages']
+                    assert 'Selected review complete' in messages[-1]['text']
+                    assert any(row.get('selections')==refs for row in messages)
                 manage(op='enable',id='plugin:demo',enabled=False)
+                if os.getenv('BUNNY_V11_COMPOSER')=='1':
+                    catalog()
+                    assert request('bunny/send',dict(text='Retry',selections=refs),expect=409)['error']=='composer_reselect'
                 assert manage(op='mcpSources')['items']==[]
                 manage(op='delete',id='plugin:demo')
                 assert not manage(op='list')['items']

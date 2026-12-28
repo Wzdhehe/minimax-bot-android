@@ -1384,3 +1384,7 @@ flutter test --no-pub -r expanded --concurrency=3 --dart-define=BUNNY_PREVIEW=tr
 ```
 
 未构建 APK、未连接手机或真实账号，未验公网服务及真实 OAuth。保持原有命令 Hooks、stdio 限制。下一步独立验收重点为安装升级、回退、授权中途撤销、切账号及后台恢复。
+
+## V11 B · 主聊与任务插件调用
+
+fix/v11-plugin-runtime 基于 fix/v10-combined 42fed1c6。composerCatalog 和 selections 按账号、会话与版本复验，插件请求前和成功回包后复核本机绑定。主控合入 A 后重新生成插件，再接 C 的输入与重试。未接 A 时明确返回 composer_unavailable。Node 585 项及 Linux 两脚本通过，临时加载 A 7087d758 的 22 项和扩展 HTTP 场景通过。未验 Flutter、设备或真实服务。详见 [运行时交接](qa/v11-plugin-runtime.md)。
