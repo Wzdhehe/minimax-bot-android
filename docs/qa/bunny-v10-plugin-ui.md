@@ -6,11 +6,10 @@
 
 - 侧栏 `bunny.drawer.plugins` → `BunnyHome._openPlugins` → `mobileMarket(MobileAdmin(_taskCall))` → `BunnyMarketPage`。实际四页依次是发现、MobileSkills、MobileMcpPage 和 plugin_compat 下的 BunnyPluginsPage。旧的 _Skills 是兼容回退，Android 走 MobileSkills。
 - 基线设置「设备」→「手机操控」里的 BunnyPluginsPage(embedded: true) 定义在 bunny_phone.dart，只管理 Phone Use。其下的手机操控组件也不管理市场。保留原路由和所有开关。
-- 主控合并 A 后，在仓库根执行下列命令一次。补丁只给 Android Preview 设置的设备组增加同级市场入口，经已有 open 和 home._taskCall 打开同一市场。沿用已有本地化与返回栈。若联合树已有同等入口，请保留一个并核对测试 key。未应用补丁的分支只有侧栏可进入市场。
+- fix/v10-combined 已接入 Android Preview 设置中的插件入口，与侧栏共用市场及返回栈。请勿重复应用补丁。
 
 ```sh
-git apply --check docs/qa/v10-plugin-ui-wiring.patch
-git apply docs/qa/v10-plugin-ui-wiring.patch
+# 联合分支已具备此接线，不再应用补丁。
 cd dsh-go/app
 flutter test --no-pub -r expanded --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true test/plugin_compat/v10_plugin_entry_test.dart test/bots/bunny_v8_wiring_test.dart
 ```

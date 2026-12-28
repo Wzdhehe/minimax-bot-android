@@ -1370,3 +1370,17 @@ fix/v10-plugin-connectors 独立基线 791224f5。已修复晚到目录覆盖、
 ### V10 C · 连接器复查交付
 
 在 7a3106b 上补齐相同快照并发复用、异常脱敏、OAuth 401 失效及恢复。Node 34/34、JVM 19/19、Linux Preview 通过。A 组状态与错误映射、脱敏样例、复跑和小米 14 待验见 docs/qa/bunny-v10-plugin-connectors.md。C 已更新专属模拟夹具，无需重复 B 的测试补丁。未改共享产品入口或 Flutter。
+
+### V10 联合验收 · fix/v10-combined
+
+基于 V9 791224f5，纳入 A 79b45df1、B 38cca0c1、C 65533aa9。已应用设置入口补丁。B 的三处测试夹具更新已包含在 C 的 MCP 测试中，两份接线均不再重复应用。
+
+已安装页根据本地备份的目标修订显示回退入口。读取列表仅查询备份元数据。用户先核对版本和能力差异，确认绑定预览修订，回退消耗唯一备份，插件保持停用。适用于有备份的本地 ZIP 和 Git 插件。主聊和任务会话均在异步读取 Skill 后复核有效性，撤销后不交付迟到正文。旧回合目录仅保留仍有效的原技能，新技能下一回合可见。已外发数据无法撤回。
+
+Flutter Preview 93/93，插件 Node 72/72，打包版重复覆盖 26/26，MCP 与工具运行时 34/34，主流程 520/520，连接器 JVM 19/19。固定上游重新生成模块，Linux Preview 插件三进程和 MCP 模拟链通过。命令见 docs/qa/bunny-v10-plugin-*.md，主流程沿用 bunny-v9-node-idle.md。Flutter 在 dsh-go/app 执行以下命令。
+
+```bash
+flutter test --no-pub -r expanded --concurrency=3 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true test/plugin_compat test/bots/bunny_{skill_market,v8_wiring,v9_render_idle,v9_idle,v8_performance}_test.dart
+```
+
+未构建 APK、未连接手机或真实账号，未验公网服务及真实 OAuth。保持原有命令 Hooks、stdio 限制。下一步独立验收重点为安装升级、回退、授权中途撤销、切账号及后台恢复。

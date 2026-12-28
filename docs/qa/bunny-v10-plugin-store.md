@@ -13,7 +13,7 @@ Flutter 的 bunny/plugin_compat/market_page.dart、plugins_page.dart 通过 mobi
 - 基线 57 项通过。新增首批 6 项均先失败。重复启用原会重新发布并清掉加载记录，现相同开关直接返回。预览确认原来只绑定旧包，可将同版本候选换成另一份，现确认同时绑定旧修订、来源及目标字节。旧版无预览的兼容调用仍保留版本和来源校验。Git 安装只接受相同仓库路径更新，普通 ZIP 不能抹掉来源。同版本改内容拒绝。更新后默认停用。
 - 公开目录缓存原来不失效且混用新旧分页。现在首页写入与清除旧页使用同一保存点，写入失败仍可离线读旧链，拒绝自循环游标。选用 7 天有效期，回拨到写入之前视为失效。最多 20 页、每页 50 项、256000 字节。只存白名单公开字段，不存下载授权、账号、可用性或安装决定。登录状态仍由桥接向宿主实时查询。不同数据库验证了隔离。同一设备数据库的安装记录和公开列表仍为本机共享，不能把独立数据库测试当作 Android 账号切换实测。
 - 本地 ZIP 和 Git 插件仅保留一版备份，独立总上限 32000000 字节，超限更新失败并保留当前版本。保存点内原子替换，卸载一并清除。市场下载不额外留存。发布失败补偿恢复，写入中断模拟使用 SQLite ABORT，未模拟物理闪存损坏。回退校验当前修订、旧包校验和、同名及版本，再用官方读取器验证。恢复后停用，合并两版的禁用项，换新修订避免旧绑定复用。成功消耗备份，失败可重试。
-- 主控和 A 可通过现有 plugins 路由请求 `{op:"previewRollback",id}` 展示版本与能力差异，确认后请求 `{op:"rollback",id,expectedRevision:plan.revision}`。无有效备份返回 CONFLICT。接口已在真实 Preview 路由验证，Flutter 尚无回退入口。未开放直接安装低版本。
+- 已安装页面通过现有 plugins 路由请求 `{op:"previewRollback",id}` 展示版本与能力差异，确认后请求 `{op:"rollback",id,expectedRevision:plan.revision}`。无有效备份返回 CONFLICT。接口已在真实 Preview 路由验证，联合分支已接入 Flutter 确认框。未开放直接安装低版本。
 - Git 目录浏览仅解压所需清单，独立 Skill 只在选择后解压对应正文。保留全包条数、路径、类型和大小检查，实际读取时检查 CRC。未选文件内容损坏可能在选择时才被发现。独立技能不携带同目录脚本。包上限 8 MiB、512 项、展开 16 MiB、单文件 4 MiB，独立技能 128 KiB。未放开链接和命令执行。
 
 ## 合成兼容矩阵
@@ -52,8 +52,7 @@ N=dsh-go/tooling/android-node-probe
 out=$(mktemp -d)/preview
 (cd "$N" && node test-bunny-store.mjs --preview "$out" "$PIN_SOURCE")
 python3 "$P/test-store-preview.py" "$out" "$SQLITE_SO" "$WRAPPER_CJS"
-git apply --check docs/qa/v10-plugin-store-wiring.patch
-git apply docs/qa/v10-plugin-store-wiring.patch
+# 联合分支已具备此接线，不再应用补丁。
 python3 "$N/test-bunny-mcp-chain-preview.py" "$out" "$SQLITE_SO" "$WRAPPER_CJS"
 ```
 
@@ -64,4 +63,4 @@ python3 "$N/test-bunny-mcp-chain-preview.py" "$out" "$SQLITE_SO" "$WRAPPER_CJS"
 1. Bunny Preview 打开插件市场，翻页，退出后断网再进入，检查离线提示和已装状态。换测试账号检查下载资格与连接器登录状态重新计算。
 2. 从文件选择合成 SKILL.md 和带 references 的插件 ZIP。确认默认关闭，启用后在同一会话先加载再读参考文件。换会话和禁用后重试，核对不能沿用旧许可。浏览与查看列表时 Ubuntu 保持未启动。
 3. 选择同版本异内容包应被拒绝，取消新版确认旧版仍可用。确认更高版本后应停用。重新启用、退出重进，再卸载检查列表和技能消失。Git 来源只显示原仓库检查更新。不要执行脚本或连接外部服务。
-4. 手动回退按钮未接线，暂以三进程 Preview 作为凭据。真实断电恢复、跨账号及锁屏状态需设备补测。
+4. 在已安装页选择有上一版备份的本地或 Git 插件。检查差异，取消后版本不变，确认后应恢复上一版、保持停用且回退入口消失。真实断电恢复、跨账号及锁屏状态需设备补测。

@@ -15,7 +15,7 @@ const _channel = MethodChannel('minimax/bot-settings');
 Future<dynamic> accountCall(String op, [Map<String, dynamic> fields = const {}]) =>
     _channel.invokeMethod('bunnyAccount', {...fields, 'op': op});
 
-class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpdates, PagedMarket {
+class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpdates, PagedMarket, PluginRollback {
   MobileAdmin(this.call);
   final MobileCall call;
   final _previous = <String, String>{};
@@ -83,6 +83,17 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
   @override
   Future<void> enable(String name, bool enabled) async {
     await request('enable', {'id': 'plugin:$name', 'enabled': enabled});
+  }
+
+  @override
+  Future<void> rollback(String name, UpdateDecision decide) async {
+    final id = 'plugin:$name';
+    final plan = await request('previewRollback', {'id': id});
+    final revision = plan['revision'];
+    if (revision is! String || revision.isEmpty) throw StateError('CONFLICT');
+    if (await decide({...plan, 'name': name})) {
+      await request('rollback', {'id': id, 'expectedRevision': revision});
+    }
   }
 
   @override

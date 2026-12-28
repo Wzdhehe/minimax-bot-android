@@ -28,8 +28,13 @@ abstract interface class ReviewedUpdates {
   Future<bool> reviewUpdate(String name, String version, bool local, UpdateDecision decide);
 }
 
-Future<bool> confirmPluginUpdate(BuildContext context, PluginInfo plan) async {
+abstract interface class PluginRollback {
+  Future<void> rollback(String name, UpdateDecision decide);
+}
+
+Future<bool> confirmPluginUpdate(BuildContext context, PluginInfo plan, {bool rollback = false}) async {
   if (!context.mounted) return false;
+  final zh = Localizations.localeOf(context).languageCode == 'zh';
   return await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -47,12 +52,17 @@ Future<bool> confirmPluginUpdate(BuildContext context, PluginInfo plan) async {
               }.entries)
                 if ((plan[entry.key] as List).isNotEmpty)
                   Text("${entry.value} · ${(plan[entry.key] as List).join('、')}"),
-              const Text('仅比较声明和脚本名称，内容可能变化。更新后插件停用，保留已有技能的禁用设置。'),
+              if (rollback)
+                Text(zh
+                    ? '回退将替换当前版本并用掉唯一备份。插件将停用，旧授权不会恢复。仅比较声明和脚本名称，内容可能变化。'
+                    : 'This replaces the current version and consumes the only backup. The plugin will be disabled. Previous grants will not be restored. Only declarations and script names are compared.')
+              else
+                const Text('仅比较声明和脚本名称，内容可能变化。更新后插件停用，保留已有技能的禁用设置。'),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确认更新')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(rollback && !zh ? 'Cancel' : '取消')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(rollback ? (zh ? '确认回退' : 'Confirm rollback') : '确认更新')),
           ],
         ),
       ) ==
@@ -291,6 +301,15 @@ class _Page extends State<BunnyPluginsPage> {
                         await (admin as LocalUpdates).updateLocal(name, item['version']);
                       }
                     }),
+            ),
+          if (item['canRollback'] == true && widget.admin is PluginRollback)
+            ListTile(
+              leading: const Icon(Icons.restore),
+              title: Text(tr('回退到上一版本', 'Restore previous version')),
+              onTap: busy ? null : () => refresh(() => (widget.admin as PluginRollback).rollback(
+                name,
+                (plan) async => mounted && await confirmPluginUpdate(context, plan, rollback: true),
+              )),
             ),
           Align(
             alignment: Alignment.centerRight,

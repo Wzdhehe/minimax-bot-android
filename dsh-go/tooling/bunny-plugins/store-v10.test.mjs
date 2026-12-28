@@ -127,6 +127,8 @@ test('local rollback survives interruption, consumes one verified backup and rev
   const current=m.turn('one');
   await load(current);
   assert.equal(ref(current).content,'new');
+  const available=async()=> (await m.request({op:'list'})).items.find(p=>'plugin:'+p.name===id).canRollback===true;
+  assert.equal(await available(),true);
   const plan=await m.request({op:'previewRollback',id});
   assert.equal(plan.version,'1.0.0');
   const rollback={op:'rollback',id,expectedRevision:plan.revision};
@@ -136,6 +138,7 @@ test('local rollback survives interruption, consumes one verified backup and rev
   assert.equal(ref(current).content,'new');
   db.exec('DROP TRIGGER fail_restore');
   await m.request(rollback);
+  assert.equal(await available(),false);
   assert.equal(ref(current).error,'SKILL_UNAVAILABLE');
   assert.equal(m.turn('one'),null);
   await assert.rejects(m.request(rollback),/CONFLICT/);
@@ -225,4 +228,51 @@ test('separate stores cannot borrow receipts, package state or offline pages',as
   assert.ok(b.turn('same'));
   await a.request({op:'marketPage',cursor:'',page:{plugins:[]}});
   assert.deepEqual(await b.request({op:'marketPage',cursor:''}),{});
+});
+
+for(const role of ['assistant','task']){
+  test(role+' drops a late skill body and stops advertising revoked skills within the turn',async()=>{
+    const m=await setup();
+    const turn=m.turn('one',role);
+    assert.match(turn.prompt,/demo:item0/);
+    const late=await turn.load({name},async read=>{
+      const result=read({name});
+      assert.equal(JSON.parse(result).ok,true);
+      await m.request({...enable,enabled:false});
+      return result;
+    });
+    assert.deepEqual(JSON.parse(late),{ok:false,error:'SKILL_UNAVAILABLE'});
+    assert.doesNotMatch(turn.prompt,/demo:item0/);
+    await m.request(enable);
+    assert.doesNotMatch(turn.prompt,/demo:item0/);
+    assert.match(m.turn('one',role).prompt,/demo:item0/);
+    assert.equal(ref(m.turn('one',role)).error,'SKILL_REQUIRED');
+  });
+}
+
+test('an open turn keeps unaffected skills but does not adopt new installations',async()=>{
+  const m=await setup();
+  await m.request(install(pack('1.0.0','second','second')));
+  await m.request({...enable,id:'plugin:second'});
+  const turn=m.turn('one');
+  await load(turn);
+  await m.request({...enable,id:'plugin:second',enabled:false});
+  await m.request(install(pack('1.0.0','third','third')));
+  await m.request({...enable,id:'plugin:third'});
+  assert.match(turn.prompt,/demo:item0/);
+  assert.doesNotMatch(turn.prompt,/second:item0|third:item0/);
+  assert.equal(ref(turn).content,'old');
+  assert.match(m.turn('one').prompt,/third:item0/);
+});
+
+test('a hook cannot transfer a receipt to a different skill by changing the arguments',async()=>{
+  const m=await setup();
+  const turn=m.turn('one');
+  const args={name};
+  await turn.load(args,read=>{
+    const result=read(args);
+    args.name='other:skill';
+    return result;
+  });
+  assert.deepEqual(turn.loadedSkills(),[name]);
 });

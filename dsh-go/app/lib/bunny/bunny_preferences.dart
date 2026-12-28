@@ -404,6 +404,12 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                     if (Theme.of(context).platform == TargetPlatform.android &&
                         const bool.fromEnvironment('BUNNY_PREVIEW')) ...[
                       tile(
+                        'pluginMarket',
+                        Icons.extension_outlined,
+                        l.bunnyNavPlugins,
+                        action: () => open(mobileMarket(MobileAdmin(home._taskCall))),
+                      ),
+                      tile(
                         'phone',
                         Icons.phone_android_outlined,
                         l.bunnyNavPhone,
