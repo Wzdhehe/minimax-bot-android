@@ -62,7 +62,7 @@ function position(id) {
   return n;
 }
 
-export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()=>false, listSpaces=async()=>[], getModels, contextStore, budget, busy, invalidate, filesMeta, now=Date.now}) {
+export function createBunnyHistory({db, main, tasks, projectDirectory, segmentWindow, reviewing=()=>false, listSpaces=async()=>[], getModels, contextStore, budget, busy, invalidate, filesMeta, now=Date.now}) {
   // Scope is resolved afresh, never taken from an HTTP body or tool argument.
   const meta = db.prepare('SELECT meta FROM preview_messages WHERE id=?');
   const event = db.prepare("SELECT payload_json FROM bunny_task_events WHERE session_id=? AND dedupe_key=? AND type IN ('message.user','message.assistant')");
@@ -77,7 +77,9 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
   const directory=historyDirectory(db,now);
   const tokenCache = new Map();
   function scope(views) {
-    const allowed=new Map(views.map(t=>[t.sessionId,directory.title(t.sessionId,t.title,t.preview)]));
+    const named=views.map(t=>({...t}));
+    directory.titles(named);
+    const allowed=new Map(named.map(t=>[t.sessionId,t.title]));
     allowed.spaces=new Map(views.map(t=>[t.sessionId,t.worklineId]));
     return allowed;
   }
@@ -372,6 +374,9 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
           db.prepare('DELETE FROM bunny_task_events WHERE session_id=?').run(session);
           if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_reviews'").get())
             db.prepare('DELETE FROM bunny_reviews WHERE session_id=?').run(session);
+          if (exists('bunny_origins_v12')) db.prepare(`DELETE FROM bunny_origins_v12
+            WHERE owner=? AND kind='request' AND key IN (SELECT request_id FROM bunny_assignment_creates
+              WHERE caller_session_id=? AND session_id=?)`).run(main,main,session);
           if (exists('bunny_review_runs')) db.prepare('DELETE FROM bunny_review_runs WHERE session_id=?').run(session);
           if (exists('bunny_verdict_receipts')) db.prepare('DELETE FROM bunny_verdict_receipts WHERE session_id=?').run(session);
           if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bunny_children'").get())
@@ -423,8 +428,9 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
     const rule=directory.get();
     if(!rule.expiry||busy())return;
     let cleared=0;
+    const names=scope(views);
     for(const view of views){
-      const item=directory.describe(view,rule);
+      const item=directory.describe(view,rule,names.get(view.sessionId));
       if(!['completed','cancelled','archived'].includes(view.state) || !item.expires || item.expires>now() || view.sessionId===main)continue;
       if(!head.get(item.id)?.count && !db.prepare('SELECT 1 FROM bunny_task_events WHERE session_id=? LIMIT 1').get(item.id))continue;
       const spec={scope:'task',task:item.id};
@@ -440,7 +446,13 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
     const allowed=scope(views);
     if(body.op==='directory'){
       const policy=directory.get();
-      return {policy,tasks:views.filter(v=>v.sessionId!==main).map(v=>directory.describe(v,policy))
+      const rows=views.filter(v=>v.sessionId!==main);
+      projectDirectory?.(rows);
+      return {policy,tasks:rows.map(v=>({
+        ...directory.describe(v,policy,allowed.get(v.sessionId)),
+        ...(projectDirectory?{sessionId:v.sessionId,state:v.state,todoTotal:v.todoTotal,
+          todoCompleted:v.todoCompleted,todoCurrent:v.todoCurrent,originMessageId:v.originMessageId}:{})
+      }))
         .sort((a,b)=>b.updated-a.updated)};
     }
     if(body.op==='archiveDays'){nextSweep=0;return directory.policy({archive:body.archive,expiry:body.archive?directory.get().expiry:0});}
@@ -517,3 +529,5 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
   }
   return {handle,invoke,taskPage,sweep,titles:directory.titles,title:directory.title};
 }
+
+export {reference as historyReference};

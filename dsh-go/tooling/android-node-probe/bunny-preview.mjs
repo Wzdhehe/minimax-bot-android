@@ -9,6 +9,7 @@ import {
 } from './bunny-actions.mjs';
 import {toolGuidance} from './bunny-rounds.mjs';
 import {pluginPublication} from './bunny-plugin-publication.mjs';
+import {taskOrigins,resolveTaskRefs,taskRefIds} from './bunny-workbench-v12.mjs';
 import {progressStore} from './bunny-harness-v2.mjs';
 import {shortTitle} from '../../runtime/minimax-bot-host/bunny-history-directory.mjs';
 import {createToolRuntime} from './bunny-tool-runtime-v2.mjs';
@@ -112,7 +113,7 @@ export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 // Only stable, user-actionable codes cross the local preview HTTP boundary.
 // Any other failure remains the generic preview_unavailable response.
 const PREVIEW_ERROR_CODES = new Set([
-  'composer_reselect','composer_unavailable',
+  'composer_reselect','composer_unavailable','task_ref_invalid','task_ref_unavailable',
   'invalid_note', 'notes_full', 'version_conflict', 'invalid_schedule', 'schedule_uncertain', 'unsupported_file', 'request_too_large', 'file_too_large',
   'context_window_too_small', 'invalid_file', 'local_file_unavailable', 'local_file_revoked',
   'not_seekable', 'size_unknown', 'permission_expired', 'ask_state_changed',
@@ -276,7 +277,7 @@ export function createPreviewSendController({
   onFinish,
   scheduleApproval = job => job.start(),
   traceDecision,
-  bindSelections,
+  bindSelections, bindTasks,
   approvalEpoch = () => 0,
   createId = randomUUID,
 }) {
@@ -321,6 +322,13 @@ export function createPreviewSendController({
         : body.selections;
       if(refs!==undefined && !bindSelections) throw Error('composer_unavailable');
       const selections=refs===undefined ? undefined : await bindSelections(refs);
+      if(hasAskId && body.taskRefs!==undefined)throw Error('task_ref_invalid');
+      const requested=hasAskId ? (structured?.decision==='deny'?undefined:meta(askId)?.taskRefs) : body.taskRefs;
+      const taskRefs=requested===undefined?[]:taskRefIds(requested).map(sessionId=>({sessionId}));
+      if(taskRefs.length){
+        if(!bindTasks)throw Error('task_ref_unavailable');
+        await bindTasks(taskRefs,body.dispatchProject?.id);
+      }
       let fileInput = body.file;
       const runAttachments = [];
       let referenceFile;
@@ -393,6 +401,7 @@ export function createPreviewSendController({
       }
       const run = { id: runId, read: false, model, worker, quote, file: file,
         ...(selections?{selections}:{}),
+        ...(taskRefs.length?{taskRefs}:{}),
         ...(typeof body.timezone === 'string' ? {timezone:body.timezone} : {}),
         attachments: runAttachments, permissionMode: permissionMode(),
         ...(permission ? { permission } : {}) };
@@ -640,6 +649,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     async coordinate(ctx) {
       const run = current;
       run.userId = ctx.userId;
+      run.validateTaskLinks=async ids=>{
+        const internal=run.spaceId?null:(await session.listSpaces()).find(s=>s.name==='内部空间')?.id;
+        const visible=new Set((await tasks.listTasks()).map(t=>t.sessionId));
+        ctx.check();
+        return ids.every(id=>{
+          if(!visible.has(id))return false;
+          const space=worklines.sessionSpace(id);
+          return run.spaceId?space===run.spaceId:!space||space===internal;
+        });
+      };
       run.replyThroughSend=!run.autonomous && !run.cron;
       run.source = { kind: 'main', sessionId: mainSessionId, runId: run.id, userMessageId: ctx.userId };
       const recent=chiefControl.recent();
@@ -676,6 +695,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         read: run.read,
         quote: run.quote,
         ...(run.selections?{selections:run.selections}:{}),
+        ...(run.taskRefs?{taskRefs:run.taskRefs}:{}),
         file: run.file?.name,
         fileThumb: run.file?.thumb,
         fileMime: run.file?.mime,
@@ -694,7 +714,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const scope=run.spaceId??null;
         return liveState.prepare({scope,generation:contextStore.generation(mainSessionId),model,
           views:views.filter(task=>{
-            const project=worklines.sessionSpace(task.sessionId);
+            const project=task.worklineId;
             return scope ? project===scope : !project || project===defaultSpace;
           }),
           brief:scope ? briefs.read(scope,false).revision : 0,ledger,settings:board.read()});
@@ -873,7 +893,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (current.ask) {
         fields.ask = current.ask;
         if (current.selections) fields.selections=current.selections;
-        if (current.ask.permission) fields.dispatchOrigin=current.dispatchOrigin??current.userId;
+        if(current.taskRefs)fields.taskRefs=current.taskRefs;
+        fields.dispatchOrigin=current.dispatchOrigin??(current.fromAsk?undefined:current.userId);
         mainQuestions.add(id);
       }
       // Always rewrite files, clearing it to undefined when this turn created
@@ -1522,10 +1543,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   main.rawDb.exec(`CREATE TRIGGER IF NOT EXISTS bunny_close_todo_writer
     AFTER UPDATE OF state ON bunny_task_runtime WHEN NEW.state IN ('completed','failed','cancelled','stopped')
     BEGIN UPDATE bunny_progress_v2 SET phase='closed',safe=0 WHERE session=NEW.session_id; END;`);
+  const origins=taskOrigins(main.rawDb,mainSessionId);
   const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId,
     projectWorkbench(rows,detail) {
       progress.project(rows,detail);
-
+      origins.project(rows,detail);
     },
     scheduleOrigin: request => schedules.origin(request) });
   // Read only deliverables still attributed to the target task. Never
@@ -1740,6 +1762,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   await tasks.recover();
   chiefWake.schedule();
   const recall = createBunnyHistory({
+    projectDirectory:rows=>{progress.project(rows);origins.project(rows);},
     db:main.rawDb, main:mainSessionId, tasks:()=>tasks.listTasks({includePreview:true}), reviewing:reviews.reviewing, segmentWindow:briefs.window, listSpaces:()=>session.listSpaces(), contextStore, now,
     getModels:async()=>({assistant:await selection('assistant'),task:await selection('task')}),
     budget(model,task) {
@@ -1755,6 +1778,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     filesMeta:ids=>files.filesMeta(ids),
   });
   async function createTaskForRun({ prompt, title:requestedTitle, callId, run: mainRun, latestUserText, doneWhen, parents, handoff, reviewRisk }) {
+    origins.remember(mainRun);
     if(parents){
       return chiefControl.defer({group:mainRun.id,project:mainRun.spaceId??worklines.sessionSpace(parents[0])??null,
         parents,prompt,reviewRisk,title:requestedTitle,latestUserText:mainRun.dispatchWords??latestUserText,doneWhen});
@@ -1767,14 +1791,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       ...(Number.isSafeInteger(workerRun.contextWindow) ? { contextWindow: workerRun.contextWindow } : {}),
       ...(Number.isSafeInteger(workerRun.maxTokens) ? { maxTokens: workerRun.maxTokens } : {}) };
     const title = mainRun.cron?.cronName || requestedTitle || shortTitle(prompt,mainRun.dispatchWords??latestUserText,prompt.split('\nPurpose: ').at(1)) || '后台任务';
+    const requestId = handoff ?? mainRun.cron?.runId ?? backgroundRequestId(mainRun.id, mainRun.id==='scheduled' || mainRun.autonomous
+        ? callId : dispatchKey(mainRun.spaceId,prompt,doneWhen));
+    origins.bind(mainRun,requestId);
     const created = await assignments.create({
       callerSessionId: mainSessionId, title, content: prompt,
       ...(reviewRisk ? {reviewRisk} : {}),
       ...(mainRun.spaceId ? {space:mainRun.spaceId} : {}),
       doneWhen: doneWhen ?? ['对照用户原始要求逐项核实交付内容，列明未完成或无法验证的部分。'],
       userWords: mainRun.dispatchWords ?? (typeof latestUserText === 'string' && latestUserText.trim() ? latestUserText : prompt).slice(0, 16000),
-      requestId: handoff ?? mainRun.cron?.runId ?? backgroundRequestId(mainRun.id, mainRun.id==='scheduled' || mainRun.autonomous
-        ? callId : dispatchKey(mainRun.spaceId,prompt,doneWhen)),
+      requestId,
       model,
     });
     if(created?.sessionId && !created.reused && !mainRun.autonomous && !mainRun.cron)
@@ -1802,7 +1828,12 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   }
   let approvalGeneration = 0;
   const approvals = createApprovalQueue(() => Boolean(current || closed));
+  const bindTasks=(refs,project)=>resolveTaskRefs(refs,project,{
+    tasks,internalSpace:async()=>(await session.listSpaces()).find(s=>s.name==='内部空间')?.id,
+    scope:id=>worklines.sessionSpace(id),progress,titles:recall.titles
+  });
   const sendController = createPreviewSendController({
+    bindTasks,
     bindSelections:refs=>composer.bind(refs,undefined,signal),
     approvalEpoch: () => approvalGeneration,
     traceDecision:(id,status)=>diagnostics.decision('assistant',id,status),
@@ -1817,6 +1848,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       // A project approval resumes the original user turn. Never use the
       // approval label or a model-generated project goal as the user's words.
       run.fromAsk=!!body.askId;
+      if(run.taskRefs)run.resolveTasks=()=>bindTasks(run.taskRefs,run.spaceId);
+      if(run.fromAsk)run.dispatchOrigin=meta(body.askId)?.dispatchOrigin;
       if (run.permission) run.approvalMessage=body.askId;
       if (run.permission?.allow) {
         const id = meta(body.askId)?.dispatchOrigin??run.permission.source?.userMessageId;
@@ -1907,11 +1940,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (body?.op === 'list') {
         const snapshot = await board.list();
         const views = await tasks.listTasks({includePreview:true});
+        progress.project(views);
+        origins.project(views);
+        recall.titles(views);
+        const traces=links.traces(views);
         const entries = main.rawDb.prepare("SELECT id,name,source FROM preview_files WHERE source LIKE 'task:%' ORDER BY updated_at DESC").all();
         const byOwner = Map.groupBy(entries, item => item.source.slice(5));
         return {...snapshot,usage:meter.stats(),tasks:views.map(t=>({
-          id:t.sessionId,title:recall.title(t.sessionId,t.title,t.preview),state:t.state,spaceId:t.worklineId,updatedAtMs:t.updatedAtMs,
-          preview:t.preview,...links.trace(t.sessionId),
+          id:t.sessionId,sessionId:t.sessionId,title:t.title,state:t.state,
+          todoTotal:t.todoTotal,todoCompleted:t.todoCompleted,todoCurrent:t.todoCurrent,originMessageId:t.originMessageId,spaceId:t.worklineId,updatedAtMs:t.updatedAtMs,
+          preview:t.preview,...traces.get(t.sessionId),
           files:(byOwner.get(t.sessionId)??[]).map(({id,name})=>({id,name})),
         }))};
       }
@@ -2079,6 +2117,19 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       wake.active ||= Boolean(current || saving || pendingTaskWrites || deferredNotices.size ||
         await tasks.hasWakeWork());
       return {events:[...notices.values()], pending,wake};
+    }
+    if(path==='/tasks' && body?.originMessageId!==undefined){
+      const {originMessageId,offset=0}=body;
+      if(!onlyKeys(body,['originMessageId','offset']) || typeof originMessageId!=='string' ||
+        !originMessageId || originMessageId.length>256 || !Number.isSafeInteger(offset)||offset<0)
+        throw Error('bunny_task_invalid');
+      return taskQuery.listTasks({},rows=>{
+        const matches=rows.filter(t=>t.originMessageId===originMessageId);
+        const page=matches.slice(offset,offset+100);
+        recall.titles(page);
+        files.projectTaskFiles(page);
+        return {mainSessionId,tasks:page,total:matches.length,hasMore:offset+page.length<matches.length};
+      });
     }
     if (path === '/tasks' && body?.sidebar===true) {
       const {projectLimit=4,taskLimit=5,archiveDays=7,offset=0}=body;

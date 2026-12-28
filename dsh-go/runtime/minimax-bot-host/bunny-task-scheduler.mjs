@@ -290,6 +290,12 @@ function createStore(rawDb, now) {
         WHERE session_id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(ids))
         .map(row=>[row.session_id,runtimeRow(row)]));
     },
+    seed(rows,timestamp) {
+      rawDb.prepare(`INSERT OR IGNORE INTO ${TASK_RUNTIME_TABLE}
+        (session_id,state,created_at_ms,updated_at_ms)
+        SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),?,? FROM json_each(?)`)
+        .run(timestamp,timestamp,JSON.stringify(rows));
+    },
     runtime(sessionId) { return runtimeRow(selectRuntime.get(sessionId)); },
     runtimeInsert(row) {
       insertRuntime.run(row.sessionId, row.state, row.error ?? null, row.turnId ?? null,
@@ -576,15 +582,18 @@ export function createBunnyTaskScheduler({
     }
   }
 
-  function ensureRuntime(view, timestamp = now()) {
-    const existing = store.runtime(view.sessionId);
-    if (existing) return existing;
+  function initialState(view) {
     const completion = view.assignment?.completion;
     let state = TASK_STATES.stopped;
     if (completion?.state === 'cancelled' || completion?.state === 'taken_over') state = TASK_STATES.cancelled;
     else if (completion?.state === 'completed') state = TASK_STATES.completed;
     else if (view.assignment?.pendingStart) state = TASK_STATES.queued;
-    const row = { sessionId: view.sessionId, state, createdAtMs: timestamp, updatedAtMs: timestamp };
+    return state;
+  }
+  function ensureRuntime(view, timestamp = now()) {
+    const existing = store.runtime(view.sessionId);
+    if (existing) return existing;
+    const row = { sessionId: view.sessionId, state:initialState(view), createdAtMs: timestamp, updatedAtMs: timestamp };
     store.runtimeInsert(row);
     return store.runtime(view.sessionId);
   }
@@ -1222,10 +1231,16 @@ export function createBunnyTaskScheduler({
     const views = await visibleTaskViews();
     const timestamp = now();
     const result = [];
-    const existing=store.runtimes(views.map(v=>v?.sessionId));
+    const ids=views.map(v=>v?.sessionId).filter(id=>identifier(id));
+    let existing=store.runtimes(ids);
+    const missing=views.filter(v=>identifier(v?.sessionId)&&!existing.has(v.sessionId));
+    if(missing.length){
+      store.seed(missing.map(v=>[v.sessionId,initialState(v)]),timestamp);
+      existing=store.runtimes(ids);
+    }
     for (const view of views) {
       if (!view || !identifier(view.sessionId)) continue;
-      const runtime = existing.get(view.sessionId) ?? ensureRuntime(view, timestamp);
+      const runtime = existing.get(view.sessionId);
       result.push({
         sessionId: view.sessionId,
         title: view.title ?? '',

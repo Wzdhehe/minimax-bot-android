@@ -9,7 +9,8 @@ import {widgetGuide,projectWidgets} from '../bunny-widgets/runtime.mjs';
 // system access; every action is validated here.
 import {isRemote as isMcp,tools as remoteTools} from './bunny-mcp-catalog.mjs';
 import { isUbuntu, ubuntuNames, ubuntuQuestion } from './bunny-ubuntu-runtime.mjs';
-import { dispatchReceipts } from './bunny-dispatch-receipts.mjs';
+import {taskRefReminder} from './bunny-workbench-v12.mjs';
+import { dispatchReceipts, invalidTaskLinks } from './bunny-dispatch-receipts.mjs';
 import { browserOwner, browserGuide, browserSkill, skillTool, browserArgs, browserFailure, browserTool, textBrowserTool, browserQuestion, browserResult } from './bunny-browser.mjs';
 import { phoneStatus, phoneQuestion, phoneTool, runPhone, visionTarget } from './bunny-phone.mjs';
 import { mmxTool, mmxQuestion, mmxValue, runMmx } from './bunny-mmx.mjs';
@@ -1221,6 +1222,14 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
   const ptcAllowed = () => run.ptc!==false && (!run.ptcEnabled || run.ptcEnabled());
   const prohibited = new Set(['assignment_create','bunny_task_space_create','task','task_append']);
   const receipts = dispatchReceipts();
+  async function refreshTasks(){
+    if(!run.taskRefs)return;
+    if((run.role??'assistant')!=='assistant'||!run.resolveTasks)throw Error('task_ref_unavailable');
+    const items=await run.resolveTasks();
+    check();
+    receipts.observed('session_list',{ok:true,items});
+    frames.tasks=taskRefReminder(items);
+  }
   // Keep the first outcome even on an uncertain failure. A second tool name
   // or call ID must not replay a write within the same user turn.
   const attemptedAssignments = new Map();
@@ -1597,7 +1606,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     let attemptedRefit=false;
     let reminder;
     for(;;) {
-      reminder=(agent==='task'||agent==='assistant'?frames.selection??'':'')+turnState+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
+      reminder=(agent==='assistant'?frames.tasks??'':'')+(agent==='task'||agent==='assistant'?frames.selection??'':'')+turnState+(visual?widgetGuide:'')+reminders+(snapshot?.text??'')+notices;
       try {
         plan=planRequest(model,projectWidgets(messages),tools,file,agent,{usage,sessionId,frame,system:plannedSystem,reminder,optionalState:!!(snapshot?.text||notices)});
         break;
@@ -1967,11 +1976,13 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       }
       if(!run.peerOnly && (agent==='task' || agent==='assistant') && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
       if(!depth && frames.validateSelections)await frames.validateSelections();
+      if(!depth && run.taskRefs)await refreshTasks();
       const { segments: stepSegments, actions, offered, discover } = await streamOnce(model, messages,
         throughSend && agent==='assistant' && (run.webDenied || repairing)
           ? tools.filter(t=>t.name==='send_to_user')
           : run.webDenied ? [] : budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
       if(!depth && frames.validateSelections)await frames.validateSelections();
+      if(!depth && run.taskRefs)await refreshTasks();
       if(!depth) frames.children?.acknowledge();
       if(agent==='child' && run.steering?.take) {
         const added=run.steering.take();
@@ -2051,8 +2062,9 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       }
       if (agent === 'assistant' && !depth && (chief || createTask)) {
         const send = actions.length === 1 && actions[0].name === 'send_to_user' ? actions[0].params.content : null;
-        const prose = receipts.claims(stepSegments);
-        const published = Array.isArray(send) && send.every(x=>typeof x==='string') && receipts.claims(send);
+        const prose = receipts.claims(stepSegments) || await invalidTaskLinks(stepSegments,run.validateTaskLinks);
+        const published = Array.isArray(send) && send.every(x=>typeof x==='string') &&
+          (receipts.claims(send) || await invalidTaskLinks(send,run.validateTaskLinks));
         if (prose) stepSegments.length = 0;
         if (guarded && published && !askedForDelivery) {
           // Existing receipt validation is a safety boundary. Let the model
@@ -2157,6 +2169,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       if(agent==='task' && checklist && action.name==='todowrite'){
         const sequence=++toolSequence;
         emitToolCall({phase:'started',sequence,name:action.name});
+        check();
         const result=checklist.write(action.params);
         const content=JSON.stringify(result);
         emitToolCall({phase:'finished',sequence,name:action.name,status:result.ok?'completed':'failed',result:content});

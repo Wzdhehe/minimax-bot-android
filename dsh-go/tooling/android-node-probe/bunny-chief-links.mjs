@@ -333,6 +333,16 @@ export function chiefLinks({ notifyPeer, db, main, scope, selected, read, repo, 
         journal.finish('peer',entry.item,entry.proof);
       db.prepare('DELETE FROM bunny_chief_inbox WHERE owner=? AND target=?').run(main, session);
     },
+    traces(views) {
+      const visible=new Map(views.map(t=>[t.sessionId,t.worklineId]));
+      const result=new Map();
+      for(const {old,child,project} of db.prepare("SELECT old,child,project FROM bunny_chief_links WHERE owner=? AND status='done'").all(main)){
+        if(!visible.has(old)||!visible.has(child)||visible.get(old)!==project||visible.get(child)!==project)continue;
+        result.set(old,{...result.get(old),successor:child});
+        result.set(child,{...result.get(child),takes_over:old});
+      }
+      return result;
+    },
     trace(session) {
       const link = row(session);
       const prior = db

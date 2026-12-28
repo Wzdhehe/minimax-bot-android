@@ -38,6 +38,25 @@ scenario=r"""
                 assert [x['id'] for x in rows if x['text']=='正在核对报价']==[bubble['id']]
                 assert not any('未发布的模型草稿' in x['text'] for x in rows)
                 assert sum('#bunny/task/' in x['text'] for x in rows)==1
+                first_task,=request('bunny/tasks',{})['tasks']
+                sid=first_task['sessionId']
+                source=next(x for x in rows if x['text']=='派发任务核实手机报价')
+                assert first_task['originMessageId']==source['id'] and 'todos' not in first_task,first_task
+                linked=request('bunny/tasks',dict(originMessageId=source['id']))
+                assert [x['sessionId'] for x in linked['tasks']]==[sid]
+                assert not request('bunny/tasks',dict(originMessageId='missing'))['tasks']
+                directory=request('bunny/recall',dict(op='directory'))['tasks']
+                assert directory[0]['originMessageId']==source['id']
+                detail=request('bunny/task',dict(sessionId=sid))['task']
+                assert detail['originMessageId']==source['id'] and detail['todos']==[],detail
+                origin=request('bunny/recall',dict(op='read',message_id=detail['originHistoryId']))
+                assert origin['item']['text']==source['text']
+                assert request('bunny/send',dict(text='x',taskRefs=[dict(sessionId='mvs_fake')]),expect=409)['error']=='task_ref_unavailable'
+                link='[手机报价](#bunny/task/'+sid+')'
+                action('send_to_user',dict(content=[link],end_turn=True))
+                request('bunny/send',dict(text='打开原任务',taskRefs=[dict(sessionId=sid)]))
+                reply=wait_for('completed')['messages']
+                assert reply[-2]['taskRefs']==[dict(sessionId=sid)] and link in reply[-1]['text'],reply[-2:]
             if step == 3:
                 words='核对笔记本价格，禁止浏览器'
                 action('bunny_task_space_create',dict(name='报价核验',goal='仅核实笔记本价格'))
@@ -59,6 +78,10 @@ scenario=r"""
                 board=request('bunny/spaces',dict(op='list'))
                 jobs=[t for t in board['tasks'] if t.get('spaceId')==project]
                 assert len(jobs)==1 and jobs[0]['id'] in str(current['messages'][-2:]),jobs
+                original=next(x for x in current['messages'] if x['text']==words)
+                assert jobs[0]['originMessageId']==original['id'],jobs
+                assert jobs[0]['sessionId']==jobs[0]['id'] and jobs[0]['todoTotal']==0
+                assert request('bunny/send',dict(text='x',taskRefs=[dict(sessionId=jobs[0]['id'])]),expect=409)['error']=='task_ref_unavailable'
 """
 exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
 print('PASS: provider failure, progress replay, stop, confirmed dispatch, cold history')

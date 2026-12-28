@@ -1409,3 +1409,6 @@ fix/v11-combined 从 42fed1c6 合入 A 7087d758、B 2802ea15、C e0d9166e。主�
 
 ## V12 A 工作台第一阶段
 基于 fix/v11-combined 685b0a63。工作台读取真实 todowrite 快照，模型提醒和文件游标保留七天期限，历史清除同步删快照。会话、归属、运行状态、事件序号、标题和列表文件元数据批量读取。合成 Node 168 项通过，未测手机。后续补来源和引用。
+
+## V12 A 工作台第二阶段
+新增主聊来源双向定位、只读 taskRefs、依赖派工与审批原文关联。B/C、主控见 [V12 工作台接口、测试与边界](qa/v12-workbench-runtime.md)。联合 Node 604 通过，Linux Preview workbench、chat、dispatch-browser、chief 四脚本通过。Chief 模拟草稿补齐 send_to_user，原断言保留。无 Flutter 产品改动、真机或 APK 验证。

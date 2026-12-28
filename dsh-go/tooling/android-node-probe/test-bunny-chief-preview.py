@@ -28,6 +28,7 @@ recovery='''
                 request('bunny/spaces',dict(op='settings',slots=2,autoWake=True,autoReview=True,autoRework=True,revision=board()['revision']))
                 action('assignment_create',dict(title='Phone C',content='Recover phone research',user_words='Delegate recovery for phone C',request_id='phone-c',done_when=['check evidence']))
                 response('Assigned task')
+                action('send_to_user',dict(content=['已记录'],end_turn=True))
                 request('bunny/send',dict(text='Delegate recovery for phone C'))
                 wait_for('completed')
                 sid,=[t['id'] for t in board()['tasks'] if t['state']=='running']
@@ -104,6 +105,7 @@ dependencies='''
                 sid,=[t['id'] for t in board()['tasks'] if t['state']=='running']
                 action('assignment_create',dict(prompt='Compare the verified result',depends_on=[sid],done_when=['check evidence']))
                 response('Waiting for A')
+                action('send_to_user',dict(content=['Waiting for A'],end_turn=True))
                 wait_for('completed')
                 assert len(board()['tasks'])==1
                 response(json.dumps(dict(verdict='pass',reason='Checked')))
@@ -114,6 +116,7 @@ dependencies='''
                 parent=request('bunny/task',dict(sessionId=sid))['task']
                 childTask=request('bunny/task',dict(sessionId=other))['task']
                 assert parent['worklineId']==childTask['worklineId']
+                assert parent['originMessageId'] and parent['originMessageId']==childTask['originMessageId']
                 assert parent['userWords']=='分别调研三款手机规格',parent['userWords']
                 assert 'shop.example/a' in childTask['goal']
                 response(json.dumps(dict(verdict='pass',reason='Checked')))
@@ -130,6 +133,13 @@ dependencies='''
                 usage=board()['usage']
                 assert usage['autoReview']==3 and usage['wake']==1,usage
                 assert replies.count('Done')==1,usage
+                refs=[dict(sessionId=sid),dict(sessionId=other)]
+                links='[调查](#bunny/task/'+sid+') 与 [比较](#bunny/task/'+other+')'
+                action('send_to_user',dict(content=[links],end_turn=True))
+                request('bunny/send',dict(text='对照两项任务',dispatchProject=childTask['worklineId'],taskRefs=refs))
+                result=wait_for('completed')['messages']
+                assert result[-2]['taskRefs']==refs and result[-1]['text']==links,result[-2:]
+                assert len(board()['tasks'])==2
                 # The first acceptance attempt must not open a card before reading the verdict.
                 action('assignment_summary',dict(items=[dict(session_id=other,summary='Checked size')]))
                 action('assignment_claim_verdict',dict(session_id=other))
@@ -139,6 +149,7 @@ dependencies='''
                 card=row['ask']['permission']
                 assert card['action']=='assignment_summary'
                 response('Keep it open')
+                action('send_to_user',dict(content=['Keep it open'],end_turn=True))
                 request('bunny/send',dict(text='Deny',askId=row['id'],permission=dict(decision='deny',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
                 wait_for('completed')
@@ -151,6 +162,7 @@ dependencies='''
                 assert board()['usage']['review']==0
                 response(json.dumps(dict(verdict='pass',reason='Reviewed size')))
                 response('Rechecked')
+                action('send_to_user',dict(content=['Rechecked'],end_turn=True))
                 request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
                 wait_for('completed')
@@ -163,6 +175,7 @@ dependencies='''
                 assert card['action']=='session_send'
                 assert board()['usage']['task']==2
                 response('Reference submitted')
+                action('send_to_user',dict(content=['Reference submitted'],end_turn=True))
                 raw(providers[-4],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Reference checked'))])
                 request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
@@ -182,6 +195,7 @@ steering='''
                     return request('bunny/spaces',dict(op='list'))
                 action('assignment_create',dict(prompt='Check the display',done_when=['check evidence']))
                 response('Assigned task')
+                action('send_to_user',dict(content=['已记录'],end_turn=True))
                 request('bunny/send',dict(text='Delegate recovery for phone C'))
                 wait_for('completed')
                 sid,=[t['id'] for t in board()['tasks'] if t['state']=='running']
@@ -203,6 +217,7 @@ chief_steer='''
                 assert card['action']=='assignment_send' and card['params']['next_turn'] is False
                 assert not request('bunny/task',dict(sessionId=sid))['task'].get('queuedMessages')
                 response('Correction requested')
+                action('send_to_user',dict(content=['Correction requested'],end_turn=True))
                 request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
                 wait_for('completed')

@@ -426,7 +426,7 @@ export function createBunnyAssignments({
     if (!spaceId) return undefined;
     let rows;
     try { rows = spaces ?? await listSpaces(); } catch { return { id: spaceId, name: spaceId }; }
-    const row = rows.find(item => item?.id === spaceId);
+    const row = spaces ? spaces.get(spaceId) : rows.find(item => item?.id === spaceId);
     return row ? { id: row.id, name: row.name ?? row.id, ...(row.goal ? {goal:row.goal} : {}) } : { id: spaceId, name: spaceId };
   }
 
@@ -835,7 +835,7 @@ export function createBunnyAssignments({
     }
     const links=spaceLinks?.();
     const pending=heldRequests?.();
-    const spaces=await listSpaces().catch(()=>[]);
+    const spaces=new Map((await listSpaces().catch(()=>[])).map(s=>[s.id,s]));
     for (const row of visible) {
       if (pending ? pending.has(row.assignment.requestId) : held(row.assignment.requestId)) continue;
       let session;

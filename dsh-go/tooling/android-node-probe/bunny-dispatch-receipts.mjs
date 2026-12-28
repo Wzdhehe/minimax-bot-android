@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Turn-local evidence. Neither history nor a model-authored tool result is a receipt.
 const claim = /(?:^|[\s.,!?:，。！：；、*—-])(?:dispatched|delegated|assigned|queued|launched|created|started)\b[^.!?\n]{0,55}\b(?:tasks?|assignments?|jobs?|mvs_\w+)|\b(?:task|assignment|job)s?\b[^.!?\n]{0,45}\b(?:dispatched|delegated|queued|launched|created|started)\b|(?:已经?|成功|刚刚|已为您)(?:为你|帮你|成功|经|向后台|在后台|将.{1,16}){0,2}(?:派发|派工|下发|分派|委派|指派|交给后台|安排.{0,8}任务|(?:创建|启动|提交|开启).{0,12}任务)|(?:派工|派发|分派|任务创建|任务启动)(?:成功|完成|了)|任务.{0,12}已(?:入队|排队|启动|创建|开始执行)/iu;
+export async function invalidTaskLinks(parts,validate) {
+  if(!validate)return false;
+  const ids=new Set();
+  for(const text of parts)for(const m of text.matchAll(/(?:#bunny\/task\/|bunny:\/\/task\/)([\w-]+)/gi))ids.add(m[1]);
+  if(!ids.size)return false;
+  return ids.size>64 || !(await validate([...ids]));
+}
+
 export function dispatchReceipts() {
   const ids = new Set(), reused = new Set(), known = new Set();
   let deferred = false, failed = false;
@@ -31,7 +39,7 @@ export function dispatchReceipts() {
     claims(parts) {
       const body = parts.join(' ').normalize('NFKC').replace(/[\p{Cf}*]/gu,'');
       // An existing task may be linked after a host lookup. It is never a new receipt.
-      for (const m of body.matchAll(/#bunny\/task\/([\w-]+)|\b(mvs_[\w-]+)|\btaskId\s*[:=]\s*([\w-]+)/gi)) {
+      for (const m of body.matchAll(/(?:#bunny\/task\/|bunny:\/\/task\/)([\w-]+)|\b(mvs_[\w-]+)|\btaskId\s*[:=]\s*([\w-]+)/gi)) {
         const id=m[1]??m[2]??m[3];
         if (!ids.has(id) && !known.has(id)) return true;
       }
