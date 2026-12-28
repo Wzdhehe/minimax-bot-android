@@ -1,0 +1,144 @@
+TAP version 13
+# (node:3370) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: bound references: disabled, enabled, conflict, stale queue, cross-account, restart, uninstall
+ok 1 - bound references: disabled, enabled, conflict, stale queue, cross-account, restart, uninstall
+  ---
+  duration_ms: 86.720644
+  type: 'test'
+  ...
+# Subtest: main send preserves text, quote and retry refs, legacy send never queries catalog
+ok 2 - main send preserves text, quote and retry refs, legacy send never queries catalog
+  ---
+  duration_ms: 21.991051
+  type: 'test'
+  ...
+# Subtest: assistant real skill → approve discovery → approve invocation → model receives echo
+ok 3 - assistant real skill → approve discovery → approve invocation → model receives echo
+  ---
+  duration_ms: 67.738393
+  type: 'test'
+  ...
+# Subtest: task real skill → approve discovery → approve invocation → model receives echo
+ok 4 - task real skill → approve discovery → approve invocation → model receives echo
+  ---
+  duration_ms: 31.9947
+  type: 'test'
+  ...
+# Subtest: queued / disable fences v11-demo
+ok 5 - queued / disable fences v11-demo
+  ---
+  duration_ms: 12.885241
+  type: 'test'
+  ...
+# Subtest: queued / uninstall fences v11-demo
+ok 6 - queued / uninstall fences v11-demo
+  ---
+  duration_ms: 6.997703
+  type: 'test'
+  ...
+# Subtest: queued / switch fences v11-demo
+ok 7 - queued / switch fences v11-demo
+  ---
+  duration_ms: 7.281973
+  type: 'test'
+  ...
+# Subtest: queued / cancel fences v11-demo
+ok 8 - queued / cancel fences v11-demo
+  ---
+  duration_ms: 8.370798
+  type: 'test'
+  ...
+# Subtest: queued / rotate fences v11-demo
+ok 9 - queued / rotate fences v11-demo
+  ---
+  duration_ms: 6.784715
+  type: 'test'
+  ...
+# Subtest: approved / disable fences v11-demo
+ok 10 - approved / disable fences v11-demo
+  ---
+  duration_ms: 10.656768
+  type: 'test'
+  ...
+# Subtest: approved / uninstall fences v11-demo
+ok 11 - approved / uninstall fences v11-demo
+  ---
+  duration_ms: 9.311205
+  type: 'test'
+  ...
+# Subtest: approved / switch fences v11-demo
+ok 12 - approved / switch fences v11-demo
+  ---
+  duration_ms: 15.079219
+  type: 'test'
+  ...
+# Subtest: approved / cancel fences v11-demo
+ok 13 - approved / cancel fences v11-demo
+  ---
+  duration_ms: 9.550932
+  type: 'test'
+  ...
+# Subtest: approved / rotate fences v11-demo
+ok 14 - approved / rotate fences v11-demo
+  ---
+  duration_ms: 10.157666
+  type: 'test'
+  ...
+# Subtest: streaming / disable fences v11-demo
+ok 15 - streaming / disable fences v11-demo
+  ---
+  duration_ms: 15.057118
+  type: 'test'
+  ...
+# Subtest: streaming / uninstall fences v11-demo
+ok 16 - streaming / uninstall fences v11-demo
+  ---
+  duration_ms: 11.502608
+  type: 'test'
+  ...
+# Subtest: streaming / switch fences v11-demo
+ok 17 - streaming / switch fences v11-demo
+  ---
+  duration_ms: 14.402245
+  type: 'test'
+  ...
+# Subtest: streaming / cancel fences v11-demo
+ok 18 - streaming / cancel fences v11-demo
+  ---
+  duration_ms: 11.121596
+  type: 'test'
+  ...
+# Subtest: streaming / rotate fences v11-demo
+ok 19 - streaming / rotate fences v11-demo
+  ---
+  duration_ms: 9.389731
+  type: 'test'
+  ...
+# Subtest: MCP-only plugin remains selectable without loading the disabled Skill
+ok 20 - MCP-only plugin remains selectable without loading the disabled Skill
+  ---
+  duration_ms: 6.063418
+  type: 'test'
+  ...
+# Subtest: missing adapter fails closed for selections only
+ok 21 - missing adapter fails closed for selections only
+  ---
+  duration_ms: 0.245659
+  type: 'test'
+  ...
+# Subtest: ordinary chat stays local to the model and a stale model turn cannot request discovery
+ok 22 - ordinary chat stays local to the model and a stale model turn cannot request discovery
+  ---
+  duration_ms: 11.383456
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 832.088387

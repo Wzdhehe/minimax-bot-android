@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: Ubuntu on-demand: unavailable guest stays offline, approved plan/execute works, denial and lost lease reclaim
+ok 1 - Ubuntu on-demand: unavailable guest stays offline, approved plan/execute works, denial and lost lease reclaim
+  ---
+  duration_ms: 14.049668
+  type: 'test'
+  ...
+# Subtest: Node idle residual: staging unref timer, diagnostics sampler and plugin store exit without keeping process alive
+ok 2 - Node idle residual: staging unref timer, diagnostics sampler and plugin store exit without keeping process alive
+  ---
+  duration_ms: 40.526002
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 364.134665

@@ -1,0 +1,90 @@
+TAP version 13
+# (node:3478) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: identical reinstall must not inherit the original connector binding
+ok 1 - identical reinstall must not inherit the original connector binding
+  ---
+  duration_ms: 62.044506
+  type: 'test'
+  ...
+# Subtest: composer lifecycle, projection, retry, account and per-skill revocation
+ok 2 - composer lifecycle, projection, retry, account and per-skill revocation
+  ---
+  duration_ms: 33.474764
+  type: 'test'
+  ...
+# Subtest: role winners match the actual model turn, no silent fallback
+ok 3 - role winners match the actual model turn, no silent fallback
+  ---
+  duration_ms: 8.013991
+  type: 'test'
+  ...
+# Subtest: tool-only plugin visibility, no publication-time reads
+ok 4 - tool-only plugin visibility, no publication-time reads
+  ---
+  duration_ms: 13.815509
+  type: 'test'
+  ...
+# Subtest: Git review matches MobileBridge installed revision and binds candidate bytes
+ok 5 - Git review matches MobileBridge installed revision and binds candidate bytes
+  ---
+  duration_ms: 91.809932
+  type: 'test'
+  ...
+# Subtest: stale store cannot overwrite another installation or delete its rollback
+ok 6 - stale store cannot overwrite another installation or delete its rollback
+  ---
+  duration_ms: 32.102521
+  type: 'test'
+  ...
+# Subtest: abort in publication, disk failure and account changes cannot finalize an upgrade
+ok 7 - abort in publication, disk failure and account changes cannot finalize an upgrade
+  ---
+  duration_ms: 40.160074
+  type: 'test'
+  ...
+# Subtest: empty explicit tool list, missing transport and unsupported endpoints have actionable metadata
+ok 8 - empty explicit tool list, missing transport and unsupported endpoints have actionable metadata
+  ---
+  duration_ms: 30.031833
+  type: 'test'
+  ...
+# Subtest: host account guard stops a queued or publishing write without replacing the previous row
+ok 9 - host account guard stops a queued or publishing write without replacing the previous row
+  ---
+  duration_ms: 13.348937
+  type: 'test'
+  ...
+# Subtest: market install cannot be replaced locally or replayed after reinstall
+ok 10 - market install cannot be replaced locally or replayed after reinstall
+  ---
+  duration_ms: 66.804669
+  type: 'test'
+  ...
+# Subtest: v11-demo: choosing is inert; mocked echo needs service binding, discovery and separate approval
+ok 11 - v11-demo: choosing is inert; mocked echo needs service binding, discovery and separate approval
+  ---
+  duration_ms: 42.517297
+  type: 'test'
+  ...
+# Subtest: stale confirmations and explicit mutation preconditions cannot act on a replacement
+ok 12 - stale confirmations and explicit mutation preconditions cannot act on a replacement
+  ---
+  duration_ms: 23.011879
+  type: 'test'
+  ...
+# Subtest: archive scratch is retired after success and failure without touching sibling files
+ok 13 - archive scratch is retired after success and failure without touching sibling files
+  ---
+  duration_ms: 92.614144
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 711.0907

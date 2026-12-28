@@ -1,0 +1,30 @@
+TAP version 13
+# (node:4729) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: permission matrix: local mutations follow mode; external/device/network tools always require approval
+ok 1 - permission matrix: local mutations follow mode; external/device/network tools always require approval
+  ---
+  duration_ms: 3.018689
+  type: 'test'
+  ...
+# Subtest: permission store: exact card binding, one-time claims, expiry, revocation, interrupted recovery and receipt redaction
+ok 2 - permission store: exact card binding, one-time claims, expiry, revocation, interrupted recovery and receipt redaction
+  ---
+  duration_ms: 7.350613
+  type: 'test'
+  ...
+# Subtest: approval queue, ask expiry, duplicate/late responses and error-code boundary
+ok 3 - approval queue, ask expiry, duplicate/late responses and error-code boundary
+  ---
+  duration_ms: 1.691109
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 979.75172

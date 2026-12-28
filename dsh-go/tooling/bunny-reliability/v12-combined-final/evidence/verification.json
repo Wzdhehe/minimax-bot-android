@@ -1,0 +1,185 @@
+{
+  "generatedAt": "2026-12-28T16:52:49.157Z",
+  "ok": true,
+  "failed": 0,
+  "checks": 21,
+  "results": [
+    {
+      "name": "independent tests: files>=9",
+      "ok": true,
+      "detail": {
+        "files": 9,
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "name": "independent tests: all pass, no fail/skip",
+      "ok": true,
+      "detail": {
+        "files": 9,
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "name": "independent tests: every exit code 0",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "independent TAP archived per test",
+      "ok": true,
+      "detail": {
+        "tap": 9,
+        "rows": 9
+      }
+    },
+    {
+      "name": "reference regression: all pass",
+      "ok": true,
+      "detail": {
+        "files": 13,
+        "tests": 169,
+        "pass": 169,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "name": "reference regression: >=169 tests",
+      "ok": true,
+      "detail": 169
+    },
+    {
+      "name": "soak: real wall clock >= 3600s",
+      "ok": true,
+      "detail": 3960.03
+    },
+    {
+      "name": "soak: zero errors",
+      "ok": true,
+      "detail": {
+        "errors": 0,
+        "errorList": []
+      }
+    },
+    {
+      "name": "soak: fixture bounded and temp dir removed",
+      "ok": true,
+      "detail": {
+        "bounded": true,
+        "permissionCleanupEvery": 50,
+        "tempDirRemoved": true
+      }
+    },
+    {
+      "name": "soak: permission rows bounded <= 100",
+      "ok": true,
+      "detail": {
+        "permissions": 37,
+        "plugins": 2
+      }
+    },
+    {
+      "name": "soak: plugin rows bounded <= 128",
+      "ok": true,
+      "detail": {
+        "permissions": 37,
+        "plugins": 2
+      }
+    },
+    {
+      "name": "soak analysis present",
+      "ok": true,
+      "detail": {
+        "samples": 263
+      }
+    },
+    {
+      "name": "soak: heap last quartile within +200% of first quartile",
+      "ok": true,
+      "detail": {
+        "first": 26906169,
+        "last": 35158208,
+        "growth": 0.3066969140051116
+      }
+    },
+    {
+      "name": "redaction scan: no credential/SECRET markers in evidence/docs",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "redaction scan: TAP clean",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "diagnostics vocabulary: server codes accepted by Dart",
+      "ok": true,
+      "detail": {
+        "server": 65,
+        "dart": 129,
+        "missing": []
+      }
+    },
+    {
+      "name": "diagnostics vocabulary: server tools accepted by Dart",
+      "ok": true,
+      "detail": {
+        "server": 49,
+        "dart": 50,
+        "missing": []
+      }
+    },
+    {
+      "name": "diagnostics vocabulary: roles accepted by Dart",
+      "ok": true,
+      "detail": {
+        "dart": [
+          "assistant",
+          "task"
+        ]
+      }
+    },
+    {
+      "name": "diagnostics vocabulary: stages accepted by Dart",
+      "ok": true,
+      "detail": {
+        "dart": [
+          "turn",
+          "executor",
+          "approval",
+          "tool",
+          "model"
+        ]
+      }
+    },
+    {
+      "name": "diagnostics vocabulary: modes accepted by Dart",
+      "ok": true,
+      "detail": {
+        "dart": [
+          "default",
+          "auto",
+          "bypassPermissions"
+        ]
+      }
+    },
+    {
+      "name": "only the two allowed directories are changed",
+      "ok": true,
+      "detail": {
+        "changed": 58,
+        "bad": []
+      }
+    }
+  ]
+}

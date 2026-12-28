@@ -1,0 +1,60 @@
+{
+  "tag": "soak",
+  "pid": 1559,
+  "durationSecRequested": 3960,
+  "startedAt": 1798472663031,
+  "startedAtIso": "2026-12-28T15:44:23.031Z",
+  "endedAt": 1798476623061,
+  "endedAtIso": "2026-12-28T16:50:23.061Z",
+  "actualDurationMs": 3960030,
+  "actualDurationSec": 3960.03,
+  "iterations": 35736,
+  "errors": 0,
+  "errorList": [],
+  "cleanupCount": 715,
+  "pluginSwitches": 1430,
+  "features": {
+    "plugin_owner_switch": 1430,
+    "plugin_store": 35736,
+    "permission_store": 35736,
+    "permission_matrix": 35736,
+    "web_tools": 35736,
+    "publication": 7148,
+    "diagnostics": 11912,
+    "fixture_cleanup": 715,
+    "plugin_install": 1
+  },
+  "samples": 263,
+  "firstSample": {
+    "at": 1798472663558,
+    "rss": 91770880,
+    "heapUsed": 18780184,
+    "external": 4054153,
+    "arrayBuffers": 602634,
+    "iterations": 1,
+    "errors": 0
+  },
+  "finalSample": {
+    "at": 1798476623042,
+    "rss": 167219200,
+    "heapUsed": 37423936,
+    "external": 22352761,
+    "arrayBuffers": 18908130,
+    "iterations": 35736,
+    "errors": 0
+  },
+  "peakRssBytes": 167219200,
+  "minRssBytes": 91652096,
+  "peakHeapUsedBytes": 46654984,
+  "finalDbBytes": 73728,
+  "finalRows": {
+    "permissions": 37,
+    "plugins": 2
+  },
+  "publishCalls": 14296,
+  "fixture": {
+    "bounded": true,
+    "permissionCleanupEvery": 50,
+    "tempDirRemoved": true
+  }
+}

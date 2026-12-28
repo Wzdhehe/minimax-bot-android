@@ -1,0 +1,84 @@
+TAP version 13
+# (node:3409) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Android MCP through real coordinator, permissions and mocked native stream
+ok 1 - Android MCP through real coordinator, permissions and mocked native stream
+  ---
+  duration_ms: 46.886629
+  type: 'test'
+  ...
+# Subtest: plugin consent bound to exact manifest and unavailable from children or PTC
+ok 2 - plugin consent bound to exact manifest and unavailable from children or PTC
+  ---
+  duration_ms: 2.064106
+  type: 'test'
+  ...
+# Subtest: native calendar stays opt-in, scoped, bounded and approved even in full access
+ok 3 - native calendar stays opt-in, scoped, bounded and approved even in full access
+  ---
+  duration_ms: 4.97237
+  type: 'test'
+  ...
+# Subtest: device tools require scoped consent and exact alarm time and label, even in bypass mode
+ok 4 - device tools require scoped consent and exact alarm time and label, even in bypass mode
+  ---
+  duration_ms: 7.442444
+  type: 'test'
+  ...
+# Subtest: live location is gated by scope, precise permission, switch and generation
+ok 5 - live location is gated by scope, precise permission, switch and generation
+  ---
+  duration_ms: 1.593627
+  type: 'test'
+  ...
+# Subtest: task approval projects only a device binding and visible question
+ok 6 - task approval projects only a device binding and visible question
+  ---
+  duration_ms: 1.745791
+  type: 'test'
+  ...
+# Subtest: late catalogue cannot replace newer owner, failed lookup retires stale tools
+ok 7 - late catalogue cannot replace newer owner, failed lookup retires stale tools
+  ---
+  duration_ms: 1.013072
+  type: 'test'
+  ...
+# Subtest: approval cannot be replayed against a native connector
+ok 8 - approval cannot be replayed against a native connector
+  ---
+  duration_ms: 0.788102
+  type: 'test'
+  ...
+# Subtest: unsupported stream response closes handle immediately without remote retry
+ok 9 - unsupported stream response closes handle immediately without remote retry
+  ---
+  duration_ms: 1.596292
+  type: 'test'
+  ...
+# Subtest: task plugin discovery, simultaneous requests, separate invocation approval and late disconnect
+ok 10 - task plugin discovery, simultaneous requests, separate invocation approval and late disconnect
+  ---
+  duration_ms: 46.707245
+  type: 'test'
+  ...
+# Subtest: identical concurrent catalogues keep both session views without crossing sessions
+ok 11 - identical concurrent catalogues keep both session views without crossing sessions
+  ---
+  duration_ms: 1.4351
+  type: 'test'
+  ...
+# Subtest: native failures use only safe codes and never echo device data
+ok 12 - native failures use only safe codes and never echo device data
+  ---
+  duration_ms: 1.184443
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 361.604198

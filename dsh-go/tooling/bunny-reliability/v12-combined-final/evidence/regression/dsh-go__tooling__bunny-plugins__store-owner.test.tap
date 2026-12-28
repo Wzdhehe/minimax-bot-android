@@ -1,0 +1,48 @@
+TAP version 13
+# (node:3448) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: same id, distinct contents, receipts and rollback across switch, logout, restart and deletion
+ok 1 - same id, distinct contents, receipts and rollback across switch, logout, restart and deletion
+  ---
+  duration_ms: 195.579905
+  type: 'test'
+  ...
+# Subtest: V1 unowned records preserved unchanged, only APK builtin is device-wide
+ok 2 - V1 unowned records preserved unchanged, only APK builtin is device-wide
+  ---
+  duration_ms: 66.491293
+  type: 'test'
+  ...
+# Subtest: queued, pre-publish, in-publish and ABA fences prevent stale writes or compensation into B
+ok 3 - queued, pre-publish, in-publish and ABA fences prevent stale writes or compensation into B
+  ---
+  duration_ms: 36.549519
+  type: 'test'
+  ...
+# Subtest: market authorization result is fenced at download start, in-flight update and relogin
+ok 4 - market authorization result is fenced at download start, in-flight update and relogin
+  ---
+  duration_ms: 67.291749
+  type: 'test'
+  ...
+# Subtest: device and standalone skill edits do not republish remote snapshot or transfer receipts
+ok 5 - device and standalone skill edits do not republish remote snapshot or transfer receipts
+  ---
+  duration_ms: 35.336743
+  type: 'test'
+  ...
+# Subtest: switch at SQLite write barrier rolls back package and backup without publishing A into B
+ok 6 - switch at SQLite write barrier rolls back package and backup without publishing A into B
+  ---
+  duration_ms: 64.467273
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 682.121912

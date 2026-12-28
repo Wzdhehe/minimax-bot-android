@@ -1,0 +1,282 @@
+TAP version 13
+# (node:3318) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: tasks start serially, consume pendingStart and keep the next task queued
+ok 1 - tasks start serially, consume pendingStart and keep the next task queued
+  ---
+  duration_ms: 23.39778
+  type: 'test'
+  ...
+# Subtest: deadline closes the original Ask but a fresh instruction can resume work
+ok 2 - deadline closes the original Ask but a fresh instruction can resume work
+  ---
+  duration_ms: 11.274753
+  type: 'test'
+  ...
+# Subtest: an ask waits, releases the slot and resumes only after an atomic answer
+ok 3 - an ask waits, releases the slot and resumes only after an atomic answer
+  ---
+  duration_ms: 9.187503
+  type: 'test'
+  ...
+# Subtest: permission waits, claims once and resumes with the exact approved action
+ok 4 - permission waits, claims once and resumes with the exact approved action
+  ---
+  duration_ms: 15.874225
+  type: 'test'
+  ...
+# Subtest: append is idempotent, queues behind the active round and reopens a completed assignment
+ok 5 - append is idempotent, queues behind the active round and reopens a completed assignment
+  ---
+  duration_ms: 9.87617
+  type: 'test'
+  ...
+# Subtest: cancel stops only the chosen task, closes its assignment and starts the next task
+ok 6 - cancel stops only the chosen task, closes its assignment and starts the next task
+  ---
+  duration_ms: 7.3926
+  type: 'test'
+  ...
+# Subtest: an unavailable task model fails truthfully without falling back or submitting
+ok 7 - an unavailable task model fails truthfully without falling back or submitting
+  ---
+  duration_ms: 4.330239
+  type: 'test'
+  ...
+# Subtest: recovery never replays an interrupted round and still starts unattempted tasks
+ok 8 - recovery never replays an interrupted round and still starts unattempted tasks
+  ---
+  duration_ms: 6.385519
+  type: 'test'
+  ...
+# Subtest: waiting requests survive restart and expired permissions fail closed
+ok 9 - waiting requests survive restart and expired permissions fail closed
+  ---
+  duration_ms: 16.081141
+  type: 'test'
+  ...
+# Subtest: listRequests rejects an invalid filter and close stops an active round without switching to failed
+ok 10 - listRequests rejects an invalid filter and close stops an active round without switching to failed
+  ---
+  duration_ms: 2.854643
+  type: 'test'
+  ...
+# Subtest: a late cancel keeps terminal states and never rewrites the official completion
+ok 11 - a late cancel keeps terminal states and never rewrites the official completion
+  ---
+  duration_ms: 4.238338
+  type: 'test'
+  ...
+# Subtest: scheduler records round, request, answer and result events through the projection store
+ok 12 - scheduler records round, request, answer and result events through the projection store
+  ---
+  duration_ms: 13.703079
+  type: 'test'
+  ...
+# Subtest: permission projections, denial and cancelled waiting requests are recorded without secrets
+ok 13 - permission projections, denial and cancelled waiting requests are recorded without secrets
+  ---
+  duration_ms: 14.372269
+  type: 'test'
+  ...
+# Subtest: terminal transitions notify onTaskEnded and isolate a failing callback
+ok 14 - terminal transitions notify onTaskEnded and isolate a failing callback
+  ---
+  duration_ms: 4.3737
+  type: 'test'
+  ...
+# Subtest: task follow-up keeps its own quote and attachment through the queue and retry
+ok 15 - task follow-up keeps its own quote and attachment through the queue and retry
+  ---
+  duration_ms: 4.474178
+  type: 'test'
+  ...
+# Subtest: task file grants survive the queue and retire once after execution or cancellation
+ok 16 - task file grants survive the queue and retire once after execution or cancellation
+  ---
+  duration_ms: 5.705178
+  type: 'test'
+  ...
+# Subtest: interrupt advances queued messages in order without closing the conversation or reporting early
+ok 17 - interrupt advances queued messages in order without closing the conversation or reporting early
+  ---
+  duration_ms: 8.497525
+  type: 'test'
+  ...
+# Subtest: stop preserves the task, drops only its pending inputs and allows a fresh turn
+ok 18 - stop preserves the task, drops only its pending inputs and allows a fresh turn
+  ---
+  duration_ms: 6.244595
+  type: 'test'
+  ...
+# Subtest: queue edits use exact versions, full text and durable order, immediate append takes priority
+ok 19 - queue edits use exact versions, full text and durable order, immediate append takes priority
+  ---
+  duration_ms: 7.062193
+  type: 'test'
+  ...
+# Subtest: drag applies to normal dispatch and editing or cancelling releases only the selected grant
+ok 20 - drag applies to normal dispatch and editing or cancelling releases only the selected grant
+  ---
+  duration_ms: 8.391065
+  type: 'test'
+  ...
+# Subtest: bounded parallelism fills independent slots, preserves waits and drains on shrink
+ok 21 - bounded parallelism fills independent slots, preserves waits and drains on shrink
+  ---
+  duration_ms: 12.918614
+  type: 'test'
+  ...
+# Subtest: a queued follow-up never overlaps its own turn and cancellation stays local
+ok 22 - a queued follow-up never overlaps its own turn and cancellation stays local
+  ---
+  duration_ms: 4.320451
+  type: 'test'
+  ...
+# Subtest: unlimited admits six independent sessions without parallel turns on one session
+ok 23 - unlimited admits six independent sessions without parallel turns on one session
+  ---
+  duration_ms: 4.560269
+  type: 'test'
+  ...
+# Subtest: Chief mutation versions protect new queue entries and acceptance closes only the completed turn
+ok 24 - Chief mutation versions protect new queue entries and acceptance closes only the completed turn
+  ---
+  duration_ms: 4.752508
+  type: 'test'
+  ...
+# Subtest: automatic revision counts each completed turn once and permits further rounds
+ok 25 - automatic revision counts each completed turn once and permits further rounds
+  ---
+  duration_ms: 9.46425
+  type: 'test'
+  ...
+# Subtest: orphaned model read continues once without replay or approval
+ok 26 - orphaned model read continues once without replay or approval
+  ---
+  duration_ms: 4.078449
+  type: 'test'
+  ...
+# Subtest: resume admission rechecks the current model and respects settled or aborted turns
+ok 27 - resume admission rechecks the current model and respects settled or aborted turns
+  ---
+  duration_ms: 8.289916
+  type: 'test'
+  ...
+# Subtest: Chief V2 successor CAS rejects live, stale, revoked and already closed turns
+ok 28 - Chief V2 successor CAS rejects live, stale, revoked and already closed turns
+  ---
+  duration_ms: 4.804235
+  type: 'test'
+  ...
+# Subtest: peer wake has a private queue identity, rechecks eligibility and never enters memory capture
+ok 29 - peer wake has a private queue identity, rechecks eligibility and never enters memory capture
+  ---
+  duration_ms: 8.892022
+  type: 'test'
+  ...
+# Subtest: live steering consumes only immediate plain text in the same round, restores history and honors queue edits
+ok 30 - live steering consumes only immediate plain text in the same round, restores history and honors queue edits
+  ---
+  duration_ms: 6.236691
+  type: 'test'
+  ...
+# Subtest: restart after steering receipt never repeats the input or resumes using outdated instructions
+ok 31 - restart after steering receipt never repeats the input or resumes using outdated instructions
+  ---
+  duration_ms: 4.660156
+  type: 'test'
+  ...
+# Subtest: a queued approval already marked uncertain on restart is not executed
+ok 32 - a queued approval already marked uncertain on restart is not executed
+  ---
+  duration_ms: 5.296955
+  type: 'test'
+  ...
+# Subtest: interrupted approved turn retains the authoritative result: needs_review
+ok 33 - interrupted approved turn retains the authoritative result: needs_review
+  ---
+  duration_ms: 5.445212
+  type: 'test'
+  ...
+# Subtest: interrupted approved turn retains the authoritative result: executed
+ok 34 - interrupted approved turn retains the authoritative result: executed
+  ---
+  duration_ms: 4.846354
+  type: 'test'
+  ...
+# Subtest: interrupted approved turn retains the authoritative result: failed
+ok 35 - interrupted approved turn retains the authoritative result: failed
+  ---
+  duration_ms: 6.739139
+  type: 'test'
+  ...
+# Subtest: Chief approved assignment_send: steer
+ok 36 - Chief approved assignment_send: steer
+  ---
+  duration_ms: 5.170158
+  type: 'test'
+  ...
+# Subtest: Chief approved assignment_send: queue
+ok 37 - Chief approved assignment_send: queue
+  ---
+  duration_ms: 3.553528
+  type: 'test'
+  ...
+# Subtest: Chief approved assignment_send: disabled
+ok 38 - Chief approved assignment_send: disabled
+  ---
+  duration_ms: 3.27058
+  type: 'test'
+  ...
+# Subtest: Chief approved assignment_send: stale
+ok 39 - Chief approved assignment_send: stale
+  ---
+  duration_ms: 3.205548
+  type: 'test'
+  ...
+# Subtest: D: stop during approval retains instructions, recovery waits for explicit resume once
+ok 40 - D: stop during approval retains instructions, recovery waits for explicit resume once
+  ---
+  duration_ms: 8.47878
+  type: 'test'
+  ...
+# Subtest: D: approval expiry cannot implicitly run a pending instruction on restart
+ok 41 - D: approval expiry cannot implicitly run a pending instruction on restart
+  ---
+  duration_ms: 9.122542
+  type: 'test'
+  ...
+# Subtest: D: failed model after approval preserves acknowledged follow-up without abort or replay
+ok 42 - D: failed model after approval preserves acknowledged follow-up without abort or replay
+  ---
+  duration_ms: 8.360387
+  type: 'test'
+  ...
+# Subtest: D: quoted guidance reaches the browser owner before admission, once and without quote text
+ok 43 - D: quoted guidance reaches the browser owner before admission, once and without quote text
+  ---
+  duration_ms: 4.736989
+  type: 'test'
+  ...
+# Subtest: wake projection preserves work, waits, visibility and missing runtime initialization
+ok 44 - wake projection preserves work, waits, visibility and missing runtime initialization
+  ---
+  duration_ms: 4.959555
+  type: 'test'
+  ...
+# Subtest: V11 selected append stays intact through queue, approval, answer, then expires
+ok 45 - V11 selected append stays intact through queue, approval, answer, then expires
+  ---
+  duration_ms: 11.78738
+  type: 'test'
+  ...
+1..45
+# tests 45
+# suites 0
+# pass 45
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 453.513135

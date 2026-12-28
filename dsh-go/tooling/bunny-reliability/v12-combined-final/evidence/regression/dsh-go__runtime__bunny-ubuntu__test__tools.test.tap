@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: isolated registry, no nested tasks or replacement of library/run_code
+ok 1 - isolated registry, no nested tasks or replacement of library/run_code
+  ---
+  duration_ms: 1.332189
+  type: 'test'
+  ...
+# Subtest: deny invalid or ungranted calls before dispatch
+ok 2 - deny invalid or ungranted calls before dispatch
+  ---
+  duration_ms: 1.920558
+  type: 'test'
+  ...
+# Subtest: every supported call keeps its own payload and bounded deadline
+ok 3 - every supported call keeps its own payload and bounded deadline
+  ---
+  duration_ms: 3.314833
+  type: 'test'
+  ...
+# Subtest: approval race cannot dispatch canceled or concurrent work
+ok 4 - approval race cannot dispatch canceled or concurrent work
+  ---
+  duration_ms: 0.419343
+  type: 'test'
+  ...
+# Subtest: nonzero exit, bad result and transport failure do not report success
+ok 5 - nonzero exit, bad result and transport failure do not report success
+  ---
+  duration_ms: 1.314014
+  type: 'test'
+  ...
+# Subtest: oversized tool output is rejected, including forged successful executions
+ok 6 - oversized tool output is rejected, including forged successful executions
+  ---
+  duration_ms: 0.640516
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 88.96722

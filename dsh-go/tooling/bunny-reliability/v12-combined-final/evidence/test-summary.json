@@ -1,0 +1,118 @@
+{
+  "generatedAt": "2026-12-28T16:51:00.588Z",
+  "node": "v22.19.0",
+  "platform": "linux",
+  "arch": "x64",
+  "concurrency": 4,
+  "workers": 4,
+  "wallMs": 11272,
+  "total": {
+    "files": 9,
+    "tests": 25,
+    "pass": 25,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "rows": [
+    {
+      "file": "t01-plugin-isolation.mjs",
+      "exitCode": 0,
+      "durationMs": 5382,
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "t02-plugin-lifecycle-mcp.mjs",
+      "exitCode": 0,
+      "durationMs": 2401,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "t03-chat-workbench-history.mjs",
+      "exitCode": 0,
+      "durationMs": 11259,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "t04-permission-matrix-races.mjs",
+      "exitCode": 0,
+      "durationMs": 1073,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "t05-web-search-boundary.mjs",
+      "exitCode": 0,
+      "durationMs": 151,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "t06-ubuntu-idle-residual.mjs",
+      "exitCode": 0,
+      "durationMs": 397,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "t07-long-history-cold-start.mjs",
+      "exitCode": 0,
+      "durationMs": 3748,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "t08-diagnostics-redaction.mjs",
+      "exitCode": 0,
+      "durationMs": 129,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "t09-task-parallel-permissions.mjs",
+      "exitCode": 0,
+      "durationMs": 200,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  ]
+}

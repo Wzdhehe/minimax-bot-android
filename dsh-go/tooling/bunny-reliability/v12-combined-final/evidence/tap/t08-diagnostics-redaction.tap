@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: diagnostics vocabulary: known codes/aliases pass, unknown codes and all free text become unknown
+ok 1 - diagnostics vocabulary: known codes/aliases pass, unknown codes and all free text become unknown
+  ---
+  duration_ms: 3.36681
+  type: 'test'
+  ...
+# Subtest: diagnostics rings, sequence, turns, sampling and approval tickets stay bounded and correlation-safe
+ok 2 - diagnostics rings, sequence, turns, sampling and approval tickets stay bounded and correlation-safe
+  ---
+  duration_ms: 5.934547
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 93.598546

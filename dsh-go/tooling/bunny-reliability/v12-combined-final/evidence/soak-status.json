@@ -1,0 +1,33 @@
+{
+  "pid": 1559,
+  "startedAt": 1798472663031,
+  "startedAtIso": "2026-12-28T15:44:23.031Z",
+  "durationSec": 3960,
+  "tag": "soak",
+  "iterations": 35736,
+  "errors": 0,
+  "features": {
+    "plugin_owner_switch": 1430,
+    "plugin_store": 35736,
+    "permission_store": 35736,
+    "permission_matrix": 35736,
+    "web_tools": 35736,
+    "publication": 7148,
+    "diagnostics": 11912,
+    "fixture_cleanup": 715,
+    "plugin_install": 1
+  },
+  "rssBytes": 167219200,
+  "heapUsedBytes": 37423936,
+  "dbBytes": 73728,
+  "rows": {
+    "permissions": 37,
+    "plugins": 2
+  },
+  "lastError": null,
+  "phase": "done",
+  "updatedAt": 1798476623074,
+  "updatedAtIso": "2026-12-28T16:50:23.074Z",
+  "summary": "/workspace/review/repo-v12/dsh-go/tooling/bunny-reliability/v12-combined-final/evidence/soak-summary.json",
+  "durationMs": 3960030
+}

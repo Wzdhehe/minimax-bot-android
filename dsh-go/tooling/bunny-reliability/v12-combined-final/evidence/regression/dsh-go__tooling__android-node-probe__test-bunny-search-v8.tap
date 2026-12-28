@@ -1,0 +1,156 @@
+TAP version 13
+# (node:3383) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: assistant default crossref
+ok 1 - assistant default crossref
+  ---
+  duration_ms: 44.338549
+  type: 'test'
+  ...
+# Subtest: assistant default searxng
+ok 2 - assistant default searxng
+  ---
+  duration_ms: 21.226844
+  type: 'test'
+  ...
+# Subtest: assistant auto crossref
+ok 3 - assistant auto crossref
+  ---
+  duration_ms: 20.382958
+  type: 'test'
+  ...
+# Subtest: assistant auto searxng
+ok 4 - assistant auto searxng
+  ---
+  duration_ms: 21.238476
+  type: 'test'
+  ...
+# Subtest: assistant bypassPermissions crossref
+ok 5 - assistant bypassPermissions crossref
+  ---
+  duration_ms: 23.279148
+  type: 'test'
+  ...
+# Subtest: assistant bypassPermissions searxng
+ok 6 - assistant bypassPermissions searxng
+  ---
+  duration_ms: 17.827264
+  type: 'test'
+  ...
+# Subtest: task default crossref
+ok 7 - task default crossref
+  ---
+  duration_ms: 64.487991
+  type: 'test'
+  ...
+# Subtest: task default searxng
+ok 8 - task default searxng
+  ---
+  duration_ms: 51.311636
+  type: 'test'
+  ...
+# Subtest: task auto crossref
+ok 9 - task auto crossref
+  ---
+  duration_ms: 52.585646
+  type: 'test'
+  ...
+# Subtest: task auto searxng
+ok 10 - task auto searxng
+  ---
+  duration_ms: 47.844579
+  type: 'test'
+  ...
+# Subtest: task bypassPermissions crossref
+ok 11 - task bypassPermissions crossref
+  ---
+  duration_ms: 48.930859
+  type: 'test'
+  ...
+# Subtest: task bypassPermissions searxng
+ok 12 - task bypassPermissions searxng
+  ---
+  duration_ms: 52.570497
+  type: 'test'
+  ...
+# Subtest: model cannot grant or select arbitrary host
+ok 13 - model cannot grant or select arbitrary host
+  ---
+  duration_ms: 0.411569
+  type: 'test'
+  ...
+# Subtest: unconfigured or changed backend sends nothing
+ok 14 - unconfigured or changed backend sends nothing
+  ---
+  duration_ms: 3.061199
+  type: 'test'
+  ...
+# Subtest: provider_timeout is terminal for web tools
+ok 15 - provider_timeout is terminal for web tools
+  ---
+  duration_ms: 3.033627
+  type: 'test'
+  ...
+# Subtest: provider_network is terminal for web tools
+ok 16 - provider_network is terminal for web tools
+  ---
+  duration_ms: 6.221162
+  type: 'test'
+  ...
+# Subtest: provider_rate_limit is terminal for web tools
+ok 17 - provider_rate_limit is terminal for web tools
+  ---
+  duration_ms: 3.957884
+  type: 'test'
+  ...
+# Subtest: provider_rejected is terminal for web tools
+ok 18 - provider_rejected is terminal for web tools
+  ---
+  duration_ms: 3.901238
+  type: 'test'
+  ...
+# Subtest: SQLite claims bind session, id, digest, version, expiry and prevent replay
+ok 19 - SQLite claims bind session, id, digest, version, expiry and prevent replay
+  ---
+  duration_ms: 6.185936
+  type: 'test'
+  ...
+# Subtest: expiry during status read prevents sending
+ok 20 - expiry during status read prevents sending
+  ---
+  duration_ms: 1.349391
+  type: 'test'
+  ...
+# Subtest: chief can deliver after search or refusal
+ok 21 - chief can deliver after search or refusal
+  ---
+  duration_ms: 11.445632
+  type: 'test'
+  ...
+# Subtest: cancel, empty and absent credential are distinct
+ok 22 - cancel, empty and absent credential are distinct
+  ---
+  duration_ms: 0.683036
+  type: 'test'
+  ...
+# Subtest: a truncated, hidden or redacted question cannot be approved
+ok 23 - a truncated, hidden or redacted question cannot be approved
+  ---
+  duration_ms: 14.81145
+  type: 'test'
+  ...
+# Subtest: MiniMax stays on its own search grant, never substitutes anonymous sources
+ok 24 - MiniMax stays on its own search grant, never substitutes anonymous sources
+  ---
+  duration_ms: 42.14966
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 825.568638

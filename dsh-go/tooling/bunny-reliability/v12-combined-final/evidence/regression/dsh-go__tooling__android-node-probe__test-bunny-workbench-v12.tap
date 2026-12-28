@@ -1,0 +1,51 @@
+TAP version 13
+# (node:3344) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: restart after interruption, TTL migration, closed and superseded writers, explicit clear
+ok 1 - restart after interruption, TTL migration, closed and superseded writers, explicit clear
+  ---
+  duration_ms: 54.757714
+  type: 'test'
+  ...
+# Subtest: 1000 parallel task snapshots use constant read count and omit file contents
+ok 2 - 1000 parallel task snapshots use constant read count and omit file contents
+  ---
+  duration_ms: 310.638759
+  type: 'test'
+  ...
+# 1000 projection + files 21.20 ms, SQL reads 4
+# Subtest: deferred dispatch, reused request, repeated approval, crash recovery, deletion and owner isolation
+ok 3 - deferred dispatch, reused request, repeated approval, crash recovery, deletion and owner isolation
+  ---
+  duration_ms: 1.970391
+  type: 'test'
+  ...
+# Subtest: references are metadata only, never authority, project crossing, stale and malformed inputs fail closed
+ok 4 - references are metadata only, never authority, project crossing, stale and malformed inputs fail closed
+  ---
+  duration_ms: 7.297853
+  type: 'test'
+  ...
+# Subtest: main send and retry bind IDs every time without changing user text or granting tools
+ok 5 - main send and retry bind IDs every time without changing user text or granting tools
+  ---
+  duration_ms: 1.647026
+  type: 'test'
+  ...
+# Subtest: 1000 cold assignment rows seed once and warm workbench does not write
+ok 6 - 1000 cold assignment rows seed once and warm workbench does not write
+  ---
+  duration_ms: 15.929628
+  type: 'test'
+  ...
+# scheduler cold 7.93 ms, reads 3, writes 1
+# scheduler warm 4.75 ms, reads 2, writes 0
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 895.588062

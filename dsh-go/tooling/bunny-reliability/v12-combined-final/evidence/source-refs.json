@@ -1,0 +1,638 @@
+{
+ "dsh-go/tooling/bunny-plugins/owner-store.mjs": [
+  {
+   "pattern": "export function identity",
+   "line": 8,
+   "text": "export function identity(read){"
+  },
+  {
+   "pattern": "export function scopedRows",
+   "line": 18,
+   "text": "export function scopedRows(db,key,builtin,sha){"
+  },
+  {
+   "pattern": "export function ownedPlugins",
+   "line": 56,
+   "text": "export function ownedPlugins(read,open,publish){"
+  }
+ ],
+ "dsh-go/tooling/bunny-plugins/mobile.mjs": [
+  {
+   "pattern": "async function openStore",
+   "line": 123,
+   "text": "async function openStore(db,remote,publish,bound,live=()=>true) {"
+  },
+  {
+   "pattern": "function commit(",
+   "line": 245,
+   "text": "function commit(id, r, guard, expires, backup, singleSkill) {"
+  },
+  {
+   "pattern": "function composerCatalog",
+   "line": 376,
+   "text": "function composerCatalog(role,binding=\"\") {"
+  },
+  {
+   "pattern": "function resolveSelections",
+   "line": 400,
+   "text": "function resolveSelections(role,selections=[],binding=\"\") {"
+  },
+  {
+   "pattern": "function turn(",
+   "line": 430,
+   "text": "function turn(sessionId = Symbol(), role=\"assistant\") {"
+  },
+  {
+   "pattern": "async function request(a",
+   "line": 541,
+   "text": "async function request(a,guard,origin,verified) {"
+  },
+  {
+   "pattern": "function snapshot(records)",
+   "line": 773,
+   "text": "function snapshot(records) {"
+  },
+  {
+   "pattern": "available:()",
+   "line": 793,
+   "text": "available:()=>!desynced&&!publishing,"
+  },
+  {
+   "pattern": "failure:()",
+   "line": 794,
+   "text": "failure:()=>publishing?\"PLUGIN_BUSY\":\"RUNTIME_RECOVERY_REQUIRED\","
+  },
+  {
+   "pattern": "quarantine:()",
+   "line": 795,
+   "text": "quarantine:()=>{desynced=true;},"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-plugin-publication.mjs": [
+  {
+   "pattern": "export function pluginPublication",
+   "line": 4,
+   "text": "export function pluginPublication(runtime, available, failure=()=>\"PLUGIN_BUSY\") {"
+  },
+  {
+   "pattern": "async publish(",
+   "line": 22,
+   "text": "async publish(snapshot, ctx) {"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-composer.mjs": [
+  {
+   "pattern": "export function references",
+   "line": 11,
+   "text": "export function references(input) {"
+  },
+  {
+   "pattern": "export function createComposer",
+   "line": 35,
+   "text": "export function createComposer({ plugins, mainSessionId, mainModel, taskModel, snapshot }) {"
+  },
+  {
+   "pattern": "async function read(",
+   "line": 36,
+   "text": "async function read(sessionId, signal) {"
+  },
+  {
+   "pattern": "async function resolve(",
+   "line": 162,
+   "text": "async function resolve(input, sessionId, signal) {"
+  },
+  {
+   "pattern": "async catalog(",
+   "line": 174,
+   "text": "async catalog(body, signal) {"
+  },
+  {
+   "pattern": "async reminder(",
+   "line": 181,
+   "text": "async reminder(input, sessionId, signal) {"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-permissions.mjs": [
+  {
+   "pattern": "export function validatePermissionCard",
+   "line": 16,
+   "text": "export function validatePermissionCard(permission) {"
+  },
+  {
+   "pattern": "export function createPermissionStore",
+   "line": 52,
+   "text": "export function createPermissionStore({ db, now = Date.now }) {"
+  },
+  {
+   "pattern": "function claim(",
+   "line": 145,
+   "text": "function claim({ requestId, messageId, schemaVersion = 1, decision, digest, targetVersion, source, nowMs = now() }) {"
+  },
+  {
+   "pattern": "export function projectPermissionAsk",
+   "line": 199,
+   "text": "export function projectPermissionAsk(ask, record, nowMs = Date.now()) {"
+  },
+  {
+   "pattern": "export function permissionReceipt",
+   "line": 244,
+   "text": "export function permissionReceipt(record, owner, nowMs) {"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-preview.mjs": [
+  {
+   "pattern": "export function previewErrorCode",
+   "line": 133,
+   "text": "export function previewErrorCode(error) {"
+  },
+  {
+   "pattern": "export function skipPreviewAsk",
+   "line": 213,
+   "text": "export function skipPreviewAsk({ askId, meta, patch, now = Date.now, timeoutMs = ASK_TIMEOUT_MS }) {"
+  },
+  {
+   "pattern": "export function createApprovalQueue",
+   "line": 246,
+   "text": "export function createApprovalQueue(busy) {"
+  },
+  {
+   "pattern": "export function createPreviewSendController",
+   "line": 262,
+   "text": "export function createPreviewSendController({"
+  },
+  {
+   "pattern": "export async function startPreview",
+   "line": 465,
+   "text": "export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon, Database, filesystem, files: nativeFil"
+  },
+  {
+   "pattern": "const publication=",
+   "line": 487,
+   "text": "const publication=toolRuntime?.syncPlugins ? pluginPublication(toolRuntime,()=>plugins.available(),()=>plugins.failure()"
+  },
+  {
+   "pattern": "permissions.recoverInterrupted",
+   "line": 538,
+   "text": "permissions.recoverInterrupted(now());"
+  },
+  {
+   "pattern": "function checkClaim",
+   "line": 591,
+   "text": "function checkClaim(grant) {"
+  },
+  {
+   "pattern": "const diagnostics=",
+   "line": 590,
+   "text": "const diagnostics=runtimeDiagnostics(now);"
+  },
+  {
+   "pattern": "const origins=",
+   "line": 1578,
+   "text": "const origins=taskOrigins(main.rawDb,mainSessionId);"
+  },
+  {
+   "pattern": "const composer=createComposer",
+   "line": 1792,
+   "text": "const composer=createComposer({plugins,mainSessionId,mainModel:()=>selection('assistant'),"
+  },
+  {
+   "pattern": "const approvals =",
+   "line": 1862,
+   "text": "const approvals = createApprovalQueue(() => Boolean(current || closed));"
+  },
+  {
+   "pattern": "const sendController =",
+   "line": 1867,
+   "text": "const sendController = createPreviewSendController({"
+  },
+  {
+   "pattern": "/bunny/diagnostics",
+   "line": 2401,
+   "text": "if (req.method === 'GET' && req.url === '/bunny/diagnostics') return reply(200, diagnostics.snapshot());"
+  },
+  {
+   "pattern": "path === '/permission'",
+   "line": 2300,
+   "text": "if (path === '/permission' && body?.op === 'receipt') {"
+  },
+  {
+   "pattern": "path === '/stop'",
+   "line": 2313,
+   "text": "if (path === '/stop') {"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-actions.mjs": [
+  {
+   "pattern": "export function permissionRequired",
+   "line": 416,
+   "text": "export function permissionRequired(mode, name, params, context = {}) {"
+  },
+  {
+   "pattern": "async function coordinateTurn",
+   "line": 1214,
+   "text": "async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkil"
+  },
+  {
+   "pattern": "export async function coordinate",
+   "line": 1177,
+   "text": "export async function coordinate(run, options, markRead) {"
+  },
+  {
+   "pattern": "if (run.permission?.action)",
+   "line": 1336,
+   "text": "if (run.permission?.action) {"
+  },
+  {
+   "pattern": "const trace=frames.trace",
+   "line": 1673,
+   "text": "const trace=frames.trace?.model();"
+  },
+  {
+   "pattern": "frames.trace?.finish",
+   "line": 1200,
+   "text": "frames.trace?.finish(run.ask?.permission?'awaiting_approval':run.ask?'awaiting_user':'completed');"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-web-tools.mjs": [
+  {
+   "pattern": "export async function searchDestination",
+   "line": 26,
+   "text": "export async function searchDestination(client,model,signal,p) {"
+  },
+  {
+   "pattern": "export function webSearchQuestion",
+   "line": 43,
+   "text": "export function webSearchQuestion(p,plan) {"
+  },
+  {
+   "pattern": "export function webInput",
+   "line": 54,
+   "text": "export function webInput(name,p) {"
+  },
+  {
+   "pattern": "export async function webResult",
+   "line": 84,
+   "text": "export async function webResult(client,model,signal,name,p,approved,plan) {"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-browser.mjs": [
+  {
+   "pattern": "export function browserArgs",
+   "line": 29,
+   "text": "export function browserArgs(params) {"
+  },
+  {
+   "pattern": "export function browserFailure",
+   "line": 60,
+   "text": "export function browserFailure(params) {"
+  },
+  {
+   "pattern": "export function browserQuestion",
+   "line": 69,
+   "text": "export function browserQuestion(params) {"
+  },
+  {
+   "pattern": "export async function browserResult",
+   "line": 127,
+   "text": "export async function browserResult(run,client,signal,params,approval,frames) {"
+  },
+  {
+   "pattern": "export async function browserStatus",
+   "line": 164,
+   "text": "export async function browserStatus(client,model,signal) {"
+  },
+  {
+   "pattern": "export function browserOwner",
+   "line": 195,
+   "text": "export function browserOwner(run) {"
+  },
+  {
+   "pattern": "export function browserPolicy",
+   "line": 204,
+   "text": "export function browserPolicy() {"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-mcp-android.mjs": [
+  {
+   "pattern": "export function androidMcp",
+   "line": 7,
+   "text": "export function androidMcp(client,plugins,audit) {"
+  },
+  {
+   "pattern": "function claim(",
+   "line": 12,
+   "text": "function claim(grant){"
+  },
+  {
+   "pattern": "async function turn(",
+   "line": 38,
+   "text": "async function turn(run,ctx){"
+  },
+  {
+   "pattern": "async function verifyBinding",
+   "line": 59,
+   "text": "async function verifyBinding(s,model,signal) {"
+  },
+  {
+   "pattern": "async function snapshot(",
+   "line": 182,
+   "text": "async function snapshot(model,signal) {"
+  },
+  {
+   "pattern": "function deviceTools",
+   "line": 189,
+   "text": "function deviceTools({calendar,clock,location}){"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-tool-runtime-v2.mjs": [
+  {
+   "pattern": "export function createToolRuntime",
+   "line": 11,
+   "text": "export function createToolRuntime({"
+  },
+  {
+   "pattern": "async function run(",
+   "line": 143,
+   "text": "async function run(ctx, name, work) {"
+  },
+  {
+   "pattern": "async function manage(",
+   "line": 302,
+   "text": "async function manage(input, ctx) {"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-ubuntu-runtime.mjs": [
+  {
+   "pattern": "export function recovery",
+   "line": 15,
+   "text": "export function recovery({error,stderr=''}){"
+  },
+  {
+   "pattern": "export function ubuntuQuestion",
+   "line": 28,
+   "text": "export function ubuntuQuestion(name,params) {"
+  },
+  {
+   "pattern": "export function createUbuntuSessions",
+   "line": 80,
+   "text": "export function createUbuntuSessions(){"
+  },
+  {
+   "pattern": "async function release(",
+   "line": 113,
+   "text": "async function release(session){"
+  },
+  {
+   "pattern": "async function connect(",
+   "line": 120,
+   "text": "async function connect({client,model,session,signal,attachments,store,resolveSkill,mode=\"default\"}){"
+  },
+  {
+   "pattern": "async plan(",
+   "line": 149,
+   "text": "async plan(card){"
+  },
+  {
+   "pattern": "async denied(",
+   "line": 213,
+   "text": "async denied(permission){"
+  },
+  {
+   "pattern": "async execute(",
+   "line": 219,
+   "text": "async execute(permission){"
+  },
+  {
+   "pattern": "select(session,",
+   "line": 86,
+   "text": "function select(session,selection,store){"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-ubuntu-inputs.mjs": [
+  {
+   "pattern": "export function staging",
+   "line": 7,
+   "text": "export function staging(){"
+  },
+  {
+   "pattern": "export function inputs(",
+   "line": 56,
+   "text": "export function inputs(items){"
+  },
+  {
+   "pattern": "export function selectedFiles",
+   "line": 74,
+   "text": "export function selectedFiles(selection,store,picked,task){"
+  },
+  {
+   "pattern": "export async function upload",
+   "line": 84,
+   "text": "export async function upload(send,lease,entries,attachments,store,signal,hash) {"
+  },
+  {
+   "pattern": "export function admission",
+   "line": 116,
+   "text": "export function admission({waitMs=60000,pollMs=500}={}){"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-workbench-v12.mjs": [
+  {
+   "pattern": "export function taskOrigins",
+   "line": 6,
+   "text": "export function taskOrigins(db,main){"
+  },
+  {
+   "pattern": "export function taskRefIds",
+   "line": 49,
+   "text": "export function taskRefIds(refs){"
+  },
+  {
+   "pattern": "export async function resolveTaskRefs",
+   "line": 61,
+   "text": "export async function resolveTaskRefs(refs,project,{tasks,internalSpace,scope,progress,titles}){"
+  },
+  {
+   "pattern": "export function taskRefReminder",
+   "line": 78,
+   "text": "export function taskRefReminder(rows){"
+  }
+ ],
+ "dsh-go/runtime/minimax-bot-host/bunny-history.mjs": [
+  {
+   "pattern": "export function createBunnyHistory",
+   "line": 65,
+   "text": "export function createBunnyHistory({db, main, tasks, projectDirectory, segmentWindow, reviewing=()=>false, listSpaces=as"
+  },
+  {
+   "pattern": "function project(",
+   "line": 88,
+   "text": "function project(row, allowed) {"
+  },
+  {
+   "pattern": "function sources(",
+   "line": 114,
+   "text": "function sources(session, model) {"
+  },
+  {
+   "pattern": "function search(",
+   "line": 171,
+   "text": "function search(body,allowed,models,tool) {"
+  },
+  {
+   "pattern": "function read(",
+   "line": 212,
+   "text": "function read(body,allowed,tool) {"
+  },
+  {
+   "pattern": "async function invoke(",
+   "line": 223,
+   "text": "async function invoke(name,args,zone,exclude) {"
+  }
+ ],
+ "dsh-go/tooling/android-node-probe/bunny-runtime-diagnostics.mjs": [
+  {
+   "pattern": "const codes =",
+   "line": 5,
+   "text": "const codes = new Set(("
+  },
+  {
+   "pattern": "function safeCode",
+   "line": 38,
+   "text": "function safeCode(e) {"
+  },
+  {
+   "pattern": "export function runtimeDiagnostics",
+   "line": 58,
+   "text": "export function runtimeDiagnostics(now=Date.now) {"
+  },
+  {
+   "pattern": "function add(",
+   "line": 72,
+   "text": "function add(role,turn,stage,status,fields={}) {"
+  },
+  {
+   "pattern": "function begin(",
+   "line": 82,
+   "text": "function begin(run) {"
+  },
+  {
+   "pattern": "decision(role,",
+   "line": 135,
+   "text": "decision(role,id,status) {"
+  },
+  {
+   "pattern": "failure(role,",
+   "line": 140,
+   "text": "failure(role,error) { add(role==='task'?'task':'assistant',0,'executor','failed',{code:safeCode(error)}); },"
+  },
+  {
+   "pattern": "snapshot() {",
+   "line": 141,
+   "text": "snapshot() {"
+  }
+ ],
+ "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs": [
+  {
+   "pattern": "async function resolvePermission",
+   "line": 1606,
+   "text": "async function resolvePermission({ requestId, decision, sessionId, version } = {}) {"
+  },
+  {
+   "pattern": "async function cancelTask",
+   "line": 1680,
+   "text": "async function cancelTask(sessionId, expectedVersion) {"
+  },
+  {
+   "pattern": "async function recover(",
+   "line": 1762,
+   "text": "async function recover() {"
+  },
+  {
+   "pattern": "export function createBunnyTaskScheduler",
+   "line": 414,
+   "text": "export function createBunnyTaskScheduler({"
+  }
+ ],
+ "dsh-go/app/lib/bunny/bunny_diagnostics.dart": [
+  {
+   "pattern": "Map<String, Object?> _trace",
+   "line": 426,
+   "text": "Map<String, Object?> _trace(Object? raw) {"
+  },
+  {
+   "pattern": "String _safe(",
+   "line": 468,
+   "text": "String _safe(Object? code) => code is String && _codes.contains(code) ? code : 'unknown';"
+  },
+  {
+   "pattern": "Future<String> report(",
+   "line": 620,
+   "text": "Future<String> report({Future<Object?> Function()? runtimeTrace}) async {"
+  }
+ ],
+ "dsh-go/app/lib/bunny/bunny_permission_panel.dart": [
+  {
+   "pattern": "class ApprovalLedger",
+   "line": 17,
+   "text": "class ApprovalLedger extends ChangeNotifier {"
+  },
+  {
+   "pattern": "Future<ApprovalMap> decide(",
+   "line": 58,
+   "text": "Future<ApprovalMap> decide(ApprovalCall call, String action, ApprovalMap body, ApprovalMap owner) async {"
+  },
+  {
+   "pattern": "class BunnyApprovalQueue",
+   "line": 142,
+   "text": "class BunnyApprovalQueue extends StatefulWidget {"
+  },
+  {
+   "pattern": "class ApprovalBody",
+   "line": 289,
+   "text": "class ApprovalBody extends StatefulWidget {"
+  },
+  {
+   "pattern": "int approvalDeadline",
+   "line": 410,
+   "text": "int approvalDeadline(Map ask) {"
+  }
+ ],
+ "dsh-go/app/lib/bunny/bunny_chat_interactions.dart": [
+  {
+   "pattern": "class BunnyUnread",
+   "line": 6,
+   "text": "class BunnyUnread {"
+  },
+  {
+   "pattern": "class BunnyUnreadPrompt",
+   "line": 85,
+   "text": "class BunnyUnreadPrompt extends StatelessWidget {"
+  }
+ ],
+ "dsh-go/app/lib/bunny/bunny_task_todos.dart": [
+  {
+   "pattern": "class ",
+   "line": 8,
+   "text": "class BunnyTodoBar extends StatefulWidget {"
+  }
+ ],
+ "dsh-go/app/lib/bunny/bunny_home.dart": [
+  {
+   "pattern": "Future<Object?> _diagnostics",
+   "line": 148,
+   "text": "Future<Object?> _diagnostics() async {"
+  },
+  {
+   "pattern": "final pendingPermissions",
+   "line": 3952,
+   "text": "final pendingPermissions = <ApprovalEntry>["
+  }
+ ],
+ "dsh-go/app/lib/bunny/bunny_workbench.dart": [
+  {
+   "pattern": "class ",
+   "line": 6,
+   "text": "class BunnyTaskMenu extends StatelessWidget {"
+  }
+ ]
+}

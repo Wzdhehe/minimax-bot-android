@@ -1,0 +1,3 @@
+(node:1559) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"done":true,"iterations":35736,"errors":0,"actualDurationSec":3960.03,"peakRssBytes":167219200,"finalRssBytes":167219200,"summary":"/workspace/review/repo-v12/dsh-go/tooling/bunny-reliability/v12-combined-final/evidence/soak-summary.json"}

@@ -1,0 +1,56 @@
+{
+  "generatedAt": "2026-12-28T16:50:40.692Z",
+  "requestedDurationSec": 3960,
+  "actualDurationSec": 3960.03,
+  "startedAtIso": "2026-12-28T15:44:23.031Z",
+  "endedAtIso": "2026-12-28T16:50:23.061Z",
+  "iterations": 35736,
+  "errors": 0,
+  "errorList": [],
+  "iterationsPerSec": 9.024174059287429,
+  "sampleCount": 263,
+  "sampleSpanSec": 3959.484,
+  "rssBytes": {
+    "first": 91770880,
+    "final": 167219200,
+    "peak": 167219200,
+    "firstQuartileMean": 127017338,
+    "lastQuartileMean": 152868832
+  },
+  "heapUsedBytes": {
+    "first": 18780184,
+    "final": 37423936,
+    "peak": 46654984,
+    "firstQuartileMean": 26906169,
+    "lastQuartileMean": 35158208
+  },
+  "externalBytes": {
+    "first": 4054153,
+    "final": 22352761,
+    "peak": 22352761
+  },
+  "finalDbBytes": 73728,
+  "finalRows": {
+    "permissions": 37,
+    "plugins": 2
+  },
+  "features": {
+    "plugin_owner_switch": 1430,
+    "plugin_store": 35736,
+    "permission_store": 35736,
+    "permission_matrix": 35736,
+    "web_tools": 35736,
+    "publication": 7148,
+    "diagnostics": 11912,
+    "fixture_cleanup": 715,
+    "plugin_install": 1
+  },
+  "cleanupCount": 715,
+  "pluginSwitches": 1430,
+  "publishCalls": 14296,
+  "fixture": {
+    "bounded": true,
+    "permissionCleanupEvery": 50,
+    "tempDirRemoved": true
+  }
+}

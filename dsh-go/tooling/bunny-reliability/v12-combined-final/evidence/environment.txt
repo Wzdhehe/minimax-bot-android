@@ -1,0 +1,22 @@
+date_utc=2026-12-28T16:06:25Z
+uname=Linux cloud-compute-new-9pg7d 5.10.134-18.0.15.lifsea8.x86_64 #1 SMP Mon Dec 7 15:30:15 CST 2026 x86_64 GNU/Linux
+node=v22.19.0
+npm=10.9.3
+python=Python 3.11.2
+nproc=2
+mem_total_kb=5242880
+java=missing
+javac=missing
+kotlinc=missing
+dart=missing
+flutter=missing
+certutil=missing
+sqlite3=missing
+adb=missing
+gradle=missing
+ANDROID_HOME=missing
+ANDROID_SDK_ROOT=missing
+jvm_missing
+git_head=59452f2481edf754c36920c1c72fb983bb91eed5
+git_branch=qa/v12-combined-final
+remote=https://github.com/Wzdhehe/minimax-bot-android.git

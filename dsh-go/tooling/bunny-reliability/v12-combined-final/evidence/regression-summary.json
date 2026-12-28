@@ -1,0 +1,143 @@
+{
+  "generatedAt": "2026-12-28T16:02:11.940Z",
+  "node": "v22.19.0",
+  "total": {
+    "files": 13,
+    "tests": 169,
+    "pass": 169,
+    "fail": 0,
+    "skipped": 0
+  },
+  "rows": [
+    {
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.test.mjs",
+      "exitCode": 0,
+      "durationMs": 498,
+      "tests": 45,
+      "pass": 45,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-history.test.mjs",
+      "exitCode": 0,
+      "durationMs": 432,
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/android-node-probe/test-bunny-workbench-v12.mjs",
+      "exitCode": 0,
+      "durationMs": 937,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/android-node-probe/test-bunny-permission-decisions.mjs",
+      "exitCode": 0,
+      "durationMs": 399,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/android-node-probe/test-bunny-v11-composer.mjs",
+      "exitCode": 0,
+      "durationMs": 873,
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/android-node-probe/test-bunny-search-v8.mjs",
+      "exitCode": 0,
+      "durationMs": 865,
+      "tests": 24,
+      "pass": 24,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/android-node-probe/test-bunny-web-v7.mjs",
+      "exitCode": 0,
+      "durationMs": 129,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/android-node-probe/test-bunny-mcp-android.mjs",
+      "exitCode": 0,
+      "durationMs": 417,
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/android-node-probe/test-bunny-runtime-diagnostics.mjs",
+      "exitCode": 0,
+      "durationMs": 279,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/runtime/bunny-ubuntu/test/tools.test.mjs",
+      "exitCode": 0,
+      "durationMs": 139,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/bunny-plugins/store-owner.test.mjs",
+      "exitCode": 0,
+      "durationMs": 722,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/bunny-plugins/store-v10.test.mjs",
+      "exitCode": 0,
+      "durationMs": 2372,
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "file": "dsh-go/tooling/bunny-plugins/store-v11.test.mjs",
+      "exitCode": 0,
+      "durationMs": 748,
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    }
+  ]
+}

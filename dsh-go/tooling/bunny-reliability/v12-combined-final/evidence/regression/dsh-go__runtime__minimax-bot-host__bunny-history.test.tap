@@ -1,0 +1,84 @@
+TAP version 13
+# (node:3331) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: search only visible projections, authorized task and report, never tool bytes
+ok 1 - search only visible projections, authorized task and report, never tool bytes
+  ---
+  duration_ms: 13.410021
+  type: 'test'
+  ...
+# Subtest: calendar filtering, stable cursor under inserts, original and adjacent messages
+ok 2 - calendar filtering, stable cursor under inserts, original and adjacent messages
+  ---
+  duration_ms: 43.589731
+  type: 'test'
+  ...
+# Subtest: complete turns and summary cutoff stay protected, missing budget stays unknown
+ok 3 - complete turns and summary cutoff stay protected, missing budget stays unknown
+  ---
+  duration_ms: 4.232336
+  type: 'test'
+  ...
+# Subtest: stale preview, in-flight change, expiry and model change fail closed
+ok 4 - stale preview, in-flight change, expiry and model change fail closed
+  ---
+  duration_ms: 5.230832
+  type: 'test'
+  ...
+# Subtest: atomic removal only touches selected originals and copied quotes, retries are idempotent
+ok 5 - atomic removal only touches selected originals and copied quotes, retries are idempotent
+  ---
+  duration_ms: 5.006553
+  type: 'test'
+  ...
+# Subtest: removing a summarized message invalidates derived context atomically, never the independent ledger
+ok 6 - removing a summarized message invalidates derived context atomically, never the independent ledger
+  ---
+  duration_ms: 8.370006
+  type: 'test'
+  ...
+# Subtest: local asset deletion requires the opt-in ticket and rechecks both task and chat references
+ok 7 - local asset deletion requires the opt-in ticket and rechecks both task and chat references
+  ---
+  duration_ms: 6.235618
+  type: 'test'
+  ...
+# Subtest: default deletion preserves an exclusive copy and cannot be upgraded after commit
+ok 8 - default deletion preserves an exclusive copy and cannot be upgraded after commit
+  ---
+  duration_ms: 3.293973
+  type: 'test'
+  ...
+# Subtest: outside-only tickets cannot delete a current turn
+ok 9 - outside-only tickets cannot delete a current turn
+  ---
+  duration_ms: 6.90024
+  type: 'test'
+  ...
+# Subtest: archive opt-in, grace, pending review and single task isolation
+ok 10 - archive opt-in, grace, pending review and single task isolation
+  ---
+  duration_ms: 6.003445
+  type: 'test'
+  ...
+# Subtest: task titles prefer purpose, shorten tool requests and preserve names
+ok 11 - task titles prefer purpose, shorten tool requests and preserve names
+  ---
+  duration_ms: 0.62619
+  type: 'test'
+  ...
+# Subtest: byte cap keeps the boundary locked without hiding a complete recent turn
+ok 12 - byte cap keeps the boundary locked without hiding a complete recent turn
+  ---
+  duration_ms: 140.310636
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 393.786869
