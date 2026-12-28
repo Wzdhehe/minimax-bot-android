@@ -1312,3 +1312,6 @@ Node 24.22.3 宿主联合回归 463/463。复跑命令与边界见 docs/qa/bunny
 在取消审批前后及宿主交还时核验页面、来源和任务。登录、验证码、付款与拒播转人工，后台和关闭释放媒体。账号有效身份切换不会总是重启运行时，主控须单独检查并合入 [V8 浏览器接线](qa/v8-browser-wiring.patch)。未直接修改 Profiles 或主 Agent 入口。见 [报告、复现命令和小米 14 步骤](qa/bunny-v8-browser.md)。
 
 宿主 JVM 153，通过临时接线后 154，两次配套 Node 各 64。工具 Node 47、Flutter 16、DOM 16 组、实际 Chromium 无声视频及两条 Linux Preview 模拟链通过。未测真机、真实账号和站点。仍仅支持同站匿名受限媒体，保留脚本及登录隔离。未构建 APK。
+### V8 C · 独立联网搜索
+
+共同基线 5b689a6d，分支 `fix/v8-search`。支持用户配置的公网 SearXNG JSON 和匿名 Crossref 书目检索。无默认免 Key 全网实例。主控纳入分支后须单独应用 [V8 C 接线](qa/v8-search-wiring.patch)，包含权限续轮、模型桥与设置入口，不要重放 V7。临时合并树 Node 72/72、JVM 13/13，拆分前 Flutter 18/18。仅模拟协议和组件验证，未实际调用搜索服务、构建 APK 或真机验收。详见[搜索范围、矩阵与小米 14 验收](qa/bunny-v8-search.md)。
