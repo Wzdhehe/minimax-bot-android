@@ -2635,8 +2635,12 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
         continue;
       }
       const deliverTarget = mutationState(files?.store, action.name, action.params);
-      const gate = !deliverTarget?.invalid && permissionRequired(run.permissionMode ?? 'default', action.name, action.params,
+      // A live downgrade takes effect before the next direct operation, just
+      // as for nested calls. A mode upgrade never widens this turn's ceiling.
+      const gateFor = mode => permissionRequired(mode, action.name, action.params,
         { overwrite: deliverTarget?.exists === true });
+      const gate = !deliverTarget?.invalid && (gateFor(run.permissionMode ?? 'default') ??
+        (run.currentPermission && APPROVAL_ACTIONS.has(action.name) ? gateFor(run.currentPermission()) : null));
       if (gate) {
         const signature = permissionSignature(action.name, action.params);
         // Identical phone requests are new plans, even repeated read-only observations.

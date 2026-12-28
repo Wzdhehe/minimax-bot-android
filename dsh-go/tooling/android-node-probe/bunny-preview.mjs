@@ -662,6 +662,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const run = current;
       const pluginTicket=await refreshPlugins(ctx.signal);
       ctx.check();
+      run.currentPermission = permission;
       run.userId = ctx.userId;
       run.validateTaskLinks=async ids=>{
         const internal=run.spaceId?null:(await session.listSpaces()).find(s=>s.name==='内部空间')?.id;

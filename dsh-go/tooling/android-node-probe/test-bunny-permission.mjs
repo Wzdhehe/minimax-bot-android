@@ -323,3 +323,14 @@ for (const content of ['允许','Allow','yes','拒绝','不允许','deny','允�
 }
 
 console.log('PASS: deliverable delete store, permission modes, ask card metadata, allow/deny execution');
+
+// Direct calls must respect a downgrade just like nested PTC calls. An
+// upgrade cannot silently widen an already-running restricted turn.
+for (const [initial,live] of [['bypassPermissions','auto'],['default','bypassPermissions']]) {
+  const store=fakeStore({f1:{id:'f1',name:'test.txt',folder:'',mime:'text/plain',size:3,type:'doc'}});
+  const client=scriptedClient([toolEvents('delete_deliverable',{id:'f1'}),textEvents('done')]);
+  const run={id:'switch',model,read:false,worker:null,permissionMode:initial,currentPermission:()=>live};
+  await coordinate(run,{client,input:[{role:'user',content:'test'}],check(){},files:{store}},()=>{});
+  assert.deepEqual(store.calls,[]);
+  assert.equal(run.ask.permission.action,'delete_deliverable');
+}
