@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mcpServers": {
+    "echo": {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:47211/mcp",
+      "tools": [
+        {
+          "name": "echo",
+          "description": "Loopback endpoint declared only for policy rejection tests",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

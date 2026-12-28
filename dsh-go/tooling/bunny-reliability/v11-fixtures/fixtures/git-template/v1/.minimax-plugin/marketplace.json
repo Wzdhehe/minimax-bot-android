@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "name": "v11-demo-git",
+      "path": "plugins/v11-demo-git",
+      "deliveryTargets": [
+        "desktop"
+      ]
+    }
+  ]
+}

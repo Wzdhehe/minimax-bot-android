@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "name": "v11-demo-mixed",
+  "displayName": "V11 Mixed Plugin",
+  "version": "1.0.0",
+  "description": "Synthetic V11 mixed fixture with skill, MCP, hook, app and host binding",
+  "author": "V11 Fixtures",
+  "icon": "icon.png",
+  "category": "Other",
+  "exampleQueries": [],
+  "apps": [
+    "apps/demo.app.json"
+  ],
+  "mcpServers": [
+    "mcp/echo.mcp.json"
+  ],
+  "skills": [
+    "skills/echo-guide/SKILL.md"
+  ],
+  "hooks": [
+    "hooks/hooks.json"
+  ],
+  "hostBindings": [
+    "bindings/demo.binding.json"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "v11-demo-missing-skill",
+  "version": "1.0.0",
+  "description": "Synthetic missing-skill-file failure fixture",
+  "author": "V11 Fixtures",
+  "icon": "icon.png",
+  "category": "Other",
+  "exampleQueries": [],
+  "apps": [],
+  "mcpServers": [],
+  "skills": [
+    "skills/ghost/SKILL.md"
+  ]
+}

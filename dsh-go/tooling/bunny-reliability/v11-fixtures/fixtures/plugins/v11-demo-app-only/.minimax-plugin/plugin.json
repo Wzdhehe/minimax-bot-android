@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "v11-demo-app-only",
+  "version": "1.0.0",
+  "description": "Synthetic V11 app-only fixture",
+  "author": "V11 Fixtures",
+  "icon": "icon.png",
+  "category": "Other",
+  "exampleQueries": [],
+  "apps": [
+    "apps/demo.app.json"
+  ],
+  "mcpServers": [],
+  "skills": []
+}

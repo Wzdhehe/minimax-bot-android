@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "v11-demo-mcp-echo",
+  "displayName": "V11 Declared Echo MCP",
+  "version": "1.0.0",
+  "description": "Synthetic V11 declared-MCP echo fixture v1",
+  "author": "V11 Fixtures",
+  "icon": "icon.png",
+  "category": "Other",
+  "exampleQueries": [],
+  "apps": [],
+  "mcpServers": [
+    "mcp/echo.mcp.json"
+  ],
+  "skills": []
+}

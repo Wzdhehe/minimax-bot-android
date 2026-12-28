@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "v11-demo-git",
+  "displayName": "V11 Local Git Fixture",
+  "version": "2.0.0",
+  "description": "Synthetic local Git fixture plugin 2.0.0",
+  "author": "V11 Fixtures",
+  "icon": "icon.png",
+  "category": "Other",
+  "exampleQueries": [],
+  "apps": [],
+  "mcpServers": [
+    "mcp/echo.mcp.json"
+  ],
+  "skills": [
+    "skills/git-guide/SKILL.md",
+    "skills/git-extra/SKILL.md"
+  ]
+}

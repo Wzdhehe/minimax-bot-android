@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "bindingId": "v11-demo.mixed",
+  "logicalToolName": "v11_demo_mixed",
+  "hostCapability": {
+    "id": "v11-demo.host",
+    "version": 1
+  },
+  "requiredSkills": [
+    "echo-guide"
+  ],
+  "allowedSurfaces": [
+    "interactive"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "v11-demo-agent-skill",
+  "version": "1.0.0",
+  "description": "Synthetic Agent Plugins 1.0 pure skill fixture",
+  "author": {
+    "name": "V11 Fixtures"
+  },
+  "license": "MIT"
+}

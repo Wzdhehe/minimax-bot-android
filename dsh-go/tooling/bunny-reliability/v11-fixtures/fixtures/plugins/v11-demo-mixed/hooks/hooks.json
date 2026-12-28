@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "echo",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo v11-demo hook must never execute",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

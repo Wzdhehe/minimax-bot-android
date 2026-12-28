@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "startedAt": "2026-12-28T09:22:18.129Z",
+    "node": "v24.14.0",
+    "platform": "win32 x64",
+    "cacheRoot": "D:\\mbot-v11-fixtures-cache",
+    "repoRoot": "D:\\mbotapp-qa-v11-fixtures",
+    "shim": "test-only win32 POSIX path import shim for mobile.generated.mjs"
+  },
+  "sources": {
+    "officialDir": "D:\\mbot-v11-fixtures-cache\\official",
+    "webuiDir": "D:\\mbot-v11-fixtures-cache\\webui",
+    "officialPin": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "webuiPin": "78ff70e617f6a778b799f2759d4b362de9fa512f"
+  },
+  "build": {
+    "ms": 8520,
+    "generated": {
+      "account-core.generated.mjs": 182297,
+      "bunny-account.generated.mjs": 192388,
+      "bunny-plugins.generated.mjs": 1828790,
+      "mobile.generated.mjs": 1643841,
+      "official.generated.mjs": 1012879
+    }
+  },
+  "baseline": {
+    "runs": [
+      {
+        "label": "mobile.test.mjs",
+        "file": "mobile.test.mjs",
+        "env": {},
+        "exitCode": 0,
+        "ms": 3407,
+        "tests": 31,
+        "pass": 31,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      {
+        "label": "test.mjs",
+        "file": "test.mjs",
+        "env": {},
+        "exitCode": 0,
+        "ms": 4112,
+        "tests": 26,
+        "pass": 26,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      {
+        "label": "store-v10.test.mjs",
+        "file": "store-v10.test.mjs",
+        "env": {},
+        "exitCode": 0,
+        "ms": 4582,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      {
+        "label": "TEST_BUNDLE=1 test.mjs",
+        "file": "test.mjs",
+        "env": {
+          "TEST_BUNDLE": "1"
+        },
+        "exitCode": 0,
+        "ms": 1100,
+        "tests": 26,
+        "pass": 26,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    ],
+    "summary": {
+      "runs": 4,
+      "totalTestsIncludingBundleRepeat": 98,
+      "uniqueTestsBeforeBundleRepeat": 72,
+      "pass": 98,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "command": "node dsh-go/tooling/bunny-reliability/v11-fixtures/reproduce.mjs"
+}

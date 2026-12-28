@@ -1,0 +1,839 @@
+{
+  "meta": {
+    "startedAt": "2026-12-28T09:24:14.019Z",
+    "node": "v24.14.0",
+    "platform": "win32 x64",
+    "repoRoot": "D:\\mbotapp-qa-v11-fixtures",
+    "baselineHead": "42fed1c6c0fb38e545a06926d76c25b0d4a9c5af",
+    "branch": "qa/v11-fixtures",
+    "officialHead": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "webuiHead": "78ff70e617f6a778b799f2759d4b362de9fa512f",
+    "cacheRoot": "D:\\mbot-v11-fixtures-cache"
+  },
+  "zips": [
+    {
+      "name": "v11-demo-pure-skill.zip",
+      "bytes": 1222,
+      "sha256": "6eb0d0653beb89ace0c5208264de7539e626470d631d4f59408cf0c298e159e2",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-mcp-echo-1.0.0.zip",
+      "bytes": 1371,
+      "sha256": "d4006fc0104a15bf789134c00418558500a6b7f4d32161defa4fde3cd397fdc2",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-mcp-echo-2.0.0.zip",
+      "bytes": 2543,
+      "sha256": "e9fef7dba4d0ee530cfae6f6dc86804b24d67adb50918fc294c7dd8fb5fc70d0",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-mixed.zip",
+      "bytes": 3400,
+      "sha256": "68a2b355e1a8a87d2ab850a6925786be74d96a190776dd7628e07e6d6b210351",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-hooks-only.zip",
+      "bytes": 966,
+      "sha256": "f35f45b8ca526368c63af55e5d51f40e3c04f51a42fd47f6873c89c4d9f6d08e",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-app-only.zip",
+      "bytes": 737,
+      "sha256": "7f4a4d334c78c2a8dfe5e1cc0ad4c1fc18d4bd9bfee3d0042ad99e928df56c74",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-agent-skill.zip",
+      "bytes": 690,
+      "sha256": "925f98bc64148a9bb4c53e9dca34d75c744c2a104a4f8ea5452ed9b348690ff0",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-local-endpoint.zip",
+      "bytes": 1315,
+      "sha256": "4330bf1d0255a8dfef60c52761951daa2e5f646ca5a8ae1696809e3a24872551",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-missing-skill.zip",
+      "bytes": 594,
+      "sha256": "ee67ab54e378851efb3069833e5e412768549806ce32ee1f7dfa44786d003aae",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-missing-mcp.zip",
+      "bytes": 589,
+      "sha256": "e89413a40e7c5c1e5da9c191dfabed87af1fbc6daa0541999f20e2f7895dadd3",
+      "status": "verified"
+    },
+    {
+      "name": "v11-demo-host-binding-missing.zip",
+      "bytes": 1347,
+      "sha256": "227a19e21857ba695e7338855fb3b892ab3edbf52d07ab4bcc05a119c0fef53b",
+      "status": "verified"
+    },
+    {
+      "name": "v11-pure-standalone-repo.zip",
+      "bytes": 520,
+      "sha256": "2ddc78dc245bf0c820f1c353bcf1d00f97d44fd4f0b8ab8565b8d13c7398c753",
+      "status": "verified"
+    }
+  ],
+  "gitFixture": {
+    "repoPath": "D:\\mbot-v11-fixtures-cache\\work-v11\\git-fixture\\repo",
+    "commits": [
+      "88f0060bc819690f8f9b0a3f8fe1e4f1494bdebc",
+      "fcb913fecba43113dfed3293f47883c0b6215c8f"
+    ],
+    "zipSha256": [
+      "0e03e3bd00e6e3a308ed741c17d665c6144759e1b6c95dae3c2fac40dd511cc7",
+      "ca4352a895d92186f9a06d0cbeaf76fd696f49f9c9986b9eec88ecd23a5f5493"
+    ]
+  },
+  "cases": [
+    {
+      "id": "fixtures:zip-integrity",
+      "status": "pass",
+      "durationMs": 80,
+      "details": {
+        "zips": [
+          {
+            "name": "v11-demo-pure-skill.zip",
+            "bytes": 1222,
+            "sha256": "6eb0d0653beb89ace0c5208264de7539e626470d631d4f59408cf0c298e159e2"
+          },
+          {
+            "name": "v11-demo-mcp-echo-1.0.0.zip",
+            "bytes": 1371,
+            "sha256": "d4006fc0104a15bf789134c00418558500a6b7f4d32161defa4fde3cd397fdc2"
+          },
+          {
+            "name": "v11-demo-mcp-echo-2.0.0.zip",
+            "bytes": 2543,
+            "sha256": "e9fef7dba4d0ee530cfae6f6dc86804b24d67adb50918fc294c7dd8fb5fc70d0"
+          },
+          {
+            "name": "v11-demo-mixed.zip",
+            "bytes": 3400,
+            "sha256": "68a2b355e1a8a87d2ab850a6925786be74d96a190776dd7628e07e6d6b210351"
+          },
+          {
+            "name": "v11-demo-hooks-only.zip",
+            "bytes": 966,
+            "sha256": "f35f45b8ca526368c63af55e5d51f40e3c04f51a42fd47f6873c89c4d9f6d08e"
+          },
+          {
+            "name": "v11-demo-app-only.zip",
+            "bytes": 737,
+            "sha256": "7f4a4d334c78c2a8dfe5e1cc0ad4c1fc18d4bd9bfee3d0042ad99e928df56c74"
+          },
+          {
+            "name": "v11-demo-agent-skill.zip",
+            "bytes": 690,
+            "sha256": "925f98bc64148a9bb4c53e9dca34d75c744c2a104a4f8ea5452ed9b348690ff0"
+          },
+          {
+            "name": "v11-demo-local-endpoint.zip",
+            "bytes": 1315,
+            "sha256": "4330bf1d0255a8dfef60c52761951daa2e5f646ca5a8ae1696809e3a24872551"
+          },
+          {
+            "name": "v11-demo-missing-skill.zip",
+            "bytes": 594,
+            "sha256": "ee67ab54e378851efb3069833e5e412768549806ce32ee1f7dfa44786d003aae"
+          },
+          {
+            "name": "v11-demo-missing-mcp.zip",
+            "bytes": 589,
+            "sha256": "e89413a40e7c5c1e5da9c191dfabed87af1fbc6daa0541999f20e2f7895dadd3"
+          },
+          {
+            "name": "v11-demo-host-binding-missing.zip",
+            "bytes": 1347,
+            "sha256": "227a19e21857ba695e7338855fb3b892ab3edbf52d07ab4bcc05a119c0fef53b"
+          },
+          {
+            "name": "v11-pure-standalone-repo.zip",
+            "bytes": 520,
+            "sha256": "2ddc78dc245bf0c820f1c353bcf1d00f97d44fd4f0b8ab8565b8d13c7398c753"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fixture:standalone-pure-skill",
+      "status": "pass",
+      "durationMs": 44,
+      "details": {
+        "official": {
+          "entries": [
+            {
+              "name": "v11-pure-standalone",
+              "description": "Synthetic V11 standalone pure Skill fixture for local-only tests."
+            }
+          ],
+          "diagnostics": []
+        },
+        "bunny": {
+          "browse": {
+            "items": [
+              "v11-pure-standalone"
+            ]
+          },
+          "plan": {
+            "name": "v11-pure-standalone",
+            "skills": [
+              "v11-pure-standalone"
+            ]
+          },
+          "installed": {
+            "id": "skill:v11-pure-standalone"
+          },
+          "lifecycle": "import-default-off-enable-load-disable-delete"
+        }
+      }
+    },
+    {
+      "id": "fixture:pure-skill-plugin",
+      "status": "pass",
+      "durationMs": 45,
+      "details": {
+        "official": {
+          "source": "LOCAL_MINIMAX",
+          "manifestKind": "MINIMAX",
+          "name": "v11-demo-pure-skill",
+          "version": "1.0.0",
+          "skills": [
+            {
+              "name": "pure-guide",
+              "description": "Synthetic pure-skill guide bundled in the MiniMax V1 plugin fixture."
+            }
+          ],
+          "servers": [],
+          "apps": [],
+          "hooks": [],
+          "hostBindings": [],
+          "diagnostics": []
+        },
+        "bunny": {
+          "id": "plugin:v11-demo-pure-skill",
+          "runtimeSkills": [
+            "v11-demo-pure-skill:pure-guide"
+          ],
+          "lifecycle": "install-off-enable-load-read-disable-delete"
+        }
+      }
+    },
+    {
+      "id": "fixture:agent-skill-plugin",
+      "status": "pass",
+      "durationMs": 21,
+      "details": {
+        "official": {
+          "source": "LOCAL_AGENT_PLUGIN",
+          "manifestKind": "AGENT_PLUGINS_V1",
+          "name": "v11-demo-agent-skill",
+          "version": "1.0.0",
+          "skills": [
+            {
+              "name": "agent-guide",
+              "description": "Synthetic Agent Plugins 1.0 guide fixture."
+            }
+          ],
+          "servers": [],
+          "apps": [],
+          "hooks": [],
+          "hostBindings": [],
+          "diagnostics": []
+        },
+        "bunny": {
+          "id": "plugin:v11-demo-agent-skill",
+          "lifecycle": "install-enable-load-delete"
+        }
+      }
+    },
+    {
+      "id": "fixture:mcp-echo-parse-and-visibility",
+      "status": "pass",
+      "durationMs": 49,
+      "details": {
+        "official": {
+          "source": "LOCAL_MINIMAX",
+          "manifestKind": "MINIMAX",
+          "name": "v11-demo-mcp-echo",
+          "version": "1.0.0",
+          "skills": [],
+          "servers": [
+            {
+              "name": "echo",
+              "type": "http",
+              "url": "https://echo.v11.test/mcp",
+              "headers": null,
+              "declaredTools": [
+                "echo"
+              ],
+              "configKeys": [
+                "type",
+                "url",
+                "description",
+                "tools"
+              ]
+            }
+          ],
+          "apps": [],
+          "hooks": [],
+          "hostBindings": [],
+          "diagnostics": []
+        },
+        "bunny": {
+          "id": "plugin:v11-demo-mcp-echo",
+          "runtime": [
+            {
+              "name": "echo",
+              "url": "https://echo.v11.test/mcp",
+              "transport": "http",
+              "declared": [
+                "echo"
+              ]
+            }
+          ],
+          "visibleTools": [
+            "tool_search",
+            "mcp_invoke",
+            "mcp_resources_list",
+            "mcp_resource_templates_list",
+            "mcp_resources_read",
+            "mcp_prompts_list",
+            "mcp_prompts_get"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fixture:mixed-plugin",
+      "status": "pass",
+      "durationMs": 39,
+      "details": {
+        "official": {
+          "source": "LOCAL_MINIMAX",
+          "manifestKind": "MINIMAX",
+          "name": "v11-demo-mixed",
+          "version": "1.0.0",
+          "skills": [
+            {
+              "name": "echo-guide",
+              "description": "Synthetic mixed-plugin guide with a reference and a non-executed helper script."
+            }
+          ],
+          "servers": [
+            {
+              "name": "echo",
+              "type": "http",
+              "url": "https://mixed.v11.test/mcp",
+              "headers": null,
+              "declaredTools": [
+                "echo"
+              ],
+              "configKeys": [
+                "type",
+                "url",
+                "description",
+                "tools"
+              ]
+            }
+          ],
+          "apps": [
+            "v11demo"
+          ],
+          "hooks": [
+            {
+              "event": "PreToolUse",
+              "order": 0,
+              "command": "echo v11-demo hook must never execute",
+              "timeoutMs": 5000
+            }
+          ],
+          "hostBindings": [
+            {
+              "bindingId": "v11-demo.mixed",
+              "logicalToolName": "v11_demo_mixed",
+              "hostCapability": {
+                "id": "v11-demo.host",
+                "version": 1
+              },
+              "requiredSkills": [
+                "echo-guide"
+              ],
+              "allowedSurfaces": [
+                "interactive"
+              ]
+            }
+          ],
+          "diagnostics": []
+        },
+        "bunny": {
+          "id": "plugin:v11-demo-mixed",
+          "unsupported": [
+            "hooks",
+            "apps",
+            "hostBindings",
+            "v11_demo_mixed → v11-demo.host v1 (echo-guide)"
+          ],
+          "runtime": {
+            "name": "v11-demo-mixed",
+            "revision": "18d5f1f839feb6430582bcb5bb90b6f812257eefa66e25f032ac6e98e6be9d8f",
+            "enabled": true,
+            "hooks": [],
+            "skills": [
+              "v11-demo-mixed:echo-guide"
+            ],
+            "servers": [
+              {
+                "name": "echo",
+                "url": "https://mixed.v11.test/mcp",
+                "transport": "http",
+                "declared": [
+                  "echo"
+                ]
+              }
+            ]
+          },
+          "tools": [
+            "tool_search",
+            "mcp_invoke",
+            "mcp_resources_list",
+            "mcp_resource_templates_list",
+            "mcp_resources_read",
+            "mcp_prompts_list",
+            "mcp_prompts_get"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fixture:hooks-only",
+      "status": "pass",
+      "durationMs": 15,
+      "details": {
+        "official": {
+          "source": "LOCAL_MINIMAX",
+          "manifestKind": "MINIMAX",
+          "name": "v11-demo-hooks-only",
+          "version": "1.0.0",
+          "skills": [],
+          "servers": [],
+          "apps": [],
+          "hooks": [
+            {
+              "event": "PreToolUse",
+              "order": 0,
+              "command": "echo v11-demo hooks-only must never execute",
+              "timeoutMs": 5000
+            }
+          ],
+          "hostBindings": [],
+          "diagnostics": []
+        },
+        "bunny": {
+          "install": "succeeds",
+          "enable": "UNSUPPORTED",
+          "unsupported": [
+            "hooks"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fixture:app-only",
+      "status": "pass",
+      "durationMs": 20,
+      "details": {
+        "official": {
+          "source": "LOCAL_MINIMAX",
+          "manifestKind": "MINIMAX",
+          "name": "v11-demo-app-only",
+          "version": "1.0.0",
+          "skills": [],
+          "servers": [],
+          "apps": [
+            "v11demoapp"
+          ],
+          "hooks": [],
+          "hostBindings": [],
+          "diagnostics": []
+        },
+        "bunny": {
+          "install": "succeeds",
+          "enable": "UNSUPPORTED",
+          "unsupported": [
+            "apps"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fixture:local-endpoint-policy",
+      "status": "pass",
+      "durationMs": 14,
+      "details": {
+        "official": {
+          "source": "LOCAL_MINIMAX",
+          "manifestKind": "MINIMAX",
+          "name": "v11-demo-local-endpoint",
+          "version": "1.0.0",
+          "skills": [],
+          "servers": [
+            {
+              "name": "echo",
+              "type": "http",
+              "url": "http://127.0.0.1:47211/mcp",
+              "headers": null,
+              "declaredTools": [
+                "echo"
+              ],
+              "configKeys": [
+                "type",
+                "url",
+                "tools"
+              ]
+            }
+          ],
+          "apps": [],
+          "hooks": [],
+          "hostBindings": [],
+          "diagnostics": []
+        },
+        "bunny": {
+          "install": "succeeds",
+          "servers": [],
+          "unsupported": [
+            "MCP_ENDPOINT"
+          ],
+          "enable": "UNSUPPORTED",
+          "sources": []
+        }
+      }
+    },
+    {
+      "id": "fixture:missing-dependency-failures",
+      "status": "pass",
+      "durationMs": 50,
+      "details": {
+        "v11-demo-missing-skill.zip": {
+          "official": "PLUGIN_PATH_NOT_FOUND: skills/ghost/SKILL.md does not exist",
+          "bunny": "PLUGIN_PATH_NOT_FOUND"
+        },
+        "v11-demo-missing-mcp.zip": {
+          "official": "PLUGIN_PATH_NOT_FOUND: mcp/missing.mcp.json does not exist",
+          "bunny": "PLUGIN_PATH_NOT_FOUND"
+        },
+        "v11-demo-host-binding-missing.zip": {
+          "official": "HOST_BINDING_SKILL_MISSING: Host Binding v11-demo.missing references an undeclared Skill",
+          "bunny": "HOST_BINDING_SKILL_MISSING"
+        },
+        "standalone-v11-invalid-standalone": {
+          "official": "accepted via body-description fallback, 0 diagnostics",
+          "bunny": "INVALID_SKILL"
+        }
+      }
+    },
+    {
+      "id": "fixture:mcp-echo-cross-version",
+      "status": "pass",
+      "durationMs": 45,
+      "details": {
+        "official": {
+          "v1": {
+            "source": "LOCAL_MINIMAX",
+            "manifestKind": "MINIMAX",
+            "name": "v11-demo-mcp-echo",
+            "version": "1.0.0",
+            "skills": [],
+            "servers": [
+              {
+                "name": "echo",
+                "type": "http",
+                "url": "https://echo.v11.test/mcp",
+                "headers": null,
+                "declaredTools": [
+                  "echo"
+                ],
+                "configKeys": [
+                  "type",
+                  "url",
+                  "description",
+                  "tools"
+                ]
+              }
+            ],
+            "apps": [],
+            "hooks": [],
+            "hostBindings": [],
+            "diagnostics": []
+          },
+          "v2": {
+            "source": "LOCAL_MINIMAX",
+            "manifestKind": "MINIMAX",
+            "name": "v11-demo-mcp-echo",
+            "version": "2.0.0",
+            "skills": [
+              {
+                "name": "echo-guide",
+                "description": "Synthetic skill added by v11-demo-mcp-echo 2.0.0."
+              }
+            ],
+            "servers": [
+              {
+                "name": "echo",
+                "type": "http",
+                "url": "https://echo.v11.test/mcp",
+                "headers": null,
+                "declaredTools": [
+                  "echo",
+                  "ping"
+                ],
+                "configKeys": [
+                  "type",
+                  "url",
+                  "description",
+                  "tools"
+                ]
+              },
+              {
+                "name": "echo2",
+                "type": "http",
+                "url": "https://echo2.v11.test/mcp",
+                "headers": null,
+                "declaredTools": [
+                  "echo"
+                ],
+                "configKeys": [
+                  "type",
+                  "url",
+                  "description",
+                  "tools"
+                ]
+              }
+            ],
+            "apps": [],
+            "hooks": [],
+            "hostBindings": [],
+            "diagnostics": []
+          }
+        },
+        "bunny": {
+          "rev1": "3c541ba298ae998215f28c1069aebb4bbb0e714632c93982a05ce1e4fd713efb",
+          "rev2": "8abf05329e353190e4faa7b7db944dafe88319dff5aff7a5c0ac8e60159a23c4",
+          "rev3": "9a5084df601f2569f63f301f1bb4ffd4a47302770992e68e5a16d98a3ca5c917",
+          "updatePlan": {
+            "previous": "1.0.0",
+            "version": "2.0.0",
+            "added": [
+              "v11-demo-mcp-echo:echo-guide",
+              "MCP echo2"
+            ],
+            "removed": [],
+            "dependencies": [
+              "MCP echo",
+              "MCP echo2"
+            ],
+            "unsupported": [],
+            "revision": "a5e5f5c826f40c17c717dabb05bc29496c5715864d0a776164f3f53f10f160cc"
+          },
+          "rollbackPlan": {
+            "version": "1.0.0"
+          },
+          "lifecycle": "install-enable-previewUpdate-conflict-install(disabled)-enable-previewRollback-rollback-disable-enable-delete"
+        }
+      }
+    },
+    {
+      "id": "dynamic:mcp-echo-approval-call",
+      "status": "pass",
+      "durationMs": 107,
+      "details": {
+        "syntheticServiceUrl": "https://echo.v11.test/mcp",
+        "loopback": "127.0.0.1 random port (self-written echo server)",
+        "approval": {
+          "action": "tool_search",
+          "risk": "high",
+          "deniedNetworkOps": 0,
+          "approvedOps": [
+            "initialize",
+            "notifications/initialized",
+            "tools/list"
+          ]
+        },
+        "toolsVisible": [
+          "mcp__v11-demo-mcp-echo.echo__echo"
+        ],
+        "hiddenProbeVisible": 0,
+        "invoke": {
+          "tool": "echo",
+          "resultText": "echo:synthetic-hello",
+          "toolCalls": [
+            {
+              "name": "echo",
+              "arguments": {
+                "text": "synthetic-hello"
+              }
+            }
+          ]
+        },
+        "duplicateApprovalRejected": true,
+        "disabledToolListEmpty": true,
+        "audit": [
+          {
+            "operation": "tool_search",
+            "service": "7bbfd5be18c63377",
+            "ok": true,
+            "at": 1798449854714
+          },
+          {
+            "operation": "tool_search",
+            "service": "7bbfd5be18c63377",
+            "ok": true,
+            "at": 1798449854718
+          },
+          {
+            "operation": "tool_search",
+            "service": "7bbfd5be18c63377",
+            "ok": true,
+            "at": 1798449854719
+          },
+          {
+            "operation": "mcp_invoke",
+            "service": "7bbfd5be18c63377",
+            "ok": true,
+            "at": 1798449854722
+          }
+        ]
+      }
+    },
+    {
+      "id": "fixture:local-git",
+      "status": "pass",
+      "durationMs": 1355,
+      "details": {
+        "git": {
+          "repoPath": "D:\\mbot-v11-fixtures-cache\\work-v11\\git-fixture\\repo",
+          "commits": [
+            "88f0060bc819690f8f9b0a3f8fe1e4f1494bdebc",
+            "fcb913fecba43113dfed3293f47883c0b6215c8f"
+          ],
+          "zipSha256": [
+            "0e03e3bd00e6e3a308ed741c17d665c6144759e1b6c95dae3c2fac40dd511cc7",
+            "ca4352a895d92186f9a06d0cbeaf76fd696f49f9c9986b9eec88ecd23a5f5493"
+          ]
+        },
+        "official": {
+          "v1": {
+            "source": "LOCAL_MINIMAX",
+            "manifestKind": "MINIMAX",
+            "name": "v11-demo-git",
+            "version": "1.0.0",
+            "skills": [
+              {
+                "name": "git-guide",
+                "description": "Synthetic Git fixture guide 1.0.0."
+              }
+            ],
+            "servers": [
+              {
+                "name": "echo",
+                "type": "http",
+                "url": "https://git.v11.test/mcp",
+                "headers": null,
+                "declaredTools": [
+                  "echo"
+                ],
+                "configKeys": [
+                  "type",
+                  "url",
+                  "description",
+                  "tools"
+                ]
+              }
+            ],
+            "apps": [],
+            "hooks": [],
+            "hostBindings": [],
+            "diagnostics": []
+          },
+          "v2": {
+            "source": "LOCAL_MINIMAX",
+            "manifestKind": "MINIMAX",
+            "name": "v11-demo-git",
+            "version": "2.0.0",
+            "skills": [
+              {
+                "name": "git-guide",
+                "description": "Synthetic Git fixture guide 2.0.0."
+              },
+              {
+                "name": "git-extra",
+                "description": "Synthetic Git fixture extra skill added in 2.0.0."
+              }
+            ],
+            "servers": [
+              {
+                "name": "echo",
+                "type": "http",
+                "url": "https://git.v11.test/mcp",
+                "headers": null,
+                "declaredTools": [
+                  "echo",
+                  "ping"
+                ],
+                "configKeys": [
+                  "type",
+                  "url",
+                  "description",
+                  "tools"
+                ]
+              }
+            ],
+            "apps": [],
+            "hooks": [],
+            "hostBindings": [],
+            "diagnostics": []
+          }
+        },
+        "bunny": {
+          "installed": "plugin:v11-demo-git",
+          "updatePlan": {
+            "digest": "43c1b59657b6fc932768ca8c2d336dd8a7384d7da342d67f30bf357699700d08",
+            "name": "v11-demo-git",
+            "version": "2.0.0",
+            "skills": [
+              "v11-demo-git:git-guide",
+              "v11-demo-git:git-extra"
+            ],
+            "unsupported": [],
+            "previous": "1.0.0",
+            "added": [
+              "v11-demo-git:git-extra"
+            ],
+            "removed": [],
+            "dependencies": [
+              "MCP echo"
+            ],
+            "revision": "d1c21ec866c100f51d07df9114a939966543ef94a4538df177a8171b0df74a5b"
+          },
+          "lifecycle": "browse-confirm-install-enable-repository-update(disabled)-enable-load-delete"
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total": 13,
+    "pass": 13,
+    "fail": 0,
+    "skip": 0
+  }
+}

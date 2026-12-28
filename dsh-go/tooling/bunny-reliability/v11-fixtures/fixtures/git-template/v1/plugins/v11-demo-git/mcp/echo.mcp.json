@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mcpServers": {
+    "echo": {
+      "type": "streamable-http",
+      "url": "https://git.v11.test/mcp",
+      "description": "Synthetic Git fixture echo MCP 1.0.0",
+      "tools": [
+        {
+          "name": "echo",
+          "description": "Echo synthetic text",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

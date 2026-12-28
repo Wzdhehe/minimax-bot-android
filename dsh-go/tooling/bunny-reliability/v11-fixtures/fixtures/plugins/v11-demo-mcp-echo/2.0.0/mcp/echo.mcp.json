@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "mcpServers": {
+    "echo": {
+      "type": "streamable-http",
+      "url": "https://echo.v11.test/mcp",
+      "description": "Synthetic loopback-mapped echo MCP server",
+      "tools": [
+        {
+          "name": "echo",
+          "description": "Echo synthetic text back to the caller",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          }
+        },
+        {
+          "name": "ping",
+          "description": "Return a synthetic pong",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "echo2": {
+      "type": "streamable-http",
+      "url": "https://echo2.v11.test/mcp",
+      "description": "Second synthetic echo server added in v2",
+      "tools": [
+        {
+          "name": "echo",
+          "description": "Echo synthetic text back to the caller",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

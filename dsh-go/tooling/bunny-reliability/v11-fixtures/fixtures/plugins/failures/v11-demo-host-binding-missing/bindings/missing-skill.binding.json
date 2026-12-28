@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "bindingId": "v11-demo.missing",
+  "logicalToolName": "v11_demo_missing",
+  "hostCapability": {
+    "id": "v11-demo.host",
+    "version": 1
+  },
+  "requiredSkills": [
+    "ghost-skill"
+  ],
+  "allowedSurfaces": [
+    "interactive"
+  ]
+}

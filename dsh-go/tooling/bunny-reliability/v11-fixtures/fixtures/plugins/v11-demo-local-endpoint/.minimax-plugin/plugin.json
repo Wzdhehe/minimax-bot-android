@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "v11-demo-local-endpoint",
+  "version": "1.0.0",
+  "description": "Synthetic local HTTP endpoint fixture rejected by product policy",
+  "author": "V11 Fixtures",
+  "icon": "icon.png",
+  "category": "Other",
+  "exampleQueries": [],
+  "apps": [],
+  "mcpServers": [
+    "mcp/local.mcp.json"
+  ],
+  "skills": []
+}

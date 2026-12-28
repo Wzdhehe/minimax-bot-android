@@ -1,0 +1,62 @@
+[
+  {
+    "name": "v11-demo-pure-skill.zip",
+    "bytes": 1222,
+    "sha256": "6eb0d0653beb89ace0c5208264de7539e626470d631d4f59408cf0c298e159e2"
+  },
+  {
+    "name": "v11-demo-mcp-echo-1.0.0.zip",
+    "bytes": 1371,
+    "sha256": "d4006fc0104a15bf789134c00418558500a6b7f4d32161defa4fde3cd397fdc2"
+  },
+  {
+    "name": "v11-demo-mcp-echo-2.0.0.zip",
+    "bytes": 2543,
+    "sha256": "e9fef7dba4d0ee530cfae6f6dc86804b24d67adb50918fc294c7dd8fb5fc70d0"
+  },
+  {
+    "name": "v11-demo-mixed.zip",
+    "bytes": 3400,
+    "sha256": "68a2b355e1a8a87d2ab850a6925786be74d96a190776dd7628e07e6d6b210351"
+  },
+  {
+    "name": "v11-demo-hooks-only.zip",
+    "bytes": 966,
+    "sha256": "f35f45b8ca526368c63af55e5d51f40e3c04f51a42fd47f6873c89c4d9f6d08e"
+  },
+  {
+    "name": "v11-demo-app-only.zip",
+    "bytes": 737,
+    "sha256": "7f4a4d334c78c2a8dfe5e1cc0ad4c1fc18d4bd9bfee3d0042ad99e928df56c74"
+  },
+  {
+    "name": "v11-demo-agent-skill.zip",
+    "bytes": 690,
+    "sha256": "925f98bc64148a9bb4c53e9dca34d75c744c2a104a4f8ea5452ed9b348690ff0"
+  },
+  {
+    "name": "v11-demo-local-endpoint.zip",
+    "bytes": 1315,
+    "sha256": "4330bf1d0255a8dfef60c52761951daa2e5f646ca5a8ae1696809e3a24872551"
+  },
+  {
+    "name": "v11-demo-missing-skill.zip",
+    "bytes": 594,
+    "sha256": "ee67ab54e378851efb3069833e5e412768549806ce32ee1f7dfa44786d003aae"
+  },
+  {
+    "name": "v11-demo-missing-mcp.zip",
+    "bytes": 589,
+    "sha256": "e89413a40e7c5c1e5da9c191dfabed87af1fbc6daa0541999f20e2f7895dadd3"
+  },
+  {
+    "name": "v11-demo-host-binding-missing.zip",
+    "bytes": 1347,
+    "sha256": "227a19e21857ba695e7338855fb3b892ab3edbf52d07ab4bcc05a119c0fef53b"
+  },
+  {
+    "name": "v11-pure-standalone-repo.zip",
+    "bytes": 520,
+    "sha256": "2ddc78dc245bf0c820f1c353bcf1d00f97d44fd4f0b8ab8565b8d13c7398c753"
+  }
+]
