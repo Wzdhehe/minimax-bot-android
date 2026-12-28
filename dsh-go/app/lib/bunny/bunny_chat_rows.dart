@@ -52,7 +52,8 @@ class _ChatAnchorState extends State<_ChatAnchor> {
 // Keep MemoryImage's byte identity stable for the lifetime of this tile.
 // Only the small metadata thumbnail is used, never the original attachment.
 class _HistoryThumbnail extends StatefulWidget {
-  const _HistoryThumbnail({required this.id, required this.raw, required this.local, required this.color});
+  final _ChatRowCache cache;
+  const _HistoryThumbnail({required this.cache, required this.id, required this.raw, required this.local, required this.color});
   final String id;
   final Object? raw;
   final bool local;
@@ -63,15 +64,7 @@ class _HistoryThumbnail extends StatefulWidget {
 }
 
 class _HistoryThumbnailState extends State<_HistoryThumbnail> {
-  Uint8List? _decode() {
-    final raw = widget.raw;
-    if (raw is! String || raw.isEmpty) return null;
-    try {
-      return base64Decode(raw);
-    } on FormatException {
-      return null;
-    }
-  }
+  Uint8List? _decode() => widget.cache.thumbnail(widget.raw);
 
   late Uint8List? _thumb = _decode();
 
@@ -107,5 +100,62 @@ class _HistoryThumbnailState extends State<_HistoryThumbnail> {
             SizedBox(width: 48, height: 48, child: Icon(Icons.image_outlined, size: 19, color: widget.color)),
       ),
     );
+  }
+}
+
+// Route-local LRU. Retain neither paragraphs nor full-resolution files.
+// MemoryImage keys compare byte identity, including after tile eviction.
+class _ChatRowCache {
+  final _thumbs = <String, Uint8List>{};
+  int _bytes = 0;
+  final _folds = <(String, TextStyle, double, int, TextDirection, TextScaler, Locale), bool>{};
+
+  void clear() {
+    _thumbs.clear();
+    _bytes = 0;
+    _folds.clear();
+  }
+
+  Uint8List? thumbnail(Object? raw) {
+    if (raw is! String || raw.isEmpty) return null;
+    final hit = _thumbs.remove(raw);
+    if (hit != null) return _thumbs[raw] = hit;
+    try {
+      final bytes = base64Decode(raw);
+      final cost = bytes.length + raw.length * 2;
+      const limit = 512 * 1024;
+      if (cost > limit) return bytes;
+      while (_thumbs.length >= 32 || _bytes + cost > limit) {
+        final key = _thumbs.keys.first;
+        _bytes -= _thumbs.remove(key)!.length + key.length * 2;
+      }
+      _bytes += cost;
+      return _thumbs[raw] = bytes;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  bool overflows(BuildContext context, String text, TextStyle style, double width, int lines) {
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final locale = Localizations.localeOf(context);
+    final key = (text, style, width, lines, direction, scaler, locale);
+    final cacheable = text.length <= 4096;
+    final hit = cacheable ? _folds.remove(key) : null;
+    if (hit != null) return _folds[key] = hit;
+    final painter = TextPainter(text: TextSpan(text: text, style: style),
+        textDirection: direction, textScaler: scaler, locale: locale, maxLines: lines);
+    try {
+      painter.layout(maxWidth: width);
+      final value = painter.didExceedMaxLines;
+      if (cacheable) {
+        if (_folds.length >= 128) _folds.remove(_folds.keys.first);
+        _folds[key] = value;
+      }
+      return value;
+    } finally {
+      painter.dispose();
+    }
   }
 }

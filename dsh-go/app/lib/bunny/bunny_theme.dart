@@ -124,14 +124,26 @@ class BunnySlideRoute<T> extends PageRouteBuilder<T> {
         transitionDuration: const Duration(milliseconds: 240),
         reverseTransitionDuration: const Duration(milliseconds: 200),
         pageBuilder: (context, animation, secondaryAnimation) => builder(context),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-          return SlideTransition(
-            position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(curved),
-            child: child,
-          );
-        },
       );
+
+  // A transition builder can be called once per frame. CurvedAnimation
+  // registers a status listener on creation, so own exactly one per route.
+  CurvedAnimation? _curve;
+  Animation<Offset>? _position;
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    _curve ??= CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    _position ??= Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(_curve!);
+    return SlideTransition(position: _position!, child: child);
+  }
+
+  @override
+  void dispose() {
+    _curve?.dispose();
+    super.dispose();
+  }
 }
 
 /// Frosted glass material for Bunny's floating chrome (top bar, composer,

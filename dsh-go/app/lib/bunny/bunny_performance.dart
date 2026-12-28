@@ -310,14 +310,47 @@ class _PerformancePageState extends State<PerformancePage> {
   Scene? motion;
   Animation<double>? routeAnimation;
   final transition = Object();
-  void changed(AnimationStatus status) {
-    widget.performance.signal(transition, status.isAnimating ? Scene.transition : null);
+  final direction = Object();
+  final secondary = Object();
+  final detailDirection = Object();
+  final detail = Object();
+  final gesture = Object();
+  NavigatorState? navigator;
+  Animation<double>? cover;
+  bool get settings => widget.tags & Scene.settings.bit != 0;
+
+  // A predictive back drag can change controller.value while its status
+  // still reads "forward". Use the navigator's gesture flag for direction.
+  void _motion(AnimationStatus status, Object owner, Object directionOwner) {
+    final moving = status.isAnimating;
+    final dragging = navigator?.userGestureInProgress == true;
+    final returning = dragging || status == AnimationStatus.reverse;
+    widget.performance.signal(owner, moving ? Scene.transition : null);
+    widget.performance.signal(directionOwner,
+        !moving ? null : returning ? Scene.returning : Scene.opening);
+    widget.performance.signal(gesture, moving && dragging ? Scene.backGesture : null);
   }
+
+  void covered(AnimationStatus status) {
+    widget.performance.signal(detail, status.isAnimating ? Scene.settingsDetail : null);
+    _motion(status, secondary, detailDirection);
+  }
+
+  void changed(AnimationStatus status) => _motion(status, transition, direction);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final next = ModalRoute.of(context)?.animation;
+    final route = ModalRoute.of(context);
+    navigator = route?.navigator;
+    final next = route?.animation;
+    final nextCover = settings ? route?.secondaryAnimation : null;
+    if (cover != nextCover) {
+      cover?.removeStatusListener(covered);
+      cover = nextCover;
+      cover?.addStatusListener(covered);
+      covered(cover?.status ?? AnimationStatus.dismissed);
+    }
     if (next == routeAnimation) return;
     routeAnimation?.removeStatusListener(changed);
     routeAnimation = next;
@@ -351,7 +384,10 @@ class _PerformancePageState extends State<PerformancePage> {
       motion = null;
       widget.performance.signal(this, null);
     }
-    widget.performance.page(this, current ? widget.tags : 0);
+    // isCurrent flips at the start of pop. Keep the outgoing scene until
+    // its final frame and label otherwise uninstrumented settings subpages.
+    final popping = routeAnimation?.status == AnimationStatus.reverse;
+    widget.performance.page(this, current || popping ? widget.tags : settings ? Scene.settingsDetail.bit : 0);
     return NotificationListener<ScrollNotification>(onNotification: scroll, child: widget.child);
   }
 
@@ -360,6 +396,12 @@ class _PerformancePageState extends State<PerformancePage> {
     widget.performance.signal(this, null);
     widget.performance.page(this, 0);
     routeAnimation?.removeStatusListener(changed);
+    cover?.removeStatusListener(covered);
+    widget.performance.signal(gesture, null);
+    widget.performance.signal(detail, null);
+    widget.performance.signal(secondary, null);
+    widget.performance.signal(detailDirection, null);
+    widget.performance.signal(direction, null);
     widget.performance.signal(transition, null);
     super.dispose();
   }

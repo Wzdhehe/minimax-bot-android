@@ -111,9 +111,16 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
     }
   }
 
+  bool _builtBusy = false;
+  // Values rendered by navigation tiles. Async reads can still rebuild the
+  // page while covered, in which case restore the disabled controls on pop.
+  Object get _summaries => (archive, retention, home._themeMode, home.permission,
+      home._mmxReady, home._widgetsEnabled);
+
   Future<void> _run(Future<void> Function() action, {bool navigating = false}) async {
     if (busy) return;
     // Do not relayout every tile at the start of a route transition.
+    final before = navigating ? _summaries : null;
     busy = true;
     if (!navigating) setState(() {});
     try {
@@ -121,7 +128,10 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnyPrefBusy)));
     } finally {
-      if (mounted) setState(() => busy = false);
+      busy = false;
+      if (mounted && (!navigating || _builtBusy || before != _summaries)) {
+        setState(() {});
+      }
     }
   }
 
@@ -149,6 +159,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
 
   Future<void> _cleanCache() async {
     if (!await _confirm(l.bunnyPrefCache, l.bunnyPrefCacheInfo)) return;
+    if (mounted) home._rowCache.clear();
     await clearBunnyExportCache();
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnyPrefDone)));
   }
@@ -189,11 +200,13 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
       await home._taskCall('recall', {'op':'archiveDays','archive':result});
       await prefs.setArchiveDays(result);
       archive = result;
+      if (mounted && home.mounted) await home._sidebarKey.currentState?.reload();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    _builtBusy = busy;
     final colors = Theme.of(context).colorScheme;
     Widget section(String title, List<Widget> children) => RepaintBoundary(child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,4 +462,31 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
     );
     return PerformancePage(bunnyLog.performance, Scene.settings.bit, child: surface);
   }
+}
+
+// A read-only visit must not reconnect the chat. Wait for writes started
+// before back navigation without retaining drafts or keys in this adapter.
+class _SettingsProviderPort extends NativeBotProviders {
+  bool changed = false;
+  final _writes = <Future<void>>[];
+  Future<void> get settled async {
+    await Future.wait(_writes);
+  }
+
+  Future<MbotProviderCatalog> _track(Future<MbotProviderCatalog> result) {
+    _writes.add(result.then<void>((_) { changed = true; },
+        onError: (Object _, StackTrace _) {})); // original future reports errors to editor
+    return result;
+  }
+
+  @override
+  Future<MbotProviderCatalog> save(MbotProviderDraft draft, {String? newKey, bool clearKey = false}) =>
+      _track(super.save(draft, newKey: newKey, clearKey: clearKey));
+
+  @override
+  Future<MbotProviderCatalog> delete(String id) => _track(super.delete(id));
+
+  @override
+  Future<MbotProviderCatalog> selectDefault(String id, String model) =>
+      _track(super.selectDefault(id, model));
 }
