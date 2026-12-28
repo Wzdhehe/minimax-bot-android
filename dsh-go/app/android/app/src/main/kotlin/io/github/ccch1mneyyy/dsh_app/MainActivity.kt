@@ -182,6 +182,16 @@ class MainActivity : FlutterActivity() {
         appChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dsh/app")
         appChannel!!.setMethodCallHandler { call, result ->
             when (call.method) {
+                "bunnySearchHost" -> {
+                    try {
+                        require(packageName.endsWith(".bunny.preview"))
+                        val settings = io.github.ccch1mneyyy.dsh_app.model.BunnySearchSettings
+                        if (call.arguments != null) settings.write(this,call.arguments as String)
+                        result.success(settings.read(this)?.host.orEmpty())
+                    } catch (_: Exception) {
+                        result.error("search_configuration_invalid",null,null)
+                    }
+                }
                 "getTimeZoneId" -> result.success(TimeZone.getDefault().id)
                 // A browser sign-in finished (a Custom Tab on top of this task): clearing down
                 // to this activity closes the tab and shows the app again.

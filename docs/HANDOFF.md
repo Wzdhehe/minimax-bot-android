@@ -1315,3 +1315,9 @@ Node 24.22.3 宿主联合回归 463/463。复跑命令与边界见 docs/qa/bunny
 ### V8 C · 独立联网搜索
 
 共同基线 5b689a6d，分支 `fix/v8-search`。支持用户配置的公网 SearXNG JSON 和匿名 Crossref 书目检索。无默认免 Key 全网实例。主控纳入分支后须单独应用 [V8 C 接线](qa/v8-search-wiring.patch)，包含权限续轮、模型桥与设置入口，不要重放 V7。临时合并树 Node 72/72、JVM 13/13，拆分前 Flutter 18/18。仅模拟协议和组件验证，未实际调用搜索服务、构建 APK 或真机验收。详见[搜索范围、矩阵与小米 14 验收](qa/bunny-v8-search.md)。
+
+### V8 联合验收 · fix/v8-combined
+
+共同基线 5b689a6d。合入 A 23471877、B b4ece9ab、C b6456c1a（已校验交付包和 bundle）、主聊 03a04e4f。浏览器账号失效和搜索两份接线均已应用，历史补丁仅供对照。浏览器 JVM 脚本现在直接编译已接线源码，原生模型测试包含 BunnyWebSearchTest。Preview 在设置的设备分组提供联网搜索。通用 SearXNG 需要自行配置有权使用且允许 JSON 的公网 HTTPS 域名，Crossref 和百科限定用途。浏览器仅实测本地受控媒体，登录及受保护页面交还用户。
+
+联合 Node 489/489，浏览器联合 JVM 158/158，配套 Node 64/64，Chromium 本地 DOM 16 组及视频场景通过。Flutter 首轮 test/bots/bunny*test.dart 335 通过、3 条旧重试断言失败。保留文件授权失效与预算超限后的核对行为，分开测试提交结果未知时核对不重发、明确离线后手动发送重新授权。新增首页进入搜索设置再返回的测试。仅重跑受影响的 bunny_local_files、bunny_model_budget、bunny_v8_wiring 三个测试文件，普通及 --dart-define=BUNNY_PREVIEW=true 各 30/30，未再整轮重跑。只读设置进退三次额外 tasks/state/mmx/ubuntu 调用均 0，缩略图复用 5/5，万条任务滚动通过。未构建 APK，未验证 Android 整包、真机帧率功耗或真实搜索服务。

@@ -464,10 +464,11 @@ void main() {
       expect(client.calls.where((c) => c.$1 == 'send'), isEmpty);
       expect(find.text('文件授权已失效，请重新选择文件'), findsOneWidget);
       expect(local.calls.where((c) => c.$1 == 'revokeTurn'), isEmpty);
-      expect(find.byKey(const Key('bunny.retry.local-1')), findsOneWidget);
+      expect(find.byKey(const Key('bunny.retry.local-1')), findsNothing);
+      expect(find.byKey(const Key('bunny.check.local-1')), findsOneWidget);
     });
 
-    testWidgets('send failure revokes the turn and retry re-authorizes the reference', (tester) async {
+    testWidgets('lost response revokes the turn and checking history cannot replay the file', (tester) async {
       final client = FakeBunnyClient();
       final local = FakeLocalFiles()..pickQueue.add(_reference());
       final settings = await memorySettings();
@@ -488,6 +489,35 @@ void main() {
       expect(local.calls.where((c) => c.$1 == 'authorize').length, 1);
       expect(local.calls.where((c) => c.$1 == 'revokeTurn').length, 1);
       expect(client.sentBodies.length, 1);
+      expect(find.text('提交结果未知，请先核对会话，避免重复操作'), findsOneWidget);
+      expect(find.byKey(const Key('bunny.retry.local-1')), findsNothing);
+      await tester.tap(find.byKey(const Key('bunny.check.local-1')));
+      await tester.pumpAndSettle();
+      expect(local.calls.where((c) => c.$1 == 'authorize'), hasLength(1));
+      expect(client.sentBodies, hasLength(1));
+    });
+
+    testWidgets('offline failure revokes the turn and manual send re-authorizes the reference', (tester) async {
+      final client = FakeBunnyClient();
+      final local = FakeLocalFiles()..pickQueue.add(_reference());
+      final settings = await memorySettings();
+      await tester.pumpWidget(
+        bunnyApp(BunnyHome(client: client, localFiles: local, settings: settings)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bunny.attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bunny.attach.file')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('bunny.draft')), '看看');
+      await tester.pump();
+      client.failSend = 'offline';
+      await tester.tap(find.byKey(const Key('bunny.send')));
+      await tester.pump();
+      await tester.pump();
+      expect(local.calls.where((c) => c.$1 == 'authorize').length, 1);
+      expect(local.calls.where((c) => c.$1 == 'revokeTurn').length, 1);
+      expect(client.sentBodies.length, 1);
       expect(find.text('发送失败，已保留输入'), findsOneWidget);
       expect(tester.widget<TextField>(find.byKey(const Key('bunny.draft'))).controller!.text, '看看');
       expect(find.byKey(const Key('bunny.attachment')), findsOneWidget);
@@ -499,7 +529,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byKey(const Key('bunny.retry.local-1')));
+      await tester.tap(find.byKey(const Key('bunny.send')));
       await tester.pump();
       await tester.pump();
       expect(local.calls.where((c) => c.$1 == 'authorize').length, 2);

@@ -45,6 +45,7 @@ import 'bunny_task_detail.dart';
 import 'bunny_task_sidebar.dart';
 import 'bunny_tasks.dart';
 import 'bunny_browser.dart';
+import 'bunny_search_settings.dart';
 import 'ubuntu/ubuntu.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';

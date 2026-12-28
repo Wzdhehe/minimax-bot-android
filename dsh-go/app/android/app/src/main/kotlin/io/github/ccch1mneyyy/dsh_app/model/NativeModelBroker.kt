@@ -85,6 +85,7 @@ internal class NativeModelBroker(
 
     private fun serve(socket: Socket, headerDeadline: ScheduledFuture<*>) {
         var streaming = false
+        var webCall = false
         var retrySeconds: Int? = null
         var streamDeadline: ScheduledFuture<*>? = null
         val cancellation = StreamCancellation()
@@ -171,6 +172,14 @@ internal class NativeModelBroker(
                 return
             }
             val current = resolveProvider(request.providerId, request.modelId)
+            if (request.web?.has("searchStatus") == true) {
+                require(request.web.length()==1 && request.web.get("searchStatus")==true)
+                val status = requireNotNull(web).searchStatus()
+                socket.getOutputStream().write(STREAM_HEADER.toByteArray(UTF_8))
+                event(socket,JSONObject().put("web",status).toString())
+                event(socket,"[DONE]")
+                return
+            }
             var provider = if (request.web?.has("query") == true) searchProvider(current) else current
             val vision = if (current.supportsImageInput && phoneFrame != null)
                 "${request.providerId} / ${request.modelId}" else null
@@ -190,6 +199,7 @@ internal class NativeModelBroker(
                 event(socket,"[DONE]")
                 return
             }
+            webCall = request.web != null
             val webRequest = request.web?.let { web!!.prepare(provider, it) }
             var original: NativeModelRequest? = null
             val call = if (webRequest != null) web!!.open(webRequest) else {
@@ -270,6 +280,8 @@ internal class NativeModelBroker(
                     is java.net.SocketTimeoutException -> ModelBrokerCode.TIMEOUT
                     is java.net.SocketException, is java.net.UnknownHostException,
                     is java.io.EOFException -> ModelBrokerCode.NETWORK
+                    is java.io.InterruptedIOException -> if (webCall) ModelBrokerCode.TIMEOUT else ModelBrokerCode.REQUEST_FAILED
+                    is java.io.IOException -> if (webCall) ModelBrokerCode.NETWORK else ModelBrokerCode.REQUEST_FAILED
                     else -> ModelBrokerCode.REQUEST_FAILED
                 }
             // Only closed enum codes reach logs. Never a Throwable, URI, body,

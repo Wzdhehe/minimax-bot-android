@@ -56,6 +56,7 @@ classpath="$test_dir/tests.jar:$classpath"
 "$java_bin" -cp "$classpath" org.junit.runner.JUnitCore \
   io.github.ccch1mneyyy.dsh_app.model.NativeModelBrokerTest \
   io.github.ccch1mneyyy.dsh_app.model.BunnyWebTest \
+  io.github.ccch1mneyyy.dsh_app.model.BunnyWebSearchTest \
   io.github.ccch1mneyyy.dsh_app.isolation.BunnyLocalFileBoundsTest \
   io.github.ccch1mneyyy.dsh_app.isolation.BunnyTaskGrantTest \
   io.github.ccch1mneyyy.dsh_app.model.NativeModelPayloadTest \

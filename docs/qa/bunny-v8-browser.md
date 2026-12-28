@@ -20,7 +20,7 @@ V7 的 `BrowserPage.kt` 同时限制了 CSP（media-src none）、代理 MIME、
 
 ## 主控接线
 
-[账号失效补丁](v8-browser-wiring.patch) 未直接修改共享账号模块。运行时销毁已调用 BunnyBrowser.retire，但 Profiles.switch 在两个有效账号间切换不保证触发目录变化或重启。补丁由 Profiles.invalidate 发出无参信号，在浏览器注册时绑定到 retire。只同步撤销票据并排队清理，不读取凭据。主控按本分支版本检查并单独合入，未合入时仍存在切号后旧页保留风险。临时树联测用两个合成有效账号验证旧票据失效和迟到清理，不触发网络。没有重复应用 V7 补丁。
+[账号失效补丁](v8-browser-wiring.patch) 已合入 `fix/v8-combined`，请勿重复应用。运行时销毁已调用 BunnyBrowser.retire，但 Profiles.switch 在两个有效账号间切换不保证触发目录变化或重启。补丁由 Profiles.invalidate 发出无参信号，在浏览器注册时绑定到 retire。只同步撤销票据并排队清理，不读取凭据。临时树联测用两个合成有效账号验证旧票据失效和迟到清理，不触发网络。没有重复应用 V7 补丁。
 
 ## 分层复现
 
@@ -32,7 +32,6 @@ node --test "$P"/test-bunny-{browser*,dispatch-browser,permission*,web-v7,tools}
 python3 "$P/test-bunny-browser-dom.py"
 python3 "$P/test-bunny-browser-video.py"
 python3 "$P/test-bunny-browser-jvm.py"
-python3 "$P/test-bunny-browser-jvm.py" --wiring
 (cd dsh-go/app && dart analyze lib/bunny/bunny_browser.dart test/bots/bunny_browser_test.dart)
 (cd dsh-go/app && flutter test --no-pub --concurrency=1 test/bots/bunny_browser_test.dart)
 ```

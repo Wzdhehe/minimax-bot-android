@@ -6,6 +6,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BrowserDynamicTest {
+    @Test fun changingSignedInProfilesRetiresTheCurrentBrowser() {
+        val disk=object:io.github.ccch1mneyyy.dsh_app.accounts.Vault {
+            override fun read()=JSONObject("""{"active":"a","rows":{"a":{"login":{},"name":"A"},"b":{"login":{},"name":"B"}}}""")
+            override fun write(record:JSONObject?) {}
+        }
+        val profiles=io.github.ccch1mneyyy.dsh_app.accounts.Profiles(disk,{_,_->error("network")},{})
+        val gate=BrowserRetirement()
+        val pending=mutableListOf<()->Unit>()
+        val original=io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated
+        try {
+            io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated={
+                gate.invalidate({pending.add(it)}) {}
+            }
+            val ticket=gate.ticket()
+            profiles.action("switch",mapOf("id" to "b","epoch" to profiles.version()))
+            assertEquals("b",profiles.active)
+            assertFalse(gate.accepts(ticket))
+            pending.single()()
+            assertTrue(gate.active)
+            assertFalse(gate.accepts(ticket))
+        } finally {
+            io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated=original
+        }
+    }
     @Test fun accountRetirementBlocksOldAndQueuedOperations() {
         val gate=BrowserRetirement()
         val queue=mutableListOf<()->Unit>()

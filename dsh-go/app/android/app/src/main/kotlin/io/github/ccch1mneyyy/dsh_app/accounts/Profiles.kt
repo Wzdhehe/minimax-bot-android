@@ -43,7 +43,12 @@ internal class Profiles(private val disk:Vault,
         disk.write(if(next.getJSONObject("rows").length()==0) null else next)
         root=next
     }
+    companion object {
+        // Optional host hook. Must only invalidate tickets and enqueue disposal.
+        @Volatile var onProfileInvalidated:(()->Unit)?=null
+    }
     private fun invalidate(){
+        onProfileInvalidated?.invoke()
         epoch=UUID.randomUUID().toString()
         ticket=null
         pending=null

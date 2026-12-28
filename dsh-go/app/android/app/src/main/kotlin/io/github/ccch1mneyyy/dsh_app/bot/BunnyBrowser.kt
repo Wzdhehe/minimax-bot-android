@@ -73,6 +73,7 @@ internal object BunnyBrowser {
     private fun preferences() = mapOf("enabled" to enabled,"vision" to vision,"publicAuto" to (enabled && settings?.contains("enabled")==true))
 
     fun register(binding:FlutterPlugin.FlutterPluginBinding) {
+        io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated=::retire
         settings=binding.applicationContext.getSharedPreferences("bunny_browser",Context.MODE_PRIVATE)
         events = MethodChannel(binding.binaryMessenger,"minimax/browser-events")
         binding.platformViewRegistry.registerViewFactory("minimax/browser",object:PlatformViewFactory(StandardMessageCodec.INSTANCE) {

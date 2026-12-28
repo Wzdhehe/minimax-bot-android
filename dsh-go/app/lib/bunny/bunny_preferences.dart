@@ -415,6 +415,11 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                         ),
                       ),
                       tile(
+                        'searchBackend', Icons.travel_explore_outlined,
+                        Localizations.localeOf(context).languageCode == 'zh' ? '联网搜索' : 'Web search',
+                        action: () => open(const BunnySearchSettings()),
+                      ),
+                      tile(
                         'browser',
                         Icons.language_outlined,
                         l.bunnyNavBrowser,

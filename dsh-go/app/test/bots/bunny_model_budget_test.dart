@@ -132,7 +132,8 @@ void main() {
     expect(find.text('请求超出大小预算，请精简内容或附件'), findsOneWidget);
     final field = tester.widget<TextField>(find.byKey(const Key('bunny.draft')));
     expect(field.controller!.text, '很长的请求');
-    expect(find.byKey(const Key('bunny.retry.local-1')), findsOneWidget);
+    expect(find.byKey(const Key('bunny.retry.local-1')), findsNothing);
+    expect(find.byKey(const Key('bunny.check.local-1')), findsOneWidget);
   });
 
   testWidgets('unsupported file rejection keeps draft and attachment', (tester) async {
