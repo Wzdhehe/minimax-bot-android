@@ -114,7 +114,7 @@ node D:/mbotapp-qa-v11-idle/dsh-go/tooling/bunny-reliability/v11-idle/node-store
 | 0 | 60,013 | 32 ms（16+16） | 69,804,032 → 65,105,920（−4,698,112 B，−4.48 MiB） | 225 → 226（+1） | 0 / 0 | 0（ops {}） | 0 / 0 / 0 / 0 / 1* | N/A（未启动 Guest） |
 | 100 | 60,021 | 203 ms（156+47） | 83,304,448 → 72,278,016（−11,026,432 B，−10.52 MiB） | 229 → 230（+1） | 0 / 0 | 0（ops {}） | 0 / 0 / 0 / 0 / 1* | N/A（未启动 Guest） |
 
-`*` 唯一的 `JSON.parse=1` 来自 idle 窗口起始的 `osSnapshot()` PowerShell 输出解析（harness 噪声）；start 的 CPU 到 mid 变化对应前 30 秒：N=0 约 32 ms、后 30 秒约 0 ms；N=100 前 30 秒约 188 ms（包含内存收缩/启动后残留活动）、后 30 秒约 15 ms。产品 timers 为 0；mid 的 `activeResources` 出现 `Timeout` 是 harness 的 30 秒定时器，start/end 仅 `PipeWrap`×2。OS 句柄 +1 无法区分是测量进程波动还是快照句柄，未重复采样，按实际记录，不据此定论。目录读取以 store 请求与解压/哈希/解析计数替代表达，未直接采集 OS 文件 read 次数。Node 子进程不启动 Guest。
+`*` 唯一的 `JSON.parse=1` 来自 idle 窗口起始的 `osSnapshot()` PowerShell 输出解析（harness 噪声）；start 的 CPU 到 mid 变化对应前 30 秒：N=0 约 32 ms、后 30 秒约 0 ms；N=100 前 30 秒约 188 ms、后 30 秒约 15 ms（未进一步拆分来源）。产品 timers 为 0；mid 的 `activeResources` 出现 `Timeout` 是 harness 的 30 秒定时器，start/end 仅 `PipeWrap`×2。OS 句柄 +1 无法区分是测量进程波动还是快照句柄，未重复采样，按实际记录，不据此定论。目录读取以 store 请求与解压/哈希/解析计数替代表达，未直接采集 OS 文件 read 次数。Node 子进程不启动 Guest。
 
 #### 2.5 30 次存储调用循环（Node，`--expose-gc`，每周期 list + skills + versions + turn + clearSession；n=30）
 
@@ -240,7 +240,7 @@ LoadPercentage 在 0–84 之间波动，说明宿主并非安静环境；小样
 
 | 项目 | 预期（复现假设） | 实际 | 影响/判断 |
 |---|---|---|---|
-| Node 空闲无周期活动 | 60s 内无请求/Timer/网络 | 请求 0、产品 Timer 0、网络/解压/哈希 0；RSS 下降；CPU 32/203 ms（主要来自启动后分配器/首 30 秒收缩） | 与预期一致；无后台轮询迹象（仅 Node store 层） |
+| Node 空闲无周期活动 | 60s 内无请求/Timer/网络 | 请求 0、产品 Timer 0、网络/解压/哈希 0；RSS 下降；CPU 32/203 ms（前 30 秒 32/188 ms、后 30 秒约 0/15 ms；未进一步归因） | 与预期一致；无后台轮询迹象（仅 Node store 层） |
 | Flutter 空闲无周期帧 | 静置期间无新帧/无 Timer/无宿主调用 | 第 0 次 pump 有 1 帧/14 builds（焦点/文本重建），其后 599 次 pump 全 0；Timer 0、hostDelta {}、true→false 帧调度结束 | 基本符合；进入静置首帧不计为周期刷新 |
 | 1000 项冷启动 | 解析/解压/哈希随技能线性上升，冷启动显著变慢 | 中位 1.87 s（首 2.36 s），空目录 2.0 ms；每 init 约 1000 deflate/1040 hash/40 JSON.parse | 与预期一致，是当前最重路径 |
 | 1000 个已安装插件 | 128 条记录上限应拒绝超限 | 第 128 个（用户已装 127 + 内置 1）报 LIMIT；51 项目录页报 invalid_page | Fixture 改用 20 包×50 技能+20 页；产品限制应按设计记录，不作为缺陷 |
