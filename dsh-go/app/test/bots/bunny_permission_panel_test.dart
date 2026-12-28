@@ -320,6 +320,68 @@ void main() {
     });
   }
 
+  testWidgets('full access browser dispatch passes an older manual approval', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final client = FakeBunnyClient();
+    const mode = 'bypassPermissions';
+    const id = 'queuedWeb';
+    final item = row(id);
+    item['ask']['steps'][0]['question'] = 'Browser · https://example.com\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。';
+    item['ask']['permission']['action'] = 'browser';
+    client.state['messages'] = [row('manualFirst'), item];
+    client.state['active'] = {'id': 'old', 'read': true};
+    client.state['permission'] = mode;
+    final calls = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(BunnyBrowser.channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'browserSettings') return {'enabled': true, 'publicAuto': false};
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(BunnyBrowser.channel, null));
+    client.handler = (action, body) async {
+      if (action == 'send') {
+        calls.add('send');
+        expect(body!['acknowledge'], isTrue);
+        return {
+          '__handled__': true,
+          'accepted': true,
+          'requestId': 'perm_abcdefgh' + id,
+          'decision': 'allow',
+          'id': 'new',
+        };
+      }
+      return {};
+    };
+    await tester.pumpWidget(bunnyApp(BunnyHome(client: client, settings: await memorySettings())));
+    for (var i = 0; i < 6; i++) await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      calls.where((v) => ['browserSettings', 'browserApprove', 'send'].contains(v)),
+      ['browserApprove', 'send'],
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a newly eligible browser card restores a minimized queue once', (tester) async {
+    final deadline = DateTime.now().millisecondsSinceEpoch + 60000;
+    Widget app(bool web) => bunnyApp(Scaffold(body: BunnyApprovalQueue([
+      (id: 'manual', expires: deadline, child: const Text('manual card')),
+      if (web) (id: 'web', expires: deadline, child: const Text('web card')),
+    ], publicBrowserIds: web ? {'web'} : const <String>{},
+      composer: const SizedBox(), call: (_, _) async => {})));
+    await tester.pumpWidget(app(false));
+    await tester.tap(find.byKey(const Key('bunny.approvals.minimize')));
+    await tester.pump();
+    expect(find.text('manual card'), findsNothing);
+    await tester.pumpWidget(app(true));
+    expect(find.text('web card'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bunny.approvals.minimize')));
+    await tester.pumpWidget(app(true));
+    expect(find.text('web card'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('versioned task acknowledges while its subsequent reload remains blocked', (tester) async {
     final task = taskDetail(id: 'worker', title: '公开搜索', state: 'waiting_approval', latestSeq: 0);
     task['pendingRequest'] = {

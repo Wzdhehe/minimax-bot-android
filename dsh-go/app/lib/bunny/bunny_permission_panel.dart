@@ -140,8 +140,9 @@ String approvalPreview(String raw, {bool zh = true}) {
 }
 
 class BunnyApprovalQueue extends StatefulWidget {
-  const BunnyApprovalQueue(this.entries, {required this.composer, required this.call, this.onReconciled, super.key});
+  const BunnyApprovalQueue(this.entries, {required this.composer, required this.call, this.onReconciled, this.publicBrowserIds = const {}, super.key});
   final List<ApprovalEntry> entries;
+  final Set<String> publicBrowserIds;
   final Widget composer;
   final ApprovalCall call;
   final VoidCallback? onReconciled;
@@ -172,7 +173,7 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
   @override
   void didUpdateWidget(BunnyApprovalQueue old) {
     super.didUpdateWidget(old);
-    if (widget.entries.isEmpty) {
+    if (widget.entries.isEmpty || widget.publicBrowserIds.difference(old.publicBrowserIds).isNotEmpty) {
       mini = false;
       selected = null;
     }
@@ -219,7 +220,11 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
               (e.expires > now || ApprovalLedger.shared.busy(e.id) || ApprovalLedger.shared.uncertain(e.id)))
           .toList();
       if (items.isEmpty) return widget.composer;
-      final current = items.where((e) => e.id == selected).firstOrNull ?? items.first;
+      // The dispatch widget must be mounted even when an older manual card was minimized.
+      final current = items.where((e) => e.id == selected).firstOrNull ??
+          items.where((e) => widget.publicBrowserIds.contains(e.id) &&
+              !ApprovalLedger.shared.busy(e.id) && !ApprovalLedger.shared.uncertain(e.id)).firstOrNull ??
+          items.first;
       final title = l.bunnyApprovalTitle + ' · ' + items.length.toString();
       if (mini)
         return Column(

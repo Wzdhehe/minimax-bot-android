@@ -2547,6 +2547,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BunnyTaskDetailPage(
+          onQuoteTask: quoteTask,
+          onLocateMessage: locateMessage,
           call: _taskCall,
           sessionId: sessionId,
           initialSummary: summary,
@@ -2571,6 +2573,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _openSpaces([String? focusId, bool create = false, bool files = false]) async {
     _closeSidebar();
     await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnySpacesPage(
+      onQuoteTask: quoteTask,
+      onLocateMessage: locateMessage,
       focusId: focusId, createOnOpen: create, filesOnly: files,
       call: _taskCall,
       openTask: (id) => _openTaskFromLink(id),
@@ -3927,6 +3931,24 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     // notices arrive later. Persisted history remains chronological.
     final history = _history ??= _ChatHistoryIndex(messages);
     final approvals = history.approvals;
+    final publicBrowserIds = <String>{};
+    if (permission == 'bypassPermissions') {
+      void include(BunnyTaskRequest request) {
+        if (bunnyBrowserAutomatic(permission, request, request.question ?? '')) {
+          publicBrowserIds.add(request.requestId);
+        }
+      }
+      for (final row in approvals) {
+        final ask = row['ask'] as Map;
+        if (ask['permission']['action'] == 'browser') {
+          include(BunnyTaskRequest.fromMap({...Map<String, dynamic>.from(ask), 'expiresAtMs': ask['expiresAt']},
+              sessionId: BunnyBrowser.mainOwner));
+        }
+      }
+      for (final entry in _taskRequests) {
+        include(entry.request);
+      }
+    }
     final pendingPermissions = <ApprovalEntry>[
       for (final row in approvals)
         (
@@ -3987,6 +4009,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                   backgroundColor: colors.surface,
                   child: SafeArea(
                     child: BunnyTaskSidebar(
+                      onQuoteTask: quoteTask,
+                      onLocateMessage: locateMessage,
                       key: _sidebarKey,
                       call: _taskCall,
                       settings: settings,
@@ -4019,6 +4043,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       ),
                       child: SafeArea(
                         child: BunnyTaskSidebar(
+                          onQuoteTask: quoteTask,
+                          onLocateMessage: locateMessage,
                           key: _sidebarKey,
                           call: _taskCall,
                           settings: settings,
@@ -4229,7 +4255,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                     ],
                                   ),
                                 ),
-                              BunnyApprovalQueue(pendingPermissions, call: client.call, composer: _composer(context, compact),
+                              BunnyApprovalQueue(pendingPermissions, publicBrowserIds: publicBrowserIds, call: client.call, composer: _composer(context, compact),
                                 onReconciled: () => _load(reconnect: false)),
                             ],
                           ),

@@ -9,6 +9,7 @@ import 'bunny_poll_policy.dart';
 import 'bunny_files.dart';
 import 'bunny_execution.dart';
 import 'bunny_home.dart';
+import 'bunny_chat_interactions.dart';
 import 'plugin_compat/composer_picker.dart';
 import 'bunny_performance.dart';
 import 'bunny_diagnostics.dart';
@@ -77,7 +78,45 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   final _showBottom = ValueNotifier(false);
   _TaskRows? _rows;
 
+  final _unread = BunnyUnread();
+  final _anchors = <String, BuildContext>{};
+  final _highlight = ValueNotifier<String?>(null);
+  Timer? _clearHighlight;
+  int _seek = 0;
+
+  Future<void> _locateTaskMessage(String id) async {
+    final ticket = ++_seek;
+    // Jump through the lazy list using only currently mounted anchors.
+    for (var attempt = 0; attempt < 32; attempt++) {
+      if (!mounted || ticket != _seek || !_scroll.hasClients) return;
+      final anchor = _anchors[id];
+      if (anchor != null && anchor.mounted) {
+        await Scrollable.ensureVisible(anchor, alignment: .4);
+        if (!mounted || ticket != _seek) return;
+        _highlight.value = id;
+        _clearHighlight?.cancel();
+        _clearHighlight = Timer(const Duration(milliseconds: 1600), () => _highlight.value = null);
+        if (_unread.boundary.value == id) _unread.count.value = 0;
+        return;
+      }
+      final rows = _rows?.rows;
+      if (rows == null || rows.isEmpty) break;
+      final index = rows.indexWhere((row) => row.item.id == id);
+      if (index < 0) break;
+      final pos = _scroll.position;
+      final current = rows.indexWhere((row) => _anchors.containsKey(row.item.id));
+      final offset = attempt == 0 || current < 0
+          ? pos.maxScrollExtent * index / rows.length
+          : pos.pixels + (index < current ? -1 : 1) * pos.viewportDimension * .8;
+      _scroll.jumpTo(offset.clamp(0.0, pos.maxScrollExtent).toDouble());
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (mounted && ticket == _seek) _showActionError(_zh ? '未找到原消息' : 'Message unavailable');
+  }
+
   void _trackBottom() {
+    if (_scroll.hasClients && _scroll.position.hasContentDimensions &&
+        _scroll.position.extentAfter <= 1 && _unread.boundary.value != null) _unread.clear();
     _showBottom.value = _scroll.hasClients && _scroll.position.hasContentDimensions &&
         _scroll.position.extentAfter >= 180;
   }
@@ -233,6 +272,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     _generation++;
     _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _clearHighlight?.cancel();
+    _highlight.dispose();
+    _unread.dispose();
     _todos.dispose();
     _widgetDraft.dispose();
     _timeline.dispose();
@@ -280,11 +322,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   Future<void> _sharedFiles(String project) async {
     await Navigator.of(context).push(BunnySlideRoute<void>(
       builder: (_) => BunnySpacesPage(
+        onQuoteTask: widget.onQuoteTask, onLocateMessage: widget.onLocateMessage,
         call: widget.call, focusId: project, filesOnly: true,
         openFile: _openFile,
         openTask: (id) async {
           await Navigator.push(context, BunnySlideRoute<void>(builder: (_) =>
-            BunnyTaskDetailPage(call: widget.call, sessionId: id, settings: widget.settings, client: widget.client)));
+            BunnyTaskDetailPage(onQuoteTask: widget.onQuoteTask, onLocateMessage: widget.onLocateMessage,
+                call: widget.call, sessionId: id, settings: widget.settings, client: widget.client)));
         },
       ),
     ));
@@ -670,6 +714,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         }
         return;
       }
+      _unread.appendTaskEvents(events, afterSeq: _cursor,
+          reading: _scroll.hasClients && _scroll.position.extentAfter >= 72);
       _markNewEvents(events, parsed['task'] as BunnyTaskModel);
       final follow = (events.isNotEmpty || (_live == null && parsed['live'] != null)) &&
           _scroll.hasClients && _scroll.position.extentAfter < 72;
@@ -731,6 +777,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       picker: widget.picker,
       settings: widget.settings,
       taskChat: BunnyTaskChat(
+        unread: _unread,
+        locateMessage: _locateTaskMessage,
         send: _sendAppend,
         sessionId: widget.sessionId,
         composerCatalog: () => widget.call('composerCatalog', {'sessionId': widget.sessionId}),
@@ -898,7 +946,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                               child:BunnyTaskRequestCard(request:pending,panel:true,interactive:true,pending:true,
                                 taskTitle:title,onAnswer:(text)=>_answerTaskRequest(pending.requestId,text),
                                 onPermission:(decision)=>_resolveTaskPermission(pending.requestId,decision))),
-                        ], call: widget.call, composer: composer, onReconciled: _load),
+                        ], publicBrowserIds: pending != null && _catalog['permission'] == 'bypassPermissions' &&
+                            bunnyBrowserAutomatic('bypassPermissions', pending, pending.question ?? '')
+                            ? {pending.requestId} : const <String>{},
+                          call: widget.call, composer: composer, onReconciled: _load),
                     ],
                   ),
                 ),
@@ -1101,6 +1152,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                 ],
               );
             }
+          }
+          if (row.file == null && row.activity == null && item.kind == BunnyTaskItemKind.message) {
+            child = _MessageAnchor(_anchors, item.id, _highlight, child);
           }
           return KeyedSubtree(key: row.key, child: child);
         },
@@ -1555,4 +1609,44 @@ class _TerminalCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MessageAnchor extends StatefulWidget {
+  const _MessageAnchor(this.registry, this.id, this.highlight, this.child);
+  final Map<String, BuildContext> registry;
+  final String id;
+  final ValueNotifier<String?> highlight;
+  final Widget child;
+  @override
+  State<_MessageAnchor> createState() => _MessageAnchorState();
+}
+
+class _MessageAnchorState extends State<_MessageAnchor> {
+  @override
+  void initState() {
+    super.initState();
+    widget.registry[widget.id] = context;
+  }
+  @override
+  void didUpdateWidget(_MessageAnchor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id != widget.id) {
+      if (identical(oldWidget.registry[oldWidget.id], context)) oldWidget.registry.remove(oldWidget.id);
+      widget.registry[widget.id] = context;
+    }
+  }
+  @override
+  void dispose() {
+    if (identical(widget.registry[widget.id], context)) widget.registry.remove(widget.id);
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
+    valueListenable: widget.highlight,
+    child: widget.child,
+    builder: (context, id, child) => ColoredBox(
+      color: id == widget.id ? Theme.of(context).colorScheme.primary.withValues(alpha: .14) : Colors.transparent,
+      child: child!,
+    ),
+  );
 }
