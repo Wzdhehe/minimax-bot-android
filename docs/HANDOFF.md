@@ -1384,3 +1384,7 @@ flutter test --no-pub -r expanded --concurrency=3 --dart-define=BUNNY_PREVIEW=tr
 ```
 
 未构建 APK、未连接手机或真实账号，未验公网服务及真实 OAuth。保持原有命令 Hooks、stdio 限制。下一步独立验收重点为安装升级、回退、授权中途撤销、切账号及后台恢复。
+
+### V11 A · 聊天选择目录
+
+fix/v11-plugin-store 基于 42fed1c6。mobilePlugins 返回 composerCatalog(role, binding="") 和 resolveSelections(role, selections=[], binding="")。主控 B 以真实会话推导 assistant/task，若绑定账号或会话，两处均传同一可信代次字符串。工具型插件还须 B 按实时绑定二次过滤。选择不授予读取或调用许可。v11-demo.fixture.mjs 供独立测试。基线 72/72，第一阶段 76/76，重装不再复用旧发布修订。未修改聊天桥与 Flutter。

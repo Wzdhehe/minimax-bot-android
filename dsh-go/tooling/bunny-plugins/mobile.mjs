@@ -22,6 +22,12 @@ const clean = (s) =>
   String(s ?? "")
     .replace(/[<>\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, " ")
     .slice(0, 256);
+// Untrusted display strings never receive package paths or connection data.
+function display(value) {
+  if(typeof value!=="string" || /[\/\\]|(?:bearer\s|api[-_ ]?key|authorization|password|secret|token\s*[:=]|sk-[\w-]{12})/i.test(value))return "";
+  return clean(value).trim();
+}
+const hasTools=s=>!Object.hasOwn(JSON.parse(s.configJson),"tools") || s.declaredTools.length>0;
 async function standalone(data, builtin = false) {
   check(data.length <= 131072, "SKILL_SIZE");
   const body = new TextDecoder("utf8", { fatal: true }).decode(data);
@@ -158,8 +164,12 @@ export async function mobilePlugins(db, remote = false, publish) {
   // At most one revision per live package. Never hash a ZIP on list()/turn().
   const revisions=new WeakMap();
   function revision(state) {
-    if(state.digest)return state.digest;
-    if(!revisions.has(state))revisions.set(state,sha(state.restoreId ? state.restoreId+':'+state.bytes : state.bytes));
+    if(!revisions.has(state)){
+      // Preserve V10 bindings until a genuine upgrade, restore or reinstall.
+      const installation=state.restoreId ?? state.installId;
+      const content=state.digest || state.bytes;
+      revisions.set(state,installation ? sha(installation+":"+content) : state.digest || sha(content));
+    }
     return revisions.get(state);
   }
   const catalogs=new Map();
@@ -187,6 +197,7 @@ export async function mobilePlugins(db, remote = false, publish) {
     } finally {publishing=false;}
   }
   function commit(id, r, expires, backup) {
+    r.state.changeId=randomUUID();
     if(id.startsWith("plugin:"))revision(r.state);
     const body = JSON.stringify(r.state);
     check(
@@ -283,6 +294,52 @@ export async function mobilePlugins(db, remote = false, publish) {
       else if (priority === current.priority) current.item = null;
     }
     return [...best.values()].map(x=>x.item).filter(Boolean);
+  }
+  // Only the host supplies role and optional account/session binding. This is
+  // metadata, not a receipt, a service binding or a grant to execute a tool.
+  const coreRevision=sha(builtin);
+  function composerCatalog(role,binding="") {
+    check(["assistant","task"].includes(role) && typeof binding==="string" &&
+      binding.length<=512,"INVALID_ACTION");
+    if(desynced || publishing)return [];
+    const visible=winners(role);
+    const parents=new Set(visible.map(s=>s.id));
+    const items=[];
+    function add(kind,id,label,description,name) {
+      const {state,pkg}=records.get(id);
+      const source=id.startsWith("plugin:")?pkg.info.name:state.kind;
+      const content=state.kind==="builtin"?coreRevision:revision(state);
+      const token=sha(JSON.stringify(["composer-v1",role,binding,kind,id,name,content,state.changeId]));
+      items.push({kind,id,...(name?{name}:{}),label:display(label)||name||pkg.info.name,
+        description:display(description),source,revision:token});
+    }
+    for(const skill of visible)add("skill",skill.id,skill.name,skill.description,skill.name);
+    for(const [id,{state,pkg}] of records){
+      if(!id.startsWith("plugin:") || !state.enabled)continue;
+      if(!parents.has(id) && !(remote && pkg.servers.some(hasTools)))continue;
+      add("plugin",id,pkg.info.title,pkg.info.description);
+    }
+    return items;
+  }
+  function resolveSelections(role,selections=[],binding="") {
+    check(Array.isArray(selections) && selections.length<=32,"INVALID_SELECTION");
+    if(!selections.length)return [];
+    const catalog=composerCatalog(role,binding);
+    const key=s=>JSON.stringify([s.kind,s.id,s.name]);
+    const index=new Map(catalog.map(s=>[key(s),s]));
+    const result=new Map();
+    for(const entry of selections){
+      check(entry && Object.getPrototypeOf(entry)===Object.prototype &&
+        ["skill","plugin"].includes(entry.kind),"INVALID_SELECTION");
+      const fields=entry.kind==="skill"?["kind","id","name","revision"]:["kind","id","revision"];
+      check(Object.keys(entry).length===fields.length && fields.every(field=>
+        Object.hasOwn(entry,field) && typeof entry[field]==="string" &&
+        entry[field].length>0 && entry[field].length<=192),"INVALID_SELECTION");
+      const row=index.get(key(entry));
+      check(row && row.revision===entry.revision,"SELECTION_STALE");
+      result.set(key(entry),row);
+    }
+    return [...result.values()];
   }
   function renderCatalog(selected) {
     const {catalog}=renderAvailableSkillsCatalog(
@@ -547,7 +604,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       const old=new Set(prev?capabilities(prev.pkg):[]);
       await commit(key, {
         state: {
-          kind,
+          kind,installId:randomUUID(),
           ...(origin?{git:origin}:{}),
           ...(a.scope ? {scope:a.scope} : {}),
           bytes,
@@ -633,6 +690,8 @@ export async function mobilePlugins(db, remote = false, publish) {
   let queue=Promise.resolve();
   return {
     turn,
+    composerCatalog,
+    resolveSelections,
     clearSession,
     runtimeSnapshot:()=>snapshot(records),
     available:()=>!desynced&&!publishing,
