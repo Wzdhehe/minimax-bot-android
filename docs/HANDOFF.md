@@ -1432,3 +1432,6 @@ Windows 主机验证：V11 基线探针 9 项复现（含 rebindOpError=unsuppor
 ## V12 B · 移动工作台与会话 Todo
 
 基于 fix/v11-combined 685b0a63，独立分支 fix/v12-workbench-ui。按用户最新说明，Todo 只在进入任务会话后固定于标题下，列表和侧栏不放进度环。复用 task 回包，独立刷新。工作台按项目显示任务统计、摘要、状态分组和交付文件。主控请按 [V12 B 接线说明](qa/v12-workbench-ui.md) 传入 onQuoteTask 与 onLocateMessage。对照 A 组 ab9fc332，未改 Node 和主聊。Flutter 133 项通过，相关 Dart 分析无问题，未打 APK、未测真机或主聊集成。
+
+## V13 A · 自动授权提交前复核
+基线 fix/v12-combined 59452f24。Flutter 基线复现切到设置后 15 秒内任务公开网页请求没有授权、没有提交。第一阶段为 /send 与 /task/permission 增加可选 automaticMode，仅用于在异步等待后拒绝已变更模式，不授予任何新权限。Node 权限、浏览器、Web、MCP、工具运行时和任务回归 134/134 通过。下一阶段接前台调度、撤销和独立回归。

@@ -542,3 +542,17 @@ console.log('PASS: P2b structured permission decisions persisted, bounded, one-t
   assert.equal(h.submissions.length,0);
   h.db.close();
 }
+
+// A previous mode cannot authorize a late automatic reply. The original
+// request stays pending and an explicit decision remains possible.
+{
+  const h=makeHarness();
+  const card=permissionCardFor(base);
+  h.seed('changed',askFor(card));
+  const body={text:'允许',askId:'changed',permission:decision(card),acknowledge:true};
+  await assert.rejects(h.controller({...body,automaticMode:'bypassPermissions'}),/permission_changed/);
+  assert.equal(h.submissions.length,0);
+  assert.equal(h.permissions.get(card.requestId).status,'pending');
+  assert.equal((await h.controller({...body,automaticMode:'default'})).accepted,true);
+  h.db.close();
+}

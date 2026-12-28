@@ -285,7 +285,7 @@ export function createPreviewSendController({
   return async function send(body) {
     if (!body || typeof body !== 'object' || body.role || body.spaceId ||
         typeof body.text !== 'string' || !body.text.trim() || body.text.length > 16000) throw Error('invalid_send');
-    if (body.acknowledge === true && !onlyKeys(body, ['acknowledge','text','askId','permission','timezone','dispatchProject'])) {
+    if (body.acknowledge === true && !onlyKeys(body, ['acknowledge','text','askId','permission','timezone','dispatchProject','automaticMode'])) {
       throw Error('invalid_send');
     }
     const epoch = approvalEpoch();
@@ -374,6 +374,10 @@ export function createPreviewSendController({
           const currentSource = source();
           if (!currentSource) throw Error('permission_source_unavailable');
           if (epoch !== approvalEpoch()) throw Error('permission_closed');
+          // An automatic grant is only a restriction on an existing decision.
+          // Re-read after asynchronous selection, immediately before claiming.
+          if (body.automaticMode !== undefined && body.automaticMode !== permissionMode())
+            throw Error('permission_changed');
           const actorSource = { ...currentSource, runId };
           claimed = permissions.claim({
             requestId: card.requestId,
@@ -2293,7 +2297,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       return tasks.answerRequest({ requestId: body.requestId, text: body.text });
     }
     if (path === '/task/permission') {
-      if (!onlyKeys(body, ['requestId', 'decision', 'sessionId', 'version'])) throw Error('bunny_task_invalid');
+      if (!onlyKeys(body, ['requestId', 'decision', 'sessionId', 'version', 'automaticMode'])) throw Error('bunny_task_invalid');
       const reply=await tasks.resolvePermission(body);
       return {...reply,approval:diagnostics.ticket(reply.requestId)};
     }

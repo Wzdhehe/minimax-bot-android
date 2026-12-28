@@ -1603,7 +1603,7 @@ export function createBunnyTaskScheduler({
     });
   }
 
-  async function resolvePermission({ requestId, decision, sessionId, version } = {}) {
+  async function resolvePermission({ requestId, decision, sessionId, version, automaticMode } = {}) {
     if (!identifier(requestId)) throw failure('bunny_task_invalid');
     if (decision !== 'allow' && decision !== 'deny') throw failure('bunny_task_decision_invalid');
     return withControl(async () => {
@@ -1632,6 +1632,8 @@ export function createBunnyTaskScheduler({
         throw failure('bunny_task_request_mismatch');
       }
       const timestamp = now();
+      if (automaticMode !== undefined && automaticMode !== currentPermissionMode())
+        throw failure('bunny_task_request_mismatch');
       const queueRequestId = queueKey('task-permission', request.sessionId, requestId);
       const allow = decision === 'allow';
       store.atomic(() => {

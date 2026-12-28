@@ -399,7 +399,7 @@ test('permission waits, claims once and resumes with the exact approved action',
   assert.equal((await scheduler.getTask('task-a')).state, 'waiting_approval');
   assert.equal(world.calls.submits.length, 1);
 
-  for (const stale of [{sessionId:'task-b'}, {version:waiting.pendingRequest.version+1}]) {
+  for (const stale of [{sessionId:'task-b'}, {version:waiting.pendingRequest.version+1}, {automaticMode:'bypassPermissions'}]) {
     await assert.rejects(scheduler.resolvePermission({requestId,decision:'allow',...stale}),
       {message:'bunny_task_request_mismatch'});
   }
