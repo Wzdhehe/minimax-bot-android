@@ -11,6 +11,7 @@ import java.util.Base64
 import java.util.UUID
 import org.json.JSONObject
 
+internal class McpAuthorizationRequired:Exception()
 internal class RemoteRevokeIncomplete:Exception()
 
 internal const val MCP_CALLBACK = "io.github.bunny.mobile://oauth/mcp"
@@ -59,7 +60,17 @@ internal class McpRegistry(
                 result["connected"]=s.has("access") && (s.has("refresh") || s.optLong("expires")>now()+15000)
                 result["canRefresh"]=s.has("refresh")
                 result["canRevoke"]=s.has("revoke")
-                result["pending"]=s.optLong("until")>now()
+                val pending=s.has("state") && s.optLong("until")>now()
+                result["pending"]=pending
+                result["state"]=when {
+                    !s.getBoolean("enabled") -> "disabled"
+                    !s.has("clientId") -> "configured"
+                    pending -> "authorizing"
+                    !s.has("access") -> if(s.has("state")) "authorization_expired" else "login_required"
+                    s.optLong("expires")>now()+15000 -> "authorized"
+                    s.has("refresh") -> "refresh_required"
+                    else -> "expired"
+                }
             }else if(s.has("clientId") && (!s.has("access") || (!s.has("refresh") && s.optLong("expires")<=now()+15000)))result["enabled"]=false
             result
         }.toList()
@@ -164,16 +175,18 @@ internal class McpRegistry(
             require(fields.put(key,URLDecoder.decode(pair.substringAfter('=',""),"UTF-8"))==null)
         }
         val state=fields.getValue("state")
-        val code=fields.getValue("code")
-        require(state.isNotEmpty() && code.isNotBlank() && !fields.containsKey("error"))
+        require(state.isNotEmpty())
         val owner=profile()
         val list=root.getJSONObject(owner)
         val id=list.keys().asSequence().single{list.getJSONObject(it).optString("state")==state}
         val s=row(owner,id)
-        require(s.getBoolean("enabled") && s.getLong("until")>now())
+        val valid=s.getBoolean("enabled") && s.getLong("until")>now()
         val verifier=s.getString("verifier")
         for(k in listOf("state","until","verifier"))s.remove(k)
         change(owner,id,JSONObject(s.toString()))
+        // A matching denial or timeout is terminal, including after restart.
+        val code=fields["code"]
+        require(valid && !code.isNullOrBlank() && !fields.containsKey("error"))
         exchange(s,mapOf("grant_type" to "authorization_code","redirect_uri" to MCP_CALLBACK,
             "code" to code,"code_verifier" to verifier))
         change(owner,id,s.put("generation",version()))
@@ -182,8 +195,13 @@ internal class McpRegistry(
         val s=row(owner,id)
         require(s.getString("generation")==generation && s.getBoolean("enabled"))
         if(access && s.has("clientId")){
-            require(s.has("access"))
-            if(s.getLong("expires")<=now()+15000){refresh(s);change(owner,id,s)}
+            if(!s.has("access"))throw McpAuthorizationRequired()
+            if(s.getLong("expires")<=now()+15000){
+                if(!s.has("refresh"))throw McpAuthorizationRequired()
+                refresh(s)
+                change(owner,id,s)
+                if(s.getLong("expires")<=now())throw McpAuthorizationRequired()
+            }
         }
         return s
     }

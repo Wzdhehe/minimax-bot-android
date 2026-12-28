@@ -1350,3 +1350,7 @@ flutter test --no-pub -r expanded --concurrency=3 test/bots/bunny_{v9_render_idl
 ```
 
 合并后虚拟帧测试中，已滑出视口的思考点、隐藏审批及静态浏览器在 600 次显式 pump 内主动请求帧数为零。任务草稿 10 次更新未重建整页。此前 7786756a 的 Node、JVM 与 Preview 结果见上节，本次 C 只改 Flutter 产品代码，未重跑其他层。未构建 APK，真机耗电、快速滚动和长时后台仍需独立验收。
+
+### V10 C · 连接器生命周期第一阶段
+
+fix/v10-plugin-connectors 独立基线 791224f5。已修复晚到目录覆盖、重复派发、异常响应关闭、拒绝授权后 PKCE 待办残留和取消读取。Node 32/32、JVM 18/18、Linux Preview 通过。MCP 专属 Preview 测试已直接更新三处模拟回复为 send_to_user，合入 C 时无需再应用 B 的测试夹具补丁。真实账号、设备与远端未验。

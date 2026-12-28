@@ -71,7 +71,18 @@ internal object BunnyMcp {
                 }
             }
         }
-            catch(_:Exception){JSONObject().put("ok",false)})
+            catch(e:Exception){
+                // Only stable codes cross the bridge. Never forward exception text.
+                val code=when {
+                    cancelled() -> "cancelled"
+                    e is McpAuthorizationRequired -> "auth_required"
+                    e is java.io.InterruptedIOException -> "timeout"
+                    e is java.io.IOException -> "connection_failed"
+                    e is IllegalStateException -> "service_changed"
+                    else -> "service_unavailable"
+                }
+                JSONObject().put("ok",false).put("error",code)
+            })
     }
 }
 class McpCallbackActivity:Activity(){

@@ -283,3 +283,111 @@ test('task approval projects only a device binding and visible question',async()
   permission.action='write';
   assert.deepEqual(projectAskCard({permission}).permission,{action:'write'});
 });
+
+const rootRun={model,source:{sessionId:'s1'}};
+const sample={id:'demo',generation:'v1',transport:'http',url:'https://example.org/mcp',enabled:true};
+const replyTo=(onEvent,fields)=>onEvent({web:{mcp:{ok:true,...fields}}});
+test('late catalogue cannot replace newer owner, failed lookup retires stale tools',async t=>{
+  const wait=Promise.withResolvers();
+  let count=0;
+  const device=androidMcp({async stream({onEvent}){
+    const n=++count;
+    if(n===1)await wait.promise;
+    if(n===3)throw Error('private-token');
+    replyTo(onEvent,{owner:n===1?'old':'new',services:[{...sample,id:'service'+n}]});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const stale=device.turn(rootRun,ctx);
+  const fresh=await device.turn(rootRun,ctx);
+  wait.resolve();
+  assert.equal(await stale,undefined);
+  assert.deepEqual((await fresh.listTools(ctx))[0].parameters.properties.service.enum,['service2']);
+  assert.equal(await device.turn(rootRun,ctx),undefined);
+  assert.deepEqual(await fresh.listTools(ctx),[]);
+});
+test('approval cannot be replayed against a native connector',async t=>{
+  let sends=0;
+  const device=androidMcp({stream({web:{mcp:q},onEvent}){
+    if(q.op==='catalog')return replyTo(onEvent,{owner:'local',services:[],clock:{generation:'v1',granted:true,zone:'UTC'}});
+    sends++;
+    replyTo(onEvent,{data:'private-clock'});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const rt=await device.turn(rootRun,ctx);
+  const call={name:'android_clock_read',params:{}};
+  const grant={...ctx,permission:{allow:true,requestId:'perm_12345678',action:call.name,targetVersion:rt.prepare(call,ctx).version}};
+  await rt.invokeTool(call,grant);
+  await assert.rejects(rt.invokeTool(call,grant));
+  assert.equal(sends,1);
+});
+test('unsupported stream response closes handle immediately without remote retry',async t=>{
+  const commands=[];
+  const device=androidMcp({stream({web:{mcp:q},onEvent}){
+    commands.push(q.op);
+    if(q.op==='catalog')return replyTo(onEvent,{owner:'local',services:[sample]});
+    replyTo(onEvent,{handle:'one',status:200,headers:{'content-type':'text/html'}});
+  }},{runtimeSnapshot:()=>[]});
+  t.after(device.close);
+  const rt=await device.turn(rootRun,ctx);
+  const call={name:'tool_search',params:{service:'demo',query:'*'}};
+  const result=await rt.invokeTool(call,{...ctx,permission:{allow:true,requestId:'perm_12345678',action:call.name,targetVersion:rt.prepare(call,ctx).version}});
+  assert.equal(result.error,'unsupported_response');
+  assert.deepEqual(commands,['catalog','open','close']);
+});
+
+test('task plugin discovery, simultaneous requests, separate invocation approval and late disconnect',async t=>{
+  const plugin={name:'plug',revision:'a',enabled:true,skills:[],servers:[
+    {name:'remote',url:sample.url,transport:'http',declared:['lookup']}]};
+  const service={...sample,id:'plug.remote',plugin:'plug',revision:'a'};
+  const calls=[],handles=new Map(),audit=[];
+  const waiting=Promise.withResolvers(),release=Promise.withResolvers();
+  const device=androidMcp({async stream({web:{mcp:q},onEvent}){
+    const reply=fields=>replyTo(onEvent,fields);
+    if(q.op==='catalog')return reply({owner:'local',services:[{...service}]});
+    if(q.op==='close'){handles.delete(q.handle);return reply({})}
+    if(q.op==='read'){
+      const value=handles.get(q.handle);
+      if(!value)return reply({done:true});
+      handles.set(q.handle,null);
+      if(value.method==='tools/call'){waiting.resolve();await release.promise}
+      return reply({bytes:Buffer.from(value.data).toString('base64')});
+    }
+    const {method,id}=JSON.parse(q.body);
+    calls.push(method);
+    const handle=String(calls.length);
+    const result=method==='initialize'?{protocolVersion:'2025-06-18',capabilities:{}}:
+      method==='tools/list'?{tools:['lookup','hidden'].map(name=>({name,inputSchema:{type:'object'}}))}:
+        {content:[{type:'text',text:'private-late-result'}]};
+    handles.set(handle,{method,data:JSON.stringify({jsonrpc:'2.0',id,result})});
+    reply({handle,status:id?200:202,headers:{'content-type':'application/json'}});
+  }},{runtimeSnapshot:()=>[plugin]},e=>audit.push(e));
+  t.after(()=>{release.resolve();device.close()});
+  const c={...ctx,role:'task'};
+  const rt=await device.turn({...rootRun,role:'task'},c);
+  const search={name:'tool_search',params:{service:service.id,query:'*'}};
+  const approve=(call,n)=>({...c,permission:{allow:true,action:call.name,requestId:'perm_0000000'+n,
+    targetVersion:rt.prepare(call,c).version}});
+  const [a,b]=await Promise.all([rt.invokeTool(search,approve(search,1)),rt.invokeTool(search,approve(search,2))]);
+  assert.equal(b.error,'service_busy');
+  assert.deepEqual(a.result.data.tools.map(x=>x.name),['mcp__plug.remote__lookup']);
+  const invoke={name:'mcp_invoke',params:{service:service.id,tool_ref:a.result.data.tools[0].tool_ref,arguments:{}}};
+  await assert.rejects(rt.invokeTool(invoke,approve(search,3)));
+  const permission=approve(invoke,4);
+  const pending=rt.invokeTool(invoke,permission);
+  await waiting.promise;
+  plugin.enabled=false;
+  device.close();
+  release.resolve();
+  const result=await pending;
+  assert.equal(result.ok,false);
+  assert.doesNotMatch(JSON.stringify([audit,result]),/private-late-result/);
+  assert.deepEqual(await rt.listTools(c),[]);
+  await assert.rejects(rt.invokeTool(invoke,permission));
+  assert.equal(calls.filter(v=>v==='tools/call').length,1);
+  assert.equal(calls.filter(v=>v==='tools/list').length,1);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(handles.size,0);
+  plugin.enabled=true;
+  service.url='https://other.example/mcp';
+  assert.equal(await device.turn(rootRun,c),undefined);
+});

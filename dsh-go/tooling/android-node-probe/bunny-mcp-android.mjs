@@ -5,7 +5,18 @@ import {createToolRuntime} from './bunny-tool-runtime-v2.mjs';
 import {ensure,id,keyOf,endpoint,plain} from './bunny-mcp-common.mjs';
 
 export function androidMcp(client,plugins,audit) {
-  let current, epoch=0;
+  let current, epoch=0, issued=0, applied=0;
+  // The durable permission store is authoritative. Also reject duplicate
+  // dispatches on the live bridge before they can reach a native channel.
+  const consumed=new Map();
+  function claim(grant){
+    const now=Date.now();
+    for(const [key,until] of consumed)if(until<=now)consumed.delete(key);
+    const until=grant.expiresAt ?? now+60000;
+    ensure(Number.isSafeInteger(until) && until>now && !consumed.has(grant.requestId) &&
+      consumed.size<4096,'stale_approval');
+    consumed.set(grant.requestId,until);
+  }
   const sources=()=>plugins.runtimeSnapshot().filter(p=>p.enabled).flatMap(p=>
     p.servers.filter(s=>['sse','http','streamable-http'].includes(s.transport)).map(s=>({
       id:p.name+'.'+s.name,plugin:p.name,revision:p.revision,url:s.url,transport:s.transport,
@@ -16,20 +27,26 @@ export function androidMcp(client,plugins,audit) {
     let data;
     await client.stream({providerId:model.providerId,modelId:model.modelId,web:{mcp:command},signal,
       onEvent(e){ensure(!data && e?.web?.mcp,'invalid_response');data=e.web.mcp;}});
-    ensure(data?.ok===true,'service_unavailable');
+    if(data?.ok!==true)ensure(false,['timeout','connection_failed','auth_required','service_changed','cancelled']
+      .includes(data?.error)?data.error:'service_unavailable');
     return data;
   }
   async function turn(run,ctx){
     if (!run.model || run.recovery || run.peerOnly || !['task','assistant'].includes(run.role??'assistant')) return;
-    const start=epoch;
+    const start=epoch, ticket=++issued;
     let snapshot;
     try { snapshot=await channel(run.model,{op:'catalog'},ctx.signal); }
-    catch {ctx.signal?.throwIfAborted();return;}
+    catch {
+      ctx.signal?.throwIfAborted();
+      if(start===epoch && ticket>applied){applied=ticket;current?.runtime.close();current=null;}
+      return;
+    }
     ctx.check();
-    if(start!==epoch) return;
+    if(start!==epoch || ticket<applied)return;
+    applied=ticket;
     const {owner,services}=snapshot;
     const local=deviceTools(snapshot);
-    if(!id(owner)||!Array.isArray(services))return;
+    if(!id(owner)||!Array.isArray(services)){close();return;}
     const available=sources();
     const rows=services.filter(s=>s && id(s.id) && s.enabled===true && (!s.plugin || available.some(p=>
       p.id===s.id && p.plugin===s.plugin && p.url===s.url && p.revision===s.revision && p.transport===s.transport)))
@@ -80,14 +97,23 @@ export function androidMcp(client,plugins,audit) {
     try{await entry.ready;}catch{if(current===entry)close();return;}
     if(entry!==current)return;
     const {runtime}=entry;
-    const invokeTool=(call,c)=>runtime.invokeTool(call,{...c,bridgeModel:run.model});
-    if(!local.size)return {...runtime,invokeTool};
+    const invokeTool=(call,c)=>{
+      ensure(allowed(c),'service_changed');
+      const grant=c.permission;
+      ensure(grant?.allow===true && grant.action===call.name && /^perm_[a-zA-Z0-9-]{8,64}$/.test(grant.requestId) &&
+        grant.targetVersion===runtime.prepare(call,c).version,'approval_required');
+      claim(grant);
+      return runtime.invokeTool(call,{...c,bridgeModel:run.model});
+    };
     const allowed=c=>current===entry && c.sessionId===run.source.sessionId && !c.signal?.aborted &&
       !c.ptc && !c.subagent && !c.depth && !c.recovery && !c.peerOnly &&
       (!c.role || ['assistant','main','task'].includes(c.role));
     function prepare(call,c){
       const item=local.get(call.name);
-      if(!item)return runtime.prepare(call,c);
+      if(!item){
+        ensure(allowed(c),'service_changed');
+        return runtime.prepare(call,c);
+      }
       const {generation,zone,endpoint,fields,validate}=item;
       ensure(allowed(c) && plain(call.params),'invalid_device_context');
       const args=item.op==='location'?{mode:'area',...call.params}:call.params;
@@ -100,8 +126,9 @@ export function androidMcp(client,plugins,audit) {
     }
     return {...runtime,prepare,
       async listTools(c){
+        if(!allowed(c))return [];
         const remote=await runtime.listTools(c);
-        return allowed(c)?[...remote,...Array.from(local.values(),x=>x.tool)]:remote;
+        return allowed(c)?[...remote,...Array.from(local.values(),x=>x.tool)]:[];
       },
       async invokeTool(call,c){
         const item=local.get(call.name);
@@ -110,6 +137,7 @@ export function androidMcp(client,plugins,audit) {
         ensure(grant?.allow===true && grant.action===call.name && /^perm_[a-zA-Z0-9-]{8,64}$/.test(grant.requestId) &&
           grant.targetVersion===prepare(call,c).version,'approval_required');
         c.check();
+        claim(grant);
         const response=await channel(run.model,{...(item.op==='location'?{mode:'area'}:{}),...call.params,
           session:c.sessionId,op:item.op,owner,revision:item.generation,
           zone:item.zone,approval:grant.requestId},c.signal);
