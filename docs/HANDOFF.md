@@ -1438,3 +1438,6 @@ Windows 主机验证：V11 基线探针 9 项复现（含 rebindOpError=unsuppor
 
 ## V13 A · 运行中权限降级
 直接工具此前仅取本轮初始模式，合成用例验证完全访问降到自动后仍删除了测试交付物。主聊传实时模式查询，直接工具与 PTC 一样同时遵守初始及当前限制，放宽模式也不追溯扩大当前轮。新增切换双向回归，Node 联合 604/604 通过。
+
+## V13 A · Android 凭据生命周期
+浏览器保留单租约与前台检查，只对明确未发证的自动请求返回 occupied。MMX 按请求 ID 撤销单次凭据。现有 BrowserLeaseTest、BunnyWebTest 加新回归 26/26 通过，Kotlin 编译含 BunnyBrowser、BunnyMmx，未在真机执行 WebView。Flutter 端需配套接收 occupied，旧客户端不带 automatic，不改变其返回值。

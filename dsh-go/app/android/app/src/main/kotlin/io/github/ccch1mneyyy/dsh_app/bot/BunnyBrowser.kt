@@ -214,6 +214,7 @@ internal object BunnyBrowser {
             "browserApprove" -> {
                 require(enabled)
                 require(activity.get()!=null)
+                if (args["automatic"] == true && lease.occupied(requireNotNull(task))) return "occupied"
                 val question=args["question"] as String
                 if (question.startsWith("Browser · 图标定位")) {
                     require(vision && task==lease.owner && page?.canShareIcons==true && running?.isDone!=false)

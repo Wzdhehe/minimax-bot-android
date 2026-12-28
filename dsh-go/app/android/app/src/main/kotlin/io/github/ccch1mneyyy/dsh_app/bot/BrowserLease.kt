@@ -100,6 +100,11 @@ internal class BrowserLease(private val clock: () -> Long) {
     var generation = 0L
         private set
 
+    // The previous approval may be acknowledged by Node but not yet
+    // consumed by the WebView. Never replace it with another grant.
+    fun occupied(task: String) = (owner != null && owner != task) ||
+        (grant?.until ?: -1) > clock()
+
     fun approve(task:String, id:String, question:String) {
         require(!needsInspect && !manual && (owner == null || owner == task))
         require(task.matches(Regex("[A-Za-z0-9_-]{1,128}")) && id.matches(Regex("perm_[a-zA-Z0-9-]{8,64}")))

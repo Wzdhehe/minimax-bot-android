@@ -69,6 +69,7 @@ internal object BunnyMmx {
         check(ctx.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview")
         val prefs = prefs(ctx)
         when (op) {
+            "mmxRevoke" -> { gate.revoke(a["id"] as String); return true }
             "mmxState" -> return state(ctx,a["compact"]==true)
             "mmxSave" -> {
                 val id = a["provider"] as? String

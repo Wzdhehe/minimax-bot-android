@@ -31,6 +31,7 @@ internal class MmxGate(private val clock: () -> Long = System::currentTimeMillis
         require(pending.size < 4 && id !in pending)
         pending[id] = Grant(question,clock()+60000,action)
     }
+    @Synchronized fun revoke(id: String) { pending.remove(id) }
     @Synchronized fun expire() { pending.entries.removeAll { it.value.until <= clock() } }
     @Synchronized fun clear() = pending.clear()
     fun consume(web: JSONObject, attach: (ProviderCall)->Unit): JSONObject {
