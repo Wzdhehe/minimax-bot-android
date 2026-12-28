@@ -39,6 +39,11 @@ class MarketCompatibility {
           null => '下载前需确认账号状态',
         },
     ];
-    return {'supported': usable, 'compatibility': reasons.join(' · ')};
+    return {
+      'supported': usable,
+      if (mcp) 'mcpSupported': remote,
+      if (needsDownload && signedIn != null) 'needsLogin': !signedIn!,
+      'compatibility': reasons.join(' · '),
+    };
   }
 }

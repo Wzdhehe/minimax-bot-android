@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:flutter/material.dart';
 
+// Only explicit writes lock tab switching. In-flight reads can be abandoned.
+class PluginWrite extends Notification {
+  const PluginWrite(this.pending);
+  final bool pending;
+}
+
 typedef PluginInfo = Map<String, dynamic>;
 
 /// Trusted settings UI only. The bridge owns the Android document picker.
@@ -25,31 +31,32 @@ abstract interface class ReviewedUpdates {
 Future<bool> confirmPluginUpdate(BuildContext context, PluginInfo plan) async {
   if (!context.mounted) return false;
   return await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text("${plan['name']} · ${plan['previous']} → ${plan['version']}"),
-      scrollable: true,
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if(plan['commit']!=null)SelectableText('Git · ${plan['commit']}'),
-          for (final entry in const {
-            'added': '新增能力',
-            'removed': '移除能力',
-            'dependencies': '使用相关能力时需要',
-            'unsupported': '当前不支持',
-          }.entries)
-            if ((plan[entry.key] as List).isNotEmpty)
-              Text("${entry.value} · ${(plan[entry.key] as List).join('、')}"),
-          const Text('仅比较声明和脚本名称，内容可能变化。更新后插件停用，保留已有技能的禁用设置。'),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确认更新')),
-      ],
-    ),
-  ) == true;
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text("${plan['name']} · ${plan['previous']} → ${plan['version']}"),
+          scrollable: true,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (plan['commit'] != null) SelectableText('Git · ${plan['commit']}'),
+              for (final entry in const {
+                'added': '新增能力',
+                'removed': '移除能力',
+                'dependencies': '使用相关能力时需要',
+                'unsupported': '当前不支持',
+              }.entries)
+                if ((plan[entry.key] as List).isNotEmpty)
+                  Text("${entry.value} · ${(plan[entry.key] as List).join('、')}"),
+              const Text('仅比较声明和脚本名称，内容可能变化。更新后插件停用，保留已有技能的禁用设置。'),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确认更新')),
+          ],
+        ),
+      ) ==
+      true;
 }
 
 abstract interface class LocalUpdates {
@@ -57,8 +64,9 @@ abstract interface class LocalUpdates {
 }
 
 class BunnyPluginsPage extends StatefulWidget {
-  const BunnyPluginsPage({super.key, this.openConnectors, required this.admin});
+  const BunnyPluginsPage({super.key, this.openConnectors, this.embedded = false, required this.admin});
   final PluginAdmin admin;
+  final bool embedded;
   final VoidCallback? openConnectors;
   @override
   State<BunnyPluginsPage> createState() => _Page();
@@ -82,21 +90,38 @@ class _Page extends State<BunnyPluginsPage> {
       failed = false;
     });
     try {
-      await action?.call();
+      if (action != null) {
+        const PluginWrite(true).dispatch(context);
+        await action();
+        if (!mounted) return;
+      }
       final updated = await widget.admin.list();
       if (mounted) setState(() => items = updated);
     } catch (e) {
-      if (mounted) setState(() {
-        failed = true;
-        failure = switch (e) {
-          StateError(message: 'CONFLICT') => tr('未找到同源更高版本，或插件已变更，请刷新后核对。','No newer matching version, or the plugin changed. Refresh and check the source.'),
-          StateError(message: 'PLUGIN_BUSY') => tr('正在更新插件，请稍后重试', 'Plugin update in progress. Retry shortly.'),
-          StateError(message: 'PLUGIN_SYNC_FAILED') => tr('同步失败，已恢复原配置', 'Sync failed. Previous configuration restored.'),
-          StateError(message: 'RUNTIME_RECOVERY_REQUIRED') => tr('插件运行时尚未恢复，请刷新', 'Plugin runtime unavailable. Reload to retry.'),
-          _ => null,
-        };
-      });
+      if (mounted) {
+        setState(() {
+          failed = true;
+          items = [];
+          failure = switch (e) {
+            StateError(message: 'CONFLICT') => tr(
+              '未找到同源更高版本，或插件已变更，请刷新后核对。',
+              'No newer matching version, or the plugin changed. Refresh and check the source.',
+            ),
+            StateError(message: 'PLUGIN_BUSY') => tr('正在更新插件，请稍后重试', 'Plugin update in progress. Retry shortly.'),
+            StateError(message: 'PLUGIN_SYNC_FAILED') => tr(
+              '同步失败，已恢复原配置',
+              'Sync failed. Previous configuration restored.',
+            ),
+            StateError(message: 'RUNTIME_RECOVERY_REQUIRED') => tr(
+              '插件运行时尚未恢复，请刷新',
+              'Plugin runtime unavailable. Reload to retry.',
+            ),
+            _ => null,
+          };
+        });
+      }
     } finally {
+      if (mounted && action != null) const PluginWrite(false).dispatch(context);
       if (mounted) setState(() => busy = false);
     }
   }
@@ -118,39 +143,45 @@ class _Page extends State<BunnyPluginsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('本地插件', 'Local plugins'))),
+    appBar: widget.embedded ? null : AppBar(title: Text(tr('本地插件', 'Local plugins'))),
     body: SafeArea(
-      child: ListView(
+      child: ListView.builder(
+        key: const PageStorageKey('plugins.installed'),
         padding: const EdgeInsets.all(16),
-        children: [
-          FilledButton.tonalIcon(
-            onPressed: busy ? null : () => refresh(widget.admin.pickAndInstall),
-            icon: const Icon(Icons.folder_zip_outlined),
-            label: Text(tr('安装本地 ZIP', 'Install local ZIP')),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(
-              tr(
-                '新插件默认停用。启用后模型可以读取技能和参考资料。脚本需通过 Ubuntu 授权。远程 MCP 需在连接器中单独配置。',
-                'New plugins start disabled. Skills and references are readable when enabled. Scripts require Ubuntu authorization. Configure remote MCP separately in Connectors.',
+        itemCount: items.length + 1,
+        itemBuilder: (_, index) => index > 0
+            ? card(items[index - 1])
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: busy ? null : () => refresh(widget.admin.pickAndInstall),
+                    icon: const Icon(Icons.folder_zip_outlined),
+                    label: Text(tr('安装本地 ZIP', 'Install local ZIP')),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      tr(
+                        '新插件默认停用。启用后模型可以读取技能和参考资料。脚本需通过 Ubuntu 授权。远程 MCP 需在连接器中单独配置。',
+                        'New plugins start disabled. Skills and references are readable when enabled. Scripts require Ubuntu authorization. Configure remote MCP separately in Connectors.',
+                      ),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                  if (busy && ModalRoute.isCurrentOf(context) != false) const LinearProgressIndicator(),
+                  if (failed)
+                    ListTile(
+                      title: Text(failure ?? tr('操作失败或已拒绝', 'Operation failed or denied')),
+                      trailing: TextButton(onPressed: () => refresh(), child: Text(tr('刷新', 'Reload'))),
+                    ),
+                  if (!busy && !failed && items.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Center(child: Text(tr('尚未安装插件', 'No plugins installed'))),
+                    ),
+                ],
               ),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ),
-          if (busy) const LinearProgressIndicator(),
-          if (failed)
-            ListTile(
-              title: Text(failure ?? tr('操作失败或已拒绝', 'Operation failed or denied')),
-              trailing: TextButton(onPressed: () => refresh(), child: Text(tr('刷新', 'Reload'))),
-            ),
-          if (!busy && !failed && items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(child: Text(tr('尚未安装插件', 'No plugins installed'))),
-            ),
-          for (final item in items) card(item),
-        ],
       ),
     ),
   );
@@ -159,25 +190,38 @@ class _Page extends State<BunnyPluginsPage> {
     final enabled = item['enabled'] == true;
     List<String> values(String key) => List<String>.from(item[key] as List? ?? []);
     final servers = values('servers'), skills = values('skills');
+    final supported = item['supported'] as bool? ?? (skills.isNotEmpty || servers.isNotEmpty && item['mobile'] != true);
+    final remote = item['mcpSupported'] != false;
     final blocked = values('unsupported'), issues = values('diagnostics');
     return Card(
       key: ValueKey(name),
+      margin: const EdgeInsets.only(bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SwitchListTile(
             title: Text(item['title'] as String),
-            subtitle: Text("$name · ${item['version']} · ${item['git']!=null ? "${item['git']['host']}/${item['git']['repo']} @ ${item['git']['commit'].substring(0,8)}" : item['source'] == 'market' ? 'MiniMax' : '本地'}"),
+            subtitle: Text(
+              "$name · ${item['version']} · ${item['git'] != null
+                  ? "${item['git']['host']}/${item['git']['repo']} @ ${item['git']['commit'].toString().characters.take(8)}"
+                  : item['source'] == 'market'
+                  ? 'MiniMax'
+                  : '本地'}",
+            ),
             value: enabled,
-            onChanged:
-                busy ||
-                    (!enabled &&
-                        !(item["supported"] as bool? ??
-                            (skills.isNotEmpty || servers.isNotEmpty && item["mobile"] != true)))
-                ? null
-                : (v) => refresh(() => widget.admin.enable(name, v)),
+            onChanged: busy || (!enabled && !supported) ? null : (v) => refresh(() => widget.admin.enable(name, v)),
           ),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(item['description'] as String)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(item['description'] ?? '')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              enabled
+                  ? tr('已安装 · 已启用', 'Installed · Enabled')
+                  : !supported
+                  ? tr('已安装 · 当前设备不支持', 'Installed · Unsupported on this device')
+                  : tr('已安装 · 已停用，打开开关启用', 'Installed · Off. Use the switch to enable.'),
+            ),
+          ),
           if (item['compatibility'] is String) ListTile(subtitle: Text(item['compatibility'])),
           if (values('added').isNotEmpty)
             ListTile(title: const Text('新版新增能力'), subtitle: Text(values('added').join('、'))),
@@ -191,8 +235,17 @@ class _Page extends State<BunnyPluginsPage> {
             ListTile(
               leading: const Icon(Icons.hub_outlined),
               title: Text(server),
+              subtitle: Text(
+                !remote
+                    ? tr('当前设备不支持远程 MCP', 'Remote MCP unavailable on this device')
+                    : values('connected').contains(server)
+                    ? tr('已配置，工具调用仍需审批', 'Configured. Tool calls require approval.')
+                    : enabled
+                    ? tr('前往连接器配置并按需授权', 'Configure in Connectors and authorize if required')
+                    : tr('请先启用插件', 'Enable the plugin first'),
+              ),
               trailing: TextButton(
-                onPressed: !enabled || busy
+                onPressed: !enabled || !remote || busy
                     ? null
                     : widget.openConnectors ?? () => refresh(() => widget.admin.connect(name, server)),
                 child: Text(values('connected').contains(server) ? tr('重新连接', 'Reconnect') : tr('连接', 'Connect')),
@@ -204,13 +257,19 @@ class _Page extends State<BunnyPluginsPage> {
               title: Text(tr('未加载的能力或诊断', 'Unavailable or skipped')),
               subtitle: Text([...blocked, ...issues].join(', ')),
             ),
-          if(item['git']!=null && widget.admin is GitUpdates)
+          if (item['git'] != null && widget.admin is GitUpdates)
             ListTile(
-              leading:const Icon(Icons.sync),
-              title:Text(tr('从原仓库检查更新','Check repository for updates')),
-              subtitle:Text('${item['git']['ref']} · ${item['git']['path']}'),
-              onTap:busy?null:()=>refresh(()=>(widget.admin as GitUpdates).updateRepository(item,
-                (plan)=>confirmPluginUpdate(context,plan))),
+              leading: const Icon(Icons.sync),
+              title: Text(tr('从原仓库检查更新', 'Check repository for updates')),
+              subtitle: Text('${item['git']['ref']} · ${item['git']['path']}'),
+              onTap: busy
+                  ? null
+                  : () => refresh(
+                      () => (widget.admin as GitUpdates).updateRepository(
+                        item,
+                        (plan) async => mounted && await confirmPluginUpdate(context, plan),
+                      ),
+                    ),
             )
           else if (item['source'] == 'local' && widget.admin is LocalUpdates)
             ListTile(
@@ -222,8 +281,12 @@ class _Page extends State<BunnyPluginsPage> {
                   : () => refresh(() async {
                       final admin = widget.admin;
                       if (admin is ReviewedUpdates) {
-                        await (admin as ReviewedUpdates).reviewUpdate(name, item['version'], true,
-                            (plan) => confirmPluginUpdate(context, plan));
+                        await (admin as ReviewedUpdates).reviewUpdate(
+                          name,
+                          item['version'],
+                          true,
+                          (plan) async => mounted && await confirmPluginUpdate(context, plan),
+                        );
                       } else {
                         await (admin as LocalUpdates).updateLocal(name, item['version']);
                       }

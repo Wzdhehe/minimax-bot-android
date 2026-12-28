@@ -4,133 +4,271 @@ import 'mobile_bridge.dart';
 import 'plugins_page.dart';
 
 class MobileMcpPage extends StatefulWidget {
-  const MobileMcpPage({super.key,required this.admin});
+  const MobileMcpPage({super.key, required this.admin});
   final MobileAdmin admin;
   @override
-  State<MobileMcpPage> createState()=>_McpState();
+  State<MobileMcpPage> createState() => _McpState();
 }
 
 class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
-  bool busy=false, failed=false, reload=false;
-  PluginInfo data={};
-  List<PluginInfo> sources=[];
-  @override void initState(){
+  bool busy = false, failed = false, reload = false;
+  PluginInfo data = {};
+  List<PluginInfo> sources = [];
+  @override
+  void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     load();
   }
-  @override void dispose(){
+
+  @override
+  void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
-  @override void didChangeAppLifecycleState(AppLifecycleState state){
-    if(state==AppLifecycleState.resumed && ModalRoute.isCurrentOf(context)==true && TickerMode.valuesOf(context).enabled)load();
-  }
-  Future<void> load([String op='list',PluginInfo fields=const {}]) async {
-    if(busy){if(op=='list')reload=true;return;}
-    setState((){busy=true;failed=false;});
-    try{
-      data=await widget.admin.mcp(op,fields);
-      if(mounted && data['revocationIncomplete']==true){
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content:Text('本机授权已清除，服务端撤销未确认。请在服务商账号中检查授权。')));
-      }
-      try{sources=await widget.admin.items('mcpSources');}catch(_){sources=[];}
-    }catch(_){failed=true;}
-    finally{
-      if(mounted){
-        setState(()=>busy=false);
-        if(reload){reload=false;load();}
-      }
-    }
-  }
-  Future<void> add([PluginInfo? preset]) async {
-    final owner=data['owner'];
-    final args=await showDialog<PluginInfo>(context:context,builder:(_)=>_AddService(preset));
-    if(mounted && args!=null)await load('add',{...args,'owner':owner});
-  }
-  Future<void> act(String op,String label,PluginInfo row)async{
-    final fields={'id':row['id'],'owner':data['owner'],'generation':row['generation']};
-    if(['remove','forget','revoke'].contains(op)){
-      final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-        title:Text('$label · ${row['id']}'),
-        content:Text(op=='forget'?'仅清除本机凭据，服务端授权仍可能有效。':'确认对该服务执行此操作？'),
-        actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('取消')),
-          FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(label))]));
-      if(!mounted || yes!=true)return;
-    }
-    await load(op,fields);
-  }
-  Widget service(PluginInfo row){
-    final enabled=row['enabled']==true, connected=row['connected']==true;
-    final stale=row['plugin']!=null && !sources.any((s)=>s['id']==row['id'] && s['revision']==row['revision']);
-    Widget action(String op,String label)=>TextButton(onPressed:busy?null:()=>act(op,label,row),child:Text(label));
-    return Card(margin:const EdgeInsets.only(top:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      SwitchListTile(title:Text(row['id']),subtitle:Text("${row['transport']} · ${row['url']}"),value:enabled,
-        onChanged:busy?null:(v)=>act(v?'enable':'disable','',row)),
-      if(stale)const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('插件已停用或版本变化，请核对插件后重新配置。')),
-      Wrap(children:[
-        if(enabled && !stale && row['requiresLogin']==true && !connected)action('login',row['pending']==true?'重新授权':'登录授权'),
-        if(connected)...[
-          if(enabled && !stale && row['canRefresh']==true)action('refresh','刷新授权'),
-          if(row['canRevoke']==true)action('revoke','撤销授权'),
-          action('forget','清除本机授权')
-        ]else action('remove','删除')
-      ])
-    ]));
-  }
-  Widget device(String kind, IconData icon, String title, String subtitle) {
-    final status=data[kind] as Map;
-    final fields={'owner':data['owner'],'generation':status['generation']};
-    final granted=status['granted']==true;
-    return Card(margin:const EdgeInsets.only(top:8),child:Column(children:[
-      ListTile(leading:Icon(icon),title:Text(title),subtitle:Text(subtitle),
-        trailing:granted?Switch(
-          value:status['generation']!='',
-          onChanged:busy?null:(v)=>load(kind+(v?'Enable':'Disable'),fields)):null),
-      if(!granted && kind=='location')TextButton(
-        onPressed:busy?null:()=>load('locationPermission',fields),
-        child:const Text('申请位置权限')),
-    ]));
+
+  bool get active =>
+      mounted &&
+      ModalRoute.isCurrentOf(context) == true &&
+      TickerMode.valuesOf(context).enabled &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && active) load();
   }
 
-  @override Widget build(BuildContext context){
-    final calendar=data['calendar'] as Map?;
-    final rows=(data['services'] as List? ?? []).cast<PluginInfo>();
-    return ListView(padding:const EdgeInsets.all(16),children:[
-      if(calendar!=null || data['clock']!=null || data['location']!=null)...[
-        Text('本机连接器',style:Theme.of(context).textTheme.titleLarge),
-        if(calendar!=null)Card(margin:const EdgeInsets.only(top:8),child:Column(children:[
-          ListTile(leading:const Icon(Icons.calendar_month_outlined),title:const Text('日历 · 只读'),
-            subtitle:const Text('每次读取前都会询问。仅向当前模型提供可见日程的标题和时间，每次最多 7 天、25 条。'),
-            trailing:calendar['granted']==true?Switch(
-              value:calendar['generation']!='',
-              onChanged:busy?null:(v)=>load(v?'calendarEnable':'calendarDisable',
-                {'generation':calendar['generation'],'owner':data['owner']})):null),
-          if(calendar['granted']!=true)TextButton(onPressed:busy?null:()=>load('calendarPermission',
-            {'generation':calendar['generation'],'owner':data['owner']}),child:const Text('申请日历读取权限')),
-          if(calendar['granted']!=true)const Padding(padding:EdgeInsets.all(10),
-            child:Text('授权后请手动打开开关。若系统不再询问，请在应用权限中允许读取日历。')),
-        ])),
-        if(data['clock']!=null)device('clock',Icons.alarm_outlined,'时钟与闹钟',
-          '每次确认后读取本机时间、时区和下一次闹钟，或打开系统时钟设置一次闹钟。请在时钟中核对。'),
-        if(data['location']!=null)device('location',Icons.near_me_outlined,'获取当前位置',
-          (data['location'] as Map)['precise']==true ? '每次确认后在前台定位一次。可选择区域、大致或精确坐标。' : '开启后每次确认才能在前台定位一次。精确位置可在系统权限中开启。'),
-        const SizedBox(height:20),
+  Future<void> load([String op = 'list', PluginInfo fields = const {}]) async {
+    if (busy) {
+      if (op == 'list') reload = true;
+      return;
+    }
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    if (op != 'list') const PluginWrite(true).dispatch(context);
+    try {
+      final result = await widget.admin.mcp(op, fields);
+      if (!mounted) return;
+      data = result;
+      if (mounted && data['revocationIncomplete'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('本机授权已清除，服务端撤销未确认。请在服务商账号中检查授权。')));
+      }
+      if (!active) {
+        sources = [];
+        return;
+      }
+      try {
+        final available = await widget.admin.items('mcpSources');
+        if (mounted) sources = available;
+      } catch (_) {
+        if (mounted) sources = [];
+      }
+    } catch (_) {
+      if (mounted) {
+        failed = true;
+        data = {};
+        sources = [];
+      }
+    } finally {
+      if (mounted) {
+        if (op != 'list') const PluginWrite(false).dispatch(context);
+        setState(() => busy = false);
+        if (reload) {
+          reload = false;
+          if (active) load();
+        }
+      }
+    }
+  }
+
+  Future<void> add([PluginInfo? preset]) async {
+    final owner = data['owner'];
+    final args = await showDialog<PluginInfo>(context: context, builder: (_) => _AddService(preset));
+    if (mounted && args != null) await load('add', {...args, 'owner': owner});
+  }
+
+  Future<void> act(String op, String label, PluginInfo row) async {
+    final fields = {'id': row['id'], 'owner': data['owner'], 'generation': row['generation']};
+    if (['remove', 'forget', 'revoke'].contains(op)) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('$label · ${row['id']}'),
+          content: Text(op == 'forget' ? '仅清除本机凭据，服务端授权仍可能有效。' : '确认对该服务执行此操作？'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(label)),
+          ],
+        ),
+      );
+      if (!mounted || yes != true) return;
+    }
+    await load(op, fields);
+  }
+
+  Widget service(PluginInfo row) {
+    final enabled = row['enabled'] == true, connected = row['connected'] == true;
+    final stale =
+        row['plugin'] != null &&
+        !sources.any(
+          (s) => const ['id', 'plugin', 'revision', 'url', 'transport'].every((k) => s[k] != null && s[k] == row[k]),
+        );
+    final status = !enabled
+        ? '已停用'
+        : row['requiresLogin'] == true && !connected
+        ? '已启用 · 等待登录授权'
+        : '已启用 · 调用时仍需审批';
+    Widget action(String op, String label) =>
+        TextButton(onPressed: busy ? null : () => act(op, label, row), child: Text(label));
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            title: Text(row['id']),
+            subtitle: Text("${row['transport']} · ${row['url']}"),
+            value: enabled,
+            onChanged: busy ? null : (v) => act(v ? 'enable' : 'disable', '', row),
+          ),
+          if (stale)
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('插件来源已变化或不可用，请核对插件后重新配置。')),
+          if (!stale) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(status)),
+          Wrap(
+            children: [
+              if (enabled && !stale && row['requiresLogin'] == true && !connected)
+                action('login', row['pending'] == true ? '重新授权' : '登录授权'),
+              if (connected) ...[
+                if (enabled && !stale && row['canRefresh'] == true) action('refresh', '刷新授权'),
+                if (row['canRevoke'] == true) action('revoke', '撤销授权'),
+                action('forget', '清除本机授权'),
+              ] else
+                action('remove', '删除'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget device(String kind, IconData icon, String title, String subtitle) {
+    final status = data[kind] as Map;
+    final fields = {'owner': data['owner'], 'generation': status['generation']};
+    final granted = status['granted'] == true;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: Column(
+        children: [
+          ListTile(
+            leading: Icon(icon),
+            title: Text(title),
+            subtitle: Text(subtitle),
+            trailing: granted
+                ? Switch(
+                    value: status['generation'] != '',
+                    onChanged: busy ? null : (v) => load(kind + (v ? 'Enable' : 'Disable'), fields),
+                  )
+                : null,
+          ),
+          if (!granted && kind == 'location')
+            TextButton(onPressed: busy ? null : () => load('locationPermission', fields), child: const Text('申请位置权限')),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final calendar = data['calendar'] as Map?;
+    final rows = (data['services'] as List? ?? []).cast<PluginInfo>();
+    return ListView(
+      key: const PageStorageKey('plugins.connectors'),
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (calendar != null || data['clock'] != null || data['location'] != null) ...[
+          Text('本机连接器', style: Theme.of(context).textTheme.titleLarge),
+          if (calendar != null)
+            Card(
+              margin: const EdgeInsets.only(top: 8),
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.calendar_month_outlined),
+                    title: const Text('日历 · 只读'),
+                    subtitle: const Text('每次读取前都会询问。仅向当前模型提供可见日程的标题和时间，每次最多 7 天、25 条。'),
+                    trailing: calendar['granted'] == true
+                        ? Switch(
+                            value: calendar['generation'] != '',
+                            onChanged: busy
+                                ? null
+                                : (v) => load(v ? 'calendarEnable' : 'calendarDisable', {
+                                    'generation': calendar['generation'],
+                                    'owner': data['owner'],
+                                  }),
+                          )
+                        : null,
+                  ),
+                  if (calendar['granted'] != true)
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => load('calendarPermission', {
+                              'generation': calendar['generation'],
+                              'owner': data['owner'],
+                            }),
+                      child: const Text('申请日历读取权限'),
+                    ),
+                  if (calendar['granted'] != true)
+                    const Padding(padding: EdgeInsets.all(10), child: Text('授权后请手动打开开关。若系统不再询问，请在应用权限中允许读取日历。')),
+                ],
+              ),
+            ),
+          if (data['clock'] != null)
+            device('clock', Icons.alarm_outlined, '时钟与闹钟', '每次确认后读取本机时间、时区和下一次闹钟，或打开系统时钟设置一次闹钟。请在时钟中核对。'),
+          if (data['location'] != null)
+            device(
+              'location',
+              Icons.near_me_outlined,
+              '获取当前位置',
+              (data['location'] as Map)['precise'] == true
+                  ? '每次确认后在前台定位一次。可选择区域、大致或精确坐标。'
+                  : '开启后每次确认才能在前台定位一次。精确位置可在系统权限中开启。',
+            ),
+          const SizedBox(height: 20),
+        ],
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('远程 MCP', style: Theme.of(context).textTheme.titleLarge),
+            IconButton(tooltip: '刷新', onPressed: busy ? null : () => load(), icon: const Icon(Icons.refresh)),
+            FilledButton(onPressed: busy || data['owner'] == null ? null : () => add(), child: const Text('添加服务')),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Text('仅连接可信的公网 HTTPS 服务。工具发现和调用均需单独审批。'),
+        if (busy && ModalRoute.isCurrentOf(context) != false) const LinearProgressIndicator(),
+        if (failed) const Text('操作未完成，请刷新并核对服务地址、账号和授权状态。'),
+        ...rows.map(service),
+        for (final s in sources)
+          if (!rows.any((r) => r['id'] == s['id']))
+            Card(
+              margin: const EdgeInsets.only(top: 8),
+              child: ListTile(
+                title: Text(s['id']),
+                subtitle: Text("待配置 · ${s['url']}"),
+                trailing: TextButton(
+                  onPressed: busy || data['owner'] == null ? null : () => add(s),
+                  child: const Text('配置'),
+                ),
+              ),
+            ),
       ],
-      Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[Text('远程 MCP',style:Theme.of(context).textTheme.titleLarge),
-        IconButton(tooltip:'刷新',onPressed:busy?null:()=>load(),icon:const Icon(Icons.refresh)),
-        FilledButton(onPressed:busy||data['owner']==null?null:()=>add(),child:const Text('添加服务'))]),
-      const SizedBox(height:12),
-      const Text('仅连接可信的公网 HTTPS 服务。工具发现和调用均需单独审批。'),
-      if(busy)const LinearProgressIndicator(),
-      if(failed)const Text('操作未完成，请刷新并核对服务地址、账号和授权状态。'),
-      ...rows.map(service),
-      for(final s in sources)if(!rows.any((r)=>r['id']==s['id']))
-        ListTile(title:Text(s['id']),subtitle:Text(s['url']),trailing:TextButton(onPressed:busy?null:()=>add(s),child:const Text('配置')))
-    ]);
+    );
   }
 }
+
 class _AddService extends StatefulWidget{
   const _AddService(this.preset);
   final PluginInfo? preset;
