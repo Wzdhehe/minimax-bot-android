@@ -34,6 +34,8 @@ export function references(input) {
 
 export function createComposer({ plugins, mainSessionId, mainModel, taskModel, snapshot }) {
   async function read(sessionId, signal) {
+    const ticket=plugins.ticket?.();
+    if(plugins.refresh)await plugins.refresh({ticket,signal});
     if (!plugins.available() || typeof plugins.composerCatalog !== 'function' || !snapshot)
       throw Error('composer_unavailable');
     const task = sessionId !== undefined;
@@ -43,6 +45,7 @@ export function createComposer({ plugins, mainSessionId, mainModel, taskModel, s
     requireSelection(model?.providerId && model.modelId);
     const { owner, services } = await snapshot(model, signal);
     requireSelection(id(owner) && Array.isArray(services));
+    if(plugins.ownerMatches)requireSelection(plugins.ownerMatches(owner)&&ticket===plugins.ticket());
     let catalog;
     try {
       catalog = await plugins.composerCatalog(role);

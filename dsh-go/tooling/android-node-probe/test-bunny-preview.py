@@ -47,6 +47,7 @@ const bindings = {
     failed(phase){ process.stderr.write(phase); },
   },
   mbot_files_bridge: {
+    bunnyPluginBinding() { return 'local|fixture'; },
     bunnyTaskGrant(command) {
       const [op, id, scope] = command.split('|');
       if (id !== fileId || !scope.endsWith(':follow-2')) throw Error('invalid_scope');
@@ -156,7 +157,12 @@ with tempfile.TemporaryDirectory() as work:
         peers = [a for a,b in pairs]
         providers = peers[-total_models:]
 
+        plugin_session = []
         def request(path, body=None, anonymous=False, expect=200):
+            if path=='bunny/plugins' and body and body.get('op')!='binding' and not anonymous and 'pluginSession' not in body:
+                if not plugin_session:
+                    plugin_session.append(request(path,dict(op='binding'))['pluginSession'])
+                body=dict(body,pluginSession=plugin_session[0])
             grant.sendall(b'g')
             with peers.pop(0) as conn:
                 method = 'GET' if body is None else 'POST'

@@ -485,8 +485,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   if(!toolRuntime && toolHost) toolRuntime=createToolRuntime({...toolHost,
     storage:serviceStore(main.rawDb),testLoopback:false});
   const publication=toolRuntime?.syncPlugins ? pluginPublication(toolRuntime,()=>plugins.available(),()=>plugins.failure()) : null;
+  const binding=()=>{
+    const parts=nativeFiles?.bunnyPluginBinding?.()?.split('|');
+    if(parts?.length!==2)throw Error('ACCOUNT_CHANGED');
+    return {owner:parts[0],generation:parts[1]};
+  };
   const plugins=await mobilePlugins(main.rawDb,Boolean(publication || !toolRuntime),
-    publication ? snapshot=>publication.publish(snapshot,runtimeCtx) : !toolRuntime ? async()=>deviceMcp.close() : undefined);
+    publication ? (snapshot,lease)=>publication.publish(snapshot,{
+      ...runtimeCtx,owner:lease.owner,generation:lease.generation,
+      check:()=>enabled() && lease.isCurrent()
+    }) : !toolRuntime ? async()=>deviceMcp.close() : undefined,{binding});
   if(publication) toolRuntime=publication.guarded;
   const deviceMcp=toolRuntime?null:androidMcp(createNativeProbeClient(models,35000),plugins,event=>{
     // Store only runtime operation names, opaque service tags and outcomes.
@@ -648,6 +656,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
     async coordinate(ctx) {
       const run = current;
+      const pluginTicket=await refreshPlugins(ctx.signal);
+      ctx.check();
       run.userId = ctx.userId;
       run.validateTaskLinks=async ids=>{
         const internal=run.spaceId?null:(await session.listSpaces()).find(s=>s.name==='内部空间')?.id;
@@ -770,7 +780,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const result = await coordinate(run, {
           diagnostics, checkClaim,
           discoveries:discovery.open(ctx.sessionId,JSON.stringify([run.permissionMode,run.spaceId,run.directOnly,run.model.providerId,run.model.modelId])),
-          composer,mobileSkills: plugins.turn(mainSessionId), toolRuntime:plugins.available() ? toolRuntime??await deviceMcp.turn(run,ctx) : undefined,
+          composer,mobileSkills: checkPluginTurn(pluginTicket) ? plugins.turn(mainSessionId) : null, toolRuntime:await turnRuntime(pluginTicket,run,ctx),
           ...ctx,
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
@@ -929,10 +939,30 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   if (typeof mainView?.sessionId !== 'string' || !mainView.sessionId) throw Error('preview_main_unavailable');
   mainSessionId = mainView.sessionId;
   const runtimeCtx={sessionId:mainSessionId,signal,check:()=>enabled()};
-  const syncRemote=()=>publication?.publish(plugins.runtimeSnapshot(),runtimeCtx);
+  // No model, network, or profile polling. Re-open on demand after a switch.
+  async function refreshPlugins(signal){
+    let ticket;
+    try {
+      ticket=plugins.ticket();
+      await plugins.refresh({signal,ticket});
+      return ticket;
+    } catch {
+      signal?.throwIfAborted();
+      if(ticket && plugins.available() && plugins.ticket()===ticket)plugins.quarantine();
+      return null;
+    }
+  }
+  function checkPluginTurn(ticket){
+    if(ticket && plugins.ticket()!==ticket)throw Error('ACCOUNT_CHANGED');
+    return ticket && plugins.available();
+  }
+  async function turnRuntime(ticket,run,ctx){
+    if(!checkPluginTurn(ticket))return;
+    const runtime=toolRuntime??await deviceMcp.turn(run,ctx);
+    if(checkPluginTurn(ticket))return runtime;
+  }
+  await refreshPlugins(signal);
   if(toolRuntime){
-    try { await syncRemote(); }
-    catch { plugins.quarantine(); }
     if (plugins.available()) {
       try { await toolRuntime.lifecycle?.('SessionStart',runtimeCtx); }
       catch { plugins.quarantine(); }
@@ -1170,6 +1200,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     binding: models, streamPool:client=>streamPool(client,"task"), acceptance, messages, enabled, usage: usageAnchors, context: taskContext,
     restoreSteering:(id,turns)=>tasks.restoreSteering(id,turns),
     async coordinate(ctx) {
+      const pluginTicket=await refreshPlugins(ctx.signal);
+      ctx.check();
       const round = tasks.roundFor(ctx.sessionId);
       if(round.peerWake && !validPeerWake(ctx.sessionId,round.peerWake)) throw Error('bunny_task_interrupted');
       if(round.recovery && !resumeReadOnly(ctx.sessionId,round.recovery,ctx.model))throw Error('bunny_task_interrupted');
@@ -1186,7 +1218,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           size: info.size, seekable: info.seekable, kind: 'reference' });
         ctx.check();
       }
-      const taskSkills = plugins.turn(ctx.sessionId, 'task');
+      const taskSkills = checkPluginTurn(pluginTicket) ? plugins.turn(ctx.sessionId, 'task') : null;
       const run = {
         selections:round.extras?.selections,widgetsEnabled:widgets.enabled, id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
         peerOnly:Boolean(round.peerWake),
@@ -1257,7 +1289,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const result = await coordinate(run, {
           diagnostics, checkClaim,
           discoveries:discovery.open(ctx.sessionId,JSON.stringify([run.permissionMode,run.spaceId,run.directOnly,run.model.providerId,run.model.modelId])),
-          composer,mobileSkills: taskSkills, toolRuntime:plugins.available() ? toolRuntime??await deviceMcp.turn(run,ctx) : undefined,
+          composer,mobileSkills: taskSkills, toolRuntime:await turnRuntime(pluginTicket,run,ctx),
         ...ctx,
         progress:progress.open(ctx.sessionId,ctx.turnId,ctx.model,
           !checkpoint.hint && !round.recovery && !round.peerWake && !round.extras && !round.permission && !media.file && !media.items.length &&
@@ -1912,15 +1944,28 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if(path==='/widgets')return widgets.set(body);
     if (path === '/plugins') {
       try {
-        if(body?.op==='mcpSources' && deviceMcp) return {items:deviceMcp.sources()};
+        if(!body||['owner','generation','profile','isCurrent'].some(k=>Object.hasOwn(body,k)))
+          throw Error('INVALID_ACTION');
+        const ticket=plugins.ticket();
+        if(body.op==='binding')return {pluginSession:ticket};
+        if(body.pluginSession!==ticket)throw Error('ACCOUNT_CHANGED');
+        const options={signal,ticket,isCurrent:()=>!closed && plugins.ticket()===ticket};
+        if(body.op==='mcpSources'||body.op==='mcp'){
+          await plugins.refresh(options);
+          if(!options.isCurrent())throw Error('ACCOUNT_CHANGED');
+        }
+        if(body.op==='mcpSources' && deviceMcp) return {items:deviceMcp.sources()};
         if(body?.op==='mcp'){
           if(!toolRuntime?.manage)return {pluginError:'MCP_UNAVAILABLE'};
-          return await toolRuntime.manage(body.request,runtimeCtx);
+          const result=await toolRuntime.manage(body.request,{...runtimeCtx,check:()=>enabled()&&options.isCurrent()});
+          if(!options.isCurrent())throw Error('ACCOUNT_CHANGED');
+          return result;
         }
-        return await plugins.request(body);
+        const {pluginSession,...request}=body;
+        return await plugins.request(request,options);
       }
       catch (e) {
-        return {pluginError: ['INVALID_CATALOG','NO_MATCH','INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
+        return {pluginError: ['CANCELLED','ACCOUNT_CHANGED','ACCOUNT_REQUIRED','INVALID_ACTION','INVALID_CATALOG','NO_MATCH','INCOMPATIBLE','CONFLICT','UNSUPPORTED','INVALID_SKILL','LIMIT',
           'PLUGIN_BUSY','PLUGIN_SYNC_FAILED','RUNTIME_RECOVERY_REQUIRED','PLUGIN_DISABLED','TREE_MISMATCH','ARCHIVE_MISMATCH','SKILL_CONFLICT'].includes(e.message)
           ? e.message : body?.op==='mcp' || body?.op==='mcpSources' ? 'MCP_FAILED' :
             ['repository','install'].includes(body?.op) ? 'INVALID_PACKAGE' : 'PLUGIN_OPERATION_FAILED'};

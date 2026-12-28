@@ -21,7 +21,9 @@ export function pluginPublication(runtime, available, failure=()=>"PLUGIN_BUSY")
     guarded,
     async publish(snapshot, ctx) {
       if (active) throw Object.assign(Error("PLUGIN_BUSY"), { beforePublish: true });
+      if(ctx?.check?.()===false)throw Object.assign(Error("ACCOUNT_CHANGED"),{beforePublish:true});
       await runtime.syncPlugins(snapshot, ctx);
+      if(ctx?.check?.()===false)throw Error("ACCOUNT_CHANGED");
     },
   };
 }

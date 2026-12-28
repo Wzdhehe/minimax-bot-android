@@ -141,6 +141,10 @@ internal object EmbeddedBotNode {
     }
     fun openModelFd(id: String, body: String): Int = try { modelClient?.open(id, body)?.detachFd() ?: -1 } catch (_: Exception) { -1 }
     fun cancelModelFd(id: String) { try { modelClient?.cancel(id) } catch (_: Exception) { } }
+    fun bunnyPluginBinding(): String = try {
+        localFileClient?.pluginBinding().orEmpty()
+    } catch (_: Exception) { "" }
+
     fun bunnyTaskGrant(request: String): String = try {
         val parts = request.split('|')
         val client = localFileClient

@@ -54,6 +54,23 @@ internal class AndroidVault(ctx:Context, private val alias:String="bunny.mcode.c
     }
 }
 
+internal fun Profiles.pluginBinding(): String = synchronized(this) {
+    val owner = if (signedIn()) "profile-" + active else "local"
+    owner + "|" + version()
+}
+
+// Mirrors owner-store.mjs. The ticket only checks freshness. Authorization
+// still uses Profiles.authorize and the final epoch check after the download.
+internal fun Profiles.pluginDownloadEpoch(ticket: Any?): String = synchronized(this) {
+    val epoch = version()
+    val owner = pluginBinding().substringBefore('|')
+    val input = org.json.JSONArray().put("session-v12").put(owner).put(epoch).toString()
+    val expected = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(input.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    if (ticket != expected) throw AccountError("STALE")
+    epoch
+}
+
 internal object AccountBroker {
     private val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(20,TimeUnit.SECONDS).build()
@@ -99,6 +116,10 @@ internal object AccountBroker {
             onSubscriptionDisabled?.invoke(context)
         }
     }
+
+    // Read both values under the same lock as switch/logout. No token, account
+    // label, network request or model selection is needed to read the binding.
+    fun pluginBinding(ctx:Context):String = account(ctx).pluginBinding()
 
     fun mcpProfile(ctx:Context)=account(ctx).let { s-> synchronized(s){ if(s.signedIn()) "profile-"+s.active else "local" } }
     fun signedIn(ctx:Context)=account(ctx).let {s->synchronized(s){s.signedIn()}}
@@ -175,7 +196,7 @@ internal object AccountBroker {
             }
             "detail" -> json(Request.Builder().url("$api/marketplace/plugins/${segment(a,"name")}?source=1").build()).toString()
             "download" -> {
-                val epoch=s.version()
+                val epoch=s.pluginDownloadEpoch(a["pluginSession"])
                 val name=segment(a,"name")
                 val version=segment(a,"version")
                 val auth=json(Request.Builder().url("$api/plugins/$name/versions/$version/download-authorization")

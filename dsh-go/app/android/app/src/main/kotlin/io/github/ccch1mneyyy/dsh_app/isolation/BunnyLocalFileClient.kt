@@ -8,6 +8,7 @@ internal object BunnyLocalFileWire {
     const val DESCRIPTOR = "io.github.ccch1mneyyy.dsh_app.BunnyLocalFile.v1"
     const val INFO = IBinder.FIRST_CALL_TRANSACTION
     const val READ = IBinder.FIRST_CALL_TRANSACTION + 1
+    const val PLUGIN_BINDING = IBinder.FIRST_CALL_TRANSACTION + 3
     const val TASK = IBinder.FIRST_CALL_TRANSACTION + 2
     fun validScope(value: String): Boolean = value.matches(Regex("[A-Za-z0-9_-]{1,128}:[A-Za-z0-9_-]{1,64}"))
     const val MAX_RANGE = 64 * 1024
@@ -23,15 +24,15 @@ internal object BunnyLocalFileWire {
 /** Worker-process client for the Main-owned SAF reference capability. Only an
  * opaque file id and bounded ranges cross this Binder; never a URI or path. */
 internal class BunnyLocalFileClient(private val host: IBinder, private val session: String) {
-    private fun transact(code: Int, fileId: String, body: Parcel.() -> Unit): Parcel {
-        if (!BunnyLocalFileWire.validId(fileId)) throw BunnyLocalFileException("local_file_unavailable")
+    private fun transact(code: Int, fileId: String?, body: Parcel.() -> Unit): Parcel {
+        if (code != BunnyLocalFileWire.PLUGIN_BINDING && !BunnyLocalFileWire.validId(fileId)) throw BunnyLocalFileException("local_file_unavailable")
         if (!session.matches(Regex("[0-9a-f]{64}"))) throw BunnyLocalFileException("local_file_unavailable")
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         try {
             data.writeInterfaceToken(BunnyLocalFileWire.DESCRIPTOR)
             data.writeString(session)
-            data.writeString(fileId)
+            if (fileId != null) data.writeString(fileId)
             data.body()
             if (!host.transact(code, data, reply, 0) || reply.dataSize() > BunnyLocalFileWire.MAX_REPLY) {
                 throw BunnyLocalFileException("local_file_unavailable")
@@ -48,6 +49,15 @@ internal class BunnyLocalFileClient(private val host: IBinder, private val sessi
         } finally {
             data.recycle()
         }
+    }
+
+    fun pluginBinding(): String {
+        val reply = transact(BunnyLocalFileWire.PLUGIN_BINDING, null) {}
+        try {
+            val value = reply.readString().orEmpty()
+            require(reply.dataAvail() == 0 && value.length in 3..321)
+            return value
+        } finally { reply.recycle() }
     }
 
     fun taskGrant(fileId: String, scope: String, finish: Boolean) {

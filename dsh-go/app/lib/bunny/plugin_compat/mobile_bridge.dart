@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:io' show Platform;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -19,8 +20,20 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
   MobileAdmin(this.call);
   final MobileCall call;
   final _previous = <String, String>{};
+  // Pin one admin instance across file picking, downloads and review dialogs.
+  // This opaque value only rejects stale work. It cannot select an account.
+  late final Future<String?> _session = _bind();
+  Future<String?> _bind() async {
+    if (!Platform.isAndroid) return null;
+    final response = await call('plugins', {'op': 'binding'});
+    final ticket = response['pluginSession'];
+    if (ticket is! String || ticket.isEmpty) throw StateError('ACCOUNT_CHANGED');
+    return ticket;
+  }
+
   Future<PluginInfo> request(String op, [PluginInfo fields = const {}]) async {
-    final data = await call('plugins', {...fields, 'op': op});
+    final ticket = await _session;
+    final data = await call('plugins', {...fields, 'op': op, if (ticket != null) 'pluginSession': ticket});
     if (data['pluginError'] != null) throw StateError(data['pluginError']);
     return data;
   }
@@ -112,6 +125,7 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
     return jsonDecode(jsonEncode(data)) as PluginInfo;
   }
   Future<Uint8List?> pick(bool skill) async {
+    await _session;
     final file = await FilePicker.pickFile();
     if (file == null) return null;
     final name = file.name.toLowerCase();
@@ -257,7 +271,10 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
     await request('install', await _download(name, version));
   }
 
-  Future<RepoSnapshot> fetchGit(GitSource source)=>source.download();
+  Future<RepoSnapshot> fetchGit(GitSource source) async {
+    await _session;
+    return source.download();
+  }
 
   @override
   Future<void> updateRepository(PluginInfo item, UpdateDecision decide) async {
@@ -293,8 +310,9 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
   }
 
   Future<PluginInfo> _download(String name, String version) async {
+    final ticket = await _session;
     final old = _previous.remove(name);
-    final data = await accountCall('download', {'name': name, 'version': version}) as Map;
+    final data = await accountCall('download', {'name': name, 'version': version, if (ticket != null) 'pluginSession': ticket}) as Map;
     return {
       'kind': 'market',
       'name': name,
