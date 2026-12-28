@@ -106,7 +106,123 @@ for(const count of [100,1000])test('catalogue cost '+count,async t=>{
     assert.equal(reads,0);
     assert.equal(parses,0);
     assert.equal(hashes,0);
+    assert.equal((await m.request({op:"view",name:"sample0:item0"})).content.includes("hidden"),true);
+    assert.equal(reads,1);
+    assert.equal(parses,1);
   }finally{
     crypto.createHash=hash;zlib.inflateRawSync=inflate;JSON.parse=parse;syncBuiltinESMExports();db.close();
   }
+});
+
+test('local rollback survives interruption, consumes one verified backup and revokes old reads',async()=>{
+  const db=new DatabaseSync(':memory:');
+  let m=await setup(db);
+  const old=m.turn('one');
+  const originalRevision=m.runtimeSnapshot()[0].revision;
+  await load(old);
+  await m.request(upgrade());
+  assert.equal(ref(old).error,'SKILL_UNAVAILABLE');
+  await m.request(enable);
+  m=await mobilePlugins(db);
+  const current=m.turn('one');
+  await load(current);
+  assert.equal(ref(current).content,'new');
+  const plan=await m.request({op:'previewRollback',id});
+  assert.equal(plan.version,'1.0.0');
+  const rollback={op:'rollback',id,expectedRevision:plan.revision};
+  await assert.rejects(m.request({...rollback,expectedRevision:'stale'}),/CONFLICT/);
+  db.exec("CREATE TRIGGER fail_restore BEFORE INSERT ON bunny_mobile_plugins_v1 BEGIN SELECT RAISE(ABORT,'disk_full'); END");
+  await assert.rejects(m.request(rollback),/disk_full/);
+  assert.equal(ref(current).content,'new');
+  db.exec('DROP TRIGGER fail_restore');
+  await m.request(rollback);
+  assert.equal(ref(current).error,'SKILL_UNAVAILABLE');
+  assert.equal(m.turn('one'),null);
+  await assert.rejects(m.request(rollback),/CONFLICT/);
+  m=await mobilePlugins(db);
+  await m.request(enable);
+  const restored=m.turn('one');
+  assert.notEqual(m.runtimeSnapshot()[0].revision,originalRevision);
+  assert.equal(ref(restored).error,'SKILL_REQUIRED');
+  await load(restored);
+  assert.equal(ref(restored).content,'old');
+  await m.request(upgrade());
+  await m.request({op:'delete',id});
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM bunny_local_previous_v1').get().n,0);
+  assert.equal((await mobilePlugins(db)).turn('one'),null);
+  db.close();
+});
+
+test('repository browser never inflates skill bodies before selection',async t=>{
+  const m=await mobilePlugins(new DatabaseSync(':memory:'));
+  const files=Object.fromEntries(Array.from({length:100},(_,i)=>['root/item'+i+'/SKILL.md',
+    strToU8('---\nname: item'+i+'\ndescription: sample\n---\n'+'example'.repeat(100))]));
+  const bytes=Buffer.from(zipSync(files)).toString('base64');
+  const q={op:'repository',kind:'user',bytes};
+  const descriptor=Object.getOwnPropertyDescriptor(zlib,'createInflateRaw');
+  let reads=0;
+  try{
+    Object.defineProperty(zlib,'createInflateRaw',{...descriptor,value(...args){reads++;return descriptor.value(...args)}});
+    syncBuiltinESMExports();
+    assert.equal((await m.request(q)).items.length,100);
+    t.diagnostic('browse reads='+reads);
+    assert.equal(reads,0);
+    assert.equal((await m.request({...q,path:'item4'})).name,'item4');
+    assert.equal(reads,1);
+  }finally{Object.defineProperty(zlib,'createInflateRaw',descriptor);syncBuiltinESMExports()}
+});
+
+test('failed catalogue refresh preserves pages, public records exclude account and download fields',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const m=await mobilePlugins(db);
+  const query={op:'marketPage',cursor:''};
+  const page={plugins:[{name:'demo',version:'1.0.0',account:'private-a',token:'private-b'}],has_more:true,next_cursor:'more'};
+  await m.request({...query,page});
+  await m.request({...query,cursor:'more',page:{plugins:[]}});
+  db.exec("CREATE TRIGGER interrupt BEFORE INSERT ON bunny_market_public_v1 BEGIN SELECT RAISE(ABORT,'full'); END");
+  await assert.rejects(m.request({...query,page:{plugins:[]}}),/full/);
+  const reopened=await mobilePlugins(db);
+  assert.doesNotMatch(JSON.stringify(await reopened.request(query)),/private/);
+  assert.equal((await reopened.request(query)).page.next_cursor,'more');
+  assert.ok((await reopened.request({...query,cursor:'more'})).page);
+  db.close();
+});
+
+test('MCP and mixed packages expose only supported declarations, no command execution',async()=>{
+  for(const mixed of [false,true]){
+    const m=await mobilePlugins(new DatabaseSync(':memory:'),true);
+    const manifest={schemaVersion:1,name:'demo',version:'1.0.0',author:'Test',description:'Demo',
+      icon:'icon.png',category:'Other',exampleQueries:[],apps:[],skills:mixed?['skills/item0/SKILL.md']:[],
+      mcpServers:['tools.mcp.json']};
+    const files={
+      '.minimax-plugin/plugin.json':strToU8(JSON.stringify(manifest)),
+      'icon.png':strToU8('icon'),
+      'tools.mcp.json':strToU8(JSON.stringify({schemaVersion:1,mcpServers:{
+        api:{type:'streamable-http',url:'https://example.org/api',tools:[]},
+        ...(mixed?{blocked:{type:'stdio',command:'never'}}:{})}})),
+    };
+    if(mixed)files['skills/item0/SKILL.md']=strToU8('---\nname: item0\ndescription: demo\n---\nBody');
+    await m.request(install(Buffer.from(zipSync(files)).toString('base64')));
+    await m.request(enable);
+    const [row]=m.runtimeSnapshot();
+    assert.deepEqual(row.servers.map(s=>s.name),['api']);
+    assert.deepEqual(row.servers[0].declared,[]);
+    assert.deepEqual(row.hooks,[]);
+    if(mixed){
+      assert.ok((await m.request({op:'list'})).items[0].unsupported.includes('stdio'));
+      await load(m.turn('test'));
+    }
+    await m.request({op:'delete',id});
+    assert.deepEqual(m.runtimeSnapshot(),[]);
+  }
+});
+
+test('separate stores cannot borrow receipts, package state or offline pages',async()=>{
+  const a=await setup(),b=await setup();
+  await load(a.turn('same'));
+  assert.equal(ref(b.turn('same')).error,'SKILL_REQUIRED');
+  await a.request({...enable,enabled:false});
+  assert.ok(b.turn('same'));
+  await a.request({op:'marketPage',cursor:'',page:{plugins:[]}});
+  assert.deepEqual(await b.request({op:'marketPage',cursor:''}),{});
 });

@@ -1354,3 +1354,7 @@ flutter test --no-pub -r expanded --concurrency=3 test/bots/bunny_{v9_render_idl
 ### V10 B · 插件市场与更新确认第一阶段
 
 fix/v10-plugin-store 从 791224f5 分出。移动入口绑定更新确认与目标内容、阻止普通 ZIP 覆盖 Git 来源、重复启用幂等、公开目录七天有效并原子替换首页、缓存两种角色目录和包修订。固定上游重建，基线 57 通过，新增 6 项先失败后通过，合计 63 通过。test-store-preview.py 三进程合成验证通过。跨组 MCP 综合夹具在后续模型环节失败，继续核查。
+
+### V10 B · 本地回退与按需浏览
+
+延续 ccb7002。本地 ZIP/Git 原子保存上一版，previewRollback / rollback 经现有 plugins 路由验证，回退默认关闭，需要 A 接 UI。市场不保留额外下载。100 个技能的仓库浏览正文解压 100 → 0，选择单项 1 次。最终 68/68、打包版 26/26、三进程 Preview 通过。原 MCP 综合夹具在基线和本分支均超时，临时树应用 docs/qa/v10-plugin-store-wiring.patch 更新模拟回复后三处原断言均保留，综合通过。详见 docs/qa/bunny-v10-plugin-store.md。未构建 APK 或实测设备。

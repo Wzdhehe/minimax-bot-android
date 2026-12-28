@@ -34,6 +34,11 @@ scenario = r"""
             if step==2:
                 assert not store('list')['items'][0]['enabled']
                 assert 'updated' in store('view',name='portable:notes')['content']
+                plan=store("previewRollback",id=key)
+                assert plan["version"]=="1.0.0",plan
+                assert store("rollback",id=key,expectedRevision=plan["revision"])==dict(id=key)
+                assert not store("list")["items"][0]["enabled"]
+                assert "initial" in store("view",name="portable:notes")["content"]
                 assert store('delete',id=key)=={}
                 assert not store('list')['items']
 """

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export { createLocalMavisCronAdapter, parseOnceRunAtMs } from "./official.generated.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {fileTools,readFileTool} from './skill-files.mjs';
 import {marketCache} from './market-cache.mjs';
 import {parse as parseYaml} from "yaml";
@@ -114,6 +114,20 @@ export async function mobilePlugins(db, remote = false, publish) {
     "INSERT OR REPLACE INTO bunny_mobile_plugins_v1(id,body,checksum) VALUES(?,?,?)",
   );
   const remove = db.prepare("DELETE FROM bunny_mobile_plugins_v1 WHERE id=?");
+  // One prior local package per id. Keep it off the startup path. Never
+  // retain marketplace downloads, grants or session receipts for rollback.
+  db.exec("CREATE TABLE IF NOT EXISTS bunny_local_previous_v1(id TEXT PRIMARY KEY, target TEXT NOT NULL, body TEXT NOT NULL, checksum TEXT NOT NULL, size INTEGER NOT NULL)");
+  const dropPrevious=db.prepare("DELETE FROM bunny_local_previous_v1 WHERE id=?");
+  function atomic(write) {
+    db.exec("SAVEPOINT bunny_install");
+    try {
+      write();
+      db.exec("RELEASE bunny_install");
+    } catch(error) {
+      db.exec("ROLLBACK TO bunny_install; RELEASE bunny_install");
+      throw error;
+    }
+  }
   const records = new Map(),
     broken = new Set();
   // Process-local only. Never infer a receipt from a model message or an approval.
@@ -145,7 +159,7 @@ export async function mobilePlugins(db, remote = false, publish) {
   const revisions=new WeakMap();
   function revision(state) {
     if(state.digest)return state.digest;
-    if(!revisions.has(state))revisions.set(state,sha(state.bytes));
+    if(!revisions.has(state))revisions.set(state,sha(state.restoreId ? state.restoreId+':'+state.bytes : state.bytes));
     return revisions.get(state);
   }
   const catalogs=new Map();
@@ -172,7 +186,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       throw error;
     } finally {publishing=false;}
   }
-  function commit(id, r, expires) {
+  function commit(id, r, expires, backup) {
     if(id.startsWith("plugin:"))revision(r.state);
     const body = JSON.stringify(r.state);
     check(
@@ -186,7 +200,19 @@ export async function mobilePlugins(db, remote = false, publish) {
     check(total <= 32000000, "LIMIT");
     return change(id,r,()=>{
       if(expires!==undefined)check(expires>Date.now(),'ARCHIVE_MISMATCH');
-      save.run(id,body,sha(body));
+      atomic(()=>{
+        if(backup!==undefined){
+          dropPrevious.run(id);
+          if(backup){
+            const old=JSON.stringify(backup);
+            const used=db.prepare("SELECT coalesce(sum(size),0) AS n FROM bunny_local_previous_v1").get().n;
+            check(used+Buffer.byteLength(old)<=32000000,"LIMIT");
+            db.prepare("INSERT INTO bunny_local_previous_v1 VALUES(?,?,?,?,?)")
+              .run(id,revision(r.state),old,sha(old),Buffer.byteLength(old));
+          }
+        }
+        save.run(id,body,sha(body));
+      });
       forgetPackage(id);
       records.set(id,r);
       catalogs.clear();
@@ -362,7 +388,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       },
     };
   }
-  async function request(a,origin) {
+  async function request(a,origin,verified) {
     const { op, id, name } = a;
     if(op==='marketPage') return cache(a);
     if(desynced){
@@ -389,13 +415,13 @@ export async function mobilePlugins(db, remote = false, publish) {
         check(git && a.kind==="local" && prev.state.git?.host===git.host && prev.state.git.repo.toLowerCase()===git.repo.toLowerCase() &&
           prev.state.git.path===git.path,"CONFLICT");
         next.previous=prev.pkg.info.version;
-        plan=await request({...next,op:"previewUpdate"},git);
+        plan=await request({...next,op:"previewUpdate"},git,pkg);
       }
       const digest=git ? sha(JSON.stringify([git,sha(result),plan?.revision])) : sha(result);
       if(!a.confirm)return {digest,name:pkg.info.name,version:pkg.info.version,skills:pkg.skills.map(s=>s.name),
         unsupported:pkg.info.unsupported,...plan};
       check(a.confirm===digest && a.expectedRevision===plan?.revision,"CONFLICT");
-      return request({...next,op:"install",expectedRevision:plan?.revision},git);
+      return request({...next,op:"install",expectedRevision:plan?.revision},git,pkg);
     }
     if (op === "versions") {
       check(Array.isArray(a.entries) && a.entries.length <= 1000);
@@ -461,7 +487,7 @@ export async function mobilePlugins(db, remote = false, publish) {
             /^sha256-tree-v1:[a-f0-9]{64}$/.test(digest),
           "ARCHIVE_MISMATCH",
         );
-      const pkg = await parse(
+      const pkg = verified ?? await parse(
         kind,
         data,
         kind === "market" ? digest : undefined,
@@ -509,17 +535,36 @@ export async function mobilePlugins(db, remote = false, publish) {
           ...(kind === "market" ? { digest } : {}),
         },
         pkg,
-      },kind==="market"?a.expires:undefined);
+      },kind==="market"?a.expires:undefined,kind==="local" && prev ? prev.state : null);
       return { id: key };
     }
     const r = records.get(id);
+    if(op==="previewRollback" || op==="rollback"){
+      check(r?.state.kind==="local","CONFLICT");
+      const row=db.prepare("SELECT * FROM bunny_local_previous_v1 WHERE id=?").get(id);
+      check(row && row.target===revision(r.state) && sha(row.body)===row.checksum,"CONFLICT");
+      const previous=JSON.parse(row.body);
+      check(previous.kind==="local" && Array.isArray(previous.disabled),"CONFLICT");
+      const pkg=await parse("local",decode(previous.bytes));
+      check(idFor("local",pkg)===id && semver.lt(pkg.info.version,r.pkg.info.version),"CONFLICT");
+      const review=sha(JSON.stringify(["rollback",id,row.target,row.checksum]));
+      const plan=updatePlan(r.pkg,pkg);
+      if(op==="previewRollback")return {...plan,revision:review};
+      check(a.expectedRevision===review,"CONFLICT");
+      // Do not revive a disabled skill or any former publication on restore.
+      const disabled=new Set([...previous.disabled,...r.state.disabled]);
+      const state={...previous,restoreId:randomUUID(),enabled:false,added:plan.added,
+        disabled:pkg.skills.map(s=>s.name).filter(n=>disabled.has(n))};
+      await commit(id,{state,pkg},undefined,null);
+      return {id};
+    }
     if (op === "delete") {
       check(
         broken.has(id) || (r && r.state.kind !== "builtin"),
         "NOT_REMOVABLE",
       );
       await change(id,null,()=>{
-        remove.run(id);
+        atomic(()=>{ dropPrevious.run(id); remove.run(id); });
         forgetPackage(id);
         records.delete(id);
         catalogs.clear();
