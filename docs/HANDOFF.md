@@ -1363,3 +1363,10 @@ fix/v10-plugin-store 从 791224f5 分出。移动入口绑定更新确认与目�
 ### V10 B · 本地回退与按需浏览
 
 延续 ccb7002。本地 ZIP/Git 原子保存上一版，previewRollback / rollback 经现有 plugins 路由验证，回退默认关闭，需要 A 接 UI。市场不保留额外下载。100 个技能的仓库浏览正文解压 100 → 0，选择单项 1 次。最终 68/68、打包版 26/26、三进程 Preview 通过。原 MCP 综合夹具在基线和本分支均超时，临时树应用 docs/qa/v10-plugin-store-wiring.patch 更新模拟回复后三处原断言均保留，综合通过。详见 docs/qa/bunny-v10-plugin-store.md。未构建 APK 或实测设备。
+### V10 C · 连接器生命周期第一阶段
+
+fix/v10-plugin-connectors 独立基线 791224f5。已修复晚到目录覆盖、重复派发、异常响应关闭、拒绝授权后 PKCE 待办残留和取消读取。Node 32/32、JVM 18/18、Linux Preview 通过。MCP 专属 Preview 测试已直接更新三处模拟回复为 send_to_user，合入 C 时无需再应用 B 的测试夹具补丁。真实账号、设备与远端未验。
+
+### V10 C · 连接器复查交付
+
+在 7a3106b 上补齐相同快照并发复用、异常脱敏、OAuth 401 失效及恢复。Node 34/34、JVM 19/19、Linux Preview 通过。A 组状态与错误映射、脱敏样例、复跑和小米 14 待验见 docs/qa/bunny-v10-plugin-connectors.md。C 已更新专属模拟夹具，无需重复 B 的测试补丁。未改共享产品入口或 Flutter。

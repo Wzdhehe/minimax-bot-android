@@ -103,5 +103,86 @@ class McpMobileTest {
         op("disable")
         assertTrue(runCatching{io.command(q){false}}.isFailure)
         io.invalidate()
+        assertEquals(0,io.pendingTimers())
+    }
+    @Test fun deniedCallbackConsumesStateEvenAcrossRestart(){
+        val callback=login()
+        assertTrue(runCatching{registry.complete(callback.substringBefore("&code")+"&error=access_denied")}.isFailure)
+        val restarted=McpRegistry(disk,{owner},{_,_->error("unexpected")},{clock})
+        assertFalse(restarted.catalog(true).toString().contains("pending=true"))
+        assertTrue(runCatching{registry.complete(callback)}.isFailure)
+        assertTrue(log.isEmpty())
+    }
+    @Test fun cancelledReadDoesNotLeakBytes(){
+        registry.complete(login())
+        val client=OkHttpClient.Builder().addInterceptor{ chain->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("private".toResponseBody()).build()
+        }.build()
+        val io=McpExchange(registry,client)
+        val q=JSONObject(config).put("op","open").put("service","demo").put("revision",generation())
+            .put("action","tool_search").put("approval","perm_12345678").put("method","POST")
+            .put("headers",JSONObject()).put("body","{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\"}")
+        val handle=io.command(q){false}.getString("handle")
+        q.put("op","read").put("handle",handle)
+        assertTrue(runCatching{io.command(q){true}}.isFailure)
+        assertTrue(io.command(q){false}.getBoolean("done"))
+        io.invalidate()
+        assertEquals(0,io.pendingTimers())
+    }
+    @Test fun restoredAuthStatusIsLocalAndRedacted(){
+        val callback=login()
+        fun status()=registry.catalog(true).toString()
+        assertTrue(status().contains("state=authorizing"))
+        registry.complete(callback)
+        val restarted=McpRegistry(disk,{owner},{_,_->error("no probes")},{clock})
+        val before=generation()
+        assertTrue(restarted.catalog(true).toString().contains("state=authorized"))
+        clock=55000
+        repeat(10){assertTrue(restarted.catalog(true).toString().contains("state=refresh_required"))}
+        assertEquals(listOf("authorization_code"),log)
+        assertFalse(status().contains("mock-"))
+        owner="another"
+        assertTrue(runCatching{restarted.service("local","demo",before,true)}.isFailure)
+        assertFalse(restarted.catalog(true).toString().contains("demo"))
+    }
+    @Test fun ownerSwitchClosesIdleResponseAndDeadline(){
+        registry.complete(login())
+        val client=OkHttpClient.Builder().addInterceptor{ chain->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("private".toResponseBody()).build()
+        }.build()
+        val io=McpExchange(registry,client)
+        val q=JSONObject(config).put("op","open").put("service","demo").put("revision",generation())
+            .put("action","tool_search").put("approval","perm_12345678").put("method","POST")
+            .put("headers",JSONObject()).put("body","{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\"}")
+        val handle=io.command(q){false}.getString("handle")
+        assertEquals(1,io.pendingTimers())
+        owner="other"
+        io.command(JSONObject().put("op","catalog")){false}
+        assertEquals(0,io.pendingTimers())
+        assertTrue(io.command(q.put("op","read").put("handle",handle)){false}.getBoolean("done"))
+    }
+
+    @Test fun rejectedAccessRequiresFreshConsentWithoutReplaying(){
+        registry.complete(login())
+        val old=generation()
+        var calls=0
+        val client=OkHttpClient.Builder().addInterceptor{chain->
+            calls++
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(401).message("Denied")
+                .body("private".toResponseBody()).build()
+        }.build()
+        val io=McpExchange(registry,client)
+        val q=JSONObject(config).put("op","open").put("service","demo").put("revision",old)
+            .put("action","tool_search").put("approval","perm_12345678").put("method","POST")
+            .put("headers",JSONObject()).put("body","""{"jsonrpc":"2.0","method":"tools/list"}""")
+        assertTrue(runCatching{io.command(q){false}}.exceptionOrNull() is McpAuthorizationRequired)
+        assertTrue(runCatching{io.command(q){false}}.isFailure)
+        assertEquals(1,calls)
+        assertEquals(0,io.pendingTimers())
+        assertFalse(registry.catalog(false).toString().contains("enabled=true"))
+        assertTrue(registry.catalog(true).toString().contains("state=authorization_rejected"))
+        assertNotNull(op("login"))
     }
 }

@@ -31,7 +31,9 @@ scenario=r"""
                         root='repo/plugins/demo/'
                         z.writestr(root+'.minimax-plugin/plugin.json',json.dumps(dict(schemaVersion=1,name='demo',
                             version=version,author='Test',description='Inspect files',icon='icon.png',category='Other',
-                            exampleQueries=[],apps=[],mcpServers=[],skills=['skills/review/SKILL.md'])))
+                            exampleQueries=[],apps=[],mcpServers=['remote.mcp.json'],skills=['skills/review/SKILL.md'])))
+                        z.writestr(root+'remote.mcp.json',json.dumps(dict(schemaVersion=1,mcpServers=dict(
+                            api=dict(type='streamable-http',url='https://example.org/mcp')))))
                         z.writestr(root+'icon.png',b'icon')
                         z.writestr(root+'skills/review/SKILL.md','---\nname: review\ndescription: Inspect data\n---\nTest.')
                     return dict(op='repository',kind='local',host='github.com',repo='test/demo',
@@ -51,10 +53,11 @@ scenario=r"""
                     installed=manage(op='list')['items'][0]
                     assert not installed['enabled'] and installed['git']['commit']==sha*40
                     manage(op='enable',id=receipt['id'],enabled=True)
-                manage(op='enable',id='plugin:demo',enabled=False)
-                manage(op='delete',id='plugin:demo')
-                assert not manage(op='list')['items']
-                service=dict(id='demo',generation='v1',enabled=True,transport='streamable-http',url='https://example.org/mcp')
+                    sources=manage(op='mcpSources')['items']
+                    assert len(sources)==1 and sources[0]['revision']==installed['revision']
+                    if sha=='a': previous=sources[0]
+                assert sources[0]['revision']!=previous['revision']
+                service=dict(**sources[0],generation='v1',enabled=True)
                 calls=[]
                 def reply(**fields):
                     fd=providers.pop(0)
@@ -64,7 +67,7 @@ scenario=r"""
                 def catalog():
                     reply(owner='local',services=[service])
                 catalog()
-                action('tool_search',dict(service='demo',query='lookup'))
+                action('tool_search',dict(service=service['id'],query='lookup'))
                 request('bunny/send',dict(text='Look up the demo connector tools'))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
@@ -81,6 +84,7 @@ scenario=r"""
                             time.sleep(.002)
                         q=json.loads(f.read_text())
                         if q['op']=='open':
+                            assert q['service']=='demo.api' and q['revision']=='v1'
                             assert q['approval']==card['requestId']
                             rpc=json.loads(q['body'])
                             calls.append(rpc['method'])
@@ -95,7 +99,7 @@ scenario=r"""
                             assert q['op']=='close'
                             reply()
                             if len(calls)==3:
-                                response('Connector discovery complete')
+                                action('send_to_user',dict(content=['Connector discovery complete'],end_turn=True))
                                 return
                 server=threading.Thread(target=serve,daemon=True)
                 server.start()
@@ -104,6 +108,10 @@ scenario=r"""
                 server.join(1)
                 assert calls==['initialize','notifications/initialized','tools/list'],calls
                 request('bunny/send',decision,expect=409)
+                manage(op='enable',id='plugin:demo',enabled=False)
+                assert manage(op='mcpSources')['items']==[]
+                manage(op='delete',id='plugin:demo')
+                assert not manage(op='list')['items']
                 local=dict(granted=True,generation='revision1',zone='UTC',today='2026-03-01')
                 reply(owner='local',services=[],calendar=local)
                 action('android_calendar_list',dict(start='2026-03-01',end='2026-03-02'))
@@ -115,7 +123,7 @@ scenario=r"""
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
                 reply(owner='local',services=[],calendar=local)
                 reply(events=[dict(title='private-calendar-entry',start='2026-03-01T08:00Z')])
-                response('Calendar checked')
+                action('send_to_user',dict(content=['Calendar checked'],end_turn=True))
                 request('bunny/send',decision)
                 transcript=wait_for('completed')['messages']
                 assert 'Calendar checked' in transcript[-1]['text'],transcript[-1]
@@ -136,7 +144,7 @@ scenario=r"""
                         **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
                     reply(owner='local',services=[],clock=local,location=local)
                     reply(data='private-device-result')
-                    response('Checked '+op)
+                    action('send_to_user',dict(content=['Checked '+op],end_turn=True))
                     request('bunny/send',decision)
                     transcript=wait_for('completed')['messages']
                     assert 'Checked '+op in transcript[-1]['text'],transcript[-1]

@@ -23,11 +23,14 @@ async function* events(response, signal) {
   }
   throw new RuntimeError('disconnected');
 }
-function checkResponse(response) {
+async function requireResponse(response,ok,code) {
+  if(ok)return;
+  try { await response.body?.cancel(); } catch {}
+  ensure(false,code);
+}
+async function checkResponse(response) {
   if (response.ok) return;
-  response.body?.cancel().catch(() => {});
-  ensure(
-    false,
+  await requireResponse(response, false,
     response.status === 401 ? 'auth_required' : response.status === 404 ? 'session_lost' : 'http_error',
   );
 }
@@ -71,10 +74,10 @@ function connection(service, io, session) {
       },
       io,
     );
-    checkResponse(response);
+    await checkResponse(response);
     const sid = response.headers.get('mcp-session-id');
     if (sid && method === 'initialize' && !legacy) {
-      ensure(/^[!-~]{1,256}$/.test(sid), 'bad_session');
+      await requireResponse(response,/^[!-~]{1,256}$/.test(sid), 'bad_session');
       session.id = sid;
     }
     if (notify || legacy) {
@@ -91,7 +94,7 @@ function connection(service, io, session) {
         await s.return();
       }
     }
-    ensure(type === 'application/json', 'unsupported_response');
+    await requireResponse(response,type === 'application/json', 'unsupported_response');
     return result(await jsonBody(response, io.signal), id);
   }
   return {
@@ -102,8 +105,8 @@ function connection(service, io, session) {
           { method: 'GET', headers: { ...headers(), accept: 'text/event-stream' } },
           io,
         );
-        checkResponse(res);
-        ensure(res.headers.get('content-type')?.startsWith('text/event-stream'), 'unsupported_response');
+        await checkResponse(res);
+        await requireResponse(res,res.headers.get('content-type')?.startsWith('text/event-stream'), 'unsupported_response');
         stream = events(res, io.signal);
         const first = (await stream.next()).value;
         ensure(first?.event === 'endpoint', 'bad_endpoint');
