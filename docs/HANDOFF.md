@@ -1423,3 +1423,6 @@ Preview 通过只读 Binder 桥获取 MCP 同源 owner 和登录代次。Android
 分支 `fix/v12-mcp-rebind` 基于 `fix/v12-combined` 165bf1b2。`McpRegistry` 新增 `rebind`：按 owner、plugin、fromRevision、fromUrl、fromTransport、generation 复核当前绑定后原子更新 revision/url/transport、enabled=true 并递增 generation；旧请求、跨账号、停用或卸载项目、声明不匹配均拒绝且不写入。端点变化先清除旧授权、pending 与凭据，再尽力向旧 revocation 端点撤销旧令牌（失败仍保留本地更新并透传 revocationIncomplete）；同端点保留授权。`BunnyMcp` 仅对 rebind 将拒绝映射为稳定 `rebindError`。`plugin_compat` 的插件页与连接器页提供重新连接入口、变更确认与错误映射；旧宿主 `mcpSources` 缺失时 connect 仍走原 enable，rebind 失败保留旧配置和删除入口，不使用先删后加。
 
 Windows 主机验证：V11 基线探针 9 项复现（含 rebindOpError=unsupported）；JVM 契约 24/24（旧 McpMobileTest 10 加新增 McpRebindTest 14，使用 D 盘临时 Android/ZXing stub 直接 K2JVMCompiler 编译运行）；Flutter 相关回归 100/100（test/plugin_compat 87，含新增 mcp_rebind_test 18 项，另旧宿主 MCP 状态、技能市场、手机页测试）；改动 Dart 4 文件分析仅余 mobile_bridge.dart 4 条既有 info。未构建 APK，未连接真机、真实账号或真实服务；Android Context 下 BunnyMcp.settings 完整路径与 ARM64 真机未验证。
+## V12 B · 移动工作台与会话 Todo
+
+基于 fix/v11-combined 685b0a63，独立分支 fix/v12-workbench-ui。按用户最新说明，Todo 只在进入任务会话后固定于标题下，列表和侧栏不放进度环。复用 task 回包，独立刷新。工作台按项目显示任务统计、摘要、状态分组和交付文件。主控请按 [V12 B 接线说明](qa/v12-workbench-ui.md) 传入 onQuoteTask 与 onLocateMessage。对照 A 组 ab9fc332，未改 Node 和主聊。Flutter 133 项通过，相关 Dart 分析无问题，未打 APK、未测真机或主聊集成。

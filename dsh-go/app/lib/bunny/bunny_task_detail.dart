@@ -20,6 +20,8 @@ import 'ubuntu/inputs.dart';
 import 'bunny_settings.dart';
 import 'bunny_task_controls.dart';
 import 'bunny_tasks.dart';
+import 'bunny_workbench.dart';
+import 'bunny_task_todos.dart';
 import 'bunny_browser.dart';
 import 'bunny_spaces.dart';
 import 'bunny_theme.dart';
@@ -38,6 +40,8 @@ class BunnyTaskDetailPage extends StatefulWidget {
     super.key,
     required this.call,
     required this.sessionId,
+    this.onQuoteTask,
+    this.onLocateMessage,
     this.settings,
     this.initialSummary,
     this.focusRequest,
@@ -51,6 +55,8 @@ class BunnyTaskDetailPage extends StatefulWidget {
   final BunnyPicker? picker;
   final BunnyData? catalog;
   final Future<void> Function(String)? changePermission;
+  final BunnyQuoteTask? onQuoteTask;
+  final ValueChanged<String>? onLocateMessage;
   final BunnyTaskCall call;
   final String sessionId;
   final BunnySettings? settings;
@@ -154,9 +160,20 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     }
   }
 
-  bool _observeTail(BunnyData response, BunnyData parsed) => _tailSnapshot.update([
-    response['task'], response['widgetsEnabled'],parsed['live'], parsed['nextCursor'], parsed['hasMore'],
-  ]);
+  final _todos = BunnyTodoFeed();
+  bool _observeTail(BunnyData response, BunnyData parsed) {
+    _todos.accept(parsed['task'] as BunnyTaskModel, cleared: response['task']['todoTotal'] == 0);
+    // Do not invalidate message widgets for a checklist or timestamp change.
+    final task = Map.of(response['task'] as Map)
+      ..remove('todos')
+      ..remove('todoCompleted')
+      ..remove('todoCurrent')
+      ..remove('todoTotal')
+      ..remove('updatedAtMs');
+    return _tailSnapshot.update([
+      task, response['widgetsEnabled'], parsed['live'], parsed['nextCursor'], parsed['hasMore'],
+    ]);
+  }
   final _widgetDraft = ValueNotifier<String?>(null);
   void _visualState(BunnyData response){
     _catalog['widgetSession']=widget.sessionId;
@@ -198,6 +215,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _hidden = lifecycle == AppLifecycleState.hidden || lifecycle == AppLifecycleState.paused;
     _task = widget.initialSummary;
+    if (_task != null) _todos.accept(_task!);
     // didChangeDependencies first resolves TickerMode, including stacked tabs.
   }
 
@@ -215,6 +233,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     _generation++;
     _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _todos.dispose();
     _widgetDraft.dispose();
     _timeline.dispose();
     _scroll.dispose();
@@ -643,7 +662,14 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       _tailPace.observe(changed: changed || draft != _widgetDraft.value);
       _widgetDraft.value = draft;
       // Pending prompts may need another opportunity when their route is visible.
-      if (!changed && _task?.pendingRequest == null) return;
+      if (!changed) {
+        final pending = _task?.pendingRequest;
+        if (pending != null && BunnyPhonePrompts.eligible(pending)) {
+          _phonePrompts.offer(context, pending, _task!.displayTitle(_zh), () => _task?.pendingRequest, _resolveTaskPermission);
+          WidgetsBinding.instance.ensureVisualUpdate();
+        }
+        return;
+      }
       _markNewEvents(events, parsed['task'] as BunnyTaskModel);
       final follow = (events.isNotEmpty || (_live == null && parsed['live'] != null)) &&
           _scroll.hasClients && _scroll.position.extentAfter < 72;
@@ -714,7 +740,6 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         layout: (composer, bubble, restore) => ScrollConfiguration(
           behavior: bunnyNoStretchScrollBehavior,
           child: Scaffold(
-            extendBodyBehindAppBar: true,
             appBar: PreferredSize(
               preferredSize: const Size.fromHeight(kToolbarHeight),
               child: IconButtonTheme(
@@ -741,25 +766,28 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                             useSafeArea: true,
                             builder: (context) => SingleChildScrollView(child: _header(context, theme, zh, _task!)),
                           ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          key: const Key('bunny.task.title'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
-                        ),
-                        if (_task != null && MediaQuery.sizeOf(context).width < 500)
-                          KeyedSubtree(
-                            key: const Key('bunny.task.state'),
-                            child: Text(
-                              bunnyTaskStateLabel(_task!.state, zh),
-                              style: TextStyle(fontSize: 11, color: bunnyTaskStateColor(context, _task!.state)),
-                            ),
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.12,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            title,
+                            key: const Key('bunny.task.title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                           ),
-                      ],
+                          if (_task != null && MediaQuery.sizeOf(context).width < 500)
+                            KeyedSubtree(
+                              key: const Key('bunny.task.state'),
+                              child: Text(
+                                bunnyTaskStateLabel(_task!.state, zh),
+                                style: TextStyle(fontSize: 11, color: bunnyTaskStateColor(context, _task!.state)),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   actions: [
@@ -800,7 +828,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                   constraints: const BoxConstraints(maxWidth: 740),
                   child: Column(
                     children: [
-                      if (_actionError != null) SizedBox(height: MediaQuery.viewPaddingOf(context).top + kToolbarHeight),
+                      ValueListenableBuilder<List<BunnyTodo>>(
+                        valueListenable: _todos,
+                        builder: (_, items, _) => BunnyTodoBar(items: items, state: _task?.state ?? ''),
+                      ),
                       if (_actionError != null)
                         Text(
                           _actionError!,
@@ -1027,7 +1058,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       child: ListView.builder(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
-        padding: EdgeInsets.fromLTRB(16, _actionError == null ? MediaQuery.viewPaddingOf(context).top + kToolbarHeight + 12 : 12, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
         itemCount: tailStart + suffix.length,
         findChildIndexCallback: (key) {
           final index = plan.positions[key];
@@ -1126,6 +1157,22 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
             _metaRow(context, Icons.folder_outlined, zh ? '项目' : 'Project',
                 task.spaceName == '内部空间' ? context.l10n.bunnyNavUnfiled : task.spaceName!),
           Wrap(children: [
+            if (widget.onQuoteTask != null)
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onQuoteTask!(task.sessionId,task.displayTitle(zh));
+                },
+                icon: const Icon(Icons.reply_rounded), label: Text(zh?'引用任务':'Quote task'),
+              ),
+            if (widget.onLocateMessage != null && task.originMessageId != null)
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onLocateMessage!(task.originMessageId!);
+                },
+                icon: const Icon(Icons.my_location_rounded), label: Text(zh?'在主聊中定位':'Locate in chat'),
+              ),
             if (task.spaceName != '内部空间' && (task.worklineId ?? task.spaceId) != null)
               TextButton.icon(
                 onPressed: () {

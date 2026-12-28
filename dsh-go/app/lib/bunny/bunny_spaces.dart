@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import 'bunny_tasks.dart';
+import 'bunny_workbench.dart';
 import 'bunny_theme.dart';
 
 typedef _Row = Map<String, dynamic>;
@@ -13,12 +14,16 @@ class BunnySpacesPage extends StatefulWidget {
     required this.call,
     required this.openTask,
     required this.openFile,
+    this.onQuoteTask,
+    this.onLocateMessage,
     this.focusId,
     this.createOnOpen = false,
     this.filesOnly = false,
   });
   final bool createOnOpen, filesOnly;
   final String? focusId;
+  final BunnyQuoteTask? onQuoteTask;
+  final ValueChanged<String>? onLocateMessage;
   final BunnyTaskCall call;
   final Future<void> Function(String) openTask, openFile;
   @override
@@ -28,6 +33,7 @@ class BunnySpacesPage extends StatefulWidget {
 class _BunnySpacesPageState extends State<BunnySpacesPage> {
   _Row? snapshot;
   bool busy = false, failed = false;
+  bool endedOpen = false;
   L10n get l => lookupL10n(Localizations.localeOf(context));
   @override
   void initState() {
@@ -123,38 +129,82 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
     final preview = (task['preview'] as String? ?? '').trim();
     final status = bunnyTaskStateLabel(task['state'], zh);
     final waiting = const {'waiting_answer', 'waiting_approval'}.contains(task['state']);
-    return ListTile(
-      key: Key("bunny.project.task.${task['id']}"),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-      title: Text(
-        task['title'],
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 17),
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(
-          waiting || preview.isEmpty ? status : preview,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 14,
-            color: waiting ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.onSurfaceVariant,
+    final ended = canMoveTask(task['state']) || task['state'] == 'archived' || task['state'] == 'review_failed';
+    final files = ended
+        ? (task['files'] as List? ?? [])
+              .whereType<_Row>()
+              .where((f) => f['id'] is String && f['name'] is String)
+              .toList()
+        : const <_Row>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          leading: Icon(
+            bunnyTaskStateIcon(task['state']),
+            size: 20,
+            color: bunnyTaskStateColor(context, task['state']),
           ),
+          trailing: widget.onQuoteTask == null && (widget.onLocateMessage == null || task['originMessageId'] == null)
+              ? null
+              : BunnyTaskMenu(
+                  sessionId: task['id'],
+                  title: task['title'],
+                  originMessageId: task['originMessageId'] as String?,
+                  onQuoteTask: widget.onQuoteTask,
+                  onLocateMessage: widget.onLocateMessage,
+                ),
+          key: Key("bunny.project.task.${task['id']}"),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+          title: Text(
+            task['title'],
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 17),
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              waiting || preview.isEmpty ? status : '$status · $preview',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                color: waiting
+                    ? Theme.of(context).colorScheme.tertiary
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          onTap: () async {
+            await widget.openTask(task['id']);
+            if (mounted) await load();
+          },
+          onLongPress: !canMoveTask(task['state'])
+              ? null
+              : () async {
+                  if (await moveBunnyTask(context, widget.call, task['id'], task['spaceId']) && mounted) {
+                    await load();
+                  }
+                },
         ),
-      ),
-      onTap: () async {
-        await widget.openTask(task['id']);
-        if (mounted) await load();
-      },
-      onLongPress: !canMoveTask(task['state'])
-          ? null
-          : () async {
-              if (await moveBunnyTask(context, widget.call, task['id'], task['spaceId']) && mounted) {
-                await load();
-              }
-            },
+        if (files.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 52, right: 12, bottom: 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final f in files)
+                  ActionChip(
+                    avatar: const Icon(Icons.description_outlined, size: 16),
+                    label: Text(f['name'], maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onPressed: () => widget.openFile(f['id']),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -203,6 +253,8 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
           call: widget.call,
           openTask: widget.openTask,
           openFile: widget.openFile,
+          onQuoteTask: widget.onQuoteTask,
+          onLocateMessage: widget.onLocateMessage,
           focusId: item['id'],
           filesOnly: files,
         ),
@@ -215,9 +267,24 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
     final theme = Theme.of(context);
     final members = tasks.where((task) => task['spaceId'] == widget.focusId).toList()
       ..sort((a, b) => ((b['updatedAtMs'] as int?) ?? 0).compareTo((a['updatedAtMs'] as int?) ?? 0));
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final groups = <String, List<_Row>>{'waiting': [], 'active': [], 'ended': []};
+    for (final task in members) {
+      final group = switch (task['state']) {
+        'waiting_answer' || 'waiting_approval' => 'waiting',
+        'running' || 'queued' => 'active',
+        _ => 'ended',
+      };
+      groups[group]!.add(task);
+    }
+    final rows = <Object>[
+      for (final entry in groups.entries)
+        if (entry.value.isNotEmpty) ...[entry.key, if (entry.key != 'ended' || endedOpen) ...entry.value],
+    ];
     final files = [
-      for (final task in members)
-        for (final file in (task['files'] as List? ?? []).whereType<_Row>()) (task: task, file: file),
+      if (widget.filesOnly)
+        for (final task in members)
+          for (final file in (task['files'] as List? ?? []).whereType<_Row>()) (task: task, file: file),
     ];
     final top = MediaQuery.viewPaddingOf(context).top + kToolbarHeight;
     return Scaffold(
@@ -252,32 +319,66 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
             child: RefreshIndicator(
               onRefresh: () => load(),
               edgeOffset: top,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.only(top: top + 14, bottom: 32),
-                children: [
-                  if (busy) const LinearProgressIndicator(minHeight: 2),
-                  if (failed || (!busy && item == null))
-                    TextButton(onPressed: () => load(), child: Text(l.bunnySpaceFailure)),
-                  if (item != null && widget.filesOnly) ...[
-                    ListTile(title: Text(l.bunnyNavFiles, style: theme.textTheme.titleMedium)),
-                    if (files.isEmpty) ListTile(title: Text(l.bunnyNavNoFiles)),
-                    for (final entry in files)
-                      ListTile(
-                        leading: const Icon(Icons.insert_drive_file_outlined),
-                        title: Text(entry.file['name']),
-                        subtitle: Text(entry.task['title'], maxLines: 1, overflow: TextOverflow.ellipsis),
-                        onTap: () async {
-                          await widget.openFile(entry.file['id']);
-                          if (mounted) await load();
-                        },
-                      ),
-                  ] else if (item != null) ...[
-                    if (members.isEmpty) ListTile(title: Text(l.bunnySpaceEmpty), subtitle: Text(l.bunnySpaceHelp)),
-                    for (final task in members) taskTile(task),
-                  ],
-                ],
-              ),
+              child: item != null && !widget.filesOnly
+                  ? ListView.builder(
+                      key: PageStorageKey('bunny.workbench.${widget.focusId}'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(8, top + 14, 8, 32),
+                      itemCount: rows.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (busy) const LinearProgressIndicator(minHeight: 2),
+                                if (failed) TextButton(onPressed: () => load(), child: Text(l.bunnySpaceFailure)),
+                                BunnyProjectSummary(members: members, project: item),
+                                if (members.isEmpty)
+                                  ListTile(title: Text(l.bunnySpaceEmpty), subtitle: Text(l.bunnySpaceHelp)),
+                              ],
+                            ),
+                          );
+                        }
+                        final row = rows[index - 1];
+                        if (row is _Row) return taskTile(row);
+                        final label = switch (row) {
+                          'waiting' => zh ? '等你处理' : 'Needs you',
+                          'active' => zh ? '进行中' : 'Active',
+                          _ => zh ? '已结束' : 'Ended',
+                        };
+                        return ListTile(
+                          key: Key('bunny.workbench.$row'),
+                          title: Text('$label · ${groups[row]!.length}', style: theme.textTheme.titleSmall),
+                          trailing: row == 'ended' ? Icon(endedOpen ? Icons.expand_less : Icons.expand_more) : null,
+                          onTap: row == 'ended' ? () => setState(() => endedOpen = !endedOpen) : null,
+                        );
+                      },
+                    )
+                  : ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.only(top: top + 14, bottom: 32),
+                      children: [
+                        if (busy) const LinearProgressIndicator(minHeight: 2),
+                        if (failed || (!busy && item == null))
+                          TextButton(onPressed: () => load(), child: Text(l.bunnySpaceFailure)),
+                        if (item != null && widget.filesOnly) ...[
+                          ListTile(title: Text(l.bunnyNavFiles, style: theme.textTheme.titleMedium)),
+                          if (files.isEmpty) ListTile(title: Text(l.bunnyNavNoFiles)),
+                          for (final entry in files)
+                            ListTile(
+                              leading: const Icon(Icons.insert_drive_file_outlined),
+                              title: Text(entry.file['name']),
+                              subtitle: Text(entry.task['title'], maxLines: 1, overflow: TextOverflow.ellipsis),
+                              onTap: () async {
+                                await widget.openFile(entry.file['id']);
+                                if (mounted) await load();
+                              },
+                            ),
+                        ],
+                      ],
+                    ),
             ),
           ),
         ),
@@ -291,6 +392,11 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
     final theme = Theme.of(context);
     final spaces = (s?['spaces'] as List? ?? []).whereType<_Row>().toList();
     final tasks = (s?['tasks'] as List? ?? []).whereType<_Row>().toList();
+    final byProject = <String, List<_Row>>{};
+    for (final task in tasks) {
+      final id = task['spaceId'];
+      if (id is String) (byProject[id] ??= []).add(task);
+    }
     spaces.removeWhere((item) => item['name'] == '内部空间');
     if (widget.focusId != null) {
       return focusedPage(spaces.where((item) => item['id'] == widget.focusId).firstOrNull, tasks);
@@ -337,7 +443,8 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
                     for (final item in spaces)
                       ListTile(
                         leading: const Icon(Icons.folder_copy_outlined),
-                        title: Text(item['name']),
+                        title: Text(item['name'], maxLines: 2, overflow: TextOverflow.ellipsis),
+                        subtitle: BunnyProjectSummary(members: byProject[item['id']] ?? const [], project: item),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => openProject(item, widget.filesOnly),
                       ),
@@ -384,13 +491,18 @@ class BunnyReviewPanel extends StatelessWidget {
           if (status != null) Text(title, style: Theme.of(context).textTheme.titleSmall),
           if (result['reason'] is String && result['reason'] != '') SelectableText(result['reason']),
           if (status == 'checking') const LinearProgressIndicator(),
-          if (run is String && task.turnId != null && call != null && refresh != null &&
-              const {'checking','stopped','interrupted'}.contains(status))
+          if (run is String &&
+              task.turnId != null &&
+              call != null &&
+              refresh != null &&
+              const {'checking', 'stopped', 'interrupted'}.contains(status))
             _ReviewAction(
               key: ValueKey(run),
               stop: status == 'checking',
               submit: () => call!('review', {
-                'sessionId': task.sessionId, 'turnId': task.turnId, 'runId': run,
+                'sessionId': task.sessionId,
+                'turnId': task.turnId,
+                'runId': run,
                 'op': status == 'checking' ? 'stop' : 'restart',
               }),
               refresh: refresh!,
@@ -424,13 +536,21 @@ class _ReviewActionState extends State<_ReviewAction> {
           context: context,
           builder: (context) => AlertDialog(
             title: Text(zh ? '重新复核？' : 'Restart review?'),
-            content: Text(zh ? '将重新读取任务与交付物，并调用复核模型，可能产生费用。' :
-                'This reads the task and deliverables again and may incur model charges.'),
+            content: Text(
+              zh
+                  ? '将重新读取任务与交付物，并调用复核模型，可能产生费用。'
+                  : 'This reads the task and deliverables again and may incur model charges.',
+            ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false),
-                  child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
-              FilledButton(key: const Key('bunny.review.confirm'),
-                  onPressed: () => Navigator.pop(context, true), child: Text(zh ? '重新复核' : 'Restart review')),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+              ),
+              FilledButton(
+                key: const Key('bunny.review.confirm'),
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(zh ? '重新复核' : 'Restart review'),
+              ),
             ],
           ),
         );
@@ -439,9 +559,11 @@ class _ReviewActionState extends State<_ReviewAction> {
       try {
         await action.submit();
       } catch (_) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(zh ? '操作未完成，请检查最新复核状态' : 'Action failed. Check the latest review status.')),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(zh ? '操作未完成，请检查最新复核状态' : 'Action failed. Check the latest review status.')),
+          );
+        }
       }
       if (mounted) await action.refresh();
     } finally {
@@ -524,11 +646,12 @@ class _BunnyBriefPageState extends State<BunnyBriefPage> {
       });
       if (mounted) Navigator.pop(context);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           busy = false;
           failed = true;
         });
+      }
     }
   }
 
