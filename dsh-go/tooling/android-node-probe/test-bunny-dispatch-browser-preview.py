@@ -54,6 +54,7 @@ scenario = r"""
                         time.sleep(.1)
                     raise AssertionError((state,detail['task']['state']))
                 pending=wait_task('waiting_approval')['task']['pendingRequest']
+                assert any(n['id']==pending['requestId'] and n['kind']=='permission' and n['expiresAtMs']>0 for n in request('bunny/notifications',dict(online=True,wake=True))['pending'])
                 assert pending['kind']=='permission' and pending['permission']['action']=='browser'
                 log=Path(work,'browser-log')
                 assert [json.loads(line)['browser'] for line in log.read_text().splitlines()]==['status','status']
@@ -65,6 +66,7 @@ scenario = r"""
                 raw(workers.pop(0),[dict(type='content_block_delta',delta=dict(type='text_delta',text='Example Domain'))])
                 request('bunny/task/permission',dict(requestId=pending['requestId'],decision='allow'))
                 detail=wait_task('completed')
+                assert all(n['id']!=pending['requestId'] for n in request('bunny/notifications',dict(online=True))['pending'])
                 calls=[json.loads(line) for line in log.read_text().splitlines()]
                 nav,inspect=[c for c in calls if c['browser'] not in ('status','release')]
                 assert nav['browser']=='navigate' and nav['input']==dict(url='https://example.com')

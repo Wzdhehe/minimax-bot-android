@@ -52,11 +52,9 @@ java -cp "$out/tests.jar:$cp:$(dirname "$KOTLINC")/../lib/kotlin-stdlib.jar" org
 
 ### 主控接线
 
-仅在临时树应用 `docs/qa/v9-android-idle-wiring.patch`。原生 online 请求增加可选 pending[].expiresAtMs，任务沿用 request.expiresAtMs，主聊沿用 askDeadline。未接线仍按 Node 有效列表及 5 秒待审批轮询撤下，进程不在时无法保证及时撤销。模拟主聊与任务均验证审批存在、期限有效、允许后消失，主聊另验证普通请求字段不变。未改授权判定或队列。准备原有 SDK 依赖、插件生成物、固定版本源码和 SQLite 探针后，在临时树使用绝对路径变量运行以下命令。
+`fix/v9-combined` 已应用 `docs/qa/v9-android-idle-wiring.patch`，不要重复应用。原生 online 请求增加可选 pending[].expiresAtMs，任务沿用 request.expiresAtMs，主聊沿用 askDeadline。未接线仍按 Node 有效列表及 5 秒待审批轮询撤下，进程不在时无法保证及时撤销。模拟主聊与任务均验证审批存在、期限有效、允许后消失，主聊另验证普通请求字段不变。未改授权判定或队列。准备原有 SDK 依赖、插件生成物、固定版本源码和 SQLite 探针后，在临时树使用绝对路径变量运行以下命令。
 
 ```bash
-git apply --check docs/qa/v9-android-idle-wiring.patch
-git apply docs/qa/v9-android-idle-wiring.patch
 cd dsh-go/tooling/android-node-probe
 node test-bunny-store.mjs --preview "$PREVIEW" "$PIN_SOURCE"
 python3 test-bunny-main-browser-preview.py "$PREVIEW" "$SQLITE_SO" "$WRAPPER_CJS"

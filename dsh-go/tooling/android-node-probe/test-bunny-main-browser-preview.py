@@ -47,6 +47,8 @@ scenario = r"""
                 request('bunny/send',dict(text='用内置浏览器打开 example.com，标题是什么？'))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
+                assert any(n['id']==row['id'] and n['kind']=='mainPermission' and n['expiresAtMs']==card['expiresAt'] for n in request('bunny/notifications',dict(online=True,wake=True))['pending'])
+                assert all('expiresAtMs' not in n for n in request('bunny/notifications',{})['pending'])
                 assert card['action']=='browser' and card['risk']=='high' and card['expiresAt']>0,card
                 decision=dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
@@ -57,6 +59,7 @@ scenario = r"""
                 browser(enabled=True,vision=False)
                 action('send_to_user',dict(content=['Example Domain'],end_turn=True))
                 request('bunny/send',decision)
+                assert all(n['id']!=row['id'] for n in request('bunny/notifications',dict(online=False))['pending'])
                 assert 'Example Domain' in wait_for('completed')['messages'][-1]['text']
                 request('bunny/send',decision,expect=409)
                 diag=request('bunny/diagnostics')

@@ -1331,3 +1331,9 @@ Node 24.22.3 宿主联合回归 463/463。复跑命令与边界见 docs/qa/bunny
 ### V9 Android 服务与通知 · fix/v9-android-idle
 
 基线 19b0732b。原生空闲退避、事件唤醒、Worker 发布确认、镜像差量更新与审批过期保护。保留 15 分钟恢复及唯一 Node 队列。专项 JVM 24、原生 JVM 131、Node 64 通过。虚拟空闲小时 720 → 122 次读取，功耗和物理唤醒 UNKNOWN。主控请单独审阅 docs/qa/v9-android-idle-wiring.patch 的可选期限和两个模拟断言，已在临时树验证，未直接改 Node。详见 docs/qa/bunny-v9-android-idle.md。
+
+### V9 阶段联测 · fix/v9-combined
+
+基于 V8 19b0732b，已合入 Flutter 3c6619ea、Android b7889a39、Node c74ac01c。原生通知请求已接入主聊和任务审批的绝对到期时间，普通查询保持原格式。v9-android-idle-wiring.patch 已应用。C 渲染尚未合入。
+
+Node 520/520，Kotlin/JVM 空闲专项 24/24，两条 Linux Preview 模拟审批链通过。Flutter 在 dsh-go/app 运行 flutter test --no-pub --concurrency=2 --reporter=expanded test/bots/bunny_{v9_idle,poll_wiring,mmx,permission_panel,performance,v8_performance,tasks,home_state}_test.dart，122/122。虚拟一小时 Android 空闲读取 720→122，活跃 720→720。透明覆盖 600 秒 Flutter 收件箱计时器回调为零。无 APK、真机耗电或帧率结论。C 合并后需复测共用页面的可见性、动画与计时器。

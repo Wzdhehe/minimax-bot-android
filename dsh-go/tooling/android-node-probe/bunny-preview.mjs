@@ -2031,14 +2031,18 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     }
     if (path === '/notifications') {
       if (body?.op === 'locate') return {message:await locateNotice(body)};
+      const expiry = value => typeof body?.online === 'boolean' && validAskTime(value)
+        ? {expiresAtMs:value} : {};
       const requests = await taskQuery.listPendingRequests();
       const pending = requests.filter(x => x.request.status === 'pending' &&
           (!x.request.expiresAtMs || x.request.expiresAtMs > now()))
-        .map(({task, request}) => ({sessionId:task.sessionId, kind:request.kind, id:request.requestId}));
+        .map(({task, request}) => ({sessionId:task.sessionId, kind:request.kind, id:request.requestId,
+          ...expiry(request.expiresAtMs)}));
       for (const id of mainQuestions) {
         const ask = hydrate({id}).ask;
         if (ask?.status !== 'pending') { mainQuestions.delete(id); continue; }
-        pending.push({sessionId:mainSessionId, id, kind:ask.permission ? 'mainPermission' : 'mainAsk'});
+        pending.push({sessionId:mainSessionId, id, kind:ask.permission ? 'mainPermission' : 'mainAsk',
+          ...expiry(askDeadline(ask, ASK_TIMEOUT_MS))});
       }
       if(typeof body?.online==='boolean'){
         wakes.checkTime();
