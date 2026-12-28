@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 
 import 'plugins_page.dart';
 
+abstract interface class MarketRecheck {
+  Future<List<PluginInfo>> recheck(List<Map> rows);
+}
+
 abstract interface class PagedMarket {
   Future<PluginInfo> page(String cursor, {bool cached = false});
 }
@@ -16,8 +20,16 @@ abstract interface class MarketAdmin implements PluginAdmin {
 }
 
 class BunnyMarketPage extends StatefulWidget {
-  const BunnyMarketPage({super.key, required this.admin, this.connectors, this.skills, this.importPage,
-    this.servicePage, this.accountPage, this.localFirst = false});
+  const BunnyMarketPage({
+    super.key,
+    required this.admin,
+    this.connectors,
+    this.skills,
+    this.importPage,
+    this.servicePage,
+    this.accountPage,
+    this.localFirst = false,
+  });
   final bool localFirst;
   final WidgetBuilder? accountPage;
   final Widget Function(String plugin, String id)? servicePage;
@@ -37,6 +49,11 @@ class _Market extends State<BunnyMarketPage> {
   int tab = 0, revision = 0;
   final scroll = ScrollController();
   final search = TextEditingController();
+  final byPlugin = <String, Map>{};
+  final byTag = <String, Map>{};
+  final searchText = Expando<String>();
+  (PluginInfo?, String, String)? filterKey;
+  List<Map> filtered = const [];
   final seen = <String>{};
   String next = '';
   bool loading = false, offline = false, failed = false;
@@ -87,16 +104,24 @@ class _Market extends State<BunnyMarketPage> {
     setState(() => loading = true);
     try {
       final pages = <Map>[];
-      for (final cursor in seen.toList()) {
-        final saved = await (admin as PagedMarket).page(cursor, cached: true);
+      if (admin is MarketRecheck) {
+        pages.addAll(await (admin as MarketRecheck).recheck(byPlugin.values.toList()));
         if (!mounted || epoch != id || !visible) return;
-        pages.addAll((saved['plugins'] as List).cast<Map>());
+      } else {
+        for (final cursor in seen.toList()) {
+          final saved = await (admin as PagedMarket).page(cursor, cached: true);
+          if (!mounted || epoch != id || !visible) return;
+          pages.addAll((saved['plugins'] as List).cast<Map>());
+        }
       }
       final rows = await withState(pages);
       if (!mounted || epoch != id) return;
       final byName = {for (final p in rows) p['name']: p};
       final updated = [for (final p in data!['plugins']) byName[p['name']] ?? (throw const FormatException())];
       setState(() {
+        for (final item in updated) {
+          byPlugin[item['name']] = item;
+        }
         data = {...data!, 'plugins': updated};
         dirty = false;
       });
@@ -129,7 +154,7 @@ class _Market extends State<BunnyMarketPage> {
   Future<void> accept(PluginInfo page, String cursor, bool cached, int id) async {
     if (!mounted || id != epoch || !visible) return;
     final rows = await withState((page['plugins'] as List).cast<Map>());
-    if (mounted && id == epoch) merge({...page, 'plugins': rows}, cursor, cached);
+    if (mounted && id == epoch && visible) merge({...page, 'plugins': rows}, cursor, cached);
   }
 
   @override
@@ -150,7 +175,13 @@ class _Market extends State<BunnyMarketPage> {
   }
 
   void nearEnd() {
-    if (!localOnly && visible && !dirty && !failed && scroll.hasClients && scroll.position.extentAfter < 240 && next.isNotEmpty) {
+    if (!localOnly &&
+        visible &&
+        !dirty &&
+        !failed &&
+        scroll.hasClients &&
+        scroll.position.extentAfter < 240 &&
+        next.isNotEmpty) {
       load(next);
     }
   }
@@ -161,18 +192,12 @@ class _Market extends State<BunnyMarketPage> {
     if (more.isNotEmpty && (more == cursor || (cursor.isNotEmpty && seen.contains(more)))) {
       throw const FormatException();
     }
-    final rows = <String, Map>{};
-    final tags = <String, Map>{};
-    for (final source in [if (cursor.isNotEmpty && data != null) data!, page]) {
-      for (final row in source['plugins'] as List) {
-        rows[row['name']] = row;
-      }
-      for (final t in source['tags'] as List? ?? []) {
-        tags[t['key']] = t;
-      }
-    }
+    final rows = <String, Map>{for (final p in page['plugins']) p['name']: p};
+    final tags = <String, Map>{for (final t in page['tags'] ?? []) t['key']: t};
     setState(() {
       if (cursor.isEmpty) {
+        byPlugin.clear();
+        byTag.clear();
         seen.clear();
         dirty = false;
         offline = false;
@@ -180,12 +205,14 @@ class _Market extends State<BunnyMarketPage> {
       seen.add(cursor);
       next = seen.length < 20 ? more : '';
       offline = offline || cached;
-      data = {'plugins': rows.values.toList(), 'tags': tags.values.toList()};
+      byPlugin.addAll(rows);
+      byTag.addAll(tags);
+      data = {'plugins': byPlugin.values.toList(), 'tags': byTag.values.toList()};
     });
   }
 
   Future<void> load(String cursor, {bool cacheOnly = false}) async {
-    if (busy || writing || loading || !mounted) return;
+    if (busy || writing || loading || !visible) return;
     if (!cacheOnly) localOnly = false;
     final id = epoch;
     setState(() {
@@ -195,7 +222,7 @@ class _Market extends State<BunnyMarketPage> {
     final admin = widget.admin;
     final paged = admin is PagedMarket ? admin as PagedMarket : null;
     try {
-      if (paged != null && data == null) {
+      if (paged != null && data == null && (cacheOnly || !widget.localFirst)) {
         try {
           final page = await paged.page(cursor, cached: true);
           await accept(page, cursor, true, id);
@@ -308,8 +335,13 @@ class _Market extends State<BunnyMarketPage> {
           ),
         ),
       );
-      if (confirmed == false && mounted && id == epoch && visible && action != 'installed' &&
-          d['needsLogin'] == true && widget.accountPage != null) {
+      if (confirmed == false &&
+          mounted &&
+          id == epoch &&
+          visible &&
+          action != 'installed' &&
+          d['needsLogin'] == true &&
+          widget.accountPage != null) {
         await Navigator.push<void>(context, MaterialPageRoute(builder: widget.accountPage!));
         if (mounted && id == epoch && visible) await sync();
         return;
@@ -355,16 +387,50 @@ class _Market extends State<BunnyMarketPage> {
     }
   }
 
+  (int, bool)? _tabKey;
+  Widget? _tabs;
+  Widget tabs() {
+    final key = (tab, writing);
+    if (_tabKey != key) {
+      _tabKey = key;
+      _tabs = SegmentedButton<int>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(value: 0, label: Text('发现')),
+          ButtonSegment(value: 2, label: Text('Skills')),
+          ButtonSegment(value: 3, label: Text('连接器')),
+          ButtonSegment(value: 1, label: Text('已安装')),
+        ],
+        selected: {tab},
+        onSelectionChanged: writing ? null : (s) => select(s.first),
+      );
+    }
+    return _tabs!;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final items = (data?['plugins'] as List? ?? [])
-        .whereType<Map>()
-        .where(
-          (p) =>
-              (tag.isEmpty || (p['tags'] as List).any((t) => t['key'] == tag)) &&
-              [p['title'], p['name'], p['description'], p['author']].join(' ').toLowerCase().contains(keyword),
-        )
-        .toList();
+    final key = (data, keyword, tag);
+    if (tab == 0 && key != filterKey) {
+      final all = (data?['plugins'] as List? ?? const []).cast<Map>();
+      filtered = keyword.isEmpty && tag.isEmpty
+          ? all
+          : all
+                .where(
+                  (p) =>
+                      (tag.isEmpty || (p['tags'] as List).any((t) => t['key'] == tag)) &&
+                      (keyword.isEmpty ||
+                          (searchText[p] ??= [
+                            p['title'],
+                            p['name'],
+                            p['description'],
+                            p['author'],
+                          ].join(' ').toLowerCase()).contains(keyword)),
+                )
+                .toList();
+      filterKey = key;
+    }
+    final items = filtered;
     return Scaffold(
       appBar: AppBar(
         title: const Text('插件'),
@@ -398,17 +464,7 @@ class _Market extends State<BunnyMarketPage> {
       body: SafeArea(
         child: Column(
           children: [
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 0, label: Text('发现')),
-                ButtonSegment(value: 2, label: Text('Skills')),
-                ButtonSegment(value: 3, label: Text('连接器')),
-                ButtonSegment(value: 1, label: Text('已安装')),
-              ],
-              selected: {tab},
-              onSelectionChanged: writing ? null : (s) => select(s.first),
-            ),
+            tabs(),
             if ((busy || loading) && ModalRoute.isCurrentOf(context) != false) const LinearProgressIndicator(),
 
             Expanded(
@@ -563,14 +619,21 @@ class _SkillsState extends State<_Skills> {
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
       final rows = [
         for (final p in snapshot.data!)
-          for (final name in p['skills'] as List? ?? [])
-            ListTile(
-              title: Text(name),
-              subtitle: Text(p['title']),
-              trailing: Text(p['enabled'] == true ? '已启用' : '已停用'),
-            ),
+          for (final name in p['skills'] as List? ?? []) (name, p),
       ];
-      return rows.isEmpty ? const Center(child: Text('暂无已安装技能')) : ListView(children: rows);
+      return rows.isEmpty
+          ? const Center(child: Text('暂无已安装技能'))
+          : ListView.builder(
+              itemCount: rows.length,
+              itemBuilder: (_, index) {
+                final (name, p) = rows[index];
+                return ListTile(
+                  title: Text(name),
+                  subtitle: Text(p['title']),
+                  trailing: Text(p['enabled'] == true ? '已启用' : '已停用'),
+                );
+              },
+            );
     },
   );
 }

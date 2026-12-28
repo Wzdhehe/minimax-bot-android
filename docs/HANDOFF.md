@@ -1432,3 +1432,7 @@ Windows 主机验证：V11 基线探针 9 项复现（含 rebindOpError=unsuppor
 ## V12 B · 移动工作台与会话 Todo
 
 基于 fix/v11-combined 685b0a63，独立分支 fix/v12-workbench-ui。按用户最新说明，Todo 只在进入任务会话后固定于标题下，列表和侧栏不放进度环。复用 task 回包，独立刷新。工作台按项目显示任务统计、摘要、状态分组和交付文件。主控请按 [V12 B 接线说明](qa/v12-workbench-ui.md) 传入 onQuoteTask 与 onLocateMessage。对照 A 组 ab9fc332，未改 Node 和主聊。Flutter 133 项通过，相关 Dart 分析无问题，未打 APK、未测真机或主聊集成。
+
+## V13 B 插件性能与资源
+
+基于 59452f24，独立分支 fix/v13-plugin-performance。账号隔离派生索引、按需解压、市场分页及版本批处理、连接器惰性列表。合并时同步重打 mobile.generated.mjs，不提交生成物。首次索引迁移仍需完整解析，1000 项单独进出复测每轮中位增加约 5 ms，GC 后未见市场页面残留。测试范围、限制、真机待测见 [V13 性能报告](qa/v13-plugin-performance.md)。
