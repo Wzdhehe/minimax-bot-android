@@ -447,6 +447,7 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProvi
   double? _settleFrom;
   double? _settleTo;
   bool _reduceMotion = false;
+  bool _flowShown = false;
 
   int get _count => widget.values.length;
   int get _selectedIndex => widget.selected == null ? -1 : widget.values.indexOf(widget.selected!);
@@ -467,7 +468,8 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProvi
     super.didChangeDependencies();
     // Respect the system reduce-motion setting, but not the in-app low-tier
     // performance heuristic: this explicit effect is part of the control.
-    final reduce = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    final reduce = MediaQuery.disableAnimationsOf(context) ||
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     _reduceMotion = reduce;
     _syncFlow();
   }
@@ -477,6 +479,7 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProvi
     super.didUpdateWidget(oldWidget);
     final oldIndex = oldWidget.selected == null ? -1 : oldWidget.values.indexOf(oldWidget.selected!);
     final newIndex = _selectedIndex;
+    if (newIndex != oldIndex) _flowShown = false;
     if (widget.values.length != oldWidget.values.length) {
       _settle.stop();
       _position = newIndex >= 0 ? newIndex.toDouble() : 0;
@@ -507,10 +510,13 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProvi
   }
 
   void _syncFlow() {
-    if (_shouldFlow) {
-      if (!_flow.isAnimating) _flow.repeat();
-    } else if (_flow.isAnimating) {
+    // One sweep on entry or selection. An unchanged sheet must settle.
+    if (!_shouldFlow) {
+      _flowShown = false;
       _flow.stop();
+    } else if (!_flowShown) {
+      _flowShown = true;
+      _flow.forward(from: 0);
     }
   }
 
@@ -669,22 +675,19 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProvi
                 onHorizontalDragUpdate: (details) => _dragUpdate(details.localPosition.dx, width),
                 onHorizontalDragEnd: (_) => _dragEnd(),
                 onHorizontalDragCancel: _dragEnd,
-                child: AnimatedBuilder(
-                  animation: _flow,
-                  builder: (context, _) => RepaintBoundary(
-                    child: CustomPaint(
-                      painter: _EffortTrackPainter(
-                        count: values.length,
-                        position: _position,
-                        hasSelection: hasSelection,
-                        flow: _reduceMotion ? 0 : _flow.value,
-                        maxEnergy: maxEnergy,
-                        trackColor: trackColor,
-                        activeDotColor: activeDotColor,
-                        inactiveDotColor: inactiveDotColor,
-                      ),
-                      size: Size(width, _height),
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _EffortTrackPainter(
+                      count: values.length,
+                      position: _position,
+                      hasSelection: hasSelection,
+                      flow: _reduceMotion ? null : _flow,
+                      maxEnergy: maxEnergy,
+                      trackColor: trackColor,
+                      activeDotColor: activeDotColor,
+                      inactiveDotColor: inactiveDotColor,
                     ),
+                    size: Size(width, _height),
                   ),
                 ),
               ),
@@ -713,7 +716,7 @@ class _BunnyEffortSliderState extends State<_BunnyEffortSlider> with TickerProvi
 }
 
 class _EffortTrackPainter extends CustomPainter {
-  const _EffortTrackPainter({
+  _EffortTrackPainter({
     required this.count,
     required this.position,
     required this.hasSelection,
@@ -722,12 +725,12 @@ class _EffortTrackPainter extends CustomPainter {
     required this.trackColor,
     required this.activeDotColor,
     required this.inactiveDotColor,
-  });
+  }) : super(repaint: flow);
 
   final int count;
   final double position;
   final bool hasSelection;
-  final double flow;
+  final Animation<double>? flow;
   final double maxEnergy;
   final Color trackColor;
   final Color activeDotColor;
@@ -736,6 +739,7 @@ class _EffortTrackPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (count <= 0) return;
+    final flow = this.flow?.value ?? 0.0;
     const trackHeight = 38.0;
     const inset = 24.0;
     final rect = Rect.fromLTWH(0, (size.height - trackHeight) / 2, size.width, trackHeight);

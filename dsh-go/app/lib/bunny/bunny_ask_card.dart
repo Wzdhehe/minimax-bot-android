@@ -72,10 +72,13 @@ class _BunnyAskCardState extends State<BunnyAskCard> with WidgetsBindingObserver
     if (_foreground == visible) return;
     _foreground = visible;
     _syncTimer();
-    if (_paintCountdown && _timer != null) _tick();
+    // Expiry may have fired while the UI was hidden. The host callback is
+    // one-shot, but the visible state still needs refreshing on resume.
+    if (_paintCountdown && !widget.panel && (_status == 'pending' || _status == 'skipped')) _tick();
   }
 
   Timer? _timer;
+  final _countdown = ValueNotifier<int>(0);
   bool _expanded = false;
   bool _autoSkipped = false;
   final Map<int, Set<String>> _selected = {};
@@ -202,14 +205,32 @@ class _BunnyAskCardState extends State<BunnyAskCard> with WidgetsBindingObserver
       }
       return;
     }
-    if (_status == 'pending' || (_status == 'skipped' && !_isPermission && _remaining > 0)) {
+    if (_status == 'pending' && !_autoSkipped) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    } else if (_status == 'skipped' && !_isPermission && _remaining > 0) {
+      // A collapsed question only changes at expiry. Reopened cards show
+      // relative time, so also refresh at the next minute boundary.
+      final age = _now.millisecondsSinceEpoch - _createdAt;
+      final expiry = widget.timeoutSeconds * 1000 - age;
+      if (expiry <= 0) return;
+      final delay = _expanded ? (60000 - age % 60000).clamp(1, expiry) : expiry;
+      _timer = Timer(Duration(milliseconds: delay), () {
+        if (!mounted) return;
+        setState(() {});
+        _syncTimer();
+      });
     }
   }
 
   void _tick() {
     if (!mounted) return;
-    if (_paintCountdown) setState(() {});
+    if (_paintCountdown) {
+      if (_status == 'pending' && _remaining > 0) {
+        _countdown.value = _remaining;
+      } else {
+        setState(() {});
+      }
+    }
     if (_remaining <= 0) _timer?.cancel();
     if (_status == 'pending' && _remaining <= 0 && !_autoSkipped) {
       _autoSkipped = true;
@@ -222,6 +243,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _countdown.dispose();
     _timer?.cancel();
     for (final controller in _custom.values) {
       controller.dispose();
@@ -361,10 +383,15 @@ class _BunnyAskCardState extends State<BunnyAskCard> with WidgetsBindingObserver
       trailing = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            _label('剩余 ${_remaining}s', '${_remaining}s left'),
-            key: Key('bunny.ask.countdown.${widget.messageId}'),
-            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+          RepaintBoundary(
+            child: ValueListenableBuilder<int>(
+              valueListenable: _countdown,
+              builder: (context, _, child) => Text(
+                _label('剩余 ${_remaining}s', '${_remaining}s left'),
+                key: Key('bunny.ask.countdown.${widget.messageId}'),
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              ),
+            ),
           ),
           IconButton(
             key: Key('bunny.ask.skip.${widget.messageId}'),
@@ -622,6 +649,7 @@ class _BunnyAskCardState extends State<BunnyAskCard> with WidgetsBindingObserver
                     ? null
                     : () => setState(() {
                         _expanded = true;
+                        _syncTimer();
                       }),
                 child: Text(_label('回答问题', 'Answer')),
               ),
@@ -646,7 +674,10 @@ class _BunnyAskCardState extends State<BunnyAskCard> with WidgetsBindingObserver
               children: [
                 if (effective == 'skipped')
                   TextButton(
-                    onPressed: widget.busy ? null : () => setState(() => _expanded = false),
+                    onPressed: widget.busy ? null : () => setState(() {
+                      _expanded = false;
+                      _syncTimer();
+                    }),
                     child: Text(_label('收起', 'Collapse')),
                   ),
                 const SizedBox(width: 6),
