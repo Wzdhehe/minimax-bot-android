@@ -383,6 +383,7 @@ const localCodes = new Set((
 export function publicChatCode(value) {
   const code = typeof value === 'number' ? String(value) : value;
   if (typeof code !== 'string') return;
+  if (code==='composer_reselect'||code==='composer_unavailable') return code;
   if (/^(?:provider_(?:network|timeout|rate_limit|quota|overloaded|rejected|request_failed|sensitive_response)|broker_(?:stream_failed|unavailable|rejected|invalid_response|cancelled|request_invalid)|invalid_provider|missing_key|invalid_endpoint|context_window_too_small|bunny_model_timeout)$/.test(code)) return code;
   if (['429','rate_limit_error','rate_limit_exceeded'].includes(code)) return 'provider_rate_limit';
   if (['402','insufficient_quota','quota_exceeded'].includes(code)) return 'provider_quota';

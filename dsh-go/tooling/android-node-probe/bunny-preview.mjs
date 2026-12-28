@@ -17,6 +17,7 @@ import {taskCheckpoints} from './bunny-harness.mjs';
 import {childInstructions,mainHelpers,helperControls,handoffFiles,openHandoff} from './bunny-evidence.mjs';
 import {webResult} from './bunny-web-tools.mjs';
 import {createChiefMeter,needsReview,reportFiles} from './bunny-chief-policy.mjs';
+import { createComposer } from './bunny-composer.mjs';
 import { createChiefWake, taskInputOrigin } from './bunny-chief-wake.mjs';
 import {createBriefs} from '../../runtime/minimax-bot-host/bunny-briefs.mjs';
 import {createMaintenance} from '../../runtime/minimax-bot-host/bunny-maintenance.mjs';
@@ -111,6 +112,7 @@ export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 // Only stable, user-actionable codes cross the local preview HTTP boundary.
 // Any other failure remains the generic preview_unavailable response.
 const PREVIEW_ERROR_CODES = new Set([
+  'composer_reselect','composer_unavailable',
   'invalid_note', 'notes_full', 'version_conflict', 'invalid_schedule', 'schedule_uncertain', 'unsupported_file', 'request_too_large', 'file_too_large',
   'context_window_too_small', 'invalid_file', 'local_file_unavailable', 'local_file_revoked',
   'not_seekable', 'size_unknown', 'permission_expired', 'ask_state_changed',
@@ -274,6 +276,7 @@ export function createPreviewSendController({
   onFinish,
   scheduleApproval = job => job.start(),
   traceDecision,
+  bindSelections,
   approvalEpoch = () => 0,
   createId = randomUUID,
 }) {
@@ -311,6 +314,13 @@ export function createPreviewSendController({
       if (body.acknowledge === true && !card) throw Error('permission_missing');
       const model = await selection('assistant');
       if (!model) throw Error('model_unavailable');
+      // Only the persisted question may restore a selection on a continuation.
+      if (hasAskId && body.selections!==undefined) throw Error('composer_reselect');
+      const refs=hasAskId
+        ? (structured?.decision==='deny'?undefined:meta(askId)?.selections)
+        : body.selections;
+      if(refs!==undefined && !bindSelections) throw Error('composer_unavailable');
+      const selections=refs===undefined ? undefined : await bindSelections(refs);
       let fileInput = body.file;
       const runAttachments = [];
       let referenceFile;
@@ -382,6 +392,7 @@ export function createPreviewSendController({
         };
       }
       const run = { id: runId, read: false, model, worker, quote, file: file,
+        ...(selections?{selections}:{}),
         ...(typeof body.timezone === 'string' ? {timezone:body.timezone} : {}),
         attachments: runAttachments, permissionMode: permissionMode(),
         ...(permission ? { permission } : {}) };
@@ -664,6 +675,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         segmentStart: segmentStart || undefined,
         read: run.read,
         quote: run.quote,
+        ...(run.selections?{selections:run.selections}:{}),
         file: run.file?.name,
         fileThumb: run.file?.thumb,
         fileMime: run.file?.mime,
@@ -738,7 +750,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const result = await coordinate(run, {
           diagnostics, checkClaim,
           discoveries:discovery.open(ctx.sessionId,JSON.stringify([run.permissionMode,run.spaceId,run.directOnly,run.model.providerId,run.model.modelId])),
-          mobileSkills: plugins.turn(mainSessionId), toolRuntime:plugins.available() ? toolRuntime??await deviceMcp.turn(run,ctx) : undefined,
+          composer,mobileSkills: plugins.turn(mainSessionId), toolRuntime:plugins.available() ? toolRuntime??await deviceMcp.turn(run,ctx) : undefined,
           ...ctx,
           files: { store: files, attachments: { store: attachments, items: run.attachments ?? [],
             ...(localProvider ? { provider: localProvider } : {}) } },
@@ -860,6 +872,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (current.ask) {
         fields.ask = current.ask;
+        if (current.selections) fields.selections=current.selections;
         if (current.ask.permission) fields.dispatchOrigin=current.dispatchOrigin??current.userId;
         mainQuestions.add(id);
       }
@@ -1154,7 +1167,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const taskSkills = plugins.turn(ctx.sessionId, 'task');
       const run = {
-        widgetsEnabled:widgets.enabled, id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
+        selections:round.extras?.selections,widgetsEnabled:widgets.enabled, id: round.runId, recovery:!!round.recovery, read: false, model: ctx.model, worker: null, role: 'task',
         peerOnly:Boolean(round.peerWake),
         takeSteering:async()=>{
           const items=await tasks.takeSteering(ctx.sessionId,round.runId);
@@ -1223,7 +1236,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const result = await coordinate(run, {
           diagnostics, checkClaim,
           discoveries:discovery.open(ctx.sessionId,JSON.stringify([run.permissionMode,run.spaceId,run.directOnly,run.model.providerId,run.model.modelId])),
-          mobileSkills: taskSkills, toolRuntime:plugins.available() ? toolRuntime??await deviceMcp.turn(run,ctx) : undefined,
+          composer,mobileSkills: taskSkills, toolRuntime:plugins.available() ? toolRuntime??await deviceMcp.turn(run,ctx) : undefined,
         ...ctx,
         progress:progress.open(ctx.sessionId,ctx.turnId,ctx.model,
           !checkpoint.hint && !round.recovery && !round.peerWake && !round.extras && !round.permission && !media.file && !media.items.length &&
@@ -1264,7 +1277,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const round = taskRound(sessionId);
       taskRecorder.userMessage(sessionId, {
         roundId: round?.runId, kind: round?.recovery ? 'system_recovery' : round?.kind, turnId, messageId,
-        text, quote: round?.extras?.quote, file: round?.extras?.name,
+        text, selections:round?.extras?.selections, quote: round?.extras?.quote, file: round?.extras?.name,
         fileKind: round?.extras?.fileKind, fileSize: round?.extras?.fileSize,
       });
     },
@@ -1715,6 +1728,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   let pendingTaskWrites = 0;
   await taskReports.flushPending().catch(() => {});
   await links.recover();
+  const composer=createComposer({plugins,mainSessionId,mainModel:()=>selection('assistant'),
+    taskModel:id=>tasks.composerModel(id),snapshot:deviceMcp?.snapshot});
   await tasks.recover();
   chiefWake.schedule();
   const recall = createBunnyHistory({
@@ -1781,6 +1796,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   let approvalGeneration = 0;
   const approvals = createApprovalQueue(() => Boolean(current || closed));
   const sendController = createPreviewSendController({
+    bindSelections:refs=>composer.bind(refs,undefined,signal),
     approvalEpoch: () => approvalGeneration,
     traceDecision:(id,status)=>diagnostics.decision('assistant',id,status),
     scheduleApproval: job => current?.stopRequested || closed ? job.cancel() : approvals.schedule(job),
@@ -1852,6 +1868,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { mainSessionId, active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
+    if(path==='/composerCatalog')return composer.catalog(body,signal);
     if(path==='/widgets')return widgets.set(body);
     if (path === '/plugins') {
       try {
@@ -2105,8 +2122,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (path === '/task/inbox') return taskInbox();
     if (path === '/task/append') {
       if(saving) throw Error('bunny_space_busy');
-      if (!onlyKeys(body, ['sessionId', 'text', 'requestId', 'quote', 'file', 'interruptVersion'])) throw Error('bunny_task_invalid');
+      if (!onlyKeys(body, ['sessionId', 'text', 'requestId', 'quote', 'file', 'interruptVersion','selections'])) throw Error('bunny_task_invalid');
       const extras = {};
+      if(body.selections!==undefined) {
+        if (!body.sessionId) throw Error('bunny_task_invalid');
+        const refs=await composer.bind(body.selections,body.sessionId,signal);
+        if(refs)extras.selections=refs;
+      }
       if (body.quote) extras.quote = quoteOf(body.quote);
       if (body.file) {
         const { name, attachmentId, mime, base64, ref, thumb, local } = body.file;
@@ -2277,7 +2299,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(composerCatalog|widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;

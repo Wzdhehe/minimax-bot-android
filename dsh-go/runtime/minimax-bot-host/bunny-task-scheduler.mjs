@@ -1097,7 +1097,7 @@ export function createBunnyTaskScheduler({
               }
               store.requestInsert({
                 requestId, sessionId: round.sessionId, kind, status: TASK_REQUEST_STATUSES.pending,
-                turnId: round.turnId, messageId, payloadJson: JSON.stringify({ ask }),
+                turnId: round.turnId, messageId, payloadJson: JSON.stringify({ ask, selections:round.extras?.selections }),
                 createdAtMs: Number.isFinite(ask.createdAt) ? ask.createdAt : timestamp,
                 expiresAtMs,
               });
@@ -1269,6 +1269,7 @@ export function createBunnyTaskScheduler({
       interruptVersion: version,
       queuedHeld: editable(inputs).map(input => input.state === TASK_INPUT_STATES.held),
       queuedMessages: editable(inputs).map(input => input.content.slice(0, 240)),
+      ...(editable(inputs).some(i=>i.extras?.selections)?{queuedSelections:editable(inputs).map(i=>i.extras?.selections??[])}:{}),
       queuedFiles: editable(inputs).map(input => input.extras?.name ?? ''),
     };
   }
@@ -1296,7 +1297,7 @@ export function createBunnyTaskScheduler({
           saveRuntime(sessionId, { state:TASK_STATES.stopped, updatedAtMs:timestamp, inputId:null });
         }
       });
-      return op === 'edit' ? { text:input.content, quote:input.extras?.quote, file:input.extras?.name } : { cancelled:true };
+      return op === 'edit' ? { text:input.content, ...(input.extras?.selections?{selections:input.extras.selections}:{}), quote:input.extras?.quote, file:input.extras?.name } : { cancelled:true };
     });
   }
 
@@ -1555,6 +1556,7 @@ export function createBunnyTaskScheduler({
         expireRequestsLocked();
         throw failure('bunny_task_request_expired');
       }
+      const {selections}=JSON.parse(request.payloadJson);
       const queueRequestId = queueKey('task-answer', request.sessionId, requestId);
       store.atomic(() => {
         if (!store.resolveRequest(requestId, TASK_REQUEST_STATUSES.answered, timestamp, { answer })) {
@@ -1562,6 +1564,7 @@ export function createBunnyTaskScheduler({
         }
         store.inputInsert({
           sessionId: request.sessionId, kind: TASK_INPUT_KINDS.answer, content: answer, requestRef: requestId,
+          ...(selections?{extras:{selections}}:{}),
           queueRequestId, state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
         saveRuntime(request.sessionId, {
@@ -1636,6 +1639,7 @@ export function createBunnyTaskScheduler({
         store.inputInsert({
           sessionId: request.sessionId, kind: TASK_INPUT_KINDS.permission, content, requestRef: requestId,
           permissionJson: JSON.stringify(permission), queueRequestId,
+          ...(allow && payload.selections?{extras:{selections:payload.selections}}:{}),
           state: TASK_INPUT_STATES.pending, createdAtMs: timestamp, updatedAtMs: timestamp,
         });
         store.requestOutcome(requestId, allow ? null : 'denied');
@@ -1952,6 +1956,13 @@ export function createBunnyTaskScheduler({
     close,
     dispatchReady,
     getTask,
+    async composerModel(sessionId) {
+      requireOpen();
+      const view=await requireTaskView(sessionId);
+      if(view.sessionId!==sessionId || ['taken_over','cancelled'].includes(view.assignment?.completion?.state) ||
+         store.runtime(sessionId)?.state===TASK_STATES.cancelled) throw failure('bunny_task_closed');
+      return modelForSession(view.session);
+    },
     kick() {
       if (closed) return Promise.resolve();
       return withControl(async () => { if (!closed) await pumpLocked(); });

@@ -54,6 +54,18 @@ export function androidMcp(client,plugins,audit) {
     const rows=services.filter(s=>s && id(s.id) && s.enabled===true && (!s.plugin || available.some(p=>
       p.id===s.id && p.plugin===s.plugin && p.url===s.url && p.revision===s.revision && p.transport===s.transport)))
       .map(s=>({...s,declared:available.find(p=>p.plugin===s.plugin && p.id===s.id)?.declared}));
+    // The native vault can change without another JS turn (logout, revoke,
+    // reinstall). Check only the selected plugin binding; catalog is local.
+    async function verifyBinding(s,model,signal) {
+      if (!s?.plugin) return;
+      const fresh=await channel(model,{op:'catalog'},signal);
+      signal.throwIfAborted();
+      ensure(plugins.available?.()!==false && fresh.owner===owner && Array.isArray(fresh.services) &&
+        fresh.services.some(v=>v?.enabled===true && (!v.requiresLogin || v.connected) &&
+          ['id','plugin','url','transport','revision','generation'].every(k=>v[k]===s[k])) &&
+        sources().some(v=>v.id===s.id && v.plugin===s.plugin && v.revision===s.revision && v.url===s.url && v.transport===s.transport),
+        'service_changed');
+    }
     const stamp=keyOf(owner,rows,[...local.values()].map(x=>[x.op,x.generation,x.zone,x.tool.parameters]));
     // A late result may join an equivalent runtime, never replace a newer one.
     if(ticket<applied && current?.stamp!==stamp)return;
@@ -72,6 +84,7 @@ export function androidMcp(client,plugins,audit) {
           ensure(s && s.url===meta.endpoint && meta.owner===owner,'service_changed');
           const send=(op,args={},signal=init.signal)=>channel(meta.model,
             {op,owner,service:s.id,revision:s.generation,...args},signal);
+          await verifyBinding(s,meta.model,init.signal);
           const header=await send('open',{url,method:init.method,headers:init.headers,body:init.body??'',
             action:meta.action,approval:meta.approval});
           const handle=header.handle;
@@ -109,7 +122,19 @@ export function androidMcp(client,plugins,audit) {
       ensure(grant?.allow===true && grant.action===call.name && /^perm_[a-zA-Z0-9-]{8,64}$/.test(grant.requestId) &&
         grant.targetVersion===runtime.prepare(call,c).version,'approval_required');
       claim(grant);
-      return runtime.invokeTool(call,{...c,bridgeModel:run.model});
+      const service=rows.find(s=>s.id===call.params.service);
+      return runtime.invokeTool(call,{...c,bridgeModel:run.model}).then(async result=>{
+        if (!result.ok || !service?.plugin) return result;
+        try {
+          await verifyBinding(service,run.model,c.signal);
+          c.check();
+          ensure(allowed(c),'service_changed');
+          return result;
+        } catch {
+          if(current===entry)close();
+          return {ok:false,error:call.name==='mcp_invoke'?'outcome_unknown':'service_changed'};
+        }
+      });
     };
     const allowed=c=>current===entry && c.sessionId===run.source.sessionId && !c.signal?.aborted &&
       !c.ptc && !c.subagent && !c.depth && !c.recovery && !c.peerOnly &&
@@ -153,7 +178,12 @@ export function androidMcp(client,plugins,audit) {
       }};
 
   }
-  return {turn,sources,close,endSession:ctx=>current?.runtime.lifecycle('SessionEnd',ctx)};
+  // Local Main-process projection only. No MCP discovery, guest or OAuth.
+  async function snapshot(model,signal) {
+    try {return await channel(model,{op:'catalog'},signal);}
+    catch {signal?.throwIfAborted();throw Error('composer_unavailable');}
+  }
+  return {turn,sources,close,snapshot,endSession:ctx=>current?.runtime.lifecycle('SessionEnd',ctx)};
 }
 
 function deviceTools({calendar,clock,location}){

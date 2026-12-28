@@ -463,12 +463,13 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
         dedupeKey: 'task:created',
       });
     },
-    userMessage(sessionId, { roundId, kind, turnId, messageId, text, quote, file, fileKind, fileSize } = {}) {
+    userMessage(sessionId, { roundId, kind, turnId, messageId, text, quote, file, fileKind, fileSize, selections } = {}) {
       if (!identifier(sessionId) || typeof messageId !== 'string' || !messageId) return undefined;
       return append(sessionId, {
         type: TASK_EVENT_TYPES.messageUser,
         payload: {
           messageId, turnId, text,
+          ...(selections?{selections}:{}),
           ...(quote ? { quote: { role: quote.role, text: quote.text } } : {}),
           ...(file ? { file, fileKind, ...(Number.isSafeInteger(fileSize) ? { fileSize } : {}) } : {}),
           ...(typeof kind === 'string' && kind ? { kind } : {}),
@@ -654,6 +655,7 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
     if (identifier(view.interruptVersion)) {
       task.interruptVersion = view.interruptVersion;
       if (Array.isArray(view.queuedHeld)) task.queuedHeld = view.queuedHeld.slice(0,32).map(v=>v===true);
+      if (Array.isArray(view.queuedSelections)) task.queuedSelections=view.queuedSelections.slice(0,32);
       if (Array.isArray(view.queuedFiles)) task.queuedFiles = view.queuedFiles.slice(0, 32).map(v => safeText(v, 160));
       task.queuedMessages = Array.isArray(view.queuedMessages)
         ? view.queuedMessages.slice(0, 32).filter(v => typeof v === 'string').map(v => safeText(v, 240)) : [];
