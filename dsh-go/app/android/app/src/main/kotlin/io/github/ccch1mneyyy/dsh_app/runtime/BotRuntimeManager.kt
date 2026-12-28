@@ -41,10 +41,10 @@ internal object BotRuntimeManager {
         true
     }
     fun ownsWake(owner:String)=synchronized(lock){wakeOwner==owner}
-    fun endWake(owner:String)=synchronized(lock){
+    fun endWake(owner:String,settled:Boolean)=synchronized(lock){
         if(wakeOwner==owner){
             wakeOwner=null
-            activeContext?.let{BunnyBackground.running(it,false)}
+            if(settled)activeContext?.let{BunnyBackground.running(it,false)}
             stop()
         }
     }

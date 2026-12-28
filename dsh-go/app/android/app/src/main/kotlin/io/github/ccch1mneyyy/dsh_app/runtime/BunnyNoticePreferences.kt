@@ -13,6 +13,7 @@ internal class BunnyNoticePreferences(context: Context) {
     fun set(category: String, enabled: Boolean): Map<String, Boolean> {
         require(category in bunnyNoticeCategories)
         prefs.edit().putBoolean(category, enabled).apply()
+        BunnyNotifications.signal()
         return options()
     }
 }

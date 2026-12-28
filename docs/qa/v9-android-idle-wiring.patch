@@ -1,0 +1,40 @@
+--- a/dsh-go/tooling/android-node-probe/bunny-preview.mjs
++++ b/dsh-go/tooling/android-node-probe/bunny-preview.mjs
+@@ -2033,2 +2033,4 @@
+       if (body?.op === 'locate') return {message:await locateNotice(body)};
++      const expiry = value => typeof body?.online === 'boolean' && validAskTime(value)
++        ? {expiresAtMs:value} : {};
+       const requests = await taskQuery.listPendingRequests();
+@@ -2036,3 +2038,4 @@
+           (!x.request.expiresAtMs || x.request.expiresAtMs > now()))
+-        .map(({task, request}) => ({sessionId:task.sessionId, kind:request.kind, id:request.requestId}));
++        .map(({task, request}) => ({sessionId:task.sessionId, kind:request.kind, id:request.requestId,
++          ...expiry(request.expiresAtMs)}));
+       for (const id of mainQuestions) {
+@@ -2040,3 +2043,4 @@
+         if (ask?.status !== 'pending') { mainQuestions.delete(id); continue; }
+-        pending.push({sessionId:mainSessionId, id, kind:ask.permission ? 'mainPermission' : 'mainAsk'});
++        pending.push({sessionId:mainSessionId, id, kind:ask.permission ? 'mainPermission' : 'mainAsk',
++          ...expiry(askDeadline(ask, ASK_TIMEOUT_MS))});
+       }
+--- a/dsh-go/tooling/android-node-probe/test-bunny-dispatch-browser-preview.py
++++ b/dsh-go/tooling/android-node-probe/test-bunny-dispatch-browser-preview.py
+@@ -56,2 +56,3 @@
+                 pending=wait_task('waiting_approval')['task']['pendingRequest']
++                assert any(n['id']==pending['requestId'] and n['kind']=='permission' and n['expiresAtMs']>0 for n in request('bunny/notifications',dict(online=True,wake=True))['pending'])
+                 assert pending['kind']=='permission' and pending['permission']['action']=='browser'
+@@ -67,2 +68,3 @@
+                 detail=wait_task('completed')
++                assert all(n['id']!=pending['requestId'] for n in request('bunny/notifications',dict(online=True))['pending'])
+                 calls=[json.loads(line) for line in log.read_text().splitlines()]
+--- a/dsh-go/tooling/android-node-probe/test-bunny-main-browser-preview.py
++++ b/dsh-go/tooling/android-node-probe/test-bunny-main-browser-preview.py
+@@ -49,2 +49,4 @@
+                 card=row['ask']['permission']
++                assert any(n['id']==row['id'] and n['kind']=='mainPermission' and n['expiresAtMs']==card['expiresAt'] for n in request('bunny/notifications',dict(online=True,wake=True))['pending'])
++                assert all('expiresAtMs' not in n for n in request('bunny/notifications',{})['pending'])
+                 assert card['action']=='browser' and card['risk']=='high' and card['expiresAt']>0,card
+@@ -59,2 +61,3 @@
+                 request('bunny/send',decision)
++                assert all(n['id']!=row['id'] for n in request('bunny/notifications',dict(online=False))['pending'])
+                 assert 'Example Domain' in wait_for('completed')['messages'][-1]['text']
