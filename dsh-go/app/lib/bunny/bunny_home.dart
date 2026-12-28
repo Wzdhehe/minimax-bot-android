@@ -51,6 +51,8 @@ import 'ubuntu/ubuntu.dart';
 import 'bunny_theme.dart';
 import 'bunny_motion.dart';
 import 'bunny_timeline.dart';
+import 'bunny_chat_interactions.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 part 'bunny_preferences.dart';
 part 'bunny_chat_rows.dart';
@@ -60,6 +62,8 @@ typedef BunnyData = Map<String, dynamic>;
 // Stable preview action codes surfaced by the server. Everything else stays a
 // generic transport failure; these never carry paths, URLs or request data.
 const _sendErrorCodes = <String>{
+  'task_ref_invalid',
+  'task_ref_unavailable',
   'unsupported_file',
   'request_too_large',
   'file_too_large',
@@ -333,7 +337,20 @@ class BunnyClient {
 /// A task owns its timeline and transport. The conversation widgets, draft,
 /// quote selection, attachment picker and voice controls belong to this surface.
 class BunnyTaskChat {
-  const BunnyTaskChat({required this.layout, required this.send, required this.catalog, required this.showTime, this.changePermission, this.sessionId, this.composerCatalog});
+  const BunnyTaskChat({
+    required this.layout,
+    required this.send,
+    required this.catalog,
+    required this.showTime,
+    this.changePermission,
+    this.sessionId,
+    this.composerCatalog,
+    this.unread,
+    this.locateMessage,
+  });
+  // TaskDetail owns its forward scroll controller and event cursor.
+  final BunnyUnread? unread;
+  final ValueChanged<String>? locateMessage;
   final String? sessionId;
   final Future<BunnyData> Function()? composerCatalog;
   final Widget Function(Widget composer, Widget Function(BunnyData) bubble, bool Function(BunnyData?) restore) layout;
@@ -345,7 +362,7 @@ class BunnyTaskChat {
 
 class BunnyHome extends StatefulWidget {
   static String mediaMode(BuildContext context) =>
-      context.findAncestorStateOfType<_BunnyHomeState>()?.permission ?? 'default';
+      context.findAncestorStateOfType<BunnyHomeState>()?.permission ?? 'default';
 
   const BunnyHome({
     super.key,
@@ -373,10 +390,12 @@ class BunnyHome extends StatefulWidget {
   final BunnyDeliverablesMirror? mirror;
 
   @override
-  State<BunnyHome> createState() => _BunnyHomeState();
+  BunnyHomeState createState() => BunnyHomeState();
 }
 
-class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
+typedef _BunnyHomeState = BunnyHomeState;
+
+class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   late final BunnyClient client = widget.client ?? BunnyClient();
   late final BunnyPicker picker = widget.picker ?? DeviceBunnyPicker(queued: widget.taskChat != null);
   late final BunnyLocalFilePicker? localFiles = widget.localFiles ??
@@ -416,7 +435,194 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _checkingSelection = false;
     }
   }
-  final scroll = ScrollController();
+  final scroll = ScrollController(keepScrollOffset: false);
+  final _unread = BunnyUnread();
+  final _highlight = ValueNotifier<String?>(null);
+  final _quoteLinks = _QuoteLinks();
+  final _titles = ValueNotifier<Map<String, String>>({});
+  Map<String, String> _references = {};
+  String? _pivot;
+  int _pivotRevision = 0;
+  Timer? _flash;
+  int _seek = 0;
+  bool _seeking = false;
+
+  /// Workbench callback. Supply the display title separately from the wire ID.
+  void quoteTask(String sessionId, String title) {
+    if (!mounted || widget.taskChat != null || sending) return;
+    _returnToChat();
+    if (bunnyTaskLinkTarget('#bunny/task/$sessionId') != sessionId) {
+      _showError(_attachmentError('task_ref_invalid'));
+      return;
+    }
+    if (_references.length >= 8 && !_references.containsKey(sessionId)) {
+      _showError(label('最多引用 8 个任务', 'Reference up to 8 tasks'));
+      return;
+    }
+    final name = title.trim().isEmpty ? sessionId : title.trim();
+    _rememberTitles({sessionId: name});
+    setState(() => _references = {..._references, sessionId: name});
+    _draftFocus.requestFocus();
+  }
+
+  void _returnToChat() {
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive && !route.isCurrent) {
+      Navigator.of(context).popUntil((candidate) => candidate == route);
+    }
+    _closeSidebar();
+  }
+
+  void _rememberTitles(Map<String, String> names) {
+    if (!mounted || names.entries.every((entry) => _titles.value[entry.key] == entry.value)) return;
+    final values = {..._titles.value};
+    for (final entry in names.entries) {
+      values.remove(entry.key);
+      values[entry.key] = entry.value;
+    }
+    while (values.length > 256) {
+      values.remove(values.keys.first);
+    }
+    _titles.value = values;
+  }
+
+  Future<void> _inspectTask(String id) async {
+    try {
+      final result = await _taskCall('task', {'sessionId': id}).timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      final task = BunnyTaskModel.fromMap(Map<String, dynamic>.from(result['task'] as Map));
+      if (task.sessionId != id) throw const FormatException();
+      final zh = Localizations.localeOf(context).languageCode == 'zh';
+      final title = task.displayTitle(zh);
+      final project = task.spaceName;
+      final group = project == null || project.isEmpty || project == '内部空间' ? label('未分组', 'Unfiled') : project;
+      final add = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text('$group · ${bunnyTaskStateLabel(task.state, zh)}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(label('关闭', 'Close'))),
+            if (widget.taskChat == null)
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(label('引用任务', 'Quote task'))),
+          ],
+        ),
+      );
+      if (mounted && add == true) quoteTask(id, title);
+    } catch (_) {
+      if (mounted) _showError(_attachmentError('task_ref_unavailable'));
+    }
+  }
+
+  Widget _taskTags() => ValueListenableBuilder<Map<String, String>>(
+    valueListenable: _titles,
+    builder: (_, names, _) => SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final entry in _references.entries)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InputChip(
+                key: ValueKey('bunny.ref.${entry.key}'),
+                avatar: const Icon(Icons.chat_bubble_outline, size: 16),
+                label: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Text(names[entry.key] ?? entry.value, overflow: TextOverflow.ellipsis),
+                ),
+                onPressed: () => _inspectTask(entry.key),
+                onDeleted: sending ? null : () => setState(() => _references = {..._references}..remove(entry.key)),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  /// Workbench callback for originMessageId (not the recall history key).
+  void locateMessage(String messageId) {
+    if (!mounted || messageId.isEmpty || widget.taskChat != null) return;
+    _returnToChat();
+    unawaited(_locate(messageId, ++_seek));
+  }
+
+  Future<void> _locate(String target, int ticket) async {
+    bool valid() => mounted && ticket == _seek;
+    _seeking = true;
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!valid()) return;
+      final paging = _paging;
+      if (paging != null && !_mountedRows.containsKey(target)) {
+        await paging;
+        if (!valid()) return;
+      }
+      final history = _history ??= _ChatHistoryIndex(messages);
+      if (!history.positions.containsKey(target) && !_mountedRows.containsKey(target)) {
+        final start = nextCursor;
+        var cursor = start;
+        final visited = <String>{};
+        final pages = <List<BunnyData>>[];
+        var found = false;
+        while (cursor != null && visited.add(cursor)) {
+          final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
+          if (!valid()) return;
+          final rows = (page['messages'] as List).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+          pages.add(rows);
+          cursor = page['nextCursor'] as String?;
+          if (rows.any((row) => row['id'] == target)) {
+            found = true;
+            break;
+          }
+        }
+        if (!found || nextCursor != start) throw const FormatException();
+        final merged = mergeBunnyOlder(
+          current: messages,
+          older: pages.reversed.expand((p) => p).toList(),
+          nextCursor: cursor,
+        );
+        setState(() {
+          messages = merged.messages;
+          nextCursor = merged.nextCursor;
+        });
+      }
+      if (!_mountedRows.containsKey(target)) {
+        setState(() {
+          _pivot = target;
+          _pivotRevision++;
+        });
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (!mounted || ticket != _seek) return;
+      final row = _mountedRows[target];
+      if (row == null || !row.mounted) throw const FormatException();
+      final box = row.findRenderObject();
+      final visible = scroll.position.viewportDimension - _composerHeight - kToolbarHeight;
+      if (box is RenderBox && box.hasSize && box.size.height > visible) {
+        // A tall message should reveal its first line below the floating bar.
+        final top = MediaQuery.paddingOf(context).top + kToolbarHeight + 8;
+        final position = scroll.position;
+        position.jumpTo(
+          (position.pixels + top - box.localToGlobal(Offset.zero).dy)
+              .clamp(position.minScrollExtent, position.maxScrollExtent)
+              .toDouble(),
+        );
+      } else {
+        await Scrollable.ensureVisible(row, alignment: .5);
+      }
+      if (!valid()) return;
+      _flash?.cancel();
+      _highlight.value = target;
+      _flash = Timer(const Duration(milliseconds: 1600), () => _highlight.value = null);
+      if (_unread.boundary.value == target) _unread.count.value = 0;
+      if (scroll.hasClients) _showJumpToBottom.value = scroll.position.extentBefore > 1;
+    } catch (_) {
+      if (valid()) _showError(label('原消息不可用或已删除', 'Original message unavailable'));
+    } finally {
+      if (valid()) _seeking = false;
+    }
+  }
 
   BunnyData? data;
   final _arrivals = BunnyArrivals();
@@ -724,6 +930,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _taskInboxTimer?.cancel();
     generation++;
     scroll.removeListener(_onScroll);
+    _flash?.cancel();
+    _titles.dispose();
+    _unread.dispose();
+    _highlight.dispose();
     scroll.dispose();
     final current = attachment;
     if (current?.localFileId != null && !(widget.taskChat != null && sending)) {
@@ -746,8 +956,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   void _onScroll() {
     if (!scroll.hasClients) return;
     final position = scroll.position;
-    if (position.maxScrollExtent - position.pixels < 200) _loadOlder();
-    if (_showJumpToBottom.value && position.pixels <= _jumpToBottomThreshold && mounted) {
+    if (!_seeking && position.extentBefore <= 1 && _unread.boundary.value != null) _unread.clear();
+    if (!_seeking && nextCursor != null && position.maxScrollExtent - position.pixels < 200) _loadOlder();
+    if (_showJumpToBottom.value && _unread.count.value == 0 && position.extentBefore <= _jumpToBottomThreshold && mounted) {
       _showJumpToBottom.value = false;
     }
   }
@@ -757,17 +968,28 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (notification is! ScrollUpdateNotification) return false;
     final drag = notification.dragDetails;
     if (drag == null || drag.delta.dy == 0) return false;
+    if (_seeking) {
+      _seek++;
+      _seeking = false;
+    }
     // Finger up browses toward the newest (lower) content: offer the jump
     // button once away from the bottom. Finger down browses older history:
     // hide it while the user moves back up.
-    final show = drag.delta.dy < 0 && notification.metrics.pixels > _jumpToBottomThreshold;
-    if (mounted) _showJumpToBottom.value = show;
+    final show = drag.delta.dy < 0 && notification.metrics.extentBefore > _jumpToBottomThreshold;
+    if (mounted) _showJumpToBottom.value = show || _unread.count.value > 0;
     return false;
   }
 
   void _jumpToBottom() {
     if (!scroll.hasClients) return;
-    scroll.jumpTo(0);
+    _seek++;
+    _seeking = false;
+    _unread.clear();
+    if (_pivot != null) {
+      setState(() => _pivot = null);
+    } else {
+      scroll.jumpTo(0);
+    }
     if (_showJumpToBottom.value && mounted) _showJumpToBottom.value = false;
   }
 
@@ -932,17 +1154,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         await localFiles?.endTurn();
         if (!mounted || id != generation) return;
       }
-      // A reversed list follows the newest item at offset zero. Anchoring
-      // the previous row here would hide incoming replies and approval cards.
-      final previousPending = {
-        for (final row in messages)
-          if (row['ask'] is Map && row['ask']['status'] == 'pending') row['id'],
-      };
-      final newAsk = incoming.any((row) {
-        final ask = row['ask'];
-        return !previousPending.contains(row['id']) && ask is Map && ask['status'] == 'pending';
-      });
-      final followLatest = newAsk || (scroll.hasClients && scroll.offset <= 1);
+      final followLatest = !_seeking && scroll.hasClients && scroll.position.extentBefore <= 1;
+      _quoteLinks.reconcile(latest, activeId != null);
+      if (followLatest) {
+        _unread.clear();
+      } else if (data != null && scroll.hasClients) {
+        final lastKnown = latest.lastIndexWhere((row) => currentIds.contains(row['id']));
+        _unread.reconcile(latest.skip(lastKnown + 1), currentIds,
+          reading: lastKnown >= 0 || bridgedWithoutOverlap,
+          present: {for (final row in merged.messages) '${row['id']}'});
+        if (_unread.count.value > 0) _showJumpToBottom.value = true;
+      }
       final anchor = followLatest ? null : _captureScrollAnchor();
       final position = scroll.hasClients ? scroll.position : null;
       final anchorPixels = position?.pixels;
@@ -969,15 +1191,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       });
       if (followLatest) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && id == generation && scroll.hasClients &&
-              !scroll.position.isScrollingNotifier.value) {
+          if (mounted && id == generation && scroll.hasClients && !_seeking &&
+              scroll.position.extentBefore <= 1 && !scroll.position.isScrollingNotifier.value) {
             _jumpToBottom();
           }
         });
       } else if (anchor != null) {
         var passes = 0;
         void keepAnchor() {
-          if (!mounted || id != generation || !scroll.hasClients || scroll.position.isScrollingNotifier.value) return;
+          if (!mounted || id != generation || _seeking || _pivot != null ||
+              !scroll.hasClients || scroll.position.isScrollingNotifier.value) {
+            return;
+          }
           final current = scroll.position;
           final render = _mountedRows[anchor.id]?.findRenderObject();
           if (render is RenderBox && render.attached && render.hasSize) {
@@ -1006,7 +1231,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         WidgetsBinding.instance.addPostFrameCallback((_) => keepAnchor());
       } else if (anchorPixels != null && anchorMax != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || id != generation || !scroll.hasClients || scroll.position.isScrollingNotifier.value) return;
+          if (!mounted || id != generation || _seeking || _pivot != null ||
+              !scroll.hasClients || scroll.position.isScrollingNotifier.value) {
+            return;
+          }
           final current = scroll.position;
           final target = (anchorPixels + (current.maxScrollExtent - anchorMax))
               .clamp(current.minScrollExtent, current.maxScrollExtent)
@@ -1040,7 +1268,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
   }
 
+  Future<void>? _paging;
+
   Future<void> _loadOlder() async {
+    if (_seeking || _paging != null || nextCursor == null || busy) return;
+    try {
+      await (_paging = _fetchOlder());
+    } finally {
+      _paging = null;
+    }
+  }
+
+  Future<void> _fetchOlder() async {
     final cursor = nextCursor;
     if (cursor == null || loadingOlder || busy) return;
     final id = generation;
@@ -1161,10 +1400,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final session = response['mainSessionId'];
       if (session is String && session.isNotEmpty) {
         if (_mainSession != null && _mainSession != session) {
+          _resetReferences();
           setState(() => _segment++);
           _pickerKey.currentState?.clear();
         }
-        _mainSession = session;
+        if (_mainSession != session) {
+          _mainSession = session;
+          unawaited(_quoteLinks.load(session).then((changed) {
+            if (mounted && changed) setState(() {});
+          }));
+        }
       }
       final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}:${inbox.reports.replies}';
       final baseline = _taskReportBaseline;
@@ -1524,15 +1769,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final picker = _pickerKey.currentState;
     final choice = picker?.selection;
     final quoted = replyQuote;
+    final refs = _references;
     final attached = attachment;
     final project = _dispatchProject;
     if (choice != null &&
         (!await _checkSelection(choice) || choice != picker?.selection || draft.text != original ||
-            quoted != replyQuote || attached != attachment || project != _dispatchProject)) {
+            refs != _references || quoted != replyQuote || attached != attachment || project != _dispatchProject)) {
       return;
     }
     final payload = <String, dynamic>{
       'text': text,
+      if (widget.taskChat == null && refs.isNotEmpty)
+        'taskRefs': [for (final id in refs.keys) {'sessionId': id}],
       if (choice != null) 'selections': choice.wire(),
       if (widget.taskChat == null && _dispatchProject != null) 'dispatchProject': _dispatchProject!['id'],
     };
@@ -1583,11 +1831,15 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final localId = 'local-${++_localSeq}';
     final currentAttachment = attachment;
     final currentQuote = replyQuote;
+    final currentRefs = _references;
+    final originalProject = _dispatchProject;
+    final tail = payload['quote'] == null ? null : messages.reversed.where((m) => m['_pending'] != true && m['_error'] == null).firstOrNull?['id'];
     final optimistic = <String, dynamic>{
       'id': localId,
       'role': 'user',
       'text': text,
       '_pending': true,
+      if (payload['taskRefs'] is List) 'taskRefs': payload['taskRefs'],
       if (payload['quote'] is Map) 'quote': payload['quote'],
       if (payload['file'] is Map) 'file': payload['file']['name'],
       if (payload['file'] is Map && currentAttachment?.thumbBase64 != null)
@@ -1623,6 +1875,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       activeRead = false;
       _activeId = null;
       if (clearComposer) {
+        _references = {};
         _dispatchProject = null;
         _pickerKey.currentState?.clear();
         draft.clear();
@@ -1648,6 +1901,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final result = await client.call('send', savedPayload);
       if (!mounted) return;
       final turnId = result['id'] as String?;
+      final quote = savedPayload['quote'];
+      if (quote is Map && quote['messageId'] is String && tail is String) {
+        _quoteLinks.pending = (tail: tail, source: quote['messageId'] as String);
+      }
       _activeId = turnId;
       optimistic['_pending'] = true;
       setState(() => sending = false);
@@ -1678,7 +1935,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         }
         rethrow;
       }
-      if (errorCode == 'permission_expired' || errorCode == 'ask_state_changed') {
+      final invalidTask = errorCode == 'task_ref_invalid' || errorCode == 'task_ref_unavailable';
+      if (invalidTask || errorCode == 'permission_expired' || errorCode == 'ask_state_changed') {
         setState(() {
           _history = null;
           messages.removeWhere((row) => '${row['id']}' == localId);
@@ -1689,15 +1947,17 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           _activeId = null;
           if (clearComposer) {
             if (draft.text.isEmpty) {
-            draft.text = text;
-            _pickerKey.currentState?.restore(choice);
-          }
+              draft.text = text;
+              _pickerKey.currentState?.restore(choice);
+            }
             attachment ??= currentAttachment;
             replyQuote ??= currentQuote;
+            _references = {...currentRefs, ..._references};
+            _dispatchProject ??= originalProject;
           }
         });
         _showError(_attachmentError(errorCode!));
-        await _load(reconnect: false);
+        if (!invalidTask) await _load(reconnect: false);
         return;
       }
       optimistic['_pending'] = false;
@@ -1719,6 +1979,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           }
           attachment ??= currentAttachment;
           replyQuote ??= currentQuote;
+          _references = {...currentRefs, ..._references};
+          _dispatchProject ??= originalProject;
         }
       });
       if (uncertain) {
@@ -1739,7 +2001,14 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     } else {
       payload = <String, dynamic>{'text': '${row['text'] ?? ''}'};
       final quote = row['quote'];
-      if (quote is Map) payload['quote'] = {'role': quote['role'], 'text': quote['text']};
+      if (quote is Map && row['quoteDeleted'] != true) {
+        payload['quote'] = {'role': quote['role'], 'text': quote['text'],
+          'messageId': ?_quoteLinks.source(quote, id)};
+      }
+      if (row['taskRefs'] case final List refs) {
+        payload['taskRefs'] = [for (final ref in refs.whereType<Map>()) {'sessionId': ref['sessionId']}];
+      }
+      if (row['dispatchProject'] is String) payload['dispatchProject'] = row['dispatchProject'];
     }
     final askId = payload['askId'];
     if (askId != null && (_askAnswered('$askId') || (row['ask'] is Map && (row['ask'] as Map)['status'] == 'answered'))) {
@@ -1760,7 +2029,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         _payloads['${row['id']}']?['_localChoice'] != choice)) {
       return;
     }
-    final clear = choice != null && choice == _pickerKey.currentState?.selection &&
+    final clear = _references.isEmpty && choice != null && choice == _pickerKey.currentState?.selection &&
         draft.text.trim() == payload['text'] && attachment == null && replyQuote == payload['quote'] && _dispatchProject == null;
     await _sendPayload(payload, replaceId: '${row['id']}', choice: choice, clearComposer: clear);
   }
@@ -1883,6 +2152,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   String _attachmentError(String code) {
+    if (code == 'task_ref_invalid' || code == 'task_ref_unavailable') {
+      return label('引用任务不可用，请检查所属项目或重新选择', 'Task unavailable. Check the project or select again.');
+    }
     if (code == 'context_window_too_small') {
       return label(
         '当前内容超出模型上下文窗口，请精简内容、减少附件或切换更大窗口的模型',
@@ -2226,8 +2498,29 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<Map<String, dynamic>> _filesCall(String action, [Map<String, dynamic>? body]) =>
       client.call(action, body);
 
-  Future<Map<String, dynamic>> _taskCall(String action, [Map<String, dynamic>? body]) =>
-      client.call(action, body);
+  Future<Map<String, dynamic>> _taskCall(String action, [Map<String, dynamic>? body]) async {
+    final BunnyData result;
+    try {
+      result = await client.call(action, body);
+    } on BunnyTaskException catch (error) {
+      final id = body?['sessionId'];
+      if (mounted && action == 'task' && id is String && error.code == 'bunny_task_not_found') {
+        _rememberTitles({id: label('任务已失效', 'Task unavailable')});
+      }
+      rethrow;
+    }
+    if (mounted && (action == 'task' || action == 'tasks')) {
+      final rows = action == 'tasks' ? result['tasks'] : [result['task']];
+      if (rows is List) {
+        _rememberTitles({
+          for (final row in rows.whereType<Map>())
+            if (row['sessionId'] is String && row['title'] is String && row['title'] != '')
+              row['sessionId'] as String: row['title'] as String,
+        });
+      }
+    }
+    return result;
+  }
 
   void _closeSidebar() {
     final scaffold = _scaffoldKey.currentState;
@@ -2337,9 +2630,21 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     )));
   }
 
+  void _resetReferences() {
+    _seek++;
+    _seeking = false;
+    _pivot = null;
+    _titles.value = {};
+    _references = {};
+    _unread.clear();
+    _quoteLinks.clear();
+    replyQuote = null;
+  }
+
   Future<void> _afterCleanup() async {
     if (!mounted) return;
     _rowCache.clear();
+    _resetReferences();
     // Older pages would otherwise reintroduce a deleted message on merge.
     setState(() {
       messages = [];
@@ -2405,7 +2710,11 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final text = '${row['text'] ?? ''}';
     if (text.isEmpty) return;
     setState(() {
-      replyQuote = {'role': '${row['role']}', 'text': text};
+      final id = widget.taskChat == null ? row['id'] : row['messageId'];
+      replyQuote = {'role': '${row['role']}', 'text': text,
+        if (id is String && id.isNotEmpty && !id.startsWith('local-') &&
+            row['_stream'] != true && row['_pending'] != true && row['_error'] == null) 'messageId': id,
+      };
       selectedId = null;
     });
   }
@@ -2428,6 +2737,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           _segment++;
+          _references = {};
           _dispatchProject = null;
         });
         _pickerKey.currentState?.clear();
@@ -2510,11 +2820,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   List<BunnyFileEntry> _fileEntries(BunnyData row) {
     final raw = row['files'];
     final out = <BunnyFileEntry>[];
+    final seen = <String>{};
     if (raw is List) {
       for (final item in raw) {
         if (item is Map) {
           try {
-            out.add(BunnyFileEntry.fromMap(Map<String, dynamic>.from(item)));
+            final file = BunnyFileEntry.fromMap(Map<String, dynamic>.from(item));
+            if (item['id'] is String && file.id.isNotEmpty && seen.add(file.id)) out.add(file);
           } catch (_) {}
         }
       }
@@ -2595,6 +2907,72 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
   }
 
+  final _expandedReplies = <String>{};
+  final _expandedFiles = <String>{};
+
+  Widget _foldReply(String id, String text, Widget Function(String) render) {
+    if (text.length <= 1600 && '\n'.allMatches(text).length < 24) return render(text);
+    final expanded = _expandedReplies.contains(id);
+    // Bound parsing as well as painting. Never split an emoji or a combining
+    // sequence. Copy and reply continue to use the original persisted row.
+    String preview() {
+      final lines = text.characters.take(720).toString().split('\n');
+      return '${lines.take(12).join('\n')}…';
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SelectionArea(child: render(expanded ? text : preview())),
+        TextButton.icon(
+          key: ValueKey('bunny.fold.$id'),
+          onPressed: () => setState(() {
+            if (!_expandedReplies.remove(id)) _expandedReplies.add(id);
+          }),
+          icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+          label: Text(expanded ? label('收起', 'Show less') : label('展开全文', 'Show more')),
+        ),
+      ],
+    );
+  }
+
+  Widget _deliveries(String id, List<BunnyFileEntry> files, {bool report = false}) {
+    if (files.isEmpty) return const SizedBox.shrink();
+    Widget card(BunnyFileEntry file) => BunnyFileCard(
+      key: ValueKey(file.id),
+      file: file,
+      onOpen: () => _openCardFile(file),
+      onRename: () => _renameCardFile(file),
+      onMove: () => _moveCardFile(file),
+      onShowInLibrary: _openLibrary,
+      onDelete: report ? null : () => _deleteCardFile(file),
+    );
+    if (files.length == 1) return card(files.single);
+    final expanded = _expandedFiles.contains(id);
+    return Card(
+      key: ValueKey('bunny.files.$id'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(label('${files.length} 个文件', '${files.length} files')),
+          ),
+          for (final file in files.take(expanded ? files.length : 3)) card(file),
+          if (files.length > 3)
+            TextButton(
+              key: ValueKey('bunny.files.more.$id'),
+              onPressed: () => setState(() {
+                if (!_expandedFiles.remove(id)) _expandedFiles.add(id);
+              }),
+              child: Text(expanded ? label('收起', 'Show less') : label('查看更多', 'Show more')),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _assistantBubble(BunnyData row, {VoidCallback? closeDetail}) {
     final id = '${row['id']}';
     final report = bunnyTaskReportFromMap(row['taskReport']);
@@ -2607,24 +2985,27 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BunnyTaskReportCard(
-              report: report,
-              onOpenTask: () => unawaited(_openTaskFromLink(report.taskId)),
-            ),
-            for (final file in _fileEntries(row))
-              BunnyFileCard(
-                file: file,
-                onOpen: () => _openCardFile(file),
-                onRename: () => _renameCardFile(file),
-                onMove: () => _moveCardFile(file),
-                onShowInLibrary: _openLibrary,
-              ),
+            BunnyTaskReportCard(report: report, onOpenTask: () => unawaited(_openTaskFromLink(report.taskId))),
+            _deliveries(id, _fileEntries(row), report: true),
             if (row['chiefReply'] case final String assessment) ...[
               const SizedBox(height: 8),
               if (row['cronScheduledFor'] is int)
-                Text(label('Bunny 定时汇报', 'Scheduled update from Bunny'),
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
-              SelectableText(assessment),
+                Text(
+                  label('Bunny 定时汇报', 'Scheduled update from Bunny'),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary),
+                ),
+              _foldReply(
+                id,
+                assessment,
+                (value) => BunnyMarkdown(
+                  text: value,
+                  files: _fileEntries(row),
+                  onOpenFile: _openCardFile,
+                  onOpenTask: _openTaskFromLink,
+                  taskTitles: _titles,
+                  onInspectTask: _inspectTask,
+                ),
+              ),
             ],
           ],
         ),
@@ -2646,9 +3027,43 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
     final hideText = (ask is Map && text == askQuestion && files.isEmpty);
     final showBubble = text.isNotEmpty && !hideText;
-    final rich = row['role']=='assistant' && ask==null && row['failure']==null &&
-        (text.contains('<mavis-widget') || row['_stream']==true);
-    final scope=widget.taskChat?.catalog['widgetSession']??'main';
+    final rich =
+        row['role'] == 'assistant' &&
+        ask == null &&
+        row['failure'] == null &&
+        (text.contains('<mavis-widget') || row['_stream'] == true);
+    final scope = widget.taskChat?.catalog['widgetSession'] ?? 'main';
+    Widget render(String content) => WidgetMessage(
+      key: ValueKey((scope, id)),
+      text: content,
+      eligible: rich,
+      enabled: _widgetsEnabled,
+      streaming: row['_stream'] == true,
+      valid: () =>
+          mounted &&
+          _widgetsEnabled &&
+          (widget.taskChat?.catalog['widgetSession'] ?? 'main') == scope &&
+          (agent || messages.any((m) => m['id'] == id && m['text'] == text && m['role'] == 'assistant')),
+      fill: (value) {
+        if (draft.text.isNotEmpty || sending || waiting) return false;
+        draft.value = TextEditingValue(
+          text: value,
+          selection: TextSelection.collapsed(offset: value.length),
+        );
+        return true;
+      },
+      markdown: (segment) => BunnyMarkdown(
+        text: segment,
+        files: files,
+        taskTitles: _titles,
+        onInspectTask: _inspectTask,
+        onOpenFile: _openCardFile,
+        onOpenTask: (taskId) => unawaited(_openTaskFromLink(taskId)),
+        onOpenSpace: widget.taskChat == null ? _openSpaces : null,
+        onOpenSchedule: widget.taskChat == null ? _openSchedules : null,
+        style: TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 2),
       child: Column(
@@ -2688,25 +3103,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                 bottomRight: Radius.circular(18),
                               ),
                             ),
-                      child: WidgetMessage(
-                        key:ValueKey((scope,id)),text:text, eligible:rich,
-                        enabled:_widgetsEnabled, streaming:row['_stream']==true,
-                        valid:()=>mounted && _widgetsEnabled && (widget.taskChat?.catalog['widgetSession']??'main')==scope &&
-                            (agent || messages.any((m)=>m['id']==id && m['text']==text && m['role']=='assistant')),
-                        fill:(value){
-                          if(draft.text.isNotEmpty || sending || waiting)return false;
-                          draft.value=TextEditingValue(text:value,selection:TextSelection.collapsed(offset:value.length));
-                          return true;
-                        },
-                        markdown:(segment)=>BunnyMarkdown(
-                        text: segment,
-                        files: files,
-                        onOpenFile: _openCardFile,
-                        onOpenTask: (taskId) => unawaited(_openTaskFromLink(taskId)),
-                        onOpenSpace: widget.taskChat == null ? _openSpaces : null,
-                        onOpenSchedule: widget.taskChat == null ? _openSchedules : null,
-                        style: TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface),
-                      )),
+                      child: rich ? render(text) : _foldReply(id, text, render),
                     ),
                   ),
                 ],
@@ -2727,19 +3124,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           if (files.isNotEmpty)
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxWidth + 20),
-              child: Column(
-                children: [
-                  for (final file in files)
-                    BunnyFileCard(
-                      file: file,
-                      onOpen: () => _openCardFile(file),
-                      onRename: () => _renameCardFile(file),
-                      onMove: () => _moveCardFile(file),
-                      onShowInLibrary: _openLibrary,
-                      onDelete: () => _deleteCardFile(file),
-                    ),
-                ],
-              ),
+              child: _deliveries(id, files),
             ),
           if (ask is Map && ask['permission'] is Map)
             ApprovalHistory(ask)
@@ -2787,8 +3172,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(text, style: style, maxLines: expanded ? null : lines,
-            overflow: expanded ? TextOverflow.clip : TextOverflow.ellipsis),
+          SelectionArea(child: Text(text, style: style, maxLines: expanded ? null : lines,
+            overflow: expanded ? TextOverflow.clip : TextOverflow.ellipsis)),
           TextButton.icon(
             key: Key('bunny.fold.$id'),
             iconAlignment: IconAlignment.end,
@@ -2864,23 +3249,29 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       if (row['quoteDeleted'] == true)
                         Text(lookupL10n(Localizations.localeOf(context)).bunnyHistoryDeleted,
                           style: TextStyle(color: colors.onPrimary)),
-                      if (quote is Map)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.only(left: 8),
-                          decoration: BoxDecoration(
-                            border: Border(left: BorderSide(color: colors.onPrimary.withValues(alpha: .7), width: 2.5)),
-                          ),
-                          child: Text(
-                            '${quote['role'] == 'user' ? label('你', 'You') : _replyAuthor}: ${quote['text'] ?? ''}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colors.onPrimary.withValues(alpha: .8),
+                      if (quote is Map && row['quoteDeleted'] != true)
+                        GestureDetector(
+                          key: ValueKey('bunny.quote.$id'),
+                          onTap: _quoteTap(quote, id),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.only(left: 8),
+                            decoration: BoxDecoration(
+                              border: Border(left: BorderSide(color: colors.onPrimary.withValues(alpha: .7), width: 2.5)),
+                            ),
+                            child: Text(
+                              '${quote['role'] == 'user' ? label('你', 'You') : _replyAuthor}: ${quote['text'] ?? ''}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onPrimary.withValues(alpha: .8),
+                              ),
                             ),
                           ),
                         ),
+                      if (row['taskRefs'] case final List refs)
+                        _sentReferences(refs, colors.onPrimary),
                       _outgoingText(id, '${row['text'] ?? ''}', colors.onPrimary),
                       if (row['file'] is String) _userAttachment(row, colors),
                       if (row['caption'] case final String caption) Text(caption, style: TextStyle(color: colors.onPrimary)),
@@ -2995,6 +3386,32 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
   }
 
+  VoidCallback? _quoteTap(Map quote, String id) {
+    final source = _quoteLinks.source(quote, id);
+    if (source == null) return null;
+    final locate = widget.taskChat == null ? locateMessage : widget.taskChat?.locateMessage;
+    return locate == null ? null : () => locate(source);
+  }
+
+  Widget _sentReferences(List refs, Color color) => ValueListenableBuilder<Map<String, String>>(
+    valueListenable: _titles,
+    builder: (_, titles, _) => Wrap(
+      spacing: 8,
+      children: [
+        for (final id in refs.whereType<Map>().map((r) => r['sessionId']).whereType<String>().toSet())
+          if (bunnyTaskLinkTarget('#bunny/task/$id') == id)
+            GestureDetector(
+              onTap: () => _openTaskFromLink(id),
+              onLongPress: () => _inspectTask(id),
+              child: Text(
+                '💬 ${titles[id] ?? label("任务", "Task")}',
+                style: TextStyle(color: color, decoration: TextDecoration.underline),
+              ),
+            ),
+      ],
+    ),
+  );
+
   Widget _quoteBar(BuildContext context) {
     final quote = replyQuote;
     if (quote == null) return const SizedBox.shrink();
@@ -3003,17 +3420,22 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       key: const Key('bunny.quote'),
       margin: const EdgeInsets.only(bottom: 4),
       padding: const EdgeInsets.only(left: 8),
-      decoration: BoxDecoration(border: Border(left: BorderSide(color: colors.primary, width: 3))),
+      decoration: BoxDecoration(
+        border: Border(left: BorderSide(color: colors.primary, width: 3)),
+      ),
       child: Row(
         children: [
           Icon(Icons.reply_rounded, size: 16, color: colors.primary),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              '${quote['role'] == 'user' ? label('你', 'You') : _replyAuthor}: ${quote['text'] ?? ''}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+            child: GestureDetector(
+              onTap: _quoteTap(quote, ''),
+              child: Text(
+                '${quote['role'] == 'user' ? label('你', 'You') : _replyAuthor}: ${quote['text'] ?? ''}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+              ),
             ),
           ),
           IconButton(
@@ -3183,6 +3605,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_references.isNotEmpty) _taskTags(),
               _quoteBar(context),
               _attachmentChip(context),
               if (_dispatchProject != null)
@@ -3469,9 +3892,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
     }
     if (task != null) {
+      final unread = task.unread;
+      final locate = task.locateMessage;
+      final composer = _composer(context, MediaQuery.sizeOf(context).width < 400);
       return task.layout(
-        _composer(context, MediaQuery.sizeOf(context).width < 400),
-        (row) => row['role'] == 'user' ? _userBubble(row) : _assistantBubble(row),
+        unread == null || locate == null ? composer : Column(mainAxisSize: MainAxisSize.min, children: [
+          BunnyUnreadPrompt(unread: unread, locate: locate),
+          composer,
+        ]),
+        (row) {
+          final bubble = row['role'] == 'user' ? _userBubble(row) : _assistantBubble(row);
+          return unread == null ? bubble : _ChatDecoration('${row['id']}', unread, _highlight, bubble);
+        },
         (message) {
           if (message == null) return draft.text.isEmpty && attachment == null && replyQuote == null;
           final text = message['text'] as String;
@@ -3681,11 +4113,9 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                     )
                                   : NotificationListener<ScrollNotification>(
                                       onNotification: _onScrollNotification,
-                                      child: ListView.builder(
-                                          controller: scroll,
-                                          reverse: true,
-                                          physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
-                                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                                      child: BunnyChatList(
+                                          key: ValueKey(_pivotRevision),
+                                          controller: scroll, pivot: _pivot,
                                           padding: listPadding,
                                           findChildIndexCallback: locate,
                                           itemCount: rowCount + (nextCursor != null ? 1 : 0),
@@ -3742,7 +4172,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                   );
                                             final anchor = (i >= tail.length || i < approvals.length) &&
                                                 row['_pending'] != true && row['_error'] == null && !id.startsWith('local-');
-                                            final keyed = anchor ? _ChatAnchor(_mountedRows, id, entry) : entry;
+                                            final keyed = anchor ? _ChatAnchor(_mountedRows, id, _ChatDecoration(id, _unread, _highlight, entry)) : entry;
                                             return KeyedSubtree(key: ValueKey(id), child: _arrivals.wrap(
                                               id, keyed, outgoing: row['role'] == 'user',
                                             ));
@@ -3756,12 +4186,15 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         left: 0,
                         right: 0,
                         bottom: _composerHeight + 12,
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _showJumpToBottom,
-                          builder: (context, show, _) => show
-                              ? Center(child: _jumpToBottomButton(context))
-                              : const SizedBox.shrink(),
-                        ),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _showJumpToBottom,
+                            builder: (context, show, _) => show
+                                ? _jumpToBottomButton(context)
+                                : const SizedBox.shrink(),
+                          ),
+                          Flexible(child: BunnyUnreadPrompt(unread: _unread, locate: locateMessage)),
+                        ]),
                       ),
                     Positioned(top: 0, left: 0, right: 0, child: _topBar(context)),
                     Positioned(

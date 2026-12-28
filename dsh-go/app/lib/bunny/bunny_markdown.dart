@@ -102,6 +102,8 @@ class BunnyMarkdown extends StatefulWidget {
     this.files = const [],
     this.onOpenFile,
     this.onOpenTask,
+    this.onInspectTask,
+    this.taskTitles,
     this.onOpenSpace,
     this.onOpenSchedule,
     this.style,
@@ -111,6 +113,8 @@ class BunnyMarkdown extends StatefulWidget {
   final List<BunnyFileEntry> files;
   final ValueChanged<BunnyFileEntry>? onOpenFile;
   final ValueChanged<String>? onOpenTask, onOpenSpace, onOpenSchedule;
+  final ValueChanged<String>? onInspectTask;
+  final ValueNotifier<Map<String,String>>? taskTitles;
   final TextStyle? style;
 
   Future<void> _openLink(BuildContext context, String url) async {
@@ -124,8 +128,17 @@ class BunnyMarkdown extends StatefulWidget {
       onOpenTask?.call(taskId);
       return;
     }
+    if (url.startsWith('#bunny/file/')) {
+      url = 'bunny-file:///${url.substring('#bunny/file/'.length)}';
+    }
     if (url.startsWith('bunny-file:///')) {
-      final id = Uri.decodeComponent(Uri.parse(url).pathSegments.isEmpty ? '' : Uri.parse(url).pathSegments.first);
+      // Validate raw segments before Uri normalizes dot paths.
+      final raw = url.substring('bunny-file:///'.length);
+      if (raw.contains('/') || raw.contains(r'\')) return;
+      final uri = Uri.tryParse(url);
+      if (uri == null || uri.hasQuery || uri.hasFragment || uri.pathSegments.length != 1) return;
+      final id = uri.pathSegments.single;
+      if (id.isEmpty || id.contains('/') || id.contains(r'\') || id == '.' || id == '..') return;
       for (final file in files) {
         if (file.id == id) {
           onOpenFile?.call(file);
@@ -145,14 +158,17 @@ class BunnyMarkdown extends StatefulWidget {
 
   String _withFileLinks(String source) {
     if (files.isEmpty) return source;
+    final duplicate = <String>{};
     final byName = <String, BunnyFileEntry>{};
     for (final file in files) {
+      if (byName.containsKey(file.name)) duplicate.add(file.name);
       if (file.name.isNotEmpty) byName[file.name] = file;
     }
+    byName.removeWhere((name, _) => duplicate.contains(name));
     if (byName.isEmpty) return source;
     final alternatives = byName.keys.map(RegExp.escape).toList()
       ..sort((a, b) => b.length.compareTo(a.length));
-    final pattern = RegExp(alternatives.join('|'), multiLine: true);
+    final pattern = RegExp(r'`[^`]*`|!?\[[^\]]*\]\([^)]*\)|https?://\S+|' + alternatives.join('|'));
     final lines = source.split('\n');
     var inFence = false;
     final out = <String>[];
@@ -168,7 +184,8 @@ class BunnyMarkdown extends StatefulWidget {
       }
       out.add(line.replaceAllMapped(pattern, (match) {
         final name = match.group(0)!;
-        final file = byName[name]!;
+        final file = byName[name];
+        if (file == null) return name;
         return '[${name.replaceAll('[', r'\[').replaceAll(']', r'\]')}](bunny-file:///${Uri.encodeComponent(file.id)})';
       }));
     }
@@ -194,7 +211,7 @@ class _BunnyMarkdownState extends State<BunnyMarkdown> {
   @override
   void didUpdateWidget(BunnyMarkdown oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text || oldWidget.style != widget.style ||
+    if (oldWidget.taskTitles != widget.taskTitles || oldWidget.text != widget.text || oldWidget.style != widget.style ||
         widget.files.length != _links.length) {
       _rendered = null;
       return;
@@ -317,6 +334,23 @@ class _BunnyMarkdownState extends State<BunnyMarkdown> {
         style: body,
         followLinkColor: false,
         isStreaming: false,
+        inlineLinkBuilder: (link) {
+          final id = bunnyTaskLinkTarget(link.url);
+          if (id == null) return link.defaultSpan();
+          Widget title(String? value) => GestureDetector(
+            key: ValueKey('bunny.task.link.$id'),
+            onTap: link.onTap,
+            onLongPress: () => widget.onInspectTask?.call(id),
+            child: Text('💬 ${value ?? link.label}', maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: body.copyWith(color: theme.brightness == Brightness.dark
+                ? Colors.blue.shade200 : Colors.blue.shade700, fontWeight: FontWeight.w500)),
+          );
+          final titles = widget.taskTitles;
+          return WidgetSpan(alignment: PlaceholderAlignment.middle,
+            child: titles == null ? title(null) :
+              ValueListenableBuilder<Map<String,String>>(valueListenable: titles,
+                builder: (_, values, _) => title(values[id])));
+        },
         onLinkTap: (url, title) => unawaited(widget._openLink(context, url)),
         inlineLatexBuilder: MarkdownMath.inline,
         blockLatexBuilder: MarkdownMath.block,
