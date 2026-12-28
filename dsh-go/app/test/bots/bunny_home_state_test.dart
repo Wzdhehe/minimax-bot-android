@@ -533,7 +533,7 @@ void main() {
     await tester.pump();
     expect(client.sentBodies.single, {
       'text': '回复它',
-      'quote': {'role': 'assistant', 'text': '好的'},
+      'quote': {'role': 'assistant', 'messageId': 'a1', 'text': '好的'},
     });
     expect(find.byKey(const Key('bunny.quote')), findsNothing);
   });

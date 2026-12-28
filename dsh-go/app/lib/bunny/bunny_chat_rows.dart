@@ -159,3 +159,88 @@ class _ChatRowCache {
     }
   }
 }
+
+// V11 strips quote.messageId. Bind the acknowledged send only when the
+// single-writer main timeline has one new user row after the known tail.
+// Never use message contents, timestamps, or a turn ID as a message ID.
+class _QuoteLinks {
+  String _key = '';
+  final _links = <String, String>{};
+  ({String tail, String source})? pending;
+  SharedPreferences? _prefs;
+
+  Future<bool> load(String session) async {
+    final key = _key = 'bunny.chat.quoteIds.v1.$session';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (key != _key) return false;
+      final saved = prefs.getString(key);
+      if (saved != null) {
+        final values = Map<String, String>.from(jsonDecode(saved) as Map);
+        _links.addAll({...values, ..._links});
+      }
+      _prefs = prefs;
+      return _links.isNotEmpty;
+    } catch (_) {
+      // A missing local index must not prevent history loading.
+      return false;
+    }
+  }
+
+  String? source(Map quote, String id) {
+    final source = quote['messageId'] ?? quote['id'] ?? _links[id];
+    return source is String && source.isNotEmpty ? source : null;
+  }
+
+  void reconcile(List<BunnyData> page, bool active) {
+    final send = pending;
+    if (send == null) return;
+    final tail = page.lastIndexWhere((row) => row['id'] == send.tail);
+    final added = page
+        .skip(tail + 1)
+        .where((row) => row['role'] == 'user' && row['permissionDecision'] != true)
+        .toList();
+    if (!active || added.isNotEmpty) pending = null;
+    if (tail < 0 || added.length != 1 || added.single['quote'] is! Map || added.single['quoteDeleted'] == true) {
+      return;
+    }
+    final target = added.single['id'];
+    if (target is! String || target.isEmpty) return;
+    _links[target] = send.source;
+    while (_links.length > 2048) {
+      _links.remove(_links.keys.first);
+    }
+    unawaited(_prefs?.setString(_key, jsonEncode(_links)).catchError((_) => false));
+  }
+
+  void clear() {
+    pending = null;
+    _links.clear();
+    unawaited(_prefs?.remove(_key).catchError((_) => false));
+  }
+}
+
+class _ChatDecoration extends StatelessWidget {
+  const _ChatDecoration(this.id, this.unread, this.highlight, this.child);
+  final String id;
+  final BunnyUnread unread;
+  final ValueNotifier<String?> highlight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
+    valueListenable: unread.boundary,
+    child: ValueListenableBuilder<String?>(
+      valueListenable: highlight,
+      child: child,
+      builder: (context, value, child) => ColoredBox(
+        key: value == id ? ValueKey('bunny.highlight.$id') : null,
+        color: value == id ? Theme.of(context).colorScheme.primary.withValues(alpha: .14) : Colors.transparent,
+        child: child!,
+      ),
+    ),
+    builder: (_, first, child) => first == id
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const BunnyUnreadLine(), child!])
+        : child!,
+  );
+}

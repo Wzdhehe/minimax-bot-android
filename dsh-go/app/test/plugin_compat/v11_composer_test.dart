@@ -237,6 +237,8 @@ void main() {
     await t.longPress(key('bunny.bubble.a1'));
     await t.pumpAndSettle();
     await tap(t, key('bunny.menu.reply.a1'));
+    t.state<BunnyHomeState>(find.byType(BunnyHome)).quoteTask('task-1', '评测');
+    await t.pumpAndSettle();
     await tap(t, key('bunny.attach'));
     await tap(t, key('bunny.attach.image'));
     await t.showKeyboard(key('bunny.draft'));
@@ -262,6 +264,8 @@ void main() {
     final body = h.client.sentBodies.single;
     expect(body['file']['base64'], 'AQID');
     expect(body['quote']['text'], '原始引用');
+    expect(body['quote']['messageId'], 'a1');
+    expect(body['taskRefs'], [{'sessionId': 'task-1'}]);
     expect(body['selections'], [skill]);
     await t.pumpWidget(const SizedBox());
   });
