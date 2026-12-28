@@ -1350,3 +1350,9 @@ flutter test --no-pub -r expanded --concurrency=3 test/bots/bunny_{v9_render_idl
 ```
 
 合并后虚拟帧测试中，已滑出视口的思考点、隐藏审批及静态浏览器在 600 次显式 pump 内主动请求帧数为零。任务草稿 10 次更新未重建整页。此前 7786756a 的 Node、JVM 与 Preview 结果见上节，本次 C 只改 Flutter 产品代码，未重跑其他层。未构建 APK，真机耗电、快速滚动和长时后台仍需独立验收。
+
+## V10 A · Android Preview 插件界面
+
+基线 791224f554525fff338b983773f8dfc81bd44954，分支 fix/v10-plugin-ui。侧栏市场四页保留发现位置和分页，补齐启停、账号及 MCP 条件提示、卡片间距、长说明、回包和防重处理。设置里原有的嵌入页只负责手机操控。主控需单独应用 [设置接线补丁](qa/v10-plugin-ui-wiring.patch)，保留 Phone Use，不重复接入口。见 [验证、复跑和小米 14 步骤](qa/bunny-v10-plugin-ui.md)。
+
+离线 Flutter 定向 68/68，临时树接线 3/3，定向静态分析无问题。千条目录往返三次非缓存读取 4 → 1，静置 600 次采样无新增帧请求。未构建 APK、未使用真机、真实服务或凭据。离线 test_api 与锁定版本不同，待主控锁定环境复验。

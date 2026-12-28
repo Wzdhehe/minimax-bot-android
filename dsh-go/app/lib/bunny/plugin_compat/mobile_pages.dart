@@ -9,6 +9,7 @@ import 'mobile_bridge.dart';
 import 'mcp_page.dart';
 import 'subscription_usage.dart';
 import 'market_page.dart';
+import 'plugins_page.dart' show PluginWrite;
 import 'git_import.dart';
 
 class MobileAccountPage extends StatefulWidget {
@@ -469,7 +470,7 @@ class MobileSkills extends StatefulWidget {
 
 class _Skills extends State<MobileSkills> {
   List items = [], broken = [];
-  bool busy = false;
+  bool busy = false, viewing = false;
   String? error;
   @override
   void initState() {
@@ -477,27 +478,37 @@ class _Skills extends State<MobileSkills> {
     load();
   }
 
-  Future<void> load([Future<void> Function()? action]) async {
+  Future<void> load([Future<void> Function()? action, bool refresh = true]) async {
     if (busy) return;
     setState(() {
       busy = true;
+      viewing = !refresh;
       error = null;
     });
+    final writing = action != null && refresh;
+    if (writing) const PluginWrite(true).dispatch(context);
     try {
-      await action?.call();
+      if (action != null) {
+        await action();
+        if (!mounted) return;
+        if (!refresh) return;
+      }
       final data = await widget.admin.request('skills');
+      if (!mounted) return;
       items = data['items'];
       broken = data['broken'];
     } catch (e) {
+      if (!mounted) return;
       error = e.toString().contains('CONFLICT') ? '技能重名，请先删除旧版本。' : '操作失败，请检查 SKILL.md 格式、名称和大小。';
     } finally {
+      if (mounted && writing) const PluginWrite(false).dispatch(context);
       if (mounted) setState(() => busy = false);
     }
   }
 
   Future<void> inspect(Map s) async {
     final data = await widget.admin.request('view', {'name': s['name'], 'id': s['id']});
-    if (!mounted) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -519,99 +530,126 @@ class _Skills extends State<MobileSkills> {
 
   Future<void> remove(String id) async {
     if (await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: Text('删除 $id？'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除')),
-            ],
-          ),
-        ) ==
-        true) {
+              context: context,
+              builder: (c) => AlertDialog(
+                title: Text('删除 $id？'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')),
+                  FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除')),
+                ],
+              ),
+            ) ==
+            true &&
+        mounted) {
       await widget.admin.request('delete', {'id': id});
     }
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    children: [
-      ListTile(
-        leading: const Icon(Icons.upload_file),
-        title: const Text('导入 SKILL.md'),
-        subtitle: const Text('最多 128 KiB · 导入后默认关闭，仅启用可信内容'),
-        onTap: busy
-            ? null
-            : () => load(() async {
-                final data = await widget.admin.pick(true);
-                if (data == null || !context.mounted) return;
-                final scope = await showDialog<String>(
-                  context: context,
-                  builder: (ctx) => SimpleDialog(
-                    title: const Text('技能适用范围'),
-                    children: [
-                      for (final entry in const {'global': '全部会话', 'assistant': '仅 Bunny 主聊', 'task': '仅任务会话'}.entries)
-                        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, entry.key), child: Text(entry.value)),
-                    ],
-                  ),
-                );
-                if (scope != null && mounted) {
-                  await widget.admin.request('install', {
-                    'kind': 'user',
-                    if (scope != 'global') 'scope': scope,
-                    'bytes': base64Encode(data),
-                  });
-                }
-              }),
-      ),
-      if (busy) const LinearProgressIndicator(),
-      if (error != null) ListTile(title: Text(error!), onTap: () => load()),
-      for (final id in broken)
-        ListTile(
-          title: Text('$id · 完整性检查失败'),
-          trailing: IconButton(
-            icon: const Icon(Icons.delete_outline),
-            onPressed: busy ? null : () => load(() => remove(id)),
-          ),
-        ),
-      for (final s in items)
-        ListTile(
-          title: Text(s['name']),
-          subtitle: Text(
-            '${switch (s['source']) {
-              'builtin' => '内置',
-              'user' => switch (s['scope']) {
-                'assistant' => '仅主聊',
-                'task' => '仅任务',
-                _ => '全局导入',
-              },
-              _ => s['parentEnabled'] == true ? '插件提供' : '请先启用插件',
-            }} · ${s['description']}',
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          onTap: busy ? null : () => load(() => inspect(s)),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (s['source'] == 'user')
-                IconButton(
-                  tooltip: '删除',
+  Widget build(BuildContext context) => ListView.builder(
+    key: const PageStorageKey('plugins.skills'),
+    padding: const EdgeInsets.all(16),
+    itemCount: items.length + 1,
+    itemBuilder: (_, index) {
+      if (index == 0) {
+        return Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.upload_file),
+              title: const Text('导入 SKILL.md'),
+              subtitle: const Text('最多 128 KiB · 导入后默认关闭，仅启用可信内容'),
+              onTap: busy
+                  ? null
+                  : () => load(() async {
+                      final data = await widget.admin.pick(true);
+                      if (data == null || !context.mounted) return;
+                      final scope = await showDialog<String>(
+                        context: context,
+                        builder: (ctx) => SimpleDialog(
+                          title: const Text('技能适用范围'),
+                          children: [
+                            for (final entry in const {
+                              'global': '全部会话',
+                              'assistant': '仅 Bunny 主聊',
+                              'task': '仅任务会话',
+                            }.entries)
+                              SimpleDialogOption(
+                                onPressed: () => Navigator.pop(ctx, entry.key),
+                                child: Text(entry.value),
+                              ),
+                          ],
+                        ),
+                      );
+                      if (scope != null && mounted) {
+                        await widget.admin.request('install', {
+                          'kind': 'user',
+                          if (scope != 'global') 'scope': scope,
+                          'bytes': base64Encode(data),
+                        });
+                      }
+                    }),
+            ),
+            if (busy && !viewing && ModalRoute.isCurrentOf(context) != false) const LinearProgressIndicator(),
+            if (error != null) ListTile(title: Text(error!), onTap: () => load()),
+            for (final id in broken)
+              ListTile(
+                title: Text('$id · 完整性检查失败'),
+                trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: busy ? null : () => load(() => remove(s['id'])),
+                  onPressed: busy ? null : () => load(() => remove(id)),
                 ),
-              Switch(
-                value: s['enabled'],
-                onChanged: busy || s['id'].startsWith('plugin:') && s['parentEnabled'] != true
-                    ? null
-                    : (v) => load(() async {
-                        await widget.admin.request('enable', {'id': s['id'], 'name': s['name'], 'enabled': v});
-                      }),
               ),
+            if (!busy && error == null && items.isEmpty && broken.isEmpty)
+              const Text('暂无技能，可导入 SKILL.md 或安装含 Skills 的插件'),
+          ],
+        );
+      }
+      final s = items[index - 1];
+      final compact = MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(14) > 19;
+      final controls = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (s['source'] == 'user')
+            IconButton(
+              tooltip: '删除',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: busy ? null : () => load(() => remove(s['id'])),
+            ),
+          Switch(
+            value: s['enabled'],
+            onChanged: busy || s['id'].startsWith('plugin:') && s['parentEnabled'] != true
+                ? null
+                : (v) => load(() async {
+                    await widget.admin.request('enable', {'id': s['id'], 'name': s['name'], 'enabled': v});
+                  }),
+          ),
+        ],
+      );
+      return Card(
+        margin: const EdgeInsets.only(top: 8),
+        child: ListTile(
+          title: Text(s['name']),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${switch (s['source']) {
+                  'builtin' => '内置',
+                  'user' => switch (s['scope']) {
+                    'assistant' => '仅主聊',
+                    'task' => '仅任务',
+                    _ => '全局导入',
+                  },
+                  _ => s['parentEnabled'] == true ? '插件提供' : '请先启用插件',
+                }} · ${s['description']}',
+              ),
+              if (compact) controls,
             ],
           ),
+          onTap: busy ? null : () => load(() => inspect(s), false),
+          trailing: compact ? null : controls,
         ),
-    ],
+      );
+    },
   );
 }

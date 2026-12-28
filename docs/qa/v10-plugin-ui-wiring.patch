@@ -1,0 +1,15 @@
+--- a/dsh-go/app/lib/bunny/bunny_preferences.dart
++++ b/dsh-go/app/lib/bunny/bunny_preferences.dart
+@@ -404,6 +404,12 @@
+                     if (Theme.of(context).platform == TargetPlatform.android &&
+                         const bool.fromEnvironment('BUNNY_PREVIEW')) ...[
+                       tile(
++                        'pluginMarket',
++                        Icons.extension_outlined,
++                        l.bunnyNavPlugins,
++                        action: () => open(mobileMarket(MobileAdmin(home._taskCall))),
++                      ),
++                      tile(
+                         'phone',
+                         Icons.phone_android_outlined,
+                         l.bunnyNavPhone,
