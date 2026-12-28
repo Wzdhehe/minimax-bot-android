@@ -21,10 +21,12 @@ internal class BunnyNoticeLedger {
     private val posted = mutableSetOf<BunnyNotice>()
 
     fun restore(delivered:Set<BunnyNotice>, displayed:Set<BunnyNotice>){
-        seen=delivered
+        seen=delivered.toSet()
         posted.addAll(displayed)
     }
-    fun delivered()=seen.toSet()
+    // Copy-on-write: old views remain stable across update and retry.
+    fun delivered()=seen
+    val postedCount get()=posted.size
     fun displayed()=posted.toSet()
 
     // A blocked system post is not delivery. Only live entries are retried.

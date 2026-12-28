@@ -27,20 +27,27 @@ internal object BunnyBackground {
     private fun alarm(c:Context)=PendingIntent.getBroadcast(c,73,Intent(c,BunnyWakeReceiver::class.java)
         .setAction(WAKE),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     private fun read(c:Context)=prefs(c).let {
-        BunnyWakePlan(it.getLong("at",0),it.getLong("network",0),it.getBoolean("active",false))
+        BunnyWakePlan(it.getLong("at",0),it.getLong("network",0),it.getBoolean("active",false),it.getBoolean("recheck",false))
     }
     @Volatile private var lastPoll=0L
-    fun fresh()=lastPoll>0 && android.os.SystemClock.elapsedRealtime()-lastPoll<10000
-    fun orphan(c:Context)=prefs(c).getBoolean("running",false) && BotRuntimeManager.status()["phase"] in setOf("failed","stopped")
+    fun fresh()=bunnyFresh(lastPoll,android.os.SystemClock.elapsedRealtime())
+    fun orphan(c:Context)= (prefs(c).getBoolean("running",false) || prefs(c).getBoolean("recheck",false)) && BotRuntimeManager.status()["phase"] in setOf("failed","stopped")
     fun running(c:Context,value:Boolean){
         lastPoll=0L
-        prefs(c).edit().putBoolean("running",value).commit()
+        val p=prefs(c)
+        if(p.getBoolean("running",false)!=value)p.edit().putBoolean("running",value).commit()
     }
-    fun due(c:Context)=enabled(c) && read(c).due(System.currentTimeMillis(),online(c))
+    fun due(c:Context):Boolean {
+        if(!enabled(c))return false
+        val plan=read(c)
+        val now=System.currentTimeMillis()
+        return plan.due(now,false) || (plan.network in 1..now && online(c))
+    }
 
     @Synchronized fun enable(c:Context, value:Boolean) {
         if(c.packageName!=PACKAGE)return
-        prefs(c).edit().putBoolean("enabled",value).commit()
+        val prefs=prefs(c)
+        if(prefs.getBoolean("enabled",false)!=value)prefs.edit().putBoolean("enabled",value).commit()
         val wm=WorkManager.getInstance(c)
         if(!value){
             for(name in listOf(WAKE,NETWORK,RECOVER,PULSE))wm.cancelUniqueWork(name)
@@ -56,15 +63,18 @@ internal object BunnyBackground {
     @Synchronized fun sync(c:Context,plan:BunnyWakePlan,force:Boolean=false){
         if(!enabled(c))return
         val now=System.currentTimeMillis()
-        if(!force)lastPoll=android.os.SystemClock.elapsedRealtime()
         val old=read(c)
         val next=plan.copy(at=plan.updated(now,old.at,old.active))
         val precise=exact(c)
         val p=prefs(c)
-        if(!force && old==next && precise==p.getBoolean("exact",false))return
+        val change=BunnyMirrorChange(old,next,p.getBoolean("exact",false)!=precise,force)
+        if(!change.any) {
+            lastPoll=android.os.SystemClock.elapsedRealtime()
+            return
+        }
         val wm=WorkManager.getInstance(c)
         val am=requireNotNull(c.getSystemService(AlarmManager::class.java))
-        val pi=alarm(c)
+        val pi by lazy { alarm(c) }
         fun later(name:String, at:Long, network:Boolean){
             if(at<=0){wm.cancelUniqueWork(name);return}
             val req=OneTimeWorkRequest.Builder(BunnyWakeWorker::class.java)
@@ -74,18 +84,19 @@ internal object BunnyBackground {
         }
         // Delayed workers only signal the single execution worker. Replacing
         // a deadline therefore never cancels the worker performing the check.
-        later(WAKE,next.at,false)
-        later(NETWORK,next.network,true)
-        if(next.at<=0)am.cancel(pi)
-        else {
+        if(change.local)later(WAKE,next.at,false)
+        if(change.network)later(NETWORK,next.network,true)
+        if(change.alarm && next.at<=0)am.cancel(pi)
+        else if(change.alarm) {
             val at=maxOf(now+1000,next.at)
             try {
                 if(precise && !next.active)am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi)
                 else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi)
             } catch(_:SecurityException){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi)}
         }
-        p.edit().putLong("at",next.at).putLong("network",next.network)
-            .putBoolean("active",next.active).putBoolean("exact",precise).commit()
+        if(change.persist) check(p.edit().putLong("at",next.at).putLong("network",next.network)
+            .putBoolean("recheck",next.recheck).putBoolean("active",next.active).putBoolean("exact",precise).commit())
+        if(!force)lastPoll=android.os.SystemClock.elapsedRealtime()
     }
     @Synchronized fun restore(c:Context) {
         if(enabled(c))sync(c,read(c),true)
@@ -99,7 +110,13 @@ internal object BunnyBackground {
     }
     fun receive(c:Context,action:String?) {
         if(!enabled(c))return
-        if(action!=WAKE)restore(c)
+        if(action!=WAKE) {
+            restore(c)
+            if(!due(c)) {
+                BunnyNotifications.signal(true)
+                return
+            }
+        }
         if(due(c))pulse(c)
     }
     fun settings(c:Context,op:String):Map<String,Any>{

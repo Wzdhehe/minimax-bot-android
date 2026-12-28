@@ -61,6 +61,7 @@ class ChatNotifier(private val app: Context) {
         val eventId: String?,
         val canApprove: Boolean = false,
         val fullText: String? = null,
+        val expiresAtMs: Long? = null,
     )
 
     private val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -115,6 +116,11 @@ class ChatNotifier(private val app: Context) {
         // The floating pet is out and its bubble says 做完了 / 出错了: posted, but no banner, no sound.
         io.github.ccch1mneyyy.dsh_app.pet.ResultSilence.apply(builder, tag, post.attention)
         // Approval buttons, in the approval card's order; not on the lock screen.
+        post.expiresAtMs?.let {
+            val remaining=it-System.currentTimeMillis()
+            if(remaining<=0) { cancel(post.group,post.key); return }
+            builder.setTimeoutAfter(remaining)
+        }
         if (post.canApprove) actions[tag to id] = ActionEntry(post, postedAt) else actions.remove(tag to id)
         if (post.canApprove && !locked) {
             for ((label, decision) in listOf(AppStrings.get(app, R.string.notify_decline) to "rejected", AppStrings.get(app, R.string.notify_allow_once) to "allowed-once")) {

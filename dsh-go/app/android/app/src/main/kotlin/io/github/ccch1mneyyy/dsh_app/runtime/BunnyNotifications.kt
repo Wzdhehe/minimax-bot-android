@@ -14,15 +14,23 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.net.Proxy
-import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.TimeUnit
 
 /** Service owned. Flutter pages may be absent or paused. */
-internal class BunnyNotifications(private val app: Context) {
+internal class BunnyNotifications(private val app: Context, private val owner:String?=null) {
+    companion object {
+        private val service=AtomicReference<BunnyPollLoop?>()
+        fun wakeAndConfirm()=service.get()?.wakeAndConfirm()
+        fun signal(clock:Boolean=false)=service.get()?.signal(clock)
+    }
     private val ui = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadScheduledExecutor()
+    private val loop=if(owner==null) BunnyPollLoop(::poll) else null
     private val notifier = ChatNotifier(app)
-    private val ledger = BunnyNoticeLedger()
+    // Only the main looper mutates delivery state. Load on first use so a
+    // Worker finishing just before the FGS takes over is included.
+    private val ledger by lazy { BunnyNoticeLedger().also { it.restore(decode("seen"),decode("posted")) } }
     private val history=app.getSharedPreferences("bunny_delivery_v1",Context.MODE_PRIVATE)
     private fun encode(events:Set<BunnyNotice>)=events.map {
         org.json.JSONArray(listOf(it.session,it.kind,it.id)).toString()
@@ -39,7 +47,7 @@ internal class BunnyNotifications(private val app: Context) {
         if(done!=history.getStringSet("seen",emptySet()) || shown!=history.getStringSet("posted",emptySet()))
             history.edit().putStringSet("seen",done).putStringSet("posted",shown).apply()
     }
-    init { ledger.restore(decode("seen"),decode("posted")) }
+
     private val preferences = BunnyNoticePreferences(app)
     private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
@@ -57,30 +65,39 @@ internal class BunnyNotifications(private val app: Context) {
         "mainPermission" to ("Bunny 需要审批" to "Bunny needs approval"),
         "chat" to ("Bunny 有新回复" to "Bunny replied"),
     )
+    @Volatile private var activeCall:okhttp3.Call?=null
     @Volatile private var closed = false
 
     fun start() {
-        worker.scheduleWithFixedDelay({
-            try { poll() } catch (_: Exception) { /* retry reads only, never an action */ }
-        }, 1, 5, TimeUnit.SECONDS)
+        val reader=requireNotNull(loop)
+        reader.start()
+        service.set(reader)
     }
 
-    fun poll(wake:Boolean=false) {
-        val live = BotRuntimeEndpoint.descriptor() ?: return
+    private fun current() = !closed && BunnyBackground.enabled(app) &&
+        (owner==null || BotRuntimeManager.ownsWake(owner))
+
+    fun poll(wake:Boolean):BunnySnapshot? {
+        if(!current())return null
+        val live = BotRuntimeEndpoint.descriptor() ?: return null
         BunnyServiceFacts.noticePolls.incrementAndGet()
         val request = Request.Builder().url(live.getValue("baseUrl") + "/bunny/notifications")
             .header("Authorization", "Bearer " + live.getValue("token"))
             .post(JSONObject().put("online",BunnyBackground.online(app)).put("wake",wake).toString().toRequestBody("application/json".toMediaType())).build()
-        val json = client.newCall(request).execute().use {
-            if (!it.isSuccessful) return
-            val bytes = it.peekBody(1048577).bytes()
-            if (bytes.size > 1048576) return
-            JSONObject(String(bytes, Charsets.UTF_8))
-        }
-        if(closed || live!=BotRuntimeEndpoint.descriptor())return
-        json.optJSONObject("wake")?.let {
-            BunnyBackground.sync(app,BunnyWakePlan(it.optLong("nextAtMs"),it.optLong("networkAtMs"),it.optBoolean("active")))
-        }
+        val call=client.newCall(request)
+        activeCall=call
+        val json = try {
+            if(!current())return null
+            call.execute().use {
+                if (!it.isSuccessful) return null
+                val bytes = it.peekBody(1048577).bytes()
+                if (bytes.size > 1048576) return null
+                JSONObject(String(bytes, Charsets.UTF_8))
+            }
+        } finally { activeCall=null }
+        if(!current() || live!=BotRuntimeEndpoint.descriptor())return null
+        val wakeState=json.getJSONObject("wake")
+        val deadlines=mutableMapOf<BunnyNotice,Long>()
         fun entries(name: String): List<BunnyNotice> {
             val rows = json.getJSONArray(name)
             return (0 until minOf(rows.length(), 2048)).mapNotNull {
@@ -91,34 +108,57 @@ internal class BunnyNotifications(private val app: Context) {
                 BunnyNotice(session, kind, id)
                     .takeIf { event -> event.kind in labels && event.session.length in 1..128 &&
                         event.id.length in 1..160 && event.attention == (name == "pending") }
+                    ?.also { if(it.attention) {
+                        val expiry=row.optLong("expiresAtMs")
+                        if(expiry>0)deadlines[it]=expiry
+                    } }
             }
         }
         val events = entries("events")
         val pending = entries("pending")
-        ui.post {
-            if (!closed && live == BotRuntimeEndpoint.descriptor()) {
-                val changed = ledger.update(events, pending, MainActivity.inForeground,
-                    show = { event -> if (!show(event)) ledger.retry(event) },
-                    cancel = ::cancel,
-                    muted = preferences.muted(),
-                    inApp = { event ->
-                        event.category != "schedule" ||
-                            NotifyPlugin.foregroundSchedule(event.session, event.kind, event.id)
-                    })
-                if (changed) persist()
-            }
+        // Never acknowledge a wake or let the Worker stop its runtime while
+        // publication is merely queued. A cancelled callback cannot post later.
+        val delivery=FutureTask {
+            if(!current() || live!=BotRuntimeEndpoint.descriptor())return@FutureTask null
+            val now=System.currentTimeMillis()
+            val valid=pending.filter { (deadlines[it] ?: Long.MAX_VALUE)>now }
+            val before=ledger.delivered()
+            val posted=ledger.postedCount
+            var blocked=false
+            val status by lazy { notifier.status() }
+            ledger.update(events, valid, MainActivity.inForeground,
+                show = { event ->
+                    if(!runCatching { show(event,status,deadlines[event]) }.getOrDefault(false)){
+                        blocked=true
+                        ledger.retry(event)
+                    }
+                }, cancel = ::cancel, muted = preferences.muted(),
+                inApp = { event -> event.category!="schedule" ||
+                    NotifyPlugin.foregroundSchedule(event.session,event.kind,event.id) })
+            val changed=before!=ledger.delivered() || posted!=ledger.postedCount
+            if(changed) persist()
+            val plan=BunnyWakePlan(wakeState.optLong("nextAtMs"),wakeState.optLong("networkAtMs"),
+                wakeState.optBoolean("active"),blocked || valid.any { it !in deadlines }).withExpiry(valid.mapNotNull { deadlines[it] }.minOrNull())
+            BunnySnapshot(plan,changed,valid.isNotEmpty())
         }
+        if(!ui.post(delivery))return null
+        val snapshot=try { delivery.get(5,TimeUnit.SECONDS) } finally {
+            delivery.cancel(false)
+            ui.removeCallbacks(delivery)
+        } ?: return null
+        if(!current() || live!=BotRuntimeEndpoint.descriptor())return null
+        BunnyBackground.sync(app,snapshot.plan)
+        return snapshot
     }
 
-    private fun show(event: BunnyNotice): Boolean {
+    private fun show(event: BunnyNotice,status:Map<String,Any>,expiry:Long?): Boolean {
         val label = labels.getValue(event.kind)
         val text = if (app.resources.configuration.locales[0].language == "zh") label.first else label.second
         return runCatching {
-            val status = notifier.status()
             val channel = if (event.attention) "attention" else "done"
             if (status["enabled"] != true || status[channel] != true) return false
             notifier.show(ChatNotifier.Post(event.group, event.key, event.attention, "Bunny", text, text,
-                event.session, """{"kind":"local","id":"local"}""", "bunny.${event.kind}", event.id))
+                event.session, """{"kind":"local","id":"local"}""", "bunny.${event.kind}", event.id,expiresAtMs=expiry))
         }.isSuccess
     }
 
@@ -128,8 +168,9 @@ internal class BunnyNotifications(private val app: Context) {
 
     fun close(retire:Boolean=true) {
         closed = true
-        worker.shutdownNow()
-        client.dispatcher.cancelAll()
+        loop?.let { service.compareAndSet(it,null); it.close() }
+        activeCall?.cancel()
+        client.connectionPool.evictAll()
         if(retire){
             val completed=ledger.delivered().filterNot{it.attention}.toSet()
             ledger.retire(::cancel)

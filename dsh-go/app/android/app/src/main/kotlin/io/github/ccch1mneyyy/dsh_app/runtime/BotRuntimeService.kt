@@ -19,12 +19,13 @@ class BotRuntimeService : Service() {
     private var notices: BunnyNotifications? = null
     private val isBunny get() = packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
     private val appTitle get() = if (isBunny) "Bunny" else "MiniMax Bot"
+    private var signals:BunnyNoticeSignals?=null
+    private var lastPhase:String?=null
     private val observer: () -> Unit = { update() }
     override fun onCreate() {
         super.onCreate()
         BotRuntimeManager.attach(this)
         BotRuntimeManager.observe(observer)
-        if (isBunny) notices = BunnyNotifications(applicationContext).also { it.start() }
         requireNotNull(getSystemService(NotificationManager::class.java)).createNotificationChannel(
             NotificationChannel(CHANNEL, appTitle, NotificationManager.IMPORTANCE_LOW))
     }
@@ -34,15 +35,21 @@ class BotRuntimeService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        foreground(notification())
+        val phase=BotRuntimeManager.status()["phase"]
+        if(!isBunny || notices==null || phase!=lastPhase) {
+            foreground(notification())
+            lastPhase=phase
+        }
         android.util.Log.i("MiniMaxBotRuntime", "bot_fgs_foreground")
         if (intent?.action == STOP) {
             if(isBunny)BunnyBackground.enable(this,false)
             BotRuntimeManager.stop()
         } else {
-            if(isBunny){
+            if(isBunny && (notices==null || !BunnyBackground.enabled(this))){
                 BunnyBackground.running(this,true)
                 BunnyBackground.enable(this,true)
+                if(notices==null)notices=BunnyNotifications(applicationContext).also { it.start() }
+                if(signals==null)signals=BunnyNoticeSignals(application).also { it.start() }
             }
             BotRuntimeManager.start(this)
         }
@@ -71,10 +78,20 @@ class BotRuntimeService : Service() {
     }
     private fun update() {
         val phase = BotRuntimeManager.status()["phase"]
+        if(isBunny && phase==lastPhase && phase!="stopped" && phase!="failed")return
+        lastPhase=phase
+        if(isBunny && phase=="ready")BunnyNotifications.signal()
         if (phase == "stopped" || phase == "failed") { stopForeground(STOP_FOREGROUND_REMOVE); BunnyServiceFacts.botForeground = false; stopSelf() }
         else requireNotNull(getSystemService(NotificationManager::class.java)).notify(ID, notification())
     }
-    override fun onDestroy() { BunnyServiceFacts.botForeground = false; notices?.close(); BotRuntimeManager.removeObserver(observer); BotRuntimeManager.stop(); super.onDestroy() }
+    override fun onDestroy() {
+        BunnyServiceFacts.botForeground=false
+        BotRuntimeManager.removeObserver(observer)
+        signals?.close()
+        notices?.close(retire=!BunnyBackground.enabled(this))
+        BotRuntimeManager.stop()
+        super.onDestroy()
+    }
     companion object {
         const val START = "minimax.bot.START"
         const val STOP = "minimax.bot.STOP"
