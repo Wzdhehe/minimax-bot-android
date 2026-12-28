@@ -1395,3 +1395,6 @@ fix/v11-plugin-store 基于 42fed1c6。mobilePlugins 返回 composerCatalog(role
 ## V11 B · 主聊与任务插件调用
 
 fix/v11-plugin-runtime 基于 fix/v10-combined 42fed1c6。composerCatalog 和 selections 按账号、会话与版本复验，插件请求前和成功回包后复核本机绑定。主控合入 A 后重新生成插件，再接 C 的输入与重试。未接 A 时明确返回 composer_unavailable。Node 585 项及 Linux 两脚本通过，临时加载 A 7087d758 的 22 项和扩展 HTTP 场景通过。未验 Flutter、设备或真实服务。详见 [运行时交接](qa/v11-plugin-runtime.md)。
+### V11 C · 聊天选择与设备连接器
+
+`fix/v11-plugin-ui` 从 `42fed1c6` 增量接通两种输入框的 `composerCatalog` 与 `selections`、本机缓存优先及按来源进入服务配置。详见 [V11 C 验证与接线](qa/v11-plugin-ui.md)。Flutter Preview 宿主模拟 260/260，A/B 合并后需真实会话权限和目录联调，Android 待验。不要重放 V10 补丁。

@@ -16,7 +16,11 @@ abstract interface class MarketAdmin implements PluginAdmin {
 }
 
 class BunnyMarketPage extends StatefulWidget {
-  const BunnyMarketPage({super.key, required this.admin, this.connectors, this.skills, this.importPage});
+  const BunnyMarketPage({super.key, required this.admin, this.connectors, this.skills, this.importPage,
+    this.servicePage, this.accountPage, this.localFirst = false});
+  final bool localFirst;
+  final WidgetBuilder? accountPage;
+  final Widget Function(String plugin, String id)? servicePage;
   final WidgetBuilder? connectors, skills;
   final Widget Function(String)? importPage;
 
@@ -29,6 +33,7 @@ class _Market extends State<BunnyMarketPage> {
   PluginInfo? data;
   String keyword = '', tag = '';
   bool busy = false;
+  late bool localOnly = widget.localFirst;
   int tab = 0, revision = 0;
   final scroll = ScrollController();
   final search = TextEditingController();
@@ -58,7 +63,7 @@ class _Market extends State<BunnyMarketPage> {
       dirty |= imported;
     });
     if (tab == 0) {
-      if (data == null) {
+      if (data == null || localOnly) {
         reload();
       } else if (dirty) {
         sync();
@@ -132,7 +137,7 @@ class _Market extends State<BunnyMarketPage> {
     super.initState();
     scroll.addListener(nearEnd);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && visible) reload();
+      if (mounted && visible) load('', cacheOnly: localOnly);
     });
   }
 
@@ -145,7 +150,7 @@ class _Market extends State<BunnyMarketPage> {
   }
 
   void nearEnd() {
-    if (visible && !dirty && !failed && scroll.hasClients && scroll.position.extentAfter < 240 && next.isNotEmpty) {
+    if (!localOnly && visible && !dirty && !failed && scroll.hasClients && scroll.position.extentAfter < 240 && next.isNotEmpty) {
       load(next);
     }
   }
@@ -179,8 +184,9 @@ class _Market extends State<BunnyMarketPage> {
     });
   }
 
-  Future<void> load(String cursor) async {
+  Future<void> load(String cursor, {bool cacheOnly = false}) async {
     if (busy || writing || loading || !mounted) return;
+    if (!cacheOnly) localOnly = false;
     final id = epoch;
     setState(() {
       loading = true;
@@ -196,6 +202,7 @@ class _Market extends State<BunnyMarketPage> {
         } catch (_) {}
       }
       if (!mounted || id != epoch || !visible) return;
+      if (cacheOnly) return;
       final page = paged == null ? await admin.catalog() : await paged.page(cursor);
       await accept(page, cursor, false, id);
     } catch (_) {
@@ -231,7 +238,7 @@ class _Market extends State<BunnyMarketPage> {
     debounce = Timer(const Duration(milliseconds: 300), () {
       if (!mounted || id != epoch || !visible) return;
       setState(() => keyword = value.trim().toLowerCase());
-      if (!dirty && keyword.isNotEmpty && next.isNotEmpty) load(next);
+      if (!localOnly && !dirty && keyword.isNotEmpty && next.isNotEmpty) load(next);
     });
   }
 
@@ -283,6 +290,8 @@ class _Market extends State<BunnyMarketPage> {
                   ),
               if (action == 'install' || action == 'update') ...[
                 const Text('需要 MiniMax 账号授权。安装或更新后默认停用，桌面专属能力不可用。'),
+                if (d['needsLogin'] == true && widget.accountPage != null)
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('前往账号登录')),
                 FilledButton(
                   onPressed: d['needsLogin'] == true ? null : () => Navigator.pop(ctx, true),
                   child: Text(action == 'install' ? '安装' : '下载并查看变化'),
@@ -299,6 +308,12 @@ class _Market extends State<BunnyMarketPage> {
           ),
         ),
       );
+      if (confirmed == false && mounted && id == epoch && visible && action != 'installed' &&
+          d['needsLogin'] == true && widget.accountPage != null) {
+        await Navigator.push<void>(context, MaterialPageRoute(builder: widget.accountPage!));
+        if (mounted && id == epoch && visible) await sync();
+        return;
+      }
       if (confirmed == false && mounted && id == epoch && visible && action == 'installed') {
         writing = false;
         select(1);
@@ -417,6 +432,7 @@ class _Market extends State<BunnyMarketPage> {
                         key: ValueKey(revision),
                         admin: widget.admin,
                         embedded: true,
+                        servicePage: widget.servicePage,
                         openConnectors: widget.connectors == null ? null : () => select(3),
                       )
                     : RefreshIndicator(
@@ -466,10 +482,10 @@ class _Market extends State<BunnyMarketPage> {
                                     ),
                                   ),
                                   if (!loading && (offline || dirty || data == null))
-                                    TextButton(onPressed: reload, child: const Text('重试')),
+                                    TextButton(onPressed: reload, child: Text(localOnly ? '联网加载插件目录' : '重试')),
                                   if (dirty && !loading) const Text('安装状态待刷新，请重试'),
-                                  if (offline) const Text('正在显示缓存目录，下拉重试'),
-                                  if (!busy && !loading && items.isEmpty && next.isEmpty)
+                                  if (offline) Text(localOnly ? '当前显示本机缓存' : '正在显示缓存目录，下拉重试'),
+                                  if (!localOnly && !busy && !loading && items.isEmpty && next.isEmpty)
                                     Text(data == null ? '市场暂不可用，请下拉刷新' : '没有符合条件的插件'),
                                 ],
                               );

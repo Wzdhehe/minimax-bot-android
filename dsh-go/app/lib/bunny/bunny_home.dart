@@ -4,6 +4,7 @@ import 'bunny_permission_panel.dart';
 import 'widgets/message.dart';
 import 'plugin_compat/mobile_pages.dart';
 import 'plugin_compat/mobile_bridge.dart';
+import 'plugin_compat/composer_picker.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -212,6 +213,10 @@ class BunnyClient {
             const {'version_conflict','invalid_schedule','schedule_uncertain'}.contains(code)) {
           throw BunnyScheduleError(code);
         }
+        if (body?['selections'] != null && code is String &&
+            (code.startsWith('selection_') || code.startsWith('composer_'))) {
+          throw const BunnyAttachmentException('selection_changed');
+        }
         if (code == 'version_conflict') throw const BunnyConflictException();
         if (code is String && _sendErrorCodes.contains(code)) {
           throw BunnyAttachmentException(code);
@@ -328,7 +333,9 @@ class BunnyClient {
 /// A task owns its timeline and transport. The conversation widgets, draft,
 /// quote selection, attachment picker and voice controls belong to this surface.
 class BunnyTaskChat {
-  const BunnyTaskChat({required this.layout, required this.send, required this.catalog, required this.showTime, this.changePermission});
+  const BunnyTaskChat({required this.layout, required this.send, required this.catalog, required this.showTime, this.changePermission, this.sessionId, this.composerCatalog});
+  final String? sessionId;
+  final Future<BunnyData> Function()? composerCatalog;
   final Widget Function(Widget composer, Widget Function(BunnyData) bubble, bool Function(BunnyData?) restore) layout;
   final Future<bool> Function(BunnyData) send;
   final BunnyData catalog;
@@ -387,6 +394,28 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
   final draft = TextEditingController();
   final _draftFocus = FocusNode();
+  final _pickerKey = GlobalKey<ComposerPickerState>();
+  int _segment = 0;
+  String? _mainSession;
+  bool _checkingSelection = false;
+
+  Future<BunnyData> _readComposerCatalog() {
+    final task = widget.taskChat;
+    if (task == null) return client.call('composerCatalog', {});
+    if (task.sessionId == null || task.composerCatalog == null) throw StateError('missing session');
+    return task.composerCatalog!();
+  }
+
+  Future<bool> _checkSelection(ComposerSelection choice) async {
+    final picker = _pickerKey.currentState;
+    if (_checkingSelection || picker == null) return false;
+    _checkingSelection = true;
+    try {
+      return await picker.validate(choice) && mounted && ready && !waiting && !sending && !uploading && !transcribing;
+    } finally {
+      _checkingSelection = false;
+    }
+  }
   final scroll = ScrollController();
 
   BunnyData? data;
@@ -1129,6 +1158,14 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final response = await client.call('task/inbox').timeout(const Duration(seconds: 12));
       if (!mounted || !_canPoll || epoch != _visibilityEpoch || data == null || failed) return;
       final inbox = bunnyParseTaskInbox(response);
+      final session = response['mainSessionId'];
+      if (session is String && session.isNotEmpty) {
+        if (_mainSession != null && _mainSession != session) {
+          setState(() => _segment++);
+          _pickerKey.currentState?.clear();
+        }
+        _mainSession = session;
+      }
       final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}:${inbox.reports.replies}';
       final baseline = _taskReportBaseline;
       final changed = baseline != null && baseline != signature;
@@ -1481,10 +1518,22 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _sendComposer() async {
-    final text = draft.text.trim();
-    if (text.isEmpty || !ready || waiting || sending || uploading || transcribing) return;
+    final original = draft.text;
+    final text = original.trim();
+    if (_checkingSelection || text.isEmpty || !ready || waiting || sending || uploading || transcribing) return;
+    final picker = _pickerKey.currentState;
+    final choice = picker?.selection;
+    final quoted = replyQuote;
+    final attached = attachment;
+    final project = _dispatchProject;
+    if (choice != null &&
+        (!await _checkSelection(choice) || choice != picker?.selection || draft.text != original ||
+            quoted != replyQuote || attached != attachment || project != _dispatchProject)) {
+      return;
+    }
     final payload = <String, dynamic>{
       'text': text,
+      if (choice != null) 'selections': choice.wire(),
       if (widget.taskChat == null && _dispatchProject != null) 'dispatchProject': _dispatchProject!['id'],
     };
     if (replyQuote != null) payload['quote'] = replyQuote;
@@ -1507,6 +1556,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           return;
         }
         if (accepted) {
+          _pickerKey.currentState?.clear();
           draft.clear();
           setState(() {
             replyQuote = null;
@@ -1519,10 +1569,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       return;
     }
-    await _sendPayload(payload, clearComposer: true);
+    await _sendPayload(payload, clearComposer: true, choice: choice);
   }
 
-  Future<void> _sendPayload(Map<String, dynamic> payload, {bool clearComposer = false, String? replaceId, bool propagateFailure = false}) async {
+  Future<void> _sendPayload(Map<String, dynamic> payload, {ComposerSelection? choice, bool clearComposer = false, String? replaceId, bool propagateFailure = false}) async {
     if (!ready || sending || waiting) {
       if (propagateFailure) throw StateError('busy');
       return;
@@ -1557,7 +1607,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (payload['askId'] != null) '_askId': payload['askId'],
     };
     final savedPayload = Map<String, dynamic>.from(payload);
-    _payloads[localId] = Map<String, dynamic>.from(savedPayload);
+    // Only the in-memory retry copy retains the local scope, never the wire payload.
+    _payloads[localId] = {...savedPayload, '_localChoice': ?choice};
     _lastPayload = savedPayload;
     setState(() {
       if (replaceId != null) {
@@ -1573,6 +1624,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _activeId = null;
       if (clearComposer) {
         _dispatchProject = null;
+        _pickerKey.currentState?.clear();
         draft.clear();
         attachment = null;
         replyQuote = null;
@@ -1636,7 +1688,10 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           waiting = false;
           _activeId = null;
           if (clearComposer) {
-            if (draft.text.isEmpty) draft.text = text;
+            if (draft.text.isEmpty) {
+            draft.text = text;
+            _pickerKey.currentState?.restore(choice);
+          }
             attachment ??= currentAttachment;
             replyQuote ??= currentQuote;
           }
@@ -1652,13 +1707,16 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (uncertain || savedPayload['askId'] != null || savedPayload['dispatchProject'] != null) {
         optimistic['recovery'] = 'reconcile';
       }
-      _payloads[localId] = Map<String, dynamic>.from(savedPayload);
+      _payloads[localId] = {...savedPayload, '_localChoice': ?choice};
       setState(() {
         sending = false;
         waiting = false;
         _activeId = null;
         if (clearComposer && !uncertain) {
-          if (draft.text.isEmpty) draft.text = text;
+          if (draft.text.isEmpty) {
+            draft.text = text;
+            _pickerKey.currentState?.restore(choice);
+          }
           attachment ??= currentAttachment;
           replyQuote ??= currentQuote;
         }
@@ -1666,7 +1724,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (uncertain) {
         _showError(label('提交结果未知，请先核对会话，避免重复操作', 'Check history before sending again'));
       } else if (errorCode != null) {
-        _showError(_attachmentError(errorCode));
+        _showError(errorCode == 'selection_changed' ? reselectMessage : _attachmentError(errorCode));
       } else {
         _showError(label('发送失败，已保留输入', 'Could not send; input kept'));
       }
@@ -1691,13 +1749,20 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     return payload;
   }
 
-  void _retry(BunnyData row) {
+  void _retry(BunnyData row) async {
     if (row['permissionDecision'] == true || _payloads['${row['id']}']?['permission'] != null) return;
     if (sending || waiting || !ready) return;
     if (!chatRecovery(row, label).retry) return;
     final payload = _payloadForRow(row);
     if (payload['permission'] != null || payload['askId'] != null || payload['file'] != null) return;
-    _sendPayload(payload, replaceId: '${row['id']}');
+    final choice = payload.remove('_localChoice') as ComposerSelection?;
+    if (choice != null && (!await _checkSelection(choice) ||
+        _payloads['${row['id']}']?['_localChoice'] != choice)) {
+      return;
+    }
+    final clear = choice != null && choice == _pickerKey.currentState?.selection &&
+        draft.text.trim() == payload['text'] && attachment == null && replyQuote == payload['quote'] && _dispatchProject == null;
+    await _sendPayload(payload, replaceId: '${row['id']}', choice: choice, clearComposer: clear);
   }
 
   Future<Map<String,dynamic>> _browserCall(String action,[Map<String,dynamic>? body]) async {
@@ -1906,6 +1971,8 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _attachMenu() async {
     if (!ready || waiting || sending || uploading || transcribing) return;
     var camera = false, project = false;
+    String? selectionKind;
+    _pickerKey.currentState?.close();
     final kind = await showBunnySheet<BunnyAttachmentKind>(
       context: context,
       isScrollControlled: true,
@@ -1915,6 +1982,18 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           shrinkWrap: true,
           children: [
             _heading(label('添加附件', 'Attach')),
+            Wrap(children: [
+              for (final kind in ['skill', 'plugin'])
+                TextButton.icon(
+                  key: Key('bunny.attach.$kind'),
+                  icon: Icon(kind == 'skill' ? Icons.bolt_outlined : Icons.extension_outlined),
+                  label: Text(kind == 'skill' ? label('技能', 'Skills') : label('插件', 'Plugins')),
+                  onPressed: () {
+                    selectionKind = kind;
+                    Navigator.pop(context);
+                  },
+                ),
+            ]),
             if (widget.taskChat == null)
               ListTile(
                 key: const Key('bunny.attach.project'),
@@ -1961,6 +2040,7 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ),
       ),
     );
+    if (mounted && selectionKind != null) await _pickerKey.currentState?.open(selectionKind!);
     if (mounted && project) return _chooseDispatchProject();
     if (kind != null && mounted) await _pickAttachment(kind, camera: camera);
   }
@@ -2345,7 +2425,13 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       ));
       if (!mounted || ok != true) return;
       await _taskCall('spaces', {'op':'fresh','id':state['selected'],'revision':state['revision']});
-      if (mounted) setState(() => _dispatchProject = null);
+      if (mounted) {
+        setState(() {
+          _segment++;
+          _dispatchProject = null;
+        });
+        _pickerKey.currentState?.clear();
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnyChiefSaved)));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.bunnySpaceFailure)));
@@ -3110,33 +3196,39 @@ class _BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                     onPressed: _chooseDispatchProject,
                   ),
                 ),
-              TextField(
-                key: widget.taskChat == null ? const Key('bunny.draft') : const Key('bunny.task.append.field'),
-                controller: draft,
-                focusNode: _draftFocus,
-                keyboardType: TextInputType.multiline,
-                textInputAction: TextInputAction.newline,
-                style: style,
-                enabled: !busy && (widget.taskChat == null || !sending),
-                minLines: 1,
-                maxLines: maxLines,
-                maxLength: 16000,
-                onTap: () {
-                  if (selectedId != null) setState(() => selectedId = null);
-                },
-                decoration: InputDecoration(
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  counterText: '',
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                  hintMaxLines: 1,
-                  hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 16),
-                  hintText: widget.taskChat == null
-                      ? label('给 Bunny 发消息', 'Message Bunny')
-                      : lookupL10n(Localizations.localeOf(context)).bunnyWorkspaceSend,
+              ComposerPicker(
+                key: _pickerKey,
+                draft: draft,
+                session: widget.taskChat?.sessionId ?? 'main:$_segment',
+                read: _readComposerCatalog,
+                child: TextField(
+                  key: widget.taskChat == null ? const Key('bunny.draft') : const Key('bunny.task.append.field'),
+                  controller: draft,
+                  focusNode: _draftFocus,
+                  keyboardType: TextInputType.multiline,
+                  textInputAction: TextInputAction.newline,
+                  style: style,
+                  enabled: !busy && (widget.taskChat == null || !sending),
+                  minLines: 1,
+                  maxLines: maxLines,
+                  maxLength: 16000,
+                  onTap: () {
+                    if (selectedId != null) setState(() => selectedId = null);
+                  },
+                  decoration: InputDecoration(
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    hintMaxLines: 1,
+                    hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 16),
+                    hintText: widget.taskChat == null
+                        ? label('给 Bunny 发消息', 'Message Bunny')
+                        : lookupL10n(Localizations.localeOf(context)).bunnyWorkspaceSend,
+                  ),
                 ),
               ),
               LayoutBuilder(builder: (context, box) => Row(

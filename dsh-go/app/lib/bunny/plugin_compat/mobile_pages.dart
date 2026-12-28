@@ -458,6 +458,12 @@ Widget mobileMarket(MobileAdmin admin) => BunnyMarketPage(
   importPage: (mode) => GitImportPage(admin: admin, mode: mode),
   admin: admin,
   skills: (_) => MobileSkills(admin: admin),
+  localFirst: true,
+  accountPage: (_) => const MobileAccountPage(),
+  servicePage: (plugin, id) => Scaffold(
+    appBar: AppBar(title: const Text('连接器')),
+    body: SafeArea(child: MobileMcpPage(admin: admin, plugin: plugin, serviceId: id)),
+  ),
   connectors: (_) => MobileMcpPage(admin: admin),
 );
 
