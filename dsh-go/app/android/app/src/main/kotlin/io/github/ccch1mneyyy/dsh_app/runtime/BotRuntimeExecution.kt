@@ -153,7 +153,10 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                 val snapshots = RuntimeSnapshotHost.open(context, source, uid, session).also { snapshotHost = it }
                 val localEpoch = BunnyLocalFileRegistry.beginRuntime()
                 this.localEpoch = localEpoch
-                val local = BunnyLocalFileHost(Process.myUid(), uid, target, localEpoch).also { localHost = it }
+                val local = BunnyLocalFileHost(Process.myUid(), uid, target, localEpoch,
+                    pluginBinding = if (preview) ({
+                        io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.pluginBinding(context)
+                    }) else null).also { localHost = it }
                 val descriptor = RuntimeDescriptorSession("/mbot-code/runtime.mjs", assets.pinCommit,
                     run.port, run.token, catalogJson = catalog)
                 RuntimeDescriptor.writeForTransfer(File(context.noBackupFilesDir, "minimax-bot-descriptor"), descriptor).use { descriptorFile ->

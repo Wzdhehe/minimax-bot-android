@@ -23,6 +23,7 @@ jmethodID file_move_method = nullptr;
 jmethodID file_remove_method = nullptr;
 jmethodID file_append_method = nullptr;
 #ifdef MBOT_PRODUCT_NODE
+jmethodID plugin_binding_method = nullptr;
 jmethodID bunny_info_method = nullptr;
 jmethodID bunny_task_method = nullptr;
 jmethodID bunny_read_method = nullptr;
@@ -550,6 +551,28 @@ void RemoveFile(const v8::FunctionCallbackInfo<v8::Value>& args) { CommitFile(ar
 void AppendFile(const v8::FunctionCallbackInfo<v8::Value>& args) { CommitFile(args, 7); }
 #ifdef MBOT_PRODUCT_NODE
 #include "synchronous_files.inc"
+// The Node thread runs inside StartProduct. Only an opaque host snapshot
+// crosses this boundary, with no JavaScript-controlled request parameters.
+void PluginBinding(const v8::FunctionCallbackInfo<v8::Value>& args) {
+  JNIEnv* env = nullptr;
+  if (args.Length() != 0 || !dispatcher ||
+      java_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) return;
+  auto value = static_cast<jstring>(env->CallObjectMethod(dispatcher, plugin_binding_method));
+  if (env->ExceptionCheck()) { env->ExceptionClear(); return; }
+  if (!value) return;
+  const jsize length = env->GetStringLength(value);
+  if (length >= 3 && length <= 321) {
+    jchar data[321];
+    env->GetStringRegion(value, 0, length, data);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    else {
+      v8::Local<v8::String> text;
+      if (v8::String::NewFromTwoByte(args.GetIsolate(), data, v8::NewStringType::kNormal, length).ToLocal(&text))
+        args.GetReturnValue().Set(text);
+    }
+  }
+  env->DeleteLocalRef(value);
+}
 #endif
 void InitializeFiles(v8::Local<v8::Object> exports, v8::Local<v8::Value>, v8::Local<v8::Context> context, void*) {
   auto* isolate = context->GetIsolate();
@@ -565,6 +588,7 @@ void InitializeFiles(v8::Local<v8::Object> exports, v8::Local<v8::Value>, v8::Lo
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "readSync"), v8::Function::New(context, ReadFileSync).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "replaceSync"), v8::Function::New(context, ReplaceFileSync).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "removeSync"), v8::Function::New(context, RemoveFileSync).ToLocalChecked()).Check();
+  exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyPluginBinding"), v8::Function::New(context, PluginBinding).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyInfo"), v8::Function::New(context, BunnyInfo).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyTaskGrant"), v8::Function::New(context, BunnyTaskGrant).ToLocalChecked()).Check();
   exports->Set(context, v8::String::NewFromUtf8Literal(isolate, "bunnyRead"), v8::Function::New(context, BunnyRead).ToLocalChecked()).Check();
@@ -657,11 +681,12 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
   failure_method = env->GetMethodID(type, "reportFailure", "(Ljava/lang/String;)V");
   progress_method = env->GetMethodID(type, "reportStartupPhase", "(Ljava/lang/String;)Z");
   wait_stop_method = env->GetMethodID(type, "waitForStop", "()I");
+  plugin_binding_method = env->GetMethodID(type, "bunnyPluginBinding", "()Ljava/lang/String;");
   bunny_task_method = env->GetMethodID(type, "bunnyTaskGrant", "(Ljava/lang/String;)Ljava/lang/String;");
   bunny_info_method = env->GetMethodID(type, "bunnyLocalInfo", "(Ljava/lang/String;)Ljava/lang/String;");
   bunny_read_method = env->GetMethodID(type, "bunnyLocalRead", "(Ljava/lang/String;JI)Ljava/lang/Object;");
   if (!asset_read_method || !ready_method || !failure_method || !wait_stop_method || !progress_method ||
-      !bunny_task_method || !bunny_info_method || !bunny_read_method) return JNI_ERR;
+      !plugin_binding_method || !bunny_task_method || !bunny_info_method || !bunny_read_method) return JNI_ERR;
   JNINativeMethod method{const_cast<char*>("start"),
       const_cast<char*>("(Ljava/lang/String;IILjava/lang/String;[I)I"), reinterpret_cast<void*>(StartProduct)};
 #else

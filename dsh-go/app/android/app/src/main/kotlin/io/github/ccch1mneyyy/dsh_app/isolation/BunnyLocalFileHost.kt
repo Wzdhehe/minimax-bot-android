@@ -22,6 +22,7 @@ internal class BunnyLocalFileHost(
     private val isolatedUid: Int,
     private val peer: IBinder,
     private val epoch: Long,
+    private val pluginBinding: (() -> String)? = null,
 ) : Binder(), Closeable {
     val session = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     private val closed = AtomicBoolean(false)
@@ -33,7 +34,8 @@ internal class BunnyLocalFileHost(
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-        if (code != BunnyLocalFileWire.INFO && code != BunnyLocalFileWire.READ && code != BunnyLocalFileWire.TASK) return super.onTransact(code, data, reply, flags)
+        if (code != BunnyLocalFileWire.INFO && code != BunnyLocalFileWire.READ && code != BunnyLocalFileWire.TASK &&
+            code != BunnyLocalFileWire.PLUGIN_BINDING) return super.onTransact(code, data, reply, flags)
         val uid = getCallingUid()
         if (reply == null) return true
         var acquired = false
@@ -50,6 +52,24 @@ internal class BunnyLocalFileHost(
             if (nonce == null || nonce.length != 64 ||
                 !MessageDigest.isEqual(session.toByteArray(Charsets.US_ASCII), nonce.toByteArray(Charsets.UTF_8))) {
                 respondError(reply, "local_file_unavailable")
+                return true
+            }
+            // Independent read-only operation on the authenticated Binder.
+            // No file id, requested owner, or client parameters are accepted.
+            if (code == BunnyLocalFileWire.PLUGIN_BINDING) {
+                if (pluginBinding == null || closed.get() || data.dataAvail() != 0 || !slots.tryAcquire()) {
+                    respondError(reply, "local_file_unavailable")
+                    return true
+                }
+                acquired = true
+                callingIdentity = clearCallingIdentity()
+                val binding = pluginBinding.invoke()
+                if (closed.get() || binding.length !in 3..321) respondError(reply, "local_file_unavailable")
+                else {
+                    reset(reply)
+                    reply.writeString("ok")
+                    reply.writeString(binding)
+                }
                 return true
             }
             val fileId = data.readString()

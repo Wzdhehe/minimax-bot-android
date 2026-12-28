@@ -138,3 +138,75 @@ test('queued, pre-publish, in-publish and ABA fences prevent stale writes or com
   assert.equal(JSON.parse(stale).error,'SKILL_UNAVAILABLE');
   assert.equal(turn.loaded(name),false);
 });
+
+import {createHash} from 'node:crypto';
+import {parsePluginArchive} from './official.generated.mjs';
+
+test('market authorization result is fenced at download start, in-flight update and relogin',async t=>{
+  const f=fixture(t);
+  const published=[];
+  const store=await f.open((rows,lease)=>published.push([lease.owner,rows.length]));
+  function market(version,body){
+    const source=install(version,body);
+    const bytes=Buffer.from(source.bytes,'base64');
+    return {...source,kind:'market',version,expires:Date.now()+60000,
+      sha:createHash('sha256').update(bytes).digest('hex'),digest:parsePluginArchive(bytes).digest.contentDigest};
+  }
+  const ticket=store.ticket(), download=Promise.withResolvers();
+  const late=download.promise.then(pkg=>store.request(pkg,{ticket}));
+  f.login('profile-B');
+  download.resolve(market('1.0.0','A_ONLY'));
+  await assert.rejects(late,/ACCOUNT_CHANGED/);
+  assert.equal(published.length,0);
+  await store.request(market('2.0.0','B_ONLY'));
+  await store.request(enable);
+  assert.match(await load(store.turn('t')), /B_ONLY/);
+  assert.equal((await list(store))[0].canRollback,undefined);
+  const previous=store.ticket();
+  f.login('profile-A');
+  assert.deepEqual(await list(store),[]);
+  await store.request(market('1.0.0','A_ONLY'));
+  await store.request(enable);
+  assert.match(await load(store.turn('t')), /A_ONLY/);
+  await assert.rejects(store.request({op:'delete',id},{ticket:previous}),/ACCOUNT_CHANGED/);
+  assert.equal((await list(store))[0].version,'1.0.0');
+});
+
+test('device and standalone skill edits do not republish remote snapshot or transfer receipts',async t=>{
+  const f=fixture(t);
+  let count=0;
+  const s=await f.open(()=>{count++;});
+  await s.request(install('1.0.0','A'));
+  await s.request(enable);
+  const before=count;
+  const turn=s.turn('t');
+  await load(turn);
+  const pick=s.composerCatalog('assistant').find(x=>x.kind==='skill');
+  await s.request({op:'install',kind:'user',bytes:Buffer.from('---\nname: separate\ndescription: synthetic\n---\nONLY_A').toString('base64')});
+  await s.request({op:'enable',id:'skill:separate',enabled:true});
+  await s.request({op:'enable',id:'skill:code-review',enabled:true});
+  assert.equal(count,before);
+  assert.ok(turn.loaded(name));
+  assert.equal(s.resolveSelections('assistant',[selectItem(pick)]).length,1);
+  f.login('profile-B');
+  await s.refresh();
+  assert.equal(count,before+1);
+  assert.ok(!s.composerCatalog('assistant').some(x=>x.name==='separate'));
+  assert.ok(s.composerCatalog('assistant').some(x=>x.name==='code-review'));
+  assert.equal(turn.loaded(name),false);
+});
+
+test('switch at SQLite write barrier rolls back package and backup without publishing A into B',async t=>{
+  const f=fixture(t),published=[];
+  const s=await f.open((rows,lease)=>published.push(lease.owner));
+  await s.request(install('1.0.0','FIRST'));
+  f.db.function('switch_owner',()=>{f.login('profile-B');return 1;});
+  f.db.exec('CREATE TEMP TRIGGER change_identity AFTER INSERT ON bunny_mobile_plugins_v12 BEGIN SELECT switch_owner(); END');
+  await assert.rejects(s.request(install('2.0.0','LATE','1.0.0')),/ACCOUNT_CHANGED/);
+  f.db.exec('DROP TRIGGER change_identity');
+  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM bunny_local_previous_v12').get().n,0);
+  assert.equal(published.filter(x=>x==='profile-B').length,0);
+  assert.deepEqual(await list(s),[]);
+  f.login('profile-A');
+  assert.equal((await list(s))[0].version,'1.0.0');
+});

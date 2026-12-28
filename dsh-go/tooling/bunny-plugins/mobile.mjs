@@ -224,6 +224,8 @@ async function openStore(db,remote,publish,bound,live=()=>true) {
     const next=new Map(records);
     if(r)next.set(id,r);else next.delete(id);
     const previous=snapshot(records), candidate=snapshot(next);
+    // A user skill or device switch changes the local catalog only.
+    if(bound && JSON.stringify(previous)===JSON.stringify(candidate)){write();return;}
     publishing=true;
     try {
       try { guard(); await publish(candidate); }
