@@ -2,6 +2,7 @@
 export { createLocalMavisCronAdapter, parseOnceRunAtMs } from "./official.generated.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import {fileTools,readFileTool} from './skill-files.mjs';
+import {scopedRows,ownedPlugins} from './owner-store.mjs';
 import {marketCache} from './market-cache.mjs';
 import {parse as parseYaml} from "yaml";
 import {compactSkill, capabilities, updatePlan} from './skill-snapshot.mjs';
@@ -111,7 +112,15 @@ async function parse(kind, bytes, digest) {
 }
 
 // Read-only snapshot for synchronous model turns. Only one owner per SQLite handle.
-export async function mobilePlugins(db, remote = false, publish) {
+export async function mobilePlugins(db, remote = false, publish, host) {
+  // Single-user standalone readers retain the V1 ABI. Preview always supplies
+  // a trusted reader, including offline mode, and never opens the V1 catalog.
+  if(host===undefined)return openStore(db,remote,publish);
+  check(typeof host?.binding==='function','ACCOUNT_CHANGED');
+  return ownedPlugins(host.binding,(bound,sync,live)=>openStore(db,remote,sync,bound,live),publish);
+}
+
+async function openStore(db,remote,publish,bound,live=()=>true) {
   await fs.mkdir("/scratch", { recursive: true });
   db.exec(
     "CREATE TABLE IF NOT EXISTS bunny_mobile_plugins_v1 (id TEXT PRIMARY KEY, body TEXT NOT NULL, checksum TEXT NOT NULL)",
@@ -124,10 +133,11 @@ export async function mobilePlugins(db, remote = false, publish) {
   // retain marketplace downloads, grants or session receipts for rollback.
   db.exec("CREATE TABLE IF NOT EXISTS bunny_local_previous_v1(id TEXT PRIMARY KEY, target TEXT NOT NULL, body TEXT NOT NULL, checksum TEXT NOT NULL, size INTEGER NOT NULL)");
   const dropPrevious=db.prepare("DELETE FROM bunny_local_previous_v1 WHERE id=?");
-  function atomic(write) {
+  function atomic(write,guard) {
     db.exec("SAVEPOINT bunny_install");
     try {
       write();
+      guard();
       db.exec("RELEASE bunny_install");
     } catch(error) {
       db.exec("ROLLBACK TO bunny_install; RELEASE bunny_install");
@@ -199,7 +209,7 @@ export async function mobilePlugins(db, remote = false, publish) {
   const checksums=new Map();
   const persisted=db.prepare("SELECT checksum FROM bunny_mobile_plugins_v1 WHERE id=?");
   function currentRow(id) {
-    if(persisted.get(id)?.checksum!==checksums.get(id)){
+    if(rows.checksum(id)?.checksum!==checksums.get(id)){
       // A different writer won. Require a reload instead of advertising stale data.
       outdated=desynced=true;
       throw Error("CONFLICT");
@@ -216,13 +226,14 @@ export async function mobilePlugins(db, remote = false, publish) {
     const previous=snapshot(records), candidate=snapshot(next);
     publishing=true;
     try {
-      try { await publish(candidate); }
+      try { guard(); await publish(candidate); }
       catch (e) {
-        if (e?.beforePublish) throw e;
+        if (e?.beforePublish || e?.message==='ACCOUNT_CHANGED') throw e;
         throw Error("PLUGIN_SYNC_FAILED",{cause:e});
       }
       write();
     } catch(error) {
+      if(!live())throw Error('ACCOUNT_CHANGED');
       if(error?.beforePublish===true)throw error;
       try { await publish(outdated?[]:previous); }
       catch { desynced=true; throw Error('RUNTIME_RECOVERY_REQUIRED'); }
@@ -263,17 +274,16 @@ export async function mobilePlugins(db, remote = false, publish) {
       atomic(()=>{
         currentRow(id);
         if(backup!==undefined){
-          dropPrevious.run(id);
+          rows.drop(id);
           if(backup){
             const old=JSON.stringify(backup);
-            const used=db.prepare("SELECT coalesce(sum(size),0) AS n FROM bunny_local_previous_v1").get().n;
+            const used=rows.used();
             check(used+Buffer.byteLength(old)<=32000000,"LIMIT");
-            db.prepare("INSERT INTO bunny_local_previous_v1 VALUES(?,?,?,?,?)")
-              .run(id,revision(r.state),old,sha(old),Buffer.byteLength(old));
+            rows.backup(id,revision(r.state),old,sha(old),Buffer.byteLength(old));
           }
         }
-        save.run(id,body,checksum);
-      });
+        rows.save(id,body,checksum);
+      },guard);
       checksums.set(id,checksum);
       if(singleSkill!==undefined)forgetSkill(id,singleSkill);else forgetPackage(id);
       records.set(id,r);
@@ -292,7 +302,18 @@ export async function mobilePlugins(db, remote = false, publish) {
     } else check(scope == null, "INVALID_SKILL");
     return (["local","market"].includes(kind) ? "plugin:" : "skill:")+name;
   }
-  for (const row of db.prepare("SELECT * FROM bunny_mobile_plugins_v1").all()) {
+  const rows=bound?scopedRows(db,bound.key,idFor("builtin",core),sha):{
+    all:()=>db.prepare("SELECT * FROM bunny_mobile_plugins_v1").all(),
+    checksum:id=>persisted.get(id),
+    save:(...args)=>save.run(...args),
+    remove:id=>remove.run(id),
+    drop:id=>dropPrevious.run(id),
+    backups:()=>db.prepare("SELECT id,target FROM bunny_local_previous_v1").all(),
+    previous:id=>db.prepare("SELECT * FROM bunny_local_previous_v1 WHERE id=?").get(id),
+    used:()=>db.prepare("SELECT coalesce(sum(size),0) AS n FROM bunny_local_previous_v1").get().n,
+    backup:(...args)=>db.prepare("INSERT INTO bunny_local_previous_v1 VALUES(?,?,?,?,?)").run(...args),
+  };
+  for (const row of rows.all()) {
     checksums.set(row.id,row.checksum);
     try {
       check(sha(row.body) === row.checksum);
@@ -362,7 +383,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       const source=id.startsWith("plugin:")?pkg.info.name:state.kind;
       const content=state.kind==="builtin"?coreRevision:revision(state);
       const change=kind==="skill"?skillStamp(state,name):state.changeId;
-      const token=sha(JSON.stringify(["composer-v1",role,binding,kind,id,name,content,change]));
+      const token=sha(JSON.stringify(["composer-v1",role,...(bound?[bound.ticket]:[]),binding,kind,id,name,content,change]));
       items.push({kind,id,...(name?{name}:{}),label:display(label)||name||pkg.info.name,
         description:display(description),source,revision:token});
     }
@@ -420,7 +441,7 @@ export async function mobilePlugins(db, remote = false, publish) {
     const local = typeof sessionId === "string" && sessionId ? receipts : new ManagedSkillReceipts();
     const active = name => {
       const item = index.get(name);
-      return item && !desynced && !publishing && (cached===catalogs.get(role) || winners(role).some(s => s.enabled && s.epoch === item.epoch && s.read === item.read));
+      return item && live() && !desynced && !publishing && (cached===catalogs.get(role) || winners(role).some(s => s.enabled && s.epoch === item.epoch && s.read === item.read));
     };
     const loaded = name => local.hasLoaded(receiptKey, name) && active(name);
     const loadedSkills = () => local.loadedSkills(receiptKey).filter(loaded);
@@ -432,7 +453,7 @@ export async function mobilePlugins(db, remote = false, publish) {
         else local.clearSession(receiptKey);
       },
       get prompt() {
-        if (desynced || publishing) return "";
+        if (!live() || desynced || publishing) return "";
         // Never add a newly installed skill to a turn already in progress.
         // If the catalog changed, only keep original, still-authorized entries.
         let visible=catalog;
@@ -577,7 +598,7 @@ export async function mobilePlugins(db, remote = false, publish) {
     }
     if (op === "list") {
       // One metadata query for the whole catalogue. Only previews load the backup.
-      const previous=new Map(db.prepare("SELECT id,target FROM bunny_local_previous_v1").all()
+      const previous=new Map(rows.backups()
         .map(row=>[row.id,row.target]));
       return {
         remote:Boolean(remote),
@@ -681,7 +702,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       check(r && id.startsWith("plugin:") && a.expectedRevision===revision(r.state),"CONFLICT");
     if(op==="previewRollback" || op==="rollback"){
       check(r?.state.kind==="local","CONFLICT");
-      const row=db.prepare("SELECT * FROM bunny_local_previous_v1 WHERE id=?").get(id);
+      const row=rows.previous(id);
       check(row && row.target===revision(r.state) && sha(row.body)===row.checksum,"CONFLICT");
       const previous=JSON.parse(row.body);
       check(previous.kind==="local" && Array.isArray(previous.disabled),"CONFLICT");
@@ -705,7 +726,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       );
       await change(id,null,guard,()=>{
         guard();
-        atomic(()=>{ currentRow(id); dropPrevious.run(id); remove.run(id); });
+        atomic(()=>{ currentRow(id); rows.drop(id); rows.remove(id); },guard);
         checksums.delete(id);
         forgetPackage(id);
         records.delete(id);

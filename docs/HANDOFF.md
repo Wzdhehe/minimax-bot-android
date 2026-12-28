@@ -1412,3 +1412,6 @@ fix/v11-combined 从 42fed1c6 合入 A 7087d758、B 2802ea15、C e0d9166e。主�
 
 ## V12 A 工作台第二阶段
 新增主聊来源双向定位、只读 taskRefs、依赖派工与审批原文关联。B/C、主控见 [V12 工作台接口、测试与边界](qa/v12-workbench-runtime.md)。联合 Node 604 通过，Linux Preview workbench、chat、dispatch-browser、chief 四脚本通过。Chief 模拟草稿补齐 send_to_user，原断言保留。无 Flutter 产品改动、真机或 APK 验证。
+
+## V12 插件归属 A · 存储阶段
+fix/v12-plugin-owner 从 165bf1b2 起步。Linux 按 qa/v11-reference-recheck 9f781662 的双账号探针重现旧单库接口互读、回退和无保护迟到提交。新增受信宿主绑定模式，V12 安装和备份用稳定 owner 分区，代次隔离目录及执行回执。V1 留给旧版，不自动认领。原插件测试 85、双账号专项 3 通过。下一阶段接 Android 只读绑定、Preview 和下载前复验。
