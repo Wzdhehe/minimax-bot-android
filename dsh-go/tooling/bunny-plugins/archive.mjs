@@ -17,7 +17,7 @@ export function check(condition, code = "INVALID_PACKAGE") {
 }
 
 // Never give package files executable modes or load JS from the extraction tree.
-async function extract(data, dir, files, skillsOnly=false) {
+async function extract(data, dir, files, skillsOnly=false, select) {
   check(Buffer.isBuffer(data) && data.length <= 8 * 1024 * 1024);
   const zip = await fromBufferPromise(data, {
     lazyEntries: true,
@@ -49,7 +49,9 @@ async function extract(data, dir, files, skillsOnly=false) {
         e.uncompressedSize <= 4 * 1024 * 1024 &&
           (size += e.uncompressedSize) <= 16 * 1024 * 1024,
       );
-      if(skip){files.set(name,null);continue;}
+      // Directory discovery needs names, not skill bodies. Selection still
+      // validates the exact bytes (including CRC) before parsing or importing.
+      if(skip || (select && !select(name))){files.set(name,null);continue;}
       const chunks = [];
       let length = 0;
       for await (const part of await zip.openReadStreamPromise(e)) {
@@ -198,7 +200,13 @@ import { zipSync } from "fflate";
 export async function repository(data, kind, subdir, selected) {
   check(kind === "local" || kind === "user");
   const files = new Map();
-  await extract(data, null, files, kind==="user");
+  const relative=[subdir,selected].filter(x=>x && x!==".").join("/");
+  await extract(data, null, files, kind==="user",name=>{
+    const path=name.slice(name.indexOf("/")+1);
+    if(kind==="user")return selected!==undefined && path===(relative?relative+"/":"")+"SKILL.md";
+    if(selected!==undefined)return true;
+    return path.endsWith(".minimax-plugin/marketplace.json") || path.endsWith(".minimax-plugin/plugin.json");
+  });
   const wrapper = files.keys().next().value?.split("/")[0];
   check(wrapper && [...files.keys()].every(k => k.startsWith(wrapper + "/")));
   const base = wrapper + "/" + (subdir ? subdir + "/" : "");

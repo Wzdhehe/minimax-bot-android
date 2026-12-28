@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export { createLocalMavisCronAdapter, parseOnceRunAtMs } from "./official.generated.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {fileTools,readFileTool} from './skill-files.mjs';
 import {marketCache} from './market-cache.mjs';
 import {parse as parseYaml} from "yaml";
@@ -114,6 +114,20 @@ export async function mobilePlugins(db, remote = false, publish) {
     "INSERT OR REPLACE INTO bunny_mobile_plugins_v1(id,body,checksum) VALUES(?,?,?)",
   );
   const remove = db.prepare("DELETE FROM bunny_mobile_plugins_v1 WHERE id=?");
+  // One prior local package per id. Keep it off the startup path. Never
+  // retain marketplace downloads, grants or session receipts for rollback.
+  db.exec("CREATE TABLE IF NOT EXISTS bunny_local_previous_v1(id TEXT PRIMARY KEY, target TEXT NOT NULL, body TEXT NOT NULL, checksum TEXT NOT NULL, size INTEGER NOT NULL)");
+  const dropPrevious=db.prepare("DELETE FROM bunny_local_previous_v1 WHERE id=?");
+  function atomic(write) {
+    db.exec("SAVEPOINT bunny_install");
+    try {
+      write();
+      db.exec("RELEASE bunny_install");
+    } catch(error) {
+      db.exec("ROLLBACK TO bunny_install; RELEASE bunny_install");
+      throw error;
+    }
+  }
   const records = new Map(),
     broken = new Set();
   // Process-local only. Never infer a receipt from a model message or an approval.
@@ -141,6 +155,14 @@ export async function mobilePlugins(db, remote = false, publish) {
   }
   const builtin = Buffer.from(BUNNY_CODE_REVIEW);
   const cache=marketCache(db);
+  // At most one revision per live package. Never hash a ZIP on list()/turn().
+  const revisions=new WeakMap();
+  function revision(state) {
+    if(state.digest)return state.digest;
+    if(!revisions.has(state))revisions.set(state,sha(state.restoreId ? state.restoreId+':'+state.bytes : state.bytes));
+    return revisions.get(state);
+  }
+  const catalogs=new Map();
   let publishing=false,desynced=false;
   // Publish a private candidate. Never hold a SQLite transaction over async
   // callbacks on the shared host connection. The durable row is committed last.
@@ -164,7 +186,8 @@ export async function mobilePlugins(db, remote = false, publish) {
       throw error;
     } finally {publishing=false;}
   }
-  function commit(id, r, expires) {
+  function commit(id, r, expires, backup) {
+    if(id.startsWith("plugin:"))revision(r.state);
     const body = JSON.stringify(r.state);
     check(
       Buffer.byteLength(body) <= 12000000 &&
@@ -177,9 +200,22 @@ export async function mobilePlugins(db, remote = false, publish) {
     check(total <= 32000000, "LIMIT");
     return change(id,r,()=>{
       if(expires!==undefined)check(expires>Date.now(),'ARCHIVE_MISMATCH');
-      save.run(id,body,sha(body));
+      atomic(()=>{
+        if(backup!==undefined){
+          dropPrevious.run(id);
+          if(backup){
+            const old=JSON.stringify(backup);
+            const used=db.prepare("SELECT coalesce(sum(size),0) AS n FROM bunny_local_previous_v1").get().n;
+            check(used+Buffer.byteLength(old)<=32000000,"LIMIT");
+            db.prepare("INSERT INTO bunny_local_previous_v1 VALUES(?,?,?,?,?)")
+              .run(id,revision(r.state),old,sha(old),Buffer.byteLength(old));
+          }
+        }
+        save.run(id,body,sha(body));
+      });
       forgetPackage(id);
       records.set(id,r);
+      catalogs.clear();
     });
   }
   const core = await parse("builtin", builtin);
@@ -207,6 +243,7 @@ export async function mobilePlugins(db, remote = false, publish) {
         state.digest,
       );
       check(idFor(state.kind, pkg, state.scope) === row.id);
+      if(row.id.startsWith("plugin:"))revision(state);
       records.set(row.id, { state, pkg });
     } catch {
       broken.add(row.id);
@@ -249,26 +286,30 @@ export async function mobilePlugins(db, remote = false, publish) {
   }
   function turn(sessionId = Symbol(), role="assistant") {
     check(["assistant","task"].includes(role),"INVALID_ACTION");
-    const selected = winners(role);
+    if(desynced || publishing)return null;
+    let cached=catalogs.get(role);
+    if(!cached){
+      const selected=winners(role);
+      const {catalog}=renderAvailableSkillsCatalog(
+        selected.map(s=>({
+          name:s.name,description:s.description,firstDescriptionLine:s.description,
+          locationUri:"skill://mobile/"+encodeURIComponent(s.name),sourceExternal:true,
+        })),
+        {budgetChars:6000,externalDescriptionChars:160},
+      );
+      cached={selected,catalog,index:new Map(selected.map(s=>[s.name,s]))};
+      catalogs.set(role,cached);
+    }
+    const {selected,catalog,index}=cached;
     const receiptKey = typeof sessionId === "string" && sessionId ? JSON.stringify([role,sessionId]) : sessionId;
     if (!selected.length) return null;
     const local = typeof sessionId === "string" && sessionId ? receipts : new ManagedSkillReceipts();
     const active = name => {
-      const item = selected.find(s => s.name === name);
-      return item && winners(role).some(s => s.enabled && s.epoch === item.epoch && s.read === item.read);
+      const item = index.get(name);
+      return item && !desynced && !publishing && (cached===catalogs.get(role) || winners(role).some(s => s.enabled && s.epoch === item.epoch && s.read === item.read));
     };
     const loaded = name => local.hasLoaded(receiptKey, name) && active(name);
     const loadedSkills = () => local.loadedSkills(receiptKey).filter(loaded);
-    const { catalog } = renderAvailableSkillsCatalog(
-      selected.map((s) => ({
-        name: s.name,
-        description: s.description,
-        firstDescriptionLine: s.description,
-        locationUri: "skill://mobile/" + encodeURIComponent(s.name),
-        sourceExternal: true,
-      })),
-      { budgetChars: 6000, externalDescriptionChars: 160 },
-    );
     return {
       loaded,
       loadedSkills,
@@ -294,7 +335,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       },
       fileTools,
       file(action,args){
-        const item=selected.find(s=>s.name===args?.name);
+        const item=index.get(args?.name);
         if(!item || !active(item.name))
           return JSON.stringify({ok:false,error:'SKILL_UNAVAILABLE'});
         if(!local.hasLoaded(receiptKey,item.name)) return JSON.stringify({ok:false,error:'SKILL_REQUIRED',skill:item.name});
@@ -302,13 +343,13 @@ export async function mobilePlugins(db, remote = false, publish) {
       },
       bundle(name, file) {
         if (!loaded(name)) return;
-        const item = selected.find(s => s.name === name)?.expand?.();
+        const item = index.get(name)?.expand?.();
         const source = item?.scripts?.get(file);
         if (!source || !item.resources) return;
         return {source, files: item.resources.filter(f => f.path !== "scripts/" + file)};
       },
       script(name, file) {
-        const item=selected.find(s=>s.name===name);
+        const item=index.get(name);
         return loaded(name) ? item.expand?.().scripts.get(file) : undefined;
       },
       async load(args, invoke) {
@@ -333,7 +374,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       read(args) {
         if (!active(args?.name) || Object.keys(args).length !== 1)
           return JSON.stringify({ok:false,error:"SKILL_UNAVAILABLE"});
-        const entry = selected.find(s => s.name === args.name);
+        const entry = index.get(args.name);
         const item = entry.expand?.() ?? entry;
         return JSON.stringify({
           ok: true,
@@ -347,7 +388,7 @@ export async function mobilePlugins(db, remote = false, publish) {
       },
     };
   }
-  async function request(a,origin) {
+  async function request(a,origin,verified) {
     const { op, id, name } = a;
     if(op==='marketPage') return cache(a);
     if(desynced){
@@ -374,13 +415,13 @@ export async function mobilePlugins(db, remote = false, publish) {
         check(git && a.kind==="local" && prev.state.git?.host===git.host && prev.state.git.repo.toLowerCase()===git.repo.toLowerCase() &&
           prev.state.git.path===git.path,"CONFLICT");
         next.previous=prev.pkg.info.version;
-        plan=await request({...next,op:"previewUpdate"});
+        plan=await request({...next,op:"previewUpdate"},git,pkg);
       }
       const digest=git ? sha(JSON.stringify([git,sha(result),plan?.revision])) : sha(result);
       if(!a.confirm)return {digest,name:pkg.info.name,version:pkg.info.version,skills:pkg.skills.map(s=>s.name),
         unsupported:pkg.info.unsupported,...plan};
       check(a.confirm===digest && a.expectedRevision===plan?.revision,"CONFLICT");
-      return request({...next,op:"install",expectedRevision:plan?.revision},git);
+      return request({...next,op:"install",expectedRevision:plan?.revision},git,pkg);
     }
     if (op === "versions") {
       check(Array.isArray(a.entries) && a.entries.length <= 1000);
@@ -412,7 +453,7 @@ export async function mobilePlugins(db, remote = false, publish) {
             enabled: r.state.enabled,
             source: r.state.kind,
             ...(r.state.git?{git:{...r.state.git}}:{}),
-            revision:r.state.digest || sha(r.state.bytes),
+            revision:revision(r.state),
             mobile: true,
             added:r.state.added??[],
             scriptCount:r.pkg.skills.reduce((n,s)=>n+(s.runnable?s.files.length:0),0),
@@ -446,7 +487,7 @@ export async function mobilePlugins(db, remote = false, publish) {
             /^sha256-tree-v1:[a-f0-9]{64}$/.test(digest),
           "ARCHIVE_MISMATCH",
         );
-      const pkg = await parse(
+      const pkg = verified ?? await parse(
         kind,
         data,
         kind === "market" ? digest : undefined,
@@ -472,10 +513,14 @@ export async function mobilePlugins(db, remote = false, publish) {
               a.previous === prev.pkg.info.version)),
         "CONFLICT",
       );
-      if (a.expectedRevision != null) check(prev && a.expectedRevision===sha(prev.state.bytes),"CONFLICT");
+      // Only repository() may update a repository installation. Its origin
+      // argument is private and cannot be supplied in the JSON request.
+      if(prev?.state.git)check(origin,"CONFLICT");
+      const review=prev && sha(JSON.stringify([key,kind,revision(prev.state),sha(bytes),origin]));
+      if (a.expectedRevision != null) check(prev && a.expectedRevision===review,"CONFLICT");
       if (op === "previewUpdate") {
         check(prev && a.previous === prev.pkg.info.version,"CONFLICT");
-        return {...updatePlan(prev.pkg,pkg), revision:sha(prev.state.bytes)};
+        return {...updatePlan(prev.pkg,pkg), revision:review};
       }
       const old=new Set(prev?capabilities(prev.pkg):[]);
       await commit(key, {
@@ -490,19 +535,39 @@ export async function mobilePlugins(db, remote = false, publish) {
           ...(kind === "market" ? { digest } : {}),
         },
         pkg,
-      },kind==="market"?a.expires:undefined);
+      },kind==="market"?a.expires:undefined,kind==="local" && prev ? prev.state : null);
       return { id: key };
     }
     const r = records.get(id);
+    if(op==="previewRollback" || op==="rollback"){
+      check(r?.state.kind==="local","CONFLICT");
+      const row=db.prepare("SELECT * FROM bunny_local_previous_v1 WHERE id=?").get(id);
+      check(row && row.target===revision(r.state) && sha(row.body)===row.checksum,"CONFLICT");
+      const previous=JSON.parse(row.body);
+      check(previous.kind==="local" && Array.isArray(previous.disabled),"CONFLICT");
+      const pkg=await parse("local",decode(previous.bytes));
+      check(idFor("local",pkg)===id && semver.lt(pkg.info.version,r.pkg.info.version),"CONFLICT");
+      const review=sha(JSON.stringify(["rollback",id,row.target,row.checksum]));
+      const plan=updatePlan(r.pkg,pkg);
+      if(op==="previewRollback")return {...plan,revision:review};
+      check(a.expectedRevision===review,"CONFLICT");
+      // Do not revive a disabled skill or any former publication on restore.
+      const disabled=new Set([...previous.disabled,...r.state.disabled]);
+      const state={...previous,restoreId:randomUUID(),enabled:false,added:plan.added,
+        disabled:pkg.skills.map(s=>s.name).filter(n=>disabled.has(n))};
+      await commit(id,{state,pkg},undefined,null);
+      return {id};
+    }
     if (op === "delete") {
       check(
         broken.has(id) || (r && r.state.kind !== "builtin"),
         "NOT_REMOVABLE",
       );
       await change(id,null,()=>{
-        remove.run(id);
+        atomic(()=>{ dropPrevious.run(id); remove.run(id); });
         forgetPackage(id);
         records.delete(id);
+        catalogs.clear();
         broken.delete(id);
       });
       return {};
@@ -518,11 +583,13 @@ export async function mobilePlugins(db, remote = false, publish) {
         "PLUGIN_DISABLED",
       );
       const disabled = new Set(state.disabled);
+      if(disabled.has(name)===!a.enabled)return {};
       if (a.enabled) disabled.delete(name);
       else disabled.add(name);
       state.disabled = [...disabled];
     } else {
       check(!a.enabled || r.pkg.skills.length || (remote && r.pkg.servers?.length), "UNSUPPORTED");
+      if(state.enabled===a.enabled)return {};
       state.enabled = a.enabled;
     }
     await commit(id, { state, pkg: r.pkg });
@@ -530,7 +597,7 @@ export async function mobilePlugins(db, remote = false, publish) {
   }
   function snapshot(records) {
       return [...records].filter(([k])=>k.startsWith("plugin:")).map(([, {pkg,state}])=>({
-        name:pkg.info.name, revision:state.digest || sha(state.bytes), enabled:state.enabled,
+        name:pkg.info.name, revision:revision(state), enabled:state.enabled,
         hooks:[], // Package commands are not part of the Android execution profile.
         skills:pkg.skills.filter(s=>!state.disabled.includes(s.name)).map(s=>s.name),
         servers:pkg.servers.flatMap(s=>{

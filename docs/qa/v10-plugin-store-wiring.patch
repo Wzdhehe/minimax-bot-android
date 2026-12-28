@@ -1,0 +1,17 @@
+--- a/dsh-go/tooling/android-node-probe/test-bunny-mcp-chain-preview.py
++++ b/dsh-go/tooling/android-node-probe/test-bunny-mcp-chain-preview.py
+@@ -97,3 +97,3 @@
+                             if len(calls)==3:
+-                                response('Connector discovery complete')
++                                action('send_to_user',dict(content=['Connector discovery complete'],end_turn=True))
+                                 return
+@@ -117,3 +117,3 @@
+                 reply(events=[dict(title='private-calendar-entry',start='2026-03-01T08:00Z')])
+-                response('Calendar checked')
++                action('send_to_user',dict(content=['Calendar checked'],end_turn=True))
+                 request('bunny/send',decision)
+@@ -138,3 +138,3 @@
+                     reply(data='private-device-result')
+-                    response('Checked '+op)
++                    action('send_to_user',dict(content=['Checked '+op],end_turn=True))
+                     request('bunny/send',decision)
