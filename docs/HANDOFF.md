@@ -1406,3 +1406,7 @@ fix/v11-combined 从 42fed1c6 合入 A 7087d758、B 2802ea15、C e0d9166e。主�
 按 docs/qa/v11-plugin-store.md、v11-plugin-runtime.md、v11-plugin-ui.md 复跑。使用两份固定上游源码重新生成插件，Node 插件 85/85，bundle 26/26（有重复覆盖），运行时联合 585/585。Flutter Preview 开启 V10_WIRING，按 C 组全量命令再加 scrolling、settings，271/271。Linux Preview 重新打包后开启 BUNNY_V11_COMPOSER=1，MCP、store、chat 三条脚本通过。chat 原脚本在 V10 同样超时，模拟模型现补齐普通草稿后的 send_to_user，保留单次派工和项目归属断言。
 
 未构建 APK，未测真机、真实凭据或付费模型。独立 QA 分支 c521204c 仍为 V10 基线，需另对本次集成 SHA 复验。单文件 Skill 缺 description 仍按现有产品测试拒绝。详情见三组 docs/qa/v11-plugin-*.md。
+
+## V12 B · 移动工作台与会话 Todo
+
+基于 fix/v11-combined 685b0a63，独立分支 fix/v12-workbench-ui。按用户最新说明，Todo 只在进入任务会话后固定于标题下，列表和侧栏不放进度环。复用 task 回包，独立刷新。工作台按项目显示任务统计、摘要、状态分组和交付文件。主控请按 [V12 B 接线说明](qa/v12-workbench-ui.md) 传入 onQuoteTask 与 onLocateMessage。对照 A 组 ab9fc332，未改 Node 和主聊。Flutter 133 项通过，相关 Dart 分析无问题，未打 APK、未测真机或主聊集成。

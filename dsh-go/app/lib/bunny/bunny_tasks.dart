@@ -150,6 +150,23 @@ class BunnyTaskRequest {
   final String? outcome;
 }
 
+typedef BunnyTodo = ({String content, String status, String? priority});
+
+List<BunnyTodo> _taskTodos(Object? raw) {
+  if (raw is! List) return const [];
+  final rows = <BunnyTodo>[];
+  for (final row in raw.whereType<Map>()) {
+    final content = _nonEmpty(row['content']);
+    final status = row['status'];
+    if (content == null || status is! String ||
+        !const {'pending','in_progress','completed','cancelled'}.contains(status)) {
+      continue;
+    }
+    rows.add((content: content, status: status, priority: _nonEmpty(row['priority'])));
+  }
+  return List.unmodifiable(rows);
+}
+
 class BunnyTaskModel {
   const BunnyTaskModel({
     required this.sessionId,
@@ -167,6 +184,12 @@ class BunnyTaskModel {
     this.worklineId,
     this.modelLabel,
     this.modelError,
+    this.files = const [],
+    this.todos = const [],
+    this.todoTotal = 0,
+    this.todoCompleted = 0,
+    this.todoCurrent,
+    this.originMessageId,
     this.latestSeq = 0,
     this.goal,
     this.userWords,
@@ -208,7 +231,23 @@ class BunnyTaskModel {
     final pending = rawPending == null
         ? null
         : BunnyTaskRequest.fromMap(rawPending, sessionId: sessionId as String, fallbackRequestId: _nonEmpty(map['requestId']));
+    final todos = _taskTodos(map['todos']);
+    final total = todos.isEmpty ? _positiveInt(map['todoTotal']) : todos.length;
     return BunnyTaskModel(
+      files: [
+        if (map['files'] is List)
+          for (final file in (map['files'] as List).whereType<Map>())
+            if (_nonEmpty(file['id']) != null && _nonEmpty(file['name']) != null)
+              (id: file['id'] as String, name: file['name'] as String),
+      ],
+      todos: todos,
+      todoTotal: total,
+      todoCompleted: todos.isEmpty
+          ? _positiveInt(map['todoCompleted']).clamp(0, total)
+          : todos.where((item) => item.status == 'completed').length,
+      todoCurrent: todos.isEmpty ? _nonEmpty(map['todoCurrent'])
+          : todos.where((item) => item.status == 'in_progress').firstOrNull?.content,
+      originMessageId: _nonEmpty(map['originMessageId']),
       sessionId: sessionId as String,
       title: _string(map['title']),
       state: _nonEmpty(map['state']) ?? 'queued',
@@ -255,6 +294,10 @@ class BunnyTaskModel {
   final String? worklineId;
   final String? modelLabel;
   final String? modelError;
+  final List<({String id, String name})> files;
+  final List<BunnyTodo> todos;
+  final int todoCompleted, todoTotal;
+  final String? todoCurrent, originMessageId;
   final int latestSeq;
   final String? goal;
   final String? userWords;

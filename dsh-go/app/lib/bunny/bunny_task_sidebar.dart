@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import 'bunny_art.dart';
-import 'bunny_motion_visibility.dart';
+import 'bunny_files.dart';
 import 'bunny_settings.dart';
 import 'bunny_spaces.dart';
 import 'bunny_tasks.dart';
+import 'bunny_workbench.dart';
 
 enum _TaskFilter { all, waiting, active, ended }
 
@@ -22,6 +23,8 @@ class BunnyTaskSidebar extends StatefulWidget {
     required this.settings,
     required this.onOpenTask,
     required this.onOpenLibrary,
+    this.onQuoteTask,
+    this.onLocateMessage,
     this.onHome,
     this.onSchedules,
     this.onProject,
@@ -33,6 +36,8 @@ class BunnyTaskSidebar extends StatefulWidget {
     this.onSpaces,
   });
 
+  final BunnyQuoteTask? onQuoteTask;
+  final ValueChanged<String>? onLocateMessage;
   final BunnyTaskCall call;
   final BunnySettings settings;
   final Future<void> Function(BunnyTaskModel task) onOpenTask;
@@ -60,6 +65,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
 
   bool _hasMore = false;
   bool _archivedExpanded = false;
+  bool _endedExpanded = true;
   int _archiveDays = 7;
 
   BunnyTaskGroup _group(BunnyTaskModel task) {
@@ -320,6 +326,20 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
     unawaited(_load());
   }
 
+  Widget _menu(BunnyTaskModel task) => BunnyTaskMenu(
+    sessionId: task.sessionId,
+    title: task.displayTitle(_zh),
+    originMessageId: task.originMessageId,
+    onQuoteTask: widget.onQuoteTask,
+    onLocateMessage: widget.onLocateMessage,
+    files: bunnyTaskGroupOf(task) == BunnyTaskGroup.ended ? task.files : const [],
+    openFile: (id) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BunnyFileViewerPage(call: widget.call, fileId: id),
+      ),
+    ),
+  );
+
   Widget _directory(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final l = context.l10n;
@@ -334,6 +354,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
       Widget? end,
       VoidCallback? hold,
       bool quiet = false,
+      String? subtitle,
     }) {
       final color = quiet ? muted : ink;
       return Material(
@@ -354,19 +375,32 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
                   const SizedBox(width: 13),
                 ],
                 Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: leading != null ? FontWeight.w700 : FontWeight.w500,
-                      fontSize: leading != null
-                          ? 22
-                          : quiet
-                          ? 14
-                          : 16,
-                      color: color,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: leading != null ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: leading != null
+                              ? 22
+                              : quiet
+                              ? 14
+                              : 16,
+                          color: color,
+                        ),
+                      ),
+                      if (subtitle != null && subtitle.isNotEmpty)
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                    ],
                   ),
                 ),
                 ?end,
@@ -405,6 +439,8 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
         'bunny.task.${t.sessionId}',
         t.displayTitle(_zh),
         () => _openTask(t),
+        icon: bunnyTaskStateIcon(t.state),
+        subtitle: bunnyTaskStateLabel(t.state, _zh),
         hold: canMoveTask(t.state)
             ? () async {
                 if (await moveBunnyTask(context, widget.call, t.sessionId, t.worklineId) && mounted) await _load();
@@ -413,6 +449,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
         end: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _menu(t),
             if (waiting)
               Tooltip(
                 message: _summaryFor(t, _zh),
@@ -468,7 +505,9 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
                         item['name'],
                         () => widget.onProject?.call(item['id']),
                         icon: Icons.folder_copy_outlined,
-
+                        subtitle: item['latest'] is int && item['latest'] > 0
+                            ? bunnyTaskRelativeTime(item['latest'], DateTime.now().millisecondsSinceEpoch, _zh)
+                            : null,
                         end: item['waiting'] == true
                             ? Icon(Icons.pending_actions_outlined, color: colors.tertiary, size: 17)
                             : null,
@@ -772,6 +811,9 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
       if (items.isEmpty) continue;
       final archived = group == BunnyTaskGroup.archived;
       children.add(_groupHeader(context, group, items.length, zh, colors, archived));
+      if (group == BunnyTaskGroup.ended && !_endedExpanded && _query.trim().isEmpty && _filter == _TaskFilter.all) {
+        continue;
+      }
       if (archived && !_archivedExpanded && _query.trim().isEmpty && _filter == _TaskFilter.all) continue;
       for (final task in items) {
         children.add(
@@ -781,6 +823,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
             nowMs: nowMs,
             unread: task.latestSeq > (_seen[task.sessionId] ?? 0),
             summary: _summaryFor(task, zh),
+            menu: _menu(task),
             onTap: () => _openTask(task),
           ),
         );
@@ -816,6 +859,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
     ColorScheme colors,
     bool archived,
   ) {
+    final ended = group == BunnyTaskGroup.ended && _filter == _TaskFilter.all && _query.trim().isEmpty;
     final row = Padding(
       key: Key('bunny.tasks.group.${group.name}'),
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
@@ -832,15 +876,22 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
               ),
             ),
           ),
-          if (archived)
+          if (archived || ended)
             Icon(
-              _archivedExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              (ended ? _endedExpanded : _archivedExpanded) ? Icons.expand_less_rounded : Icons.expand_more_rounded,
               size: 18,
               color: colors.onSurfaceVariant,
             ),
         ],
       ),
     );
+    if (ended) {
+      return InkWell(
+        key: const Key('bunny.tasks.ended.toggle'),
+        onTap: () => setState(() => _endedExpanded = !_endedExpanded),
+        child: row,
+      );
+    }
     if (!archived) return row;
     return InkWell(
       key: const Key('bunny.tasks.archived.toggle'),
@@ -857,6 +908,7 @@ class _TaskTile extends StatelessWidget {
     required this.nowMs,
     required this.unread,
     required this.summary,
+    required this.menu,
     required this.onTap,
   });
 
@@ -865,6 +917,7 @@ class _TaskTile extends StatelessWidget {
   final int nowMs;
   final bool unread;
   final String summary;
+  final Widget menu;
   final VoidCallback onTap;
 
   @override
@@ -940,6 +993,7 @@ class _TaskTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                menu,
                 if (unread)
                   Padding(
                     padding: const EdgeInsets.only(left: 8, top: 5),
@@ -971,64 +1025,17 @@ class _TaskStatusIcon extends StatelessWidget {
       width: 22,
       height: 22,
       child: Center(
-        child: state == 'running'
-            ? _RunningDot(color: color, semanticLabel: semanticLabel)
+        child: state == 'running' && !MediaQuery.disableAnimationsOf(context)
+            ? Semantics(
+                label: semanticLabel,
+                child: Container(
+                  key: const Key('bunny.task.runningDot'),
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                ),
+              )
             : Icon(bunnyTaskStateIcon(state), size: 19, color: color, semanticLabel: semanticLabel),
-      ),
-    );
-  }
-}
-
-/// Breathing dot for a running task; reduced-motion mode uses a static icon.
-class _RunningDot extends StatefulWidget {
-  const _RunningDot({required this.color, required this.semanticLabel});
-  final Color color;
-  final String semanticLabel;
-
-  @override
-  State<_RunningDot> createState() => _RunningDotState();
-}
-
-class _RunningDotState extends State<_RunningDot> with SingleTickerProviderStateMixin, WidgetsBindingObserver,
-    BunnyMotionVisibility<_RunningDot> {
-  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
-  late final _opacity = _controller.drive(CurveTween(curve: Curves.easeInOut)).drive(Tween(begin: .35, end: 1.0));
-
-  @override
-  void motionChanged(bool playing) {
-    if (playing) {
-      _controller.repeat(reverse: true);
-    } else {
-      _controller.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      return Icon(
-        Icons.radio_button_checked_rounded,
-        size: 19,
-        color: widget.color,
-        semanticLabel: widget.semanticLabel,
-      );
-    }
-    return Semantics(
-      label: widget.semanticLabel,
-      child: FadeTransition(
-        opacity: _opacity,
-        child: Container(
-          key: const Key('bunny.task.runningDot'),
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
-        ),
       ),
     );
   }
