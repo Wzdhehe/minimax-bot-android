@@ -20,6 +20,62 @@ abstract interface class PluginAdmin {
 
 typedef UpdateDecision = Future<bool> Function(PluginInfo plan);
 
+abstract interface class PluginReconnect {
+  Future<PluginInfo?> reconnect(String name, String server, UpdateDecision decide);
+}
+
+Future<bool> confirmMcpReconnect(BuildContext context, PluginInfo plan) async {
+  if (!context.mounted) return false;
+  final zh = Localizations.localeOf(context).languageCode == 'zh';
+  final previousRevision = plan['fromRevision'] as String? ?? '';
+  final revision = plan['revision'] as String? ?? '';
+  final previousUrl = plan['fromUrl'] as String? ?? '';
+  final url = plan['url'] as String? ?? '';
+  final previousTransport = plan['fromTransport'] as String? ?? '';
+  final transport = plan['transport'] as String? ?? '';
+  final revisionChanged = previousRevision != revision;
+  final urlChanged = previousUrl != url;
+  final transportChanged = previousTransport != transport;
+  final clears = plan['clearsAuthorization'] == true;
+  return await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(zh ? '重新连接 · ${plan['id']}' : 'Reconnect · ${plan['id']}'),
+          scrollable: true,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (revisionChanged)
+                SelectableText(zh
+                    ? '插件版本：$previousRevision → $revision'
+                    : 'Plugin revision: $previousRevision → $revision'),
+              if (urlChanged)
+                SelectableText(zh ? '服务端点：$previousUrl → $url' : 'Endpoint: $previousUrl → $url'),
+              if (transportChanged)
+                Text(zh
+                    ? '传输方式：$previousTransport → $transport'
+                    : 'Transport: $previousTransport → $transport'),
+              if (!revisionChanged && !urlChanged && !transportChanged)
+                Text(zh ? '服务声明与当前插件一致。' : 'The service declaration matches the current plugin.'),
+              if (clears)
+                Text(zh
+                    ? '端点已变更，旧授权与凭据会从本机清除，旧令牌会尽力撤销；需要重新登录后才能使用。'
+                    : 'The endpoint changed. Old grants and credentials will be cleared locally and old tokens revoked when possible; sign in again before use.'),
+              Text(zh
+                  ? '确认后将原子更新本机服务绑定；失败时保留原配置并可重试。工具发现和调用仍需单独审批。'
+                  : 'This atomically updates the local service binding. On failure the old configuration remains and can be retried. Tool discovery and calls still require separate approval.'),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(zh ? '取消' : 'Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(zh ? '确认重新连接' : 'Reconnect')),
+          ],
+        ),
+      ) ==
+      true;
+}
+
 abstract interface class GitUpdates {
   Future<void> updateRepository(PluginInfo item, UpdateDecision decide);
 }
@@ -127,6 +183,37 @@ class _Page extends State<BunnyPluginsPage> {
               '插件运行时尚未恢复，请刷新',
               'Plugin runtime unavailable. Reload to retry.',
             ),
+            StateError(message: 'mcp_source_unavailable') => tr(
+              '插件已停用或已卸载，或当前声明不再提供此服务。请启用或重新安装插件后再试。',
+              'Plugin disabled, uninstalled, or no longer declares this service. Enable or reinstall it first.',
+            ),
+            StateError(message: 'mcp_reconnect_required') => tr(
+              '插件声明已更新，请使用重新连接并确认变更。',
+              'The plugin declaration changed. Use Reconnect to review and apply it.',
+            ),
+            StateError(message: 'mcp_changed') => tr(
+              '插件声明刚刚再次变化，请刷新后重新确认。',
+              'The plugin declaration changed again. Refresh and confirm the new changes.',
+            ),
+            StateError(message: 'mcp_owner_changed') => tr(
+              '账号已切换，请刷新后核对当前账号。',
+              'The account changed. Refresh and check the current account.',
+            ),
+            StateError(message: 'mcp_stale') => tr(
+              '服务配置已变化，请刷新后重试。',
+              'The service configuration changed. Refresh and retry.',
+            ),
+            StateError(message: 'mcp_rebind_unverified') => tr(
+              '重新连接未确认，请刷新后核对。',
+              'Reconnect could not be confirmed. Refresh and check.',
+            ),
+            StateError(message: 'mcp_reconnect_unavailable') ||
+            StateError(message: 'mcp_unavailable') ||
+            StateError(message: 'mcp_plugin_mismatch') ||
+            StateError(message: 'mcp_declaration_invalid') => tr(
+              '未找到可重新连接的服务配置，请刷新后核对插件。',
+              'No reconnectable service configuration was found. Refresh and check the plugin.',
+            ),
             _ => null,
           };
         });
@@ -204,6 +291,57 @@ class _Page extends State<BunnyPluginsPage> {
     final supported = item['supported'] as bool? ?? (skills.isNotEmpty || servers.isNotEmpty && item['mobile'] != true);
     final remote = item['mcpSupported'] != false;
     final blocked = values('unsupported'), issues = values('diagnostics');
+    final reconnect = values('reconnect');
+    Widget serverTile(String server) {
+      final reconnectNeeded = reconnect.contains(server);
+      final canReconnect = reconnectNeeded && widget.admin is PluginReconnect;
+      return ListTile(
+        leading: const Icon(Icons.hub_outlined),
+        title: Text(server),
+        subtitle: Text(
+          !remote
+              ? tr('当前设备不支持远程 MCP', 'Remote MCP unavailable on this device')
+              : canReconnect
+              ? tr('插件声明已更新，确认后重新连接', 'Plugin declaration changed. Confirm to reconnect.')
+              : values('connected').contains(server)
+              ? tr('已配置，工具调用仍需审批', 'Configured. Tool calls require approval.')
+              : enabled
+              ? tr('前往连接器配置并按需授权', 'Configure in Connectors and authorize if required')
+              : tr('请先启用插件', 'Enable the plugin first'),
+        ),
+        trailing: TextButton(
+          onPressed: !enabled || !remote || busy
+              ? null
+              : canReconnect
+              ? () => refresh(() async {
+                  final result = await (widget.admin as PluginReconnect).reconnect(
+                    name,
+                    server,
+                    (plan) async => mounted && await confirmMcpReconnect(context, plan),
+                  );
+                  if (mounted && result?['revocationIncomplete'] == true) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(tr(
+                        '本机授权已清除，服务端撤销未确认。请在服务商账号中检查授权。',
+                        'Local grant cleared, but remote revocation was not confirmed. Check authorizations with the provider.',
+                      )),
+                    ));
+                  }
+                })
+              : widget.servicePage != null
+              ? () async {
+                  await Navigator.push<void>(context, MaterialPageRoute(
+                    builder: (_) => widget.servicePage!(name, '$name.$server'),
+                  ));
+                  if (mounted && ModalRoute.isCurrentOf(context) == true) await refresh();
+                }
+              : widget.openConnectors ?? () => refresh(() => widget.admin.connect(name, server)),
+          child: Text(canReconnect || values('connected').contains(server)
+              ? tr('重新连接', 'Reconnect')
+              : tr('连接', 'Connect')),
+        ),
+      );
+    }
     return Card(
       key: ValueKey(name),
       margin: const EdgeInsets.only(bottom: 8),
@@ -242,33 +380,7 @@ class _Page extends State<BunnyPluginsPage> {
               title: const Text('Skills'),
               subtitle: Text(skills.join('\n')),
             ),
-          for (final server in servers)
-            ListTile(
-              leading: const Icon(Icons.hub_outlined),
-              title: Text(server),
-              subtitle: Text(
-                !remote
-                    ? tr('当前设备不支持远程 MCP', 'Remote MCP unavailable on this device')
-                    : values('connected').contains(server)
-                    ? tr('已配置，工具调用仍需审批', 'Configured. Tool calls require approval.')
-                    : enabled
-                    ? tr('前往连接器配置并按需授权', 'Configure in Connectors and authorize if required')
-                    : tr('请先启用插件', 'Enable the plugin first'),
-              ),
-              trailing: TextButton(
-                onPressed: !enabled || !remote || busy
-                    ? null
-                    : widget.servicePage != null
-                    ? () async {
-                        await Navigator.push<void>(context, MaterialPageRoute(
-                          builder: (_) => widget.servicePage!(name, '$name.$server'),
-                        ));
-                        if (mounted && ModalRoute.isCurrentOf(context) == true) await refresh();
-                      }
-                    : widget.openConnectors ?? () => refresh(() => widget.admin.connect(name, server)),
-                child: Text(values('connected').contains(server) ? tr('重新连接', 'Reconnect') : tr('连接', 'Connect')),
-              ),
-            ),
+          for (final server in servers) serverTile(server),
           if (blocked.isNotEmpty || issues.isNotEmpty)
             ListTile(
               leading: const Icon(Icons.info_outline),

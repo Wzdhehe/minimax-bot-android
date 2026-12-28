@@ -15,7 +15,7 @@ const _channel = MethodChannel('minimax/bot-settings');
 Future<dynamic> accountCall(String op, [Map<String, dynamic> fields = const {}]) =>
     _channel.invokeMethod('bunnyAccount', {...fields, 'op': op});
 
-class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpdates, PagedMarket, PluginRollback {
+class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpdates, PagedMarket, PluginRollback, PluginReconnect {
   MobileAdmin(this.call);
   final MobileCall call;
   final _previous = <String, String>{};
@@ -33,20 +33,32 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
     // The Android account vault owns service state. A stale plugin revision
     // or an OAuth registration without a grant is never ready for use.
     final ready = <String>{};
+    final reconnect = <String, Set<String>>{};
     if (result['remote'] == true && rows.any((r) => (r['servers'] as List).isNotEmpty)) {
       try {
         final sources = await items('mcpSources');
         final native = await mcp('list');
         for (final service in (native['services'] as List).whereType<Map>()) {
-          if (service['enabled'] != true ||
-              (service['requiresLogin'] == true && service['connected'] != true)) continue;
-          if (sources.any((source) => const ['id', 'plugin', 'revision', 'url', 'transport']
-              .every((k) => source[k] != null && source[k] == service[k]))) {
-            ready.add(jsonEncode([service['plugin'], service['revision'], service['id']]));
+          final plugin = service['plugin'];
+          final id = service['id'];
+          if (plugin is! String || id is! String) continue;
+          final exact = sources.any((source) => const ['id', 'plugin', 'revision', 'url', 'transport']
+              .every((k) => source[k] != null && source[k] == service[k]));
+          if (exact) {
+            if (service['enabled'] == true &&
+                !(service['requiresLogin'] == true && service['connected'] != true)) {
+              ready.add(jsonEncode([plugin, service['revision'], id]));
+            }
+          } else if (sources.any((source) => source['plugin'] == plugin && source['id'] == id)) {
+            final prefix = '$plugin.';
+            if (id.startsWith(prefix)) {
+              reconnect.putIfAbsent(plugin, () => <String>{}).add(id.substring(prefix.length));
+            }
           }
         }
       } catch (_) {
         ready.clear();
+        reconnect.clear();
       }
     }
     bool? ubuntu;
@@ -63,6 +75,11 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
           for (final name in row['servers'])
             if (ready.contains(jsonEncode([row['name'], row['revision'], "${row['name']}.$name"]))) name,
       ];
+      final pending = reconnect[row['name']];
+      if (pending != null) {
+        final servers = [for (final name in row['servers'] as List) if (pending.contains(name)) name];
+        if (servers.isNotEmpty) row['reconnect'] = servers;
+      }
       row.addAll(
         live.describe(
           [
@@ -105,7 +122,117 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
   Future<void> connect(String name, String server) async {
     final data=await mcp('list');
     final row=(data['services'] as List).cast<PluginInfo>().singleWhere((s)=>s['plugin']==name && s['id']=='$name.$server', orElse:()=>throw StateError('mcp_registration_required'));
+    List<PluginInfo>? sources;
+    try { sources=await items('mcpSources'); } catch (_) { sources=null; }
+    if (sources != null) {
+      final source=_first(sources, (s)=>s['id']==row['id'] && s['plugin']==name);
+      if (source == null) throw StateError('mcp_source_unavailable');
+      final exact=const ['id', 'plugin', 'revision', 'url', 'transport']
+          .every((k)=>source[k]!=null && source[k]==row[k]);
+      if (!exact) throw StateError('mcp_reconnect_required');
+    }
     await mcp('enable',{'owner':data['owner'],'id':row['id'],'generation':row['generation']});
+  }
+
+  PluginInfo? _first(Iterable<PluginInfo> items, bool Function(PluginInfo) test) {
+    for (final item in items) {
+      if (test(item)) return item;
+    }
+    return null;
+  }
+
+  String _text(PluginInfo row, String key, String code) {
+    final value = row[key];
+    if (value is! String || value.isEmpty) throw StateError(code);
+    return value;
+  }
+
+  Future<PluginInfo> reconnectPlan(String name, String server) async {
+    final id = '$name.$server';
+    final native = await mcp('list');
+    final row = _first((native['services'] as List? ?? []).cast<PluginInfo>(),
+        (s) => s['plugin'] == name && s['id'] == id);
+    if (row == null) throw StateError('mcp_registration_required');
+    final sources = await items('mcpSources');
+    final source = _first(sources, (s) => s['id'] == id && s['plugin'] == name);
+    if (source == null) throw StateError('mcp_source_unavailable');
+    final plugin = _text(source, 'plugin', 'mcp_source_unavailable');
+    final revision = _text(source, 'revision', 'mcp_source_unavailable');
+    final url = _text(source, 'url', 'mcp_source_unavailable');
+    final transport = _text(source, 'transport', 'mcp_source_unavailable');
+    final fromRevision = _text(row, 'revision', 'mcp_reconnect_unavailable');
+    final fromUrl = _text(row, 'url', 'mcp_reconnect_unavailable');
+    final fromTransport = _text(row, 'transport', 'mcp_reconnect_unavailable');
+    final owner = _text(native, 'owner', 'mcp_owner_changed');
+    final generation = _text(row, 'generation', 'mcp_reconnect_unavailable');
+    final requiresLogin = row['requiresLogin'] == true;
+    final connected = row['connected'] == true;
+    final endpointChanged = fromUrl != url;
+    return {
+      'name': name,
+      'server': server,
+      'id': id,
+      'plugin': plugin,
+      'owner': owner,
+      'generation': generation,
+      'revision': revision,
+      'url': url,
+      'transport': transport,
+      'fromRevision': fromRevision,
+      'fromUrl': fromUrl,
+      'fromTransport': fromTransport,
+      'requiresLogin': requiresLogin,
+      'connected': connected,
+      'clearsAuthorization': endpointChanged && (requiresLogin || connected || row['canRevoke'] == true),
+    };
+  }
+
+  Future<bool> rebind(PluginInfo plan) async {
+    final id = _text(plan, 'id', 'mcp_reconnect_unavailable');
+    final plugin = _text(plan, 'plugin', 'mcp_reconnect_unavailable');
+    final owner = _text(plan, 'owner', 'mcp_owner_changed');
+    final generation = _text(plan, 'generation', 'mcp_reconnect_unavailable');
+    final revision = _text(plan, 'revision', 'mcp_source_unavailable');
+    final url = _text(plan, 'url', 'mcp_source_unavailable');
+    final transport = _text(plan, 'transport', 'mcp_source_unavailable');
+    final fromRevision = _text(plan, 'fromRevision', 'mcp_reconnect_unavailable');
+    final fromUrl = _text(plan, 'fromUrl', 'mcp_reconnect_unavailable');
+    final fromTransport = _text(plan, 'fromTransport', 'mcp_reconnect_unavailable');
+    final List<PluginInfo> currentSources;
+    try {
+      currentSources = await items('mcpSources');
+    } catch (_) {
+      throw StateError('mcp_source_unavailable');
+    }
+    final current = _first(currentSources, (s) => s['id'] == id && s['plugin'] == plugin);
+    if (current == null) throw StateError('mcp_source_unavailable');
+    if (current['revision'] != revision || current['url'] != url || current['transport'] != transport) {
+      throw StateError('mcp_changed');
+    }
+    final data = await mcp('rebind', {
+      'owner': owner, 'id': id, 'generation': generation,
+      'plugin': plugin, 'revision': revision, 'url': url, 'transport': transport,
+      'fromRevision': fromRevision, 'fromUrl': fromUrl, 'fromTransport': fromTransport,
+    });
+    if (data['owner'] != owner) throw StateError('mcp_owner_changed');
+    final error = data['rebindError'];
+    if (error is String && error.isNotEmpty) throw StateError('mcp_$error');
+    final updated = _first((data['services'] as List? ?? []).cast<PluginInfo>(),
+        (s) => s['id'] == id && s['plugin'] == plugin);
+    if (updated == null || updated['revision'] != revision || updated['url'] != url ||
+        updated['transport'] != transport || updated['enabled'] != true ||
+        updated['generation'] == generation) {
+      throw StateError('mcp_rebind_unverified');
+    }
+    return data['revocationIncomplete'] == true;
+  }
+
+  @override
+  Future<PluginInfo?> reconnect(String name, String server, UpdateDecision decide) async {
+    final plan = await reconnectPlan(name, server);
+    if (!await decide(plan)) return null;
+    final revocationIncomplete = await rebind(plan);
+    return {'revocationIncomplete': revocationIncomplete};
   }
   Future<PluginInfo> mcp(String op,[PluginInfo fields=const {}]) async {
     final data=await _channel.invokeMapMethod('bunnyMcp',{...fields,'op':op});

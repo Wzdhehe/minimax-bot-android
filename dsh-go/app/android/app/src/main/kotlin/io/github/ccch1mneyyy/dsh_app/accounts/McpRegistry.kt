@@ -13,6 +13,7 @@ import org.json.JSONObject
 
 internal class McpAuthorizationRequired:Exception()
 internal class RemoteRevokeIncomplete:Exception()
+internal class McpRejected(val code:String):Exception()
 
 internal const val MCP_CALLBACK = "io.github.bunny.mobile://oauth/mcp"
 private fun b64(bytes:ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
@@ -96,10 +97,16 @@ internal class McpRegistry(
     private fun refresh(s:JSONObject)=exchange(s,mapOf("grant_type" to "refresh_token","refresh_token" to s.getString("refresh")))
     @Synchronized fun control(args:Map<*,*>):String? {
         val owner=profile()
-        check(owner==args["owner"])
-        val id=args["id"] as String
-        require(id.matches(Regex("[A-Za-z0-9_.-]{1,128}")))
         val op=args["op"] as String
+        if(owner!=args["owner"]){
+            if(op=="rebind")throw McpRejected("owner_changed")
+            check(false)
+        }
+        val id=args["id"] as? String
+        if(id==null || !id.matches(Regex("[A-Za-z0-9_.-]{1,128}"))){
+            if(op=="rebind")throw McpRejected("stale")
+            throw IllegalArgumentException()
+        }
         if(op=="add"){
             require(root.optJSONObject(owner)?.has(id)!=true)
             val url=endpoint(args["url"] as String)
@@ -125,12 +132,54 @@ internal class McpRegistry(
             change(owner,id,s)
             return null
         }
-        val s=row(owner,id)
-        check(s.getString("generation")==args["generation"])
+        val s=try { row(owner,id) } catch(e:Exception){
+            if(op!="rebind")throw e
+            throw McpRejected(if(owner!=profile())"owner_changed" else "unavailable")
+        }
+        if(s.getString("generation")!=args["generation"]){
+            if(op=="rebind")throw McpRejected("stale")
+            check(false)
+        }
         val expired=s.has("access") && !s.has("refresh") && s.optLong("expires")<=now()+15000
-        if(expired && op in setOf("remove","login")) {
+        if(expired && op in setOf("remove","login","rebind")) {
             s.remove("access")
             s.remove("expires")
+        }
+        if(op=="rebind"){
+            val plugin=args["plugin"] as? String
+            val revision=args["revision"] as? String
+            val transport=args["transport"] as? String
+            if(plugin==null || !plugin.matches(Regex("[A-Za-z0-9_.-]{1,128}")) ||
+                revision==null || !revision.matches(Regex("[!-~]{1,512}")) ||
+                transport==null || transport !in listOf("sse","http","streamable-http"))
+                throw McpRejected("declaration_invalid")
+            val url=try { endpoint(args["url"] as? String ?: throw McpRejected("declaration_invalid")) }
+                catch(e:McpRejected){throw e}
+                catch(_:Exception){throw McpRejected("declaration_invalid")}
+            if(!s.has("plugin") || !s.has("revision") || s.optString("plugin")!=plugin)
+                throw McpRejected("plugin_mismatch")
+            if(args["fromRevision"]!=s.getString("revision") ||
+                args["fromUrl"]!=s.getString("url") ||
+                args["fromTransport"]!=s.getString("transport"))
+                throw McpRejected("stale")
+            val oldUrl=s.getString("url")
+            val oldRevoke=if(s.has("revoke"))s.getString("revoke") else null
+            val oldClient=if(s.has("clientId"))s.getString("clientId") else null
+            val tokens=if(url!=oldUrl) listOf("refresh","access").filter{s.has(it)}.map{s.getString(it)}.distinct() else emptyList()
+            // A changed endpoint must never receive a grant issued for the old resource.
+            if(url!=oldUrl)
+                for(k in listOf("access","refresh","expires","state","until","verifier","rejected"))s.remove(k)
+            try { change(owner,id,s.put("revision",revision).put("url",url).put("transport",transport)
+                .put("enabled",true).put("generation",version())) }
+            catch(e:Exception){ if(owner!=profile())throw McpRejected("owner_changed") else throw e }
+            if(tokens.isNotEmpty() && oldRevoke!=null && oldClient!=null){
+                var failed=false
+                for(token in tokens) try {
+                    post(oldRevoke,mapOf("client_id" to oldClient,"token" to token))
+                } catch(_:Exception){failed=true}
+                if(failed)throw RemoteRevokeIncomplete()
+            }
+            return null
         }
         when(op){
             "remove" -> {require(!s.has("access") || s.optBoolean("rejected"));change(owner,id,null);return null}

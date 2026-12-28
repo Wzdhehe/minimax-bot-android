@@ -13,8 +13,26 @@ class MobileMcpPage extends StatefulWidget {
 
 class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
   bool busy = false, failed = false, reload = false;
+  String? error;
   PluginInfo data = {};
   List<PluginInfo> sources = [];
+  String _statusCopy(Object e) {
+    final code = e is StateError ? e.message : '';
+    return switch (code) {
+      'mcp_source_unavailable' => '插件已停用或已卸载，或当前声明不再提供此服务。请启用或重新安装插件后再试。',
+      'mcp_registration_required' => '未找到该服务的本机配置，请返回插件页重新配置。',
+      'mcp_reconnect_required' => '插件声明已更新，请确认后重新连接。',
+      'mcp_changed' => '插件声明刚刚再次变化，请刷新后重新确认。',
+      'mcp_owner_changed' => '账号已切换，请刷新后核对当前账号。',
+      'mcp_stale' => '服务配置已变化，请刷新后重试。',
+      'mcp_rebind_unverified' => '重新连接未确认，请刷新后核对服务状态。',
+      'mcp_reconnect_unavailable' ||
+      'mcp_unavailable' ||
+      'mcp_plugin_mismatch' ||
+      'mcp_declaration_invalid' => '未找到可重新连接的服务配置，请刷新后核对插件。',
+      _ => '操作未完成，请刷新并核对服务地址、账号和授权状态。',
+    };
+  }
   @override
   void initState() {
     super.initState();
@@ -52,6 +70,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     setState(() {
       busy = true;
       failed = false;
+      error = null;
     });
     if (op != 'list') const PluginWrite(true).dispatch(context);
     try {
@@ -75,9 +94,10 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
       } catch (_) {
         if (mounted) sources = [];
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         failed = true;
+        error = _statusCopy(e);
         data = {};
         sources = [];
       }
@@ -97,6 +117,64 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     final owner = data['owner'];
     final args = await showDialog<PluginInfo>(context: context, builder: (_) => _AddService(preset));
     if (mounted && args != null) await load('add', {...args, 'owner': owner});
+  }
+
+  Future<void> reconnect(PluginInfo row) async {
+    if (busy) return;
+    final plugin = row['plugin'];
+    final id = row['id'];
+    if (plugin is! String || id is! String || !id.startsWith('$plugin.')) return;
+    final server = id.substring(plugin.length + 1);
+    final owner = data['owner'];
+    setState(() {
+      busy = true;
+      failed = false;
+      error = null;
+    });
+    var writing = false;
+    var refresh = false;
+    var revokeIncomplete = false;
+    try {
+      final plan = await widget.admin.reconnectPlan(plugin, server).timeout(const Duration(seconds: 30));
+      if (!mounted) return;
+      if (plan['owner'] != owner) {
+        refresh = true;
+        return;
+      }
+      final yes = await confirmMcpReconnect(context, plan);
+      if (!mounted || yes != true) return;
+      const PluginWrite(true).dispatch(context);
+      writing = true;
+      revokeIncomplete = await widget.admin.rebind(plan).timeout(const Duration(seconds: 30));
+      refresh = true;
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          failed = true;
+          error = _statusCopy(e);
+        });
+        refresh = true;
+      }
+    } finally {
+      if (writing && mounted) const PluginWrite(false).dispatch(context);
+      if (mounted) {
+        setState(() => busy = false);
+        if (refresh) {
+          final message = failed ? error : null;
+          await load();
+          if (mounted && message != null && !failed) {
+            setState(() {
+              failed = true;
+              error = message;
+            });
+          }
+          if (mounted && revokeIncomplete) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('本机授权已清除，服务端撤销未确认。请在服务商账号中检查授权。')));
+          }
+        }
+      }
+    }
   }
 
   Future<void> act(String op, String label, PluginInfo row) async {
@@ -125,6 +203,15 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
         !sources.any(
           (s) => const ['id', 'plugin', 'revision', 'url', 'transport'].every((k) => s[k] != null && s[k] == row[k]),
         );
+    PluginInfo? candidate;
+    if (stale) {
+      for (final s in sources) {
+        if (s['id'] == row['id'] && s['plugin'] == row['plugin']) {
+          candidate = s;
+          break;
+        }
+      }
+    }
     // New hosts expose a precise state. Older hosts omit it (or add a future
     // value), so keep the original three-state copy as the compatibility path.
     final status = switch (row['state']) {
@@ -157,10 +244,19 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
             onChanged: busy || (stale && !enabled) ? null : (v) => act(v ? 'enable' : 'disable', '', row),
           ),
           if (stale)
-            const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('插件来源已变化或不可用，请核对插件后重新配置。')),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                candidate == null
+                    ? '插件已停用、卸载或不再提供此服务，请核对插件后重新配置。'
+                    : '插件声明已更新，请重新连接并确认变更，或核对插件后重新配置；旧配置在失败时保持不变。',
+              ),
+            ),
           if (!stale) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(status)),
           Wrap(
             children: [
+              if (stale && candidate != null)
+                TextButton(onPressed: busy ? null : () => reconnect(row), child: const Text('重新连接')),
               if (enabled && !stale && row['requiresLogin'] == true && !connected)
                 action('login', row['pending'] == true ? '重新授权' : '登录授权'),
               if (connected) ...[
@@ -280,7 +376,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
         const SizedBox(height: 12),
         const Text('仅连接可信的公网 HTTPS 服务。工具发现和调用均需单独审批。'),
         if (busy && ModalRoute.isCurrentOf(context) != false) const LinearProgressIndicator(),
-        if (failed) const Text('操作未完成，请刷新并核对服务地址、账号和授权状态。'),
+        if (failed) Text(error ?? '操作未完成，请刷新并核对服务地址、账号和授权状态。'),
         if (collision) const Text('服务标识与其他来源冲突，请返回连接器列表核对。'),
         if (target != null && !collision && !busy && !failed && rows.isEmpty && available.isEmpty)
           const Text('未找到对应服务，请返回核对账号和插件启用状态。'),
