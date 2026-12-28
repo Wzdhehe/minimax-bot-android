@@ -74,10 +74,11 @@ abstract interface class LocalUpdates {
 }
 
 class BunnyPluginsPage extends StatefulWidget {
-  const BunnyPluginsPage({super.key, this.openConnectors, this.embedded = false, required this.admin});
+  const BunnyPluginsPage({super.key, this.openConnectors, this.servicePage, this.embedded = false, required this.admin});
   final PluginAdmin admin;
   final bool embedded;
   final VoidCallback? openConnectors;
+  final Widget Function(String plugin, String id)? servicePage;
   @override
   State<BunnyPluginsPage> createState() => _Page();
 }
@@ -257,6 +258,13 @@ class _Page extends State<BunnyPluginsPage> {
               trailing: TextButton(
                 onPressed: !enabled || !remote || busy
                     ? null
+                    : widget.servicePage != null
+                    ? () async {
+                        await Navigator.push<void>(context, MaterialPageRoute(
+                          builder: (_) => widget.servicePage!(name, '$name.$server'),
+                        ));
+                        if (mounted && ModalRoute.isCurrentOf(context) == true) await refresh();
+                      }
                     : widget.openConnectors ?? () => refresh(() => widget.admin.connect(name, server)),
                 child: Text(values('connected').contains(server) ? tr('重新连接', 'Reconnect') : tr('连接', 'Connect')),
               ),

@@ -1384,3 +1384,7 @@ flutter test --no-pub -r expanded --concurrency=3 --dart-define=BUNNY_PREVIEW=tr
 ```
 
 未构建 APK、未连接手机或真实账号，未验公网服务及真实 OAuth。保持原有命令 Hooks、stdio 限制。下一步独立验收重点为安装升级、回退、授权中途撤销、切账号及后台恢复。
+
+### V11 C · 聊天选择与设备连接器
+
+`fix/v11-plugin-ui` 从 `42fed1c6` 增量接通两种输入框的 `composerCatalog` 与 `selections`、本机缓存优先及按来源进入服务配置。详见 [V11 C 验证与接线](qa/v11-plugin-ui.md)。Flutter Preview 宿主模拟 260/260，A/B 合并后需真实会话权限和目录联调，Android 待验。不要重放 V10 补丁。

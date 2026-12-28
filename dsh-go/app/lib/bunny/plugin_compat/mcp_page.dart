@@ -4,7 +4,8 @@ import 'mobile_bridge.dart';
 import 'plugins_page.dart';
 
 class MobileMcpPage extends StatefulWidget {
-  const MobileMcpPage({super.key, required this.admin});
+  const MobileMcpPage({super.key, required this.admin, this.serviceId, this.plugin});
+  final String? serviceId, plugin;
   final MobileAdmin admin;
   @override
   State<MobileMcpPage> createState() => _McpState();
@@ -34,7 +35,13 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && active) load();
+    if (state == AppLifecycleState.resumed && active) {
+      setState(() {
+        data = {};
+        sources = [];
+      });
+      load();
+    }
   }
 
   Future<void> load([String op = 'list', PluginInfo fields = const {}]) async {
@@ -48,8 +55,12 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
     });
     if (op != 'list') const PluginWrite(true).dispatch(context);
     try {
-      final result = await widget.admin.mcp(op, fields);
-      if (!mounted) return;
+      final result = await widget.admin.mcp(op, fields).timeout(const Duration(seconds: 30));
+      if (!mounted || reload) return;
+      if (fields['owner'] != null && fields['owner'] != result['owner']) {
+        reload = true;
+        return;
+      }
       data = result;
       if (mounted && data['revocationIncomplete'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('本机授权已清除，服务端撤销未确认。请在服务商账号中检查授权。')));
@@ -59,8 +70,8 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
         return;
       }
       try {
-        final available = await widget.admin.items('mcpSources');
-        if (mounted) sources = available;
+        final available = await widget.admin.items('mcpSources').timeout(const Duration(seconds: 8));
+        if (active && !reload) sources = available;
       } catch (_) {
         if (mounted) sources = [];
       }
@@ -130,7 +141,7 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
             title: Text(row['id']),
             subtitle: Text("${row['transport']} · ${row['url']}"),
             value: enabled,
-            onChanged: busy ? null : (v) => act(v ? 'enable' : 'disable', '', row),
+            onChanged: busy || (stale && !enabled) ? null : (v) => act(v ? 'enable' : 'disable', '', row),
           ),
           if (stale)
             const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('插件来源已变化或不可用，请核对插件后重新配置。')),
@@ -173,6 +184,8 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
           ),
           if (!granted && kind == 'location')
             TextButton(onPressed: busy ? null : () => load('locationPermission', fields), child: const Text('申请位置权限')),
+          if (!granted && kind == 'location')
+            const Padding(padding: EdgeInsets.all(10), child: Text('请在系统应用权限中允许定位，再手动开启连接器。')),
         ],
       ),
     );
@@ -180,13 +193,18 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final calendar = data['calendar'] as Map?;
-    final rows = (data['services'] as List? ?? []).cast<PluginInfo>();
+    final target = widget.serviceId;
+    final calendar = target == null ? data['calendar'] as Map? : null;
+    bool matches(PluginInfo row) => target == null || (row['id'] == target && row['plugin'] == widget.plugin);
+    final services = (data['services'] as List? ?? []).cast<PluginInfo>();
+    final collision = target != null && services.any((r) => r['id'] == target && !matches(r));
+    final rows = services.where(matches);
+    final available = sources.where(matches);
     return ListView(
       key: const PageStorageKey('plugins.connectors'),
       padding: const EdgeInsets.all(16),
       children: [
-        if (calendar != null || data['clock'] != null || data['location'] != null) ...[
+        if (target == null && (calendar != null || data['clock'] != null || data['location'] != null)) ...[
           Text('本机连接器', style: Theme.of(context).textTheme.titleLarge),
           if (calendar != null)
             Card(
@@ -243,16 +261,19 @@ class _McpState extends State<MobileMcpPage> with WidgetsBindingObserver {
           children: [
             Text('远程 MCP', style: Theme.of(context).textTheme.titleLarge),
             IconButton(tooltip: '刷新', onPressed: busy ? null : () => load(), icon: const Icon(Icons.refresh)),
-            FilledButton(onPressed: busy || data['owner'] == null ? null : () => add(), child: const Text('添加服务')),
+            if (target == null) FilledButton(onPressed: busy || data['owner'] == null ? null : () => add(), child: const Text('添加服务')),
           ],
         ),
         const SizedBox(height: 12),
         const Text('仅连接可信的公网 HTTPS 服务。工具发现和调用均需单独审批。'),
         if (busy && ModalRoute.isCurrentOf(context) != false) const LinearProgressIndicator(),
         if (failed) const Text('操作未完成，请刷新并核对服务地址、账号和授权状态。'),
+        if (collision) const Text('服务标识与其他来源冲突，请返回连接器列表核对。'),
+        if (target != null && !collision && !busy && !failed && rows.isEmpty && available.isEmpty)
+          const Text('未找到对应服务，请返回核对账号和插件启用状态。'),
         ...rows.map(service),
-        for (final s in sources)
-          if (!rows.any((r) => r['id'] == s['id']))
+        for (final s in available)
+          if (!services.any((r) => r['id'] == s['id']))
             Card(
               margin: const EdgeInsets.only(top: 8),
               child: ListTile(
@@ -294,7 +315,7 @@ class _FormState extends State<_AddService>{
   @override Widget build(BuildContext context)=>AlertDialog(title:const Text('添加 MCP 服务'),scrollable:true,
     content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[
       input('id','服务标识'),input('url','服务地址',url:true),
-      if(widget.preset==null)DropdownButtonFormField<String>(initialValue:values['transport'],
+      if(widget.preset==null)DropdownButtonFormField<String>(isExpanded:true,initialValue:values['transport'],
         items:const [DropdownMenuItem(value:'streamable-http',child:Text('Streamable HTTP')),DropdownMenuItem(value:'sse',child:Text('SSE'))],
         onChanged:(v)=>values['transport']=v),
       SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('OAuth 2.0'),value:auth,onChanged:(v)=>setState(()=>auth=v)),

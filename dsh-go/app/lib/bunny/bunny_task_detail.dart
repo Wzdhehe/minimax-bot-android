@@ -9,6 +9,7 @@ import 'bunny_poll_policy.dart';
 import 'bunny_files.dart';
 import 'bunny_execution.dart';
 import 'bunny_home.dart';
+import 'plugin_compat/composer_picker.dart';
 import 'bunny_performance.dart';
 import 'bunny_diagnostics.dart';
 import 'bunny_history.dart';
@@ -431,7 +432,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     } catch (error) {
       if (!mounted) return false;
       setState(() => _appending = false);
-      _showActionError(error is BunnyAttachmentException
+      _showActionError(error is BunnyAttachmentException && error.code == 'selection_changed'
+          ? reselectMessage
+          : error is BunnyAttachmentException
           ? (zh ? '无法访问附件，请重新选择文件' : 'Attachment unavailable. Select the file again.')
           : bunnyTaskErrorText(error, zh));
       return false;
@@ -703,6 +706,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       settings: widget.settings,
       taskChat: BunnyTaskChat(
         send: _sendAppend,
+        sessionId: widget.sessionId,
+        composerCatalog: () => widget.call('composerCatalog', {'sessionId': widget.sessionId}),
         showTime: _showFullTime,
         catalog: _catalog,
         changePermission: widget.changePermission,
