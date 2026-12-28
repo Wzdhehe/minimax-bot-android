@@ -33,7 +33,7 @@ export function progressStore(db, now = Date.now) {
     fixed=fixed+excluded.fixed,peak=max(peak,excluded.peak),updated=excluded.updated`);
   const get = db.prepare('SELECT * FROM bunny_progress_v2 WHERE session=?');
   const update = db.prepare(
-    'UPDATE bunny_progress_v2 SET phase=?,safe=?,steps=?,updated=? WHERE session=? AND turn=?',
+    'UPDATE bunny_progress_v2 SET phase=?,safe=?,steps=?,updated=? WHERE session=? AND turn=? AND phase!=\'closed\'',
   );
   const begin = db.prepare('INSERT OR REPLACE INTO bunny_progress_v2 VALUES(?,?,?,?,?,?,?)');
   const record = db.prepare(`INSERT INTO bunny_usage_v2 VALUES(?,?,1,?,?,?,?,?,?)
@@ -41,6 +41,7 @@ export function progressStore(db, now = Date.now) {
     input=input+excluded.input,output=output+excluded.output,cached=cached+excluded.cached,
     retries=retries+excluded.retries,updated=excluded.updated`);
   return {
+    project:continuity.project,
     eligible(session, turn, model) {
       const row = get.get(session),
         age = now() - row?.updated;
@@ -75,9 +76,10 @@ export function progressStore(db, now = Date.now) {
         steps = 0;
       const key = identity(model);
       begin.run(session, turn, key, 'start', safe, steps, now());
-      const phase = (p) => update.run(p, safe, steps, now(), session, turn);
+      const plan=continuity(session,turn);
+      const phase = (p) => { if(plan.current())update.run(p, safe, steps, now(), session, turn); };
       return {
-        continuity:continuity(session,turn),
+        continuity:plan,
         before() {
           phase('model');
         },
@@ -113,6 +115,7 @@ export function progressStore(db, now = Date.now) {
         close() {
           safe = 0;
           phase('closed');
+          plan.release();
         },
       };
     },

@@ -322,7 +322,13 @@ export function createBunnyTaskEventStore({ rawDb, now = Date.now } = {}) {
     try { return Number(latestStmt.get(sessionId)?.latest ?? 0); }
     catch { throw failure('bunny_task_unavailable'); }
   }
-  return Object.freeze({ append, list, latestSeq });
+  function latestMany(ids) {
+    // Indexed max per visible session in one SQLite call, no event bodies.
+    const rows=rawDb.prepare(`SELECT value AS id, (SELECT MAX(seq) FROM ${TASK_EVENT_TABLE}
+      WHERE session_id=value) AS latest FROM json_each(?)`).all(JSON.stringify(ids));
+    return new Map(rows.map(r=>[r.id,Number(r.latest??0)]));
+  }
+  return Object.freeze({ append, list, latestSeq, latestMany });
 }
 
 function queryFailure(error) {
@@ -599,7 +605,7 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
   });
 }
 
-export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOrigin } = {}) {
+export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOrigin, projectWorkbench } = {}) {
   if (typeof tasks?.listTasks !== 'function' || typeof tasks?.getTask !== 'function' ||
       typeof events?.list !== 'function' || typeof events?.latestSeq !== 'function' ||
       (mainSessionId !== undefined && !identifier(mainSessionId))) {
@@ -619,16 +625,23 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
     try { views = await tasks.listTasks(); } catch (error) { throw queryFailure(error); }
     if (!Array.isArray(views)) throw failure('bunny_task_unavailable');
     const summaries = [];
+    let sequences;
+    try { sequences=events.latestMany?.(views.filter(v=>identifier(v?.sessionId)).map(v=>v.sessionId)); }
+    catch(error){throw queryFailure(error);}
     for (const view of views) {
       if (!isPlainObject(view) || !identifier(view.sessionId)) continue;
       let latest;
-      try { latest = events.latestSeq(view.sessionId); } catch (error) { throw queryFailure(error); }
+      try { latest = sequences?.get(view.sessionId) ?? events.latestSeq(view.sessionId); } catch (error) { throw queryFailure(error); }
       summaries.push(projectSummary(view, latest));
     }
     summaries.sort((left, right) => right.updatedAtMs - left.updatedAtMs || left.sessionId.localeCompare(right.sessionId));
-    if (projectPage) return projectPage(summaries);
+    if (projectPage) {
+      projectWorkbench?.(summaries,false);
+      return projectPage(summaries);
+    }
     const total = summaries.length;
     const page = summaries.slice(0, limit);
+    projectWorkbench?.(page,false);
     return { ...(sessionScope ? { mainSessionId: sessionScope } : {}), tasks: page, hasMore: total > page.length, total };
   }
   async function getTask(options = {}) {
@@ -652,6 +665,7 @@ export function createBunnyTaskQuery({ tasks, events, mainSessionId, scheduleOri
     let latest;
     try { latest = events.latestSeq(sessionId); } catch (error) { throw queryFailure(error); }
     const task = projectSummary(view, latest);
+    projectWorkbench?.([task],true);
     if (identifier(view.interruptVersion)) {
       task.interruptVersion = view.interruptVersion;
       if (Array.isArray(view.queuedHeld)) task.queuedHeld = view.queuedHeld.slice(0,32).map(v=>v===true);

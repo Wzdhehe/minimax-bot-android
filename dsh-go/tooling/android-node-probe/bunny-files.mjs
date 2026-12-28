@@ -665,5 +665,13 @@ export function createDeliverableStore({ db }) {
     }
   }
 
-  return { get, scanPaths, filesMeta, list, exportAll, deliver, publishNew, publishUbuntu, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
+  // List cards only need metadata. Do not read or hash content for the list.
+  function projectTaskFiles(rows){
+    if(!rows?.length)return;
+    const owners=new Map(rows.map(row=>['task:'+row.sessionId,row.files=[]]));
+    const entries=db.prepare(`SELECT source,id,name,mime,size,updated_at AS updatedAt
+      FROM preview_files WHERE source IN (SELECT value FROM json_each(?)) ORDER BY source,id`);
+    for(const {source,...file} of entries.all(JSON.stringify([...owners.keys()])))owners.get(source)?.push(file);
+  }
+  return { get, scanPaths, filesMeta, projectTaskFiles, list, exportAll, deliver, publishNew, publishUbuntu, read, editFile, mkdir, renameFile, moveFile, deleteFile, renameFolder, moveFolder, deleteFolder, handle, targetState, folderVersion };
 }

@@ -982,7 +982,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       run:{id:dispatch,worker:model,spaceId:project}}),
   });
   const assignments = createBunnyAssignments({
-    held:links.held,
+    held:links.held, heldRequests:links.heldRequests, spaceLinks:()=>catalog.spaceLinks?.(),
     repo: assignmentRepo,
     records: creation, sessions, worklines, rawDb: main.rawDb, now,
     createPurpose: api.createBunnyAssignmentPurpose,
@@ -1519,7 +1519,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   });
   schedules.createLocalMavisCronAdapter=createLocalMavisCronAdapter;
   schedules.parseOnceRunAtMs=parseOnceRunAtMs;
+  main.rawDb.exec(`CREATE TRIGGER IF NOT EXISTS bunny_close_todo_writer
+    AFTER UPDATE OF state ON bunny_task_runtime WHEN NEW.state IN ('completed','failed','cancelled','stopped')
+    BEGIN UPDATE bunny_progress_v2 SET phase='closed',safe=0 WHERE session=NEW.session_id; END;`);
   const taskQuery = createBunnyTaskQuery({ tasks, events: taskEvents, mainSessionId,
+    projectWorkbench(rows,detail) {
+      progress.project(rows,detail);
+
+    },
     scheduleOrigin: request => schedules.origin(request) });
   // Read only deliverables still attributed to the target task. Never
   // fetch a file by a model-provided path, URL or arbitrary attachment id.
@@ -2078,8 +2085,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (![projectLimit,taskLimit,archiveDays,offset].every(n=>Number.isSafeInteger(n)&&n>=0))
         throw Error('bunny_task_invalid');
       const {spaces}=await board.list();
-      return taskQuery.listTasks({}, rows=>{
-        for(const task of rows)task.title=recall.title(task.sessionId,task.title);
+      const page=await taskQuery.listTasks({}, rows=>{
+        recall.titles(rows);
         if (body.search===true) {
           return {tasks:rows.slice(offset,offset+100),hasMore:rows.length>offset+100};
         }
@@ -2097,10 +2104,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         return {projects:[...projects.values()].sort((a,b)=>b.latest-a.latest).slice(0,projectLimit),
           moreProjects:projects.size>projectLimit,tasks:unfiled.slice(0,taskLimit),hasMore:unfiled.length>taskLimit};
       });
+      files.projectTaskFiles(page.tasks);
+      return page;
     }
     if (path === '/tasks') {
       const page=await taskQuery.listTasks(body ?? {});
-      for(const task of page.tasks)task.title=recall.title(task.sessionId,task.title);
+      recall.titles(page.tasks);
+      files.projectTaskFiles(page.tasks);
       return page;
     }
     if (path === '/task') {
@@ -2108,10 +2118,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       page.widgetsEnabled=widgets.enabled();
       if(!page.hasMore && page.task.state==='running')page.widgetDraft=widgets.preview(page.task.sessionId);
       page.task.title=recall.title(page.task.sessionId,page.task.title,page.task.userWords);
+      page.task.files=taskFiles(page.task.sessionId);
       page.task.children = agents.list(page.task.sessionId);
       page.task.harnessUsage = progress.totals(page.task.sessionId);
       if (page.task.state === 'completed') {
-        page.task.review = reviews.status(page.task,taskFiles(page.task.sessionId));
+        page.task.review = reviews.status(page.task,page.task.files);
       }
       if (!page.hasMore && page.task.state === 'running') {
         const live = taskRecorder.liveThinking(page.task.sessionId);
@@ -2297,7 +2308,11 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const helpers=controls.list();
         return reply(200, { active: active(), ...(helpers.length?{helpers,sessionId:mainSessionId}:{}) });
       }
-      if (req.method === 'GET' && req.url === '/bunny/tasks') return reply(200, await taskQuery.listTasks({}));
+      if (req.method === 'GET' && req.url === '/bunny/tasks') {
+        const page=await taskQuery.listTasks({});
+        files.projectTaskFiles(page.tasks);
+        return reply(200,page);
+      }
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
       if (req.method !== 'POST' || !/^\/bunny\/(composerCatalog|widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});

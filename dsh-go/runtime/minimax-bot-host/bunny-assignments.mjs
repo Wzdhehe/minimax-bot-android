@@ -329,7 +329,7 @@ function createCreationLog(rawDb) {
 }
 
 export function createBunnyAssignments({
-  repo, records, sessions, worklines, rawDb, now = Date.now, createId, held = () => false,
+  repo, records, sessions, worklines, rawDb, now = Date.now, createId, held = () => false, heldRequests, spaceLinks,
   createPurpose, parsePurpose, renderTaskFirstMessage, checkModel,
   defaultSpaceName = DEFAULT_INTERNAL_SPACE_NAME,
   mkdir = path => fsMkdir(path, { recursive: true }),
@@ -422,10 +422,10 @@ export function createBunnyAssignments({
     } catch { return undefined; }
   }
 
-  async function spaceView(spaceId) {
+  async function spaceView(spaceId,spaces) {
     if (!spaceId) return undefined;
     let rows;
-    try { rows = await listSpaces(); } catch { return { id: spaceId, name: spaceId }; }
+    try { rows = spaces ?? await listSpaces(); } catch { return { id: spaceId, name: spaceId }; }
     const row = rows.find(item => item?.id === spaceId);
     return row ? { id: row.id, name: row.name ?? row.id, ...(row.goal ? {goal:row.goal} : {}) } : { id: spaceId, name: spaceId };
   }
@@ -636,9 +636,9 @@ export function createBunnyAssignments({
     }
   }
 
-  async function taskView(session, assignment, spaceIdHint) {
-    const spaceId = safeSessionSpace(session.sessionId) ?? spaceIdHint;
-    const space = await spaceView(spaceId);
+  async function taskView(session, assignment, spaceIdHint, batch) {
+    const spaceId = batch ? spaceIdHint : safeSessionSpace(session.sessionId) ?? spaceIdHint;
+    const space = await spaceView(spaceId,batch?.spaces);
     const model = await readModelAvailability(session);
     return {
       sessionId: session.sessionId,
@@ -825,10 +825,21 @@ export function createBunnyAssignments({
       if (!Array.isArray(rows)) throw Error('invalid_list');
     } catch { throw failure('bunny_assignment_unavailable'); }
     const tasks = [];
-    for (const row of rows) {
-      if (!row?.sessionId || held(row.assignment?.requestId) || row.assignment?.assignerSessionId !== callerSessionId) continue;
+    const visible=rows.filter(row=>row?.sessionId && row.assignment?.assignerSessionId===callerSessionId);
+    const byId=new Map();
+    if(sessions.getMany) {
+      for(let i=0;i<visible.length;i+=400) {
+        const batch=await sessions.getMany(visible.slice(i,i+400).map(row=>row.sessionId));
+        for(const record of batch)if(record)byId.set(record.sessionId,record);
+      }
+    }
+    const links=spaceLinks?.();
+    const pending=heldRequests?.();
+    const spaces=await listSpaces().catch(()=>[]);
+    for (const row of visible) {
+      if (pending ? pending.has(row.assignment.requestId) : held(row.assignment.requestId)) continue;
       let session;
-      try { session = await sessions.get(row.sessionId); }
+      try { session = sessions.getMany ? byId.get(row.sessionId) : await sessions.get(row.sessionId); }
       catch { throw failure('bunny_assignment_unavailable'); }
       if (!session) continue;
       if (session.agentName !== 'bunny' || session.sessionType !== 'branch' ||
@@ -838,7 +849,7 @@ export function createBunnyAssignments({
       try { parsed = parsePurpose(session.purpose); }
       catch { parsed = undefined; }
       if (parsed !== row.assignment.assignerSessionId) continue;
-      tasks.push(await taskView(session, row.assignment, safeSessionSpace(row.sessionId)));
+      tasks.push(await taskView(session,row.assignment,links ? links.get(row.sessionId) : safeSessionSpace(row.sessionId),{spaces}));
     }
     return tasks;
   }

@@ -47,5 +47,10 @@ export function historyDirectory(db, now){
     const expires=archived&&['completed','cancelled','archived'].includes(v.state)&&rule.expiry?Math.max(rule.changed,at)+rule.expiry*day:0;
     return {id:v.sessionId,title:title(v.sessionId,v.title,v.preview),ended,archived,expires,updated:timestamp};
   }
-  return {get,policy,rename,title,describe};
+  function titles(rows){
+    const named=new Map(db.prepare('SELECT session,title FROM bunny_history_names WHERE session IN (SELECT value FROM json_each(?))')
+      .all(JSON.stringify(rows.map(r=>r.sessionId))).map(r=>[r.session,r.title]));
+    for(const row of rows)row.title=named.get(row.sessionId)||shortTitle(row.title)||('#'+row.sessionId.slice(-8));
+  }
+  return {get,policy,rename,title,titles,describe};
 }

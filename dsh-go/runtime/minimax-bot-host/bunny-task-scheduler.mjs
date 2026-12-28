@@ -285,6 +285,11 @@ function createStore(rawDb, now) {
 
   return {
     atomic,
+    runtimes(ids) {
+      return new Map(rawDb.prepare(`SELECT * FROM ${TASK_RUNTIME_TABLE}
+        WHERE session_id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(ids))
+        .map(row=>[row.session_id,runtimeRow(row)]));
+    },
     runtime(sessionId) { return runtimeRow(selectRuntime.get(sessionId)); },
     runtimeInsert(row) {
       insertRuntime.run(row.sessionId, row.state, row.error ?? null, row.turnId ?? null,
@@ -1217,9 +1222,10 @@ export function createBunnyTaskScheduler({
     const views = await visibleTaskViews();
     const timestamp = now();
     const result = [];
+    const existing=store.runtimes(views.map(v=>v?.sessionId));
     for (const view of views) {
       if (!view || !identifier(view.sessionId)) continue;
-      const runtime = ensureRuntime(view, timestamp);
+      const runtime = existing.get(view.sessionId) ?? ensureRuntime(view, timestamp);
       result.push({
         sessionId: view.sessionId,
         title: view.title ?? '',

@@ -365,7 +365,7 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
           if (exists('bunny_upkeep')) db.exec('UPDATE bunny_upkeep SET cursor=0');
         }
         if (session!==main) {
-          for(const table of ['bunny_task_receipts','bunny_plan_v4','bunny_progress_v2','bunny_effect_v2','bunny_commit_v2','bunny_usage_v2','bunny_context_cost_v3']) {
+          for(const table of ['bunny_task_receipts','bunny_plan_v4','bunny_todos_v12','bunny_progress_v2','bunny_effect_v2','bunny_commit_v2','bunny_usage_v2','bunny_context_cost_v3']) {
             if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))
               db.prepare('DELETE FROM '+table+' WHERE session=?').run(session);
           }
@@ -515,5 +515,5 @@ export function createBunnyHistory({db, main, tasks, segmentWindow, reviewing=()
       .map(({role,text,at})=>({role,at,text:text.slice(0,1200),truncated:text.length>1200})).reverse();
     return {ok:true,sessionId,items,...(rows.length>10?{nextBefore:rows[9].id}:{})};
   }
-  return {handle,invoke,taskPage,sweep,title:directory.title};
+  return {handle,invoke,taskPage,sweep,titles:directory.titles,title:directory.title};
 }

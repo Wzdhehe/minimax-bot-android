@@ -1406,3 +1406,6 @@ fix/v11-combined 从 42fed1c6 合入 A 7087d758、B 2802ea15、C e0d9166e。主�
 按 docs/qa/v11-plugin-store.md、v11-plugin-runtime.md、v11-plugin-ui.md 复跑。使用两份固定上游源码重新生成插件，Node 插件 85/85，bundle 26/26（有重复覆盖），运行时联合 585/585。Flutter Preview 开启 V10_WIRING，按 C 组全量命令再加 scrolling、settings，271/271。Linux Preview 重新打包后开启 BUNNY_V11_COMPOSER=1，MCP、store、chat 三条脚本通过。chat 原脚本在 V10 同样超时，模拟模型现补齐普通草稿后的 send_to_user，保留单次派工和项目归属断言。
 
 未构建 APK，未测真机、真实凭据或付费模型。独立 QA 分支 c521204c 仍为 V10 基线，需另对本次集成 SHA 复验。单文件 Skill 缺 description 仍按现有产品测试拒绝。详情见三组 docs/qa/v11-plugin-*.md。
+
+## V12 A 工作台第一阶段
+基于 fix/v11-combined 685b0a63。工作台读取真实 todowrite 快照，模型提醒和文件游标保留七天期限，历史清除同步删快照。会话、归属、运行状态、事件序号、标题和列表文件元数据批量读取。合成 Node 168 项通过，未测手机。后续补来源和引用。

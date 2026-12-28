@@ -37,25 +37,40 @@ function validBookmark(b) {
 // An old runner cannot overwrite a newer turn or resurrect erased history.
 export function taskContinuity(db, now) {
   db.exec('CREATE TABLE IF NOT EXISTS bunny_plan_v4(session TEXT PRIMARY KEY, updated INTEGER NOT NULL, state TEXT NOT NULL)');
+  // Display state follows history retention. The model's reminder and file
+  // cursor still expire together. Mirror atomically, including explicit [].
+  db.exec(`CREATE TABLE IF NOT EXISTS bunny_todos_v12(session TEXT PRIMARY KEY, items TEXT NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS bunny_todo_snapshot AFTER INSERT ON bunny_plan_v4
+    WHEN json_extract(NEW.state,'$.written')=1
+    BEGIN
+      INSERT OR REPLACE INTO bunny_todos_v12 VALUES(NEW.session,json_extract(NEW.state,'$.todos'));
+    END;
+    INSERT OR IGNORE INTO bunny_todos_v12
+      SELECT session,json_extract(state,'$.todos') FROM bunny_plan_v4 WHERE json_valid(state) AND json_extract(state,'$.written') IS NULL;`);
   const ttl = 7*86400000;
   db.prepare('DELETE FROM bunny_plan_v4 WHERE updated<=?').run(now()-ttl);
   const read=db.prepare('SELECT state FROM bunny_plan_v4 WHERE session=? AND updated>?');
   const save=db.prepare(`INSERT OR REPLACE INTO bunny_plan_v4 SELECT session,?,? FROM bunny_progress_v2
     WHERE session=? AND turn=? AND phase!='closed'`);
-  return (session,turn)=>{
+  const writers=new Map();
+  const open=(session,turn)=>{
+    const token=Symbol();
+    writers.set(session,token);
     let value;
     try { value=JSON.parse(read.get(session,now()-ttl)?.state ?? '{}'); } catch {}
     let todos=valid(value?.todos) ? value.todos : [];
     let pages=Array.isArray(value?.pages) ? value.pages.filter(validBookmark).slice(-4) : [];
-    function commit(next,bookmarks) {
-      if (!save.run(now(),JSON.stringify({todos:next,pages:bookmarks}),session,turn).changes)
+    function commit(next,bookmarks,written=false) {
+      if (writers.get(session)!==token || !save.run(now(),JSON.stringify({todos:next,pages:bookmarks,written}),session,turn).changes)
         throw Error('stale_task_turn');
       todos=next;
       pages=bookmarks;
     }
     return {
+      current:()=>writers.get(session)===token,
+      release(){ if(writers.get(session)===token)writers.delete(session); },
       get todos(){return todos;},
-      update(items){commit(items,pages);},
+      update(items){commit(items,pages,true);},
       get handles(){return pages.map(p=>p.handle);},
       remember(handle,body) {
         const {id,offset,text}=JSON.parse(body);
@@ -72,6 +87,22 @@ export function taskContinuity(db, now) {
       }
     };
   };
+  const readMany=db.prepare(`SELECT session,items FROM bunny_todos_v12
+    WHERE session IN (SELECT value FROM json_each(?))`);
+  open.project=(rows,detail=false)=>{
+    if(!rows.length)return;
+    const data=new Map(readMany.all(JSON.stringify(rows.map(r=>r.sessionId))).map(r=>[r.session,r.items]));
+    for(const row of rows){
+      let items;
+      try { items=JSON.parse(data.get(row.sessionId)??'[]'); } catch {}
+      const todos=valid(items)?items:[];
+      row.todoTotal=todos.length;
+      row.todoCompleted=todos.filter(t=>t.status==='completed').length;
+      row.todoCurrent=todos.find(t=>t.status==='in_progress')?.content??null;
+      if(detail)row.todos=todos;
+    }
+  };
+  return open;
 }
 
 export function taskPlan(state) {

@@ -310,6 +310,7 @@ export function chiefLinks({ notifyPeer, db, main, scope, selected, read, repo, 
   }
   return {
     held,
+    heldRequests:()=>new Set(db.prepare("SELECT request FROM bunny_chief_links WHERE status!='done'").all().map(r=>r.request)),
     invoke,
     takeover,
     async recover() {
