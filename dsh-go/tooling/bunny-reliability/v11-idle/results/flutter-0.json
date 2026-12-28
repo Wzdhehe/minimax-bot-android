@@ -1,0 +1,1886 @@
+{
+  "fixture": 0,
+  "env": {
+    "pid": 3664,
+    "realIdle": true,
+    "platform": "windows",
+    "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)"
+  },
+  "startup_first_open": {
+    "cold": {
+      "startup": {
+        "ms": 2058.442,
+        "frames": 1,
+        "builds": 468,
+        "paints": 266
+      },
+      "firstOpen": {
+        "ms": 132.002,
+        "frames": 0,
+        "builds": 302,
+        "paints": 64
+      },
+      "hostDelta": {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      "cards": 0,
+      "hasProgress": false,
+      "note": "first cycle in fresh test process"
+    },
+    "cycles": [
+      {
+        "startup": {
+          "ms": 133.371,
+          "frames": 2,
+          "builds": 468,
+          "paints": 266
+        },
+        "firstOpen": {
+          "ms": 43.143,
+          "frames": 0,
+          "builds": 301,
+          "paints": 64
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "cards": 0,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 113.86,
+          "frames": 2,
+          "builds": 468,
+          "paints": 266
+        },
+        "firstOpen": {
+          "ms": 37.684,
+          "frames": 0,
+          "builds": 301,
+          "paints": 64
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "cards": 0,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 101.587,
+          "frames": 2,
+          "builds": 468,
+          "paints": 266
+        },
+        "firstOpen": {
+          "ms": 38.058,
+          "frames": 0,
+          "builds": 301,
+          "paints": 64
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "cards": 0,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 106.94,
+          "frames": 2,
+          "builds": 468,
+          "paints": 266
+        },
+        "firstOpen": {
+          "ms": 36.845,
+          "frames": 0,
+          "builds": 301,
+          "paints": 64
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "cards": 0,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 82.669,
+          "frames": 2,
+          "builds": 468,
+          "paints": 266
+        },
+        "firstOpen": {
+          "ms": 43.042,
+          "frames": 0,
+          "builds": 301,
+          "paints": 64
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "cards": 0,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 71.928,
+          "frames": 2,
+          "builds": 468,
+          "paints": 266
+        },
+        "firstOpen": {
+          "ms": 26.743,
+          "frames": 0,
+          "builds": 301,
+          "paints": 64
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "cards": 0,
+        "hasProgress": false
+      },
+      {
+        "startup": {
+          "ms": 68.802,
+          "frames": 2,
+          "builds": 468,
+          "paints": 266
+        },
+        "firstOpen": {
+          "ms": 25.902,
+          "frames": 0,
+          "builds": 301,
+          "paints": 64
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "cards": 0,
+        "hasProgress": false
+      }
+    ],
+    "startupSummary": {
+      "ms": {
+        "n": 7,
+        "min": 68.802,
+        "median": 101.587,
+        "p95": 133.371,
+        "max": 133.371,
+        "samples": [
+          133.371,
+          113.86,
+          101.587,
+          106.94,
+          82.669,
+          71.928,
+          68.802
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0,
+        "samples": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 468.0,
+        "median": 468.0,
+        "p95": 468.0,
+        "max": 468.0,
+        "samples": [
+          468.0,
+          468.0,
+          468.0,
+          468.0,
+          468.0,
+          468.0,
+          468.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 266.0,
+        "median": 266.0,
+        "p95": 266.0,
+        "max": 266.0,
+        "samples": [
+          266.0,
+          266.0,
+          266.0,
+          266.0,
+          266.0,
+          266.0,
+          266.0
+        ]
+      }
+    },
+    "firstOpenSummary": {
+      "ms": {
+        "n": 7,
+        "min": 25.902,
+        "median": 37.684,
+        "p95": 43.143,
+        "max": 43.143,
+        "samples": [
+          43.143,
+          37.684,
+          38.058,
+          36.845,
+          43.042,
+          26.743,
+          25.902
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "samples": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 301.0,
+        "median": 301.0,
+        "p95": 301.0,
+        "max": 301.0,
+        "samples": [
+          301.0,
+          301.0,
+          301.0,
+          301.0,
+          301.0,
+          301.0,
+          301.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 64.0,
+        "median": 64.0,
+        "p95": 64.0,
+        "max": 64.0,
+        "samples": [
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0
+        ]
+      }
+    },
+    "cards": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "hostDeltaSamples": [
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      }
+    ]
+  },
+  "scroll": {
+    "cycles": [
+      {
+        "scroll": {
+          "ms": 9.314,
+          "frames": 3,
+          "builds": 20,
+          "paints": 4
+        },
+        "hostDelta": {},
+        "offsetAfter": 132.90974559903796
+      },
+      {
+        "scroll": {
+          "ms": 11.469,
+          "frames": 3,
+          "builds": 20,
+          "paints": 4
+        },
+        "hostDelta": {},
+        "offsetAfter": 132.90974559903796
+      },
+      {
+        "scroll": {
+          "ms": 9.943,
+          "frames": 3,
+          "builds": 20,
+          "paints": 4
+        },
+        "hostDelta": {},
+        "offsetAfter": 132.90974559903796
+      },
+      {
+        "scroll": {
+          "ms": 8.266,
+          "frames": 3,
+          "builds": 20,
+          "paints": 4
+        },
+        "hostDelta": {},
+        "offsetAfter": 132.90974559903796
+      },
+      {
+        "scroll": {
+          "ms": 8.055,
+          "frames": 3,
+          "builds": 20,
+          "paints": 4
+        },
+        "hostDelta": {},
+        "offsetAfter": 132.90974559903796
+      },
+      {
+        "scroll": {
+          "ms": 9.468,
+          "frames": 3,
+          "builds": 20,
+          "paints": 4
+        },
+        "hostDelta": {},
+        "offsetAfter": 132.90974559903796
+      },
+      {
+        "scroll": {
+          "ms": 8.929,
+          "frames": 3,
+          "builds": 20,
+          "paints": 4
+        },
+        "hostDelta": {},
+        "offsetAfter": 132.90974559903796
+      }
+    ],
+    "summary": {
+      "ms": {
+        "n": 7,
+        "min": 8.055,
+        "median": 9.314,
+        "p95": 11.469,
+        "max": 11.469,
+        "samples": [
+          9.314,
+          11.469,
+          9.943,
+          8.266,
+          8.055,
+          9.468,
+          8.929
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 3.0,
+        "median": 3.0,
+        "p95": 3.0,
+        "max": 3.0,
+        "samples": [
+          3.0,
+          3.0,
+          3.0,
+          3.0,
+          3.0,
+          3.0,
+          3.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 20.0,
+        "median": 20.0,
+        "p95": 20.0,
+        "max": 20.0,
+        "samples": [
+          20.0,
+          20.0,
+          20.0,
+          20.0,
+          20.0,
+          20.0,
+          20.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 4.0,
+        "median": 4.0,
+        "p95": 4.0,
+        "max": 4.0,
+        "samples": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ]
+      }
+    },
+    "offsets": [
+      132.90974559903796,
+      132.90974559903796,
+      132.90974559903796,
+      132.90974559903796,
+      132.90974559903796,
+      132.90974559903796,
+      132.90974559903796
+    ],
+    "hostDeltaSamples": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "tabs": {
+    "Skills": {
+      "ms": {
+        "n": 5,
+        "min": 51.542,
+        "median": 53.246,
+        "p95": 65.8,
+        "max": 65.8,
+        "samples": [
+          65.8,
+          60.898,
+          52.736,
+          53.246,
+          51.542
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 440.0,
+        "median": 440.0,
+        "p95": 440.0,
+        "max": 440.0,
+        "samples": [
+          440.0,
+          440.0,
+          440.0,
+          440.0,
+          440.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 1064.0,
+        "median": 1064.0,
+        "p95": 1064.0,
+        "max": 1064.0,
+        "samples": [
+          1064.0,
+          1064.0,
+          1064.0,
+          1064.0,
+          1064.0
+        ]
+      },
+      "hostDeltas": [
+        {
+          "plugins.skills": 1
+        },
+        {
+          "plugins.skills": 1
+        },
+        {
+          "plugins.skills": 1
+        },
+        {
+          "plugins.skills": 1
+        },
+        {
+          "plugins.skills": 1
+        }
+      ]
+    },
+    "连接器": {
+      "ms": {
+        "n": 5,
+        "min": 51.567,
+        "median": 63.945,
+        "p95": 64.775,
+        "max": 64.775,
+        "samples": [
+          64.548,
+          62.811,
+          64.775,
+          51.567,
+          63.945
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 574.0,
+        "median": 574.0,
+        "p95": 574.0,
+        "max": 574.0,
+        "samples": [
+          574.0,
+          574.0,
+          574.0,
+          574.0,
+          574.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 1171.0,
+        "median": 1171.0,
+        "p95": 1171.0,
+        "max": 1171.0,
+        "samples": [
+          1171.0,
+          1171.0,
+          1171.0,
+          1171.0,
+          1171.0
+        ]
+      },
+      "hostDeltas": [
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        },
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        },
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        },
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        },
+        {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        }
+      ]
+    },
+    "已安装": {
+      "ms": {
+        "n": 5,
+        "min": 47.48,
+        "median": 61.07,
+        "p95": 63.91,
+        "max": 63.91,
+        "samples": [
+          63.91,
+          62.061,
+          55.914,
+          47.48,
+          61.07
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 502.0,
+        "median": 502.0,
+        "p95": 502.0,
+        "max": 502.0,
+        "samples": [
+          502.0,
+          502.0,
+          502.0,
+          502.0,
+          502.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 1148.0,
+        "median": 1148.0,
+        "p95": 1148.0,
+        "max": 1148.0,
+        "samples": [
+          1148.0,
+          1148.0,
+          1148.0,
+          1148.0,
+          1148.0
+        ]
+      },
+      "hostDeltas": [
+        {
+          "plugins.list": 1
+        },
+        {
+          "plugins.list": 1
+        },
+        {
+          "plugins.list": 1
+        },
+        {
+          "plugins.list": 1
+        },
+        {
+          "plugins.list": 1
+        }
+      ]
+    },
+    "发现": {
+      "ms": {
+        "n": 5,
+        "min": 50.798,
+        "median": 57.009,
+        "p95": 73.206,
+        "max": 73.206,
+        "samples": [
+          73.206,
+          54.507,
+          50.798,
+          73.123,
+          57.009
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 380.0,
+        "median": 380.0,
+        "p95": 380.0,
+        "max": 380.0,
+        "samples": [
+          380.0,
+          380.0,
+          380.0,
+          380.0,
+          380.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 1065.0,
+        "median": 1065.0,
+        "p95": 1065.0,
+        "max": 1065.0,
+        "samples": [
+          1065.0,
+          1065.0,
+          1065.0,
+          1065.0,
+          1065.0
+        ]
+      },
+      "hostDeltas": [
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    },
+    "rounds": [
+      {
+        "Skills": {
+          "ms": 65.8,
+          "frames": 8,
+          "builds": 440,
+          "paints": 1064,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 64.548,
+          "frames": 8,
+          "builds": 574,
+          "paints": 1171,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 63.91,
+          "frames": 8,
+          "builds": 502,
+          "paints": 1148,
+          "hostDelta": {
+            "plugins.list": 1
+          }
+        },
+        "发现": {
+          "ms": 73.206,
+          "frames": 8,
+          "builds": 380,
+          "paints": 1065,
+          "hostDelta": {}
+        }
+      },
+      {
+        "Skills": {
+          "ms": 60.898,
+          "frames": 8,
+          "builds": 440,
+          "paints": 1064,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 62.811,
+          "frames": 8,
+          "builds": 574,
+          "paints": 1171,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 62.061,
+          "frames": 8,
+          "builds": 502,
+          "paints": 1148,
+          "hostDelta": {
+            "plugins.list": 1
+          }
+        },
+        "发现": {
+          "ms": 54.507,
+          "frames": 8,
+          "builds": 380,
+          "paints": 1065,
+          "hostDelta": {}
+        }
+      },
+      {
+        "Skills": {
+          "ms": 52.736,
+          "frames": 8,
+          "builds": 440,
+          "paints": 1064,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 64.775,
+          "frames": 8,
+          "builds": 574,
+          "paints": 1171,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 55.914,
+          "frames": 8,
+          "builds": 502,
+          "paints": 1148,
+          "hostDelta": {
+            "plugins.list": 1
+          }
+        },
+        "发现": {
+          "ms": 50.798,
+          "frames": 8,
+          "builds": 380,
+          "paints": 1065,
+          "hostDelta": {}
+        }
+      },
+      {
+        "Skills": {
+          "ms": 53.246,
+          "frames": 8,
+          "builds": 440,
+          "paints": 1064,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 51.567,
+          "frames": 8,
+          "builds": 574,
+          "paints": 1171,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 47.48,
+          "frames": 8,
+          "builds": 502,
+          "paints": 1148,
+          "hostDelta": {
+            "plugins.list": 1
+          }
+        },
+        "发现": {
+          "ms": 73.123,
+          "frames": 8,
+          "builds": 380,
+          "paints": 1065,
+          "hostDelta": {}
+        }
+      },
+      {
+        "Skills": {
+          "ms": 51.542,
+          "frames": 8,
+          "builds": 440,
+          "paints": 1064,
+          "hostDelta": {
+            "plugins.skills": 1
+          }
+        },
+        "连接器": {
+          "ms": 63.945,
+          "frames": 8,
+          "builds": 574,
+          "paints": 1171,
+          "hostDelta": {
+            "bunnyMcp.list": 1,
+            "plugins.mcpSources": 1
+          }
+        },
+        "已安装": {
+          "ms": 61.07,
+          "frames": 8,
+          "builds": 502,
+          "paints": 1148,
+          "hostDelta": {
+            "plugins.list": 1
+          }
+        },
+        "发现": {
+          "ms": 57.009,
+          "frames": 8,
+          "builds": 380,
+          "paints": 1065,
+          "hostDelta": {}
+        }
+      }
+    ]
+  },
+  "back_to_chat": {
+    "cycles": [
+      {
+        "enter": {
+          "ms": 84.771,
+          "frames": 7,
+          "builds": 869,
+          "paints": 356
+        },
+        "exit": {
+          "ms": 20.529,
+          "frames": 6,
+          "builds": 224,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 1.107,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 77.571,
+          "frames": 7,
+          "builds": 869,
+          "paints": 356
+        },
+        "exit": {
+          "ms": 16.977,
+          "frames": 6,
+          "builds": 224,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 1.018,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 72.763,
+          "frames": 7,
+          "builds": 869,
+          "paints": 356
+        },
+        "exit": {
+          "ms": 19.787,
+          "frames": 6,
+          "builds": 224,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 1.056,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 78.543,
+          "frames": 7,
+          "builds": 869,
+          "paints": 356
+        },
+        "exit": {
+          "ms": 18.532,
+          "frames": 6,
+          "builds": 224,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 0.856,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 75.352,
+          "frames": 7,
+          "builds": 869,
+          "paints": 356
+        },
+        "exit": {
+          "ms": 21.155,
+          "frames": 6,
+          "builds": 224,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 1.22,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 75.123,
+          "frames": 7,
+          "builds": 869,
+          "paints": 356
+        },
+        "exit": {
+          "ms": 22.627,
+          "frames": 6,
+          "builds": 224,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 1.089,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      },
+      {
+        "enter": {
+          "ms": 95.087,
+          "frames": 7,
+          "builds": 869,
+          "paints": 356
+        },
+        "exit": {
+          "ms": 25.286,
+          "frames": 6,
+          "builds": 224,
+          "paints": 96
+        },
+        "hostDelta": {
+          "plugins.marketPage": 2,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "account.status": 1
+        },
+        "atChat": true,
+        "post": {
+          "ms": 0.992,
+          "frames": 0,
+          "builds": 0,
+          "paints": 0
+        }
+      }
+    ],
+    "enterSummary": {
+      "ms": {
+        "n": 7,
+        "min": 72.763,
+        "median": 77.571,
+        "p95": 95.087,
+        "max": 95.087,
+        "samples": [
+          84.771,
+          77.571,
+          72.763,
+          78.543,
+          75.352,
+          75.123,
+          95.087
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 7.0,
+        "median": 7.0,
+        "p95": 7.0,
+        "max": 7.0,
+        "samples": [
+          7.0,
+          7.0,
+          7.0,
+          7.0,
+          7.0,
+          7.0,
+          7.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 869.0,
+        "median": 869.0,
+        "p95": 869.0,
+        "max": 869.0,
+        "samples": [
+          869.0,
+          869.0,
+          869.0,
+          869.0,
+          869.0,
+          869.0,
+          869.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 356.0,
+        "median": 356.0,
+        "p95": 356.0,
+        "max": 356.0,
+        "samples": [
+          356.0,
+          356.0,
+          356.0,
+          356.0,
+          356.0,
+          356.0,
+          356.0
+        ]
+      }
+    },
+    "exitSummary": {
+      "ms": {
+        "n": 7,
+        "min": 16.977,
+        "median": 20.529,
+        "p95": 25.286,
+        "max": 25.286,
+        "samples": [
+          20.529,
+          16.977,
+          19.787,
+          18.532,
+          21.155,
+          22.627,
+          25.286
+        ]
+      },
+      "frames": {
+        "n": 7,
+        "min": 6.0,
+        "median": 6.0,
+        "p95": 6.0,
+        "max": 6.0,
+        "samples": [
+          6.0,
+          6.0,
+          6.0,
+          6.0,
+          6.0,
+          6.0,
+          6.0
+        ]
+      },
+      "builds": {
+        "n": 7,
+        "min": 224.0,
+        "median": 224.0,
+        "p95": 224.0,
+        "max": 224.0,
+        "samples": [
+          224.0,
+          224.0,
+          224.0,
+          224.0,
+          224.0,
+          224.0,
+          224.0
+        ]
+      },
+      "paints": {
+        "n": 7,
+        "min": 96.0,
+        "median": 96.0,
+        "p95": 96.0,
+        "max": 96.0,
+        "samples": [
+          96.0,
+          96.0,
+          96.0,
+          96.0,
+          96.0,
+          96.0,
+          96.0
+        ]
+      }
+    },
+    "postFrames": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "atChat": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "hostDeltaSamples": [
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      }
+    ]
+  },
+  "background_destroy": {
+    "background10s": {
+      "ms": 5.642,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+    },
+    "resume": {
+      "ms": 1.437,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+    },
+    "teardown": {
+      "ms": 6.725,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+    },
+    "destroy10s": {
+      "ms": 5.333,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+    },
+    "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 721903616,
+      "rssAfter": 723976192
+    }
+  },
+  "idle_60s_virtual": {
+    "ms": 42.41,
+    "frames": 1,
+    "builds": 14,
+    "paints": 48,
+    "hostDelta": {},
+    "hasScheduledFrame": false,
+    "transientCallbacksBefore": 0,
+    "transientCallbacksAfter": 0,
+    "timers": {
+      "created": 0,
+      "cancelled": 0,
+      "fired": 0,
+      "active": 0,
+      "labels": []
+    },
+    "framesTotal": 1,
+    "frameEvents": [
+      {
+        "pump": 0,
+        "newFrames": 1
+      }
+    ],
+    "rebuiltTypes": {
+      "EditableText": 1,
+      "Actions": 2,
+      "_ActionsScope": 2,
+      "Builder": 1,
+      "UndoHistory<TextEditingValue>": 1,
+      "Focus": 1,
+      "_FocusInheritedScope": 1,
+      "NotificationListener<ScrollNotification>": 1,
+      "Scrollable": 1,
+      "_ScrollableScope": 1,
+      "RawGestureDetector": 1,
+      "_ScribbleFocusable": 1
+    },
+    "osBefore": {
+      "cpu": 13.625,
+      "rss": 712257536,
+      "priv": 586117120,
+      "handles": 225,
+      "sysLoad": 68
+    },
+    "osAfter": {
+      "cpu": 13.671875,
+      "rss": 715882496,
+      "priv": 589787136,
+      "handles": 225,
+      "sysLoad": 60
+    }
+  },
+  "idle_60s_real": {
+    "wallMs": 60001.426,
+    "before": {
+      "cpu": 13.6875,
+      "rss": 715988992,
+      "priv": 590311424,
+      "handles": 225,
+      "sysLoad": 54
+    },
+    "after": {
+      "cpu": 13.6875,
+      "rss": 689692672,
+      "priv": 589193216,
+      "handles": 227,
+      "sysLoad": 44
+    },
+    "cpuDeltaSec": 0.0,
+    "rssDelta": -26296320,
+    "handlesDelta": 2,
+    "hostDelta": {}
+  },
+  "idle_60s_destroy": {
+    "teardown": {
+      "ms": 6.175,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1
+    },
+    "idle10s": {
+      "ms": 3.088,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0
+    },
+    "hasScheduledFrame": false,
+    "transientCallbacks": 0
+  },
+  "real_entry": {
+    "open": {
+      "ms": 195.185,
+      "frames": 9,
+      "builds": 2429,
+      "paints": 2144,
+      "hostDelta": {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 1,
+        "account.status": 1
+      }
+    },
+    "tabs": {
+      "Skills": {
+        "ms": 41.359,
+        "frames": 8,
+        "builds": 442,
+        "paints": 1264,
+        "hostDelta": {
+          "plugins.skills": 1
+        }
+      },
+      "连接器": {
+        "ms": 46.891,
+        "frames": 8,
+        "builds": 576,
+        "paints": 1371,
+        "hostDelta": {
+          "bunnyMcp.list": 1,
+          "plugins.mcpSources": 1
+        }
+      },
+      "已安装": {
+        "ms": 48.532,
+        "frames": 8,
+        "builds": 504,
+        "paints": 1348,
+        "hostDelta": {
+          "plugins.list": 1
+        }
+      },
+      "发现": {
+        "ms": 40.618,
+        "frames": 8,
+        "builds": 382,
+        "paints": 1265,
+        "hostDelta": {}
+      }
+    },
+    "back": {
+      "ms": 34.606,
+      "frames": 4,
+      "builds": 465,
+      "paints": 547,
+      "hostDelta": {}
+    },
+    "post": {
+      "ms": 0.692,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0
+    },
+    "atChatAfterBack": true
+  },
+  "enter_exit_30": {
+    "cycleSummary": {
+      "n": 30,
+      "min": 65.153,
+      "median": 79.44,
+      "p95": 88.103,
+      "max": 98.663,
+      "samples": [
+        84.468,
+        83.134,
+        78.02,
+        87.737,
+        86.509,
+        73.238,
+        81.961,
+        81.997,
+        75.371,
+        74.889,
+        74.542,
+        75.302,
+        77.652,
+        81.513,
+        84.597,
+        71.387,
+        72.792,
+        81.194,
+        88.103,
+        98.663,
+        83.587,
+        83.163,
+        72.759,
+        87.196,
+        75.965,
+        79.44,
+        77.15,
+        72.096,
+        65.153,
+        75.685
+      ]
+    },
+    "cycleMs": [
+      84.468,
+      83.134,
+      78.02,
+      87.737,
+      86.509,
+      73.238,
+      81.961,
+      81.997,
+      75.371,
+      74.889,
+      74.542,
+      75.302,
+      77.652,
+      81.513,
+      84.597,
+      71.387,
+      72.792,
+      81.194,
+      88.103,
+      98.663,
+      83.587,
+      83.163,
+      72.759,
+      87.196,
+      75.965,
+      79.44,
+      77.15,
+      72.096,
+      65.153,
+      75.685
+    ],
+    "rssStart": 699019264,
+    "rssCheckpoints": [
+      718127104,
+      729571328,
+      741244928
+    ],
+    "rssAfter": 741244928,
+    "rssDelta": 42225664,
+    "osBefore": {
+      "cpu": 14.515625,
+      "rss": 699011072,
+      "priv": 596152320,
+      "handles": 227,
+      "sysLoad": 57
+    },
+    "osAfter": {
+      "cpu": 17.546875,
+      "rss": 735744000,
+      "priv": 632107008,
+      "handles": 227,
+      "sysLoad": 68
+    },
+    "cpuDeltaSec": 3.031,
+    "handlesDelta": 0,
+    "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+    },
+    "perCycleOps": [
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      },
+      {
+        "plugins.marketPage": 2,
+        "account.catalog": 1,
+        "plugins.versions": 2,
+        "account.status": 2
+      }
+    ],
+    "totalHostOps": {
+      "plugins.marketPage": 62,
+      "account.catalog": 31,
+      "plugins.versions": 61,
+      "account.status": 61
+    }
+  },
+  "finishedAt": "2026-12-28T09:25:30.809081Z"
+}
