@@ -1418,3 +1418,8 @@ fix/v12-plugin-owner 从 165bf1b2 起步。Linux 按 qa/v11-reference-recheck 9f
 
 ## V12 插件归属 A · 宿主与发布
 Preview 通过只读 Binder 桥获取 MCP 同源 owner 和登录代次。Android MobileAdmin 与 Node /plugins 要成套更新，切号须重新打开旧管理页。V1 未归属安装及备份保留，不自动认领。插件 91、bundle 26、composer 探针 12、Linux Preview 5、Kotlin/JVM 1 通过。联合回归并跑曾有 1 项 PTC 失败，独立复跑 604 全过。详见[升级、恢复与接线](qa/v12-plugin-owner.md)。未验证真机和完整 Android 构建。
+## V12 · MCP 插件升级/回退后的重新连接
+
+分支 `fix/v12-mcp-rebind` 基于 `fix/v12-combined` 165bf1b2。`McpRegistry` 新增 `rebind`：按 owner、plugin、fromRevision、fromUrl、fromTransport、generation 复核当前绑定后原子更新 revision/url/transport、enabled=true 并递增 generation；旧请求、跨账号、停用或卸载项目、声明不匹配均拒绝且不写入。端点变化先清除旧授权、pending 与凭据，再尽力向旧 revocation 端点撤销旧令牌（失败仍保留本地更新并透传 revocationIncomplete）；同端点保留授权。`BunnyMcp` 仅对 rebind 将拒绝映射为稳定 `rebindError`。`plugin_compat` 的插件页与连接器页提供重新连接入口、变更确认与错误映射；旧宿主 `mcpSources` 缺失时 connect 仍走原 enable，rebind 失败保留旧配置和删除入口，不使用先删后加。
+
+Windows 主机验证：V11 基线探针 9 项复现（含 rebindOpError=unsupported）；JVM 契约 24/24（旧 McpMobileTest 10 加新增 McpRebindTest 14，使用 D 盘临时 Android/ZXing stub 直接 K2JVMCompiler 编译运行）；Flutter 相关回归 100/100（test/plugin_compat 87，含新增 mcp_rebind_test 18 项，另旧宿主 MCP 状态、技能市场、手机页测试）；改动 Dart 4 文件分析仅余 mobile_bridge.dart 4 条既有 info。未构建 APK，未连接真机、真实账号或真实服务；Android Context 下 BunnyMcp.settings 完整路径与 ARM64 真机未验证。

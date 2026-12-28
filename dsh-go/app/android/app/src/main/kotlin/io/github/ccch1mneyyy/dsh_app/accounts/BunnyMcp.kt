@@ -12,6 +12,10 @@ import okhttp3.FormBody
 import okhttp3.Request
 import org.json.JSONObject
 
+internal fun rebindError(e:Exception):String = when(e){
+    is McpRejected -> e.code
+    else -> "failed"
+}
 internal object BunnyMcp {
     private val approvals = DeviceApproval()
     private val http=publicWebClient()
@@ -48,6 +52,13 @@ internal object BunnyMcp {
             catch(_:RemoteRevokeIncomplete){
                 exchange.invalidate(args["owner"] as String,args["id"] as String)
                 return settings(ctx,mapOf("op" to "list"))+("revocationIncomplete" to true)
+            }
+            catch(e:Exception){
+                if(op!="rebind")throw e
+                val owner=args["owner"] as? String
+                val id=args["id"] as? String
+                if(owner!=null && id!=null)exchange.invalidate(owner,id)
+                return settings(ctx,mapOf("op" to "list"))+("rebindError" to rebindError(e))
             }
             exchange.invalidate(args["owner"] as String,args["id"] as String)
             if(launch!=null)ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(launch))
