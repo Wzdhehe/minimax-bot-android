@@ -1505,3 +1505,6 @@ bunny-preview.mjs 仅接入 mainSteering、idleBarrier、历史和通知、reque
 
 ## V15 CodexA · 接收者接线
 bunny-preview.mjs 接 reportRecipients(main.rawDb,mainSessionId,binding)。createTaskForRun 在 kick 前记录新派工归属，报告投影、通知、自动汇报与上下文复查。无可信归属的 V14 旧报告保留在本地任务数据，不自动分配给当前账号或进入模型。依赖 40f6fd1，未改 Flutter、审批授权或浏览器。
+
+## V15 CodexA · 验收与主控对接
+被测产品 95d4711dec1172d80723d3b290ed72e0dca4a9ed。最终 Node 376/376、双进程聊天、4 套 Linux Preview 专项通过。旧全量 Preview 第 908 行在固定 V14 也失败，未算通过。主控按 [插话接口、事件时间线、命令和剩余边界](qa/v15-orchestration.md) 接 active.canSteer、sessionId、id、requestId，消费前可撤回。主控需保留两处共享入口提交 f7e34cc 与 95d4711，未改审批策略或 Flutter 页面。
