@@ -1,0 +1,2138 @@
+{
+  "meta": {
+    "tool": "v15-races",
+    "suite": "MCode05 multi-session approval races and duplicate execution",
+    "baselineSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+    "baselineTree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2",
+    "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+    "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2",
+    "branch": "qa/v15-races",
+    "node": "v22.19.0",
+    "platform": "linux",
+    "arch": "x64",
+    "root": "/workspace/v15/races",
+    "officialSha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "officialPath": "/workspace/v14/official-src",
+    "generatedAt": "2026-12-29T13:25:29.111Z",
+    "toolchain": {
+      "flutter": null,
+      "dart": null,
+      "gradle": null,
+      "java": null,
+      "javac": null,
+      "kotlinc": null,
+      "adb": null
+    },
+    "status": "V14_BASELINE",
+    "worktreeStatus": [
+      "?? docs/research/v15-races/",
+      "?? dsh-go/tooling/bunny-plugins/node_modules",
+      "?? dsh-go/tooling/bunny-reliability/v15-races/",
+      "?? dsh-go/tooling/mobile-runtime-bundle/node_modules"
+    ],
+    "script": "dsh-go/tooling/bunny-reliability/v15-races/run.mjs",
+    "clock": {
+      "simulatedBase": 1800000000000,
+      "ttlMs": 60000,
+      "note": "TTL/队列推进使用可控时钟；benchmark 宿主耗时单独列出"
+    },
+    "officialFacts": {
+      "service": {
+        "lines": 453,
+        "fingerprintDedupe": null,
+        "claim": true,
+        "replySkips": true,
+        "abortSession": true,
+        "expiresAtField": false,
+        "ttlTimer": false,
+        "sqlite": false
+      },
+      "helpers": {
+        "lines": 83,
+        "fingerprintDedupe": true,
+        "claim": null,
+        "replySkips": null,
+        "abortSession": null,
+        "expiresAtField": false,
+        "ttlTimer": false,
+        "sqlite": false
+      },
+      "contracts": {
+        "lines": 183,
+        "fingerprintDedupe": null,
+        "claim": null,
+        "replySkips": null,
+        "abortSession": null,
+        "expiresAtField": false,
+        "ttlTimer": false,
+        "sqlite": false
+      },
+      "origin": {
+        "lines": 183,
+        "fingerprintDedupe": null,
+        "claim": null,
+        "replySkips": null,
+        "abortSession": null,
+        "expiresAtField": false,
+        "ttlTimer": false,
+        "sqlite": false
+      }
+    }
+  },
+  "summary": {
+    "PASS": 57,
+    "FAIL": 2,
+    "BLOCKED": 2,
+    "NOT_RUN": 3,
+    "total": 64
+  },
+  "defects": [
+    {
+      "id": "DEF-V15R-01",
+      "severity": "P2",
+      "title": "任务取消未结算权限存储：pending 行永久残留且 TTL 内回执 pending；已 claim 排队取消后永久 claimed 且回执仍为 claimed",
+      "caseId": "task:cancel-while-waiting",
+      "actual": {
+        "cancel": {
+          "sessionId": "task-b",
+          "state": "cancelled",
+          "reused": false,
+          "stop": "none"
+        },
+        "requestStatus": "cancelled",
+        "lateOld": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "lateFresh": {
+          "ok": false,
+          "error": "bunny_task_request_closed"
+        },
+        "permissionRowAtCancel": {
+          "status": "pending",
+          "decision": null,
+          "outcome": null
+        },
+        "receiptAtCancel": {
+          "requestId": "perm_266af314-44da-4fee-aa62-93b105bb7b4d",
+          "accepted": false,
+          "decision": null,
+          "outcome": "pending"
+        },
+        "permissionRowAfterTtl": {
+          "status": "pending",
+          "decision": null,
+          "outcome": null
+        },
+        "receiptAfterTtl": {
+          "requestId": "perm_266af314-44da-4fee-aa62-93b105bb7b4d",
+          "accepted": false,
+          "decision": null,
+          "outcome": "expired"
+        },
+        "executions": 0,
+        "state": "cancelled"
+      },
+      "caseIds": [
+        "task:cancel-while-waiting",
+        "task:cancel-after-allow-queued"
+      ]
+    }
+  ],
+  "observations": [
+    {
+      "id": "OBS-V15R-03",
+      "severity": "P3",
+      "title": "主聊过期审批的权限行保持 pending，仅在回执投影/再次 claim 时呈现 expired",
+      "caseId": "main:late-after-expiry"
+    },
+    {
+      "id": "OBS-V15R-02",
+      "severity": "P3",
+      "title": "任务审批过期后旧版本请求返回 bunny_task_request_mismatch 而非 bunny_task_request_expired",
+      "caseId": "task:expiry-exact-after"
+    }
+  ],
+  "bench": {
+    "environment": {
+      "host": "linux-x64",
+      "node": "v22.19.0",
+      "simulatedClockBase": 1800000000000,
+      "note": "宿主墙钟耗时；TTL 使用模拟时钟 advance，不包含真机/WebView/Flutter/Android 调度开销"
+    },
+    "permissionClaimContention": {
+      "rounds": 200,
+      "contenders": 5,
+      "accepted": 200,
+      "rejected": 800,
+      "hostWallMs": 69.59
+    },
+    "taskApprovalCycles": {
+      "tasks": 20,
+      "concurrency": 4,
+      "hostWallMs": 54.52,
+      "executions": 20
+    },
+    "androidDevice": "BLOCKED"
+  },
+  "cases": [
+    {
+      "id": "env:baseline-commit",
+      "suite": "environment",
+      "title": "V14 固定基线提交与 tree 可解析",
+      "expected": {
+        "baseline": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+        "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "baseline": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+        "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2"
+      },
+      "error": null
+    },
+    {
+      "id": "env:head",
+      "suite": "environment",
+      "title": "被测工作树 HEAD / branch 记录",
+      "expected": {
+        "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+        "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2",
+        "branch": "qa/v15-races",
+        "node": "v22.19.0"
+      },
+      "error": null
+    },
+    {
+      "id": "env:worktree-status",
+      "suite": "environment",
+      "title": "工作树改动仅限本组允许目录与只读依赖链接",
+      "expected": {
+        "allowed": [
+          "dsh-go/tooling/bunny-reliability/v15-races/",
+          "docs/research/v15-races/"
+        ]
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "status": [
+          "?? docs/research/v15-races/",
+          "?? dsh-go/tooling/bunny-plugins/node_modules",
+          "?? dsh-go/tooling/bunny-reliability/v15-races/",
+          "?? dsh-go/tooling/mobile-runtime-bundle/node_modules"
+        ],
+        "disallowed": []
+      },
+      "error": null
+    },
+    {
+      "id": "env:toolchain",
+      "suite": "environment",
+      "title": "宿主工具链探测",
+      "expected": {
+        "note": "缺失项决定 BLOCKED 范围"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "node": "v22.19.0",
+        "arch": "x64",
+        "platform": "linux",
+        "toolchain": {
+          "flutter": null,
+          "dart": null,
+          "gradle": null,
+          "java": null,
+          "javac": null,
+          "kotlinc": null,
+          "adb": null
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "static:main-ledger-single-latch",
+      "suite": "staticWiring",
+      "title": "Flutter ApprovalLedger 同一 requestId 单飞锁与 /permission receipt 对账",
+      "expected": [
+        "inflight",
+        "closed",
+        "latch",
+        "receipt"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/bunny_permission_panel.dart",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/app/lib/bunny/bunny_permission_panel.dart",
+        "lines": {
+          "inflight": 33,
+          "closed": 33,
+          "latch": 60,
+          "receipt": 42
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:main-owner-askid",
+      "suite": "staticWiring",
+      "title": "主聊审批发送携带 acknowledge 与 askId 归属",
+      "expected": [
+        "acknowledge",
+        "owner"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/bunny_home.dart",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/app/lib/bunny/bunny_home.dart",
+        "lines": {
+          "acknowledge": 2185,
+          "owner": 2187
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:task-owner-session",
+      "suite": "staticWiring",
+      "title": "任务审批 owner 绑定 sessionId+requestId 与权限到期时间",
+      "expected": [
+        "owner",
+        "route",
+        "deadline"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/bunny_permission_panel.dart",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/app/lib/bunny/bunny_permission_panel.dart",
+        "lines": {
+          "owner": 430,
+          "route": 431,
+          "deadline": 418
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:preview-queue-expiry",
+      "suite": "staticWiring",
+      "title": "主聊审批 FIFO 超时/取消落库以及 acknowledge 先回执",
+      "expected": [
+        "queue",
+        "expired",
+        "cancelFinish",
+        "ack"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+        "lines": {
+          "queue": 246,
+          "expired": 448,
+          "cancelFinish": 453,
+          "ack": 442
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:server-receipt-owner",
+      "suite": "staticWiring",
+      "title": "服务端 /permission receipt 按 askId/sessionId 分主聊与任务归属",
+      "expected": [
+        "owner",
+        "receipt",
+        "mainKind"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+        "lines": {
+          "owner": 2309,
+          "receipt": 2312,
+          "mainKind": 2310
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:permission-store-contract",
+      "suite": "staticWiring",
+      "title": "权限表一次性 claim、TTL、finish 与重启 needs_review 约束",
+      "expected": [
+        "table",
+        "pendingOnlyClaim",
+        "finishClaimedAllow",
+        "recover"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+        "lines": {
+          "table": 53,
+          "pendingOnlyClaim": 81,
+          "finishClaimedAllow": 87,
+          "recover": 92
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:task-resolve-owner",
+      "suite": "staticWiring",
+      "title": "任务审批 resolvePermission 版本/归属校验与持久输入队列",
+      "expected": [
+        "sessionCheck",
+        "versionCheck",
+        "claim",
+        "input",
+        "queueId"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+        "lines": {
+          "sessionCheck": 1620,
+          "versionCheck": 1621,
+          "claim": 1651,
+          "input": 1518,
+          "queueId": 1643
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:task-queued-ttl-check",
+      "suite": "staticWiring",
+      "title": "任务已批准排队超 TTL 时在执行前复核并记 queue_expired",
+      "expected": [
+        "checkClaim",
+        "queueExpired"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": {
+          "checkClaim": 1359,
+          "queueExpired": 1360
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:task-cancel-no-settle",
+      "suite": "staticWiring",
+      "title": "任务取消路径取消任务请求与待发输入（未调用权限存储撤销/结算）",
+      "expected": [
+        "cancelRequests",
+        "cancelInputs"
+      ],
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": []
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+        "lines": {
+          "cancelRequests": 1391,
+          "cancelInputs": 1377
+        },
+        "missing": []
+      },
+      "error": null
+    },
+    {
+      "id": "static:task-cancel-window",
+      "suite": "staticWiring",
+      "title": "静态核对 cancelTask 函数窗口内没有 permissions.revoke/finish 调用",
+      "expected": {
+        "revokeOrFinishCalls": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1688-1768"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "startLine": 1688,
+        "endLine": 1768,
+        "hasPermissionSettlement": false
+      },
+      "error": null
+    },
+    {
+      "id": "static:permission-no-account-column",
+      "suite": "staticWiring",
+      "title": "权限表无账号列；跨账号隔离依赖外层独立存储与 source.sessionId 校验",
+      "expected": {
+        "noAccountColumn": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "53-73"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "ddlHasAccountColumn": false,
+        "ddlLine": 53
+      },
+      "error": null
+    },
+    {
+      "id": "official:sha",
+      "suite": "official",
+      "title": "官方参考源码固定 SHA 可访问",
+      "expected": {
+        "sha": "83d6ef829e74471eef2ab0adfac9fad361c71967"
+      },
+      "evidence": [
+        {
+          "file": "MINIMAX-AI/minimax-code",
+          "lines": "read-only local snapshot"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "official": "/workspace/v14/official-src",
+        "head": "83d6ef829e74471eef2ab0adfac9fad361c71967"
+      },
+      "error": null
+    },
+    {
+      "id": "official:approval-semantics",
+      "suite": "official",
+      "title": "官方审批服务实证：内存 pending、指纹去重、claim 单次、session abort、无 TTL/SQLite",
+      "expected": {
+        "fingerprintDedupe": true,
+        "claim": true,
+        "abortSession": true,
+        "ttlTimer": false,
+        "sqlite": false
+      },
+      "evidence": [
+        {
+          "file": "packages/local-runtime-v2/src/service/permission/approval.service.ts",
+          "lines": "53-110, 132-184, 218-247, 343-365"
+        },
+        {
+          "file": "packages/local-runtime-v2/src/service/permission/approval/permission-request-helpers.ts",
+          "lines": "38-69"
+        },
+        {
+          "file": "packages/local-runtime-v2/src/application/session/bunny-permission-ask-origin.ts",
+          "lines": "82-127"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "service": {
+          "lines": 453,
+          "claim": true,
+          "replySkips": true,
+          "abortSession": true,
+          "expiresAtField": false,
+          "ttlTimer": false,
+          "sqlite": false
+        },
+        "helpers": {
+          "fingerprintDedupe": true,
+          "expiresAtField": false
+        },
+        "origin": {
+          "lines": 183,
+          "taskRoute": true
+        },
+        "contracts": {
+          "expiresAtField": false
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "store:ttl-before-exact-after",
+      "suite": "permissionStore",
+      "title": "权限 store TTL 边界：expiresAt-1 可认领并执行；== expiresAt 过期；之后拒绝",
+      "expected": {
+        "before": "claimed",
+        "exact": "permission_expired",
+        "after": "permission_closed"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "145-188"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "claimed": "claimed",
+        "finished": true,
+        "finishAgain": false,
+        "exact": {
+          "ok": false,
+          "error": "permission_expired",
+          "row": {
+            "status": "completed",
+            "outcome": "expired",
+            "decision": null
+          }
+        },
+        "after": {
+          "ok": false,
+          "error": "permission_closed"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "store:revoke-only-pending",
+      "suite": "permissionStore",
+      "title": "revoke 仅作用于 pending：撤销后不可再认领；已 claim 的 allow 不会被 revoke 静默回滚",
+      "expected": {
+        "wrongMessage": false,
+        "revokePending": true,
+        "claimAfterRevoke": "permission_closed",
+        "revokeClaimed": false,
+        "stillClaimed": "claimed"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "wrongMessage": false,
+        "revokePending": true,
+        "pendingRow": {
+          "status": "completed",
+          "outcome": "expired",
+          "decision": null
+        },
+        "claimAfterRevoke": {
+          "ok": false,
+          "error": "permission_closed"
+        },
+        "revokeClaimed": false,
+        "stillClaimed": "claimed",
+        "finishClaimed": true
+      },
+      "error": null
+    },
+    {
+      "id": "store:concurrent-claims",
+      "suite": "permissionStore",
+      "title": "同一 requestId 并发认领（200 轮×5 并发）只有一次 allow 成功",
+      "expected": {
+        "rounds": 200,
+        "acceptedPerRound": 1,
+        "rejectedPerRound": 4
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "145-188"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "badRounds": 0,
+        "totalAccepted": 200,
+        "totalRejected": 800
+      },
+      "error": null
+    },
+    {
+      "id": "store:duplicate-create",
+      "suite": "permissionStore",
+      "title": "重复 requestId：相同内容幂等返回；参数冲突拒绝；不同 ID 同 digest 并存互不影响",
+      "expected": {
+        "same": true,
+        "conflict": "permission_duplicate_conflict",
+        "distinct": 2
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "same": true,
+        "conflict": "permission_duplicate_conflict",
+        "distinctIds": [
+          "perm_dup-0001-aaaa",
+          "perm_dup-0002-bbbb"
+        ],
+        "sameDigest": true,
+        "c2Status": "pending",
+        "c2Decision": null
+      },
+      "error": null
+    },
+    {
+      "id": "store:source-and-receipt-isolation",
+      "suite": "permissionStore",
+      "title": "来源/归属隔离：跨 session source 拒绝；主聊 askId 错配与任务跨 session 回执均拒绝",
+      "expected": {
+        "wrongSource": "permission_source_mismatch",
+        "wrongAskReceipt": "permission_missing",
+        "crossTaskReceipt": "permission_missing"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "46-50, 244-255"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "wrongSource": {
+          "ok": false,
+          "error": "permission_source_mismatch"
+        },
+        "wrongAsk": {
+          "ok": false,
+          "error": "permission_missing"
+        },
+        "crossTask": {
+          "ok": false,
+          "error": "permission_missing"
+        },
+        "receiptA": {
+          "requestId": "perm_source-task-a1",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "claimed"
+        },
+        "receiptB": {
+          "requestId": "perm_source-task-b2",
+          "accepted": false,
+          "decision": null,
+          "outcome": "pending"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "store:sqlite-restart",
+      "suite": "permissionStore",
+      "title": "SQLite 重启：claimed allow 恢复为 needs_review 且不可重放；pending 保留且重启后可认领",
+      "expected": {
+        "recovered": 1,
+        "claimedOutcome": "needs_review",
+        "pendingStillPending": true,
+        "secondRecover": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "95-145, 180-188"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "recovered": 1,
+        "recoveredAgain": 0,
+        "claimed": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "needs_review"
+        },
+        "pendingStillPending": true,
+        "replay": {
+          "ok": false,
+          "error": "permission_closed"
+        },
+        "finishReplay": false,
+        "claimPending": "claimed"
+      },
+      "error": null
+    },
+    {
+      "id": "main:busy-BC-reverse-approve",
+      "suite": "mainQueue",
+      "title": "主聊忙碌时同时批准 B/C（逆序发送 C→B）：各执行一次，按批准入队顺序执行，不丢不重",
+      "expected": {
+        "executionsB": 1,
+        "executionsC": 1,
+        "order": [
+          "C",
+          "B"
+        ]
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "246-260, 442-462"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "before": {
+          "busy": true,
+          "current": "run-1",
+          "rowB": "claimed",
+          "rowC": "claimed",
+          "mutations": 0
+        },
+        "acceptedC": true,
+        "acceptedB": true,
+        "order": [
+          "C",
+          "B"
+        ],
+        "executionsB": 1,
+        "executionsC": 1,
+        "rowB": "executed",
+        "rowC": "executed",
+        "receiptB": {
+          "requestId": "perm_a31ffeda-bf67-47b1-a67c-8edbe010caf3",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "executed",
+          "id": "run-3"
+        },
+        "receiptC": {
+          "requestId": "perm_3da5f88d-05b6-4136-afc2-9ed3f13951b4",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "executed",
+          "id": "run-2"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "main:busy-BC-mixed-deny",
+      "suite": "mainQueue",
+      "title": "主聊忙碌时 B 拒绝、C 允许：拒绝立即持久且不执行，C 排队后仅执行一次",
+      "expected": {
+        "executionsB": 0,
+        "executionsC": 1,
+        "rowB": "denied",
+        "rowC": "executed"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "rowBDuring": {
+          "status": "completed",
+          "outcome": "denied"
+        },
+        "executionsB": 0,
+        "executionsC": 1,
+        "rowB": "denied",
+        "rowC": "executed",
+        "rB": true,
+        "rC": true
+      },
+      "error": null
+    },
+    {
+      "id": "main:queue-expired",
+      "suite": "mainQueue",
+      "title": "主聊忙碌导致审批排队超过原 TTL：全部以 queue_expired 结束、零执行、回执可核对",
+      "expected": {
+        "executions": 0,
+        "outcomeB": "queue_expired",
+        "outcomeC": "queue_expired"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "246-260, 448-458"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "executions": 0,
+        "startedAware": [
+          "run-1"
+        ],
+        "rowB": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "queue_expired"
+        },
+        "rowC": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "queue_expired"
+        },
+        "receiptB": {
+          "requestId": "perm_5d724402-6222-4714-91b0-5ba61962b3e3",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "queue_expired",
+          "id": "run-2"
+        },
+        "receiptC": {
+          "requestId": "perm_c9f7a593-ac8d-4c49-8c3c-9e3ea9912939",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "queue_expired",
+          "id": "run-3"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "main:queue-expired-boundary",
+      "suite": "mainQueue",
+      "title": "排队过期边界：早先批准者在忙碌结束前过期取消，较晚且未过期者继续执行一次",
+      "expected": {
+        "outcomeB": "queue_expired",
+        "executionsB": 0,
+        "outcomeC": "executed",
+        "executionsC": 1
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "rowB": "queue_expired",
+        "executionsB": 0,
+        "rowC": "executed",
+        "executionsC": 1,
+        "accepted": [
+          true,
+          true
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "main:duplicate-concurrent",
+      "suite": "mainQueue",
+      "title": "主聊审批并发重复点击（同 allow 并发）：只接受一次、只 claim 一次、只执行一次",
+      "expected": {
+        "accepted": 1,
+        "executions": 1
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/bunny_permission_panel.dart",
+          "lines": "58-66"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "accepted": 1,
+        "rejected": [
+          "ask_busy"
+        ],
+        "executions": 1,
+        "row": "executed",
+        "again": {
+          "ok": false,
+          "error": "permission_closed"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "main:duplicate-allow-deny",
+      "suite": "mainQueue",
+      "title": "主聊并发重复点击 allow/deny 竞争：先到一次为准，持久结果与执行一致，不混写",
+      "expected": {
+        "accepted": 1,
+        "stateConsistent": true
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "accepted": 1,
+        "winner": "allow",
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "executed"
+        },
+        "mutations": 1
+      },
+      "error": null
+    },
+    {
+      "id": "main:deny-then-late-allow",
+      "suite": "mainQueue",
+      "title": "先拒绝后迟到允许：拒绝已持久且零执行，迟到允许被拒且不覆盖结果",
+      "expected": {
+        "denyAccepted": true,
+        "lateRejected": true,
+        "executions": 0,
+        "outcome": "denied"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "denyAccepted": true,
+        "late": {
+          "ok": false,
+          "error": "permission_closed"
+        },
+        "executions": 0,
+        "row": {
+          "status": "completed",
+          "decision": "deny",
+          "outcome": "denied"
+        },
+        "receipt": {
+          "requestId": "perm_d8603cd5-883c-4fed-923b-f1ac501fd170",
+          "accepted": true,
+          "decision": "deny",
+          "outcome": "denied",
+          "id": "run-1"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "main:stop-cancels-queued",
+      "suite": "mainQueue",
+      "title": "停止当前轮：排队审批全部 queue_cancelled、零执行，当前轮中断不误标执行",
+      "expected": {
+        "executions": 0,
+        "outcomeB": "queue_cancelled",
+        "outcomeC": "queue_cancelled"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "2320-2336, 1868-1917"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "stop": {
+          "ok": true
+        },
+        "executions": 0,
+        "rowB": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "queue_cancelled"
+        },
+        "rowC": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "queue_cancelled"
+        },
+        "receiptB": {
+          "requestId": "perm_8b401502-b32e-466b-bc58-58fec8f5685f",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "queue_cancelled",
+          "id": "run-2"
+        },
+        "receiptC": {
+          "requestId": "perm_1f35d988-84e1-4862-8ad5-eb418f360dde",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "queue_cancelled",
+          "id": "run-3"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "main:late-after-expiry",
+      "suite": "mainQueue",
+      "title": "主聊过期后批准：拒绝 permission_expired，零执行，回执按当前时间判为 expired",
+      "expected": {
+        "error": "permission_expired",
+        "executions": 0,
+        "receiptOutcome": "expired"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "late": {
+          "ok": false,
+          "error": "permission_expired"
+        },
+        "row": {
+          "status": "pending",
+          "decision": null,
+          "outcome": null
+        },
+        "receipt": {
+          "requestId": "perm_5c40f389-e1cd-4915-9430-0842a6e27801",
+          "accepted": false,
+          "decision": null,
+          "outcome": "expired"
+        },
+        "executions": 0
+      },
+      "error": null
+    },
+    {
+      "id": "main:source-change-account",
+      "suite": "mainQueue",
+      "title": "主聊来源会话变化（模拟切号后旧卡）：旧 ask 不可被新会话认领，原来源仍可用",
+      "expected": {
+        "wrongSourceError": "permission_source_mismatch",
+        "executions": 0,
+        "originalThenExecutes": 1
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "364-392"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "wrong": {
+          "ok": false,
+          "error": "permission_source_mismatch"
+        },
+        "rowDuring": {
+          "status": "pending",
+          "decision": null
+        },
+        "right": {
+          "ok": true
+        },
+        "executions": 1,
+        "receiptWrong": {
+          "ok": false,
+          "error": "permission_missing"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "main:same-action-isolation",
+      "suite": "mainQueue",
+      "title": "同操作并发不同 requestId：批准一张只执行对应一张，另一张保持 pending，随后各自一次",
+      "expected": {
+        "afterFirst": {
+          "executionsB": 1,
+          "executionsC": 0,
+          "rowC": "pending"
+        },
+        "total": {
+          "B": 1,
+          "C": 1
+        }
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "afterFirst": {
+          "executionsB": 1,
+          "executionsC": 0,
+          "rowB": "executed",
+          "rowC": "pending",
+          "askCStatus": "pending"
+        },
+        "rB": true,
+        "rC": true,
+        "total": {
+          "B": 1,
+          "C": 1
+        },
+        "distinctIds": true
+      },
+      "error": null
+    },
+    {
+      "id": "main:disconnect-receipt",
+      "suite": "mainQueue",
+      "title": "主聊断线后重发同一批准：不重复执行，/permission receipt 返回已接受的持久决定",
+      "expected": {
+        "retryRejected": true,
+        "executions": 1,
+        "receiptAccepted": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "244-255"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "first": {
+          "ok": true,
+          "value": {
+            "requestId": "perm_924e1ce7-d63b-491a-918e-975dd9b9c3bb",
+            "accepted": true,
+            "decision": "allow",
+            "outcome": "claimed",
+            "id": "run-1"
+          }
+        },
+        "retry": {
+          "ok": false,
+          "error": "permission_closed"
+        },
+        "receipt": {
+          "requestId": "perm_924e1ce7-d63b-491a-918e-975dd9b9c3bb",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "executed",
+          "id": "run-1"
+        },
+        "executions": 1
+      },
+      "error": null
+    },
+    {
+      "id": "main:execute-failure-no-replay",
+      "suite": "mainQueue",
+      "title": "批准后工具失败（目标缺失）：记 failed、零实际变更，重复批准被拒且不自动重放",
+      "expected": {
+        "outcome": "failed",
+        "mutations": 0,
+        "reAccepted": false
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "first": true,
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "failed",
+          "result": {
+            "ok": false,
+            "error": "file_missing"
+          }
+        },
+        "replay": {
+          "ok": false,
+          "error": "permission_closed"
+        },
+        "executionsRecord": [
+          {
+            "requestId": "perm_fd31a9d1-48af-4474-8142-85f2aa5d77b3",
+            "outcome": "completed",
+            "at": 1800000000000
+          }
+        ],
+        "mutations": 0
+      },
+      "error": null
+    },
+    {
+      "id": "main:restart-claimed-queued",
+      "suite": "mainQueue",
+      "title": "主聊已 claim 排队进程重启：SQLite 恢复 needs_review，旧队列不重放、零执行",
+      "expected": {
+        "recovered": 1,
+        "outcome": "needs_review",
+        "executions": 0,
+        "resendRejected": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "540-544"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "ack": true,
+        "before": {
+          "status": "claimed",
+          "decision": "allow"
+        },
+        "recovered": 1,
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "needs_review"
+        },
+        "resend": {
+          "ok": false,
+          "error": "permission_closed"
+        },
+        "executions": 0,
+        "executionsNew": 0
+      },
+      "error": null
+    },
+    {
+      "id": "main:revoke-pending",
+      "suite": "mainQueue",
+      "title": "待决主聊审批被撤回：持久标记 expired，稍后批准被拒、零执行",
+      "expected": {
+        "revoked": true,
+        "rowOutcome": "expired",
+        "lateRejected": true,
+        "executions": 0
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "revoked": true,
+        "receipt": {
+          "requestId": "perm_7de94a74-b83e-44e6-84c2-914db31829b8",
+          "accepted": false,
+          "decision": null,
+          "outcome": "expired"
+        },
+        "late": {
+          "ok": false,
+          "error": "permission_closed"
+        },
+        "row": {
+          "status": "completed",
+          "outcome": "expired",
+          "decision": null
+        },
+        "executions": 0
+      },
+      "error": null
+    },
+    {
+      "id": "main:mode-change-stale-automatic",
+      "suite": "mainQueue",
+      "title": "权限模式变化后旧自动模式批准被拒：不落 claim，显式批准仍可一次执行",
+      "expected": {
+        "staleRejected": true,
+        "staleError": "permission_changed",
+        "explicitExecutes": 1
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "stale": {
+          "ok": false,
+          "error": "permission_changed"
+        },
+        "rowAfter": "pending",
+        "explicit": true,
+        "executions": 1
+      },
+      "error": null
+    },
+    {
+      "id": "task:main-busy-BC-reverse",
+      "suite": "taskRaces",
+      "title": "主聊忙碌时任务 B/C 同时申请，逆序批准 C→B：各自执行一次且不阻塞主聊",
+      "expected": {
+        "B": 1,
+        "C": 1,
+        "order": [
+          "C",
+          "B"
+        ],
+        "mainStillBusy": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1612-1686"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "resB": "answered",
+        "resC": "answered",
+        "order": [
+          "C",
+          "B"
+        ],
+        "executionsB": 1,
+        "executionsC": 1,
+        "mainStillBusy": true,
+        "mainAskRowStatus": "pending",
+        "stateB": "completed",
+        "stateC": "completed"
+      },
+      "error": null
+    },
+    {
+      "id": "task:one-approval-isolation",
+      "suite": "taskRaces",
+      "title": "同标题不同 ID：只批准 B 时仅 B 执行，C 保持 waitingApproval/pending 且文件未动",
+      "expected": {
+        "afterB": {
+          "B": 1,
+          "C": 0,
+          "stateC": "waiting_approval",
+          "rowC": "pending"
+        },
+        "afterC": {
+          "B": 1,
+          "C": 1
+        }
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "afterB": {
+          "executionsB": 1,
+          "executionsC": 0,
+          "stateC": "waiting_approval",
+          "rowC": "pending",
+          "cFolder": "",
+          "cTitle": "同标题任务",
+          "bTitle": "同标题任务",
+          "distinctIds": true
+        },
+        "afterC": {
+          "B": 1,
+          "C": 1
+        },
+        "bFolder": "归档B",
+        "cFolderAfter": "归档C"
+      },
+      "error": null
+    },
+    {
+      "id": "task:same-tool-same-params",
+      "suite": "taskRaces",
+      "title": "并发相同工具同参数：requestId/digest 区分；批准 B 只变一次，C 未批不执行，之后批准 C 版本冲突不二次写入",
+      "expected": {
+        "distinctIds": true,
+        "sameDigest": true,
+        "afterB": 1,
+        "afterC": 1,
+        "outcomeC": "failed"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "distinctIds": true,
+        "sameDigest": true,
+        "afterB": {
+          "B": 1,
+          "C": 0,
+          "rowC": "pending",
+          "stateC": "waiting_approval",
+          "folder": "归档"
+        },
+        "resC": "answered",
+        "rowC": {
+          "decision": "allow",
+          "status": "completed",
+          "outcome": "failed"
+        },
+        "afterC": {
+          "B": 1,
+          "C": 0
+        },
+        "finalFolder": "归档"
+      },
+      "error": null
+    },
+    {
+      "id": "task:duplicate-concurrent",
+      "suite": "taskRaces",
+      "title": "任务审批并发重复点击：同一 requestId 只接受一次、只 claim 一次、只执行一次",
+      "expected": {
+        "accepted": 1,
+        "claims": 1,
+        "executions": 1
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1612-1686"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "accepted": 1,
+        "rejected": [
+          "bunny_task_request_mismatch"
+        ],
+        "claims": 1,
+        "executions": 1,
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "executed"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "task:duplicate-allow-deny",
+      "suite": "taskRaces",
+      "title": "任务审批并发 allow/deny：仅一次生效且持久结果/执行次数与胜者一致",
+      "expected": {
+        "accepted": 1,
+        "consistent": true
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "accepted": 1,
+        "winner": "allow",
+        "errors": [
+          null,
+          "bunny_task_request_mismatch"
+        ],
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "executed"
+        },
+        "executions": 1
+      },
+      "error": null
+    },
+    {
+      "id": "task:duplicate-sequential",
+      "suite": "taskRaces",
+      "title": "任务审批顺序重复提交：第二次被拒，不产生第二个输入/第二次执行",
+      "expected": {
+        "secondRejected": true,
+        "executions": 1
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "first": {
+          "ok": true
+        },
+        "second": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "claims": 1,
+        "executions": 1,
+        "row": "executed"
+      },
+      "error": null
+    },
+    {
+      "id": "task:expiry-before",
+      "suite": "taskRaces",
+      "title": "任务审批在 TTL 前 1ms 批准：正常认领并执行一次，持久 executed",
+      "expected": {
+        "accepted": true,
+        "executions": 1,
+        "outcome": "executed"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "res": "answered",
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "executed"
+        },
+        "executions": 1
+      },
+      "error": null
+    },
+    {
+      "id": "task:expiry-exact-after",
+      "suite": "taskRaces",
+      "title": "任务审批在 TTL 到期边界及之后批准：拒绝、任务 permission_expired、请求 expired、零执行",
+      "expected": {
+        "rejected": true,
+        "taskState": "failed",
+        "zeroExecutions": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "637-686, 1612-1628"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "late": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "state": "failed",
+        "error": "permission_expired",
+        "request": {
+          "status": "expired"
+        },
+        "permissionRow": {
+          "status": "pending",
+          "decision": null,
+          "outcome": null
+        },
+        "executions": 0
+      },
+      "error": null
+    },
+    {
+      "id": "task:claimed-queued-expired",
+      "suite": "taskRaces",
+      "title": "任务已 claim allow 但排队超过原 TTL：执行前复核 queue_expired，工具零执行，回执/持久一致",
+      "expected": {
+        "outcome": "queue_expired",
+        "executions": 0,
+        "taskTerminal": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "1356-1364"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "claimedStatus": "claimed",
+        "appr": "answered",
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "queue_expired"
+        },
+        "state": "failed",
+        "error": "bunny_task_failed",
+        "request": {
+          "status": "answered",
+          "outcome": "queue_expired"
+        },
+        "executions": 0,
+        "recordOutcomes": [
+          "queue_expired",
+          "queue_expired"
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "task:cancel-while-waiting",
+      "suite": "taskRaces",
+      "title": "任务等待审批时取消：持久权限请求应终态且回执不再 pending；取消后迟到批准零执行",
+      "expected": {
+        "executions": 0,
+        "permissionTerminal": true,
+        "receiptNotPending": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1688-1768"
+        }
+      ],
+      "status": "FAIL",
+      "actual": {
+        "cancel": {
+          "sessionId": "task-b",
+          "state": "cancelled",
+          "reused": false,
+          "stop": "none"
+        },
+        "requestStatus": "cancelled",
+        "lateOld": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "lateFresh": {
+          "ok": false,
+          "error": "bunny_task_request_closed"
+        },
+        "permissionRowAtCancel": {
+          "status": "pending",
+          "decision": null,
+          "outcome": null
+        },
+        "receiptAtCancel": {
+          "requestId": "perm_266af314-44da-4fee-aa62-93b105bb7b4d",
+          "accepted": false,
+          "decision": null,
+          "outcome": "pending"
+        },
+        "permissionRowAfterTtl": {
+          "status": "pending",
+          "decision": null,
+          "outcome": null
+        },
+        "receiptAfterTtl": {
+          "requestId": "perm_266af314-44da-4fee-aa62-93b105bb7b4d",
+          "accepted": false,
+          "decision": null,
+          "outcome": "expired"
+        },
+        "executions": 0,
+        "state": "cancelled"
+      },
+      "error": "permission_row_not_terminal"
+    },
+    {
+      "id": "task:cancel-after-allow-queued",
+      "suite": "taskRaces",
+      "title": "任务已批准 allow 但排队时取消：零执行且权限/回执应终态 queue_cancelled，而不是永久 claimed",
+      "expected": {
+        "executions": 0,
+        "permissionTerminal": true,
+        "receiptNotClaimed": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1688-1768"
+        }
+      ],
+      "status": "FAIL",
+      "actual": {
+        "appr": "answered",
+        "claimed": {
+          "status": "claimed",
+          "decision": "allow"
+        },
+        "cancel": {
+          "sessionId": "task-b",
+          "state": "cancelled",
+          "reused": false,
+          "stop": "none"
+        },
+        "permissionRow": {
+          "status": "claimed",
+          "decision": "allow",
+          "outcome": null
+        },
+        "receipt": {
+          "requestId": "perm_61db0d04-ebf5-468a-98dd-cbd085ca93eb",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "claimed"
+        },
+        "state": "cancelled",
+        "executions": 0
+      },
+      "error": "permission_row_still_claimed"
+    },
+    {
+      "id": "task:cancel-late-approval",
+      "suite": "taskRaces",
+      "title": "任务取消后迟到批准（旧/新版本）：均被拒且零执行，任务保持 cancelled",
+      "expected": {
+        "rejected": true,
+        "executions": 0,
+        "state": "cancelled"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "oldRes": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "freshRes": {
+          "ok": false,
+          "error": "bunny_task_request_closed"
+        },
+        "state": "cancelled",
+        "executions": 0
+      },
+      "error": null
+    },
+    {
+      "id": "task:restart-claimed-queued",
+      "suite": "taskRaces",
+      "title": "任务已 claim allow 排队时 SQLite 重启：恢复 needs_review，不重放，任务失败中断且零执行",
+      "expected": {
+        "recovered": 1,
+        "outcome": "needs_review",
+        "executions": 0,
+        "stateTerminal": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1770-1848"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "recovered": 1,
+        "summary": {
+          "completed": 0,
+          "failed": 0,
+          "stopped": 0,
+          "waiting": 0,
+          "cleanedQueue": 0
+        },
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "needs_review"
+        },
+        "state": "failed",
+        "error": "bunny_task_interrupted",
+        "executions": 0
+      },
+      "error": null
+    },
+    {
+      "id": "task:restart-running-claimed",
+      "suite": "taskRaces",
+      "title": "任务已开始执行已批准操作时进程中断：重启恢复 needs_review，不重放该操作",
+      "expected": {
+        "outcome": "needs_review",
+        "executionsAfterRestart": 0
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "recovered": 1,
+        "beforeCrash": {
+          "status": "claimed",
+          "decision": "allow",
+          "outcome": null
+        },
+        "beforeState": "running",
+        "preRecoverStatus": "completed",
+        "row": {
+          "status": "completed",
+          "outcome": "needs_review"
+        },
+        "state": "failed",
+        "error": "bunny_task_interrupted",
+        "executionsAfterRestart": 0
+      },
+      "error": null
+    },
+    {
+      "id": "task:restart-pending-approval",
+      "suite": "taskRaces",
+      "title": "任务待审批请求跨 SQLite 重启保留：重启后仍可批准并只执行一次",
+      "expected": {
+        "recovered": 0,
+        "requestPending": true,
+        "executedOnce": 1
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "recovered": 0,
+        "summary": {
+          "completed": 0,
+          "failed": 0,
+          "stopped": 0,
+          "waiting": 1,
+          "cleanedQueue": 0
+        },
+        "requestPending": true,
+        "res": "answered",
+        "row": {
+          "status": "completed",
+          "decision": "allow",
+          "outcome": "executed"
+        },
+        "executions": 1
+      },
+      "error": null
+    },
+    {
+      "id": "task:disconnect-receipt",
+      "suite": "taskRaces",
+      "title": "任务审批回包丢失后重试：不重复入队/执行，/permission receipt 返回已接受决定",
+      "expected": {
+        "retryRejected": true,
+        "executions": 1,
+        "receiptAccepted": true
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "first": {
+          "ok": true,
+          "status": "answered"
+        },
+        "retry": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "receipt": {
+          "requestId": "perm_160a175c-fedb-4443-96d1-8ae108d02753",
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "executed"
+        },
+        "executions": 1,
+        "claims": 1
+      },
+      "error": null
+    },
+    {
+      "id": "task:source-session-mismatch",
+      "suite": "taskRaces",
+      "title": "任务审批归属错配（错误 sessionId / 版本）：拒绝且不落 claim，正确归属只执行一次",
+      "expected": {
+        "wrongSessionRejected": true,
+        "wrongVersionRejected": true,
+        "correctExecutes": 1
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "wrongSession": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "wrongVersion": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "rowDuring": {
+          "status": "pending",
+          "decision": null
+        },
+        "right": "answered",
+        "executions": 1
+      },
+      "error": null
+    },
+    {
+      "id": "task:automatic-mode-mismatch",
+      "suite": "taskRaces",
+      "title": "任务自动授权模式变化：旧 automaticMode 批准被拒且保持 pending，显式批准执行一次",
+      "expected": {
+        "staleRejected": true,
+        "staleError": "bunny_task_request_mismatch",
+        "executedOnce": 1
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "stale": {
+          "ok": false,
+          "error": "bunny_task_request_mismatch"
+        },
+        "rowDuring": "pending",
+        "right": "answered",
+        "executions": 1
+      },
+      "error": null
+    },
+    {
+      "id": "task:deny",
+      "suite": "taskRaces",
+      "title": "任务审批拒绝：持久 denied、零工具变更、任务结束且回执 decision=deny",
+      "expected": {
+        "outcome": "denied",
+        "executions": 0,
+        "receiptDecision": "deny"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "res": "answered",
+        "row": {
+          "status": "completed",
+          "decision": "deny",
+          "outcome": "denied"
+        },
+        "receipt": {
+          "requestId": "perm_476d3762-0607-4faf-8482-976ce9a63baa",
+          "accepted": true,
+          "decision": "deny",
+          "outcome": "denied"
+        },
+        "executions": 0,
+        "state": "completed"
+      },
+      "error": null
+    },
+    {
+      "id": "bench:permission-contention",
+      "suite": "benchmark",
+      "title": "宿主机基准：权限争用 200 轮×5 并发与 20 个任务审批周期（模拟时钟，非真机）",
+      "expected": {
+        "accepted": 200,
+        "rejected": 800,
+        "cycles": 20
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "environment": {
+          "host": "linux-x64",
+          "node": "v22.19.0",
+          "simulatedClockBase": 1800000000000,
+          "note": "宿主墙钟耗时；TTL 使用模拟时钟 advance，不包含真机/WebView/Flutter/Android 调度开销"
+        },
+        "permissionClaimContention": {
+          "rounds": 200,
+          "contenders": 5,
+          "accepted": 200,
+          "rejected": 800,
+          "hostWallMs": 69.59
+        },
+        "taskApprovalCycles": {
+          "tasks": 20,
+          "concurrency": 4,
+          "hostWallMs": 54.52,
+          "executions": 20
+        },
+        "androidDevice": "BLOCKED"
+      },
+      "error": null
+    },
+    {
+      "id": "blocked:android-arm64-preview",
+      "suite": "blocked",
+      "title": "Android ARM64 BUNNY_PREVIEW=true 真机进程/HTTP/Flutter 审批 UI 端到端竞态",
+      "expected": {
+        "status": "BLOCKED"
+      },
+      "status": "BLOCKED",
+      "actual": {
+        "missingToolchain": [
+          "flutter",
+          "dart",
+          "gradle",
+          "java",
+          "javac",
+          "kotlinc",
+          "adb"
+        ],
+        "reason": "沙箱无 Android SDK/NDK/Gradle/设备，无法构建或运行真实 APK；已用真实 Node 产品模块与 SQLite 覆盖协议/调度路径"
+      },
+      "error": null
+    },
+    {
+      "id": "blocked:flutter-widget-ledger",
+      "suite": "blocked",
+      "title": "Flutter ApprovalLedger/BunnyApprovalQueue Widget 竞态与帧延迟",
+      "expected": {
+        "status": "BLOCKED"
+      },
+      "status": "BLOCKED",
+      "actual": {
+        "missingToolchain": [
+          "flutter",
+          "dart"
+        ],
+        "reason": "无 Flutter/Dart SDK；仅静态核对 Dart 台账/归属代码与服务器回执测试"
+      },
+      "error": null
+    },
+    {
+      "id": "notrun:account-switch-runtime",
+      "suite": "notrun",
+      "title": "真实切换账号时旧审批卡/旧任务请求/旧 SQLite 串线实测",
+      "expected": {
+        "status": "NOT_RUN"
+      },
+      "status": "NOT_RUN",
+      "actual": {
+        "reason": "需 Flutter/Android 账号切换环境；模块级已覆盖 source.sessionId 错配拒绝、receipt askId/sessionId 拒绝与权限表无账号列静态风险",
+        "coveredBy": [
+          "main:source-change-account",
+          "store:source-and-receipt-isolation"
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "notrun:official-runtime",
+      "suite": "notrun",
+      "title": "官方 TypeScript 运行时编译执行对照",
+      "expected": {
+        "status": "NOT_RUN"
+      },
+      "status": "NOT_RUN",
+      "actual": {
+        "reason": "官方参考为只读源码快照；本仓无官方 workspace node_modules/编译产物，按约定只读核对源码取证"
+      },
+      "error": null
+    },
+    {
+      "id": "notrun:v15-retest",
+      "suite": "notrun",
+      "title": "V15 集成 SHA 收到后同夹具复测",
+      "expected": {
+        "status": "NOT_RUN"
+      },
+      "status": "NOT_RUN",
+      "actual": {
+        "reason": "尚未收到 V15 集成 SHA；收到后同一会话使用同一 --root/夹具复测并分目录留存"
+      },
+      "error": null
+    }
+  ],
+  "gaps": [
+    {
+      "id": "blocked:android-arm64-preview",
+      "status": "BLOCKED",
+      "title": "Android ARM64 BUNNY_PREVIEW=true 真机进程/HTTP/Flutter 审批 UI 端到端竞态"
+    },
+    {
+      "id": "blocked:flutter-widget-ledger",
+      "status": "BLOCKED",
+      "title": "Flutter ApprovalLedger/BunnyApprovalQueue Widget 竞态与帧延迟"
+    },
+    {
+      "id": "notrun:account-switch-runtime",
+      "status": "NOT_RUN",
+      "title": "真实切换账号时旧审批卡/旧任务请求/旧 SQLite 串线实测"
+    },
+    {
+      "id": "notrun:official-runtime",
+      "status": "NOT_RUN",
+      "title": "官方 TypeScript 运行时编译执行对照"
+    },
+    {
+      "id": "notrun:v15-retest",
+      "status": "NOT_RUN",
+      "title": "V15 集成 SHA 收到后同夹具复测"
+    }
+  ]
+}
