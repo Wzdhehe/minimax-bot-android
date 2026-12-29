@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Durable events stay with the owner of each transaction (cron slots,
 // report batches and peer receipts). Coalesce pulses, never the source rows.
-export function wakeRuntime({clock=Date.now, monotonic=clock===Date.now ? ()=>performance.now() : clock, handlers, busy=()=>false}) {
+export function wakeRuntime({parkReports=false,clock=Date.now, monotonic=clock===Date.now ? ()=>performance.now() : clock, handlers, busy=()=>false}) {
   const due=new Map(), active=new Map();
   let timer,armedAt,closed=false;
   let offset=clock()-monotonic();
@@ -21,9 +21,13 @@ export function wakeRuntime({clock=Date.now, monotonic=clock===Date.now ? ()=>pe
     due.set(kind,Math.min(due.get(kind)??Infinity,at));
     arm();
   }
+  // Preview signals idle on turn settlement, settings writes and reconnect.
+  // Keep a blocked report in the existing due map without a 500 ms timer.
+  const blocked=k=>parkReports && k==='reports' &&
+    (busy() || [...active.keys()].some(other=>other!=='clock'));
   function arm() {
     if(closed) return;
-    const next=Math.min(...[...due].filter(([k])=>!active.has(k)).map(([,v])=>v));
+    const next=Math.min(...[...due].filter(([k])=>!active.has(k) && !blocked(k)).map(([,v])=>v));
     if(timer && armedAt===next) return;
     clearTimeout(timer);
     timer=undefined;
@@ -38,6 +42,7 @@ export function wakeRuntime({clock=Date.now, monotonic=clock===Date.now ? ()=>pe
     // Clock work must keep its deadlines while model work is blocked.
     for(const [kind,fn] of Object.entries(handlers)) {
       if(!due.has(kind)||due.get(kind)>monotonic()||active.has(kind)) continue;
+      if(blocked(kind))continue;
       if(kind!=='clock' && (busy() || [...active.keys()].some(k=>k!=='clock'))) {
         due.set(kind,monotonic()+500);
         continue;
@@ -50,7 +55,7 @@ export function wakeRuntime({clock=Date.now, monotonic=clock===Date.now ? ()=>pe
     arm();
     return Promise.allSettled([...active.values()]);
   }
-  return {request,pulse,checkTime,close(){
+  return {request,pulse,checkTime,resume:arm,close(){
     closed=true;clearTimeout(timer);due.clear();
     return Promise.allSettled([...active.values()]);
   }};

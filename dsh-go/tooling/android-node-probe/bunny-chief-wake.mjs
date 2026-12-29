@@ -5,7 +5,7 @@ import {deliveryJournal} from './bunny-chief-delivery.mjs';
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
 // assessment per batch. A claimed request must never replay after process death.
-export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],markDelivered=()=>{},onResult=()=>{},now=Date.now}) {
+export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],markDelivered=()=>{},onResult=()=>{},now=Date.now}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS bunny_chief_queue(
       key TEXT PRIMARY KEY, batch TEXT, claimed INTEGER, reply TEXT);
@@ -27,6 +27,25 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
       ) OR key IN (SELECT report_key FROM bunny_task_reports WHERE message_id=old.id);
     END;
   `);
+  // Existing installations already have the completion trigger. Keep the
+  // legacy standalone consumer unchanged. Only Preview routes stopped events.
+  if(requestWake)db.exec(`
+    CREATE TRIGGER IF NOT EXISTS bunny_chief_stop AFTER UPDATE OF delivered_at_ms ON bunny_task_reports
+    WHEN old.delivered_at_ms IS NULL AND new.delivered_at_ms IS NOT NULL AND new.state='stopped'
+      AND (SELECT auto_wake FROM bunny_workbench WHERE singleton=1)=1
+    BEGIN INSERT OR IGNORE INTO bunny_chief_queue(key) VALUES(new.report_key); END;
+    CREATE TABLE IF NOT EXISTS bunny_chief_window(receiver TEXT NOT NULL,at_ms INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS bunny_chief_rate ON bunny_chief_window(receiver,at_ms);
+  `);
+  // Count actual batch admissions, not timers, per receiver across projects,
+  // cron identities, queue deletion, rechecks and process restarts.
+  function remaining(){
+    if(!requestWake)return 0;
+    const t=now();
+    const row=db.prepare(`SELECT at_ms FROM bunny_chief_window WHERE receiver=? AND at_ms>?
+      ORDER BY at_ms DESC LIMIT 1 OFFSET 2`).get(main,t-60000);
+    return row?Math.min(60000,row.at_ms+60000-t):0;
+  }
   const groups=reportGroups(db,main,scope);
   const pending=db.prepare(`SELECT r.report_key AS key,r.session_id AS id,r.state,r.title,r.text,r.error
     FROM bunny_chief_queue q JOIN bunny_task_reports r ON q.key=r.report_key
@@ -50,7 +69,9 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
     const rows=members.all(key,main);
     if(!rows.length) return;
     const done=rows.filter(r=>r.state==='completed').length;
-    fallback.run('已收到 '+rows.length+' 份任务报告，完成 '+done+' 项，失败 '+(rows.length-done)+
+    const stopped=rows.filter(r=>r.state==='stopped').length;
+    fallback.run('已收到 '+rows.length+' 份任务报告，完成 '+done+' 项，'+
+      (stopped?'停止 '+stopped+' 项，':'')+'失败 '+(rows.length-done-stopped)+
       ' 项。综合核验中断，尚无最终结论。请查看原报告或重新核验。',key,key);
   }
   // A preflight can resume. Beyond it, model admission or a coordinator write
@@ -66,12 +87,13 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
   let timer,running,controller,closed=false;
   function schedule() {
     if (closed || timer || running || !queued.get(main)) return;
-    if(requestWake) return requestWake();
+    if(requestWake) return requestWake(Math.max(2000,remaining()));
     timer=setTimeout(()=>{ timer=null; drain().catch(()=>{}); },2000);
     timer.unref?.();
   }
   async function processBatch() {
     if (closed) return;
+    if(remaining()>0)return;
     const model=await ready();
     if (!model || closed) return;
     const candidates=pending.all(main);
@@ -86,6 +108,12 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
     const key=batch.at(-1).key;
     db.exec('BEGIN IMMEDIATE');
     try {
+      if(requestWake){
+        if(remaining()>0){db.exec('ROLLBACK');return;}
+        const t=now();
+        db.prepare('DELETE FROM bunny_chief_window WHERE receiver=? AND at_ms<=?').run(main,t-60000);
+        db.prepare('INSERT INTO bunny_chief_window VALUES(?,?)').run(main,t);
+      }
       for (const row of batch) {
         if (!claim.run(now(),key,row.key).changes) throw Error('version_conflict');
       }
@@ -218,6 +246,8 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
       if(!valid())return;
       let reply;
       try {
+        if(waitIdle) await waitIdle(signal);
+        if(!valid())return;
         reply=await assess(model,data,signal);
       } catch (error) {
         if (!cron || !valid()) throw error;
@@ -232,9 +262,13 @@ export function createChiefWake({requestWake,db,main,ready,scope,assess,inspect,
           : '定时任务执行失败，请打开工作会话查看原因。';
       }
       if(!valid())return;
+      if(waitIdle)await waitIdle(signal);
+      if(!valid())return;
       if(execute)reply=await execute(reply,id=>versions.delete(id));
       else reply=checkedWakeSummary(reply,data);
       if (!valid()) return;
+      if(waitIdle)await waitIdle(signal);
+      if(!valid())return;
       if (data[0].dependencyError)
         reply=[reply?.trim()==='[SILENT]'?'':reply,data[0].dependencyError].filter(Boolean).join('\n');
       if (reply?.trim()==='[SILENT]') {

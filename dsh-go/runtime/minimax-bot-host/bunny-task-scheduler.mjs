@@ -787,7 +787,11 @@ export function createBunnyTaskScheduler({
       const orderMs = pendingStart?.queuedAt ?? pendingInputs[0]?.createdAtMs ?? timestamp;
       candidates.push({ view, runtime, pendingStart, pendingInputs, orderMs });
     }
-    candidates.sort((left, right) => left.orderMs - right.orderMs || left.view.sessionId.localeCompare(right.view.sessionId));
+    // Resume an already admitted conversation before another fresh dispatch.
+    // Never exceed the configured slot count or reorder inputs within a task.
+    const continuation = item => !item.pendingStart &&
+      [TASK_INPUT_KINDS.answer,TASK_INPUT_KINDS.permission].includes(item.pendingInputs[0]?.kind);
+    candidates.sort((left, right) => Number(continuation(right))-Number(continuation(left)) || left.orderMs - right.orderMs || left.view.sessionId.localeCompare(right.view.sessionId));
     for (const candidate of candidates) {
       const { view } = candidate;
       const freshRuntime = store.runtime(view.sessionId);
@@ -1024,6 +1028,7 @@ export function createBunnyTaskScheduler({
           typeof ask.permission.requestId !== 'string') throw failure('bunny_task_unavailable');
       return TASK_REQUEST_KINDS.permission;
     }
+    if (ask.blocking === false) return undefined;
     return TASK_REQUEST_KINDS.ask;
   }
 

@@ -463,3 +463,51 @@ for(const change of ['file','review']) test('wake leaves the batch unread when s
   assert.doesNotMatch(wake.reply('a1'),/100/);
   assert.deepEqual(marked,[]);
 });
+
+test('preview wake schedules a fourth isolated batch after the rolling minute across restart',async t=>{
+  const {start,calls,deliver,advance}=await fixture(t);
+  const delays=[];
+  const options={requestWake:delay=>delays.push(delay)};
+  const w=start(options);
+  for(const key of ['a','b','c','d']) deliver(key);
+  w.schedule();
+  assert.equal(delays.at(-1),2000);
+  for(let n=0;n<3;n++)await w.drain();
+  await w.close();
+  const recovered=start(options);
+  recovered.schedule();
+  assert.equal(delays.at(-1),60000);
+  await recovered.drain();
+  assert.equal(calls.length,3);
+  advance();
+  await recovered.drain();
+  assert.equal(calls.length,4);
+});
+
+test('preview stopped result wakes once without treating stop as failure',async t=>{
+  const {start,calls,deliver}=await fixture(t);
+  const w=start({requestWake:()=>{}});
+  deliver('s','stopped');
+  await w.drain();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0].state,'stopped');
+});
+
+test('V15 A is busy while B and C finish: one wake, no model before idle or duplicate after restart',async t=>{
+  const {start,deliver,calls}=await fixture(t);
+  const {wakeRuntime}=await import('./bunny-wake-runtime.mjs');
+  let time=0,busy=true;
+  const wake=start({scope:()=>null,requestWake:delay=>runtime.request('reports',delay)});
+  const runtime=wakeRuntime({clock:()=>time,parkReports:true,busy:()=>busy,handlers:{reports:wake.drain}});
+  t.after(()=>runtime.close());
+  deliver('B');wake.schedule();
+  time=1000;deliver('C','failed');wake.schedule();
+  time=1999;await runtime.pulse();
+  time=30000;await runtime.pulse();
+  assert.equal(calls.length,0);
+  busy=false;runtime.resume();await runtime.pulse();
+  assert.deepEqual(calls.map(rows=>rows.map(r=>r.id)),[['B','C']]);
+  await wake.close();
+  await start({requestWake:()=>{}}).drain();
+  assert.equal(calls.length,1);
+});

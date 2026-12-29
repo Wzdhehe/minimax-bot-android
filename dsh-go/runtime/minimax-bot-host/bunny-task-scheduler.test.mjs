@@ -1595,3 +1595,53 @@ test('wake poll batches all visible states in one query and sees changes immedia
   assert.equal(reads,2);
   w.rawDb.close();
 });
+
+test('V15 three slots: C waiting admits D, answered C resumes ahead of E',async()=>{
+  const w=createWorld();
+  for(const id of ['a','b','c','d','e'])w.addTask(id);
+  const s=w.scheduler({concurrency:()=>3});
+  await s.kick();
+  assert.deepEqual(w.submissions.map(x=>x.sessionId),['a','b','c']);
+  w.finish(s,w.submissions[2],'completed',{ask:askCard(w.now)});
+  await waitFor(()=>w.submissions.length===4);
+  assert.equal(w.submissions[3].sessionId,'d');
+  w.advance(500);
+  await s.answerRequest({requestId:(await s.getTask('c')).pendingRequest.requestId,text:'continue C'});
+  assert.equal(w.submissions.length,4);
+  w.finish(s,w.submissions[0]);
+  await waitFor(()=>w.submissions.length===5);
+  assert.equal(w.submissions[4].sessionId,'c');
+  await s.close();
+});
+
+test('V15 nonblocking status does not park a task, permission always blocks',async()=>{
+  const w=createWorld();
+  w.addTask('a');
+  const s=w.scheduler();
+  await s.kick();
+  w.finish(s,w.submissions[0],'completed',{ask:{...askCard(w.now),blocking:false}});
+  await waitFor(async()=>(await s.getTask('a')).state==='completed');
+  assert.equal((await s.getTask('a')).pendingRequest,undefined);
+  await s.close();
+});
+
+test('V15 nested work projected onto C cannot bypass permission, waiting gives D a slot',async()=>{
+  const w=createWorld();
+  for(const id of ['a','b','c','d','e']) w.addTask(id);
+  const s=w.scheduler({concurrency:()=>3});
+  await s.kick();
+  const ask=permissionAsk({sessionId:'c',createdAt:w.now});
+  w.finish(s,w.submissions[2],'completed',{ask:{...ask,blocking:false}});
+  await waitFor(()=>w.submissions.length===4);
+  assert.equal(w.submissions[3].sessionId,'d');
+  const {requestId,version}= (await s.getTask('c')).pendingRequest;
+  w.advance(100);
+  await s.resolvePermission({requestId,sessionId:'c',version,decision:'allow'});
+  assert.equal(w.submissions.length,4);
+  w.finish(s,w.submissions[1]);
+  await waitFor(()=>w.submissions.length===5);
+  assert.equal(w.submissions[4].sessionId,'c');
+  assert.equal(s.roundFor('c').permission.requestId,requestId);
+  assert.equal(w.calls.permissionClaims.length,1);
+  await s.close();
+});
