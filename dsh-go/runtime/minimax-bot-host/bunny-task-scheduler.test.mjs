@@ -1569,3 +1569,29 @@ test('V11 selected append stays intact through queue, approval, answer, then exp
   await scheduler.close();
   world.rawDb.close();
 });
+
+test('wake poll batches all visible states in one query and sees changes immediately', async () => {
+  const w = createWorld();
+  const prepare = w.rawDb.prepare.bind(w.rawDb);
+  let reads = 0;
+  w.rawDb.prepare = sql => {
+    const stmt = prepare(sql);
+    if (/SELECT (session_id,)?state FROM bunny_task_runtime/i.test(sql)) {
+      for (const method of ['all','get']) {
+        const read = stmt[method].bind(stmt);
+        stmt[method] = (...args) => { reads++; return read(...args); };
+      }
+    }
+    return stmt;
+  };
+  const s = w.scheduler();
+  for (let i=0;i<256;i++) w.addTask('job'+i,{completion:{state:'completed'}});
+  assert.equal(await s.hasWakeWork(), false);
+  reads = 0;
+  assert.equal(await s.hasWakeWork(), false);
+  assert.equal(reads,1);
+  w.rawDb.exec("UPDATE bunny_task_runtime SET state='running' WHERE session_id='job255'");
+  assert.equal(await s.hasWakeWork(),true);
+  assert.equal(reads,2);
+  w.rawDb.close();
+});

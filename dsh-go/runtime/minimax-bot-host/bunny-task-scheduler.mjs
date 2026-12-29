@@ -213,7 +213,8 @@ function createStore(rawDb, now) {
     SET outcome = ?, version = version + 1 WHERE request_id = ?`);
   const expireRequest = rawDb.prepare(`UPDATE ${TASK_REQUESTS_TABLE}
     SET status = ?, resolved_at_ms = ?, version = version + 1 WHERE request_id = ? AND status = ?`);
-  const wakeState = rawDb.prepare(`SELECT state FROM ${TASK_RUNTIME_TABLE} WHERE session_id = ?`);
+  const wakeStates = rawDb.prepare(`SELECT session_id,state FROM ${TASK_RUNTIME_TABLE}
+    WHERE session_id IN (SELECT value FROM json_each(?))`);
   const waiting = rawDb.prepare(`SELECT session_id AS sessionId, state FROM ${TASK_RUNTIME_TABLE}
     WHERE state IN ('waiting_answer', 'waiting_approval')`);
   const active = rawDb.prepare(`SELECT 1 FROM ${TASK_RUNTIME_TABLE}
@@ -376,7 +377,9 @@ function createStore(rawDb, now) {
     expireRequest(requestId, status, resolvedAtMs, statusBefore = TASK_REQUEST_STATUSES.pending) {
       return expireRequest.run(status, resolvedAtMs, requestId, statusBefore).changes === 1;
     },
-    wakeState(sessionId) { return wakeState.get(sessionId)?.state; },
+    wakeStates(ids) {
+      return new Map(wakeStates.all(JSON.stringify(ids)).map(row => [row.session_id, row.state]));
+    },
     waitingTasks() { return waiting.all().map(row => ({ ...row })); },
     hasActiveTasks() { return Boolean(active.get()); },
     expiredRequests(nowMs) {
@@ -1218,10 +1221,13 @@ export function createBunnyTaskScheduler({
   async function hasWakeWork() {
     const views = await visibleTaskViews();
     const timestamp = now();
+    const ids = views.map(view => view?.sessionId).filter(id => identifier(id));
+    if (!ids.length) return false;
+    const states = store.wakeStates(ids);
     let found = false;
     for (const view of views) {
       if (!view || !identifier(view.sessionId)) continue;
-      const state = store.wakeState(view.sessionId) ?? ensureRuntime(view, timestamp).state;
+      const state = states.get(view.sessionId) ?? ensureRuntime(view, timestamp).state;
       if (state === 'running' || state === 'queued' || state === 'starting' || state === 'recovering') found = true;
     }
     return found;

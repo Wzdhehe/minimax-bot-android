@@ -3,6 +3,12 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V14 联合候选（fix/v14-combined）
+
+V13 20d96ca6 合入 A 3db01251、B 0d04e47d、C 71522cf5（已核对交付包校验和与 Git tree）和实时动作 4c57d653。仅交接文档冲突，保留各组记录。主控在此基础上调整 Bunny 自动高刷，触摸与惯性滚动续期，静止 700ms 后释放，后台与切档清除。通知轮询对可见任务批量读取状态，保留过期处理和缺行初始化。历史清理合并并发请求，枚举失败或期间变忙允许下次重试。主聊 progress 按 send_to_user 发布的消息数推进，现有证据不能证明逐 token 触发全量刷新，暂不改协议。
+
+宿主验证通过 Node 联合 612、Ubuntu Node 27、Guest gate 与 restart、Kotlin/JVM 208（按 v14-android.md 提取夹具）、Flutter 设置/插件等 167 及高刷/动效 3。Dart 局部分析有 app.dart 两条既有弃用提示。尚未编译 Android 整包或验证设备刷新率、功耗、WebView 与真实后台提醒。QA 1–7 为 V13 基线，未合入产品。qa/v14-soak 待核对，通知落盘前意外终止的重复投递窗口仍需验证。交由 MCode 9 固定联合 SHA 独立复验。
+
 ## V14 当前动作（fix/v14-activity，基于 20d96ca6）
 
 参考官方 local-runtime-v2 的 assignment/orchestration/activity.service.ts 对工具活动的处理。Android 主聊复用 state/progress 的 active.activity，仅传公开操作码和经过滤的获批任务标题。暂停、取消、追加成功后两秒内可在下一次采样看到回执，结束回合时清除。任务页取最近 64 条事件中尚未结束的工具，优先已有展示描述。无可用动作时仍显示正在思考。无新增轮询、动画、模型调用或审批策略变更。

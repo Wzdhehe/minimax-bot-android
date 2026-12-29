@@ -9,6 +9,7 @@ import 'bot/bot_theme.dart';
 import 'bunny/bunny_theme.dart';
 import 'performance/performance_state.dart';
 import 'performance/refresh_rate.dart';
+import 'performance/bunny_refresh.dart';
 import 'state/app_info.dart';
 import 'state/appearance_state.dart';
 import 'state/locale_state.dart';
@@ -65,7 +66,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     // 刷新率: some systems cap third-party apps at 60 Hz and then show their per-app
     // switch as an in-app setting; the app answers frames to run at the fastest rate
     // while it is actually drawing (see RefreshRateService).
-    RefreshRateService.instance.start();
+    RefreshRateService.instance.start(interactionOnly: bunny);
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -161,7 +162,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              MirroredSideInsets(child: child!),
+              MirroredSideInsets(child: bunny ? BunnyRefresh(child: child!) : child!),
               const LaunchLayer(),
             ],
           ),

@@ -293,3 +293,24 @@ test('ID-backed quote survives deleting an identical neighbour but not its sourc
   await remove(p.token);
   assert.deepEqual(JSON.parse(db.prepare("SELECT meta FROM preview_messages WHERE id='reply'").get().meta),{quoteDeleted:true});
 });
+
+test('sweep coalesces pending enumeration and retries after transient busy or error',async t=>{
+  const {api,config}=fixture(t,true);
+  await api.handle({op:'historyPolicy',archive:7,expiry:1});
+  let calls=0;
+  Object.defineProperty(config,'views',{get(){
+    calls++;
+    if(calls===2)throw Error('temporary');
+    return [];
+  }});
+  const first=api.sweep();
+  const concurrent=api.sweep();
+  config.busy=true;
+  await Promise.all([first,concurrent]);
+  assert.equal(calls,1);
+  config.busy=false;
+  await assert.rejects(api.sweep(),/temporary/);
+  await api.sweep();
+  await api.sweep();
+  assert.equal(calls,3);
+});

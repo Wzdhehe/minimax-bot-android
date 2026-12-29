@@ -422,14 +422,26 @@ export function createBunnyHistory({db, main, tasks, projectDirectory, segmentWi
     }
     return {ids:[...ids],everySafe:values=>values.every(id=>ids.has(id))};
   }
-  let nextSweep=0;
+  let nextSweep=0, sweeping=false;
   async function sweep(){
-    if(now()<nextSweep || busy())return;
-    nextSweep=now()+3600000;
-    if(!directory.get().expiry)return;
-    const views=await tasks();
+    if(sweeping || now()<nextSweep || busy())return;
+    if(!directory.get().expiry){
+      nextSweep=now()+3600000;
+      return;
+    }
+    sweeping=true;
+    try {
+      const views=await tasks();
+      if(busy())return;
+      sweepViews(views);
+      nextSweep=now()+3600000;
+    } finally {
+      sweeping=false;
+    }
+  }
+  function sweepViews(views){
     const rule=directory.get();
-    if(!rule.expiry||busy())return;
+    if(!rule.expiry)return;
     let cleared=0;
     const names=scope(views);
     for(const view of views){

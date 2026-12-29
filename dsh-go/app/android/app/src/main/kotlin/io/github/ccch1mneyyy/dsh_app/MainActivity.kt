@@ -132,8 +132,8 @@ class MainActivity : FlutterActivity() {
         super.onResume()
         if (packageName.endsWith(".bunny.preview")) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser.attach(this)
         inForeground = true
-        // Coming back counts as activity: the first frames may not be scheduled yet.
-        framesActive = true
+        // Bunny requests high refresh on interaction, never merely on resume.
+        framesActive = !packageName.endsWith(".bunny.preview")
         applyRefreshRate()
     }
 
@@ -145,7 +145,7 @@ class MainActivity : FlutterActivity() {
      * 90 Hz on some 120 Hz phones (OriginOS, HyperOS, ColorOS); once an app does ask, those
      * systems show their per-app switch as an in-app setting – hence the setting in 设置 › 性能.
      *
-     * auto: fastest mode while Flutter is producing frames, released after the last one.
+     * auto: follow Flutter activity requests (interaction only in Bunny).
      * max: pinned. system: never declared.
      */
     private fun applyRefreshRate() {
@@ -236,7 +236,7 @@ class MainActivity : FlutterActivity() {
     private var refreshMode = "auto"
 
     /** Flutter produced a frame recently (see RefreshRateService): auto mode follows it. */
-    private var framesActive = true
+    private var framesActive = false
 
     companion object {
         private const val ENGINE_ID = "dsh-main"

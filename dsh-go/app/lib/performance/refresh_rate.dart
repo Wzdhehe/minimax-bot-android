@@ -8,7 +8,7 @@ import 'performance_policy.dart';
 
 /// Tells the platform when the app wants the screen's fastest refresh rate.
 ///
-/// [RefreshRateMode.auto]: while Flutter is producing frames (animations, scrolling,
+/// [RefreshRateMode.auto]: during interaction in Bunny, otherwise while Flutter is producing frames (animations, scrolling,
 /// streaming output) the window asks for the fastest mode at its resolution; after
 /// [idleAfter] without a frame it drops the preference and the system decides again.
 /// [RefreshRateMode.max] keeps it pinned; [RefreshRateMode.system] never declares one.
@@ -36,12 +36,12 @@ class RefreshRateService {
   RefreshRateMode get mode => _mode;
 
   /// Registers the frame listener and sends the initial mode. Safe to call twice.
-  void start() {
+  void start({bool interactionOnly = false}) {
     if (_started) return;
     _started = true;
     // Widget tests have no platform side and must not leave timers behind; the mode is
     // still sent so a test can assert the channel traffic.
-    if (!_testing) WidgetsBinding.instance.addPersistentFrameCallback(_onFrame);
+    if (!interactionOnly && !_testing) WidgetsBinding.instance.addPersistentFrameCallback((_) => interaction());
     _sendMode();
   }
 
@@ -50,13 +50,18 @@ class RefreshRateService {
   /// Called by the settings row and by the stored preference after launch.
   Future<void> setMode(RefreshRateMode mode) async {
     if (_mode == mode) return;
+    endInteraction();
     _mode = mode;
-    _idle?.cancel();
-    if (mode != RefreshRateMode.auto) _active = false;
     _sendMode();
   }
 
-  void _onFrame(Duration _) {
+  void endInteraction() {
+    _idle?.cancel();
+    _idle = null;
+    _release();
+  }
+
+  void interaction() {
     if (_mode != RefreshRateMode.auto) return;
     _idle?.cancel();
     _idle = Timer(idleAfter, _release);
