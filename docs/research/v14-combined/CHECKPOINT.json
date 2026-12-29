@@ -225,10 +225,24 @@
     "reproduce_evidence": "docs/research/v14-combined/16-REPRODUCE-EVIDENCE.md"
   },
   "delivery": {
-    "status": "pending_commit_push",
+    "status": "pushed_and_verified",
     "branch": "qa/v14-combined",
     "force_push": false,
     "pr_created": false,
-    "combined_branch_merged": false
+    "combined_branch_merged": false,
+    "remote_method": "GitHub connector push_files (4 commits from fix/v14-combined); local git https push failed without credentials",
+    "base_remote_commit": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+    "local_commit": "b0b63053040f6a3d49ac04d4ce3e4c408bbe4c50",
+    "local_tree": "28252d7eef2f86310a61656ea6771195a9127131",
+    "remote_tip_before_checkpoint_followup": "3b5fea924d9966ba2f095a7eee3b7f288dfea853",
+    "remote_commits": [
+      "15b8d3641dfa7f00782a084d8948b4400088c686",
+      "74f331cf14f712d000133578bd798b9a6c5a9b4c",
+      "b76e78eda32984f01e845fe48b75f23cc5e7065b",
+      "3b5fea924d9966ba2f095a7eee3b7f288dfea853"
+    ],
+    "remote_verification": "get_repository_tree recursive on both allowed directories: 120/120 blob SHAs equal local HEAD tree; ls-remote fix/v14-combined=f411d72ff246aa0153a8c7fa5c9ff3a6771451bf, qa/v14-combined=3b5fea924d9966ba2f095a7eee3b7f288dfea853 (before this follow-up)",
+    "followup_note": "This CHECKPOINT.json delivery update is pushed as a follow-up commit on qa/v14-combined (only CHECKPOINT.json changed); final tip SHA is reported in the final response and verified by ls-remote/get_repository_tree.",
+    "previous_commit_before_amend": "8f8fdfdd40049cd14e11a4cb0f0197365ca24a5a (superseded by local amend for whitespace in two evidence files; never pushed)"
   }
 }
