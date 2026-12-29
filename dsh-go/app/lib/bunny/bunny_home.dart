@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'bunny_poll_policy.dart';
 import 'bunny_chat_recovery.dart';
 import 'bunny_mmx.dart';
+import 'plugin_compat/mmx_dispatch.dart' show automaticGeneration;
 import 'bunny_phone.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +56,7 @@ import 'bunny_chat_interactions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 part 'bunny_preferences.dart';
+part 'bunny_foreground.dart';
 part 'bunny_chat_rows.dart';
 
 typedef BunnyData = Map<String, dynamic>;
@@ -361,6 +363,16 @@ class BunnyTaskChat {
 }
 
 class BunnyHome extends StatefulWidget {
+  static bool managesGrants(BuildContext context) {
+    final home = context.findAncestorStateOfType<BunnyHomeState>();
+    return home != null && (home.widget.taskChat == null || home.widget.taskChat!.changePermission != null);
+  }
+
+  static Widget grantControls(String id, Widget fallback) => ValueListenableBuilder(
+    valueListenable: _grantRevision, child: fallback,
+    builder: (_, _, child) => _granting.contains(id) ? const SizedBox.shrink() : child!,
+  );
+
   static String mediaMode(BuildContext context) =>
       context.findAncestorStateOfType<BunnyHomeState>()?.permission ?? 'default';
 
@@ -655,6 +667,11 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   int _taskInboxSeconds = 4;
   int _confirmedIdle = 0;
   bool _covered = false;
+  bool _workersActive=false, _changingMode = false;
+  int _grantEpoch=0, _mainApprovalEpoch=0;
+  final _stoppingWorkers=<String>{};
+  String? _lastDetailRequest;
+  Future<void> _webQueue=Future.value();
   bool _progressInFlight = false;
   (int, String?)? _progressDue;
   bool _inboxVisible = true;
@@ -662,7 +679,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   int? _readingState;
 
   void _recoverState() {
-    if (!_resumeDue || !mounted || !_canPoll || busy || sending) return;
+    if (!_resumeDue || !mounted || (!_canPoll && !_autoMode) || _backgrounded || busy || sending) return;
     _resumeDue = false;
     // An interrupted first load has no active inbox to resume independently.
     unawaited(_load(reconnect: false, refreshInbox: data == null || failed));
@@ -672,7 +689,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   int _visibilityEpoch = 0;
 
   bool get _canPoll => !_backgrounded && !_covered;
-  bool get _canTrackTurn => _canPoll || _localTurnAuthorized;
+  bool get _canTrackTurn => _canPoll || _localTurnAuthorized || (!_backgrounded && _autoMode && waiting);
 
   @override
   void didChangeDependencies() {
@@ -685,14 +702,15 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final visible = !covered && current;
     final becameVisible = visible && !_inboxVisible;
     _inboxVisible = visible;
-    if (!visible) {
+    if (!_trackInbox) {
       _taskInboxTimer?.cancel();
       _taskInboxTimer = null;
     }
     if (covered != _covered) {
       _covered = covered;
-      _visibilityEpoch++;
-      if (covered && !_localTurnAuthorized) pollTimer?.cancel();
+      if (!_autoMode) _visibilityEpoch++;
+      if (covered && !_canTrackTurn) pollTimer?.cancel();
+      if (covered && _trackInbox) _scheduleTaskInbox();
       if (_canPoll) {
         _recoverState();
         if (waiting && !busy && !sending && !failed) _poll(generation, _activeId, immediate: true);
@@ -886,6 +904,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     bunnyLog.record('lifecycle', state.name);
+    if (state != AppLifecycleState.resumed) _grantEpoch++;
+    if (state == AppLifecycleState.resumed && !_backgrounded) _dispatchPending();
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _backgrounded = true;
       _visibilityEpoch++;
@@ -898,7 +918,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed || !_backgrounded) return;
     _backgrounded = false;
     if (!sending && (data != null || _readingState != null)) _resumeDue = true;
-    if (_covered) return;
+    if (_covered && !_autoMode) {
+      if (_trackInbox) unawaited(_refreshTaskInbox());
+      return;
+    }
     // Coming back may have missed terminal state while the process was paused.
     // Refresh through the merge path so loaded older pages and the anchor stay.
     _recoverState();
@@ -914,10 +937,16 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   void _browserChanged() {
     bunnyLog.browser(BunnyBrowser.state.value);
     final task = BunnyBrowser.state.value?['task'] as String?;
-    if (!mounted || _browserTask == task) return;
-    setState(() => _browserTask = task);
-
+    if (!mounted) return;
+    final manual = BunnyBrowser.state.value?['manual'] == true;
+    final returned = _manualBrowser && !manual;
+    _manualBrowser = manual;
+    if (_browserTask == task && !returned) return;
+    if (_browserTask != task) setState(() => _browserTask = task);
+    _dispatchPending();
   }
+
+  bool _manualBrowser = false;
 
   @override
   void dispose() {
@@ -1189,6 +1218,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         loadingOlder = false;
         if (activeId == null) selectedId = null;
       });
+      _dispatchPending();
       if (followLatest) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && id == generation && scroll.hasClients && !_seeking &&
@@ -1309,7 +1339,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   void _poll(int id, String? turnId, {bool immediate = false}) {
     pollTimer?.cancel();
     if (!_canTrackTurn) return;
-    final delay = _localTurnAuthorized ? const Duration(milliseconds: 350) : _progressPace.delay(350, 700);
+    final delay = _covered && !_localTurnAuthorized ? const Duration(seconds: 3) : _localTurnAuthorized ? const Duration(milliseconds: 350) : _progressPace.delay(350, 700);
     pollTimer = Timer(immediate ? Duration.zero : delay, () async {
       if (!mounted || id != generation || !_canTrackTurn) return;
       if (_progressInFlight) {
@@ -1375,8 +1405,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   void _scheduleTaskInbox({bool immediate = false}) {
     _taskInboxTimer?.cancel();
     _taskInboxTimer = null;
-    if (!mounted || !_canPoll || data == null || failed) return;
-    if (!_inboxVisible || _taskInboxFetching) return;
+    if (!mounted || !_trackInbox || data == null || failed || _taskInboxFetching) return;
     _taskInboxTimer = Timer(immediate ? Duration.zero : Duration(seconds: _taskInboxSeconds), () {
       if (!mounted) return;
       unawaited(_refreshTaskInbox());
@@ -1384,8 +1413,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshTaskInbox() async {
-    if (!mounted || !_canPoll || data == null || failed) return;
-    if (!_inboxVisible) return;
+    if (!mounted || !_trackInbox || data == null || failed) return;
     if (_taskInboxFetching) {
       _inboxTrailing = true;
       return;
@@ -1395,7 +1423,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _taskInboxFetching = true;
     try {
       final response = await client.call('task/inbox').timeout(const Duration(seconds: 12));
-      if (!mounted || !_canPoll || epoch != _visibilityEpoch || data == null || failed) return;
+      if (!mounted || !_trackInbox || epoch != _visibilityEpoch || data == null || failed) return;
+      _workersActive=response['active']==true;
       final inbox = bunnyParseTaskInbox(response);
       final session = response['mainSessionId'];
       if (session is String && session.isNotEmpty) {
@@ -1434,6 +1463,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (requests.isNotEmpty || _taskRequests.isNotEmpty) {
         setState(() => _taskRequests = requests);
       }
+      _dispatchPending();
       if (baseline == null) {
         _taskReportBaseline = signature;
       } else if (changed && !sending && !busy) {
@@ -1466,10 +1496,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await _refreshTaskInbox();
   }
 
-  Future<void> _resolveTaskPermissionRequest(String requestId, String decision) async {
+  Future<void> _resolveTaskPermissionRequest(String requestId, String decision,{String? automaticMode}) async {
     final request = _taskRequests.where((entry) => entry.request.requestId == requestId).firstOrNull?.request;
     if (request == null) throw StateError('permission_closed');
-    await decideTaskPermission(client.call, request, decision);
+    await decideTaskPermission(client.call, request, decision,automaticMode:automaticMode);
     if (!mounted) return;
     _removeTaskRequest(requestId);
     unawaited(_refreshTaskInbox());
@@ -1483,6 +1513,20 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _changePermission(String mode) async {
+    _changingMode = true;
+    _grantEpoch++;
+    try {
+      await _writeMode(mode);
+    } finally {
+      _changingMode = false;
+      if (mounted && widget.taskChat == null) {
+        _dispatchPending();
+        _scheduleTaskInbox();
+      }
+    }
+  }
+
+  Future<void> _writeMode(String mode) async {
     final change = widget.taskChat?.changePermission;
     if (change != null) {
       await change(mode);
@@ -2042,6 +2086,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (!ready || sending || waiting) throw StateError('busy');
       await _sendPayload({'text':body!['text']}, propagateFailure:true);
     } else if (action == 'browserMainCancel') {
+      _mainApprovalEpoch++;
       // Close the stale card without starting a separate model turn.
       for (final row in messages.toList().reversed) {
         final ask = row['ask'];
@@ -2065,6 +2110,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final id = _activeId;
     if (id == null) return;
     try {
+      _mainApprovalEpoch++;
       await client.call('stop', {'id': id});
     } catch (_) {
       _showError(label('停止失败', 'Could not stop'));
@@ -2096,19 +2142,23 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await _sendPayload({'text': text, 'askId': id});
   }
 
-  Future<void> _answerPermission(String id, String decision, BunnyData permission) async {
+  Future<void> _answerPermission(String id, String decision, BunnyData permission, {String? automaticMode}) async {
     final result = await ApprovalLedger.shared.decide(client.call, 'send', {
       'text': decision == 'allow' ? label('允许', 'Allow') : label('拒绝', 'Deny'),
       'askId': id,
       'permission': permission,
       'acknowledge': true,
+      'automaticMode': ?automaticMode,
     }, {'requestId': permission['requestId'], 'askId': id});
-    if (!mounted) return;
     if (result['outcome'] == 'expired') {
-      _showError(_attachmentError('permission_expired'));
-      unawaited(_load(reconnect: false));
+      if (mounted) {
+        _showError(_attachmentError('permission_expired'));
+        unawaited(_load(reconnect: false));
+      }
+      if (automaticMode != null) throw StateError('permission_expired');
       return;
     }
+    if (!mounted) return;
     setState(() {
       _history = null;
       for (final row in messages.where((m) => m['id'] == id)) {
@@ -2499,6 +2549,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       client.call(action, body);
 
   Future<Map<String, dynamic>> _taskCall(String action, [Map<String, dynamic>? body]) async {
+    final stopping = action == 'task/stop' ? (body?['sessionId']) : null;
+    if (stopping is String) _stoppingWorkers.add(stopping);
     final BunnyData result;
     try {
       result = await client.call(action, body);
@@ -2508,6 +2560,30 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         _rememberTitles({id: label('任务已失效', 'Task unavailable')});
       }
       rethrow;
+    } finally {
+      if (stopping is String) {
+        _stoppingWorkers.remove(stopping);
+        if(mounted) {
+          for(final e in _taskRequests.where((e)=>e.task.sessionId==stopping)) {
+            _rememberAttempt(e.request.requestId);
+          }
+          unawaited(_refreshTaskInbox());
+        }
+      }
+    }
+    // A task opened from the workbench can reach an approval while the
+    // previous idle inbox is still backed off. Re-read its authoritative
+    // entry once. Never grant from a timeline event or a detail snapshot.
+    if (_foreground && action == 'task' && result['task'] is Map) {
+      final pending = result['task']['pendingRequest'];
+      if (pending is Map && pending['kind'] == 'permission' && pending['status'] == 'pending' &&
+          pending['requestId'] is String && pending['requestId'] != _lastDetailRequest && !_taskInboxFetching &&
+          !_handledTaskRequests.contains(pending['requestId']) &&
+          !_taskRequests.any((entry) => entry.request.requestId == pending['requestId'])) {
+        _lastDetailRequest = pending['requestId'] as String;
+        _workersActive = true;
+        unawaited(_refreshTaskInbox());
+      }
     }
     if (mounted && (action == 'task' || action == 'tasks')) {
       final rows = action == 'tasks' ? result['tasks'] : [result['task']];

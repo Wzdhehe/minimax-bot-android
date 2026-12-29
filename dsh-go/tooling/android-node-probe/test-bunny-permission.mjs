@@ -323,3 +323,30 @@ for (const content of ['允许','Allow','yes','拒绝','不允许','deny','允�
 }
 
 console.log('PASS: deliverable delete store, permission modes, ask card metadata, allow/deny execution');
+
+// Direct calls must respect a downgrade just like nested PTC calls. An
+// upgrade cannot silently widen an already-running restricted turn.
+for (const [initial,live] of [['bypassPermissions','auto'],['default','bypassPermissions']]) {
+  const store=fakeStore({f1:{id:'f1',name:'test.txt',folder:'',mime:'text/plain',size:3,type:'doc'}});
+  const client=scriptedClient([toolEvents('delete_deliverable',{id:'f1'}),textEvents('done')]);
+  const run={id:'switch',model,read:false,worker:null,permissionMode:initial,currentPermission:()=>live};
+  await coordinate(run,{client,input:[{role:'user',content:'test'}],check(){},files:{store}},()=>{});
+  assert.deepEqual(store.calls,[]);
+  assert.equal(run.ask.permission.action,'delete_deliverable');
+}
+
+// This is the Node gate, not the UI decision. Automatic native operations
+// must still create an exact, expiring approval in full access.
+for (const mode of ['default','auto','bypassPermissions']) {
+  const high={highRisk:true};
+  for(const name of ['mmx','phone_flow','bash','ubuntu_read','mcp_invoke','mcp_resources_read',
+      'android_clock_read','android_location_get','remember','work_ledger','self_reminder']) {
+    assert.deepEqual(permissionRequired(mode,name,{}),high,mode+' '+name);
+  }
+  assert.deepEqual(permissionRequired(mode,'browser',{action:'navigate',input:{url:'https://example.com/'}}),high);
+  assert.equal(permissionRequired(mode,'browser',{action:'inspect',input:{}}),null);
+  assert.deepEqual(permissionRequired(mode,'web_search',{provider:'crossref'}),high);
+  for(const name of ['web_fetch','web_search']) {
+    assert.deepEqual(permissionRequired(mode,name,{}),mode==='bypassPermissions'?null:high,mode+' '+name);
+  }
+}

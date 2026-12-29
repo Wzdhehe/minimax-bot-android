@@ -214,6 +214,23 @@ bool ubuntuCanRemember(String mode, Object? op) {
   return mode == 'bypassPermissions' && const {'write', 'edit', 'unzip', 'bash', 'pip_install'}.contains(op);
 }
 
+// A mode by itself never grants Ubuntu access. Only the native broker
+// can match the pending operation to a previously reviewed task grant.
+Future<void> tryUbuntuGrant(String session, String id, String mode,
+    bool Function() valid, Future<void> Function() submit) async {
+  if (!valid()) return;
+  final args = {'session': session, 'id': id, 'mode': mode};
+  final result = await _channel.invokeMapMethod<String, dynamic>('automatic', args);
+  if (result?['approved'] != true) return;
+  try {
+    if (!valid()) throw StateError('expired');
+    await submit();
+  } catch (_) {
+    await _channel.invokeMethod<void>('revoke', args);
+    rethrow;
+  }
+}
+
 class UbuntuDispatch extends StatefulWidget {
   const UbuntuDispatch({
     super.key,
@@ -247,23 +264,11 @@ class _DispatchState extends State<UbuntuDispatch> {
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   Future<void> run() async {
     if (!mounted) return;
-    final args = {'session': widget.session, 'id': widget.id, 'mode': widget.mode};
-    bool granted = false;
     try {
-      if (!visible) return;
-      final result = await _channel.invokeMapMethod<String, dynamic>('automatic', args);
-      granted = result?['approved'] == true;
-      if (!granted || !visible) return;
-      await widget.submit();
-      granted = false;
+      await tryUbuntuGrant(widget.session, widget.id, widget.mode, () => visible, widget.submit);
     } catch (_) {
       // A missing or expired grant always returns to the manual card.
     } finally {
-      if (granted) {
-        try {
-          await _channel.invokeMethod<void>('revoke', args);
-        } catch (_) {}
-      }
       if (mounted) setState(() => waiting = false);
     }
   }

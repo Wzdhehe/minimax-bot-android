@@ -31,6 +31,7 @@ class BunnyMmx {
     String id,
     String question, {
     Future<PlatformFile?> Function()? pick,
+    bool Function()? valid,
   }) async {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final messenger = ScaffoldMessenger.of(context);
@@ -63,6 +64,7 @@ class BunnyMmx {
       }
       if (!context.mounted) return false;
       problem = zh ? '授权未生效，请检查设置或重新发起请求。' : 'Approval failed. Check settings or request again.';
+      if(valid!=null && !valid()) return false;
       return await channel.invokeMethod<bool>('mmxApprove', data) == true;
     } catch (_) {
       if (messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(problem)));

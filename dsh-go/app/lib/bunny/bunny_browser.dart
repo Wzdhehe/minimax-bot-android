@@ -11,6 +11,9 @@ import 'package:flutter/services.dart';
 import '../l10n/l10n.dart';
 import 'bunny_tasks.dart';
 
+// This is the only retryable response. Native issued no grant.
+class BunnyBrowserOccupied implements Exception {}
+
 class BunnyBrowser {
   static const mainOwner = 'bunny_main';
   static const channel = MethodChannel('minimax/bot-settings');
@@ -121,10 +124,15 @@ class BunnyBrowser {
     String id,
     String question,
     bool Function() valid,
-    Future<void> Function() submit,
-  ) async {
+    Future<void> Function() submit, {
+    bool automatic = false,
+  }) async {
     if (!valid()) throw StateError('expired');
-    await channel.invokeMethod('browserApprove', {'task': task, 'id': id, 'question': question});
+    final response = await channel.invokeMethod('browserApprove', {
+      'task': task, 'id': id, 'question': question, if (automatic) 'automatic': true,
+    });
+    if (automatic && response == 'occupied') throw BunnyBrowserOccupied();
+    if (automatic && response != true) throw StateError('browser_unavailable');
     try {
       if (!valid()) throw StateError('expired');
       await submit();

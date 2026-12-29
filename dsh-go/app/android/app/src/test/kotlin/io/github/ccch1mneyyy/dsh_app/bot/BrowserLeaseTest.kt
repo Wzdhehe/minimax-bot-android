@@ -16,6 +16,19 @@ class BrowserLeaseTest {
         try { block(); fail("expected rejection") } catch (_: IllegalArgumentException) {}
     }
 
+    @Test fun acknowledgedGrantStaysExclusiveUntilConsumptionAndRelease() {
+        assertFalse(lease.occupied("a"))
+        lease.approve("a",id,open.question!!)
+        assertTrue(lease.occupied("a"))
+        assertTrue(lease.occupied("b"))
+        lease.claim(open,id,"one")
+        assertFalse(lease.occupied("a"))
+        assertTrue(lease.occupied("b"))
+        assertTrue(lease.release("a","one",true))
+        assertFalse(lease.occupied("b"))
+        blocked { lease.approve("a",id,open.question!!) }
+    }
+
     @Test fun repeatedCloseAndReopenCannotReviveCallbacks() {
         repeat(100) { index ->
             val request="perm_repeat-01-$index"

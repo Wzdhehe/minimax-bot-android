@@ -23,6 +23,12 @@ bool automaticMmx(String mode, String action, String question) {
   };
 }
 
+// Attachment operations still require a visible, user-driven file picker.
+bool automaticGeneration(String mode,String action,String question) =>
+    automaticMmx(mode,action,question) && const {
+      'MMX · image generate','MMX · speech synthesize','MMX · video generate',
+    }.contains(question.split('\n').first);
+
 /// The inbox and detail route can render the same request. Native grant
 /// consumption and host-side claim remain authoritative across restarts.
 class MmxDispatch extends StatefulWidget {

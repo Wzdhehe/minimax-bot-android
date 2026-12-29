@@ -26,10 +26,11 @@ scenario = r"""
                 def main(text):
                     request('bunny/send',dict(text=text))
                     return wait_for('completed')['messages'][-1]['text']
-                response('Earlier conversation')
+                action('send_to_user',dict(content=['Earlier conversation'],end_turn=True))
                 main('Hello')
                 action('assignment_create',dict(prompt='Use Phone Use to tap Search in the selected app'))
                 response('Dispatched task mvs_wrong')
+                action('send_to_user',dict(content=['Dispatched task mvs_wrong'],end_turn=True))
                 workers=providers[-12:]
                 def phone(**data):
                     target=workers.pop(0)
@@ -80,7 +81,7 @@ scenario = r"""
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
                 for _ in range(3): direct(ok=True,app='demo.app',screen=['Search'],session='main-lease')
                 direct(ok=True,app='demo.app',vision=False)
-                response('Done directly')
+                action('send_to_user',dict(content=['Done directly'],end_turn=True))
                 request('bunny/send',decision)
                 assert 'Done directly' in wait_for('completed')['messages'][-1]['text']
                 request('bunny/send',decision,expect=409)
@@ -105,7 +106,7 @@ scenario = r"""
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
                 for _ in range(6): direct(ok=True,app='demo.app',screen=['Details'],session='batch')
                 direct(ok=True,app='demo.app',vision=False)
-                response('Verified Details')
+                action('send_to_user',dict(content=['Verified Details'],end_turn=True))
                 request('bunny/send',decision)
                 assert 'Verified Details' in wait_for('completed')['messages'][-1]['text']
                 request('bunny/send',decision,expect=409)

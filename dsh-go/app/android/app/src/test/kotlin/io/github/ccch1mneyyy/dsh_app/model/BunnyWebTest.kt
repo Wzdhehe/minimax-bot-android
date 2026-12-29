@@ -14,6 +14,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BunnyWebTest {
+    @Test fun cancellingLateMediaApprovalOnlyRevokesThatId() {
+        val gate = MmxGate { 0L }
+        val command = MmxCommand("image generate","sample")
+        val first = "perm_12345678"
+        val second = "perm_87654321"
+        var count = 0
+        for (id in listOf(first, second)) gate.approve(id,command.question) { _,_ -> count++; JSONObject() }
+        fun consume(id: String) = gate.consume(JSONObject().put("mmx",command.command)
+            .put("approval",id).put("value",command.value)) {}
+        gate.revoke(first)
+        assertTrue(runCatching { consume(first) }.isFailure)
+        consume(second)
+        assertTrue(runCatching { consume(second) }.isFailure)
+        assertEquals(1,count)
+    }
     private val key = "unit-only-not-a-real-secret"
     private val provider = NativeProvider("anthropic-messages","https://api.minimax.cn/anthropic/v1",key)
     private fun data(raw: String, type: String = "application/json", status: Int = 200) =
