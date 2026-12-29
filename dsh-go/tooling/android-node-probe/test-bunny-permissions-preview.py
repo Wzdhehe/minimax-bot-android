@@ -3,6 +3,10 @@
 from preview_fixture import fixture, preview_parts
 
 head, tail = preview_parts(3)
+head=head.replace("return 'local|fixture';", '''
+      try { return read('/proc/self/cwd/profile','utf8'); }
+      catch { return 'profile-A|first'; }
+''')
 scenario = """
             def pending_ids():
                 items=request('bunny/permission',dict(op='pending'))['requests']
@@ -38,6 +42,10 @@ scenario = """
                 request('bunny/permission',dict(query,askId='unrelated'),expect=409)
                 item,=request('bunny/notes',dict(op='list'))['items']
                 assert item['text']=='Prefer Markdown'
+                assert receipt['status']=='completed' and receipt['originRunId']==current['runId']
+                for identity in ('profile-B|second','profile-A|third'):
+                    Path(work,'profile').write_text(identity)
+                    request('bunny/permission',query,expect=409)
 """
 exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
 print('PASS: pending metadata, accepted, duplicate, durable receipt, wrong owner')

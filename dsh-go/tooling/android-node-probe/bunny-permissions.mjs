@@ -274,9 +274,13 @@ export function permissionReceipt(record, owner, nowMs) {
   return {
     requestId: record.requestId,
     accepted: Boolean(record.decision),
-    status: record.status === 'pending' && nowMs >= record.expiresAt ? 'completed' : record.status,
-    expiresAt: record.expiresAt,
-    ...(record.source.runId ? {originRunId:record.source.runId} : {}),
+    // Unscoped legacy hosts retain their existing receipt contract.
+    ...(record.source.accountScope ? {
+      status: record.status === 'pending' && nowMs >= record.expiresAt ? 'completed' : record.status,
+      expiresAt: record.expiresAt,
+      originRunId: record.source.runId,
+      ...(record.source.turnId ? {turnId:record.source.turnId} : {}),
+    } : {}),
     decision: record.decision,
     outcome: record.outcome ?? (record.decision ? 'claimed' : nowMs >= record.expiresAt ? 'expired' : 'pending'),
     ...(owner.kind === 'main' && record.claimedBy?.runId ? {id:record.claimedBy.runId} : {}),
