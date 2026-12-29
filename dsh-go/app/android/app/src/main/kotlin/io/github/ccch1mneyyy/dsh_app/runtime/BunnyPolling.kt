@@ -9,14 +9,22 @@ import java.util.concurrent.TimeUnit
 /** Relative waits use monotonic executor time. Recompute wall deadlines after each snapshot. */
 internal class BunnyPollCadence {
     private var delay=0L
+    private var localDeadline=0L
+    fun observe(plan:BunnyWakePlan?) {
+        // A successful empty snapshot cancels an old hint. A failed read cannot.
+        if(plan!=null) localDeadline=plan.at
+    }
     fun next(now:Long, plan:BunnyWakePlan?, urgent:Boolean, changed:Boolean, pending:Boolean):Long {
+        observe(plan)
         delay=when {
             plan==null -> 5000L // never back off a failed read as though it were empty
             urgent -> 2000L // collect publication after a wake tick
             changed || pending || plan.active || delay<5000L -> 5000L
             else -> minOf(30000L,delay*2)
         }
-        if(plan==null) return delay
+        // Keep one opportunity at a known future local deadline, including
+        // approval expiry. Once due, ordinary error backoff prevents a spin.
+        if(plan==null) return if(localDeadline>now) minOf(delay,localDeadline-now) else delay
         return when {
             plan.at in 1..now -> minOf(2000L,delay)
             plan.at>now -> minOf(delay,plan.at-now)
@@ -92,8 +100,11 @@ internal class BunnyPollLoop(
         synchronized(this) {
             running=null
             confirming=null
-            if(!closed && timer==null) schedule(cadence.next(now(),sample?.plan,clock,
-                sample?.changed==true,sample?.pending==true))
+            if(!closed) {
+                if(timer==null) schedule(cadence.next(now(),sample?.plan,clock,
+                    sample?.changed==true,sample?.pending==true))
+                else cadence.observe(sample?.plan) // a queued signal supersedes only the timer
+            }
             observer?.complete(!closed && sample!=null)
             completion?.complete(!closed && sample!=null)
         }
