@@ -25,6 +25,7 @@ import {createMaintenance} from '../../runtime/minimax-bot-host/bunny-maintenanc
 import {coordinatorTools} from './bunny-coordinator.mjs';
 import {mediaLookup,crossCheck} from './bunny-chief-knowledge.mjs';
 import {helperHost} from '../../runtime/minimax-bot-host/bunny-helper-host.mjs';
+import {reportRecipients} from './bunny-chief-delivery.mjs';
 import {mainSteering,idleBarrier} from './bunny-main-steering.mjs';
 import {wakeRuntime} from './bunny-wake-runtime.mjs';
 import {coordinatorState} from './bunny-chief-state.mjs';
@@ -741,9 +742,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       const previousContext = run.turnContext;
       let deliveredKeys = [];
       try {
+        const recipient=recipients.snapshot();
         const pendingReports = taskReports.undelivered(20, report => {
           // An independently queued report must never steer a user's generation.
-          if (chiefWake.handles(report.reportKey)) return false;
+          if (!recipients.owns(report.taskId,recipient) || chiefWake.handles(report.reportKey)) return false;
           const id = worklines.sessionSpace(report.taskId);
           return run.spaceId ? id === run.spaceId : !id || id === defaultSpace;
         });
@@ -947,6 +949,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   if (typeof mainView?.sessionId !== 'string' || !mainView.sessionId) throw Error('preview_main_unavailable');
   mainSessionId = mainView.sessionId;
   const steering=mainSteering({db:main.rawDb,session:mainSessionId,binding,current:()=>current});
+  const recipients=reportRecipients(main.rawDb,mainSessionId,binding);
   const handoffGuard=Symbol('main steering transfer');
   const runtimeCtx={sessionId:mainSessionId,signal,check:()=>enabled()};
   // No model, network, or profile polling. Re-open on demand after a switch.
@@ -1084,7 +1087,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     } catch { return null; }
   }
   let terminal;
-  const hydrate = m => {
+  const hydrate = (m,account=recipients.snapshot) => {
     const value = { ...m, ...meta(m.id) };
     if (value.ask?.permission) {
       const record = permissions.get(value.ask.permission.requestId);
@@ -1094,6 +1097,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     // queue. Old installations may also have a generated report reply.
     if (value.taskReport) {
       const {reportKey, taskId, title, state, createdAtMs} = value.taskReport;
+      if(!recipients.owns(taskId,account()))
+        return {id:m.id,role:'assistant',text:'',createdAtMs:m.createdAtMs ?? createdAtMs};
       return {id:m.id, role:'assistant', text:'', createdAtMs:m.createdAtMs ?? createdAtMs,
         chiefReply:chiefWake.reply(reportKey) ?? undefined,
         cronScheduledFor:schedules.runForReport(taskId,reportKey)?.scheduledFor,
@@ -1109,8 +1114,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   async function history(before) {
     const {messages, nextCursor} = await session.history({ limit:30, before });
     const additions=steering.history(messages.filter(m=>m.role==='user').map(m=>m.id));
+    let recipient;
+    const account=()=>recipient===undefined ? (recipient=recipients.snapshot()) : recipient;
     return {messages: messages.map(m=>additions.has(m.id)
-      ? {...hydrate(m),steering:additions.get(m.id)} : hydrate(m)), nextCursor};
+      ? {...hydrate(m,account),steering:additions.get(m.id)} : hydrate(m,account)), nextCursor};
   }
   const active = () => current ? {id:current.id,read:current.read,
     ...(current.mainSteering && current.userId && !current.stopRequested
@@ -1506,7 +1513,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (!item) return;
     clearTimeout(item.timer);
     deferredNotices.delete(key);
-    if (!silent && meta(taskReportMessageId(key))?.taskReport?.reportKey===key) notice(item.event);
+    if (!silent && recipients.owns(item.event.sessionId,recipients.snapshot()) && meta(taskReportMessageId(key))?.taskReport?.reportKey===key) notice(item.event);
   }
   const followup=createFollowup({
     db:main.rawDb,main:mainSessionId,meta,client:summaryClient,assess:requestSummary,
@@ -1675,6 +1682,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const directReports=taskInputOrigin(main.rawDb);
   taskReports = createBunnyTaskReports({
     onDelivered(report) {
+      // Unowned legacy reports stay in the local ledger. Never silently
+      // assign an old task to whichever account happened to start Preview.
+      if(!recipients.owns(report.sessionId,recipients.snapshot()))return;
       const direct=directReports.local(report) && !schedules.runForReport(report.sessionId,report.reportKey);
       if (direct) taskReports.markModelDelivered([report.reportKey]);
       const canWake=!direct && meter.allowed('wake');
@@ -1736,7 +1746,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
   });
   const chiefWake=createChiefWake({
-    requestWake:delay=>wakes.request('reports',delay),waitIdle:reportGate.wait,
+    recipients,requestWake:delay=>wakes.request('reports',delay),waitIdle:reportGate.wait,
     cronFor:schedules.runForReport,
     autonomy:chiefControl,
     async supplement(id,valid){
@@ -1830,6 +1840,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     filesMeta:ids=>files.filesMeta(ids),
   });
   async function createTaskForRun({ prompt, title:requestedTitle, callId, run: mainRun, latestUserText, doneWhen, parents, handoff, reviewRisk }) {
+    const recipient=recipients.snapshot();
     origins.remember(mainRun);
     if(parents){
       return chiefControl.defer({group:mainRun.id,project:mainRun.spaceId??worklines.sessionSpace(parents[0])??null,
@@ -1855,6 +1866,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       requestId,
       model,
     });
+    if(created?.sessionId && !created.reused)recipients.bind(created.sessionId,recipient);
     if(created?.sessionId && !created.reused && !mainRun.autonomous && !mainRun.cron)
       markUserDispatch.run(created.sessionId);
     // Bind before kick: even a fast worker can report before dispatch resolves.
@@ -2190,11 +2202,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         if(restored || body.wake===true)wakes.request('clock');
         if(restored){chiefWake.schedule();notifyIdle();}
       }
-      if(typeof body?.online!=='boolean')return {events:[...notices.values()],pending};
+      let recipient;
+      const events=[...notices.values()].filter(event=>{
+        if(!['failed','completed'].includes(event.kind))return true;
+        if(recipient===undefined)recipient=recipients.snapshot();
+        return recipients.owns(event.sessionId,recipient);
+      });
+      if(typeof body?.online!=='boolean')return {events,pending};
       const wake=schedules.wakeState();
       wake.active ||= Boolean(current || saving || pendingTaskWrites || deferredNotices.size ||
         await tasks.hasWakeWork());
-      return {events:[...notices.values()], pending,wake};
+      return {events,pending,wake};
     }
     if(path==='/tasks' && body?.originMessageId!==undefined){
       const {originMessageId,offset=0}=body;

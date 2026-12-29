@@ -1502,3 +1502,6 @@ bunny-preview.mjs 仅接入 mainSteering、idleBarrier、历史和通知、reque
 
 ## V15 CodexA · 晚到事件与账号隔离
 独立模块新增 reportRecipients、最新报告键复核、失败发布等待空闲。bunny-main-steering 接受 BunnyClient 注入的 timezone，不改变原轮时区。真实 coordinator 在派工栅栏内接收三条输入，2 次模型调用、1 次派工；Preview 进度、抢占和冷重启模型分类计数 AAC → AACC。Node 组合 376 通过。旧 test-bunny-preview.py 在基线与候选均于 908 行失败，未计通过。宿主账号接线随下一提交。
+
+## V15 CodexA · 接收者接线
+bunny-preview.mjs 接 reportRecipients(main.rawDb,mainSessionId,binding)。createTaskForRun 在 kick 前记录新派工归属，报告投影、通知、自动汇报与上下文复查。无可信归属的 V14 旧报告保留在本地任务数据，不自动分配给当前账号或进入模型。依赖 40f6fd1，未改 Flutter、审批授权或浏览器。
