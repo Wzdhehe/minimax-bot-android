@@ -1,0 +1,3123 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-29T12:41:31.359Z",
+  "root": "/workspace/v15/slots",
+  "productSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "productBaselineExpected": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "officialRoot": "/workspace/v14/official-src",
+  "officialShaExpected": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+  "node": "v22.19.0",
+  "platform": "linux x64",
+  "hostWallMs": 456,
+  "count": {
+    "total": 22,
+    "pass": 15,
+    "fail": 7
+  },
+  "results": [
+    {
+      "id": "contracts-and-config",
+      "title": "Android config, workbench slots and product static markers",
+      "status": "PASS",
+      "durationMs": 25,
+      "checks": [
+        {
+          "name": "preview_wires_workbench_slots",
+          "status": "PASS",
+          "detail": "bunny-preview.mjs must use board.read().slots as scheduler concurrency"
+        },
+        {
+          "name": "android_ui_choices_preserved",
+          "status": "PASS",
+          "detail": "V15 A doc keeps Android 2/3/unlimited choices"
+        },
+        {
+          "name": "workbench_default_slots",
+          "status": "PASS",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "name": "workbench_accepts_slots_3",
+          "status": "PASS",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "name": "workbench_accepts_slots_2",
+          "status": "PASS",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "name": "workbench_accepts_slots_0",
+          "status": "PASS",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "workbench_rejects_slots_1",
+          "status": "PASS",
+          "expected": "bunny_space_invalid",
+          "actual": "bunny_space_invalid"
+        },
+        {
+          "name": "workbench_rejects_slots_4",
+          "status": "PASS",
+          "expected": "bunny_space_invalid",
+          "actual": "bunny_space_invalid"
+        },
+        {
+          "name": "workbench_rejects_slots_-1",
+          "status": "PASS",
+          "expected": "bunny_space_invalid",
+          "actual": "bunny_space_invalid"
+        }
+      ],
+      "metrics": {
+        "static": {
+          "scheduler_default_concurrency": 438,
+          "scheduler_capacity": 511,
+          "scheduler_release_slot": 516,
+          "scheduler_ask_kind": 1020,
+          "scheduler_has_ask_blocking": false,
+          "scheduler_has_continuation_priority": false,
+          "preview_concurrency_wiring": 1374,
+          "workbench_slots_validation": 42,
+          "workbench_stream_pool_4": 289,
+          "dart_slots_choices": 132,
+          "subagents_comment_isolation": 5
+        },
+        "workbench_observation": "Baseline Android workbench exposes 2/3/unlimited and rejects 1; scheduler-level concurrency 1 is exercised directly per QA matrix."
+      }
+    },
+    {
+      "id": "official-reference",
+      "title": "Official assignment waiting/status reference contract (read-only)",
+      "status": "PASS",
+      "durationMs": 95,
+      "checks": [
+        {
+          "name": "official_sha_fixed",
+          "status": "PASS",
+          "expected": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+          "actual": "83d6ef829e74471eef2ab0adfac9fad361c71967"
+        },
+        {
+          "name": "official_waiting_releases_slot",
+          "status": "PASS",
+          "detail": "assignment.service.ts:451-463 waiting gives up slot; assignment-queue.ts:130-148 waiting states hold no slot"
+        },
+        {
+          "name": "official_max_active_20",
+          "status": "PASS",
+          "detail": "contracts.ts:41-64 EXECUTING includes queued/running, WAITING none, MAX_ACTIVE_ASSIGNMENTS=20"
+        },
+        {
+          "name": "official_sync_async_question",
+          "status": "PASS",
+          "detail": "status.service.ts:64-82,205-222 async question asked while running is a to-do, not a stop"
+        },
+        {
+          "name": "official_subagent_permission_escalation",
+          "status": "PASS",
+          "detail": "status.service.ts:116-140 counts descendant sessions; initialize.ts:100-107 permission.ask -> owning task waiting"
+        }
+      ],
+      "metrics": {
+        "official_refs": {
+          "waiting_comment": 452,
+          "waiting_start_pending": 455,
+          "queue_is_full": 42,
+          "queue_holds_slot": 146,
+          "contracts_max_active": 64,
+          "contracts_waiting_states": 46,
+          "status_async_question": 70,
+          "status_priority": 212,
+          "status_child_permissions": 119,
+          "init_permission_ask": 103,
+          "init_service_waiting_owner": 106
+        }
+      }
+    },
+    {
+      "id": "matrix-c1-q4",
+      "title": "Concurrency 1 with queue depth 4",
+      "status": "PASS",
+      "durationMs": 16,
+      "checks": [
+        {
+          "name": "initial_active_count",
+          "status": "PASS",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "name": "initial_started_sessions",
+          "status": "PASS",
+          "expected": [
+            "task00"
+          ],
+          "actual": [
+            "task00"
+          ]
+        },
+        {
+          "name": "initial_state_counts",
+          "status": "PASS",
+          "expected": {
+            "running": 1,
+            "queued": 4
+          },
+          "actual": {
+            "running": 1,
+            "queued": 4
+          }
+        },
+        {
+          "name": "initial_in_flight",
+          "status": "PASS",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "name": "queue_drained_without_deadlock",
+          "status": "PASS",
+          "actual": {
+            "submissions": 5,
+            "guard": 5,
+            "total": 5
+          }
+        },
+        {
+          "name": "max_in_flight_equals_capacity",
+          "status": "PASS",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "name": "no_over_limit",
+          "status": "PASS",
+          "expected": 0,
+          "actual": 0,
+          "detail": "[]"
+        },
+        {
+          "name": "no_double_run",
+          "status": "PASS",
+          "expected": 1,
+          "actual": {
+            "doubleRuns": 0,
+            "maxActivePerSession": 1
+          }
+        },
+        {
+          "name": "each_task_started_once",
+          "status": "PASS",
+          "expected": 1,
+          "actual": "0 anomalies"
+        },
+        {
+          "name": "all_completed",
+          "status": "PASS",
+          "actual": {
+            "completed": 5
+          }
+        }
+      ],
+      "metrics": {
+        "metrics": {
+          "totalTasks": 5,
+          "finalSubmissions": 5,
+          "maxInFlight": 1,
+          "maxActivePerSession": 1,
+          "overLimitEvents": 0,
+          "doubleRunEvents": 0,
+          "hostWallMs": 16,
+          "virtualClockMs": 35
+        },
+        "timeline": [
+          {
+            "label": "initial",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 8,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task00"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "queued",
+              "task02": "queued",
+              "task03": "queued",
+              "task04": "queued"
+            },
+            "counts": {
+              "running": 1,
+              "queued": 4
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1035,
+            "hostMs": 16,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed"
+            },
+            "counts": {
+              "completed": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "matrix-c1-q20",
+      "title": "Concurrency 1 with queue depth 20",
+      "status": "PASS",
+      "durationMs": 22,
+      "checks": [
+        {
+          "name": "initial_active_count",
+          "status": "PASS",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "name": "initial_started_sessions",
+          "status": "PASS",
+          "expected": [
+            "task00"
+          ],
+          "actual": [
+            "task00"
+          ]
+        },
+        {
+          "name": "initial_state_counts",
+          "status": "PASS",
+          "expected": {
+            "running": 1,
+            "queued": 20
+          },
+          "actual": {
+            "running": 1,
+            "queued": 20
+          }
+        },
+        {
+          "name": "initial_in_flight",
+          "status": "PASS",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "name": "queue_drained_without_deadlock",
+          "status": "PASS",
+          "actual": {
+            "submissions": 21,
+            "guard": 21,
+            "total": 21
+          }
+        },
+        {
+          "name": "max_in_flight_equals_capacity",
+          "status": "PASS",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "name": "no_over_limit",
+          "status": "PASS",
+          "expected": 0,
+          "actual": 0,
+          "detail": "[]"
+        },
+        {
+          "name": "no_double_run",
+          "status": "PASS",
+          "expected": 1,
+          "actual": {
+            "doubleRuns": 0,
+            "maxActivePerSession": 1
+          }
+        },
+        {
+          "name": "each_task_started_once",
+          "status": "PASS",
+          "expected": 1,
+          "actual": "0 anomalies"
+        },
+        {
+          "name": "all_completed",
+          "status": "PASS",
+          "actual": {
+            "completed": 21
+          }
+        }
+      ],
+      "metrics": {
+        "metrics": {
+          "totalTasks": 21,
+          "finalSubmissions": 21,
+          "maxInFlight": 1,
+          "maxActivePerSession": 1,
+          "overLimitEvents": 0,
+          "doubleRunEvents": 0,
+          "hostWallMs": 22,
+          "virtualClockMs": 147
+        },
+        "timeline": [
+          {
+            "label": "initial",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 3,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task00"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "queued",
+              "task02": "queued",
+              "task03": "queued",
+              "task04": "queued",
+              "task05": "queued",
+              "task06": "queued",
+              "task07": "queued",
+              "task08": "queued",
+              "task09": "queued",
+              "task10": "queued",
+              "task11": "queued",
+              "task12": "queued",
+              "task13": "queued",
+              "task14": "queued",
+              "task15": "queued",
+              "task16": "queued",
+              "task17": "queued",
+              "task18": "queued",
+              "task19": "queued",
+              "task20": "queued"
+            },
+            "counts": {
+              "running": 1,
+              "queued": 20
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1147,
+            "hostMs": 22,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed",
+              "task05": "completed",
+              "task06": "completed",
+              "task07": "completed",
+              "task08": "completed",
+              "task09": "completed",
+              "task10": "completed",
+              "task11": "completed",
+              "task12": "completed",
+              "task13": "completed",
+              "task14": "completed",
+              "task15": "completed",
+              "task16": "completed",
+              "task17": "completed",
+              "task18": "completed",
+              "task19": "completed",
+              "task20": "completed"
+            },
+            "counts": {
+              "completed": 21
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "matrix-c3-q4",
+      "title": "Concurrency 3 with queue depth 4",
+      "status": "PASS",
+      "durationMs": 6,
+      "checks": [
+        {
+          "name": "initial_active_count",
+          "status": "PASS",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "name": "initial_started_sessions",
+          "status": "PASS",
+          "expected": [
+            "task00",
+            "task01",
+            "task02"
+          ],
+          "actual": [
+            "task00",
+            "task01",
+            "task02"
+          ]
+        },
+        {
+          "name": "initial_state_counts",
+          "status": "PASS",
+          "expected": {
+            "running": 3,
+            "queued": 4
+          },
+          "actual": {
+            "running": 3,
+            "queued": 4
+          }
+        },
+        {
+          "name": "initial_in_flight",
+          "status": "PASS",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "name": "queue_drained_without_deadlock",
+          "status": "PASS",
+          "actual": {
+            "submissions": 7,
+            "guard": 7,
+            "total": 7
+          }
+        },
+        {
+          "name": "max_in_flight_equals_capacity",
+          "status": "PASS",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "name": "no_over_limit",
+          "status": "PASS",
+          "expected": 0,
+          "actual": 0,
+          "detail": "[]"
+        },
+        {
+          "name": "no_double_run",
+          "status": "PASS",
+          "expected": 1,
+          "actual": {
+            "doubleRuns": 0,
+            "maxActivePerSession": 1
+          }
+        },
+        {
+          "name": "each_task_started_once",
+          "status": "PASS",
+          "expected": 1,
+          "actual": "0 anomalies"
+        },
+        {
+          "name": "all_completed",
+          "status": "PASS",
+          "actual": {
+            "completed": 7
+          }
+        }
+      ],
+      "metrics": {
+        "metrics": {
+          "totalTasks": 7,
+          "finalSubmissions": 7,
+          "maxInFlight": 3,
+          "maxActivePerSession": 1,
+          "overLimitEvents": 0,
+          "doubleRunEvents": 0,
+          "hostWallMs": 6,
+          "virtualClockMs": 49
+        },
+        "timeline": [
+          {
+            "label": "initial",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 3,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task00",
+              "task01",
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "running",
+              "task02": "running",
+              "task03": "queued",
+              "task04": "queued",
+              "task05": "queued",
+              "task06": "queued"
+            },
+            "counts": {
+              "running": 3,
+              "queued": 4
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1049,
+            "hostMs": 6,
+            "inFlight": 0,
+            "maxInFlight": 3,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed",
+              "task05": "completed",
+              "task06": "completed"
+            },
+            "counts": {
+              "completed": 7
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "matrix-c3-q20",
+      "title": "Concurrency 3 with queue depth 20",
+      "status": "PASS",
+      "durationMs": 22,
+      "checks": [
+        {
+          "name": "initial_active_count",
+          "status": "PASS",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "name": "initial_started_sessions",
+          "status": "PASS",
+          "expected": [
+            "task00",
+            "task01",
+            "task02"
+          ],
+          "actual": [
+            "task00",
+            "task01",
+            "task02"
+          ]
+        },
+        {
+          "name": "initial_state_counts",
+          "status": "PASS",
+          "expected": {
+            "running": 3,
+            "queued": 20
+          },
+          "actual": {
+            "running": 3,
+            "queued": 20
+          }
+        },
+        {
+          "name": "initial_in_flight",
+          "status": "PASS",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "name": "queue_drained_without_deadlock",
+          "status": "PASS",
+          "actual": {
+            "submissions": 23,
+            "guard": 23,
+            "total": 23
+          }
+        },
+        {
+          "name": "max_in_flight_equals_capacity",
+          "status": "PASS",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "name": "no_over_limit",
+          "status": "PASS",
+          "expected": 0,
+          "actual": 0,
+          "detail": "[]"
+        },
+        {
+          "name": "no_double_run",
+          "status": "PASS",
+          "expected": 1,
+          "actual": {
+            "doubleRuns": 0,
+            "maxActivePerSession": 1
+          }
+        },
+        {
+          "name": "each_task_started_once",
+          "status": "PASS",
+          "expected": 1,
+          "actual": "0 anomalies"
+        },
+        {
+          "name": "all_completed",
+          "status": "PASS",
+          "actual": {
+            "completed": 23
+          }
+        }
+      ],
+      "metrics": {
+        "metrics": {
+          "totalTasks": 23,
+          "finalSubmissions": 23,
+          "maxInFlight": 3,
+          "maxActivePerSession": 1,
+          "overLimitEvents": 0,
+          "doubleRunEvents": 0,
+          "hostWallMs": 21,
+          "virtualClockMs": 161
+        },
+        "timeline": [
+          {
+            "label": "initial",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 3,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task00",
+              "task01",
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "running",
+              "task02": "running",
+              "task03": "queued",
+              "task04": "queued",
+              "task05": "queued",
+              "task06": "queued",
+              "task07": "queued",
+              "task08": "queued",
+              "task09": "queued",
+              "task10": "queued",
+              "task11": "queued",
+              "task12": "queued",
+              "task13": "queued",
+              "task14": "queued",
+              "task15": "queued",
+              "task16": "queued",
+              "task17": "queued",
+              "task18": "queued",
+              "task19": "queued",
+              "task20": "queued",
+              "task21": "queued",
+              "task22": "queued"
+            },
+            "counts": {
+              "running": 3,
+              "queued": 20
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1161,
+            "hostMs": 21,
+            "inFlight": 0,
+            "maxInFlight": 3,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed",
+              "task05": "completed",
+              "task06": "completed",
+              "task07": "completed",
+              "task08": "completed",
+              "task09": "completed",
+              "task10": "completed",
+              "task11": "completed",
+              "task12": "completed",
+              "task13": "completed",
+              "task14": "completed",
+              "task15": "completed",
+              "task16": "completed",
+              "task17": "completed",
+              "task18": "completed",
+              "task19": "completed",
+              "task20": "completed",
+              "task21": "completed",
+              "task22": "completed"
+            },
+            "counts": {
+              "completed": 23
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "sync-question-waits-releases-and-resumes",
+      "title": "Sync question releases slot; answered task resumes original task first",
+      "status": "FAIL",
+      "durationMs": 13,
+      "checks": [
+        {
+          "name": "initial_active",
+          "status": "PASS",
+          "expected": [
+            "task00",
+            "task01",
+            "task02"
+          ],
+          "actual": [
+            "task00",
+            "task01",
+            "task02"
+          ]
+        },
+        {
+          "name": "waiting_state_answer",
+          "status": "PASS",
+          "expected": "waiting_answer",
+          "actual": "waiting_answer"
+        },
+        {
+          "name": "pending_ask_request_created",
+          "status": "PASS",
+          "actual": {
+            "kind": "ask",
+            "status": "pending"
+          }
+        },
+        {
+          "name": "waiting_task_released_slot",
+          "status": "PASS",
+          "actual": {
+            "active": [
+              "task01",
+              "task02",
+              "task03"
+            ],
+            "submissions": 4,
+            "inFlight": 3
+          }
+        },
+        {
+          "name": "answer_recorded",
+          "status": "PASS",
+          "expected": "answered",
+          "actual": "answered"
+        },
+        {
+          "name": "answered_task_queued",
+          "status": "PASS",
+          "expected": "queued",
+          "actual": "queued"
+        },
+        {
+          "name": "answer_while_full_no_over_limit",
+          "status": "PASS",
+          "actual": {
+            "submissions": 4,
+            "inFlight": 3
+          }
+        },
+        {
+          "name": "resumed_task_priority_over_fresh_queue",
+          "status": "FAIL",
+          "expected": "task00",
+          "actual": "task04",
+          "detail": "V15 prioritizes answer continuation over older pendingStart task04"
+        },
+        {
+          "name": "resumed_same_task_content",
+          "status": "PASS",
+          "expected": "甲",
+          "actual": "甲"
+        },
+        {
+          "name": "running_state_after_resume",
+          "status": "PASS",
+          "expected": "running",
+          "actual": "running"
+        },
+        {
+          "name": "resumed_not_double_run",
+          "status": "PASS",
+          "actual": {
+            "task00Submissions": 2,
+            "inFlight": 3,
+            "max": 3
+          }
+        },
+        {
+          "name": "all_tasks_complete_no_deadlock",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "completed": 7
+            },
+            "drainSteps": 4
+          }
+        },
+        {
+          "name": "final_bounds",
+          "status": "PASS",
+          "actual": {
+            "maxInFlight": 3,
+            "overLimit": 0,
+            "doubleRuns": 0,
+            "task00Submissions": 2
+          }
+        }
+      ],
+      "metrics": {
+        "after_wait": {
+          "timeline": {
+            "label": "after-wait",
+            "process": "p1",
+            "virtualMs": 1100,
+            "hostMs": 5,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task01",
+              "task02",
+              "task03"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "waiting_answer",
+              "task01": "running",
+              "task02": "running",
+              "task03": "running",
+              "task04": "queued",
+              "task05": "queued",
+              "task06": "queued"
+            },
+            "counts": {
+              "waiting_answer": 1,
+              "running": 3,
+              "queued": 3
+            }
+          }
+        },
+        "after_resume": {
+          "timeline": {
+            "label": "after-resume",
+            "process": "p1",
+            "virtualMs": 2025,
+            "hostMs": 10,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task05",
+              "task06",
+              "task00"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed",
+              "task05": "running",
+              "task06": "running"
+            },
+            "counts": {
+              "running": 3,
+              "completed": 4
+            }
+          },
+          "nextSession": "task04",
+          "resumedSession": "task00"
+        },
+        "timeline": [
+          {
+            "label": "initial",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 2,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task00",
+              "task01",
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "running",
+              "task02": "running",
+              "task03": "queued",
+              "task04": "queued",
+              "task05": "queued",
+              "task06": "queued"
+            },
+            "counts": {
+              "running": 3,
+              "queued": 4
+            }
+          },
+          {
+            "label": "after-wait",
+            "process": "p1",
+            "virtualMs": 1100,
+            "hostMs": 5,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task01",
+              "task02",
+              "task03"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "waiting_answer",
+              "task01": "running",
+              "task02": "running",
+              "task03": "running",
+              "task04": "queued",
+              "task05": "queued",
+              "task06": "queued"
+            },
+            "counts": {
+              "waiting_answer": 1,
+              "running": 3,
+              "queued": 3
+            }
+          },
+          {
+            "label": "after-answer-while-full",
+            "process": "p1",
+            "virtualMs": 2000,
+            "hostMs": 7,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task01",
+              "task02",
+              "task03"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "queued",
+              "task01": "running",
+              "task02": "running",
+              "task03": "running",
+              "task04": "queued",
+              "task05": "queued",
+              "task06": "queued"
+            },
+            "counts": {
+              "queued": 4,
+              "running": 3
+            }
+          },
+          {
+            "label": "after-resume",
+            "process": "p1",
+            "virtualMs": 2025,
+            "hostMs": 10,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task05",
+              "task06",
+              "task00"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed",
+              "task05": "running",
+              "task06": "running"
+            },
+            "counts": {
+              "running": 3,
+              "completed": 4
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 2040,
+            "hostMs": 12,
+            "inFlight": 0,
+            "maxInFlight": 3,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed",
+              "task05": "completed",
+              "task06": "completed"
+            },
+            "counts": {
+              "completed": 7
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "permission-allow-resumes-parent-projection",
+      "title": "Host-projected permission releases slot and allow resumes original task",
+      "status": "FAIL",
+      "durationMs": 10,
+      "checks": [
+        {
+          "name": "permission_wait_releases_slot",
+          "status": "PASS",
+          "actual": {
+            "state": "waiting_approval",
+            "kind": "permission",
+            "active": [
+              "task01"
+            ]
+          }
+        },
+        {
+          "name": "model_text_cannot_unlock_permission",
+          "status": "PASS",
+          "expected": "bunny_task_request_mismatch",
+          "actual": "bunny_task_request_mismatch"
+        },
+        {
+          "name": "allow_recorded",
+          "status": "PASS",
+          "expected": "allow",
+          "actual": "allow"
+        },
+        {
+          "name": "host_receipt_claimed",
+          "status": "PASS",
+          "expected": "claimed",
+          "actual": "claimed"
+        },
+        {
+          "name": "allow_while_full_stays_queued",
+          "status": "PASS",
+          "actual": {
+            "state": "queued",
+            "submissions": 2,
+            "inFlight": 1
+          }
+        },
+        {
+          "name": "permission_continuation_priority",
+          "status": "FAIL",
+          "expected": "task00",
+          "actual": "task02",
+          "detail": "V15 prioritizes permission continuation over older pendingStart task02"
+        },
+        {
+          "name": "resumed_permission_bound_to_receipt",
+          "status": "PASS",
+          "actual": {
+            "requestId": "perm_c6c4be42ddbecb82aac28414",
+            "action": "deliver_file",
+            "params": {
+              "name": "report.md",
+              "content": "synthetic"
+            },
+            "digest": "1f964455d0120d66b0b05367ba5a415a72d0d2918e85fbf9dc4f0d33de6702c1",
+            "targetVersion": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "allow": true
+          }
+        },
+        {
+          "name": "permission_resume_state_running",
+          "status": "PASS",
+          "expected": "running",
+          "actual": "running"
+        },
+        {
+          "name": "permission_allow_all_complete",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "completed": 5
+            },
+            "task00": 2,
+            "overLimit": 0,
+            "doubleRuns": 0
+          }
+        }
+      ],
+      "metrics": {
+        "after_resume": {
+          "timeline": {
+            "label": "after-resume",
+            "process": "p1",
+            "virtualMs": 1175,
+            "hostMs": 9,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task00"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed"
+            },
+            "counts": {
+              "running": 1,
+              "completed": 4
+            }
+          },
+          "nextSession": "task02"
+        },
+        "timeline": [
+          {
+            "label": "initial",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 2,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task00"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "queued",
+              "task02": "queued",
+              "task03": "queued",
+              "task04": "queued"
+            },
+            "counts": {
+              "running": 1,
+              "queued": 4
+            }
+          },
+          {
+            "label": "after-permission-wait",
+            "process": "p1",
+            "virtualMs": 1050,
+            "hostMs": 4,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task01"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "waiting_approval",
+              "task01": "running",
+              "task02": "queued",
+              "task03": "queued",
+              "task04": "queued"
+            },
+            "counts": {
+              "waiting_approval": 1,
+              "running": 1,
+              "queued": 3
+            }
+          },
+          {
+            "label": "after-allow-full",
+            "process": "p1",
+            "virtualMs": 1150,
+            "hostMs": 6,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task01"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "queued",
+              "task01": "running",
+              "task02": "queued",
+              "task03": "queued",
+              "task04": "queued"
+            },
+            "counts": {
+              "queued": 4,
+              "running": 1
+            }
+          },
+          {
+            "label": "after-resume",
+            "process": "p1",
+            "virtualMs": 1175,
+            "hostMs": 9,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task00"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed"
+            },
+            "counts": {
+              "running": 1,
+              "completed": 4
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1180,
+            "hostMs": 10,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed"
+            },
+            "counts": {
+              "completed": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "permission-deny-resumes-once",
+      "title": "Denied permission resumes once with deny receipt and no action",
+      "status": "FAIL",
+      "durationMs": 7,
+      "checks": [
+        {
+          "name": "deny_recorded",
+          "status": "PASS",
+          "expected": "deny",
+          "actual": "deny"
+        },
+        {
+          "name": "host_record_denied",
+          "status": "PASS",
+          "expected": "denied",
+          "actual": "denied"
+        },
+        {
+          "name": "denied_continuation_priority",
+          "status": "FAIL",
+          "expected": "task00",
+          "actual": "task02"
+        },
+        {
+          "name": "denied_round_carries_allow_false",
+          "status": "PASS",
+          "actual": {
+            "allow": false,
+            "content": "拒绝该操作，请不要再执行它。"
+          }
+        },
+        {
+          "name": "deny_resumes_once_and_completes",
+          "status": "PASS",
+          "actual": {
+            "task00": 2,
+            "states": {
+              "completed": 4
+            }
+          }
+        },
+        {
+          "name": "denied_request_outcome",
+          "status": "PASS",
+          "expected": "denied",
+          "actual": "denied"
+        }
+      ],
+      "metrics": {}
+    },
+    {
+      "id": "async-question-nonblocking",
+      "title": "Async (blocking=false) question does not stop task or hold slot",
+      "status": "FAIL",
+      "durationMs": 5,
+      "checks": [
+        {
+          "name": "async_question_task_completes",
+          "status": "FAIL",
+          "expected": "completed",
+          "actual": "waiting_answer",
+          "detail": "official status async while started is not waiting; V15 ask.blocking=false returns undefined"
+        },
+        {
+          "name": "async_question_creates_no_waiting_request",
+          "status": "FAIL",
+          "expected": 0,
+          "actual": 1
+        },
+        {
+          "name": "async_question_releases_slot",
+          "status": "PASS",
+          "actual": {
+            "active": [
+              "task01"
+            ],
+            "inFlight": 1
+          }
+        },
+        {
+          "name": "remaining_tasks_complete_async_case",
+          "status": "PASS",
+          "actual": {
+            "task00": "waiting_answer",
+            "task01": "completed",
+            "task02": "completed",
+            "task03": "completed",
+            "task04": "completed"
+          }
+        },
+        {
+          "name": "async_bounds",
+          "status": "PASS",
+          "actual": {
+            "maxInFlight": 1,
+            "overLimit": 0,
+            "doubleRuns": 0
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "after-async-ask",
+            "process": "p1",
+            "virtualMs": 1050,
+            "hostMs": 3,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task01"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "waiting_answer",
+              "task01": "running",
+              "task02": "queued",
+              "task03": "queued",
+              "task04": "queued"
+            },
+            "counts": {
+              "waiting_answer": 1,
+              "running": 1,
+              "queued": 3
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1070,
+            "hostMs": 5,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "waiting_answer",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed"
+            },
+            "counts": {
+              "waiting_answer": 1,
+              "completed": 4
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "sync-question-timeout",
+      "title": "Ask timeout expires waiting task, frees flow, rejects late answer",
+      "status": "PASS",
+      "durationMs": 7,
+      "checks": [
+        {
+          "name": "timeout_task_stopped",
+          "status": "PASS",
+          "expected": "stopped",
+          "actual": "stopped"
+        },
+        {
+          "name": "timeout_request_expired",
+          "status": "PASS",
+          "expected": "expired",
+          "actual": "expired"
+        },
+        {
+          "name": "timeout_keeps_other_task_running",
+          "status": "PASS",
+          "actual": {
+            "task01": "running",
+            "inFlight": 1
+          }
+        },
+        {
+          "name": "late_answer_rejected",
+          "status": "PASS",
+          "expected": "bunny_task_request_expired",
+          "actual": "bunny_task_request_expired"
+        },
+        {
+          "name": "timeout_no_deadlock_or_over_limit",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "stopped": 1,
+              "completed": 3
+            },
+            "steps": 3
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "after-timeout",
+            "process": "p1",
+            "virtualMs": 61051,
+            "hostMs": 4,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task01"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "stopped",
+              "task01": "running",
+              "task02": "queued",
+              "task03": "queued"
+            },
+            "counts": {
+              "stopped": 1,
+              "running": 1,
+              "queued": 2
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 61071,
+            "hostMs": 6,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "stopped",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed"
+            },
+            "counts": {
+              "stopped": 1,
+              "completed": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "permission-timeout",
+      "title": "Permission timeout fails waiting task and rejects late approval",
+      "status": "PASS",
+      "durationMs": 6,
+      "checks": [
+        {
+          "name": "permission_timeout_state_failed",
+          "status": "PASS",
+          "expected": "failed",
+          "actual": "failed"
+        },
+        {
+          "name": "permission_timeout_error",
+          "status": "PASS",
+          "expected": "permission_expired",
+          "actual": "permission_expired"
+        },
+        {
+          "name": "permission_timeout_request_expired",
+          "status": "PASS",
+          "expected": "expired",
+          "actual": "expired"
+        },
+        {
+          "name": "late_approval_rejected",
+          "status": "PASS",
+          "expected": "bunny_task_request_expired",
+          "actual": "bunny_task_request_expired"
+        },
+        {
+          "name": "permission_timeout_no_deadlock",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "failed": 1,
+              "completed": 3
+            },
+            "steps": 4
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "after-timeout",
+            "process": "p1",
+            "virtualMs": 61001,
+            "hostMs": 4,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task01"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "failed",
+              "task01": "running",
+              "task02": "queued",
+              "task03": "queued"
+            },
+            "counts": {
+              "failed": 1,
+              "running": 1,
+              "queued": 2
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 61016,
+            "hostMs": 6,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "failed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed"
+            },
+            "counts": {
+              "failed": 1,
+              "completed": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "simultaneous-approvals",
+      "title": "Three waiting approvals resolved together, no over-limit or double-run",
+      "status": "FAIL",
+      "durationMs": 53,
+      "checks": [
+        {
+          "name": "initial_active_three",
+          "status": "PASS",
+          "expected": [
+            "task00",
+            "task01",
+            "task02"
+          ],
+          "actual": [
+            "task00",
+            "task01",
+            "task02"
+          ]
+        },
+        {
+          "name": "three_waiting_and_fresh_running",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "task00": "waiting_approval",
+              "task01": "waiting_approval",
+              "task02": "waiting_approval",
+              "task03": "running",
+              "task04": "running",
+              "task05": "running"
+            }
+          }
+        },
+        {
+          "name": "all_three_approved",
+          "status": "PASS",
+          "actual": [
+            {
+              "requestId": "perm_c6c4be42ddbecb82aac28414",
+              "sessionId": "task00",
+              "status": "answered",
+              "decision": "allow"
+            },
+            {
+              "requestId": "perm_6101241ec5f75d630403cb5c",
+              "sessionId": "task01",
+              "status": "answered",
+              "decision": "allow"
+            },
+            {
+              "requestId": "perm_6ac362344401fc80ed5d9b3e",
+              "sessionId": "task02",
+              "status": "answered",
+              "decision": "allow"
+            }
+          ]
+        },
+        {
+          "name": "approved_queued_without_over_limit",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "task00": "queued",
+              "task01": "queued",
+              "task02": "queued"
+            },
+            "submissions": 6,
+            "inFlight": 3
+          }
+        },
+        {
+          "name": "first_slot_goes_to_resumed_task",
+          "status": "FAIL",
+          "expected": [
+            "task00",
+            "task01",
+            "task02"
+          ],
+          "actual": "task06",
+          "detail": "V15 continuation priority over older fresh pendingStart task06"
+        },
+        {
+          "name": "simultaneous_approvals_complete_no_deadlock",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "completed": 23
+            },
+            "submissions": 26,
+            "expectedSubmissions": 26,
+            "counts": {
+              "task00": 2,
+              "task01": 2,
+              "task02": 2
+            }
+          }
+        },
+        {
+          "name": "all_resumed_once_no_over_limit_or_double_run",
+          "status": "PASS",
+          "actual": {
+            "resumedSeen": [
+              "task00",
+              "task01",
+              "task02"
+            ],
+            "maxInFlight": 3,
+            "overLimit": 0,
+            "doubleRuns": 0
+          }
+        },
+        {
+          "name": "all_three_continuations_precede_fresh_queue",
+          "status": "FAIL",
+          "expected": [
+            "task00",
+            "task01",
+            "task02"
+          ],
+          "actual": [
+            "task06",
+            "task00",
+            "task01",
+            "task02"
+          ],
+          "detail": "V15 orders answer/permission continuation ahead of fresh pendingStart tasks"
+        }
+      ],
+      "metrics": {
+        "metrics": {
+          "maxInFlight": 3,
+          "submissions": 26,
+          "observedPriority": [
+            "task06",
+            "task00",
+            "task01",
+            "task02"
+          ],
+          "steps": 23
+        },
+        "timeline": [
+          {
+            "label": "initial",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 4,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task00",
+              "task01",
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "running",
+              "task02": "running",
+              "task03": "queued",
+              "task04": "queued",
+              "task05": "queued",
+              "task06": "queued",
+              "task07": "queued",
+              "task08": "queued",
+              "task09": "queued",
+              "task10": "queued",
+              "task11": "queued",
+              "task12": "queued",
+              "task13": "queued",
+              "task14": "queued",
+              "task15": "queued",
+              "task16": "queued",
+              "task17": "queued",
+              "task18": "queued",
+              "task19": "queued",
+              "task20": "queued",
+              "task21": "queued",
+              "task22": "queued"
+            },
+            "counts": {
+              "running": 3,
+              "queued": 20
+            }
+          },
+          {
+            "label": "before-simultaneous-approvals",
+            "process": "p1",
+            "virtualMs": 1060,
+            "hostMs": 12,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task03",
+              "task04",
+              "task05"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "waiting_approval",
+              "task01": "waiting_approval",
+              "task02": "waiting_approval",
+              "task03": "running",
+              "task04": "running",
+              "task05": "running",
+              "task06": "queued",
+              "task07": "queued",
+              "task08": "queued",
+              "task09": "queued",
+              "task10": "queued",
+              "task11": "queued",
+              "task12": "queued",
+              "task13": "queued",
+              "task14": "queued",
+              "task15": "queued",
+              "task16": "queued",
+              "task17": "queued",
+              "task18": "queued",
+              "task19": "queued",
+              "task20": "queued",
+              "task21": "queued",
+              "task22": "queued"
+            },
+            "counts": {
+              "waiting_approval": 3,
+              "running": 3,
+              "queued": 17
+            }
+          },
+          {
+            "label": "after-simultaneous-approvals",
+            "process": "p1",
+            "virtualMs": 1090,
+            "hostMs": 14,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task03",
+              "task04",
+              "task05"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "queued",
+              "task01": "queued",
+              "task02": "queued",
+              "task03": "running",
+              "task04": "running",
+              "task05": "running",
+              "task06": "queued",
+              "task07": "queued",
+              "task08": "queued",
+              "task09": "queued",
+              "task10": "queued",
+              "task11": "queued",
+              "task12": "queued",
+              "task13": "queued",
+              "task14": "queued",
+              "task15": "queued",
+              "task16": "queued",
+              "task17": "queued",
+              "task18": "queued",
+              "task19": "queued",
+              "task20": "queued",
+              "task21": "queued",
+              "task22": "queued"
+            },
+            "counts": {
+              "queued": 20,
+              "running": 3
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1210,
+            "hostMs": 52,
+            "inFlight": 0,
+            "maxInFlight": 3,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed",
+              "task05": "completed",
+              "task06": "completed",
+              "task07": "completed",
+              "task08": "completed",
+              "task09": "completed",
+              "task10": "completed",
+              "task11": "completed",
+              "task12": "completed",
+              "task13": "completed",
+              "task14": "completed",
+              "task15": "completed",
+              "task16": "completed",
+              "task17": "completed",
+              "task18": "completed",
+              "task19": "completed",
+              "task20": "completed",
+              "task21": "completed",
+              "task22": "completed"
+            },
+            "counts": {
+              "completed": 23
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cancel-waiting-question",
+      "title": "Cancelling waiting task cancels request, does not block queue",
+      "status": "PASS",
+      "durationMs": 7,
+      "checks": [
+        {
+          "name": "cancel_waiting_state_cancelled",
+          "status": "PASS",
+          "actual": {
+            "cancel": "cancelled",
+            "state": "cancelled",
+            "submissions": 2
+          }
+        },
+        {
+          "name": "cancel_waiting_request_state",
+          "status": "PASS",
+          "expected": "cancelled",
+          "actual": "cancelled"
+        },
+        {
+          "name": "cancelled_waiting_rejects_late_answer",
+          "status": "PASS",
+          "actual": "bunny_task_request_closed"
+        },
+        {
+          "name": "cancel_waiting_queue_continues",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "cancelled": 1,
+              "completed": 3
+            },
+            "steps": 4
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "after-cancel",
+            "process": "p1",
+            "virtualMs": 1050,
+            "hostMs": 4,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task01"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "cancelled",
+              "task01": "running",
+              "task02": "queued",
+              "task03": "queued"
+            },
+            "counts": {
+              "cancelled": 1,
+              "running": 1,
+              "queued": 2
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1065,
+            "hostMs": 7,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "cancelled",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed"
+            },
+            "counts": {
+              "cancelled": 1,
+              "completed": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cancel-approval-race",
+      "title": "Concurrent approval and cancellation keep cancelled task from running",
+      "status": "PASS",
+      "durationMs": 6,
+      "checks": [
+        {
+          "name": "race_settles_with_cancelled_task",
+          "status": "PASS",
+          "actual": {
+            "state": "cancelled",
+            "task00Submissions": 1
+          }
+        },
+        {
+          "name": "race_request_final_state_consistent",
+          "status": "PASS",
+          "actual": "answered"
+        },
+        {
+          "name": "race_no_late_resume",
+          "status": "PASS",
+          "actual": {
+            "submissions": [
+              [
+                "task00",
+                true
+              ],
+              [
+                "task01",
+                false
+              ]
+            ]
+          }
+        },
+        {
+          "name": "cancel_race_no_deadlock",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "cancelled": 1,
+              "completed": 3
+            },
+            "steps": 4
+          }
+        }
+      ],
+      "metrics": {
+        "race_promises": [
+          "fulfilled",
+          "fulfilled"
+        ],
+        "timeline": [
+          {
+            "label": "after-race",
+            "process": "p1",
+            "virtualMs": 1050,
+            "hostMs": 4,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task01"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "cancelled",
+              "task01": "running",
+              "task02": "queued",
+              "task03": "queued"
+            },
+            "counts": {
+              "cancelled": 1,
+              "running": 1,
+              "queued": 2
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1065,
+            "hostMs": 6,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "cancelled",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed"
+            },
+            "counts": {
+              "cancelled": 1,
+              "completed": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "manual-stop",
+      "title": "Manual stop aborts running task and stops waiting task without wedging queue",
+      "status": "PASS",
+      "durationMs": 7,
+      "checks": [
+        {
+          "name": "manual_stop_running_releases_slot",
+          "status": "PASS",
+          "actual": {
+            "state": "stopped",
+            "active": [
+              "task01"
+            ]
+          }
+        },
+        {
+          "name": "manual_stop_abort_reason",
+          "status": "PASS",
+          "expected": "user_stop",
+          "actual": "user_stop"
+        },
+        {
+          "name": "manual_stop_waiting_state",
+          "status": "PASS",
+          "actual": {
+            "state": "stopped",
+            "request": "cancelled"
+          }
+        },
+        {
+          "name": "manual_stop_waiting_rejects_late_answer",
+          "status": "PASS",
+          "actual": "bunny_task_request_closed"
+        },
+        {
+          "name": "manual_stop_no_deadlock",
+          "status": "PASS",
+          "actual": {
+            "states": {
+              "stopped": 2,
+              "completed": 2
+            },
+            "steps": 3
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "after-running-stop",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 3,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task01"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "stopped",
+              "task01": "running",
+              "task02": "queued",
+              "task03": "queued"
+            },
+            "counts": {
+              "stopped": 1,
+              "running": 1,
+              "queued": 2
+            }
+          },
+          {
+            "label": "after-waiting-stop",
+            "process": "p1",
+            "virtualMs": 1050,
+            "hostMs": 5,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "stopped",
+              "task01": "stopped",
+              "task02": "running",
+              "task03": "queued"
+            },
+            "counts": {
+              "stopped": 2,
+              "running": 1,
+              "queued": 1
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1060,
+            "hostMs": 6,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "stopped",
+              "task01": "stopped",
+              "task02": "completed",
+              "task03": "completed"
+            },
+            "counts": {
+              "stopped": 2,
+              "completed": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "restart-waiting-and-orphan",
+      "title": "Restart keeps waiting task, fails orphan without replay, releases queue",
+      "status": "FAIL",
+      "durationMs": 16,
+      "checks": [
+        {
+          "name": "recover_reports_orphan_failure",
+          "status": "PASS",
+          "actual": {
+            "summary": {
+              "completed": 0,
+              "failed": 1,
+              "stopped": 0,
+              "waiting": 1,
+              "cleanedQueue": 0
+            },
+            "dispatchCalls": 1
+          }
+        },
+        {
+          "name": "orphan_failed_not_replayed",
+          "status": "PASS",
+          "actual": {
+            "state": "failed",
+            "submissions": 0
+          }
+        },
+        {
+          "name": "orphan_error",
+          "status": "PASS",
+          "expected": "bunny_task_interrupted",
+          "actual": "bunny_task_interrupted"
+        },
+        {
+          "name": "waiting_survives_restart_without_slot",
+          "status": "PASS",
+          "actual": {
+            "task00": "waiting_answer",
+            "task02": "running",
+            "task03": "queued",
+            "started": [
+              "task02"
+            ]
+          }
+        },
+        {
+          "name": "queued_task_starts_during_waiting_after_restart",
+          "status": "PASS",
+          "actual": {
+            "first": "task02",
+            "inFlight": 1
+          }
+        },
+        {
+          "name": "answer_after_restart_recorded",
+          "status": "PASS",
+          "expected": "answered",
+          "actual": "answered"
+        },
+        {
+          "name": "restart_resumed_task_priority",
+          "status": "FAIL",
+          "expected": "task00",
+          "actual": "task03",
+          "detail": "V15 prioritizes resumed answer over older pendingStart task03"
+        },
+        {
+          "name": "restart_resumed_content",
+          "status": "PASS",
+          "expected": "甲",
+          "actual": "甲"
+        },
+        {
+          "name": "restart_no_replay_double_run_or_deadlock",
+          "status": "PASS",
+          "actual": {
+            "steps": 2,
+            "submissions": 4,
+            "states": {
+              "completed": 4,
+              "failed": 1
+            },
+            "counts": {
+              "task00": 1,
+              "task01": 0
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "after-recover",
+            "process": "p2",
+            "virtualMs": 1050,
+            "hostMs": 10,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "waiting_answer",
+              "task01": "failed",
+              "task02": "running",
+              "task03": "queued",
+              "task04": "queued"
+            },
+            "counts": {
+              "waiting_answer": 1,
+              "failed": 1,
+              "running": 1,
+              "queued": 2
+            }
+          },
+          {
+            "label": "final",
+            "process": "p2",
+            "virtualMs": 2075,
+            "hostMs": 15,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "failed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed"
+            },
+            "counts": {
+              "completed": 4,
+              "failed": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "restart-answered-question-resumes",
+      "title": "Answer queued before restart resumes once after restart",
+      "status": "FAIL",
+      "durationMs": 10,
+      "checks": [
+        {
+          "name": "pre_restart_state_queued",
+          "status": "PASS",
+          "expected": "queued",
+          "actual": "queued"
+        },
+        {
+          "name": "recovered_answer_priority",
+          "status": "FAIL",
+          "expected": "task00",
+          "actual": "task02",
+          "detail": "V15 prioritizes restored answer over older pendingStart task02"
+        },
+        {
+          "name": "recovered_answer_content",
+          "status": "PASS",
+          "expected": "重启前回答",
+          "actual": "重启前回答"
+        },
+        {
+          "name": "recovered_answer_resumes_once",
+          "status": "PASS",
+          "actual": {
+            "steps": 2,
+            "submissions": 3,
+            "counts": {
+              "task00": 1,
+              "task01": 0
+            },
+            "states": {
+              "completed": 3,
+              "failed": 1
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "after-recover",
+            "process": "p2",
+            "virtualMs": 1150,
+            "hostMs": 8,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "queued",
+              "task01": "failed",
+              "task02": "running",
+              "task03": "queued"
+            },
+            "counts": {
+              "queued": 2,
+              "failed": 1,
+              "running": 1
+            }
+          },
+          {
+            "label": "final",
+            "process": "p2",
+            "virtualMs": 1165,
+            "hostMs": 10,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "failed",
+              "task02": "completed",
+              "task03": "completed"
+            },
+            "counts": {
+              "completed": 3,
+              "failed": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "restart-uncertain-approval-fails-closed",
+      "title": "Approved permission marked needs_review on restart never executes",
+      "status": "PASS",
+      "durationMs": 8,
+      "checks": [
+        {
+          "name": "pre_restart_permission_queued",
+          "status": "PASS",
+          "expected": "queued",
+          "actual": "queued"
+        },
+        {
+          "name": "host_marked_claimed_needs_review",
+          "status": "PASS",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "name": "uncertain_approval_not_executed",
+          "status": "PASS",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "uncertain_approval_state_failed",
+          "status": "PASS",
+          "expected": "failed",
+          "actual": "failed"
+        },
+        {
+          "name": "uncertain_approval_error",
+          "status": "PASS",
+          "expected": "bunny_task_interrupted",
+          "actual": "bunny_task_interrupted"
+        },
+        {
+          "name": "uncertain_request_outcome",
+          "status": "PASS",
+          "expected": "needs_review",
+          "actual": "needs_review"
+        },
+        {
+          "name": "orphan_also_failed",
+          "status": "PASS",
+          "expected": "failed",
+          "actual": "failed"
+        },
+        {
+          "name": "uncertain_no_submissions_or_overlimit",
+          "status": "PASS",
+          "actual": {
+            "submissions": 0,
+            "states": {
+              "task00": "failed",
+              "task01": "failed"
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "after-recover",
+            "process": "p2",
+            "virtualMs": 1100,
+            "hostMs": 6,
+            "inFlight": 0,
+            "maxInFlight": 0,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "failed",
+              "task01": "failed"
+            },
+            "counts": {
+              "failed": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "simultaneous-answers",
+      "title": "Two waiting questions answered together resume once each without overlap",
+      "status": "PASS",
+      "durationMs": 8,
+      "checks": [
+        {
+          "name": "two_waiting_answer_no_active",
+          "status": "PASS",
+          "actual": {
+            "counts": {
+              "waiting_answer": 2
+            },
+            "inFlight": 0
+          }
+        },
+        {
+          "name": "both_answers_resolved",
+          "status": "PASS",
+          "actual": [
+            {
+              "requestId": "ask_43217fac453e495ea1ce3a6e2c8efcd8",
+              "sessionId": "task00",
+              "status": "answered"
+            },
+            {
+              "requestId": "ask_8cfb5d4a4eb743d3b5ef10f844ba334f",
+              "sessionId": "task01",
+              "status": "answered"
+            }
+          ]
+        },
+        {
+          "name": "only_one_resumed_in_single_slot",
+          "status": "PASS",
+          "actual": {
+            "submissions": 3,
+            "active": [
+              "task00"
+            ]
+          }
+        },
+        {
+          "name": "both_resumed_once_no_deadlock",
+          "status": "PASS",
+          "actual": {
+            "steps": 3,
+            "counts": {
+              "task00": 2,
+              "task01": 2
+            },
+            "states": {
+              "completed": 2
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "timeline": [
+          {
+            "label": "two-waiting",
+            "process": "p1",
+            "virtualMs": 1040,
+            "hostMs": 5,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "waiting_answer",
+              "task01": "waiting_answer"
+            },
+            "counts": {
+              "waiting_answer": 2
+            }
+          },
+          {
+            "label": "after-answers",
+            "process": "p1",
+            "virtualMs": 1070,
+            "hostMs": 6,
+            "inFlight": 1,
+            "maxInFlight": 1,
+            "activeSessions": [
+              "task00"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "queued"
+            },
+            "counts": {
+              "running": 1,
+              "queued": 1
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1080,
+            "hostMs": 8,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed"
+            },
+            "counts": {
+              "completed": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "child-permission-escalation",
+      "title": "Child permission escalation fails closed; parent-projected card blocks and resumes",
+      "status": "PASS",
+      "durationMs": 21,
+      "checks": [
+        {
+          "name": "android_subagent_has_no_independent_approval_channel",
+          "status": "PASS",
+          "actual": {
+            "childApprovalHooks": false,
+            "toolsEmpty": true
+          },
+          "detail": "V15 A doc: subagent has no independent approval channel; ask_user only main/task; host projects parent permission"
+        },
+        {
+          "name": "model_text_append_does_not_unlock_permission",
+          "status": "PASS",
+          "actual": {
+            "state": "waiting_approval",
+            "request": "pending"
+          }
+        },
+        {
+          "name": "model_text_cancelled_without_unlock",
+          "status": "PASS",
+          "expected": "waiting_approval",
+          "actual": "waiting_approval"
+        },
+        {
+          "name": "child_sourced_allow_recorded",
+          "status": "PASS",
+          "expected": "allow",
+          "actual": "allow"
+        },
+        {
+          "name": "child_sourced_permission_fails_closed",
+          "status": "PASS",
+          "actual": {
+            "submissions": 1,
+            "state": "failed",
+            "error": "bunny_task_interrupted"
+          },
+          "detail": "V15 A doc: child has no independent approval path; permissionReceipt requires task-owned source"
+        },
+        {
+          "name": "child_escalation_no_overlimit_double_deadlock",
+          "status": "PASS",
+          "actual": {
+            "steps": 4,
+            "states": {
+              "failed": 1,
+              "completed": 3
+            }
+          }
+        },
+        {
+          "name": "parent_projection_resumes_with_allow_receipt",
+          "status": "PASS",
+          "actual": {
+            "textRejected": true,
+            "permission": {
+              "requestId": "perm_7c4136d46d1b11917d2c3cd7",
+              "action": "deliver_file",
+              "params": {
+                "name": "report.md",
+                "content": "synthetic"
+              },
+              "digest": "1f964455d0120d66b0b05367ba5a415a72d0d2918e85fbf9dc4f0d33de6702c1",
+              "targetVersion": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "allow": true
+            },
+            "content": "允许该操作，请继续。"
+          }
+        },
+        {
+          "name": "parent_projection_completes_once",
+          "status": "PASS",
+          "actual": {
+            "submissions": 2
+          }
+        }
+      ],
+      "metrics": {
+        "child_route_static": {
+          "child_approval_hooks": false,
+          "subagents_tools_empty": true,
+          "actions_ask_user_is_common_tool": true
+        },
+        "child_sourced": {
+          "timeline": [
+            {
+              "label": "after-model-text",
+              "process": "p1",
+              "virtualMs": 1020,
+              "hostMs": 4,
+              "inFlight": 1,
+              "maxInFlight": 1,
+              "activeSessions": [
+                "task01"
+              ],
+              "overLimitEvents": 0,
+              "doubleRunEvents": 0,
+              "states": {
+                "task00": "waiting_approval",
+                "task01": "running",
+                "task02": "queued",
+                "task03": "queued"
+              },
+              "counts": {
+                "waiting_approval": 1,
+                "running": 1,
+                "queued": 2
+              }
+            },
+            {
+              "label": "final",
+              "process": "p1",
+              "virtualMs": 1070,
+              "hostMs": 8,
+              "inFlight": 0,
+              "maxInFlight": 1,
+              "activeSessions": [],
+              "overLimitEvents": 0,
+              "doubleRunEvents": 0,
+              "states": {
+                "task00": "failed",
+                "task01": "completed",
+                "task02": "completed",
+                "task03": "completed"
+              },
+              "counts": {
+                "failed": 1,
+                "completed": 3
+              }
+            }
+          ]
+        },
+        "parent_projection": {
+          "timeline": {
+            "label": "parent-final",
+            "process": "p1",
+            "virtualMs": 1040,
+            "hostMs": 4,
+            "inFlight": 0,
+            "maxInFlight": 1,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task-a": "completed"
+            },
+            "counts": {
+              "completed": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "workbench-slots-wiring",
+      "title": "Preview wiring uses workbench slots; shrink drains, unlimited admits rest",
+      "status": "PASS",
+      "durationMs": 7,
+      "checks": [
+        {
+          "name": "default_slots_used",
+          "status": "PASS",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "name": "three_slots_wired",
+          "status": "PASS",
+          "actual": {
+            "submissions": 3,
+            "states": {
+              "task00": "running",
+              "task01": "running",
+              "task02": "running",
+              "task03": "queued",
+              "task04": "queued"
+            }
+          }
+        },
+        {
+          "name": "shrink_does_not_kill_existing_or_start_new",
+          "status": "PASS",
+          "actual": {
+            "submissions": 3,
+            "inFlight": 2,
+            "aborts": 0,
+            "task03": "queued"
+          }
+        },
+        {
+          "name": "shrink_then_refill_respects_two",
+          "status": "PASS",
+          "actual": {
+            "inFlight": 2,
+            "overLimit": 0
+          }
+        },
+        {
+          "name": "unlimited_admits_remaining",
+          "status": "PASS",
+          "actual": {
+            "inFlight": 3,
+            "submissions": 5
+          }
+        },
+        {
+          "name": "workbench_suite_no_double_or_deadlock",
+          "status": "PASS",
+          "actual": {
+            "steps": 4,
+            "maxInFlight": 3,
+            "doubleRuns": 0
+          }
+        }
+      ],
+      "metrics": {
+        "metrics": {
+          "maxInFlight": 3,
+          "submissions": 5,
+          "aborts": 0,
+          "overLimit": 0
+        },
+        "timeline": [
+          {
+            "label": "three-slots",
+            "process": "p1",
+            "virtualMs": 1000,
+            "hostMs": 2,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task00",
+              "task01",
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "running",
+              "task01": "running",
+              "task02": "running",
+              "task03": "queued",
+              "task04": "queued"
+            },
+            "counts": {
+              "running": 3,
+              "queued": 2
+            }
+          },
+          {
+            "label": "after-shrink-one-finish",
+            "process": "p1",
+            "virtualMs": 1010,
+            "hostMs": 3,
+            "inFlight": 2,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task01",
+              "task02"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "running",
+              "task02": "running",
+              "task03": "queued",
+              "task04": "queued"
+            },
+            "counts": {
+              "completed": 1,
+              "running": 2,
+              "queued": 2
+            }
+          },
+          {
+            "label": "after-shrink-two-finish",
+            "process": "p1",
+            "virtualMs": 1020,
+            "hostMs": 3,
+            "inFlight": 2,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task02",
+              "task03"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "running",
+              "task03": "running",
+              "task04": "queued"
+            },
+            "counts": {
+              "completed": 2,
+              "running": 2,
+              "queued": 1
+            }
+          },
+          {
+            "label": "unlimited",
+            "process": "p1",
+            "virtualMs": 1020,
+            "hostMs": 4,
+            "inFlight": 3,
+            "maxInFlight": 3,
+            "activeSessions": [
+              "task02",
+              "task03",
+              "task04"
+            ],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "running",
+              "task03": "running",
+              "task04": "running"
+            },
+            "counts": {
+              "completed": 2,
+              "running": 3
+            }
+          },
+          {
+            "label": "final",
+            "process": "p1",
+            "virtualMs": 1035,
+            "hostMs": 6,
+            "inFlight": 0,
+            "maxInFlight": 3,
+            "activeSessions": [],
+            "overLimitEvents": 0,
+            "doubleRunEvents": 0,
+            "states": {
+              "task00": "completed",
+              "task01": "completed",
+              "task02": "completed",
+              "task03": "completed",
+              "task04": "completed"
+            },
+            "counts": {
+              "completed": 5
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
