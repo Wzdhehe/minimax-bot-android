@@ -38,6 +38,11 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     private var touched=false
     val canShareIcons get() = !closed && !touched && !manual && ready && web.isShown
     @Volatile private var paused=false
+    fun hidePreview() {
+        if(manual) fragmentEpoch++ // invalidate a deferred tap on a removed host
+        pointer.cancel()
+        pauseMedia()
+    }
     fun pauseMedia() {
         if (!closed && ready) web.evaluateJavascript(
             """document.querySelectorAll('video,audio').forEach(v=>v.pause())""",null)
@@ -292,10 +297,10 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         }
         web.webViewClient=object:WebViewClient() {
             override fun shouldOverrideUrlLoading(view:WebView,r:WebResourceRequest):Boolean {
-                if (view===web && !closed && manual && ready && !paused && !failed && r.isForMainFrame && r.method=="GET" && r.hasGesture()) {
+                if (view===web && !closed && manual && ready && !paused && !failed && view.isShown && r.isForMainFrame && r.method=="GET" && r.hasGesture()) {
                     val link=BrowserManualLink(r.url.toString(),document,fragmentEpoch)
                     handler.post {
-                        if (link.current(document,fragmentEpoch,manual,ready,paused,failed,closed)) {
+                        if (view===web && view.isShown && link.current(document,fragmentEpoch,manual,ready,paused,failed,closed)) {
                             runCatching { open(link.url) }
                         }
                     }
@@ -433,7 +438,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             image.recycle()
         }
     }
-    fun point(x:Float,y:Float) = pointer.move(x,y)
+    fun point(x:Float,y:Float) { if(isShown) pointer.move(x,y) }
     fun destroy() {
         if(closed) return
         pauseMedia()

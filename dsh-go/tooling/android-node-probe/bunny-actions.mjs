@@ -11,6 +11,7 @@ import {isRemote as isMcp,tools as remoteTools} from './bunny-mcp-catalog.mjs';
 import { isUbuntu, ubuntuNames, ubuntuQuestion } from './bunny-ubuntu-runtime.mjs';
 import {taskRefReminder} from './bunny-workbench-v12.mjs';
 import { dispatchReceipts, invalidTaskLinks } from './bunny-dispatch-receipts.mjs';
+import { browserReuse, reserveBrowser, withdrawBrowser } from './bunny-browser-sessions.mjs';
 import { browserOwner, browserGuide, browserSkill, skillTool, browserArgs, browserFailure, browserTool, textBrowserTool, browserQuestion, browserResult } from './bunny-browser.mjs';
 import { phoneStatus, phoneQuestion, phoneTool, runPhone, visionTarget } from './bunny-phone.mjs';
 import { mmxTool, mmxQuestion, mmxValue, runMmx } from './bunny-mmx.mjs';
@@ -1357,6 +1358,7 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
     check();
     // Queue admission and context preparation can outlive the grant.
     if (run.permission.allow && checkClaim && !checkClaim(run.permission)) {
+      if(run.permission.action==='browser') await withdrawBrowser(run,browserOwner(run),run.permission,client);
       onPermissionOutcome?.(run.permission.requestId,'queue_expired',null);
       run.permissionResultOutcome='queue_expired';
       if (run.role==='task') throw Error('permission_expired');
@@ -1480,6 +1482,7 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
       run.refreshBrowser=null;
     }
     if (run.permission.action==='browser' && outcome!=='executed') {
+      await withdrawBrowser(run,browserOwner(run),run.permission,client);
       run.webDenied=true;
       run.blockBrowser?.();
       run.browser=false;
@@ -2684,7 +2687,8 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
       // as for nested calls. A mode upgrade never widens this turn's ceiling.
       const gateFor = mode => permissionRequired(mode, action.name, action.params,
         { overwrite: deliverTarget?.exists === true });
-      const gate = !deliverTarget?.invalid && (gateFor(run.permissionMode ?? 'default') ??
+      const scoped=action.name==='browser' && browserReuse(run,browserOwner(run),action.params);
+      const gate = !scoped && !deliverTarget?.invalid && (gateFor(run.permissionMode ?? 'default') ??
         (run.currentPermission && APPROVAL_ACTIONS.has(action.name) ? gateFor(run.currentPermission()) : null));
       if (gate) {
         const signature = permissionSignature(action.name, action.params);
@@ -2705,6 +2709,10 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
         try {
           run.permissionOutcome = undefined;
           ask = permissionCard(action.name, action.params, files, gate.highRisk, run.source, deliverTarget);
+          if(action.name==='browser') {
+            await reserveBrowser(run,browserOwner(run),ask,client,signal);
+            check();
+          }
           if(action.name==='web_search' && action.params.provider && action.params.provider!=='minimax'){
             const plan=await searchDestination(client,run.model,signal,action.params);
             check();
@@ -2731,7 +2739,7 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
           }
           run.ask = ask;
         } catch (error) {
-          if (isRemote(action.name) || isUbuntu(action.name) || action.name==='web_search') {
+          if (isRemote(action.name) || isUbuntu(action.name) || action.name==='web_search' || action.name==='browser') {
             check();
             if(action.name==='web_search'){
               run.webFailure=run.webDenied=true;

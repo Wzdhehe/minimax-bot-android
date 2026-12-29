@@ -29,7 +29,10 @@ scenario = r"""
                 assert request('bunny/spaces',dict(op='ptc')) == dict(ptc=False)
                 assert request('bunny/spaces',dict(op='skydive')) == dict(skydive=True)
 
+                scoped = os.environ.get('BUNNY_BROWSER_SESSION')=='1'
+                realm = 'a'*36
                 def browser(**data):
+                    if scoped and 'enabled' in data: data['accountEpoch']=realm
                     target=providers.pop(0)
                     raw(target,[dict(web=dict(browser=True,**data))],False)
                     target.sendall(b'data: [DONE]\n\n')
@@ -44,6 +47,7 @@ scenario = r"""
                 action('skill',dict(name='control-in-app-browser'))
                 browser(enabled=True,vision=False)
                 action('browser',dict(action='navigate',url='example.com'))
+                if scoped: browser(ok=True)
                 request('bunny/send',dict(text='用内置浏览器打开 example.com，标题是什么？'))
                 row=wait_for('completed')['messages'][-1]
                 card=row['ask']['permission']
@@ -54,6 +58,13 @@ scenario = r"""
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')}))
                 browser(enabled=True,vision=False)
                 browser(ok=True,text='ready')
+                if scoped:
+                    assert '本会话在此站点' in row['ask']['steps'][0]['question']
+                    scope=dict(enabled=True, vision=False, owned=True, scope=card['requestId'], site='example.com')
+                    browser(**scope)
+                    action('browser',dict(action='reload'))
+                    browser(ok=True)
+                    browser(**scope)
                 action('browser',dict(action='inspect'))
                 browser(ok=True,text='Example Domain')
                 browser(enabled=True,vision=False)
@@ -67,11 +78,18 @@ scenario = r"""
                 assert any(r.get('tool')=='browser' and r['status']=='completed' for r in diag['events'])
                 assert 'example.com' not in json.dumps(diag) and card['requestId'] not in json.dumps(diag)
                 calls=[json.loads(line) for line in Path(work,'browser-log').read_text().splitlines()]
-                assert [c['browser'] for c in calls]==['status']*3+['status','status','status','navigate','inspect','status'],calls
-                nav,inspect=calls[6:8]
+                if scoped:
+                    assert [c['browser'] for c in calls]==['status']*5+['reserve','status','navigate','status','reload','status','inspect','status']
+                    reserve,nav,reload,inspect=calls[5],calls[7],calls[9],calls[11]
+                    assert reserve['request']==reload['scope']==card['requestId']
+                    assert reserve['accountEpoch']==realm and reserve['lease']==nav['lease']==reload['lease']
+                    assert 'approval' not in reload and realm not in json.dumps(diag)
+                else:
+                    assert [c['browser'] for c in calls]==['status']*3+['status','status','status','navigate','inspect','status'],calls
+                    nav,inspect=calls[6:8]
                 assert nav['approval']==card['requestId'] and nav['session']==inspect['session']=='bunny_main'
                 assert nav['lease']==inspect['lease']
                 assert not request('bunny/spaces',dict(op='list'))['tasks']
 """
 exec(compile(head+scenario+tail,str(fixture),'exec'),{'__file__':str(fixture)})
-print('PASS: main chat direct skill, one-shot approval, navigate, inspect, no assignments')
+print('PASS: main chat direct skill, native approval, navigate, inspect, no assignments')

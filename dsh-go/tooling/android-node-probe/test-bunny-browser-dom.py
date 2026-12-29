@@ -52,6 +52,14 @@ with sync_playwright() as pw:
         return page.evaluate(script,dict(epoch=epoch,action=action,input=data,commit=commit))
     def ref(kind):
         return next(e['ref'] for e in run()['elements'] if e['kind']==kind)
+    # Exercise the APK asset's detached flag. A desktop viewport is not proof
+    # that a particular Android renderer will retain layout after unmount.
+    for op in ('locate','play'):
+        assert page.evaluate(script,dict(action=op,epoch=0,input={},detached=True))['error']=='browser_suspended'
+    assert page.evaluate(script,dict(action='inspect',epoch=0,input={},detached=True))['elements']
+    page.evaluate("Object.defineProperty(window,'innerWidth',{configurable:true,value:0})")
+    assert page.evaluate(script,dict(action='inspect',epoch=0,input={},detached=True))['error']=='browser_suspended'
+    page.reload()
     first=run()
     assert [e['kind'] for e in first['elements']]==['link','search','select','disclosure'],first
     assert 'Normal text' in first['text']

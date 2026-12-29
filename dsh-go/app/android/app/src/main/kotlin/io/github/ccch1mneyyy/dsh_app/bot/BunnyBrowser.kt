@@ -24,6 +24,19 @@ import java.util.concurrent.TimeUnit
 internal object BunnyBrowser {
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val lease = BrowserLease(SystemClock::elapsedRealtime)
+    private val queue=BrowserQueue(SystemClock::elapsedRealtime)
+    private var realm=java.util.UUID.randomUUID().toString()
+    private val expireQueue=Runnable { prune(); publish() }
+    private fun prune() {
+        queue.expire().forEach(lease::revoke)
+        main.removeCallbacks(expireQueue)
+        queue.nextExpiry?.let { main.postDelayed(expireQueue,maxOf(1L,it-SystemClock.elapsedRealtime())) }
+    }
+    private fun reset() {
+        queue.clear()
+        realm=java.util.UUID.randomUUID().toString()
+        close()
+    }
     private val frame=BrowserFrame(SystemClock::elapsedRealtime)
     private val forgetFrame=Runnable { frame.clear() }
     private var handback=false
@@ -35,7 +48,7 @@ internal object BunnyBrowser {
         val result=CompletableFuture<ByteArray?>()
         main.post {
             val view=page
-            val bytes=if(retirement.accepts(stamp) && enabled && vision && !cancelled() && !result.isDone && activity.get()!=null &&
+            val bytes=if(retirement.accepts(stamp) && enabled && vision && !cancelled() && !result.isDone && unlockedHost()!=null &&
                 view!=null && view.ready && view.isShown && !lease.manual)
                 frame.consume(id,model,lease.generation,view.document) else null
             if(!result.complete(bytes)) bytes?.fill(0)
@@ -44,6 +57,9 @@ internal object BunnyBrowser {
         catch(_:Exception) { result.complete(null); null }
     }
     private var activity = WeakReference<Activity>(null)
+    private fun unlockedHost()=activity.get()?.takeUnless {
+        it.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked==true
+    }
     private var page:BrowserPage? = null
     private var events:MethodChannel? = null
     private var running:CompletableFuture<JSONObject>? = null
@@ -72,8 +88,21 @@ internal object BunnyBrowser {
     private val vision get() = settings?.getBoolean("vision",true)==true
     private fun preferences() = mapOf("enabled" to enabled,"vision" to vision,"publicAuto" to (enabled && settings?.contains("enabled")==true))
 
+    private var application:Context?=null
+    @Suppress("DEPRECATION")
+    private val memory=object:android.content.ComponentCallbacks2 {
+        override fun onConfigurationChanged(config:android.content.res.Configuration) = Unit
+        override fun onLowMemory() = reset()
+        override fun onTrimMemory(level:Int) {
+            if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level>=android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) reset()
+        }
+    }
+
     fun register(binding:FlutterPlugin.FlutterPluginBinding) {
         io.github.ccch1mneyyy.dsh_app.accounts.Profiles.onProfileInvalidated=::retire
+        application?.unregisterComponentCallbacks(memory)
+        application=binding.applicationContext.also { it.registerComponentCallbacks(memory) }
         settings=binding.applicationContext.getSharedPreferences("bunny_browser",Context.MODE_PRIVATE)
         events = MethodChannel(binding.binaryMessenger,"minimax/browser-events")
         binding.platformViewRegistry.registerViewFactory("minimax/browser",object:PlatformViewFactory(StandardMessageCodec.INSTANCE) {
@@ -81,41 +110,51 @@ internal object BunnyBrowser {
         })
     }
     fun unregister() {
+        application?.unregisterComponentCallbacks(memory)
+        application=null
         events=null
-        close()
+        reset()
         slots.clear()
     }
     private class Slot(context:Context,val task:String):PlatformView {
+        val account=realm
+        private var disposed=false
         val box=FrameLayout(context)
         init {
             box.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v:View) { slots.remove(this@Slot); slots.add(this@Slot); mount() }
+                override fun onViewAttachedToWindow(v:View) { if(disposed)return; slots.remove(this@Slot); slots.add(this@Slot); mount() }
                 override fun onViewDetachedFromWindow(v:View) { slots.remove(this@Slot); mount() }
             })
         }
         override fun getView():View = box
-        override fun dispose() { slots.remove(this); mount() }
+        override fun dispose() { disposed=true; slots.remove(this); mount() }
     }
 
     private fun mount() {
         val view=page ?: return
-        val target=slots.lastOrNull { it.task == lease.owner }?.box
-        if (target==null && view.parent!=null) view.pauseMedia()
+        val target=slots.lastOrNull { it.account==realm && it.task==lease.owner }?.box
+        if(target==null && view.parent!=null) {
+            view.hidePreview()
+            frame.clear()
+            approvedPage=null
+        }
         if (view.parent === target) return
         (view.parent as? ViewGroup)?.removeView(view)
         target?.addView(view,FrameLayout.LayoutParams(-1,-1))
+        publish()
     }
     private val expireBackground=Runnable { if(activity.get()==null && page!=null) close() }
     fun attach(host:Activity) {
         main.removeCallbacks(expireBackground)
         activity=WeakReference(host)
+        prune()
         page?.resume()
         publish()
     }
     fun detach(host:Activity) {
         if (activity.get() !== host) return
         activity.clear()
-        if (host.isFinishing || host.isChangingConfigurations) close()
+        if (host.isFinishing || host.isChangingConfigurations) reset()
         else {
             lease.invalidate()
             interrupt("browser_paused")
@@ -124,10 +163,15 @@ internal object BunnyBrowser {
             publish()
         }
     }
-    fun retire() = retirement.invalidate({ work -> main.post { work() } }, ::close)
+    fun retire() = retirement.invalidate({ work -> main.post { work() } }, ::reset)
     private var instance=0L
     private fun displayUrl(url:String?)=url?.substringBefore('?')?.substringBefore('#')?.take(320)
     private fun state() = mapOf("task" to lease.owner, "host" to page?.origin,
+        "accountEpoch" to realm, "ownerRequest" to lease.scopeId, "ownerTurn" to lease.scopeTurn,
+        "waiting" to queue.events(), "nextRequest" to queue.head(lease.owner)?.id,
+        "canCollapse" to (page!=null && !lease.manual),
+        "mounted" to (page?.parent!=null), "suspended" to (activity.get()==null ||
+            page?.let { it.parent==null && (it.web.width<=0 || it.web.height<=0) }==true),
         "instance" to instance,"pendingUrl" to displayUrl(page?.pendingUrl),
         "committedUrl" to displayUrl(page?.committedUrl),
         "manual" to lease.manual,"handback" to handback,"phase" to if(activity.get()==null) "paused" else phase,"revision" to revision,
@@ -139,7 +183,9 @@ internal object BunnyBrowser {
         main.removeCallbacks(forgetFrame)
         interrupt("browser_stopped")
         handback=false
+        lease.owner?.let { task -> queue.head(task)?.let { queue.remove(it.id) } }
         lease.clear()
+        prune()
         seenRefs.clear()
         val old=page
         page=null
@@ -157,7 +203,7 @@ internal object BunnyBrowser {
             var lastDocument=-1
             BrowserPage(host,origin) { status ->
                 if (source!=null && page===source) {
-                    if (status=="gone") close() else {
+                    if (status=="gone") reset() else {
                         if (status!="progress") phase=status
                         if (status=="loading") {
                             // Includes manual taps, retry and history. Redirect updates
@@ -193,15 +239,24 @@ internal object BunnyBrowser {
                 require(key=="enabled" || key=="vision")
                 val value=args["value"] as Boolean
                 requireNotNull(settings).edit().putBoolean(key,value).apply()
-                if (!value) close()
+                if (!value) reset()
                 return preferences()
             }
             "browserClear" -> {
                 requireNotNull(activity.get())
-                close()
+                reset()
                 return preferences()
             }
-            "browserState" -> return state()
+            "browserState" -> { require(retirement.active); return state() }
+            "browserCancelWait" -> {
+                require(args["accountEpoch"]==realm)
+                val entry=queue.get(args["id"] as String) ?: return false
+                require(entry.task==task && entry.turn==args["turn"])
+                queue.remove(entry.id)
+                lease.revoke(entry.id)
+                prune()
+                publish()
+            }
             "browserClose" -> {
                 if(lease.owner==null)return true
                 require(task==lease.owner && (args["instance"]==null || (args["instance"] as Number).toLong()==instance))
@@ -213,9 +268,19 @@ internal object BunnyBrowser {
             }
             "browserApprove" -> {
                 require(enabled)
-                require(activity.get()!=null)
-                if (args["automatic"] == true && lease.occupied(requireNotNull(task))) return "occupied"
+                require(unlockedHost()!=null)
+                prune()
+                val id=args["id"] as String
                 val question=args["question"] as String
+                val entry=queue.get(id)
+                if(entry!=null) require(entry.task==task && entry.question==question)
+                else require(!question.endsWith(BrowserCommand.SITE_NOTICE))
+                if(lease.occupied(requireNotNull(task)) ||
+                    (lease.owner==null && queue.head(null)?.let { it.id!=id }==true)) {
+                    if(args["automatic"]==true) return "occupied"
+                    require(entry!=null)
+                    return "queued"
+                }
                 if (question.startsWith("Browser · 图标定位")) {
                     require(vision && task==lease.owner && page?.canShareIcons==true && running?.isDone!=false)
                 }
@@ -226,13 +291,19 @@ internal object BunnyBrowser {
                 if (question.endsWith("\n仅限当前网站的公开页面")) {
                     require(lease.owner==task && page?.ready==true)
                 }
-                lease.approve(requireNotNull(task),args["id"] as String,question)
+                lease.approve(task,id,question,entry)
+                prune()
                 approvedPage=if(question.startsWith("Browser · 图标定位"))
                     lease.generation to requireNotNull(page).document else null
             }
-            "browserRevoke" -> lease.revoke(args["id"] as String)
+            "browserRevoke" -> {
+                val id=args["id"] as String
+                queue.remove(id)
+                lease.revoke(id)
+                if(lease.scopeId==id) close() else { prune(); publish() }
+            }
             else -> {
-                require(task != null && task==lease.owner && activity.get()!=null)
+                require(task != null && task==lease.owner && unlockedHost()!=null)
                 require(args["instance"]==null || (args["instance"] as Number).toLong()==instance)
                 val view=requireNotNull(page)
                 when (method) {
@@ -241,7 +312,7 @@ internal object BunnyBrowser {
                         require(enabled)
                         if(!manual) {
                             require(args["instance"]!=null && args["host"]==view.origin)
-                            require(view.ready && !view.failed && view.manual)
+                            require(view.ready && !view.failed && view.manual && lease.readable(view.origin))
                             val committed=requireNotNull(view.committedUrl).substringBefore('#')
                             require(view.web.url?.substringBefore('#')==committed && PublicWeb.host(committed)==view.origin)
                             if(phase=="user_gesture_required" || phase=="protected_page") phase="ready"
@@ -296,8 +367,47 @@ internal object BunnyBrowser {
                     result.complete(failure("browser_stopped"))
                     return@post
                 }
-                if(web.length()==1 && web.optString("browser")=="status") {
-                    result.complete(JSONObject(preferences()).put("browser",true))
+                if(web.optString("browser")=="status") {
+                    val status=JSONObject(preferences()).put("browser",true).put("accountEpoch",realm)
+                    if(web.length()!=1) {
+                        require(web.length()==5)
+                        val task=web.getString("session")
+                        val token=web.getString("lease")
+                        if(web.getString("accountEpoch")==realm && enabled)
+                            status.put("activeLease",lease.matches(task,token) || queue.pending(task,token))
+                        if(web.getString("accountEpoch")==realm && enabled && lease.matches(task,token)) {
+                            status.put("owned",true).put("manual",lease.manual)
+                            val site=page?.origin
+                            if(site!=null && lease.canReuse(task,token,web.getString("mode"),site))
+                                status.put("scope",lease.scopeId).put("site",site)
+                        }
+                    }
+                    result.complete(status)
+                    return@post
+                }
+                if(web.optString("browser")=="reserve" || web.optString("browser")=="withdraw") {
+                    require(web.getString("accountEpoch")==realm && !cancelled() && !result.isDone)
+                    val task=web.getString("session")
+                    val token=web.getString("lease")
+                    val id=web.getString("request")
+                    prune()
+                    if(web.getString("browser")=="reserve") {
+                        require(enabled && web.length()==9)
+                        if(task==lease.owner) require(lease.matches(task,token) && !lease.manual)
+                        val nav=BrowserCommand(task,"navigate",web.getJSONObject("input"))
+                        queue.add(task,token,web.getString("turn"),id,nav.sessionQuestion,
+                            web.getString("mode"),web.getLong("ttl"))
+                    } else {
+                        require(web.length()==5)
+                        queue.get(id)?.let {
+                            require(it.task==task && it.token==token)
+                            queue.remove(id)
+                            lease.revoke(id)
+                        }
+                    }
+                    prune()
+                    publish()
+                    result.complete(JSONObject().put("browser",true).put("ok",true))
                     return@post
                 }
                 if (web.optString("browser")=="close") {
@@ -306,7 +416,10 @@ internal object BunnyBrowser {
                     val token=web.getString("lease")
                     val response=when {
                         cancelled() || result.isDone -> failure("browser_stopped")
-                        lease.owner==null -> JSONObject().put("ok",true).put("alreadyClosed",true)
+                        lease.owner==null -> {
+                            queue.remove(task,token)?.let { lease.revoke(it.id); prune(); publish() }
+                            JSONObject().put("ok",true).put("alreadyClosed",true)
+                        }
                         !lease.matches(task,token) -> failure("not_owner")
                         lease.manual -> failure("user_control")
                         else -> { close(); JSONObject().put("ok",true) }
@@ -316,7 +429,10 @@ internal object BunnyBrowser {
                 }
                 if (web.optString("browser")=="release") {
                     require(web.length()==3)
-                    if (lease.release(web.getString("session"),web.getString("lease"),terminal=true)) close()
+                    val task=web.getString("session")
+                    val token=web.getString("lease")
+                    queue.remove(task,token)?.let { lease.revoke(it.id) }
+                    if (lease.release(task,token,terminal=true)) close() else { prune(); publish() }
                     result.complete(JSONObject().put("browser",true).put("ok",true))
                     return@post
                 }
@@ -325,8 +441,13 @@ internal object BunnyBrowser {
                 val id=if (web.has("approval")) web.get("approval") as String else null
                 val token=web.get("lease") as String
                 require(token.matches(Regex("[0-9a-f-]{36}")))
-                require(web.length()==if(id==null) 4 else 5)
-                val host=requireNotNull(activity.get())
+                val reuse=if(web.has("scope")) web.getString("scope") else null
+                require(web.length()==if(id==null && reuse==null) 4 else 5)
+                prune()
+                if(cmd.action!="navigate") require(lease.readable(requireNotNull(page).origin))
+                if(reuse!=null) require(lease.readable(requireNotNull(page).origin))
+                val host=unlockedHost()
+                if(host==null) { result.complete(failure("browser_paused")); return@post }
                 if (cancelled() || result.isDone) { result.complete(failure("browser_stopped")); return@post }
                 if (lease.manual) { result.complete(failure("user_control")); return@post }
                 if (running?.isDone==false) { result.complete(failure("browser_busy")); return@post }
@@ -334,7 +455,8 @@ internal object BunnyBrowser {
                     require(vision)
                     require(page?.canShareIcons==true && approvedPage==(lease.generation to requireNotNull(page).document))
                 }
-                val ticket=lease.claim(cmd,id,token)
+                val ticket=lease.claim(cmd,id,token,reuse)
+                if(id!=null) { queue.remove(id); prune() }
                 approvedPage=null
                 frame.clear()
                 running=result
@@ -360,7 +482,7 @@ internal object BunnyBrowser {
         return try { result.get(12,TimeUnit.SECONDS) }
         catch (_:Exception) {
             return failure("browser_timeout").also {
-                main.post { if(running===result) interrupt("browser_timeout") }
+                main.post { if(running===result && !lease.manual) close() }
                 result.complete(it)
             }
         }
@@ -384,12 +506,14 @@ internal object BunnyBrowser {
         }
         private fun eval(action:String,commit:Boolean=false,input:JSONObject=cmd.input,hints:org.json.JSONArray?=null,next:(JSONObject)->Unit) {
             if (!live()) return
-            require(view.isAttachedToWindow && view.isShown && view.ready &&
+            if(!surface() || unlockedHost()==null) { reply.complete(failure("browser_suspended")); return }
+            require(view.ready &&
                 view.web.url?.substringBefore('#')?.let { PublicWeb.host(it) }==view.origin)
             val committed=requireNotNull(view.committedUrl).substringBefore('#')
             require(view.web.url?.substringBefore('#')==committed)
             val doc=view.document
             val params=JSONObject().put("action",action).put("input",input).put("commit",commit).put("epoch",++epoch).put("committed",committed)
+            if(!view.isShown) params.put("detached",true)
             if(handback) {
                 require(action=="inspect")
                 params.put("handback",true)
@@ -397,7 +521,7 @@ internal object BunnyBrowser {
             if(hints!=null) params.put("hints",hints)
             view.web.evaluateJavascript(view.script+"("+params+")") { raw ->
                 if (live()) try {
-                    require(doc==view.document && view.ready && view.web.url?.substringBefore('#')==committed)
+                    require(unlockedHost()!=null && doc==view.document && view.ready && view.web.url?.substringBefore('#')==committed)
                     val data=JSONObject(raw)
                     if (data.has("error")) {
                         seenRefs.clear()
@@ -413,10 +537,10 @@ internal object BunnyBrowser {
                             view.web.clearFocus()
                             publish()
                         }
-                        reply.complete(failure(if(code in setOf("protected_page","stale_ref","invalid_option","fragment_blocked","media_unavailable")) code else "page_changed_or_protected"))
+                        reply.complete(failure(if(code in setOf("browser_suspended","protected_page","stale_ref","invalid_option","fragment_blocked","media_unavailable")) code else "page_changed_or_protected"))
                     } else {
                         val boxes=data.optJSONArray("probe")
-                        if(action=="inspect" && hints==null && boxes!=null && boxes.length()>0 && live()) {
+                        if(view.isShown && action=="inspect" && hints==null && boxes!=null && boxes.length()>0 && live()) {
                             val points=try { view.visualHints(boxes) } catch (_:Exception) { null }
                             if(points!=null && points.length()>0 && live()) {
                                 eval(action,false,input,points,next)
@@ -426,9 +550,14 @@ internal object BunnyBrowser {
                 } catch (_:Exception) { reply.complete(failure("page_changed_or_protected")) }
             }
         }
+        private fun surface()=BrowserSurface.usable(view.isShown,
+            view.web.width>0 && view.web.height>0, cmd.action)
+        private val mountDeadline=SystemClock.elapsedRealtime()+1500
         private fun whenReady(block:()->Unit) {
             if (view.failed) { reply.complete(failure("page_"+phase)); return }
-            if (!view.ready || !view.isAttachedToWindow || view.width<=0 || view.height<=0) {
+            if(!surface() && SystemClock.elapsedRealtime()>=mountDeadline) {
+                reply.complete(failure("browser_suspended"))
+            } else if (!view.ready || !surface()) {
                 later(100) { whenReady(block) }
             } else block()
         }
@@ -440,6 +569,11 @@ internal object BunnyBrowser {
             }
         }
         private fun finish(data:JSONObject) {
+            if(!view.isShown && (cmd.action=="play" || cmd.action=="locate")) {
+                view.pauseMedia()
+                reply.complete(failure("browser_suspended"))
+                return
+            }
             val elements=data.getJSONArray("elements")
             seenRefs.clear()
             for(i in 0 until elements.length()) {

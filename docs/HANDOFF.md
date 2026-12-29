@@ -1512,3 +1512,9 @@ bunny-preview.mjs 接 reportRecipients(main.rawDb,mainSessionId,binding)。creat
 ## V15 · CodexB-permissions · 主聊与任务审批
 
 fix/v15-permissions 从 f411d72 开发，核心 3f83af2，接线 dfe1029，兼容及切号验证 874f360。主控按 docs/qa/v15-permissions.md 对接 pending、receipt 和任务可选字段，按 requestId 局部更新，accepted 不表示执行完成。合并 A 的调度修改时保留请求版本、取消结算和归属检查，C 保留浏览器租约门禁。Node 462 项及独立 Preview 通过，旧综合 Preview 首轮超时在基线同样复现。未改 Flutter、原生、构建或历史清理。
+
+## V15 · CodexC · 浏览器归属、会话授权与跨页面执行
+
+分支 `fix/v15-browser` 从 `f411d72ff246aa0153a8c7fa5c9ff3a6771451bf` 开发，产品与测试至 `6679e00c97b63ec3e18fb03cd4dc7c1bde6720e5`。142cf5a1 原生队列、授权与生命周期，350935e2 浏览器专属 Flutter 事件及等待，8f68609f Node 会话模块，6679e00c 共享接线与集成回归。修复终止早于首个 claim 时迟到命令仍可打开页面的 P1。未改公共布局、上游 pin 或构建。
+
+主控监听 BunnyBrowser.queue，折叠只撤预览 slot。A 复用 waiting_approval，B 保留原决策与回执，取消等待同时终结对应审批卡。Node 50、JVM 34、Flutter 29 项通过，Linux Preview 主聊与派工各验证新旧协议。生命周期夹具 100 轮转换额外加载 0，真实 Android 脱离宿主布局和系统回收未测。见 [验收与接线](qa/v15-browser.md)。

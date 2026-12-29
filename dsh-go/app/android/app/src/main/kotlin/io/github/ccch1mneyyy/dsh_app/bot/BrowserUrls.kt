@@ -23,6 +23,11 @@ internal object BrowserUrls {
         require(!Regex("""(?i)(?:^|[/&?=._-])(delete|logout|unsubscribe|purchase|submit|transfer|approve|confirm|send|remove)(?:$|[/&?=._-])|提交|购买|转账|删除|发送""").containsMatchIn(decoded))
         return url
     }
+    // Keep the existing automatic navigation exclusions even under a site grant.
+    fun ordinary(url:String) {
+        val decoded=URLDecoder.decode(url,"UTF-8")
+        require('#' !in url && !Regex("(?i)login|sign[ _-]?in|captcha|password|token|auth|checkout|pay|bank|logout|delete|submit|send|unsubscribe|confirm|purchase|支付|银行|登录|密码|验证码|删除|提交|发送|购买").containsMatchIn(decoded))
+    }
     fun fragment(url:String,origin:String) {
         check(url,origin)
         val path=url.removePrefix("https://$origin")
