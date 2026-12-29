@@ -292,11 +292,12 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
         }
         web.webViewClient=object:WebViewClient() {
             override fun shouldOverrideUrlLoading(view:WebView,r:WebResourceRequest):Boolean {
-                if (view===web && !closed && manual && ready && r.isForMainFrame && r.method=="GET" && r.hasGesture()) {
-                    val next=r.url.toString()
-                    val serial=document
+                if (view===web && !closed && manual && ready && !paused && !failed && r.isForMainFrame && r.method=="GET" && r.hasGesture()) {
+                    val link=BrowserManualLink(r.url.toString(),document,fragmentEpoch)
                     handler.post {
-                        if (!closed && manual && serial==document) runCatching { open(next) }
+                        if (link.current(document,fragmentEpoch,manual,ready,paused,failed,closed)) {
+                            runCatching { open(link.url) }
+                        }
                     }
                 }
                 return true
@@ -487,4 +488,12 @@ private class BrowserPointer(context:Context):View(context) {
         paint.color=Color.WHITE; c.drawPath(arrow,paint)
         paint.style=Paint.Style.FILL; paint.color=0xff5642cb.toInt(); c.drawPath(arrow,paint)
     }
+}
+
+// interrupt() invalidates a queued gesture even if the same document resumes
+// before the main thread dispatches it. A fresh gesture is then required.
+internal class BrowserManualLink(val url:String, private val serial:Int, private val epoch:Long) {
+    fun current(document:Int, generation:Long, manual:Boolean, ready:Boolean,
+                paused:Boolean, failed:Boolean, closed:Boolean):Boolean =
+        document==serial && generation==epoch && manual && ready && !paused && !failed && !closed
 }
