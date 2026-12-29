@@ -1,0 +1,67 @@
+--- a/lib/bunny/bunny_activity.dart
++++ b/lib/bunny/bunny_activity.dart
+@@ -1,0 +2,2 @@
++import 'v16_diag.dart';
++
+@@ -54,0 +57 @@
++  v16Bump('taskActivityCalls');
+@@ -56,0 +60 @@
++    v16Bump('taskActivityScannedEvents');
+--- a/lib/bunny/bunny_task_activity.dart
++++ b/lib/bunny/bunny_task_activity.dart
+@@ -59,0 +60,9 @@
++class _V16LiveNotifier extends ValueNotifier<BunnyTaskTimelineItem?> {
++  _V16LiveNotifier() : super(null);
++  @override
++  set value(BunnyTaskTimelineItem? newValue) {
++    if (newValue != value) v16Bump('liveNotifications');
++    super.value = newValue;
++  }
++}
++
+@@ -62 +71,7 @@
+-  final live = ValueNotifier<BunnyTaskTimelineItem?>(null);
++  final live = _V16LiveNotifier();
++
++  @override
++  set value(List<BunnyTaskTimelineItem> newValue) {
++    v16Bump('timelineValueNotifications');
++    super.value = newValue;
++  }
+--- a/lib/bunny/bunny_task_detail.dart
++++ b/lib/bunny/bunny_task_detail.dart
+@@ -5,0 +6 @@
++import 'v16_diag.dart';
+@@ -302,0 +304 @@
++    v16Bump('updateTailCalls');
+@@ -314,0 +317,2 @@
++    v16Bump('rebuildTimelineCalls');
++    v16Bump('buildInputEvents', _events.length + (_live == null ? 0 : 1));
+@@ -811,0 +816 @@
++    v16Bump('refreshTailCalls');
+@@ -824,0 +830 @@
++      if (!changed) v16Bump('refreshNoChangePolls');
+@@ -825,0 +832 @@
++        v16Bump('liveDeltaPolls');
+@@ -844,0 +852 @@
++      v16Bump('refreshChangedPolls');
+@@ -1171,0 +1180 @@
++    v16Bump('detailBuilds');
+@@ -1276,0 +1286 @@
++          v16Bump('itemBuilderCalls');
+--- a/lib/bunny/bunny_task_rows.dart
++++ b/lib/bunny/bunny_task_rows.dart
+@@ -35,0 +36,3 @@
++    v16Bump('taskRowsBuilt');
++    v16Bump('taskRowsCount', rows.length);
++    v16Bump('timelineItemCount', items.length);
+--- /dev/null
++++ b/lib/bunny/v16_diag.dart
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// One-time probe instrumentation for the V16 QA fixture. Never part of product.
++final Map<String, int> v16Diag = <String, int>{};
++void v16Bump(String key, [int by = 1]) {
++  v16Diag[key] = (v16Diag[key] ?? 0) + by;
++}
++void v16ResetDiag() => v16Diag.clear();

@@ -1,0 +1,10 @@
+00:00 +0: loading /workspace/v16-telegram/dsh-go/tooling/bunny-reliability/v16-telegram/flutter/v16_oracle_test.dart
+00:00 +0: incremental oracle matches full rebuild over random sequences and edge cases
+V16TG|ORACLE|{"schema":"bunny-v16-telegram-oracle/v1","mode":"random-step-compare","seeds":[1,7,20261230,424242,99991],"stepsCompared":425,"mismatches":0,"fallbacks":325,"oldCardChangesObserved":279,"droppedEventsObserved":135,"mutationExamples":[{"seed":1,"step":3,"key":"tool:tool-1:1013","kind":"tool"},{"seed":1,"step":3,"key":"tool:tool-2:1015","kind":"tool"},{"seed":1,"step":4,"key":"tool:tool-3:1018","kind":"tool"},{"seed":1,"step":7,"key":"tool:tool-4:1029","kind":"tool"},{"seed":1,"step":8,"key":"tool:tool-4:1029","kind":"tool"},{"seed":1,"step":10,"key":"tool:tool-1:1013","kind":"tool"},{"seed":1,"step":14,"key":"tool:tool-7:1054","kind":"tool"},{"seed":1,"step":16,"key":"tool:tool-10:1072","kind":"tool"}]}
+00:01 +1: targeted fixtures: default 50, cross-page tool merge, permission, live-only, out-of-order, prepend
+V16TG|ORACLE|{"schema":"bunny-v16-telegram-oracle/v1","mode":"targeted-fixtures","targetFixture":{"items":53,"tools":2,"requests":1,"mergeMatchesFull":true},"default50":{"events":50,"items":32,"fallbacks":0},"liveOnly":{"items":1,"id":"thinking:r-live:2","persistedEventsUnchanged":true},"outOfOrderAndPrepend":{"fallbacks":2,"firstSeqAfterPrepend":901,"lastSeqAfterOutOfOrder":2000,"matchesFull":true},"activity":{"scanned":4,"text":"运行脚本"}}
+00:01 +2: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
