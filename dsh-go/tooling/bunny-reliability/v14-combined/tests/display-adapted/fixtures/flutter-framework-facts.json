@@ -1,0 +1,58 @@
+{
+  "retrievedAt": "2026-12-29",
+  "purpose": "Pinned Flutter framework facts used only for lifecycle/frame and cursor-blink assumptions in the timing model. Not product source.",
+  "flutter": {
+    "channel": "stable",
+    "version": "3.50.4",
+    "commit": "fd84ba6db81a704a5cc59ea539c3ecc244c930b3",
+    "dart": "3.14.4"
+  },
+  "files": [
+    {
+      "path": "packages/flutter/lib/src/scheduler/binding.dart",
+      "url": "https://cdn.jsdelivr.net/gh/flutter/flutter@fd84ba6db81a704a5cc59ea539c3ecc244c930b3/packages/flutter/lib/src/scheduler/binding.dart",
+      "bytes": 56069,
+      "sha256": "bb36e2e1424b352d4ddd7763764b6756b9e45d537ef59e943f0b3c49fa430a9c",
+      "excerpts": [
+        {
+          "lines": "416-430",
+          "quote": "void handleAppLifecycleStateChanged(AppLifecycleState state) { ... switch (state) { case AppLifecycleState.resumed: case AppLifecycleState.inactive: _setFramesEnabledState(true); case AppLifecycleState.hidden: case AppLifecycleState.paused: case AppLifecycleState.detached: _setFramesEnabledState(false); } }"
+        },
+        {
+          "lines": "878-886",
+          "quote": "void _setFramesEnabledState(bool enabled) { if (_framesEnabled == enabled) { return; } _framesEnabled = enabled; if (enabled) { scheduleFrame(); } }"
+        }
+      ],
+      "fact": "inactive keeps framesEnabled=true; resumed from inactive therefore does not call scheduleFrame() (no changed state). paused/hidden set framesEnabled=false; resumed from paused/hidden schedules one frame."
+    },
+    {
+      "path": "packages/flutter/lib/src/widgets/editable_text.dart",
+      "url": "https://cdn.jsdelivr.net/gh/flutter/flutter@fd84ba6db81a704a5cc59ea539c3ecc244c930b3/packages/flutter/lib/src/widgets/editable_text.dart",
+      "bytes": 279425,
+      "sha256": "d8e9c987f0d6cc5185df2a66b535655c373df8a57533dc3c9ca1c972ae43973a",
+      "excerpts": [
+        {
+          "lines": "111",
+          "quote": "const Duration _kCursorBlinkHalfPeriod = Duration(milliseconds: 500);"
+        },
+        {
+          "lines": "4909-4915",
+          "quote": "_cursorTimer = Timer.periodic(_kCursorBlinkHalfPeriod, (Timer timer) { _onCursorTick(); });"
+        },
+        {
+          "lines": "4940-4945",
+          "quote": "if (!(_cursorTimer?.isActive ?? false) && _tickersEnabled) { _cursorTimer = Timer.periodic(_kCursorBlinkHalfPeriod, (Timer timer) { _onCursorTick(); }); } _cursorBlinkOpacityController.value = _cursorBlinkOpacityController.value == 0 ? 1 : 0;"
+        },
+        {
+          "lines": "4856-4864",
+          "quote": "void _onCursorColorTick() { ... renderEditable.cursorColor = widget.cursorColor.withOpacity(effectiveOpacity); _cursorVisibilityNotifier.value = ... }"
+        }
+      ],
+      "fact": "A focused editable text field toggles cursor color every 500 ms by default (non-animating cursor path); renderEditable.cursorColor mutation marks the render object needing paint, producing one frame per blink."
+    }
+  ],
+  "limits": [
+    "This is upstream Flutter stable source, not the product's pinned fork or a measured device.",
+    "The simulator assumes every requested vsync frame is delivered; GPU jank, OEM refresh policy and power state are not modeled."
+  ]
+}
