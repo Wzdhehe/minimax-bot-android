@@ -1499,7 +1499,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
   let callSeq = 0;
   const nextCallId = () => 'call_' + (++callSeq);
 
-  async function streamOnce(model, messages, tools, file, agent, retry) {
+  async function streamOnce(model, messages, tools, file, agent, retry, generation=signal) {
     const initialTools=tools;
     let current = null;
     const visual=(agent==='assistant'||agent==='task') && run.widgetsEnabled?.()===true;
@@ -1680,7 +1680,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       (typeof notes.version==='function' ? notes.version() : notes.context(latestUserText)?.version) !== noteContext?.version);
     if (stale()) {
       if(retry) throw Error('version_conflict');
-      return streamOnce(model,messages,initialTools,file,agent,{childNotice});
+      return streamOnce(model,messages,initialTools,file,agent,{childNotice},generation);
     }
     const request = plan.request;
     tagPlan(request,sessionId,agent,plan,plannedSystem,turnReminder(reminder));
@@ -1701,7 +1701,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     // A stale projection must never reach the provider or consume quota.
     let changed;
     let spent = retry?.spent ?? 0;
-    const retries=await streamSafely(client,{ ...model, request, signal,
+    const retries=await streamSafely(client,{ ...model, request, signal:generation,
       previousRetries: spent,
       beforeSend(attempt) {
         spent = attempt;
@@ -1828,7 +1828,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       check();
       if (request.mbot_browser_frame) frames.browser=request.mbot_browser_frame;
       if (request.mbot_phone_frame) frames.ref=request.mbot_phone_frame;
-      return streamOnce(model,messages,initialTools,file,agent,{childNotice,spent});
+      return streamOnce(model,messages,initialTools,file,agent,{childNotice,spent},generation);
     }
     trace?.finish();
     if (agent==='assistant') run.sentState=snapshot;
@@ -1924,9 +1924,11 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     const budget=chief && agent==='assistant' ? newBudget(tools.some(t=>t.name==='assignment_create')) : null;
     // The chief's investigation budget does not apply to assignments or leaves.
     const steps = budget ? 18 : execution ? Infinity : MAX_TOOL_STEPS;
+    const mainPort=agent==='assistant' && !depth ? run.mainSteering : null;
+    const canSteer=mainPort || (agent==='task' && !depth && run.takeSteering);
     async function steer() {
-      if(agent!=='task' || depth || !run.takeSteering) return false;
-      const additions=await run.takeSteering();
+      if(!canSteer)return false;
+      const additions=mainPort ? await mainPort.take(signal) : await run.takeSteering();
       check();
       const refreshed=run.refreshPeer?.()??false;
       if(!additions.length) return refreshed;
@@ -1937,7 +1939,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       return true;
     }
     stepsLoop: for (let step = 0; step < steps; step++) {
-      if (agent==='task' && run.takeSteering) await steer();
+      if (canSteer) await steer();
       check();
       if(agent==='child' && run.steering?.take) {
         const added=run.steering.take();
@@ -2003,10 +2005,19 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       if(!run.peerOnly && (agent==='task' || agent==='assistant') && pages.available && !tools.includes(pageTool))tools=[...tools,pageTool];
       if(!depth && frames.validateSelections)await frames.validateSelections();
       if(!depth && run.taskRefs)await refreshTasks();
-      const { segments: stepSegments, actions, offered, discover } = await streamOnce(model, messages,
+      const generate=generation=>streamOnce(model, messages,
         throughSend && agent==='assistant' && (run.webDenied || repairing)
           ? tools.filter(t=>t.name==='send_to_user')
-          : run.webDenied ? [] : budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent);
+          : run.webDenied ? [] : budget?.blocked ? tools.filter(t=>budget.free(t.name)) : tools, file, agent, undefined, generation);
+      const generation=mainPort ? await mainPort.generate(signal,generate) : await generate(signal);
+      if(!generation){
+        check();
+        run.widgetDraft=null;
+        // Interrupted drafts did not spend a tool step or commit assistant text.
+        step--;
+        continue;
+      }
+      const { segments: stepSegments, actions, offered, discover } = generation;
       if(!depth && frames.validateSelections)await frames.validateSelections();
       if(!depth && run.taskRefs)await refreshTasks();
       if(!depth) frames.children?.acknowledge();
@@ -2022,7 +2033,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
         (actions.length===1 && actions[0].name==='send_to_user' && actions[0].params?.end_turn===true)) &&
         await frames.children.beforeFinish()) continue;
       // A reply planned before the correction must not execute stale tool calls.
-      if(agent==='task' && run.takeSteering && await steer()) continue;
+      if(canSteer && await steer()) continue;
       if (run.webDenied && actions.some(a=>!throughSend || a.name!=='send_to_user')) {
         segments.push(run.webFailure?'联网操作未完成，已停止后续请求。':'已按你的选择停止本次操作。');
         return;
@@ -2180,7 +2191,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       for (let index=0; index<actions.length; index++) {
       check();
       if(run.webDenied) continue stepsLoop;
-      if(index && agent==='task' && run.takeSteering && await steer()) continue stepsLoop;
+      if(index && canSteer && await steer()) continue stepsLoop;
       const action=actions[index];
       const visible=!depth && agent==='assistant';
       if(visible){

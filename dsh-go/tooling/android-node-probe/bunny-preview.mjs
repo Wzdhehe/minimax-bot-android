@@ -25,6 +25,7 @@ import {createMaintenance} from '../../runtime/minimax-bot-host/bunny-maintenanc
 import {coordinatorTools} from './bunny-coordinator.mjs';
 import {mediaLookup,crossCheck} from './bunny-chief-knowledge.mjs';
 import {helperHost} from '../../runtime/minimax-bot-host/bunny-helper-host.mjs';
+import {mainSteering,idleBarrier} from './bunny-main-steering.mjs';
 import {wakeRuntime} from './bunny-wake-runtime.mjs';
 import {coordinatorState} from './bunny-chief-state.mjs';
 import {chiefLinks} from './bunny-chief-links.mjs';
@@ -113,6 +114,7 @@ export const ASK_TIMEOUT_MS = PERMISSION_TTL_MS;
 // Only stable, user-actionable codes cross the local preview HTTP boundary.
 // Any other failure remains the generic preview_unavailable response.
 const PREVIEW_ERROR_CODES = new Set([
+  'steering_changed',
   'composer_reselect','composer_unavailable','task_ref_invalid','task_ref_unavailable',
   'invalid_note', 'notes_full', 'version_conflict', 'invalid_schedule', 'schedule_uncertain', 'unsupported_file', 'request_too_large', 'file_too_large',
   'context_window_too_small', 'invalid_file', 'local_file_unavailable', 'local_file_revoked',
@@ -643,7 +645,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   });
   const executor = createBunnyTextExecutor({ binding: models, streamPool:client=>streamPool(client,"main"), acceptance, messages, enabled,
     usage: usageAnchors, context, segmentWindow:briefs.window,
+    restoreSteering:(id,turns)=>steering.restore(id,turns),
     onUserMessage({messageId}) {
+      if(current)current.userId=messageId;
       // Mark synthetic decisions at commit, before context preparation can fail.
       if (current?.permission) patch(messageId,{permissionDecision:true});
     },
@@ -738,9 +742,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       let deliveredKeys = [];
       try {
         const pendingReports = taskReports.undelivered(20, report => {
-          // A cron report already owned by the wake queue must not be
-          // synthesized twice when a user message arrives during the wait.
-          if (schedules.runForReport(report.taskId,report.reportKey) && chiefWake.handles(report.reportKey)) return false;
+          // An independently queued report must never steer a user's generation.
+          if (chiefWake.handles(report.reportKey)) return false;
           const id = worklines.sessionSpace(report.taskId);
           return run.spaceId ? id === run.spaceId : !id || id === defaultSpace;
         });
@@ -943,6 +946,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const mainView = await session.enterMain(null);
   if (typeof mainView?.sessionId !== 'string' || !mainView.sessionId) throw Error('preview_main_unavailable');
   mainSessionId = mainView.sessionId;
+  const steering=mainSteering({db:main.rawDb,session:mainSessionId,binding,current:()=>current});
+  const handoffGuard=Symbol('main steering transfer');
   const runtimeCtx={sessionId:mainSessionId,signal,check:()=>enabled()};
   // No model, network, or profile polling. Re-open on demand after a switch.
   async function refreshPlugins(signal){
@@ -1019,13 +1024,17 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     storeHasData: () => store.hasData(), nowMs: now });
   // On Android wait for the native connectivity snapshot before the first paid tick.
   let networkReady=typeof process==='undefined' || process.platform!=='android';
+  const reportBusy=()=>Boolean(current || saving || pendingTaskWrites || !enabled() || !networkReady);
+  const reportGate=idleBarrier(reportBusy);
+  function notifyIdle(){ reportGate.resume(); wakes.resume(); }
   const wakes=wakeRuntime({
+    parkReports:true,
     busy:()=>Boolean(current || saving || pendingTaskWrites || !enabled()),
     handlers:{
       clock:()=>schedules.tick(),
       peer:()=>links.wakeIdle(args=>tasks.append(args),()=>!closed && enabled() && !current && !saving),
       helpers:()=>leaves.drain(),
-      reports:()=>chiefWake.drain(),
+      reports:()=>networkReady ? chiefWake.drain() : undefined,
     },
   });
   const links=chiefLinks({notifyPeer:()=>wakes.request('peer'),db:main.rawDb,main:mainSessionId,now,repo:assignmentRepo,
@@ -1099,9 +1108,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   };
   async function history(before) {
     const {messages, nextCursor} = await session.history({ limit:30, before });
-    return {messages: messages.map(hydrate), nextCursor};
+    const additions=steering.history(messages.filter(m=>m.role==='user').map(m=>m.id));
+    return {messages: messages.map(m=>additions.has(m.id)
+      ? {...hydrate(m),steering:additions.get(m.id)} : hydrate(m)), nextCursor};
   }
   const active = () => current ? {id:current.id,read:current.read,
+    ...(current.mainSteering && current.userId && !current.stopRequested
+      ? {sessionId:mainSessionId,canSteer:true}:{}),
     activity:current.activity ?? (current.recentActivity?.until>Date.now() ? current.recentActivity.value : null),
     widgetDraft:widgets.preview(current),progress:current.progress??0,projectCreated:!!current.projectCreated} : null;
   const permission = () => {
@@ -1723,7 +1736,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
   });
   const chiefWake=createChiefWake({
-    requestWake:()=>wakes.request('reports',2000),
+    requestWake:delay=>wakes.request('reports',delay),waitIdle:reportGate.wait,
     cronFor:schedules.runForReport,
     autonomy:chiefControl,
     async supplement(id,valid){
@@ -1882,6 +1895,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     attachments, localProvider, quoteOf, fileOf, permissions, source,
     submitText: (text, id) => session.submitText(null, text, id),
     onStart(run,body) {
+      if(body[handoffGuard] && !body[handoffGuard]())throw Error('steering_changed');
+      run.mainSteering=steering.open(run);
       run.widgetsEnabled=widgets.enabled;
       leaves.supersede();
       // A project approval resumes the original user turn. Never use the
@@ -1914,6 +1929,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (status !== 'completed' && run.ask?.permission && run.replyId) {
         permissions.revoke(run.ask.permission.requestId, run.replyId);
       }
+      const carry=run.mainSteering?.finish(closed?'aborted':status);
       if (current === run) { terminal = status; current = undefined; if (!closed) upkeep.touch(); }
       if (status === 'completed' && !run.ask && run.replyId) notice({id:run.replyId, kind:'chat', sessionId:mainSessionId});
       if (run.userId) patch(run.userId, { turn: status });
@@ -1925,7 +1941,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         }
       }
       if (closed || run.stopRequested || status === 'stopped' || status === 'cancelled') approvals.cancel();
-      else approvals.advance();
+      else if(carry){
+        // Re-enter ordinary admission. Never copy an approval, grant, file or
+        // model-selected project into the new request.
+        const body={text:carry.text,[handoffGuard]:carry.valid,
+          ...(run.dispatchProject?{dispatchProject:run.dispatchProject.id}:{}),
+          ...(run.timezone?{timezone:run.timezone}:{})};
+        mutate('/send',body).then(()=>carry.done(true),()=>carry.done(false))
+          .finally(()=>approvals.advance()).catch(()=>{});
+      }else approvals.advance();
+      notifyIdle();
     },
   });
   async function state() {
@@ -2060,7 +2085,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
           for (const key of deferredNotices.keys()) releaseNotice(key);
         }
         return result;
-      } finally { saving = false; }
+      } finally { saving = false; notifyIdle(); }
     }
     if (path === '/task/child/stop') {
       if (!onlyKeys(body,['sessionId','id'])) throw Error('bunny_task_invalid');
@@ -2163,6 +2188,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         const restored=!networkReady && body.online;
         networkReady=body.online;
         if(restored || body.wake===true)wakes.request('clock');
+        if(restored){chiefWake.schedule();notifyIdle();}
       }
       if(typeof body?.online!=='boolean')return {events:[...notices.values()],pending};
       const wake=schedules.wakeState();
@@ -2341,6 +2367,10 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       if (body?.op === 'cancel') return attachments.cancel(body);
       throw Error();
     }
+    if(path==='/send' && Object.hasOwn(body??{},'steer')){
+      if(closed)throw Error('steering_changed');
+      return steering.submit(body);
+    }
     const approving = path === '/send' && body?.acknowledge === true && body.askId && body.permission;
     if (saving || (current && (!approving || current.stopRequested))) throw Error(approving ? 'ask_busy' : 'busy');
     saving = true;
@@ -2391,7 +2421,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       }
       const result=await sendController(body);
       return approving ? {...result,approval:diagnostics.ticket(result.requestId)} : result;
-    } finally { saving = false; }
+    } finally { saving = false; notifyIdle(); }
   }
   const transport = createBotFdTransport();
   const auth = Buffer.from('Bearer ' + descriptor.token);
@@ -2430,7 +2460,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       try {
         reply(200, await mutate(path, JSON.parse(Buffer.concat(bytes).toString('utf8'))));
       } finally {
-        if (path === '/task/append') pendingTaskWrites--;
+        if (path === '/task/append') {pendingTaskWrites--;notifyIdle();}
       }
     } catch (error) {
       reply(409, { error: previewErrorCode(error) });

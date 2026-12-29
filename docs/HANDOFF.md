@@ -1496,3 +1496,6 @@ fix/v15-orchestration 基于 f411d72f。三槽等待让位、优先续跑及 Pre
 
 ## V15 CodexA · 插话收件与终态
 新增 bunny-main-steering.mjs，按宿主账号、主会话、运行 ID、请求 ID 去重，原生绑定不可用时不开放插话。只取消当前生成，待取可撤回，重启不自动重放。4 项可控栅栏测试通过。下一提交接入 actions 与 preview。
+
+## V15 CodexA · 主聊接线
+bunny-preview.mjs 仅接入 mainSteering、idleBarrier、历史和通知、requestWake(delay)；bunny-actions.mjs 仅改 streamOnce 与 work 的生成信号和步骤边界。依赖 335071f、63a8622。Linux Preview 插话、聊天、派工及 Chief 集成通过；双进程聊天另以 --bundle-chat 通过。主控只在 active.canSteer 时提交 {text,steer:{sessionId,id,requestId}}，不携带权限或文件。未支持的宿主沿用旧流程。
