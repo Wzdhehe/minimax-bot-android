@@ -34,6 +34,7 @@ import {checkEvidence,followupLedger,reviewBridge,observedSources} from './bunny
 import {wakeCalls} from './bunny-chief-calls.mjs';
 import {autonomy,wakeContract,dispatchKey} from './bunny-chief-autonomy.mjs';
 import {dispatchProject} from './bunny-chief-projects.mjs';
+import { bindBrowserSession } from './bunny-browser-sessions.mjs';
 import { browserPolicy, browserStatus, MAIN_BROWSER } from './bunny-browser.mjs';
 import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
@@ -699,10 +700,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       run.refreshPhone=()=>phoneStatus(ctx.client,ctx.model,ctx.signal);
       run.requireBrowserSkill=true;
       Object.assign(run,await run.refreshBrowser());
-      run.browserLease=browserLeases.get(MAIN_BROWSER)?.lease ?? randomUUID();
-      run.onBrowserCommand=()=>browserLeases.set(MAIN_BROWSER,{
-        providerId:run.model.providerId,modelId:run.model.modelId,lease:run.browserLease,
-      });
       const segmentStart=briefs.firstAfterReset(mainSessionId,null,ctx.userId);
       const record = () => patch(ctx.userId, {
         dispatchProject:run.spaceId??undefined,
@@ -1183,15 +1180,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const markUserDispatch=main.rawDb.prepare('INSERT OR IGNORE INTO preview_user_dispatch VALUES (?)');
   const userDispatch=main.rawDb.prepare('SELECT 1 FROM preview_user_dispatch WHERE session=?');
   function bindBrowser(run,ctx,owner) {
-    const gate=browserPolicy();
-    run.browserAllowed=gate.allowed;
-    run.blockBrowser=gate.block;
-    run.refreshBrowser=()=>gate.status(()=>browserStatus(ctx.client,ctx.model,ctx.signal));
-    run.onBrowserClosed=()=>{
-      if(browserLeases.get(owner)?.lease===run.browserLease)browserLeases.delete(owner);
-      run.browser=false;
-      run.refreshBrowser=null;
-    };
+    bindBrowserSession(run,owner,browserLeases,browserPolicy(),
+      options=>browserStatus(ctx.client,ctx.model,ctx.signal,options));
   }
   function releaseBrowser(session) {
     const owner = browserLeases.get(session);
@@ -1274,10 +1264,6 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         bindBrowser(run,ctx,ctx.sessionId);
         Object.assign(run,await run.refreshBrowser());
       }
-      run.browserLease=browserLeases.get(ctx.sessionId)?.lease ?? randomUUID();
-      run.onBrowserCommand=()=>browserLeases.set(ctx.sessionId,{
-        providerId:ctx.model.providerId,modelId:ctx.model.modelId,lease:run.browserLease,
-      });
       const peer=round.permission || round.recovery?[]:links.inbox(ctx.sessionId,ctx.replyId(0));
       const received=new Set(peer.map(item=>item.request));
       if(!round.permission && !round.recovery && !round.peerWake) run.refreshPeer=()=>{
@@ -1910,7 +1896,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
     onFinish(run, status) {
       run.leaves?.finish(status==='completed' && !run.ask);
-      if(status!=='completed' && run.browserLease===browserLeases.get(MAIN_BROWSER)?.lease)releaseBrowser(MAIN_BROWSER);
+      if(status!=='completed' && run.browserCurrent?.())releaseBrowser(MAIN_BROWSER);
       if (status !== 'completed' && run.ask?.permission && run.replyId) {
         permissions.revoke(run.ask.permission.requestId, run.replyId);
       }

@@ -5,7 +5,7 @@ from pathlib import Path
 from preview_fixture import fixture, preview_parts
 
 head, tail = preview_parts()
-head = head.replace("['worker'] * 6","['worker'] * 16")
+head = head.replace("['worker'] * 6","['worker'] * 20")
 head = head.replace('const read = io.', 'const browserLog=[]; const read = io.')
 start = head.index("    if (web?.browser === 'status')")
 end = head.index("    if (web?.phone", start)
@@ -33,8 +33,11 @@ scenario = r"""
                 action('assignment_create',dict(prompt='Use browser to open example.com and inspect the title'))
                 response('Dispatched — task mvs_wrong')
                 action('send_to_user',dict(content=['Dispatched — task mvs_wrong'],end_turn=True))
-                workers=providers[-16:]
+                workers=providers[-20:]
+                scoped = os.environ.get('BUNNY_BROWSER_SESSION')=='1'
+                realm='b'*36
                 def browser(**data):
+                    if scoped and 'enabled' in data: data['accountEpoch']=realm
                     target=workers.pop(0)
                     raw(target,[dict(web=dict(browser=True,**data))],False)
                     target.sendall(b'data: [DONE]\n\n')
@@ -43,6 +46,7 @@ scenario = r"""
                 action('skill',dict(name='control-in-app-browser'),target=workers.pop(0))
                 browser(enabled=True,vision=False)
                 action('browser',dict(action='navigate',url='example.com',input={}),target=workers.pop(0))
+                if scoped: browser(ok=True)
                 reply=main('请派发任务，用内置浏览器打开 example.com，页面标题是什么？')
                 row,=request('bunny/spaces',dict(op='list'))['tasks']
                 sid=row['id']
@@ -57,9 +61,16 @@ scenario = r"""
                 assert any(n['id']==pending['requestId'] and n['kind']=='permission' and n['expiresAtMs']>0 for n in request('bunny/notifications',dict(online=True,wake=True))['pending'])
                 assert pending['kind']=='permission' and pending['permission']['action']=='browser'
                 log=Path(work,'browser-log')
-                assert [json.loads(line)['browser'] for line in log.read_text().splitlines()]==['status','status']
+                assert [json.loads(line)['browser'] for line in log.read_text().splitlines()]==['status','status']+(['reserve'] if scoped else [])
                 browser(enabled=True,vision=False)
                 browser(ok=True,text='ready')
+                if scoped:
+                    scope=dict(enabled=True,vision=False,owned=True,activeLease=True,
+                               site='example.com',scope=pending['requestId'])
+                    browser(**scope)
+                    action('browser',dict(action='click',input=dict(ref='e1_1')),target=workers.pop(0))
+                    browser(ok=True)
+                    browser(**scope)
                 action('browser',dict(action='inspect'),target=workers.pop(0))
                 browser(ok=True,text='Example Domain')
                 browser(enabled=True,vision=False)
@@ -68,7 +79,15 @@ scenario = r"""
                 detail=wait_task('completed')
                 assert all(n['id']!=pending['requestId'] for n in request('bunny/notifications',dict(online=True))['pending'])
                 calls=[json.loads(line) for line in log.read_text().splitlines()]
-                nav,inspect=[c for c in calls if c['browser'] not in ('status','release')]
+                operations=[c for c in calls if c['browser'] not in ('status','release')]
+                if scoped:
+                    reserve,nav,click,inspect=operations
+                    assert reserve['browser']=='reserve' and click['browser']=='click'
+                    assert reserve['request']==click['scope']==pending['requestId']
+                    assert reserve['accountEpoch']==realm and reserve['lease']==nav['lease']==click['lease']
+                    assert 'approval' not in click
+                else:
+                    nav,inspect=operations
                 assert nav['browser']=='navigate' and nav['input']==dict(url='https://example.com')
                 assert nav['approval']==pending['requestId'] and inspect['browser']=='inspect'
                 assert nav['session']==inspect['session']==sid and nav['lease']==inspect['lease']
