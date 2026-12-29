@@ -1,0 +1,185 @@
+{
+  "module": "bot-fd-transport.mjs + bot-fd-ingress.mjs",
+  "maxConnections": 64,
+  "summary": {
+    "1": {
+      "concurrency": 1,
+      "runs": 5,
+      "ok": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "failed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wallMsMedian": 21.6,
+      "wallMsRange": [
+        20.28,
+        22.31
+      ],
+      "p95Median": 21.38,
+      "peakChildActive": 1,
+      "maxErrors": []
+    },
+    "4": {
+      "concurrency": 4,
+      "runs": 5,
+      "ok": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "failed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wallMsMedian": 22.98,
+      "wallMsRange": [
+        22.74,
+        23.62
+      ],
+      "p95Median": 22.66,
+      "peakChildActive": 4,
+      "maxErrors": []
+    },
+    "8": {
+      "concurrency": 8,
+      "runs": 5,
+      "ok": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "failed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wallMsMedian": 26.22,
+      "wallMsRange": [
+        25.18,
+        27.35
+      ],
+      "p95Median": 25.57,
+      "peakChildActive": 8,
+      "maxErrors": []
+    },
+    "16": {
+      "concurrency": 16,
+      "runs": 5,
+      "ok": [
+        16,
+        16,
+        16,
+        16,
+        16
+      ],
+      "failed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wallMsMedian": 28.92,
+      "wallMsRange": [
+        28.11,
+        30.56
+      ],
+      "p95Median": 28.55,
+      "peakChildActive": 16,
+      "maxErrors": []
+    },
+    "32": {
+      "concurrency": 32,
+      "runs": 5,
+      "ok": [
+        32,
+        32,
+        32,
+        32,
+        32
+      ],
+      "failed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wallMsMedian": 32.92,
+      "wallMsRange": [
+        32.09,
+        35.93
+      ],
+      "p95Median": 32.01,
+      "peakChildActive": 32,
+      "maxErrors": []
+    },
+    "64": {
+      "concurrency": 64,
+      "runs": 5,
+      "ok": [
+        64,
+        64,
+        64,
+        64,
+        64
+      ],
+      "failed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "wallMsMedian": 40.98,
+      "wallMsRange": [
+        39.23,
+        58.06
+      ],
+      "p95Median": 34.85,
+      "peakChildActive": 64,
+      "maxErrors": []
+    }
+  },
+  "boundary65": {
+    "concurrency": 65,
+    "requests": 65,
+    "ok": 64,
+    "failed": 1,
+    "wallMs": 40.54,
+    "latencyMs": {
+      "median": 33.32,
+      "p95": 36.1,
+      "min": 26.27,
+      "max": 36.93
+    },
+    "childStats": {
+      "event": "stats",
+      "served": 64,
+      "active": 0,
+      "peak": 64,
+      "ingressCode": "bot_transport_unavailable"
+    },
+    "errors": [
+      "ConnectionResetError"
+    ]
+  }
+}
