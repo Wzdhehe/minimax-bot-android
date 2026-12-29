@@ -31,7 +31,7 @@ import io.github.ccch1mneyyy.dsh_app.shortcuts.EntryActivity
 import java.io.File
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
@@ -45,7 +45,9 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
     private val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    private val ticker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "dsh-phone-status").apply { isDaemon = true } }
+    private val ticker = ScheduledThreadPoolExecutor(1) { r ->
+        Thread(r, "dsh-phone-status").apply { isDaemon = true }
+    }.apply { removeOnCancelPolicy = true }
 
     val tasks = PhoneTasks()
     val log = ActionLog()
@@ -138,6 +140,23 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     private val sinks = CopyOnWriteArraySet<(Map<String, Any?>) -> Unit>()
     val background: BackgroundControl = BackgroundControl.get(app)
 
+    @Volatile private var recovering = false
+    private val pulse = PhoneTicker(
+        schedule = { delay, work ->
+            val timer = ticker.schedule({ work() }, delay, TimeUnit.MILLISECONDS)
+            val cancel: () -> Unit = { timer.cancel(false) }
+            cancel
+        },
+        demand = {
+            val observed = sinks.isNotEmpty()
+            PhoneTicker.Demand(tasks.isActive, (observed || recovering) && isEnabled(),
+                AppVisibility.visible, observed, recovering)
+        },
+        expire = { tasks.expireIdle() },
+        keep = ::keep,
+        publish = { pushIfChanged(force = false) },
+    )
+
     init {
         PhoneRegistry.notificationGate = notificationGate
         PhoneRegistry.promptGate = prompts
@@ -146,9 +165,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         background.onStatusChanged = { emitStatus() }
         (app as? Application)?.let { AppVisibility.register(it) }
         tasks.addListener { onTask(it) }
-        ticker.scheduleWithFixedDelay({ tick() }, 2, 2, TimeUnit.SECONDS)
         // The app's start: a force stop took the accessibility service out of the settings.
-        ticker.execute(::keep)
+        if (isEnabled()) ticker.execute(::keep)
     }
 
     // ── Switch and app lists ────────────────────────────────────────────────────────
@@ -159,13 +177,16 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     fun setEnabled(enabled: Boolean): Boolean {
         prefs.edit().putBoolean(K_ENABLED, enabled).apply()
         if (!enabled) {
+            recovering = false
             // l10n:keep agent stop reason
             tasks.stop("手机操控已关闭")
             stopBridge()
         } else {
             tasks.clearStop()
-            ticker.execute(::keep)
         }
+        // The off transition also resets the existing keeper's backoff.
+        ticker.execute(::keep)
+        pulse.refresh()
         emitStatus()
         return true
     }
@@ -331,6 +352,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     }
 
     private fun onTask(s: PhoneTasks.Snapshot) {
+        pulse.refresh()
         prompts.check()
         if (s.active && s.id != keptTask) {
             keptTask = s.id
@@ -473,12 +495,11 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
      * the person allows. Blocks; the plugin thread.
      */
     fun grantSecureSettings(): Map<String, Any?> = when (val path = background.grantPath(A11yKeeper.granted(app))) {
-        SecureSettingsGrant.GRANTED -> mapOf("ok" to true)
+        SecureSettingsGrant.GRANTED -> mapOf("ok" to true).also { onKeeperGrant() }
         SecureSettingsGrant.SHIZUKU, SecureSettingsGrant.ADB -> {
             background.grantSecureSettings(path)
             val ok = A11yKeeper.granted(app)
-            if (ok) ticker.execute(::keep)
-            emitStatus()
+            if (ok) onKeeperGrant() else emitStatus()
             val failed = if (path == SecureSettingsGrant.ADB) R.string.background_adb_disconnected else R.string.a11y_keeper_grant_failed
             mapOf("ok" to ok, "reason" to if (ok) null else AppStrings.get(app, failed))
         }
@@ -489,8 +510,23 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         else -> mapOf("ok" to false, "reason" to AppStrings.get(app, R.string.a11y_keeper_needs_setup))
     }
 
+    internal fun onKeeperGrant() {
+        if (isEnabled()) ticker.execute(::keep)
+        emitStatus()
+    }
+
     private fun keep() {
-        runCatching { A11yKeeper.check(app) }
+        recovering = runCatching { A11yKeeper.check(app) }.getOrDefault(false)
+        pulse.refresh()
+    }
+
+    internal fun onVisibilityChanged() {
+        pulse.refresh()
+        if (AppVisibility.visible) {
+            // Settings may have changed outside the app while it was paused.
+            if (isEnabled()) ticker.execute(::keep)
+            emitStatus()
+        }
     }
 
     /** Installed from a browser or file manager rather than a store (Android 13+ restricted settings apply). */
@@ -507,11 +543,13 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
 
     fun addSink(sink: (Map<String, Any?>) -> Unit) {
         sinks += sink
+        pulse.refresh()
         ticker.execute { pushIfChanged(force = true) }
     }
 
     fun removeSink(sink: (Map<String, Any?>) -> Unit) {
         sinks -= sink
+        pulse.refresh()
     }
 
     /** Recomputes the status off the main thread and pushes it if it changed. */
@@ -532,16 +570,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         main.post { sinks.forEach { runCatching { it(s) } } }
     }
 
-    /** Every 2 s: end idle tasks; 自动恢复无障碍; push status changes we can't observe (accessibility connecting). */
-    private fun tick() {
-        try {
-            tasks.expireIdle()
-            A11yKeeper.check(app)
-            pushIfChanged(force = false)
-        } catch (_: Exception) {
-        }
-    }
-
     // ── ControlListener (the overlay's 暂停 / 停止 / 插话, the service's own stops) ──
 
     override fun onPauseChanged(paused: Boolean) = tasks.setPaused(paused)
@@ -553,7 +581,10 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
 
     override fun onInterject(text: String) = tasks.interject(text)
 
-    override fun onAccessibilityChanged(connected: Boolean) = emitStatus()
+    override fun onAccessibilityChanged(connected: Boolean) {
+        if (isEnabled()) ticker.execute(::keep)
+        emitStatus()
+    }
 
     // ── PhoneEnv ────────────────────────────────────────────────────────────────────
 
