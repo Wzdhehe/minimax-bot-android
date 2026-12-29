@@ -3,6 +3,7 @@ export { createLocalMavisCronAdapter, parseOnceRunAtMs } from "./official.genera
 import { createHash, randomUUID } from "node:crypto";
 import {fileTools,readFileTool} from './skill-files.mjs';
 import {scopedRows,ownedPlugins} from './owner-store.mjs';
+import {projections} from './projection.mjs';
 import {marketCache} from './market-cache.mjs';
 import {parse as parseYaml} from "yaml";
 import {compactSkill, capabilities, updatePlan} from './skill-snapshot.mjs';
@@ -183,6 +184,7 @@ async function openStore(db,remote,publish,bound,live=()=>true) {
   }
   const builtin = Buffer.from(BUNNY_CODE_REVIEW);
   const cache=marketCache(db);
+  const index=bound && projections(db,bound.key,sha);
   // At most one revision per live package. Never hash a ZIP on list()/turn().
   const revisions=new WeakMap();
   function revision(state) {
@@ -285,11 +287,14 @@ async function openStore(db,remote,publish,bound,live=()=>true) {
           }
         }
         rows.save(id,body,checksum);
+        if(index && id.startsWith("plugin:")){
+          try{index.save(id,revision(r.state),checksum,r.pkg);}catch{/* optional */}
+        }
       },guard);
       checksums.set(id,checksum);
       if(singleSkill!==undefined)forgetSkill(id,singleSkill);else forgetPackage(id);
       records.set(id,r);
-      catalogs.clear();
+      catalogs.clear(); skillRows=undefined;
     });
   }
   const core = await parse("builtin", builtin);
@@ -323,13 +328,19 @@ async function openStore(db,remote,publish,bound,live=()=>true) {
       check(
         typeof state.enabled === "boolean" && Array.isArray(state.disabled),
       );
-      const pkg = await parse(
-        state.kind,
-        state.kind === "builtin" ? builtin : decode(state.bytes),
-        state.digest,
-      );
-      check(idFor(state.kind, pkg, state.scope) === row.id);
-      if(row.id.startsWith("plugin:"))revision(state);
+      const plugin=state.kind==="local" || state.kind==="market";
+      const bytes=state.kind==="builtin"?builtin:decode(state.bytes);
+      const cached=plugin && index?.get(row.id,revision(state),row.checksum);
+      if(cached && state.kind==="market")
+        check(parsePluginArchive(bytes).digest.contentDigest===state.digest,"TREE_MISMATCH");
+      const pkg=cached || (state.kind==="builtin"?core:await parse(state.kind,bytes,state.digest));
+      check(idFor(state.kind,pkg,state.scope)===row.id);
+      if(plugin){
+        revision(state);
+        if(index && !cached && rows.checksum(row.id)?.checksum===row.checksum){
+          try{index.save(row.id,revision(state),row.checksum,pkg);}catch{/* optional */}
+        }
+      }
       records.set(row.id, { state, pkg });
     } catch {
       broken.add(row.id);
@@ -342,9 +353,10 @@ async function openStore(db,remote,publish,bound,live=()=>true) {
       pkg: core,
     });
 
+  let skillRows;
   function skills() {
     if(desynced||publishing)return [];
-    return [...records].flatMap(([id, { state, pkg }]) =>
+    return skillRows ??= [...records].flatMap(([id, { state, pkg }]) =>
       pkg.skills.map((s) => ({
         id,
         name: s.name,
@@ -580,6 +592,11 @@ async function openStore(db,remote,publish,bound,live=()=>true) {
     }
     if (op === "versions") {
       check(Array.isArray(a.entries) && a.entries.length <= 1000);
+      // One bridge round trip per live page. The public cache is best effort
+      // and can never determine the installed action or grant a capability.
+      if(a.publicPage?.page){
+        try{cache(a.publicPage);}catch{/* still return live versions */}
+      }
       return {
         remote: Boolean(remote),
         items: a.entries.map(({ name, version }) => {
@@ -728,11 +745,11 @@ async function openStore(db,remote,publish,bound,live=()=>true) {
       );
       await change(id,null,guard,()=>{
         guard();
-        atomic(()=>{ currentRow(id); rows.drop(id); rows.remove(id); },guard);
+        atomic(()=>{ currentRow(id); rows.drop(id); rows.remove(id); index?.remove(id); },guard);
         checksums.delete(id);
         forgetPackage(id);
         records.delete(id);
-        catalogs.clear();
+        catalogs.clear(); skillRows=undefined;
         broken.delete(id);
       });
       return {};

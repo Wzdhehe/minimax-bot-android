@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import * as io from "node:fs";
+import {createHash} from "node:crypto";
 import Ajv from "ajv/dist/2020.js";
 import standalone from "ajv/dist/standalone/index.js";
 import { build } from "esbuild";
@@ -124,7 +126,11 @@ const mobileBuild = await build({
   format: "esm",
   target: "node24",
   legalComments: "eof",
-  define: { BUNNY_CODE_REVIEW: JSON.stringify(builtIn) },
+  define: {
+    BUNNY_READER: JSON.stringify(createHash("sha256").update(git("rev-parse","HEAD"))
+      .update(["archive.mjs","mobile.mjs","skill-snapshot.mjs","projection.mjs","skill-files.mjs","package-lock.json"]
+        .map(file=>io.readFileSync(file,"utf8")).join("\0")).digest("hex")),
+    BUNNY_CODE_REVIEW: JSON.stringify(builtIn) },
   banner: {
     js: "import{createRequire as makeMobileRequire}from'node:module';const require=makeMobileRequire(import.meta.url);",
   },
@@ -143,7 +149,6 @@ const mobileBuild = await build({
 });
 
 // Collect licenses of the tools actually linked into mobile, independently of OAuth.
-const io = await import("node:fs");
 const notices = [io.readFileSync("LICENSE-MiniMax", "utf8")];
 const roots = new Set();
 for (const graph of [readerBuild, mobileBuild]) {

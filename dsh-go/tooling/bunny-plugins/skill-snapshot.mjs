@@ -6,21 +6,32 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 function pack(value) {
   const raw = Buffer.from(JSON.stringify(value));
   if (raw.length > 4 * 1024 * 1024) throw Error("LIMIT");
-  const bytes = deflateRawSync(raw, {level: 1});
-  return () => JSON.parse(inflateRawSync(bytes, {maxOutputLength: 4 * 1024 * 1024}).toString());
+  return deflateRawSync(raw, {level: 1});
 }
 
 export function compactSkill(skill) {
   const {name, description, scripts, resources} = skill;
-  const unpack = pack({body:skill.read(), scripts:[...scripts], resources,
+  const bytes = pack({body:skill.read(), scripts:[...scripts], resources,
     fallback:resources == null ? skill.documents : undefined});
-  return {name, description, files:[...scripts.keys()], runnable:resources != null,
+  return hydrate({name,description,bytes,runnable:resources!=null},[...scripts.keys()]);
+}
+
+const snapshots=new WeakMap();
+export const packedSkill=skill=>snapshots.get(skill);
+export const restoreSkill=entry=>hydrate({...entry,bytes:Buffer.from(entry.bytes,"base64")},[]);
+
+function hydrate(entry,files) {
+  const {name,description,runnable,bytes}=entry;
+  const unpack=()=>JSON.parse(inflateRawSync(bytes,{maxOutputLength:4*1024*1024}).toString());
+  const skill={name,description,files,runnable,
     read: () => unpack().body,
     expand() {
       const data = unpack();
       return {name, read:()=>data.body, scripts:new Map(data.scripts),
         resources:data.resources, documents:data.resources ?? data.fallback};
     }};
+  snapshots.set(skill,entry);
+  return skill;
 }
 
 export function capabilities(pkg) {

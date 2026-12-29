@@ -1444,3 +1444,6 @@ Windows 主机验证：V11 基线探针 9 项复现（含 rebindOpError=unsuppor
 
 ## V13 A · Flutter 前台授权调度与联合验收
 fix/v13-permission-runtime 的 Node、原生与 Flutter 提交需要成套接入。主聊与任务从现有状态和收件箱调度公开网页、符合模式的 MMX 生成以及已明确授权的 Ubuntu 任务。人工接管、系统权限、敏感操作和不确定回执保护保留。Flutter 157、Node 604、Kotlin/JVM 26、Linux Preview 7 通过。定向分析 18 info。详见[权限矩阵、复现、接线及真机待验](qa/v13-permission-runtime.md)。
+## V13 B 插件性能与资源
+
+基于 59452f24，独立分支 fix/v13-plugin-performance。账号隔离派生索引、按需解压、市场分页及版本批处理、连接器惰性列表。合并时同步重打 mobile.generated.mjs，不提交生成物。首次索引迁移仍需完整解析，1000 项单独进出复测每轮中位增加约 5 ms，GC 后未见市场页面残留。测试范围、限制、真机待测见 [V13 性能报告](qa/v13-plugin-performance.md)。

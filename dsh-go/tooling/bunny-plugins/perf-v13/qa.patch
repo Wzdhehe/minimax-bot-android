@@ -1,0 +1,66 @@
+--- a/flutter/plugin_idle_test.dart
++++ b/flutter/plugin_idle_test.dart
+@@ -4,0 +5,2 @@
++import 'dart:developer' as dev;
++import 'dart:isolate';
+@@ -109 +111 @@
+-  FakeHost(this.n);
++  FakeHost(this.n){cache['']=catalogRaw('');}
+@@ -230,0 +233 @@
++        if(body?['publicPage'] case final Map v) cache[v['cursor']]=v['page'];
+@@ -326,12 +329,2 @@
+-  final cmd = r'$p=Get-Process -Id ' +
+-      pid.toString() +
+-      r'; $l=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average; [pscustomobject]@{cpu=$p.CPU;rss=$p.WorkingSet64;priv=$p.PrivateMemorySize64;handles=$p.HandleCount;sysLoad=$l}|ConvertTo-Json -Compress';
+-  try {
+-    final r = await Process.run('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
+-    if (r.exitCode != 0) return {'error': 'exit ' + r.exitCode.toString()};
+-    return jsonDecode((r.stdout as String).trim()) as Map<String, dynamic>;
+-  } catch (e) {
+-    return {'error': e.toString()};
+-  }
+-}
+-
++  return {'rss':ProcessInfo.currentRss,'handles':Directory('/proc/self/fd').listSync().length};
++}
+@@ -352,0 +346 @@
++  t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.processText,(call) async => <String,String>{});
+@@ -484,0 +479 @@
++      await t.tap(find.text('联网加载插件目录')); await t.pumpAndSettle();
+@@ -869 +864 @@
+-    final cycleMs = <double>[];
++    final refs=<WeakReference<State>>[]; final cycleMs = <double>[];
+@@ -880,0 +876 @@
++      refs.add(WeakReference(t.state<State>(find.byType(BunnyMarketPage))));
+@@ -894,0 +891,2 @@
++    final held=refs.where((r)=>r.target!=null).length;
++    final profile=await t.runAsync(collect);
+@@ -895,0 +894 @@
++      'gc':profile,'tracked':refs.length,'heldBefore':held,'heldAfter':refs.where((r)=>r.target!=null).length,
+@@ -920,0 +920,13 @@
++Future<Map> collect() async {
++  final uri=(await dev.Service.getInfo()).serverUri!;
++  final id=dev.Service.getIsolateId(Isolate.current);
++  Future<dynamic> query(String method) async{
++    final response=await Process.run('curl',['--noproxy','*','-fsS','--max-time','20',uri.resolve('$method&isolateId=$id').toString()]);
++    return jsonDecode(response.stdout)['result'];
++  }
++  final result=await query('getAllocationProfile?gc=true');
++  final market=(result['members'] as List).firstWhere((c)=>c['class']['name']=='_Market');
++  final objects=await query("getInstances?objectId=${market['class']['id']}&limit=1");
++  final path=objects==null||objects['instances'].isEmpty?null:await query("getRetainingPath?targetId=${objects['instances'][0]['id']}&limit=140");
++  return {'memory':result['memoryUsage'],'market':market['instancesCurrent'],'path':[for(final e in path?['elements']??[]) [e['value']?['class']?['name'],e['parentField']?.toString()]]};
++}
+--- a/node-fixtures.mjs
++++ b/node-fixtures.mjs
+@@ -74 +74 @@
+-  const m = await mobilePlugins(db);
++  const m = await mobilePlugins(db,true,undefined,{binding:()=>({owner:"fixture",generation:"g1"})}); await m.refresh();
+--- a/node-store-child.mjs
++++ b/node-store-child.mjs
+@@ -73 +73 @@
+-  const m = await mod.mobilePlugins(db);
++  const m = await mod.mobilePlugins(db,true,undefined,{binding:()=>({owner:"fixture",generation:"g1"})}); await m.refresh();
+@@ -275 +275 @@
+-  const m = await mod.mobilePlugins(db);
++  const m = await mod.mobilePlugins(db,true,undefined,{binding:()=>({owner:"fixture",generation:"g1"})}); await m.refresh();

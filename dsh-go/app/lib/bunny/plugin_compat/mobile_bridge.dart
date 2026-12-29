@@ -16,7 +16,16 @@ const _channel = MethodChannel('minimax/bot-settings');
 Future<dynamic> accountCall(String op, [Map<String, dynamic> fields = const {}]) =>
     _channel.invokeMethod('bunnyAccount', {...fields, 'op': op});
 
-class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpdates, PagedMarket, PluginRollback, PluginReconnect {
+class MobileAdmin
+    implements
+        MarketAdmin,
+        GitUpdates,
+        LocalUpdates,
+        ReviewedUpdates,
+        PagedMarket,
+        MarketRecheck,
+        PluginRollback,
+        PluginReconnect {
   MobileAdmin(this.call);
   final MobileCall call;
   final _previous = <String, String>{};
@@ -33,7 +42,7 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
 
   Future<PluginInfo> request(String op, [PluginInfo fields = const {}]) async {
     final ticket = await _session;
-    final data = await call('plugins', {...fields, 'op': op, if (ticket != null) 'pluginSession': ticket});
+    final data = await call('plugins', {...fields, 'op': op, 'pluginSession': ?ticket});
     if (data['pluginError'] != null) throw StateError(data['pluginError']);
     return data;
   }
@@ -49,20 +58,31 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
     final reconnect = <String, Set<String>>{};
     if (result['remote'] == true && rows.any((r) => (r['servers'] as List).isNotEmpty)) {
       try {
-        final sources = await items('mcpSources');
-        final native = await mcp('list');
+        final (sources, native) = await (items('mcpSources'), mcp('list')).wait;
+        final indexed = <(Object?, Object?), List<PluginInfo>>{};
+        for (final source in sources) {
+          (indexed[(source['plugin'], source['id'])] ??= []).add(source);
+        }
         for (final service in (native['services'] as List).whereType<Map>()) {
           final plugin = service['plugin'];
           final id = service['id'];
           if (plugin is! String || id is! String) continue;
-          final exact = sources.any((source) => const ['id', 'plugin', 'revision', 'url', 'transport']
-              .every((k) => source[k] != null && source[k] == service[k]));
+          final matches = indexed[(plugin, id)];
+          if (matches == null) continue;
+          final exact = matches.any(
+            (source) => const [
+              'id',
+              'plugin',
+              'revision',
+              'url',
+              'transport',
+            ].every((k) => source[k] != null && source[k] == service[k]),
+          );
           if (exact) {
-            if (service['enabled'] == true &&
-                !(service['requiresLogin'] == true && service['connected'] != true)) {
+            if (service['enabled'] == true && !(service['requiresLogin'] == true && service['connected'] != true)) {
               ready.add(jsonEncode([plugin, service['revision'], id]));
             }
-          } else if (sources.any((source) => source['plugin'] == plugin && source['id'] == id)) {
+          } else {
             final prefix = '$plugin.';
             if (id.startsWith(prefix)) {
               reconnect.putIfAbsent(plugin, () => <String>{}).add(id.substring(prefix.length));
@@ -90,7 +110,10 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
       ];
       final pending = reconnect[row['name']];
       if (pending != null) {
-        final servers = [for (final name in row['servers'] as List) if (pending.contains(name)) name];
+        final servers = [
+          for (final name in row['servers'] as List)
+            if (pending.contains(name)) name,
+        ];
         if (servers.isNotEmpty) row['reconnect'] = servers;
       }
       row.addAll(
@@ -133,18 +156,30 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
 
   @override
   Future<void> connect(String name, String server) async {
-    final data=await mcp('list');
-    final row=(data['services'] as List).cast<PluginInfo>().singleWhere((s)=>s['plugin']==name && s['id']=='$name.$server', orElse:()=>throw StateError('mcp_registration_required'));
+    final data = await mcp('list');
+    final row = (data['services'] as List).cast<PluginInfo>().singleWhere(
+      (s) => s['plugin'] == name && s['id'] == '$name.$server',
+      orElse: () => throw StateError('mcp_registration_required'),
+    );
     List<PluginInfo>? sources;
-    try { sources=await items('mcpSources'); } catch (_) { sources=null; }
+    try {
+      sources = await items('mcpSources');
+    } catch (_) {
+      sources = null;
+    }
     if (sources != null) {
-      final source=_first(sources, (s)=>s['id']==row['id'] && s['plugin']==name);
+      final source = _first(sources, (s) => s['id'] == row['id'] && s['plugin'] == name);
       if (source == null) throw StateError('mcp_source_unavailable');
-      final exact=const ['id', 'plugin', 'revision', 'url', 'transport']
-          .every((k)=>source[k]!=null && source[k]==row[k]);
+      final exact = const [
+        'id',
+        'plugin',
+        'revision',
+        'url',
+        'transport',
+      ].every((k) => source[k] != null && source[k] == row[k]);
       if (!exact) throw StateError('mcp_reconnect_required');
     }
-    await mcp('enable',{'owner':data['owner'],'id':row['id'],'generation':row['generation']});
+    await mcp('enable', {'owner': data['owner'], 'id': row['id'], 'generation': row['generation']});
   }
 
   PluginInfo? _first(Iterable<PluginInfo> items, bool Function(PluginInfo) test) {
@@ -163,8 +198,10 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
   Future<PluginInfo> reconnectPlan(String name, String server) async {
     final id = '$name.$server';
     final native = await mcp('list');
-    final row = _first((native['services'] as List? ?? []).cast<PluginInfo>(),
-        (s) => s['plugin'] == name && s['id'] == id);
+    final row = _first(
+      (native['services'] as List? ?? []).cast<PluginInfo>(),
+      (s) => s['plugin'] == name && s['id'] == id,
+    );
     if (row == null) throw StateError('mcp_registration_required');
     final sources = await items('mcpSources');
     final source = _first(sources, (s) => s['id'] == id && s['plugin'] == name);
@@ -223,17 +260,29 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
       throw StateError('mcp_changed');
     }
     final data = await mcp('rebind', {
-      'owner': owner, 'id': id, 'generation': generation,
-      'plugin': plugin, 'revision': revision, 'url': url, 'transport': transport,
-      'fromRevision': fromRevision, 'fromUrl': fromUrl, 'fromTransport': fromTransport,
+      'owner': owner,
+      'id': id,
+      'generation': generation,
+      'plugin': plugin,
+      'revision': revision,
+      'url': url,
+      'transport': transport,
+      'fromRevision': fromRevision,
+      'fromUrl': fromUrl,
+      'fromTransport': fromTransport,
     });
     if (data['owner'] != owner) throw StateError('mcp_owner_changed');
     final error = data['rebindError'];
     if (error is String && error.isNotEmpty) throw StateError('mcp_$error');
-    final updated = _first((data['services'] as List? ?? []).cast<PluginInfo>(),
-        (s) => s['id'] == id && s['plugin'] == plugin);
-    if (updated == null || updated['revision'] != revision || updated['url'] != url ||
-        updated['transport'] != transport || updated['enabled'] != true ||
+    final updated = _first(
+      (data['services'] as List? ?? []).cast<PluginInfo>(),
+      (s) => s['id'] == id && s['plugin'] == plugin,
+    );
+    if (updated == null ||
+        updated['revision'] != revision ||
+        updated['url'] != url ||
+        updated['transport'] != transport ||
+        updated['enabled'] != true ||
         updated['generation'] == generation) {
       throw StateError('mcp_rebind_unverified');
     }
@@ -247,10 +296,12 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
     final revocationIncomplete = await rebind(plan);
     return {'revocationIncomplete': revocationIncomplete};
   }
-  Future<PluginInfo> mcp(String op,[PluginInfo fields=const {}]) async {
-    final data=await _channel.invokeMapMethod('bunnyMcp',{...fields,'op':op});
+
+  Future<PluginInfo> mcp(String op, [PluginInfo fields = const {}]) async {
+    final data = await _channel.invokeMapMethod('bunnyMcp', {...fields, 'op': op});
     return jsonDecode(jsonEncode(data)) as PluginInfo;
   }
+
   Future<Uint8List?> pick(bool skill) async {
     await _session;
     final file = await FilePicker.pickFile();
@@ -274,27 +325,77 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
   @override
   Future<void> updateLocal(String name, String previous) async {
     final bytes = await pick(false);
-    if (bytes != null)
+    if (bytes != null) {
       await request('install', {'kind': 'local', 'name': name, 'previous': previous, 'bytes': base64Encode(bytes)});
+    }
   }
 
   Future<PluginInfo> _page(String op, PluginInfo fields) async =>
       jsonDecode(await accountCall(op, fields) as String) as PluginInfo;
 
-  Future<List<PluginInfo>> project(List raw) async {
+  static const _labels = {
+    'skill_count': 'Skills',
+    'mcp_server_count': 'MCP',
+    'app_count': 'App',
+    'hook_count': 'Hooks',
+    'agent_count': 'Agent',
+    'miniapp_count': 'Mini App',
+  };
+
+  @override
+  Future<List<PluginInfo>> recheck(List<Map> rows) => project([
+    for (final row in rows)
+      {
+        'name': row['name'],
+        'version': row['version'],
+        'display_name': row['title'],
+        'description': row['description'],
+        'author': row['author'],
+        'capabilities': {
+          for (final e in _labels.entries)
+            if ((row['capabilityLabels'] as List).contains(e.value)) e.key: 1,
+        },
+      },
+  ]);
+
+  // Keep at most one public head. Never reuse a permission decision.
+  String? _headKey;
+  List<PluginInfo>? _head;
+  Future<bool?> _signed() async {
+    try {
+      return (await accountCall('status'))['authenticated'] == true;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<PluginInfo>> project(List raw, {PluginInfo? publicPage, bool head = false}) async {
+    final valid = raw.whereType<Map>().where((p) => p['name'] is String && p['version'] is String).toList();
+    final (result, signed) = await (
+      request('versions', {
+        'entries': [
+          for (final p in valid) {'name': p['name'], 'version': p['version']},
+        ],
+        'publicPage': ?publicPage,
+      }),
+      _signed(),
+    ).wait;
+    // Recheck session, version and sign-in even for byte-identical responses.
+    final key = head && valid.length <= 50
+        ? jsonEncode([
+            for (final p in valid)
+              [p['name'], p['version'], p['display_name'], p['description'], p['author'], p['capabilities']],
+            signed,
+            result['remote'],
+            result['items'],
+          ])
+        : null;
+    if (key != null && key == _headKey) return _head!;
     final inputs = <PluginInfo>[];
-    for (final p in raw.whereType<Map>()) {
-      if (p['name'] is! String || p['version'] is! String) continue;
+    for (final p in valid) {
       final c = p['capabilities'] as Map? ?? {};
       final tag = <Map<String, String>>[];
-      for (final entry in {
-        'skill_count': 'Skills',
-        'mcp_server_count': 'MCP',
-        'app_count': 'App',
-        'hook_count': 'Hooks',
-        'agent_count': 'Agent',
-        'miniapp_count': 'Mini App',
-      }.entries) {
+      for (final entry in _labels.entries) {
         if ((c[entry.key] ?? 0) > 0) tag.add({'key': entry.value, 'displayName': entry.value});
       }
       inputs.add({
@@ -307,15 +408,6 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
         'tags': tag,
       });
     }
-    final result = await request('versions', {
-      'entries': [
-        for (final p in inputs) {'name': p['name'], 'version': p['version']},
-      ],
-    });
-    bool? signed;
-    try {
-      signed = (await accountCall('status'))['authenticated'] == true;
-    } catch (_) {}
     final live = MarketCompatibility(remote: result['remote'] == true, signedIn: signed);
     final states = result['items'] as List;
     for (var i = 0; i < inputs.length; i++) {
@@ -331,7 +423,13 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
       if (s['reason'] == 'broken') {
         p['supported'] = false;
         p['compatibility'] = p['unavailableReason'] = '已安装副本损坏，请先在技能中移除损坏记录';
-      } else if (p['action'] == 'unavailable') p['unavailableReason'] = p['supported'] == true ? '版本不兼容' : '当前没有可执行的能力';
+      } else if (p['action'] == 'unavailable') {
+        p['unavailableReason'] = p['supported'] == true ? '版本不兼容' : '当前没有可执行的能力';
+      }
+    }
+    if (key != null && key.length <= 256000) {
+      _headKey = key;
+      _head = inputs;
     }
     return inputs;
   }
@@ -347,13 +445,15 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
       raw = Map<String, dynamic>.from(saved['page']);
     } else {
       raw = await _page('catalog', {'cursor': cursor});
-      if (raw['base_resp']?['status_code'] != null && raw['base_resp']['status_code'] != 0)
+      if (raw['base_resp']?['status_code'] != null && raw['base_resp']['status_code'] != 0) {
         throw const FormatException();
+      }
     }
     final next = raw['has_more'] == true ? raw['next_cursor'] as String : '';
-    if (raw['has_more'] == true && (next.isEmpty || next == cursor || next.length > 2048))
+    if (raw['has_more'] == true && (next.isEmpty || next == cursor || next.length > 2048)) {
       throw const FormatException();
-    final plugins = await project(raw['plugins'] as List);
+    }
+    PluginInfo? publicPage;
     if (!cached) {
       // Store only the allowlisted catalogue fields, never account or download data.
       final entries = [
@@ -362,13 +462,12 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
             for (final k in ['name', 'version', 'display_name', 'author', 'description', 'capabilities']) k: p[k],
           },
       ];
-      try {
-        await request('marketPage', {
-          'cursor': cursor,
-          'page': {'plugins': entries, 'has_more': next.isNotEmpty, 'next_cursor': next},
-        });
-      } catch (_) {}
+      publicPage = {
+        'cursor': cursor,
+        'page': {'plugins': entries, 'has_more': next.isNotEmpty, 'next_cursor': next},
+      };
     }
+    final plugins = await project(raw['plugins'] as List, publicPage: publicPage, head: cursor.isEmpty);
     return {
       'plugins': plugins,
       'next': next,
@@ -405,19 +504,29 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
 
   @override
   Future<void> updateRepository(PluginInfo item, UpdateDecision decide) async {
-    final git=item['git'] as Map;
-    final root=GitSource.parse('https://${git['host']}/${git['repo']}');
-    final ref=git['ref'] as String;
-    final source=ref=='HEAD'?root:GitSource.parse('https://${root.host}/${root.repo}/${root.gitlab?'-/':''}tree/$ref');
-    final snapshot=await fetchGit(source);
-    final args={'kind':'local','repo':root.repo,'host':root.host,'ref':ref,'commit':snapshot.sha,
-      'bytes':snapshot.bytes,'subdir':git['subdir'],'path':git['selected']};
-    final plan=await request('repository',args);
-    if(plan['name']!=item['name'] || plan['previous']!=item['version'] || plan['revision']!=item['revision']){
+    final git = item['git'] as Map;
+    final root = GitSource.parse('https://${git['host']}/${git['repo']}');
+    final ref = git['ref'] as String;
+    final source = ref == 'HEAD'
+        ? root
+        : GitSource.parse('https://${root.host}/${root.repo}/${root.gitlab ? '-/' : ''}tree/$ref');
+    final snapshot = await fetchGit(source);
+    final args = {
+      'kind': 'local',
+      'repo': root.repo,
+      'host': root.host,
+      'ref': ref,
+      'commit': snapshot.sha,
+      'bytes': snapshot.bytes,
+      'subdir': git['subdir'],
+      'path': git['selected'],
+    };
+    final plan = await request('repository', args);
+    if (plan['name'] != item['name'] || plan['previous'] != item['version'] || plan['revision'] != item['revision']) {
       throw StateError('CONFLICT');
     }
-    if(!await decide({...plan,'commit':snapshot.sha}))return;
-    await request('repository',{...args,'confirm':plan['digest'],'expectedRevision':plan['revision']});
+    if (!await decide({...plan, 'commit': snapshot.sha})) return;
+    await request('repository', {...args, 'confirm': plan['digest'], 'expectedRevision': plan['revision']});
   }
 
   @override
@@ -439,7 +548,7 @@ class MobileAdmin implements MarketAdmin, GitUpdates, LocalUpdates, ReviewedUpda
   Future<PluginInfo> _download(String name, String version) async {
     final ticket = await _session;
     final old = _previous.remove(name);
-    final data = await accountCall('download', {'name': name, 'version': version, if (ticket != null) 'pluginSession': ticket}) as Map;
+    final data = await accountCall('download', {'name': name, 'version': version, 'pluginSession': ?ticket}) as Map;
     return {
       'kind': 'market',
       'name': name,

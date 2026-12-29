@@ -1,0 +1,4016 @@
+{
+ "before": {
+  "bundle": "c9fb75ae2c6f5eeb97ed8597060eded11cd136f2ed59d3631fe65cb375eeb538",
+  "limits": {
+   "mode": "limit",
+   "installedPluginsBeforeLimit": 127,
+   "error": "LIMIT",
+   "page51Error": "invalid_page"
+  },
+  "0": {
+   "node": {
+    "init": {
+     "first": 14.38642,
+     "repeats": [2.490087, 2.182514, 1.684121, 2.479071, 1.202775],
+     "summary": {
+      "n": 6,
+      "median": 2.479071,
+      "p95": 14.38642,
+      "max": 14.38642,
+      "min": 1.202775
+     }
+    },
+    "counts": {
+     "list_items": 0,
+     "skills_items": 1,
+     "versions_items": 0,
+     "prompt_chars": 0
+    },
+    "steady": {
+     "list": {
+      "n": 7,
+      "median": 0.049825,
+      "p95": 0.107923,
+      "max": 0.107923,
+      "min": 0.038979
+     },
+     "skills": {
+      "n": 7,
+      "median": 0.061182,
+      "p95": 0.076085,
+      "max": 0.076085,
+      "min": 0.051638
+     },
+     "versions": {
+      "n": 7,
+      "median": 0.102775,
+      "p95": 0.268736,
+      "max": 0.268736,
+      "min": 0.062244
+     },
+     "turn_prompt": {
+      "n": 7,
+      "median": 0.025509,
+      "p95": 0.047551,
+      "max": 0.047551,
+      "min": 0.0136
+     },
+     "market_read": {
+      "n": 7,
+      "median": 0.140682,
+      "p95": 0.790673,
+      "max": 0.790673,
+      "min": 0.078438
+     },
+     "market_write": {
+      "n": 5,
+      "median": 1.174944,
+      "p95": 1.84289,
+      "max": 1.84289,
+      "min": 1.065688
+     }
+    },
+    "startCounters": {
+     "fetch": 0,
+     "httpRequest": 0,
+     "httpsRequest": 0,
+     "netConnect": 0,
+     "inflateRawSync": 0,
+     "deflateRawSync": 0,
+     "createHash": 90,
+     "jsonParse": 0
+    },
+    "idle": {
+     "timers": {
+      "created": 0,
+      "cleared": 0,
+      "active": 0,
+      "intervals": 0,
+      "immediates": 0
+     },
+     "elapsedMs": 60013,
+     "cpu": {
+      "userUs": 15819,
+      "systemUs": 1017,
+      "totalMs": 16.836
+     },
+     "requestsDuringIdle": 0,
+     "countersDuringIdle": {
+      "fetch": 0,
+      "httpRequest": 0,
+      "httpsRequest": 0,
+      "netConnect": 0,
+      "inflateRawSync": 0,
+      "deflateRawSync": 0,
+      "createHash": 0,
+      "jsonParse": 0
+     }
+    },
+    "cyclesRss": 524288
+   },
+   "flutter": {
+    "open": {
+     "ms": {
+      "n": 7,
+      "min": 17.391,
+      "median": 20.092,
+      "p95": 42.628,
+      "max": 42.628,
+      "samples": [31.831, 20.092, 17.391, 18.956, 20.076, 21.241, 42.628]
+     },
+     "frames": {
+      "n": 7,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0,
+      "samples": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 328.0,
+      "median": 328.0,
+      "p95": 328.0,
+      "max": 328.0,
+      "samples": [328.0, 328.0, 328.0, 328.0, 328.0, 328.0, 328.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 77.0,
+      "median": 77.0,
+      "p95": 77.0,
+      "max": 77.0,
+      "samples": [77.0, 77.0, 77.0, 77.0, 77.0, 77.0, 77.0]
+     }
+    },
+    "scroll": {
+     "ms": {
+      "n": 7,
+      "min": 20.019,
+      "median": 28.11,
+      "p95": 45.143,
+      "max": 45.143,
+      "samples": [30.216, 33.996, 25.71, 28.11, 23.815, 20.019, 45.143]
+     },
+     "frames": {
+      "n": 7,
+      "min": 5.0,
+      "median": 5.0,
+      "p95": 5.0,
+      "max": 5.0,
+      "samples": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 297.0,
+      "median": 297.0,
+      "p95": 297.0,
+      "max": 297.0,
+      "samples": [297.0, 297.0, 297.0, 297.0, 297.0, 297.0, 297.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 72.0,
+      "median": 72.0,
+      "p95": 72.0,
+      "max": 72.0,
+      "samples": [72.0, 72.0, 72.0, 72.0, 72.0, 72.0, 72.0]
+     }
+    },
+    "calls": {
+     "plugins.marketPage": 1,
+     "plugins.versions": 1,
+     "account.status": 1,
+     "account.catalog": 1
+    },
+    "tabs": {
+     "Skills": {
+      "ms": {
+       "n": 5,
+       "min": 31.118,
+       "median": 37.496,
+       "p95": 46.196,
+       "max": 46.196,
+       "samples": [46.196, 44.821, 33.306, 31.118, 37.496]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 440.0,
+       "median": 440.0,
+       "p95": 440.0,
+       "max": 440.0,
+       "samples": [440.0, 440.0, 440.0, 440.0, 440.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1064.0,
+       "median": 1064.0,
+       "p95": 1064.0,
+       "max": 1064.0,
+       "samples": [1064.0, 1064.0, 1064.0, 1064.0, 1064.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       }
+      ]
+     },
+     "连接器": {
+      "ms": {
+       "n": 5,
+       "min": 35.969,
+       "median": 38.279,
+       "p95": 46.104,
+       "max": 46.104,
+       "samples": [46.104, 39.735, 38.279, 35.969, 36.729]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 574.0,
+       "median": 574.0,
+       "p95": 574.0,
+       "max": 574.0,
+       "samples": [574.0, 574.0, 574.0, 574.0, 574.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1171.0,
+       "median": 1171.0,
+       "p95": 1171.0,
+       "max": 1171.0,
+       "samples": [1171.0, 1171.0, 1171.0, 1171.0, 1171.0]
+      },
+      "hostDeltas": [
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       }
+      ]
+     },
+     "已安装": {
+      "ms": {
+       "n": 5,
+       "min": 29.006,
+       "median": 41.814,
+       "p95": 55.697,
+       "max": 55.697,
+       "samples": [41.814, 41.912, 29.006, 33.961, 55.697]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 502.0,
+       "median": 502.0,
+       "p95": 502.0,
+       "max": 502.0,
+       "samples": [502.0, 502.0, 502.0, 502.0, 502.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1148.0,
+       "median": 1148.0,
+       "p95": 1148.0,
+       "max": 1148.0,
+       "samples": [1148.0, 1148.0, 1148.0, 1148.0, 1148.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.list": 1
+       },
+       {
+        "plugins.list": 1
+       },
+       {
+        "plugins.list": 1
+       },
+       {
+        "plugins.list": 1
+       },
+       {
+        "plugins.list": 1
+       }
+      ]
+     },
+     "发现": {
+      "ms": {
+       "n": 5,
+       "min": 29.207,
+       "median": 36.877,
+       "p95": 47.96,
+       "max": 47.96,
+       "samples": [47.96, 30.736, 29.207, 36.877, 41.107]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 380.0,
+       "median": 380.0,
+       "p95": 380.0,
+       "max": 380.0,
+       "samples": [380.0, 380.0, 380.0, 380.0, 380.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1065.0,
+       "median": 1065.0,
+       "p95": 1065.0,
+       "max": 1065.0,
+       "samples": [1065.0, 1065.0, 1065.0, 1065.0, 1065.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "account.catalog": 1
+       }
+      ]
+     }
+    },
+    "background": {
+     "background10s": {
+      "ms": 5.709,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "resume": {
+      "ms": 1.644,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "teardown": {
+      "ms": 3.997,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+     },
+     "destroy10s": {
+      "ms": 2.77,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 700170240,
+      "rssAfter": 701292544
+     }
+    },
+    "idle": {
+     "ms": 17.773,
+     "frames": 0,
+     "builds": 0,
+     "paints": 0,
+     "hostDelta": {},
+     "hasScheduledFrame": false,
+     "transientCallbacksBefore": 0,
+     "transientCallbacksAfter": 0,
+     "timers": {
+      "created": 0,
+      "cancelled": 0,
+      "fired": 0,
+      "active": 0,
+      "labels": []
+     },
+     "framesTotal": 0,
+     "frameEvents": [],
+     "rebuiltTypes": {},
+     "osBefore": {
+      "rss": 698863616,
+      "handles": 14
+     },
+     "osAfter": {
+      "rss": 698384384,
+      "handles": 14
+     }
+    },
+    "cycles": {
+     "cycleSummary": {
+      "n": 30,
+      "min": 44.85,
+      "median": 58.054,
+      "p95": 84.208,
+      "max": 101.284,
+      "samples": [101.284, 84.208, 73.651, 76.987, 79.564, 59.496, 61.356, 64.82, 58.054, 55.498, 76.488, 58.759, 58.761, 50.518, 83.586, 63.887, 52.636, 53.805, 54.22, 51.631, 52.732, 50.883, 57.194, 60.433, 56.112, 50.066, 44.85, 49.139, 50.198, 51.138]
+     },
+     "rssStart": 740712448,
+     "rssCheckpoints": [733147136, 725516288, 725303296],
+     "rssDelta": -15933440,
+     "gc": {
+      "memory": {
+       "type": "MemoryUsage",
+       "heapUsage": 221573888,
+       "heapCapacity": 248283136,
+       "externalUsage": 132896
+      },
+      "market": 0,
+      "path": []
+     },
+     "heldBefore": 9,
+     "heldAfter": 0,
+     "handlesDelta": 0,
+     "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+     }
+    }
+   }
+  },
+  "10": {
+   "node": {
+    "init": {
+     "first": 70.057139,
+     "repeats": [25.01676, 28.605167, 60.863429, 38.703646, 19.066131],
+     "summary": {
+      "n": 6,
+      "median": 38.703646,
+      "p95": 70.057139,
+      "max": 70.057139,
+      "min": 19.066131
+     }
+    },
+    "counts": {
+     "list_items": 1,
+     "skills_items": 11,
+     "versions_items": 10,
+     "prompt_chars": 1305
+    },
+    "steady": {
+     "list": {
+      "n": 7,
+      "median": 0.061302,
+      "p95": 0.130487,
+      "max": 0.130487,
+      "min": 0.040872
+     },
+     "skills": {
+      "n": 7,
+      "median": 0.06594,
+      "p95": 0.09285,
+      "max": 0.09285,
+      "min": 0.034101
+     },
+     "versions": {
+      "n": 7,
+      "median": 0.077427,
+      "p95": 0.148965,
+      "max": 0.148965,
+      "min": 0.05935
+     },
+     "turn_prompt": {
+      "n": 7,
+      "median": 0.036635,
+      "p95": 0.110877,
+      "max": 0.110877,
+      "min": 0.014322
+     },
+     "market_read": {
+      "n": 7,
+      "median": 0.161074,
+      "p95": 0.252491,
+      "max": 0.252491,
+      "min": 0.127623
+     },
+     "view": {
+      "n": 7,
+      "median": 0.114012,
+      "p95": 17.516654,
+      "max": 17.516654,
+      "min": 0.057708
+     },
+     "market_write": {
+      "n": 5,
+      "median": 1.53718,
+      "p95": 3.745101,
+      "max": 3.745101,
+      "min": 1.439231
+     }
+    },
+    "startCounters": {
+     "fetch": 0,
+     "httpRequest": 0,
+     "httpsRequest": 0,
+     "netConnect": 0,
+     "inflateRawSync": 0,
+     "deflateRawSync": 60,
+     "createHash": 162,
+     "jsonParse": 12
+    },
+    "idle": {},
+    "cyclesRss": 393216
+   },
+   "flutter": {
+    "open": {
+     "ms": {
+      "n": 7,
+      "min": 39.144,
+      "median": 54.113,
+      "p95": 82.99,
+      "max": 82.99,
+      "samples": [54.113, 47.842, 55.81, 82.99, 56.163, 41.973, 39.144]
+     },
+     "frames": {
+      "n": 7,
+      "min": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "max": 1.0,
+      "samples": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 669.0,
+      "median": 669.0,
+      "p95": 669.0,
+      "max": 669.0,
+      "samples": [669.0, 669.0, 669.0, 669.0, 669.0, 669.0, 669.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 226.0,
+      "median": 226.0,
+      "p95": 226.0,
+      "max": 226.0,
+      "samples": [226.0, 226.0, 226.0, 226.0, 226.0, 226.0, 226.0]
+     }
+    },
+    "scroll": {
+     "ms": {
+      "n": 7,
+      "min": 63.148,
+      "median": 65.586,
+      "p95": 105.774,
+      "max": 105.774,
+      "samples": [63.479, 65.088, 74.16, 63.148, 65.586, 104.43, 105.774]
+     },
+     "frames": {
+      "n": 7,
+      "min": 6.0,
+      "median": 6.0,
+      "p95": 6.0,
+      "max": 6.0,
+      "samples": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 945.0,
+      "median": 945.0,
+      "p95": 945.0,
+      "max": 945.0,
+      "samples": [945.0, 945.0, 945.0, 945.0, 945.0, 945.0, 945.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 314.0,
+      "median": 314.0,
+      "p95": 314.0,
+      "max": 314.0,
+      "samples": [314.0, 314.0, 314.0, 314.0, 314.0, 314.0, 314.0]
+     }
+    },
+    "calls": {
+     "plugins.marketPage": 1,
+     "plugins.versions": 1,
+     "account.status": 1,
+     "plugins.list": 1,
+     "ubuntu.status": 1,
+     "account.catalog": 1
+    },
+    "tabs": {
+     "Skills": {
+      "ms": {
+       "n": 5,
+       "min": 85.81,
+       "median": 98.658,
+       "p95": 137.373,
+       "max": 137.373,
+       "samples": [137.373, 98.658, 119.537, 85.81, 87.814]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 940.0,
+       "median": 940.0,
+       "p95": 940.0,
+       "max": 940.0,
+       "samples": [940.0, 940.0, 940.0, 940.0, 940.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1267.0,
+       "median": 1267.0,
+       "p95": 1267.0,
+       "max": 1267.0,
+       "samples": [1267.0, 1267.0, 1267.0, 1267.0, 1267.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       }
+      ]
+     },
+     "连接器": {
+      "ms": {
+       "n": 5,
+       "min": 41.419,
+       "median": 64.631,
+       "p95": 100.958,
+       "max": 100.958,
+       "samples": [100.958, 71.185, 64.31, 64.631, 41.419]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 656.0,
+       "median": 656.0,
+       "p95": 656.0,
+       "max": 656.0,
+       "samples": [656.0, 656.0, 656.0, 656.0, 656.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1216.0,
+       "median": 1216.0,
+       "p95": 1216.0,
+       "max": 1216.0,
+       "samples": [1216.0, 1216.0, 1216.0, 1216.0, 1216.0]
+      },
+      "hostDeltas": [
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       }
+      ]
+     },
+     "已安装": {
+      "ms": {
+       "n": 5,
+       "min": 45.792,
+       "median": 64.495,
+       "p95": 100.617,
+       "max": 100.617,
+       "samples": [100.617, 54.212, 64.495, 45.792, 74.723]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 667.0,
+       "median": 667.0,
+       "p95": 667.0,
+       "max": 667.0,
+       "samples": [667.0, 667.0, 667.0, 667.0, 667.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1232.0,
+       "median": 1232.0,
+       "p95": 1232.0,
+       "max": 1232.0,
+       "samples": [1232.0, 1232.0, 1232.0, 1232.0, 1232.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       }
+      ]
+     },
+     "发现": {
+      "ms": {
+       "n": 5,
+       "min": 73.92,
+       "median": 88.102,
+       "p95": 114.349,
+       "max": 114.349,
+       "samples": [107.491, 88.102, 114.349, 83.857, 73.92]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 720.0,
+       "median": 720.0,
+       "p95": 720.0,
+       "max": 720.0,
+       "samples": [720.0, 720.0, 720.0, 720.0, 720.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1240.0,
+       "median": 1240.0,
+       "p95": 1240.0,
+       "max": 1240.0,
+       "samples": [1240.0, 1240.0, 1240.0, 1240.0, 1240.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       }
+      ]
+     }
+    },
+    "background": {
+     "background10s": {
+      "ms": 3.795,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "resume": {
+      "ms": 1.893,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "teardown": {
+      "ms": 6.347,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+     },
+     "destroy10s": {
+      "ms": 3.226,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 721305600,
+      "rssAfter": 721317888
+     }
+    },
+    "idle": null,
+    "cycles": {
+     "cycleSummary": {
+      "n": 30,
+      "min": 67.121,
+      "median": 82.893,
+      "p95": 130.871,
+      "max": 131.154,
+      "samples": [130.871, 131.154, 99.981, 85.93, 83.033, 86.992, 91.525, 97.758, 89.097, 74.689, 82.893, 80.486, 87.913, 79.028, 80.084, 116.242, 86.404, 68.095, 69.786, 69.075, 75.607, 68.851, 72.95, 67.121, 71.065, 74.442, 124.597, 83.105, 69.768, 74.936]
+     },
+     "rssStart": 744669184,
+     "rssCheckpoints": [739647488, 746549248, 746213376],
+     "rssDelta": 1544192,
+     "gc": {
+      "memory": {
+       "type": "MemoryUsage",
+       "heapUsage": 223078832,
+       "heapCapacity": 258768896,
+       "externalUsage": 132896
+      },
+      "market": 0,
+      "path": []
+     },
+     "heldBefore": 4,
+     "heldAfter": 0,
+     "handlesDelta": 0,
+     "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+     }
+    }
+   }
+  },
+  "100": {
+   "node": {
+    "init": {
+     "first": 238.718595,
+     "repeats": [159.042666, 135.606569, 137.10595, 77.3673, 83.212901],
+     "summary": {
+      "n": 6,
+      "median": 137.10595,
+      "p95": 238.718595,
+      "max": 238.718595,
+      "min": 77.3673
+     }
+    },
+    "counts": {
+     "list_items": 2,
+     "skills_items": 101,
+     "versions_items": 100,
+     "prompt_chars": 6273
+    },
+    "steady": {
+     "list": {
+      "n": 7,
+      "median": 0.060591,
+      "p95": 0.170367,
+      "max": 0.170367,
+      "min": 0.044848
+     },
+     "skills": {
+      "n": 7,
+      "median": 0.076084,
+      "p95": 0.136857,
+      "max": 0.136857,
+      "min": 0.067451
+     },
+     "versions": {
+      "n": 7,
+      "median": 0.133892,
+      "p95": 0.259812,
+      "max": 0.259812,
+      "min": 0.081192
+     },
+     "turn_prompt": {
+      "n": 7,
+      "median": 0.016144,
+      "p95": 0.052349,
+      "max": 0.052349,
+      "min": 0.01317
+     },
+     "market_read": {
+      "n": 7,
+      "median": 0.217879,
+      "p95": 29.848448,
+      "max": 29.848448,
+      "min": 0.091748
+     },
+     "view": {
+      "n": 7,
+      "median": 0.047271,
+      "p95": 0.114503,
+      "max": 0.114503,
+      "min": 0.042054
+     },
+     "market_write": {
+      "n": 5,
+      "median": 1.803642,
+      "p95": 3.228872,
+      "max": 3.228872,
+      "min": 1.585202
+     }
+    },
+    "startCounters": {
+     "fetch": 0,
+     "httpRequest": 0,
+     "httpsRequest": 0,
+     "netConnect": 0,
+     "inflateRawSync": 0,
+     "deflateRawSync": 600,
+     "createHash": 714,
+     "jsonParse": 24
+    },
+    "idle": {
+     "timers": {
+      "created": 0,
+      "cleared": 0,
+      "active": 0,
+      "intervals": 0,
+      "immediates": 0
+     },
+     "elapsedMs": 60015,
+     "cpu": {
+      "userUs": 12233,
+      "systemUs": 4271,
+      "totalMs": 16.504
+     },
+     "requestsDuringIdle": 0,
+     "countersDuringIdle": {
+      "fetch": 0,
+      "httpRequest": 0,
+      "httpsRequest": 0,
+      "netConnect": 0,
+      "inflateRawSync": 0,
+      "deflateRawSync": 0,
+      "createHash": 0,
+      "jsonParse": 0
+     }
+    },
+    "cyclesRss": 917504
+   },
+   "flutter": {
+    "open": {
+     "ms": {
+      "n": 7,
+      "min": 34.703,
+      "median": 41.626,
+      "p95": 48.636,
+      "max": 48.636,
+      "samples": [45.316, 48.636, 47.027, 38.217, 37.68, 34.703, 41.626]
+     },
+     "frames": {
+      "n": 7,
+      "min": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "max": 1.0,
+      "samples": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 669.0,
+      "median": 669.0,
+      "p95": 669.0,
+      "max": 669.0,
+      "samples": [669.0, 669.0, 669.0, 669.0, 669.0, 669.0, 669.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 226.0,
+      "median": 226.0,
+      "p95": 226.0,
+      "max": 226.0,
+      "samples": [226.0, 226.0, 226.0, 226.0, 226.0, 226.0, 226.0]
+     }
+    },
+    "scroll": {
+     "ms": {
+      "n": 7,
+      "min": 135.372,
+      "median": 171.703,
+      "p95": 197.377,
+      "max": 197.377,
+      "samples": [197.377, 191.576, 153.256, 194.369, 171.703, 140.874, 135.372]
+     },
+     "frames": {
+      "n": 7,
+      "min": 6.0,
+      "median": 6.0,
+      "p95": 6.0,
+      "max": 6.0,
+      "samples": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 3435.0,
+      "median": 3435.0,
+      "p95": 3435.0,
+      "max": 3435.0,
+      "samples": [3435.0, 3435.0, 3435.0, 3435.0, 3435.0, 3435.0, 3435.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 512.0,
+      "median": 512.0,
+      "p95": 512.0,
+      "max": 512.0,
+      "samples": [512.0, 512.0, 512.0, 512.0, 512.0, 512.0, 512.0]
+     }
+    },
+    "calls": {
+     "plugins.marketPage": 2,
+     "plugins.versions": 2,
+     "account.status": 2,
+     "plugins.list": 1,
+     "ubuntu.status": 1,
+     "account.catalog": 2
+    },
+    "tabs": {
+     "Skills": {
+      "ms": {
+       "n": 5,
+       "min": 54.726,
+       "median": 57.247,
+       "p95": 75.526,
+       "max": 75.526,
+       "samples": [75.526, 59.941, 55.05, 54.726, 57.247]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 940.0,
+       "median": 940.0,
+       "p95": 940.0,
+       "max": 940.0,
+       "samples": [940.0, 940.0, 940.0, 940.0, 940.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1267.0,
+       "median": 1267.0,
+       "p95": 1267.0,
+       "max": 1267.0,
+       "samples": [1267.0, 1267.0, 1267.0, 1267.0, 1267.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       }
+      ]
+     },
+     "连接器": {
+      "ms": {
+       "n": 5,
+       "min": 37.581,
+       "median": 39.411,
+       "p95": 91.545,
+       "max": 91.545,
+       "samples": [91.545, 79.183, 37.79, 39.411, 37.581]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 738.0,
+       "median": 738.0,
+       "p95": 738.0,
+       "max": 738.0,
+       "samples": [738.0, 738.0, 738.0, 738.0, 738.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1261.0,
+       "median": 1261.0,
+       "p95": 1261.0,
+       "max": 1261.0,
+       "samples": [1261.0, 1261.0, 1261.0, 1261.0, 1261.0]
+      },
+      "hostDeltas": [
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       }
+      ]
+     },
+     "已安装": {
+      "ms": {
+       "n": 5,
+       "min": 32.239,
+       "median": 36.304,
+       "p95": 47.924,
+       "max": 47.924,
+       "samples": [47.924, 45.057, 32.239, 36.304, 35.71]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 667.0,
+       "median": 667.0,
+       "p95": 667.0,
+       "max": 667.0,
+       "samples": [667.0, 667.0, 667.0, 667.0, 667.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1232.0,
+       "median": 1232.0,
+       "p95": 1232.0,
+       "max": 1232.0,
+       "samples": [1232.0, 1232.0, 1232.0, 1232.0, 1232.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       }
+      ]
+     },
+     "发现": {
+      "ms": {
+       "n": 5,
+       "min": 42.097,
+       "median": 51.027,
+       "p95": 71.256,
+       "max": 71.256,
+       "samples": [52.139, 71.256, 51.027, 42.097, 44.294]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 765.0,
+       "median": 765.0,
+       "p95": 765.0,
+       "max": 765.0,
+       "samples": [765.0, 765.0, 765.0, 765.0, 765.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1240.0,
+       "median": 1240.0,
+       "p95": 1240.0,
+       "max": 1240.0,
+       "samples": [1240.0, 1240.0, 1240.0, 1240.0, 1240.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       }
+      ]
+     }
+    },
+    "background": {
+     "background10s": {
+      "ms": 3.761,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "resume": {
+      "ms": 5.139,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "teardown": {
+      "ms": 4.464,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+     },
+     "destroy10s": {
+      "ms": 3.208,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 733089792,
+      "rssAfter": 733642752
+     }
+    },
+    "idle": {
+     "ms": 19.847,
+     "frames": 0,
+     "builds": 0,
+     "paints": 0,
+     "hostDelta": {},
+     "hasScheduledFrame": false,
+     "transientCallbacksBefore": 0,
+     "transientCallbacksAfter": 0,
+     "timers": {
+      "created": 0,
+      "cancelled": 0,
+      "fired": 0,
+      "active": 0,
+      "labels": []
+     },
+     "framesTotal": 0,
+     "frameEvents": [],
+     "rebuiltTypes": {},
+     "osBefore": {
+      "rss": 729595904,
+      "handles": 14
+     },
+     "osAfter": {
+      "rss": 729649152,
+      "handles": 14
+     }
+    },
+    "cycles": {
+     "cycleSummary": {
+      "n": 30,
+      "min": 62.894,
+      "median": 77.757,
+      "p95": 116.469,
+      "max": 116.568,
+      "samples": [89.866, 80.776, 116.568, 84.673, 74.392, 81.471, 77.296, 76.356, 73.802, 86.592, 82.832, 86.111, 114.313, 80.644, 72.652, 77.757, 72.157, 80.495, 68.497, 62.958, 62.894, 80.908, 80.106, 72.952, 71.161, 65.808, 116.469, 67.546, 64.81, 63.022]
+     },
+     "rssStart": 740499456,
+     "rssCheckpoints": [744464384, 744644608, 753270784],
+     "rssDelta": 12771328,
+     "gc": {
+      "memory": {
+       "type": "MemoryUsage",
+       "heapUsage": 223593024,
+       "heapCapacity": 257720320,
+       "externalUsage": 132896
+      },
+      "market": 0,
+      "path": []
+     },
+     "heldBefore": 2,
+     "heldAfter": 0,
+     "handlesDelta": 0,
+     "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+     }
+    }
+   }
+  },
+  "1000": {
+   "node": {
+    "init": {
+     "first": 724.167185,
+     "repeats": [633.210545, 731.886004, 474.706904, 473.616188, 457.932821],
+     "summary": {
+      "n": 6,
+      "median": 633.210545,
+      "p95": 731.886004,
+      "max": 731.886004,
+      "min": 457.932821
+     }
+    },
+    "counts": {
+     "list_items": 20,
+     "skills_items": 1001,
+     "versions_items": 1000,
+     "prompt_chars": 6273
+    },
+    "steady": {
+     "list": {
+      "n": 7,
+      "median": 0.110196,
+      "p95": 0.140422,
+      "max": 0.140422,
+      "min": 0.080221
+     },
+     "skills": {
+      "n": 7,
+      "median": 0.349597,
+      "p95": 3.13434,
+      "max": 3.13434,
+      "min": 0.319462
+     },
+     "versions": {
+      "n": 7,
+      "median": 0.346773,
+      "p95": 0.415517,
+      "max": 0.415517,
+      "min": 0.337199
+     },
+     "turn_prompt": {
+      "n": 7,
+      "median": 0.018047,
+      "p95": 0.053851,
+      "max": 0.053851,
+      "min": 0.012389
+     },
+     "market_read": {
+      "n": 7,
+      "median": 0.150106,
+      "p95": 1.07376,
+      "max": 1.07376,
+      "min": 0.108154
+     },
+     "view": {
+      "n": 7,
+      "median": 0.181564,
+      "p95": 0.281454,
+      "max": 0.281454,
+      "min": 0.169366
+     },
+     "market_write": {
+      "n": 5,
+      "median": 2.198007,
+      "p95": 3.265828,
+      "max": 3.265828,
+      "min": 1.375596
+     }
+    },
+    "startCounters": {
+     "fetch": 0,
+     "httpRequest": 0,
+     "httpsRequest": 0,
+     "netConnect": 0,
+     "inflateRawSync": 0,
+     "deflateRawSync": 6000,
+     "createHash": 6330,
+     "jsonParse": 240
+    },
+    "idle": {},
+    "cyclesRss": 19136512
+   },
+   "flutter": {
+    "open": {
+     "ms": {
+      "n": 7,
+      "min": 52.538,
+      "median": 60.357,
+      "p95": 135.387,
+      "max": 135.387,
+      "samples": [62.734, 135.387, 70.171, 60.357, 52.538, 57.542, 56.236]
+     },
+     "frames": {
+      "n": 7,
+      "min": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "max": 1.0,
+      "samples": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 714.0,
+      "median": 714.0,
+      "p95": 714.0,
+      "max": 714.0,
+      "samples": [714.0, 714.0, 714.0, 714.0, 714.0, 714.0, 714.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 253.0,
+      "median": 253.0,
+      "p95": 253.0,
+      "max": 253.0,
+      "samples": [253.0, 253.0, 253.0, 253.0, 253.0, 253.0, 253.0]
+     }
+    },
+    "scroll": {
+     "ms": {
+      "n": 7,
+      "min": 136.461,
+      "median": 190.291,
+      "p95": 220.976,
+      "max": 220.976,
+      "samples": [202.306, 190.291, 220.976, 191.406, 141.308, 136.461, 136.99]
+     },
+     "frames": {
+      "n": 7,
+      "min": 6.0,
+      "median": 6.0,
+      "p95": 6.0,
+      "max": 6.0,
+      "samples": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 3297.0,
+      "median": 3297.0,
+      "p95": 3297.0,
+      "max": 3297.0,
+      "samples": [3297.0, 3297.0, 3297.0, 3297.0, 3297.0, 3297.0, 3297.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 514.0,
+      "median": 514.0,
+      "p95": 514.0,
+      "max": 514.0,
+      "samples": [514.0, 514.0, 514.0, 514.0, 514.0, 514.0, 514.0]
+     }
+    },
+    "calls": {
+     "plugins.marketPage": 2,
+     "plugins.versions": 2,
+     "account.status": 2,
+     "plugins.list": 1,
+     "ubuntu.status": 1,
+     "account.catalog": 2
+    },
+    "tabs": {
+     "Skills": {
+      "ms": {
+       "n": 5,
+       "min": 64.579,
+       "median": 79.845,
+       "p95": 107.644,
+       "max": 107.644,
+       "samples": [79.845, 81.187, 64.579, 65.634, 107.644]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 940.0,
+       "median": 940.0,
+       "p95": 940.0,
+       "max": 940.0,
+       "samples": [940.0, 940.0, 940.0, 940.0, 940.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1267.0,
+       "median": 1267.0,
+       "p95": 1267.0,
+       "max": 1267.0,
+       "samples": [1267.0, 1267.0, 1267.0, 1267.0, 1267.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       }
+      ]
+     },
+     "连接器": {
+      "ms": {
+       "n": 5,
+       "min": 59.747,
+       "median": 65.494,
+       "p95": 74.015,
+       "max": 74.015,
+       "samples": [72.554, 65.494, 63.758, 59.747, 74.015]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 1066.0,
+       "median": 1066.0,
+       "p95": 1066.0,
+       "max": 1066.0,
+       "samples": [1066.0, 1066.0, 1066.0, 1066.0, 1066.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1396.0,
+       "median": 1396.0,
+       "p95": 1396.0,
+       "max": 1396.0,
+       "samples": [1396.0, 1396.0, 1396.0, 1396.0, 1396.0]
+      },
+      "hostDeltas": [
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       }
+      ]
+     },
+     "已安装": {
+      "ms": {
+       "n": 5,
+       "min": 43.28,
+       "median": 47.91,
+       "p95": 55.578,
+       "max": 55.578,
+       "samples": [53.408, 47.91, 43.827, 43.28, 55.578]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 667.0,
+       "median": 667.0,
+       "p95": 667.0,
+       "max": 667.0,
+       "samples": [667.0, 667.0, 667.0, 667.0, 667.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1232.0,
+       "median": 1232.0,
+       "p95": 1232.0,
+       "max": 1232.0,
+       "samples": [1232.0, 1232.0, 1232.0, 1232.0, 1232.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       }
+      ]
+     },
+     "发现": {
+      "ms": {
+       "n": 5,
+       "min": 46.858,
+       "median": 52.966,
+       "p95": 57.469,
+       "max": 57.469,
+       "samples": [57.469, 52.966, 57.054, 46.858, 48.645]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 810.0,
+       "median": 810.0,
+       "p95": 810.0,
+       "max": 810.0,
+       "samples": [810.0, 810.0, 810.0, 810.0, 810.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1240.0,
+       "median": 1240.0,
+       "p95": 1240.0,
+       "max": 1240.0,
+       "samples": [1240.0, 1240.0, 1240.0, 1240.0, 1240.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "plugins.marketPage": 1,
+        "plugins.versions": 1,
+        "account.status": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       }
+      ]
+     }
+    },
+    "background": {
+     "background10s": {
+      "ms": 4.0,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "resume": {
+      "ms": 1.125,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "teardown": {
+      "ms": 4.737,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+     },
+     "destroy10s": {
+      "ms": 4.722,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 749252608,
+      "rssAfter": 751796224
+     }
+    },
+    "idle": null,
+    "cycles": {
+     "cycleSummary": {
+      "n": 30,
+      "min": 68.987,
+      "median": 88.113,
+      "p95": 107.021,
+      "max": 108.535,
+      "samples": [102.114, 91.923, 83.523, 88.113, 83.999, 97.695, 88.389, 83.77, 81.485, 107.021, 95.813, 100.81, 68.987, 74.665, 70.762, 93.507, 80.121, 99.33, 79.851, 99.049, 108.535, 91.216, 101.914, 77.591, 82.109, 83.348, 87.707, 80.297, 105.059, 82.774]
+     },
+     "rssStart": 741523456,
+     "rssCheckpoints": [743608320, 755773440, 760909824],
+     "rssDelta": 19386368,
+     "gc": {
+      "memory": {
+       "type": "MemoryUsage",
+       "heapUsage": 223448288,
+       "heapCapacity": 267157504,
+       "externalUsage": 132896
+      },
+      "market": 0,
+      "path": []
+     },
+     "heldBefore": 15,
+     "heldAfter": 0,
+     "handlesDelta": 0,
+     "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+     }
+    }
+   }
+  },
+  "repeat1000": {
+   "cycleSummary": {
+    "n": 30,
+    "min": 71.786,
+    "median": 90.065,
+    "p95": 141.249,
+    "max": 186.994,
+    "samples": [141.249, 186.994, 126.279, 111.08, 118.932, 116.557, 98.85, 97.259, 96.876, 91.203, 94.144, 96.323, 89.342, 84.605, 95.066, 87.151, 91.001, 90.065, 89.973, 78.253, 80.223, 86.092, 80.715, 75.725, 74.71, 74.354, 71.786, 88.269, 73.253, 80.514]
+   },
+   "rssDelta": 118034432,
+   "heldBefore": 13,
+   "heldAfter": 0,
+   "gc": {
+    "memory": {
+     "type": "MemoryUsage",
+     "heapUsage": 206258560,
+     "heapCapacity": 257720320,
+     "externalUsage": 132896
+    },
+    "market": 0,
+    "path": []
+   },
+   "handlesDelta": 0
+  }
+ },
+ "after": {
+  "bundle": "7a783f79a3c5c722c4047ae93804e43bc26e91fb12d92bda6f7729360ec07cf5",
+  "limits": {
+   "mode": "limit",
+   "installedPluginsBeforeLimit": 127,
+   "error": "LIMIT",
+   "page51Error": "invalid_page"
+  },
+  "0": {
+   "node": {
+    "init": {
+     "first": 26.196111,
+     "repeats": [2.683289, 2.14049, 1.651011, 2.649337, 1.365261],
+     "summary": {
+      "n": 6,
+      "median": 2.649337,
+      "p95": 26.196111,
+      "max": 26.196111,
+      "min": 1.365261
+     }
+    },
+    "counts": {
+     "list_items": 0,
+     "skills_items": 1,
+     "versions_items": 0,
+     "prompt_chars": 0
+    },
+    "steady": {
+     "list": {
+      "n": 7,
+      "median": 0.060732,
+      "p95": 0.135775,
+      "max": 0.135775,
+      "min": 0.03996
+     },
+     "skills": {
+      "n": 7,
+      "median": 0.027111,
+      "p95": 0.173261,
+      "max": 0.173261,
+      "min": 0.024627
+     },
+     "versions": {
+      "n": 7,
+      "median": 0.048353,
+      "p95": 0.406513,
+      "max": 0.406513,
+      "min": 0.027852
+     },
+     "turn_prompt": {
+      "n": 7,
+      "median": 0.007531,
+      "p95": 0.038348,
+      "max": 0.038348,
+      "min": 0.004917
+     },
+     "market_read": {
+      "n": 7,
+      "median": 0.079019,
+      "p95": 0.345261,
+      "max": 0.345261,
+      "min": 0.036204
+     },
+     "market_write": {
+      "n": 5,
+      "median": 0.068253,
+      "p95": 2.205559,
+      "max": 2.205559,
+      "min": 0.051047
+     }
+    },
+    "startCounters": {
+     "fetch": 0,
+     "httpRequest": 0,
+     "httpsRequest": 0,
+     "netConnect": 0,
+     "inflateRawSync": 0,
+     "deflateRawSync": 0,
+     "createHash": 90,
+     "jsonParse": 0
+    },
+    "idle": {
+     "timers": {
+      "created": 0,
+      "cleared": 0,
+      "active": 0,
+      "intervals": 0,
+      "immediates": 0
+     },
+     "elapsedMs": 60007,
+     "cpu": {
+      "userUs": 4297,
+      "systemUs": 2894,
+      "totalMs": 7.191
+     },
+     "requestsDuringIdle": 0,
+     "countersDuringIdle": {
+      "fetch": 0,
+      "httpRequest": 0,
+      "httpsRequest": 0,
+      "netConnect": 0,
+      "inflateRawSync": 0,
+      "deflateRawSync": 0,
+      "createHash": 0,
+      "jsonParse": 0
+     }
+    },
+    "cyclesRss": 655360
+   },
+   "flutter": {
+    "open": {
+     "ms": {
+      "n": 7,
+      "min": 11.605,
+      "median": 13.878,
+      "p95": 15.16,
+      "max": 15.16,
+      "samples": [14.25, 12.354, 13.878, 12.799, 11.605, 15.16, 14.03]
+     },
+     "frames": {
+      "n": 7,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "max": 0.0,
+      "samples": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 225.0,
+      "median": 225.0,
+      "p95": 225.0,
+      "max": 225.0,
+      "samples": [225.0, 225.0, 225.0, 225.0, 225.0, 225.0, 225.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 77.0,
+      "median": 77.0,
+      "p95": 77.0,
+      "max": 77.0,
+      "samples": [77.0, 77.0, 77.0, 77.0, 77.0, 77.0, 77.0]
+     }
+    },
+    "scroll": {
+     "ms": {
+      "n": 7,
+      "min": 17.988,
+      "median": 22.269,
+      "p95": 27.695,
+      "max": 27.695,
+      "samples": [25.38, 20.722, 27.695, 22.269, 17.988, 24.242, 18.766]
+     },
+     "frames": {
+      "n": 7,
+      "min": 5.0,
+      "median": 5.0,
+      "p95": 5.0,
+      "max": 5.0,
+      "samples": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 186.0,
+      "median": 186.0,
+      "p95": 186.0,
+      "max": 186.0,
+      "samples": [186.0, 186.0, 186.0, 186.0, 186.0, 186.0, 186.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 72.0,
+      "median": 72.0,
+      "p95": 72.0,
+      "max": 72.0,
+      "samples": [72.0, 72.0, 72.0, 72.0, 72.0, 72.0, 72.0]
+     }
+    },
+    "calls": {
+     "account.status": 1,
+     "plugins.versions": 1,
+     "account.catalog": 1
+    },
+    "tabs": {
+     "Skills": {
+      "ms": {
+       "n": 5,
+       "min": 32.808,
+       "median": 34.372,
+       "p95": 50.02,
+       "max": 50.02,
+       "samples": [34.372, 50.02, 32.808, 35.445, 34.036]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 440.0,
+       "median": 440.0,
+       "p95": 440.0,
+       "max": 440.0,
+       "samples": [440.0, 440.0, 440.0, 440.0, 440.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1064.0,
+       "median": 1064.0,
+       "p95": 1064.0,
+       "max": 1064.0,
+       "samples": [1064.0, 1064.0, 1064.0, 1064.0, 1064.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       }
+      ]
+     },
+     "连接器": {
+      "ms": {
+       "n": 5,
+       "min": 26.841,
+       "median": 31.361,
+       "p95": 51.218,
+       "max": 51.218,
+       "samples": [26.841, 51.218, 33.025, 31.361, 27.029]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 388.0,
+       "median": 388.0,
+       "p95": 388.0,
+       "max": 388.0,
+       "samples": [388.0, 388.0, 388.0, 388.0, 388.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1036.0,
+       "median": 1036.0,
+       "p95": 1036.0,
+       "max": 1036.0,
+       "samples": [1036.0, 1036.0, 1036.0, 1036.0, 1036.0]
+      },
+      "hostDeltas": [
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       }
+      ]
+     },
+     "已安装": {
+      "ms": {
+       "n": 5,
+       "min": 29.951,
+       "median": 30.228,
+       "p95": 42.54,
+       "max": 42.54,
+       "samples": [29.951, 42.54, 30.005, 32.786, 30.228]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 502.0,
+       "median": 502.0,
+       "p95": 502.0,
+       "max": 502.0,
+       "samples": [502.0, 502.0, 502.0, 502.0, 502.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1148.0,
+       "median": 1148.0,
+       "p95": 1148.0,
+       "max": 1148.0,
+       "samples": [1148.0, 1148.0, 1148.0, 1148.0, 1148.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.list": 1
+       },
+       {
+        "plugins.list": 1
+       },
+       {
+        "plugins.list": 1
+       },
+       {
+        "plugins.list": 1
+       },
+       {
+        "plugins.list": 1
+       }
+      ]
+     },
+     "发现": {
+      "ms": {
+       "n": 5,
+       "min": 27.926,
+       "median": 32.349,
+       "p95": 42.807,
+       "max": 42.807,
+       "samples": [42.807, 32.349, 34.998, 31.529, 27.926]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 380.0,
+       "median": 380.0,
+       "p95": 380.0,
+       "max": 380.0,
+       "samples": [380.0, 380.0, 380.0, 380.0, 380.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1065.0,
+       "median": 1065.0,
+       "p95": 1065.0,
+       "max": 1065.0,
+       "samples": [1065.0, 1065.0, 1065.0, 1065.0, 1065.0]
+      },
+      "hostDeltas": [
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "account.catalog": 1
+       }
+      ]
+     }
+    },
+    "background": {
+     "background10s": {
+      "ms": 4.374,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "resume": {
+      "ms": 1.088,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "teardown": {
+      "ms": 5.011,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+     },
+     "destroy10s": {
+      "ms": 5.071,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 702058496,
+      "rssAfter": 702382080
+     }
+    },
+    "idle": {
+     "ms": 21.781,
+     "frames": 0,
+     "builds": 0,
+     "paints": 0,
+     "hostDelta": {},
+     "hasScheduledFrame": false,
+     "transientCallbacksBefore": 0,
+     "transientCallbacksAfter": 0,
+     "timers": {
+      "created": 0,
+      "cancelled": 0,
+      "fired": 0,
+      "active": 0,
+      "labels": []
+     },
+     "framesTotal": 0,
+     "frameEvents": [],
+     "rebuiltTypes": {},
+     "osBefore": {
+      "rss": 701075456,
+      "handles": 14
+     },
+     "osAfter": {
+      "rss": 701030400,
+      "handles": 14
+     }
+    },
+    "cycles": {
+     "cycleSummary": {
+      "n": 30,
+      "min": 52.567,
+      "median": 63.376,
+      "p95": 72.725,
+      "max": 103.345,
+      "samples": [72.725, 65.735, 69.335, 65.702, 64.773, 59.786, 65.433, 68.373, 58.397, 54.053, 60.069, 58.11, 63.376, 56.169, 54.729, 66.816, 62.958, 63.614, 54.74, 52.567, 53.184, 55.25, 64.671, 71.891, 58.464, 58.446, 72.683, 103.345, 67.567, 56.738]
+     },
+     "rssStart": 704835584,
+     "rssCheckpoints": [721547264, 722755584, 726257664],
+     "rssDelta": 21422080,
+     "gc": {
+      "memory": {
+       "type": "MemoryUsage",
+       "heapUsage": 221277408,
+       "heapCapacity": 251428864,
+       "externalUsage": 132896
+      },
+      "market": 0,
+      "path": []
+     },
+     "heldBefore": 3,
+     "heldAfter": 0,
+     "handlesDelta": 0,
+     "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+     }
+    }
+   }
+  },
+  "10": {
+   "node": {
+    "init": {
+     "first": 13.952615,
+     "repeats": [2.739535, 1.813867, 1.372281, 3.12802, 1.317999],
+     "summary": {
+      "n": 6,
+      "median": 2.739535,
+      "p95": 13.952615,
+      "max": 13.952615,
+      "min": 1.317999
+     }
+    },
+    "counts": {
+     "list_items": 1,
+     "skills_items": 11,
+     "versions_items": 10,
+     "prompt_chars": 1305
+    },
+    "steady": {
+     "list": {
+      "n": 7,
+      "median": 0.068474,
+      "p95": 0.101613,
+      "max": 0.101613,
+      "min": 0.051588
+     },
+     "skills": {
+      "n": 7,
+      "median": 0.034682,
+      "p95": 0.127141,
+      "max": 0.127141,
+      "min": 0.030176
+     },
+     "versions": {
+      "n": 7,
+      "median": 0.049685,
+      "p95": 0.159742,
+      "max": 0.159742,
+      "min": 0.04603
+     },
+     "turn_prompt": {
+      "n": 7,
+      "median": 0.023616,
+      "p95": 0.104678,
+      "max": 0.104678,
+      "min": 0.014362
+     },
+     "market_read": {
+      "n": 7,
+      "median": 0.068744,
+      "p95": 0.149235,
+      "max": 0.149235,
+      "min": 0.05996
+     },
+     "view": {
+      "n": 7,
+      "median": 0.063375,
+      "p95": 0.121873,
+      "max": 0.121873,
+      "min": 0.053922
+     },
+     "market_write": {
+      "n": 5,
+      "median": 0.073211,
+      "p95": 0.228855,
+      "max": 0.228855,
+      "min": 0.066
+     }
+    },
+    "startCounters": {
+     "fetch": 0,
+     "httpRequest": 0,
+     "httpsRequest": 0,
+     "netConnect": 0,
+     "inflateRawSync": 0,
+     "deflateRawSync": 0,
+     "createHash": 108,
+     "jsonParse": 12
+    },
+    "idle": {},
+    "cyclesRss": 655360
+   },
+   "flutter": {
+    "open": {
+     "ms": {
+      "n": 7,
+      "min": 35.309,
+      "median": 42.848,
+      "p95": 47.32,
+      "max": 47.32,
+      "samples": [47.32, 46.337, 38.749, 46.152, 42.848, 38.107, 35.309]
+     },
+     "frames": {
+      "n": 7,
+      "min": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "max": 1.0,
+      "samples": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 566.0,
+      "median": 566.0,
+      "p95": 566.0,
+      "max": 566.0,
+      "samples": [566.0, 566.0, 566.0, 566.0, 566.0, 566.0, 566.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 226.0,
+      "median": 226.0,
+      "p95": 226.0,
+      "max": 226.0,
+      "samples": [226.0, 226.0, 226.0, 226.0, 226.0, 226.0, 226.0]
+     }
+    },
+    "scroll": {
+     "ms": {
+      "n": 7,
+      "min": 47.271,
+      "median": 48.774,
+      "p95": 73.385,
+      "max": 73.385,
+      "samples": [52.478, 48.774, 51.792, 73.385, 48.157, 47.666, 47.271]
+     },
+     "frames": {
+      "n": 7,
+      "min": 6.0,
+      "median": 6.0,
+      "p95": 6.0,
+      "max": 6.0,
+      "samples": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 834.0,
+      "median": 834.0,
+      "p95": 834.0,
+      "max": 834.0,
+      "samples": [834.0, 834.0, 834.0, 834.0, 834.0, 834.0, 834.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 314.0,
+      "median": 314.0,
+      "p95": 314.0,
+      "max": 314.0,
+      "samples": [314.0, 314.0, 314.0, 314.0, 314.0, 314.0, 314.0]
+     }
+    },
+    "calls": {
+     "account.status": 1,
+     "plugins.versions": 1,
+     "plugins.list": 1,
+     "ubuntu.status": 1,
+     "account.catalog": 1
+    },
+    "tabs": {
+     "Skills": {
+      "ms": {
+       "n": 5,
+       "min": 51.976,
+       "median": 56.128,
+       "p95": 71.577,
+       "max": 71.577,
+       "samples": [71.577, 58.671, 56.128, 52.479, 51.976]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 940.0,
+       "median": 940.0,
+       "p95": 940.0,
+       "max": 940.0,
+       "samples": [940.0, 940.0, 940.0, 940.0, 940.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1267.0,
+       "median": 1267.0,
+       "p95": 1267.0,
+       "max": 1267.0,
+       "samples": [1267.0, 1267.0, 1267.0, 1267.0, 1267.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       }
+      ]
+     },
+     "连接器": {
+      "ms": {
+       "n": 5,
+       "min": 29.767,
+       "median": 33.347,
+       "p95": 39.158,
+       "max": 39.158,
+       "samples": [39.158, 33.717, 30.729, 29.767, 33.347]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 470.0,
+       "median": 470.0,
+       "p95": 470.0,
+       "max": 470.0,
+       "samples": [470.0, 470.0, 470.0, 470.0, 470.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1081.0,
+       "median": 1081.0,
+       "p95": 1081.0,
+       "max": 1081.0,
+       "samples": [1081.0, 1081.0, 1081.0, 1081.0, 1081.0]
+      },
+      "hostDeltas": [
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       }
+      ]
+     },
+     "已安装": {
+      "ms": {
+       "n": 5,
+       "min": 35.692,
+       "median": 37.966,
+       "p95": 42.888,
+       "max": 42.888,
+       "samples": [37.966, 39.699, 42.888, 35.692, 36.202]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 667.0,
+       "median": 667.0,
+       "p95": 667.0,
+       "max": 667.0,
+       "samples": [667.0, 667.0, 667.0, 667.0, 667.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1232.0,
+       "median": 1232.0,
+       "p95": 1232.0,
+       "max": 1232.0,
+       "samples": [1232.0, 1232.0, 1232.0, 1232.0, 1232.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       }
+      ]
+     },
+     "发现": {
+      "ms": {
+       "n": 5,
+       "min": 37.237,
+       "median": 48.355,
+       "p95": 54.654,
+       "max": 54.654,
+       "samples": [48.355, 54.654, 52.852, 41.676, 37.237]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 720.0,
+       "median": 720.0,
+       "p95": 720.0,
+       "max": 720.0,
+       "samples": [720.0, 720.0, 720.0, 720.0, 720.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1240.0,
+       "median": 1240.0,
+       "p95": 1240.0,
+       "max": 1240.0,
+       "samples": [1240.0, 1240.0, 1240.0, 1240.0, 1240.0]
+      },
+      "hostDeltas": [
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       }
+      ]
+     }
+    },
+    "background": {
+     "background10s": {
+      "ms": 3.676,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "resume": {
+      "ms": 1.045,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "teardown": {
+      "ms": 4.834,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+     },
+     "destroy10s": {
+      "ms": 3.648,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 727633920,
+      "rssAfter": 718147584
+     }
+    },
+    "idle": null,
+    "cycles": {
+     "cycleSummary": {
+      "n": 30,
+      "min": 59.096,
+      "median": 70.058,
+      "p95": 117.482,
+      "max": 128.398,
+      "samples": [82.5, 77.146, 128.398, 87.055, 75.323, 74.115, 77.127, 78.428, 71.072, 69.972, 71.668, 79.411, 83.136, 68.491, 70.058, 63.74, 67.152, 63.525, 64.585, 62.996, 62.141, 62.694, 65.01, 59.096, 60.113, 70.992, 117.482, 65.374, 63.023, 59.819]
+     },
+     "rssStart": 727326720,
+     "rssCheckpoints": [731201536, 731496448, 745553920],
+     "rssDelta": 18227200,
+     "gc": {
+      "memory": {
+       "type": "MemoryUsage",
+       "heapUsage": 222584112,
+       "heapCapacity": 261914624,
+       "externalUsage": 132896
+      },
+      "market": 0,
+      "path": []
+     },
+     "heldBefore": 5,
+     "heldAfter": 0,
+     "handlesDelta": 0,
+     "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+     }
+    }
+   }
+  },
+  "100": {
+   "node": {
+    "init": {
+     "first": 14.802879,
+     "repeats": [2.76291, 36.305408, 2.360141, 6.263551, 3.809128],
+     "summary": {
+      "n": 6,
+      "median": 6.263551,
+      "p95": 36.305408,
+      "max": 36.305408,
+      "min": 2.360141
+     }
+    },
+    "counts": {
+     "list_items": 2,
+     "skills_items": 101,
+     "versions_items": 100,
+     "prompt_chars": 6273
+    },
+    "steady": {
+     "list": {
+      "n": 7,
+      "median": 0.089094,
+      "p95": 0.186081,
+      "max": 0.186081,
+      "min": 0.051097
+     },
+     "skills": {
+      "n": 7,
+      "median": 0.063866,
+      "p95": 0.08634,
+      "max": 0.08634,
+      "min": 0.045979
+     },
+     "versions": {
+      "n": 7,
+      "median": 0.15286,
+      "p95": 0.340143,
+      "max": 0.340143,
+      "min": 0.109345
+     },
+     "turn_prompt": {
+      "n": 7,
+      "median": 0.036635,
+      "p95": 0.115064,
+      "max": 0.115064,
+      "min": 0.014652
+     },
+     "market_read": {
+      "n": 7,
+      "median": 0.111819,
+      "p95": 0.770563,
+      "max": 0.770563,
+      "min": 0.09909
+     },
+     "view": {
+      "n": 7,
+      "median": 0.056054,
+      "p95": 0.161513,
+      "max": 0.161513,
+      "min": 0.039149
+     },
+     "market_write": {
+      "n": 5,
+      "median": 0.179851,
+      "p95": 2.369546,
+      "max": 2.369546,
+      "min": 0.131258
+     }
+    },
+    "startCounters": {
+     "fetch": 0,
+     "httpRequest": 0,
+     "httpsRequest": 0,
+     "netConnect": 0,
+     "inflateRawSync": 0,
+     "deflateRawSync": 0,
+     "createHash": 126,
+     "jsonParse": 24
+    },
+    "idle": {
+     "timers": {
+      "created": 0,
+      "cleared": 0,
+      "active": 0,
+      "intervals": 0,
+      "immediates": 0
+     },
+     "elapsedMs": 60009,
+     "cpu": {
+      "userUs": 11542,
+      "systemUs": 1327,
+      "totalMs": 12.869
+     },
+     "requestsDuringIdle": 0,
+     "countersDuringIdle": {
+      "fetch": 0,
+      "httpRequest": 0,
+      "httpsRequest": 0,
+      "netConnect": 0,
+      "inflateRawSync": 0,
+      "deflateRawSync": 0,
+      "createHash": 0,
+      "jsonParse": 0
+     }
+    },
+    "cyclesRss": 3670016
+   },
+   "flutter": {
+    "open": {
+     "ms": {
+      "n": 7,
+      "min": 36.408,
+      "median": 39.668,
+      "p95": 60.118,
+      "max": 60.118,
+      "samples": [39.668, 36.408, 38.276, 60.118, 43.386, 36.683, 40.462]
+     },
+     "frames": {
+      "n": 7,
+      "min": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "max": 1.0,
+      "samples": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 566.0,
+      "median": 566.0,
+      "p95": 566.0,
+      "max": 566.0,
+      "samples": [566.0, 566.0, 566.0, 566.0, 566.0, 566.0, 566.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 226.0,
+      "median": 226.0,
+      "p95": 226.0,
+      "max": 226.0,
+      "samples": [226.0, 226.0, 226.0, 226.0, 226.0, 226.0, 226.0]
+     }
+    },
+    "scroll": {
+     "ms": {
+      "n": 7,
+      "min": 120.361,
+      "median": 159.078,
+      "p95": 166.141,
+      "max": 166.141,
+      "samples": [159.078, 163.904, 166.141, 159.394, 158.043, 122.256, 120.361]
+     },
+     "frames": {
+      "n": 7,
+      "min": 6.0,
+      "median": 6.0,
+      "p95": 6.0,
+      "max": 6.0,
+      "samples": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 3213.0,
+      "median": 3213.0,
+      "p95": 3213.0,
+      "max": 3213.0,
+      "samples": [3213.0, 3213.0, 3213.0, 3213.0, 3213.0, 3213.0, 3213.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 512.0,
+      "median": 512.0,
+      "p95": 512.0,
+      "max": 512.0,
+      "samples": [512.0, 512.0, 512.0, 512.0, 512.0, 512.0, 512.0]
+     }
+    },
+    "calls": {
+     "account.status": 2,
+     "plugins.versions": 2,
+     "plugins.list": 1,
+     "ubuntu.status": 1,
+     "account.catalog": 2
+    },
+    "tabs": {
+     "Skills": {
+      "ms": {
+       "n": 5,
+       "min": 51.197,
+       "median": 64.193,
+       "p95": 79.695,
+       "max": 79.695,
+       "samples": [79.695, 64.193, 51.197, 68.626, 52.795]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 940.0,
+       "median": 940.0,
+       "p95": 940.0,
+       "max": 940.0,
+       "samples": [940.0, 940.0, 940.0, 940.0, 940.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1267.0,
+       "median": 1267.0,
+       "p95": 1267.0,
+       "max": 1267.0,
+       "samples": [1267.0, 1267.0, 1267.0, 1267.0, 1267.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       }
+      ]
+     },
+     "连接器": {
+      "ms": {
+       "n": 5,
+       "min": 33.732,
+       "median": 36.977,
+       "p95": 66.729,
+       "max": 66.729,
+       "samples": [66.729, 48.111, 35.279, 36.977, 33.732]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 552.0,
+       "median": 552.0,
+       "p95": 552.0,
+       "max": 552.0,
+       "samples": [552.0, 552.0, 552.0, 552.0, 552.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1126.0,
+       "median": 1126.0,
+       "p95": 1126.0,
+       "max": 1126.0,
+       "samples": [1126.0, 1126.0, 1126.0, 1126.0, 1126.0]
+      },
+      "hostDeltas": [
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       }
+      ]
+     },
+     "已安装": {
+      "ms": {
+       "n": 5,
+       "min": 38.67,
+       "median": 41.773,
+       "p95": 48.961,
+       "max": 48.961,
+       "samples": [48.961, 46.812, 41.773, 41.554, 38.67]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 667.0,
+       "median": 667.0,
+       "p95": 667.0,
+       "max": 667.0,
+       "samples": [667.0, 667.0, 667.0, 667.0, 667.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1232.0,
+       "median": 1232.0,
+       "p95": 1232.0,
+       "max": 1232.0,
+       "samples": [1232.0, 1232.0, 1232.0, 1232.0, 1232.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       }
+      ]
+     },
+     "发现": {
+      "ms": {
+       "n": 5,
+       "min": 46.379,
+       "median": 51.652,
+       "p95": 60.799,
+       "max": 60.799,
+       "samples": [60.799, 51.781, 50.286, 51.652, 46.379]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 765.0,
+       "median": 765.0,
+       "p95": 765.0,
+       "max": 765.0,
+       "samples": [765.0, 765.0, 765.0, 765.0, 765.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1240.0,
+       "median": 1240.0,
+       "p95": 1240.0,
+       "max": 1240.0,
+       "samples": [1240.0, 1240.0, 1240.0, 1240.0, 1240.0]
+      },
+      "hostDeltas": [
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       }
+      ]
+     }
+    },
+    "background": {
+     "background10s": {
+      "ms": 4.31,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "resume": {
+      "ms": 1.193,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "teardown": {
+      "ms": 4.581,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+     },
+     "destroy10s": {
+      "ms": 3.13,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 723333120,
+      "rssAfter": 723324928
+     }
+    },
+    "idle": {
+     "ms": 20.017,
+     "frames": 0,
+     "builds": 0,
+     "paints": 0,
+     "hostDelta": {},
+     "hasScheduledFrame": false,
+     "transientCallbacksBefore": 0,
+     "transientCallbacksAfter": 0,
+     "timers": {
+      "created": 0,
+      "cancelled": 0,
+      "fired": 0,
+      "active": 0,
+      "labels": []
+     },
+     "framesTotal": 0,
+     "frameEvents": [],
+     "rebuiltTypes": {},
+     "osBefore": {
+      "rss": 727527424,
+      "handles": 14
+     },
+     "osAfter": {
+      "rss": 725483520,
+      "handles": 14
+     }
+    },
+    "cycles": {
+     "cycleSummary": {
+      "n": 30,
+      "min": 57.522,
+      "median": 66.166,
+      "p95": 109.051,
+      "max": 147.323,
+      "samples": [94.123, 75.507, 81.916, 74.06, 69.973, 74.948, 109.051, 68.065, 65.985, 67.022, 64.479, 70.918, 74.051, 66.166, 67.515, 62.739, 66.699, 60.611, 60.523, 147.323, 64.99, 64.407, 64.626, 64.036, 61.222, 61.197, 61.462, 58.82, 57.522, 62.112]
+     },
+     "rssStart": 736505856,
+     "rssCheckpoints": [737374208, 737636352, 746041344],
+     "rssDelta": 9805824,
+     "gc": {
+      "memory": {
+       "type": "MemoryUsage",
+       "heapUsage": 223527936,
+       "heapCapacity": 258244608,
+       "externalUsage": 132896
+      },
+      "market": 0,
+      "path": []
+     },
+     "heldBefore": 22,
+     "heldAfter": 0,
+     "handlesDelta": 0,
+     "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+     }
+    }
+   }
+  },
+  "1000": {
+   "node": {
+    "init": {
+     "first": 52.165791,
+     "repeats": [11.890944, 9.946088, 11.856904, 57.012354, 5.542794],
+     "summary": {
+      "n": 6,
+      "median": 11.890944,
+      "p95": 57.012354,
+      "max": 57.012354,
+      "min": 5.542794
+     }
+    },
+    "counts": {
+     "list_items": 20,
+     "skills_items": 1001,
+     "versions_items": 1000,
+     "prompt_chars": 6273
+    },
+    "steady": {
+     "list": {
+      "n": 7,
+      "median": 0.435377,
+      "p95": 0.817644,
+      "max": 0.817644,
+      "min": 0.245601
+     },
+     "skills": {
+      "n": 7,
+      "median": 0.23185,
+      "p95": 0.476389,
+      "max": 0.476389,
+      "min": 0.206591
+     },
+     "versions": {
+      "n": 7,
+      "median": 0.636851,
+      "p95": 1.573835,
+      "max": 1.573835,
+      "min": 0.487986
+     },
+     "turn_prompt": {
+      "n": 7,
+      "median": 0.029404,
+      "p95": 0.078488,
+      "max": 0.078488,
+      "min": 0.014011
+     },
+     "market_read": {
+      "n": 7,
+      "median": 0.224519,
+      "p95": 0.528979,
+      "max": 0.528979,
+      "min": 0.116476
+     },
+     "view": {
+      "n": 7,
+      "median": 0.07918,
+      "p95": 0.220112,
+      "max": 0.220112,
+      "min": 0.051438
+     },
+     "market_write": {
+      "n": 5,
+      "median": 0.29842,
+      "p95": 4.618715,
+      "max": 4.618715,
+      "min": 0.122465
+     }
+    },
+    "startCounters": {
+     "fetch": 0,
+     "httpRequest": 0,
+     "httpsRequest": 0,
+     "netConnect": 0,
+     "inflateRawSync": 0,
+     "deflateRawSync": 0,
+     "createHash": 450,
+     "jsonParse": 240
+    },
+    "idle": {},
+    "cyclesRss": 10485760
+   },
+   "flutter": {
+    "open": {
+     "ms": {
+      "n": 7,
+      "min": 40.275,
+      "median": 45.603,
+      "p95": 73.303,
+      "max": 73.303,
+      "samples": [45.603, 51.088, 46.098, 73.303, 40.718, 40.275, 42.246]
+     },
+     "frames": {
+      "n": 7,
+      "min": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "max": 1.0,
+      "samples": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 611.0,
+      "median": 611.0,
+      "p95": 611.0,
+      "max": 611.0,
+      "samples": [611.0, 611.0, 611.0, 611.0, 611.0, 611.0, 611.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 253.0,
+      "median": 253.0,
+      "p95": 253.0,
+      "max": 253.0,
+      "samples": [253.0, 253.0, 253.0, 253.0, 253.0, 253.0, 253.0]
+     }
+    },
+    "scroll": {
+     "ms": {
+      "n": 7,
+      "min": 115.114,
+      "median": 146.298,
+      "p95": 165.438,
+      "max": 165.438,
+      "samples": [149.085, 156.994, 146.298, 165.438, 141.569, 115.114, 122.048]
+     },
+     "frames": {
+      "n": 7,
+      "min": 6.0,
+      "median": 6.0,
+      "p95": 6.0,
+      "max": 6.0,
+      "samples": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]
+     },
+     "builds": {
+      "n": 7,
+      "min": 3075.0,
+      "median": 3075.0,
+      "p95": 3075.0,
+      "max": 3075.0,
+      "samples": [3075.0, 3075.0, 3075.0, 3075.0, 3075.0, 3075.0, 3075.0]
+     },
+     "paints": {
+      "n": 7,
+      "min": 514.0,
+      "median": 514.0,
+      "p95": 514.0,
+      "max": 514.0,
+      "samples": [514.0, 514.0, 514.0, 514.0, 514.0, 514.0, 514.0]
+     }
+    },
+    "calls": {
+     "account.status": 2,
+     "plugins.versions": 2,
+     "plugins.list": 1,
+     "ubuntu.status": 1,
+     "account.catalog": 2
+    },
+    "tabs": {
+     "Skills": {
+      "ms": {
+       "n": 5,
+       "min": 50.808,
+       "median": 52.307,
+       "p95": 84.152,
+       "max": 84.152,
+       "samples": [84.152, 80.216, 52.108, 52.307, 50.808]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 940.0,
+       "median": 940.0,
+       "p95": 940.0,
+       "max": 940.0,
+       "samples": [940.0, 940.0, 940.0, 940.0, 940.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1267.0,
+       "median": 1267.0,
+       "p95": 1267.0,
+       "max": 1267.0,
+       "samples": [1267.0, 1267.0, 1267.0, 1267.0, 1267.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       },
+       {
+        "plugins.skills": 1
+       }
+      ]
+     },
+     "连接器": {
+      "ms": {
+       "n": 5,
+       "min": 47.277,
+       "median": 52.379,
+       "p95": 64.171,
+       "max": 64.171,
+       "samples": [64.171, 55.979, 52.379, 47.277, 48.939]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 880.0,
+       "median": 880.0,
+       "p95": 880.0,
+       "max": 880.0,
+       "samples": [880.0, 880.0, 880.0, 880.0, 880.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1261.0,
+       "median": 1261.0,
+       "p95": 1261.0,
+       "max": 1261.0,
+       "samples": [1261.0, 1261.0, 1261.0, 1261.0, 1261.0]
+      },
+      "hostDeltas": [
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       },
+       {
+        "bunnyMcp.list": 1,
+        "plugins.mcpSources": 1
+       }
+      ]
+     },
+     "已安装": {
+      "ms": {
+       "n": 5,
+       "min": 35.059,
+       "median": 37.061,
+       "p95": 38.776,
+       "max": 38.776,
+       "samples": [36.94, 37.061, 38.507, 38.776, 35.059]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 667.0,
+       "median": 667.0,
+       "p95": 667.0,
+       "max": 667.0,
+       "samples": [667.0, 667.0, 667.0, 667.0, 667.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1232.0,
+       "median": 1232.0,
+       "p95": 1232.0,
+       "max": 1232.0,
+       "samples": [1232.0, 1232.0, 1232.0, 1232.0, 1232.0]
+      },
+      "hostDeltas": [
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       },
+       {
+        "plugins.list": 1,
+        "ubuntu.status": 1
+       }
+      ]
+     },
+     "发现": {
+      "ms": {
+       "n": 5,
+       "min": 42.647,
+       "median": 45.6,
+       "p95": 53.626,
+       "max": 53.626,
+       "samples": [53.626, 46.959, 42.647, 45.6, 44.92]
+      },
+      "frames": {
+       "n": 5,
+       "min": 8.0,
+       "median": 8.0,
+       "p95": 8.0,
+       "max": 8.0,
+       "samples": [8.0, 8.0, 8.0, 8.0, 8.0]
+      },
+      "builds": {
+       "n": 5,
+       "min": 810.0,
+       "median": 810.0,
+       "p95": 810.0,
+       "max": 810.0,
+       "samples": [810.0, 810.0, 810.0, 810.0, 810.0]
+      },
+      "paints": {
+       "n": 5,
+       "min": 1240.0,
+       "median": 1240.0,
+       "p95": 1240.0,
+       "max": 1240.0,
+       "samples": [1240.0, 1240.0, 1240.0, 1240.0, 1240.0]
+      },
+      "hostDeltas": [
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       },
+       {
+        "account.status": 1,
+        "plugins.versions": 1,
+        "plugins.list": 1,
+        "ubuntu.status": 1,
+        "account.catalog": 1
+       }
+      ]
+     }
+    },
+    "background": {
+     "background10s": {
+      "ms": 3.644,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "resume": {
+      "ms": 1.17,
+      "frames": 1,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "teardown": {
+      "ms": 4.587,
+      "frames": 2,
+      "builds": 15,
+      "paints": 1,
+      "hostDelta": {}
+     },
+     "destroy10s": {
+      "ms": 4.569,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {}
+     },
+     "afterDestroy": {
+      "framesSinceOpen": 3,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0,
+      "rssBefore": 727769088,
+      "rssAfter": 726765568
+     }
+    },
+    "idle": null,
+    "cycles": {
+     "cycleSummary": {
+      "n": 30,
+      "min": 69.788,
+      "median": 106.756,
+      "p95": 184.895,
+      "max": 211.42,
+      "samples": [135.463, 163.685, 184.895, 168.685, 108.2, 101.991, 131.606, 173.977, 112.28, 104.446, 175.83, 175.544, 103.886, 71.76, 129.884, 69.788, 90.265, 92.323, 80.903, 101.623, 114.407, 211.42, 103.883, 94.552, 86.743, 82.006, 92.336, 104.844, 132.419, 106.756]
+     },
+     "rssStart": 739692544,
+     "rssCheckpoints": [770826240, 748871680, 755044352],
+     "rssDelta": 15351808,
+     "gc": {
+      "memory": {
+       "type": "MemoryUsage",
+       "heapUsage": 223435536,
+       "heapCapacity": 267681792,
+       "externalUsage": 132896
+      },
+      "market": 0,
+      "path": []
+     },
+     "heldBefore": 10,
+     "heldAfter": 0,
+     "handlesDelta": 0,
+     "idleAfterExit": {
+      "frames": 0,
+      "hasScheduledFrame": false,
+      "transientCallbacks": 0
+     }
+    }
+   }
+  },
+  "repeat1000": {
+   "cycleSummary": {
+    "n": 30,
+    "min": 74.067,
+    "median": 94.984,
+    "p95": 140.364,
+    "max": 188.543,
+    "samples": [140.364, 188.543, 106.783, 105.543, 103.967, 93.631, 103.987, 119.883, 104.805, 94.616, 102.301, 94.984, 96.945, 94.801, 88.106, 96.062, 106.08, 103.768, 88.386, 81.789, 87.433, 81.804, 82.065, 77.063, 75.859, 76.902, 74.067, 75.715, 99.665, 80.951]
+   },
+   "rssDelta": 96075776,
+   "heldBefore": 13,
+   "heldAfter": 0,
+   "gc": {
+    "memory": {
+     "type": "MemoryUsage",
+     "heapUsage": 204698864,
+     "heapCapacity": 260341760,
+     "externalUsage": 132896
+    },
+    "market": 0,
+    "path": []
+   },
+   "handlesDelta": 0
+  }
+ },
+ "miss": [
+  {
+   "n": 0,
+   "packages": 0,
+   "bytes": null,
+   "miss": 2.629419000000013,
+   "hit": 2.179029000000014
+  },
+  {
+   "n": 10,
+   "packages": 1,
+   "bytes": 4616,
+   "miss": 57.33289400000001,
+   "hit": 2.3357649999999808
+  },
+  {
+   "n": 100,
+   "packages": 2,
+   "bytes": 45968,
+   "miss": 128.72880300000008,
+   "hit": 2.102222999999981
+  },
+  {
+   "n": 1000,
+   "packages": 20,
+   "bytes": 462386,
+   "miss": 696.15236,
+   "hit": 4.742727999999715
+  }
+ ],
+ "control": {
+  "0": 30,
+  "10": 30,
+  "100": 30,
+  "1000": 30
+ }
+}
