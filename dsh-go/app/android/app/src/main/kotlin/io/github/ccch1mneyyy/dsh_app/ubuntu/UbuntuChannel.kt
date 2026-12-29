@@ -28,11 +28,19 @@ class UbuntuChannel(private val activity: Activity, messenger: BinaryMessenger) 
                         reply.success(UbuntuHost.control(activity, op, session, id, proof, mode))
                     } catch (_: Exception) { reply.error("approval_expired", null, null) }
                 }
-            } else if (op in setOf("status", "release", "clear")) {
+            } else if (op in setOf("status", "release", "clear", "enable", "disable", "capability")) {
+                if (op == "enable" || op == "disable") {
+                    if (closed || !activity.hasWindowFocus() || activity.isFinishing) {
+                        reply.error("not_foreground", null, null)
+                        return@setMethodCallHandler
+                    }
+                }
                 io.execute {
                     val status = runCatching { UbuntuHost.control(activity.applicationContext, op, "", "", "", "") }
                     activity.runOnUiThread {
-                        if (!closed) status.fold({ reply.success(it) }, { reply.error("busy", null, null) })
+                        if (!closed) status.fold({ reply.success(it) }, { reply.error(
+                            if (it.message == "busy") "busy" else "operation_failed", null, null
+                        ) })
                     }
                 }
             } else reply.notImplemented()

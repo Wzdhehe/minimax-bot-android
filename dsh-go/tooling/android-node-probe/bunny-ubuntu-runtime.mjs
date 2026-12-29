@@ -48,6 +48,10 @@ async function rpc(client,model,session,signal,ubuntu,params={}) {
   }
   signal?.throwIfAborted();
   if(ubuntu==='take' && !reply)throw Error('read_interrupted');
+  // Only the trusted host response can identify an immutable APK limitation.
+  // Never infer this from a transport exception, or cache a setting/lease.
+  if(ubuntu==='status' && reply?.ok===false &&
+     ['not_bundled','unsupported_device'].includes(reply.error))return {missingBundle:true};
   check(reply?.ok===true,reply?.error??'unavailable');
   return reply;
 }
@@ -78,6 +82,7 @@ async function receive(send,lease,approval,request) {
 // Only the scheduler supplies session, model and files. The closure survives
 // the permission round; a restarted runtime cannot reconstitute an approval.
 export function createUbuntuSessions(){
+  let missingBundle=false;
   const opening=new Map(),handles=new Map(),choices=new Map(),enter=admission(),picked=staging();
   function additions(state,files){
     const old=state.entries.map(e=>({...e,name:e.title}));
@@ -115,16 +120,26 @@ export function createUbuntuSessions(){
     choices.delete(session);picked.drop(session);
     const state=handles.get(session);
     handles.delete(session);
-    if(state?.lease)try{await state.release();}catch{} // native expiry also owns cleanup
+    if(state?.lease && !state.invalidated)try{await state.release();}catch{} // native expiry also owns cleanup
   }
   async function connect({client,model,session,signal,attachments,store,resolveSkill,mode="default"}){
     const send=(op,params)=>rpc(client,model,session,signal,op,params);
+    signal?.throwIfAborted();
+    if(missingBundle)return null;
+    const previous=handles.get(session);
     let status;
     try{status=await send('status');}catch{signal?.throwIfAborted();return null;}
-    if(!status.available)return null;
+    if(status.missingBundle===true)missingBundle=true;
+    if(!status.available){
+      // Disable requires an empty native slot. Keep the tombstone for
+      // picker-loss handling, but never dispatch an old plan or receipt.
+      if(status.available===false && previous && handles.get(session)===previous)
+        previous.invalidated=true;
+      return null;
+    }
     let state=handles.get(session);
     let pending=state?.pending;
-    const lost=state && state.lease!==status.lease;
+    const lost=state && (state.invalidated || state.lease!==status.lease);
     if(lost){handles.delete(session);state=null;}
     let entries=[],extra=[],invalid;
     const selected=choices.get(session);
@@ -149,6 +164,7 @@ export function createUbuntuSessions(){
       async plan(card){
         const {requestId:approval,action,params}=card;
         const req=normalize(action,params,resolveSkill);
+        check(!state || (!state.invalidated && handles.get(session)===state),'workspace_lost');
         check(!invalid,invalid);
         check(!state || entries.every(e=>state.entries.some(old=>old.id===e.id)),'input_fixed');
         if(!state){
@@ -219,7 +235,7 @@ export function createUbuntuSessions(){
       async execute(permission){
         const start=Date.now();
         const {action:name,requestId:callId,params}=permission;
-        if(permission.allow && (!state || state.lease!==permission.targetVersion))
+        if(permission.allow && (!state || state.invalidated || handles.get(session)!==state || state.lease!==permission.targetVersion))
           return JSON.stringify({ok:false,error:'workspace_lost',duration_ms:0,cancelled:false,untrusted:true});
         let detail;
         const adapter=createUbuntuAdapter({

@@ -1459,3 +1459,6 @@ fix/v13-permission-runtime 的 Node、原生与 Flutter 提交需要成套接入
 ## V13 B 插件性能与资源
 
 基于 59452f24，独立分支 fix/v13-plugin-performance。账号隔离派生索引、按需解压、市场分页及版本批处理、连接器惰性列表。合并时同步重打 mobile.generated.mjs，不提交生成物。首次索引迁移仍需完整解析，1000 项单独进出复测每轮中位增加约 5 ms，GC 后未见市场页面残留。测试范围、限制、真机待测见 [V13 性能报告](qa/v13-plugin-performance.md)。
+
+## V14 CodexA-guest · 原生门控与任务调用
+从 fix/v13-combined 20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff 独立开发 fix/v14-guest。Bunny Preview Main 独占 noBackupFilesDir/ubuntu-disabled，默认允许，只有前台设置通道能写。占用时拒绝关闭，确认释放仍走原路径。任务 status 不可用即不提供工具，动态开关、租约及授权不缓存。Node 专项 27/27，Linux Preview 主聊集成、API35 Java/Kotlin 编译、宿主模拟与 Linux ARM64 QEMU 双命令单次开机已过。详细接口及后续验证见 docs/qa/v14-guest.md。未打包，Android 实机绑定及能耗未知。
