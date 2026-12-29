@@ -1,0 +1,14 @@
+{
+  "disposable": "/workspace/v16/.v16-flutter-disposable-3026",
+  "overlayFiles": [
+    "dsh-go/app/test/v16_flutter/v16_flutter_perf_test.dart",
+    "dsh-go/app/test/v16_flutter/v16_background_questions_test.dart",
+    "dsh-go/app/test/v16_flutter/mcode08_reference_perf_test.dart"
+  ],
+  "overlayRemoved": true,
+  "productSubsetBeforeSha": "971751c9e64d07470cda5321c1357c6ecfa48f8e7c778789fe7cfdef9abb9efa",
+  "productSubsetAfterSha": "971751c9e64d07470cda5321c1357c6ecfa48f8e7c778789fe7cfdef9abb9efa",
+  "productRestored": true,
+  "productFileCount": 1742,
+  "note": "Product source is never patched; instrumentation is an overlay of test files copied into the disposable tree and removed afterwards."
+}
