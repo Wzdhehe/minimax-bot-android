@@ -188,6 +188,11 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('bunny.preferences')));
     await t.pumpAndSettle();
+    final support = find.byKey(const Key('bunny.models.support'));
+    await t.scrollUntilVisible(support, 300, scrollable: find.byType(Scrollable).last);
+    await t.pumpAndSettle();
+    await t.tap(support);
+    await t.pumpAndSettle();
     final tile = find.byKey(const Key('bunny.performance'));
     await t.ensureVisible(tile);
     await t.pumpAndSettle();

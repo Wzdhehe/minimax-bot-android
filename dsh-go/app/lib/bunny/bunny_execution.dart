@@ -9,8 +9,9 @@ import 'bunny_theme.dart';
 typedef _Data = Map<String, dynamic>;
 
 class BunnyExecutionPage extends StatefulWidget {
-  const BunnyExecutionPage({super.key, required this.call});
+  const BunnyExecutionPage({super.key, required this.call, this.preferences});
   final BunnyTaskCall call;
+  final Widget? preferences;
   @override
   State<BunnyExecutionPage> createState() => _ExecutionState();
 }
@@ -47,6 +48,7 @@ class _ExecutionState extends State<BunnyExecutionPage> {
       if (model != null) await widget.call('model', model);
       final next = await widget.call('spaces', {'op': 'list'});
       if (next['revision'] is! int || next['childLimit'] is! int) throw const FormatException();
+      if (!mounted) return;
       if (update == null) catalog = await widget.call('state');
       if (mounted) setState(() => board = next);
     } catch (_) {
@@ -116,8 +118,10 @@ class _ExecutionState extends State<BunnyExecutionPage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
+              key: const Key('bunny.preferences.sections'),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
               children: [
+                ?widget.preferences,
                 if (busy) const LinearProgressIndicator(),
                 if (failed) ListTile(title: Text(l.bunnyPrefBusy), trailing: const Icon(Icons.refresh), onTap: load),
                 if (s != null && !failed) ...[

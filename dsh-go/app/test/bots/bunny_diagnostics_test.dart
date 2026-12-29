@@ -171,6 +171,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bunny.preferences')));
     await tester.pumpAndSettle();
+    final support = find.byKey(const Key('bunny.models.support'));
+    await tester.scrollUntilVisible(support, 300, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(support);
+    await tester.pumpAndSettle();
     final tile = find.byKey(const Key('bunny.models.diagnostics'));
     await tester.scrollUntilVisible(
       tile, 350,

@@ -1474,3 +1474,7 @@ UbuntuPage 保持原入口，增加允许使用 Ubuntu 开关、忙时提示及�
 
 ## V14 CodexA-guest · 验收收尾
 被测产品 dc5d18d9cd72a51b227695b1f9e334e184c8822c。Node 27/27、Flutter 10/10、静态分析、宿主四个期限与真实 Linux QEMU 崩溃恢复均通过。长集成首次外层超时，复测退出 0。完整记录见 docs/qa/v14-guest.md。合入时保持原生、Node 和 Flutter 同版，Android 实际绑定次数与能耗 UNKNOWN。
+
+## V14 CodexB-settings · 设置重组与按需加载
+
+fix/v14-settings 基于 20d96ca6，产品 c51b32b。沿用 BunnyHome 两入口与原 UbuntuPage，主控无需额外接线。隐藏的任务开关与回收站读取移到各自子页。Preview 组合 171 项通过，30 次一级进出隐藏读 90 → 0，新增 30 次本地账号状态读取。ARM64 原生页面和账号切换待验，详见[映射、回归及计时范围](qa/v14-settings.md)。
