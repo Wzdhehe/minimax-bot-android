@@ -74,4 +74,20 @@ probes.mjs 分别指向基线和候选模块。同夹具每组预热一次后 5 
 - JVM 夹具真实 UbuntuHost / TaskBroker / WorkerClient，替身 Android Context 与引擎边界。损坏 APK、6000 次探测、迟到释放、32 次并发 open 与 disable、已取消预留、审批、忙时关闭、释放、旧凭据、直调及独立 JVM 重启均通过。无执行时 start 0、成功开机 0、读取镜像资产 0。CacheTest 80 项检查通过。
 - Grants 与 Deadlines 并行，含编译和以上宿主测试墙钟 153.486 s，单项各一次。内存压力 30071 ms、普通闲置 45008 ms，待批 59699 ms、未传完 119989 ms。计时从命令返回后开始，审批与传输另以请求前时间夹住内部建租时刻，并确认截止前 1.5 s 仍有租约。无定时器快进，任务结束和迟到授权另有回归。
 - Linux 真实 QEMU（非 Android）加载本地 boot/assets，模拟服务边界 start 1，收到 Guest 握手 1，读取资产 3 次。两个独立批准的 Python 计算均输出 42，第三次运行 15 s 睡眠，在 +500 ms 发出取消，+562 ms 收到 cancelled 且租约回收。含编译、并发与重启测试墙钟 125.664 s，单样本，不是取消时延保证。Android 真实 bindIsolatedService 次数、设备开机数、功耗和系统唤醒均 UNKNOWN。
-- Flutter 测试初次 9 过 1 失败，新测试的 tester.pageBack 找不到返回控件。改用真实 Navigator.pop 退回，保留所有断言，复测 10/10，墙钟 286.418 s（测试体约 11 s）。设置页关闭与重开、已有任务按钮失效、忙时禁用、释放确认、审批与文件选择均通过。测试使用模拟 MethodChannel。首次分析无问题。
+- Flutter 测试初次 9 过 1 失败，新测试的 tester.pageBack 找不到返回控件。改用真实 Navigator.pop 退回，保留所有断言，复测 10/10，墙钟 286.418 s（测试体约 11 s）。设置页关闭与重开、已有任务按钮失效、忙时禁用、释放确认、审批与文件选择均通过。测试使用模拟 MethodChannel。初次与最终静态分析均无问题，最终 116.606 s。
+
+### 完整链路与复核
+
+最终产品和测试树 dc5d18d9cd72a51b227695b1f9e334e184c8822c（其后仅交接文档）。在此 SHA 再跑 Node 27/27，1.582 s；catalog.mjs 再验 27/34/23/34，含准备 0.564 s。原生与 Node 同 8348a134ac6e49b939dcd29ca12d552eea90dc7e，Flutter 使用 dc5d18d 的页面和测试。
+
+真实 Linux TCG 集成首次并行负载下外层 240 s 到期，已完成丢帧恢复、文档交付与追加，未计通过。保持产品、断言及内部时限不变，外层 600 s 上限复跑，含准备 189.541 s 退出 0。真实 coordinate → TaskBroker → QEMU 两次启动，覆盖拒绝未授权、CSV、纠错、丢帧恢复、文本/PNG/Word/PPTX 回传、追加输入重新授权、杀进程和重启后隔离。使用 LinuxEngine 代替 Binder，未启用额外 TEST_SKILLS 安装套件；非 Ubuntu skill 保留由目录测试覆盖。复现需准备 Preview 依赖、已构建 boot 目录、离线 QEMU 及相邻宿主库。
+
+```sh
+# 在空目录 LIVE 下放置 boot/Image 及 boot/root.zst
+mkdir "$LIVE/classes" "$LIVE/jobs"
+java com.sun.tools.javac.Main -source 17 -target 17 -cp "$JSON" -d "$LIVE/classes" \
+  java/bunny/ubuntu/*.java client/bunny/ubuntu/TaskBroker.java test/*.java test/broker/Host.java
+timeout 600 node test/broker/live.mjs "$LIVE" "$QEMU" "$JSON"
+```
+
+主控只需整体接入独立分支，B 沿用 UbuntuPage，保持 Android 与 Flutter 通道同版。未改 bunny-preview.mjs、通用轮询、诊断、构建或依赖。建议后续在授权 ARM64 Preview 测试机核验前后台切换、系统杀进程、设置持久化、真实绑定及资源回收。Linux 结果不能代表手机电量、帧率或系统唤醒。

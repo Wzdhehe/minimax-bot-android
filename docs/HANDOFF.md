@@ -1465,3 +1465,6 @@ fix/v13-permission-runtime 的 Node、原生与 Flutter 提交需要成套接入
 
 ## V14 CodexA-guest · 设置与工具目录
 UbuntuPage 保持原入口，增加允许使用 Ubuntu 开关、忙时提示及失效通知，任务文件按钮只查 capability。B 移动原入口即可，主控不需要增加通用轮询、传递配置或改 bunny-preview.mjs。Flutter 10/10，真实协调器 + 合成模型验证任务工具目录 34 → 23 → 34，除 Guest 外逐项一致。Linux QEMU 获批后执行和取消已通过。手机实测仍需后续验收。
+
+## V14 CodexA-guest · 验收收尾
+被测产品 dc5d18d9cd72a51b227695b1f9e334e184c8822c。Node 27/27、Flutter 10/10、静态分析、宿主四个期限与真实 Linux QEMU 崩溃恢复均通过。长集成首次外层超时，复测退出 0。完整记录见 docs/qa/v14-guest.md。合入时保持原生、Node 和 Flutter 同版，Android 实际绑定次数与能耗 UNKNOWN。
