@@ -725,9 +725,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (covered != _covered) {
       if (covered) {
         _cancelLocation();
-        BunnyBrowser.state.removeListener(_browserChanged);
+        // Keep the grant listener alive across routes. Only visible chat updates its UI.
       } else {
-        BunnyBrowser.state.addListener(_browserChanged);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _canPoll) _browserChanged();
         });
@@ -910,6 +909,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     bunnyLog.watchFrames();
     WidgetsBinding.instance.addObserver(this);
     _browserTask = BunnyBrowser.state.value?['task'] as String?;
+    _grantOwner = _browserTask;
+    _manualBrowser = BunnyBrowser.state.value?['manual'] == true;
     BunnyBrowser.watch();
     BunnyBrowser.state.addListener(_browserChanged);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
@@ -967,7 +968,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final task = BunnyBrowser.state.value?['task'] as String?;
     if (!mounted) return;
     final manual = BunnyBrowser.state.value?['manual'] == true;
-    final returned = _manualBrowser && !manual;
+    final returned = (_manualBrowser && !manual) || _grantOwner != task;
+    _grantOwner = task;
     _manualBrowser = manual;
     final changed = _canPoll && _browserTask != task;
     if (!changed && !returned) return;
@@ -975,6 +977,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _dispatchPending();
   }
 
+  String? _grantOwner;
   bool _manualBrowser = false;
 
   @override

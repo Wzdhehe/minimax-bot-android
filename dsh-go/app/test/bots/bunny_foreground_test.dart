@@ -24,42 +24,54 @@ Map<String, dynamic> task(String id) => {
 };
 
 void main() {
-  testWidgets('covered main route continues a newly pending worker exactly once', (t) async {
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final c = FakeBunnyClient();
-    c.state['permission'] = 'bypassPermissions';
-    c.state['inbox']['active'] = true;
-    final log = <String>[];
-    final messenger = t.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(BunnyBrowser.channel, (call) async {
-      if (call.method == 'browserApprove') log.add('grant:${call.arguments["task"]}');
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(BunnyBrowser.channel, null));
-    c.handler = (op, body) async {
-      if (op == 'task/permission') {
-        log.add('${body!["decision"]}:${body["version"]}');
-        return {'__handled__': true, ...body, 'status': 'answered'};
+  for (final handback in [false, true]) {
+    testWidgets('covered main route continues worker once, handback=$handback', (t) async {
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final c = FakeBunnyClient();
+      c.state['permission'] = 'bypassPermissions';
+      c.state['inbox']['active'] = true;
+      final log = <String>[];
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(BunnyBrowser.channel, (call) async {
+        if (call.method == 'browserApprove') log.add('grant:${call.arguments["task"]}');
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(BunnyBrowser.channel, null));
+      c.handler = (op, body) async {
+        if (op == 'task/permission') {
+          log.add('${body!["decision"]}:${body["version"]}');
+          return {'__handled__': true, ...body, 'status': 'answered'};
+        }
+        return {};
+      };
+      await t.pumpWidget(bunnyApp(BunnyHome(client: c, settings: await memorySettings())));
+      await t.pumpAndSettle();
+      final nav = Navigator.of(t.element(find.byType(BunnyHome)));
+      unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('settings')))));
+      await t.pumpAndSettle();
+      if (handback) {
+        addTearDown(() => BunnyBrowser.state.value = null);
+        BunnyBrowser.state.value = {'task': 'worker', 'manual': true};
       }
-      return {};
-    };
-    await t.pumpWidget(bunnyApp(BunnyHome(client: c, settings: await memorySettings())));
-    await t.pumpAndSettle();
-    final nav = Navigator.of(t.element(find.byType(BunnyHome)));
-    unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('settings')))));
-    await t.pumpAndSettle();
-    c.state['inbox']['requests'] = [task('covered')];
-    for (int i = 0; i < 3; i++) {
-      await t.pump(const Duration(seconds: 5));
-      await t.pump();
-    }
-    expect(find.text('settings'), findsOneWidget);
-    expect(log, ['grant:worker', 'allow:5']);
-    nav.pop();
-    await t.pumpAndSettle();
-    expect(log.length, 2);
-    await t.pumpWidget(const SizedBox());
-  });
+      c.state['inbox']['requests'] = [task(handback ? 'handback' : 'covered')];
+      for (int i = 0; i < 3; i++) {
+        await t.pump(const Duration(seconds: 5));
+        await t.pump();
+      }
+      if (handback) {
+        expect(log, isEmpty);
+        BunnyBrowser.state.value = {'task': 'worker', 'manual': false};
+        await t.pump();
+        await t.pump();
+      }
+      expect(find.text('settings'), findsOneWidget);
+      expect(log, ['grant:worker', 'allow:5']);
+      nav.pop();
+      await t.pumpAndSettle();
+      expect(log.length, 2);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
   for (final reason in ['background', 'takeover', 'mode', 'dispose', 'removed']) {
     testWidgets('late browser grant is revoked on $reason without a retry', (t) async {
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
