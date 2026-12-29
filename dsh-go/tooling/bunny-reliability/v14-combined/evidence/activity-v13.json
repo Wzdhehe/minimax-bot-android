@@ -1,0 +1,316 @@
+{
+  "root": "/workspace/v14/baseline",
+  "node": "v24.22.3",
+  "at": "2026-12-29T12:12:39.840Z",
+  "hasActivityDart": false,
+  "scenarios": {
+    "ordinary-tool-delayed": {
+      "delayMs": 20,
+      "chiefCalls": 1,
+      "during": {
+        "at": "during",
+        "activity": null,
+        "hasPrivate": false
+      },
+      "afterResolve": {
+        "at": "after-resolve",
+        "activity": null
+      },
+      "duringNextStep": null,
+      "afterTurnActivity": null,
+      "afterTurnRecent": null,
+      "result": "ok",
+      "toolEvents": []
+    },
+    "approval-pending": {
+      "delayMs": 15,
+      "duringInvoke": {
+        "activity": null,
+        "hasPrivate": false
+      },
+      "ask": true,
+      "askAction": "assignment_stop",
+      "afterTurnActivity": null,
+      "afterTurnRecent": null,
+      "result": "请确认任务操作。"
+    },
+    "approval-approved-success": {
+      "delayMs": 30,
+      "during": {
+        "activity": null,
+        "recent": null,
+        "hasPrivate": false
+      },
+      "receipt": {
+        "activity": null,
+        "recent": null,
+        "recentUntilDeltaMs": null
+      },
+      "afterTurnActivity": null,
+      "afterTurnRecent": null,
+      "phases": [
+        {
+          "phase": "started",
+          "name": "assignment_stop"
+        },
+        {
+          "phase": "finished",
+          "status": "completed",
+          "name": "assignment_stop"
+        }
+      ],
+      "result": "done"
+    },
+    "approval-denied": {
+      "chiefCalls": 0,
+      "phases": [
+        {
+          "phase": "started"
+        },
+        {
+          "phase": "finished",
+          "status": "denied"
+        }
+      ],
+      "afterTurnActivity": null,
+      "afterTurnRecent": null,
+      "result": "已拒绝"
+    },
+    "execution-failure": {
+      "delayMs": 20,
+      "during": {
+        "activity": null,
+        "recent": null
+      },
+      "phases": [
+        {
+          "phase": "started"
+        },
+        {
+          "phase": "finished",
+          "status": "failed",
+          "error": "version_conflict"
+        }
+      ],
+      "errorCode": "version_conflict",
+      "afterTurnActivity": null,
+      "afterTurnRecent": null
+    },
+    "stop-abort": {
+      "during": {
+        "activity": null
+      },
+      "errorCode": "aborted",
+      "afterTurnActivity": null,
+      "afterTurnRecent": null
+    },
+    "task-timeline-mirror": {
+      "shown": {
+        "outOfOrder_B_finishes_first": {
+          "zh": "正在读取附件",
+          "en": "Reading an attachment",
+          "source": "tool"
+        },
+        "outOfOrder_A_finishes_first": {
+          "zh": "正在查看任务列表",
+          "en": "Checking tasks",
+          "source": "tool"
+        },
+        "allFinished": null,
+        "roundEndedWhileRunning": null,
+        "taskEndedWhileRunning": null,
+        "assistantMessageWhileRunning": null,
+        "descriptionSanitized": {
+          "zh": "核对 第三章",
+          "en": "核对 第三章",
+          "source": "description"
+        },
+        "longDescriptionIgnored": {
+          "zh": "正在处理代码执行请求",
+          "en": "Handling a code run",
+          "source": "tool"
+        },
+        "argsNeverShown": {
+          "zh": "正在处理工具请求",
+          "en": "Handling a tool request",
+          "source": "tool"
+        },
+        "failedToolFinished": null,
+        "overlapAfterFirstDone": {
+          "zh": "正在读取附件",
+          "en": "Reading an attachment",
+          "source": "tool"
+        }
+      },
+      "switchResult": [
+        "正在读取附件",
+        "正在查看任务列表"
+      ],
+      "source": "mirror of bunny_activity.dart:57-75; Dart runtime not executed"
+    },
+    "publish-vs-sse": {
+      "progress": 2,
+      "publishCalls": [
+        {
+          "parts": [
+            "进度 A",
+            "进度 B"
+          ],
+          "atStart": 0
+        }
+      ],
+      "patchCalls": [
+        {
+          "id": "reply-0",
+          "progress": true
+        },
+        {
+          "id": "reply-1",
+          "progress": true
+        }
+      ],
+      "result": "结果 C",
+      "sseTokensInTurn": 2,
+      "plain": {
+        "progress": 0,
+        "publishCalls": 0,
+        "tokens": 3,
+        "result": "流式token完成"
+      },
+      "note": "publish callback is the same shape as bunny-preview.mjs:801-806; full preview server not started."
+    },
+    "progress-poll-model": {
+      "source": {
+        "homeSha256": "02686684b49144a0e77d185a4e6766e73e9c413f9d3d2f2f50dc4731c5f2ca25",
+        "localAuth350": true,
+        "paceHasCeiling": true
+      },
+      "polls": {
+        "heldTurn5000msLocalAuthorized": 14,
+        "heldTurn5000msRemote": 10,
+        "idleAfter8QuietMs": 700
+      },
+      "boundary": "Source-derived poll schedule; Flutter/Dart not executed. Not a device FPS/battery measurement."
+    }
+  },
+  "assertions": [
+    {
+      "name": "S1 target exposes activity only during call",
+      "ok": true,
+      "detail": {
+        "during": {
+          "at": "during",
+          "activity": null,
+          "hasPrivate": false
+        },
+        "duringNextStep": null
+      }
+    },
+    {
+      "name": "S1 no args/private in state",
+      "ok": true
+    },
+    {
+      "name": "S2 pending approval has no running action after return",
+      "ok": true
+    },
+    {
+      "name": "S2 pending preview label is prepare only",
+      "ok": true
+    },
+    {
+      "name": "S2 no params in state",
+      "ok": true
+    },
+    {
+      "name": "S3 running state has approved title",
+      "ok": true
+    },
+    {
+      "name": "S3 no private params in state",
+      "ok": true
+    },
+    {
+      "name": "S3 done receipt bounded",
+      "ok": true
+    },
+    {
+      "name": "S3 cleared after turn",
+      "ok": true
+    },
+    {
+      "name": "S4 denied never executes",
+      "ok": true
+    },
+    {
+      "name": "S4 denied has no done receipt",
+      "ok": true
+    },
+    {
+      "name": "S5 failure reports failed",
+      "ok": true
+    },
+    {
+      "name": "S5 failure never gets done receipt",
+      "ok": true
+    },
+    {
+      "name": "S6 stop clears state",
+      "ok": true,
+      "detail": "aborted"
+    },
+    {
+      "name": "S7 out-of-order shows only unfinished tool",
+      "ok": true
+    },
+    {
+      "name": "S7 other order shows B after A finished",
+      "ok": true
+    },
+    {
+      "name": "S7 finished/round-end/task-end/message-end clear",
+      "ok": true
+    },
+    {
+      "name": "S7 description sanitized and bounded",
+      "ok": true
+    },
+    {
+      "name": "S7 args/private never shown and failed finish clears",
+      "ok": true
+    },
+    {
+      "name": "S7 switch task has no carry-over",
+      "ok": true
+    },
+    {
+      "name": "S7 overlapping tool start shows current unfinished",
+      "ok": true
+    },
+    {
+      "name": "S8 segmented publish increments progress once per part",
+      "ok": true
+    },
+    {
+      "name": "S8 duplicate progress not republished",
+      "ok": true
+    },
+    {
+      "name": "S8 terminal dedupes older progress and does not publish",
+      "ok": true
+    },
+    {
+      "name": "S8 SSE tokens never call publish or change progress",
+      "ok": true
+    },
+    {
+      "name": "S9 poll schedule bounded and source present",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "assertions": 26,
+    "passed": 26,
+    "failed": 0
+  }
+}

@@ -1,0 +1,237 @@
+{
+  "productSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "node": "17.0.21.1",
+  "cases": [
+    {
+      "id": "A01",
+      "assertions": 11,
+      "metrics": {
+        "urgentMs": 2000,
+        "wallMs": 14,
+        "dueMs": 2000,
+        "idleSeq": [
+          5000,
+          10000,
+          20000,
+          30000,
+          30000
+        ]
+      },
+      "title": "5→30s cadence, urgent, failure, exact-ahead",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A02",
+      "assertions": 13,
+      "metrics": {
+        "cancelledOnEnable": [
+          "bunny.clock",
+          "bunny.online"
+        ],
+        "wallMs": 226,
+        "recoverIntervalMs": 900000
+      },
+      "title": "Background enable/disable, package guard, recover worker",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A03",
+      "assertions": 31,
+      "metrics": {
+        "exactFallback": true,
+        "alarmCount": 1,
+        "wallMs": 5
+      },
+      "title": "Background sync: work constraints, exact/inexact alarm, clamp, fallback, unchanged",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A04",
+      "assertions": 19,
+      "metrics": {
+        "receiveActions": 5,
+        "wallMs": 4
+      },
+      "title": "Background receive: boot/time restore, due pulse, WAKE no restore, network-only due",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A05",
+      "assertions": 13,
+      "metrics": {
+        "pulseEnqueued": 1,
+        "wallMs": 3
+      },
+      "title": "Worker delayed path: due/orphan pulse, KEEP dedupe, disabled, phase failed",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A06",
+      "assertions": 10,
+      "metrics": {
+        "polls": 4,
+        "wallMs": 6889,
+        "elapsedMs": 6884
+      },
+      "title": "Worker owns wake: 4 fresh polls settle, event shown once, runtime stopped",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A07",
+      "assertions": 6,
+      "metrics": {
+        "wallMs": 3127,
+        "handoffMs": 2009
+      },
+      "title": "Worker handoff to resident FGS: wakeAndConfirm, no duplicate, fresh check",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A08",
+      "assertions": 23,
+      "metrics": {
+        "shows": 1,
+        "polls": 3,
+        "wallMs": 10
+      },
+      "title": "Notifications: basic delivery, dedupe, restart restore, payload fields",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A09",
+      "assertions": 15,
+      "metrics": {
+        "cancels": 2,
+        "shows": 2,
+        "wallMs": 25
+      },
+      "title": "Notifications: foreground consumed, schedule inApp, pending attention after leave",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A10",
+      "assertions": 16,
+      "metrics": {
+        "alarmAtExpiry": 1798545539544,
+        "validShown": 1,
+        "wallMs": 14
+      },
+      "title": "Notifications: expiry filter, expiry plan/alarm, malformed entries ignored",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A11",
+      "assertions": 6,
+      "metrics": {
+        "cancels": 1,
+        "shows": 1,
+        "wallMs": 22
+      },
+      "title": "Notifications: category mute/unmute and cancellation",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A12",
+      "assertions": 11,
+      "metrics": {
+        "failures": 5,
+        "wallMs": 132
+      },
+      "title": "Notifications: HTTP failure, redirect not followed, oversize, invalid JSON",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A13",
+      "assertions": 18,
+      "metrics": {
+        "shows": 3,
+        "recheck": true,
+        "wallMs": 18
+      },
+      "title": "Notifications blocked permission/channel: retry, recheck, restore without replay",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A14",
+      "assertions": 9,
+      "metrics": {
+        "retireShows": 3,
+        "wallMs": 40
+      },
+      "title": "Retire semantics: explicit stop keeps completed, re-notifies pending; non-retire keeps all",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A15",
+      "assertions": 3,
+      "metrics": {"wallMs": 18},
+      "title": "Crash before SharedPreferences.apply flush replays already-posted event",
+      "error": "AssertionError: duplicate after simulated abrupt kill window: expected=1 actual=2",
+      "status": "failed"
+    },
+    {
+      "id": "A16",
+      "assertions": 25,
+      "metrics": {
+        "stopNotSticky": 2,
+        "wallMs": 89,
+        "startSticky": 1
+      },
+      "title": "Service lifecycle: START/STOP/null-initent/restart, signals and ledger cleanup",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A17",
+      "assertions": 12,
+      "metrics": {
+        "signals": 4,
+        "wallMs": 1784
+      },
+      "title": "NoticeSignals: network validated up/down and MainActivity resume/pause trigger polls",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A18",
+      "assertions": 3,
+      "metrics": {
+        "staleDuplicateShows": 2,
+        "wallMs": 11,
+        "reachability": "not via current single-service ownership; model only"
+      },
+      "title": "Stale two-instance ledger model (observation) and English label",
+      "error": null,
+      "status": "passed"
+    },
+    {
+      "id": "A19",
+      "assertions": 5,
+      "metrics": {
+        "result": "retry",
+        "deadlineMs": 480000,
+        "wallMs": 2007
+      },
+      "title": "Worker 8-minute deadline exits retry using simulated monotonic clock",
+      "error": null,
+      "status": "passed"
+    }
+  ],
+  "generatedAt": "2026-12-29T11:58:33.683648739Z",
+  "passed": 18,
+  "failed": 1
+}

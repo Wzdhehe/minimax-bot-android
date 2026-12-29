@@ -1,0 +1,18 @@
+date_utc: 2026-12-29T12:51:05Z
+repo: Wzdhehe/minimax-bot-android
+branch: qa/v14-combined
+worktree: /workspace/v14/combined
+baseline_sha: 20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff
+target_sha: f411d72ff246aa0153a8c7fa5c9ff3a6771451bf
+target_tree: c85bf86b74d37ea5595a85c67500aeea2f1d77e2
+target_parent: 7be66b41c0dfb5a7dcb072ad9f6d3a3abf45e47a
+node: v24.22.3
+python: Python 3.11.2
+git: git version 2.39.5
+jdk: openjdk version "17.0.21.1" 2026-11-17
+kotlin_stdlib: /workspace/review/toolchain/lib/kotlin-stdlib-2.4.0.jar
+official_src_head: 83d6ef829e74471eef2ab0adfac9fad361c71967
+webui_src_head: 78ff70e617f6a778b799f2759d4b362de9fa512f
+flutter_dart: UNAVAILABLE
+android_sdk_gradle_adb: UNAVAILABLE
+device_emulator: UNAVAILABLE

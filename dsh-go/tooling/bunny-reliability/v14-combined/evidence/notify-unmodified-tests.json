@@ -1,0 +1,24 @@
+{
+  "productSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "node": {
+    "bunny-schedules.test.mjs": {
+      "exit": 0,
+      "pass": null,
+      "fail": null
+    },
+    "schedule.test.mjs": {
+      "exit": 0,
+      "pass": null,
+      "fail": null
+    },
+    "test-bunny-continuity.mjs": {
+      "exit": 0,
+      "pass": null,
+      "fail": null
+    }
+  },
+  "kotlin": {
+    "exit": 0,
+    "tests": 24
+  }
+}

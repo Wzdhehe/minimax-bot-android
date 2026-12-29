@@ -1,0 +1,100 @@
+TAP version 13
+# Subtest: t02 retention period removes old completed rows and keeps needs_review/recent
+not ok 1 - t02 retention period removes old completed rows and keeps needs_review/recent
+  ---
+  duration_ms: 2.957388
+  type: 'test'
+  location: '/workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:70:1'
+  failureType: 'testCodeFailure'
+  error: 'retention_api_missing: approval-history cleanup API not present in this product root (/workspace/v14/combined)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    requireApi (file:///workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:24:10)
+    TestContext.<anonymous> (file:///workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:73:15)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+  ...
+# Subtest: t02 limited cleanup preserves needs_review, in-progress and expired semantics
+not ok 2 - t02 limited cleanup preserves needs_review, in-progress and expired semantics
+  ---
+  duration_ms: 0.995013
+  type: 'test'
+  location: '/workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:103:1'
+  failureType: 'testCodeFailure'
+  error: 'retention_api_missing: approval-history cleanup API not present in this product root (/workspace/v14/combined)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    requireApi (file:///workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:24:10)
+    TestContext.<anonymous> (file:///workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:106:15)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: t02 cleanup is idempotent and leaves retained rows unchanged
+not ok 3 - t02 cleanup is idempotent and leaves retained rows unchanged
+  ---
+  duration_ms: 0.669341
+  type: 'test'
+  location: '/workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:138:1'
+  failureType: 'testCodeFailure'
+  error: 'retention_api_missing: approval-history cleanup API not present in this product root (/workspace/v14/combined)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    requireApi (file:///workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:24:10)
+    TestContext.<anonymous> (file:///workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:141:15)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: t02 restart recovery turns interrupted claims into retained needs_review and keeps cleanup idempotent
+not ok 4 - t02 restart recovery turns interrupted claims into retained needs_review and keeps cleanup idempotent
+  ---
+  duration_ms: 158.514904
+  type: 'test'
+  location: '/workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:160:1'
+  failureType: 'testCodeFailure'
+  error: 'retention_api_missing: approval-history cleanup API not present in this product root (/workspace/v14/combined)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    requireApi (file:///workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:24:10)
+    TestContext.<anonymous> (file:///workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/tests/t02-approval-retention.mjs:170:15)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 0
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 407.60836

@@ -1,0 +1,36 @@
+{
+  "witness": "memfs-rm-inode-retention/1",
+  "node": "v24.22.3",
+  "memfs": "4.51.1",
+  "mode": "rm-read",
+  "opens": 30,
+  "bodyBytes": 2764,
+  "base": {
+    "external": 2012915,
+    "arrayBuffers": 137487,
+    "heapUsed": 5270464,
+    "rss": 74567680
+  },
+  "after": {
+    "external": 2406171,
+    "arrayBuffers": 530703,
+    "heapUsed": 5579880,
+    "rss": 75423744
+  },
+  "deltaExternal": 393256,
+  "deltaArrayBuffers": 393216,
+  "deltaHeapUsed": 309416,
+  "deltaRss": 856064,
+  "inodesBefore": {
+    "count": 1,
+    "fileInodes": 0,
+    "bufferBytes": 0
+  },
+  "inodesAfter": {
+    "count": 92,
+    "fileInodes": 30,
+    "bufferBytes": 122880
+  },
+  "retainedFileCapacityBytes": 122880,
+  "note": "Host memfs witness only. Product embed is mobile.generated.mjs built with memfs 4.51.1 (same Superblock.rm). Not an Android runtime measurement."
+}

@@ -1,0 +1,59 @@
+{
+  "root": "/workspace/v14/combined",
+  "node": "v24.22.3",
+  "generated": "/workspace/v14/plugin-build-v14/mobile.generated.mjs",
+  "opens": 30,
+  "generatedSha": "0ac4b51e5d8f5d6a47998b9b22df4fd75d843d2eec6e6cfa3106b7b9ede5ffca",
+  "runs": [
+    {
+      "node": "v24.22.3",
+      "label": "empty",
+      "opens": 30,
+      "base": {
+        "external": 6331102,
+        "arrayBuffers": 410735,
+        "heapUsed": 8018312,
+        "rss": 73711616
+      },
+      "end": {
+        "external": 6724358,
+        "arrayBuffers": 803951,
+        "heapUsed": 9269048,
+        "rss": 79216640
+      },
+      "deltaExternal": 393256,
+      "deltaArrayBuffers": 393216,
+      "deltaHeapUsed": 1250736,
+      "deltaRss": 5505024,
+      "bytesPerOpenExternal": 13109,
+      "liveWrappers": 1,
+      "totalWrappers": 30
+    },
+    {
+      "node": "v24.22.3",
+      "label": "plugin",
+      "opens": 30,
+      "base": {
+        "external": 6533718,
+        "arrayBuffers": 611303,
+        "heapUsed": 9256240,
+        "rss": 78254080
+      },
+      "end": {
+        "external": 7647870,
+        "arrayBuffers": 1725415,
+        "heapUsed": 11206984,
+        "rss": 84455424
+      },
+      "deltaExternal": 1114152,
+      "deltaArrayBuffers": 1114112,
+      "deltaHeapUsed": 1950744,
+      "deltaRss": 6201344,
+      "bytesPerOpenExternal": 37138,
+      "liveWrappers": 1,
+      "totalWrappers": 30
+    }
+  ],
+  "at": "2026-12-29T11:54:14.128Z",
+  "boundary": "Host Node probe only; no Android device/FPS/battery claim. Each open creates a fresh mobilePlugins store on a shared SQLite handle, calls list, drops the wrapper, then forces two global.gc() calls."
+}

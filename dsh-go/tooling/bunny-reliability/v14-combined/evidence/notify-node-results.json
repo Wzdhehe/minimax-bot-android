@@ -1,0 +1,83 @@
+{
+  "generatedAt": "2026-12-29T11:57:13.540Z",
+  "productRoot": "/workspace/v14/combined",
+  "productSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "node": "v24.22.3",
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "id": "N01",
+      "title": "schedule exact boundary, reminder once, restart no duplicate, task dispatch once",
+      "status": "passed",
+      "assertions": 12,
+      "metrics": {
+        "reminderSource": "df92f404-f291-4ac0-a452-cbc1d449faad:1767225660000",
+        "dispatches": 1
+      },
+      "wallMs": 177,
+      "error": null
+    },
+    {
+      "id": "N02",
+      "title": "offline grace 1m/10m, reconnect within grace, late task missed, followup missed",
+      "status": "passed",
+      "assertions": 28,
+      "metrics": {
+        "taskGraceMs": 60000,
+        "followupGraceMs": 600000
+      },
+      "wallMs": 7,
+      "error": null
+    },
+    {
+      "id": "N03",
+      "title": "schedule clock forward/backward, daily wall clock, timezone independent",
+      "status": "passed",
+      "assertions": 19,
+      "metrics": {
+        "forwardJumpEvents": 1,
+        "shanghaiNext": 1767229200000,
+        "nyNext": 1767276000000
+      },
+      "wallMs": 8,
+      "error": null
+    },
+    {
+      "id": "N04",
+      "title": "schedule requestClock: deadline, blocked safety 10s, external clock",
+      "status": "passed",
+      "assertions": 3,
+      "metrics": {
+        "delays": [
+          2500,
+          600000
+        ]
+      },
+      "wallMs": 2,
+      "error": null
+    },
+    {
+      "id": "N05",
+      "title": "wakeRuntime checkTime: wall jump >=1s re-arms clock; <1s ignored; clock runs while peer pending",
+      "status": "passed",
+      "assertions": 6,
+      "metrics": {
+        "wallJumpReArmed": true
+      },
+      "wallMs": 153,
+      "error": null
+    },
+    {
+      "id": "N06",
+      "title": "wakeRuntime + schedules real timer for short deadline",
+      "status": "passed",
+      "assertions": 3,
+      "metrics": {
+        "firedInMs": 600
+      },
+      "wallMs": 603,
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,563 @@
+{
+  "root": "/workspace/v14/baseline",
+  "node": "v24.22.3",
+  "at": "2026-12-29T12:15:29.506Z",
+  "variant": "v13-persistent-frames",
+  "facts": {
+    "root": "/workspace/v14/baseline",
+    "node": "v24.22.3",
+    "at": "2026-12-29T12:15:29.485Z",
+    "files": {
+      "refresh_rate.dart": {
+        "sha256": "7a905385cc2e60994aef490254b5c97d30c13f01bc376f4cc95756111f54b7ad",
+        "lines": 92
+      },
+      "bunny_refresh.dart": {
+        "exists": false,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "lines": 1
+      },
+      "app.dart": {
+        "sha256": "a3327229926f8d8ca8d10c2eae0d5b791d968f997a1456b4e4911a42e322e042",
+        "lines": 174
+      },
+      "MainActivity.kt": {
+        "sha256": "770d747e40d93ab676849ed85750cbc744ed84df9aeaf03ea05f35219037e2e5",
+        "lines": 255
+      },
+      "bunny_v14_refresh_test.dart": {
+        "exists": false,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "lines": 1
+      }
+    },
+    "idleAfterMs": 700,
+    "hasInteractionOnlyParam": false,
+    "appStartsInteractionOnly": false,
+    "hasBunnyRefreshWidget": false,
+    "bunnyRefreshPointerHandlers": false,
+    "bunnyRefreshScrollUpdate": false,
+    "bunnyRefreshResumeDoesNotTouch": false,
+    "appWrapsBunnyRefresh": false,
+    "servicePersistentExcludedForInteractionOnly": false,
+    "serviceInteractionAutoOnly": false,
+    "setModeEndsInteraction": false,
+    "mainDefaultFramesActiveFalse": false,
+    "mainOnResumeBunnyOnly": false,
+    "mainOnResumeForcesTrue": true,
+    "testExists": false,
+    "testCoversTouchFlingResumeMode": false
+  },
+  "boundary": "Source-faithful virtual-clock model derived from product source; NOT a Flutter/Dart test run and NOT real device refresh rate, battery or FPS.",
+  "scenarios": {
+    "static-startup-no-touch": {
+      "name": "static-startup-no-touch",
+      "durationMs": 5000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 5000,
+      "highHzWindows": [
+        [
+          0,
+          5000
+        ]
+      ],
+      "frames": 0,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": true,
+        "preferred": 3,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "inertial-long-fling": {
+      "name": "inertial-long-fling",
+      "durationMs": 10000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 5700,
+      "highHzWindows": [
+        [
+          0,
+          5700
+        ]
+      ],
+      "frames": 481,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 5700,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "cursor-focused-static": {
+      "name": "cursor-focused-static",
+      "durationMs": 15000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 13200,
+      "highHzWindows": [
+        [
+          0,
+          13200
+        ]
+      ],
+      "frames": 25,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 13200,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "thinking-animation-static": {
+      "name": "thinking-animation-static",
+      "durationMs": 60000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 42691.667,
+      "highHzWindows": [
+        [
+          0,
+          42691.667
+        ]
+      ],
+      "frames": 4800,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 42691.667,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "resume-inactive-no-frame": {
+      "name": "resume-inactive-no-frame",
+      "durationMs": 15000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 12000,
+      "highHzWindows": [
+        [
+          0,
+          2000
+        ],
+        [
+          5000,
+          15000
+        ]
+      ],
+      "frames": 0,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 2000,
+          "from": 3,
+          "to": 0,
+          "reason": "onPause",
+          "activityMode": "auto",
+          "framesActive": false
+        },
+        {
+          "atMs": 5000,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": true,
+        "preferred": 3,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "resume-then-touch": {
+      "name": "resume-then-touch",
+      "durationMs": 12000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 2700,
+      "highHzWindows": [
+        [
+          0,
+          2000
+        ],
+        [
+          5000,
+          5700
+        ]
+      ],
+      "frames": 1,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 2000,
+          "from": 3,
+          "to": 0,
+          "reason": "onPause",
+          "activityMode": "auto",
+          "framesActive": false
+        },
+        {
+          "atMs": 5000,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 5700,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "max-to-auto-no-frame": {
+      "name": "max-to-auto-no-frame",
+      "durationMs": 12000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 12000,
+      "highHzWindows": [
+        [
+          0,
+          12000
+        ]
+      ],
+      "frames": 0,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": true,
+        "preferred": 3,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "passive-streaming-frames": {
+      "name": "passive-streaming-frames",
+      "durationMs": 15000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 10700,
+      "highHzWindows": [
+        [
+          0,
+          10700
+        ]
+      ],
+      "frames": 81,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 10700,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "fling-then-cursor": {
+      "name": "fling-then-cursor",
+      "durationMs": 15000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 12700,
+      "highHzWindows": [
+        [
+          0,
+          12700
+        ]
+      ],
+      "frames": 259,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 12700,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    },
+    "max-and-system-modes": {
+      "name": "max-and-system-modes",
+      "durationMs": 8000,
+      "variant": "v13-persistent-frames",
+      "highHzMs": 6000,
+      "highHzWindows": [
+        [
+          0,
+          4000
+        ],
+        [
+          6000,
+          8000
+        ]
+      ],
+      "frames": 0,
+      "transitions": [
+        {
+          "atMs": 0,
+          "from": 0,
+          "to": 3,
+          "reason": "onResume",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 4000,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setRefreshRateMode",
+          "activityMode": "system",
+          "framesActive": true
+        },
+        {
+          "atMs": 6000,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setRefreshRateMode",
+          "activityMode": "auto",
+          "framesActive": true
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": true,
+        "preferred": 3,
+        "serviceActive": false,
+        "registeredPersistent": true
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "R0 baseline source facts extracted (V13)",
+      "ok": true,
+      "detail": {
+        "root": "/workspace/v14/baseline",
+        "node": "v24.22.3",
+        "at": "2026-12-29T12:15:29.485Z",
+        "files": {
+          "refresh_rate.dart": {
+            "sha256": "7a905385cc2e60994aef490254b5c97d30c13f01bc376f4cc95756111f54b7ad",
+            "lines": 92
+          },
+          "bunny_refresh.dart": {
+            "exists": false,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "lines": 1
+          },
+          "app.dart": {
+            "sha256": "a3327229926f8d8ca8d10c2eae0d5b791d968f997a1456b4e4911a42e322e042",
+            "lines": 174
+          },
+          "MainActivity.kt": {
+            "sha256": "770d747e40d93ab676849ed85750cbc744ed84df9aeaf03ea05f35219037e2e5",
+            "lines": 255
+          },
+          "bunny_v14_refresh_test.dart": {
+            "exists": false,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "lines": 1
+          }
+        },
+        "idleAfterMs": 700,
+        "hasInteractionOnlyParam": false,
+        "appStartsInteractionOnly": false,
+        "hasBunnyRefreshWidget": false,
+        "bunnyRefreshPointerHandlers": false,
+        "bunnyRefreshScrollUpdate": false,
+        "bunnyRefreshResumeDoesNotTouch": false,
+        "appWrapsBunnyRefresh": false,
+        "servicePersistentExcludedForInteractionOnly": false,
+        "serviceInteractionAutoOnly": false,
+        "setModeEndsInteraction": false,
+        "mainDefaultFramesActiveFalse": false,
+        "mainOnResumeBunnyOnly": false,
+        "mainOnResumeForcesTrue": true,
+        "testExists": false,
+        "testCoversTouchFlingResumeMode": false
+      }
+    },
+    {
+      "name": "R1 baseline cold start pins high Hz without frames",
+      "ok": true,
+      "detail": {
+        "highHzMs": 5000
+      }
+    },
+    {
+      "name": "R3 baseline cursor blink sustains high Hz (known V13 defect)",
+      "ok": true,
+      "detail": {
+        "highHzMs": 13200
+      }
+    },
+    {
+      "name": "R4 baseline thinking sustains high Hz (known V13 defect)",
+      "ok": true,
+      "detail": {
+        "highHzMs": 42691.667
+      }
+    },
+    {
+      "name": "R5 baseline resume with no new frame pins high Hz (known V13 defect)",
+      "ok": true,
+      "detail": {
+        "highHzMs": 12000
+      }
+    },
+    {
+      "name": "R7 baseline max->auto stays pinned (known V13 defect)",
+      "ok": true,
+      "detail": {
+        "highHzMs": 12000
+      }
+    }
+  ],
+  "summary": {
+    "checks": 6,
+    "passed": 6,
+    "failed": 0
+  }
+}

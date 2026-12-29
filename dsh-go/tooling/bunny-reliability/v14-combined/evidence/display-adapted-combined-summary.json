@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-29T12:28:47.568Z",
+  "productRoot": "<PRODUCT_ROOT>",
+  "sourceDigest": "85d2ca96f07d9f0d0c8c0723730e2084cd5e6954107fbec2803412bbf751491c",
+  "sourceFlags": {
+    "resumeForcesFramesActive": false,
+    "resumeClearsFramesActive": true,
+    "modeSwitchResetsFramesActive": false,
+    "defaultFramesActiveTrue": false,
+    "defaultFramesActiveFalse": true,
+    "perFrameIdleTimer": true,
+    "persistentFrameCallback": false,
+    "testingSkipsPersistent": true,
+    "conditionalPersistent": false,
+    "setModeClearsActive": false,
+    "setModeCancelsIdle": true,
+    "setModeEndsInteraction": true,
+    "interactionOnlyStart": true,
+    "bunnyRefreshWidget": true,
+    "activityScopedHint": true,
+    "timestampTimerHint": false
+  },
+  "constants": {
+    "idleAfterMs": 700,
+    "motionDurationMs": 1200,
+    "motionCycleMs": 1320
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "runs": 2,
+  "warmup": 1,
+  "seed": 20261229,
+  "behavior": {
+    "file": "tests/behavior.test.mjs",
+    "exitCode": 0,
+    "tests": 12,
+    "pass": 12,
+    "fail": 0,
+    "skipped": 0,
+    "notOk": [],
+    "firstError": null,
+    "expectedOnBaseline": "pass"
+  },
+  "repro": [
+    {
+      "file": "tests/repro-01-resume-inactive.test.mjs",
+      "exitCode": 0,
+      "status": "pass",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "notOk": [],
+      "firstError": null,
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-02-cursor-focus.test.mjs",
+      "exitCode": 0,
+      "status": "pass",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "notOk": [],
+      "firstError": null,
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-03-mode-switch.test.mjs",
+      "exitCode": 0,
+      "status": "pass",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "notOk": [],
+      "firstError": null,
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-04-thinking-idle.test.mjs",
+      "exitCode": 0,
+      "status": "pass",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "notOk": [],
+      "firstError": null,
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-05-test-seam.test.mjs",
+      "exitCode": 0,
+      "status": "pass",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "notOk": [],
+      "firstError": null,
+      "expectedOnV13Baseline": "fail"
+    }
+  ],
+  "counts": {
+    "behaviorPass": 12,
+    "behaviorFail": 0,
+    "reproPass": 5,
+    "reproFail": 0
+  },
+  "note": "Repro tests assert required behavior; on the V13 baseline REPRO-01..04 and AUDIT-01 fail and are reported as failures, never as passes."
+}

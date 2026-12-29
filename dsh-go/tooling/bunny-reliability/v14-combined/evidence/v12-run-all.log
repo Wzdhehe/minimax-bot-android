@@ -1,0 +1,10 @@
+t04-permission-matrix-races.mjs: exit=0 tests=null pass=null fail=null 1137ms
+t05-web-search-boundary.mjs: exit=0 tests=null pass=null fail=null 218ms
+t06-ubuntu-idle-residual.mjs: exit=0 tests=null pass=null fail=null 413ms
+t02-plugin-lifecycle-mcp.mjs: exit=0 tests=null pass=null fail=null 2615ms
+t08-diagnostics-redaction.mjs: exit=0 tests=null pass=null fail=null 185ms
+t09-task-parallel-permissions.mjs: exit=0 tests=null pass=null fail=null 208ms
+t07-long-history-cold-start.mjs: exit=0 tests=null pass=null fail=null 3896ms
+t01-plugin-isolation.mjs: exit=0 tests=null pass=null fail=null 6563ms
+t03-chat-workbench-history.mjs: exit=0 tests=null pass=null fail=null 11198ms
+TOTAL {"files":9,"tests":0,"pass":0,"fail":0,"cancelled":0,"skipped":0} wallMs=11221 concurrency=4

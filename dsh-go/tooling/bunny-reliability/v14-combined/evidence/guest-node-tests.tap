@@ -1,0 +1,35 @@
+✔ temporary frames are task-private, ordered and promptly discarded (2.292616ms)
+✔ multi-input names, totals and versions fail closed (1.506987ms)
+✔ admission FIFO with canceled middle slot and timeout (8.094461ms)
+✔ skill cannot provide source or path, missing or updated script fails closed (1.83227ms)
+✔ picker block boundaries and versioned binary parts preserve the exact snapshot (8.149253ms)
+✔ selected ZIP names use literal paths only (4.76437ms)
+✔ trusted resolver binds whole bundle, cannot replace script or smuggle model resources (1.837269ms)
+✔ under memory pressure admission waits, observes cancellation and gives a bounded reason (9.66602ms)
+✔ normal file operations use task terms, not installation instructions (0.896308ms)
+✔ file view stays read-only and task-scoped after a plan (2.499095ms)
+✔ a completed lease accepts additional picker bytes once and keeps original aliases (3.588627ms)
+✔ no native bundle means no registration (2.447258ms)
+✔ large authorized ZIP only travels in bounded frames, not in the prompt (119.342743ms)
+✔ expired lease cannot be used to replay an approved command (1.25892ms)
+✔ oversize and ambiguous inputs are denied before opening a workspace (0.628864ms)
+✔ expired picker lease requests reselection and accepts a fresh file (1.877395ms)
+✔ status does not open a workspace, first denial releases only its own pending lease (0.60499ms)
+✔ task end during native admission releases a late lease before uploading or planning (0.375987ms)
+✔ first plan failure immediately frees the slot without an execution (0.395656ms)
+✔ disabled status removes tools and invalidates a retained approval without a run or release RPC (0.678327ms)
+✔ only a host-confirmed missing APK capability is sticky, not disabled, errors or leases (4.847487ms)
+✔ isolated registry, no nested tasks or replacement of library/run_code (1.312962ms)
+✔ deny invalid or ungranted calls before dispatch (1.668832ms)
+✔ every supported call keeps its own payload and bounded deadline (3.929719ms)
+✔ approval race cannot dispatch canceled or concurrent work (0.433166ms)
+✔ nonzero exit, bad result and transport failure do not report success (0.453995ms)
+✔ oversized tool output is rejected, including forged successful executions (0.604839ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 500.871098

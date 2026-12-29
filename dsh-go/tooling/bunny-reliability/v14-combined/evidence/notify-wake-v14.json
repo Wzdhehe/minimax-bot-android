@@ -1,0 +1,395 @@
+{
+  "root": "/workspace/v14/combined",
+  "node": "v24.22.3",
+  "at": "2026-12-29T12:13:42.587Z",
+  "scenarios": {
+    "wakeCounts": {
+      "byTaskCount": {
+        "0": {
+          "seedRows": 0,
+          "samples": [
+            0.034,
+            0.021,
+            0.013,
+            0.012,
+            0.013
+          ],
+          "medianMs": 0.013,
+          "minMs": 0.012,
+          "maxMs": 0.034,
+          "wake": false,
+          "sqlPerPoll": 1,
+          "sqlByKind": {
+            "requestSelect": 1
+          },
+          "runtimeStateSelectsPerPoll": 0,
+          "stateIdsPerQuery": 0
+        },
+        "1": {
+          "seedRows": 1,
+          "samples": [
+            0.097,
+            0.104,
+            0.077,
+            0.069,
+            0.089
+          ],
+          "medianMs": 0.089,
+          "minMs": 0.069,
+          "maxMs": 0.104,
+          "wake": false,
+          "sqlPerPoll": 2,
+          "sqlByKind": {
+            "requestSelect": 1,
+            "runtimeStateSelect": 1
+          },
+          "runtimeStateSelectsPerPoll": 1,
+          "stateIdsPerQuery": 1
+        },
+        "64": {
+          "seedRows": 64,
+          "samples": [
+            0.744,
+            0.812,
+            1.115,
+            1.151,
+            1.161
+          ],
+          "medianMs": 1.115,
+          "minMs": 0.744,
+          "maxMs": 1.161,
+          "wake": false,
+          "sqlPerPoll": 2,
+          "sqlByKind": {
+            "requestSelect": 1,
+            "runtimeStateSelect": 1
+          },
+          "runtimeStateSelectsPerPoll": 1,
+          "stateIdsPerQuery": 64
+        },
+        "256": {
+          "seedRows": 256,
+          "samples": [
+            6.709,
+            3.48,
+            4.074,
+            3.502,
+            3.951
+          ],
+          "medianMs": 3.951,
+          "minMs": 3.48,
+          "maxMs": 6.709,
+          "wake": false,
+          "sqlPerPoll": 2,
+          "sqlByKind": {
+            "requestSelect": 1,
+            "runtimeStateSelect": 1
+          },
+          "runtimeStateSelectsPerPoll": 1,
+          "stateIdsPerQuery": 256
+        }
+      }
+    },
+    "immediateChange256": {
+      "before": false,
+      "after": true,
+      "back": false,
+      "stateQueriesAfter": 2,
+      "stateQueriesTotal": 3,
+      "stateIdsMax": 256
+    },
+    "missingRows": {
+      "wake": false,
+      "rows": 64,
+      "sqlByKind": {
+        "runtimeStateSelect": 1
+      },
+      "stateQueries": 1,
+      "seedWrites": 0
+    },
+    "expiredApproval": {
+      "beforeWake": false,
+      "beforeStatus": "pending",
+      "wake": false,
+      "afterStatus": "expired",
+      "runtime": {
+        "state": "failed",
+        "error": "permission_expired"
+      },
+      "taskState": "failed",
+      "taskError": "permission_expired",
+      "sqlByKind": {
+        "requestSelect": 1,
+        "runtimeStateSelect": 1
+      },
+      "stateQueries": 1
+    },
+    "accountIsolation": {
+      "isolated": false,
+      "visibleWake": true,
+      "capturedIdsCount": 64,
+      "hiddenIncluded": false,
+      "stateQueries": 2,
+      "totalQueries": 4
+    },
+    "publishProgress": {
+      "previewPublishCallbackShapePresent": true,
+      "progress": 2,
+      "publishCalls": 1,
+      "publishedParts": 2,
+      "progressPatches": 2,
+      "patchIds": [
+        "reply-0",
+        "reply-1"
+      ],
+      "sseTokensInTurn": 1,
+      "result": "结论 C",
+      "plain": {
+        "progress": 0,
+        "publishes": 0,
+        "tokens": 3,
+        "result": "ABC"
+      },
+      "boundary": "Real coordinate() with the same publish callback shape as bunny-preview.mjs:801-806; full preview HTTP server not started."
+    }
+  },
+  "assertions": [
+    {
+      "name": "N1 0 tasks: expected one batched state query or zero",
+      "ok": true,
+      "detail": {
+        "seedRows": 0,
+        "samples": [
+          0.034,
+          0.021,
+          0.013,
+          0.012,
+          0.013
+        ],
+        "medianMs": 0.013,
+        "minMs": 0.012,
+        "maxMs": 0.034,
+        "wake": false,
+        "sqlPerPoll": 1,
+        "sqlByKind": {
+          "requestSelect": 1
+        },
+        "runtimeStateSelectsPerPoll": 0,
+        "stateIdsPerQuery": 0
+      }
+    },
+    {
+      "name": "N1 0 tasks: no wake for completed tasks",
+      "ok": true
+    },
+    {
+      "name": "N1 1 tasks: expected one batched state query or zero",
+      "ok": true,
+      "detail": {
+        "seedRows": 1,
+        "samples": [
+          0.097,
+          0.104,
+          0.077,
+          0.069,
+          0.089
+        ],
+        "medianMs": 0.089,
+        "minMs": 0.069,
+        "maxMs": 0.104,
+        "wake": false,
+        "sqlPerPoll": 2,
+        "sqlByKind": {
+          "requestSelect": 1,
+          "runtimeStateSelect": 1
+        },
+        "runtimeStateSelectsPerPoll": 1,
+        "stateIdsPerQuery": 1
+      }
+    },
+    {
+      "name": "N1 1 tasks: no wake for completed tasks",
+      "ok": true
+    },
+    {
+      "name": "N1 64 tasks: expected one batched state query or zero",
+      "ok": true,
+      "detail": {
+        "seedRows": 64,
+        "samples": [
+          0.744,
+          0.812,
+          1.115,
+          1.151,
+          1.161
+        ],
+        "medianMs": 1.115,
+        "minMs": 0.744,
+        "maxMs": 1.161,
+        "wake": false,
+        "sqlPerPoll": 2,
+        "sqlByKind": {
+          "requestSelect": 1,
+          "runtimeStateSelect": 1
+        },
+        "runtimeStateSelectsPerPoll": 1,
+        "stateIdsPerQuery": 64
+      }
+    },
+    {
+      "name": "N1 64 tasks: no wake for completed tasks",
+      "ok": true
+    },
+    {
+      "name": "N1 256 tasks: expected one batched state query or zero",
+      "ok": true,
+      "detail": {
+        "seedRows": 256,
+        "samples": [
+          6.709,
+          3.48,
+          4.074,
+          3.502,
+          3.951
+        ],
+        "medianMs": 3.951,
+        "minMs": 3.48,
+        "maxMs": 6.709,
+        "wake": false,
+        "sqlPerPoll": 2,
+        "sqlByKind": {
+          "requestSelect": 1,
+          "runtimeStateSelect": 1
+        },
+        "runtimeStateSelectsPerPoll": 1,
+        "stateIdsPerQuery": 256
+      }
+    },
+    {
+      "name": "N1 256 tasks: no wake for completed tasks",
+      "ok": true
+    },
+    {
+      "name": "N1 0 tasks: other queries counted separately",
+      "ok": true,
+      "detail": {
+        "requestSelect": 1
+      }
+    },
+    {
+      "name": "N1 1 tasks: other queries counted separately",
+      "ok": true,
+      "detail": {
+        "requestSelect": 1,
+        "runtimeStateSelect": 1
+      }
+    },
+    {
+      "name": "N1 64 tasks: other queries counted separately",
+      "ok": true,
+      "detail": {
+        "requestSelect": 1,
+        "runtimeStateSelect": 1
+      }
+    },
+    {
+      "name": "N1 256 tasks: other queries counted separately",
+      "ok": true,
+      "detail": {
+        "requestSelect": 1,
+        "runtimeStateSelect": 1
+      }
+    },
+    {
+      "name": "N2 immediate running true / completed false at 256 tasks",
+      "ok": true
+    },
+    {
+      "name": "N2 status queries remain one per poll",
+      "ok": true,
+      "detail": {
+        "before": false,
+        "after": true,
+        "back": false,
+        "stateQueriesAfter": 2,
+        "stateQueriesTotal": 3,
+        "stateIdsMax": 256
+      }
+    },
+    {
+      "name": "N3 missing rows initialized and no wake for completed",
+      "ok": true,
+      "detail": {
+        "wake": false,
+        "rows": 64,
+        "sqlByKind": {
+          "runtimeStateSelect": 1
+        },
+        "stateQueries": 1,
+        "seedWrites": 0
+      }
+    },
+    {
+      "name": "N4 waiting approval does not wake",
+      "ok": true
+    },
+    {
+      "name": "N4 expired approval fails closed",
+      "ok": true,
+      "detail": {
+        "beforeWake": false,
+        "beforeStatus": "pending",
+        "wake": false,
+        "afterStatus": "expired",
+        "runtime": {
+          "state": "failed",
+          "error": "permission_expired"
+        },
+        "taskState": "failed",
+        "taskError": "permission_expired",
+        "sqlByKind": {
+          "requestSelect": 1,
+          "runtimeStateSelect": 1
+        },
+        "stateQueries": 1
+      }
+    },
+    {
+      "name": "N5 hidden running task does not wake and not in state ids",
+      "ok": true,
+      "detail": {
+        "isolated": false,
+        "visibleWake": true,
+        "capturedIdsCount": 64,
+        "hiddenIncluded": false,
+        "stateQueries": 2,
+        "totalQueries": 4
+      }
+    },
+    {
+      "name": "N5 visible running task wakes after unhide",
+      "ok": true
+    },
+    {
+      "name": "N6 preview publish shape present in product",
+      "ok": true
+    },
+    {
+      "name": "N6 progress increments only per send_to_user part",
+      "ok": true
+    },
+    {
+      "name": "N6 duplicate and terminal sends do not republish; terminal dedupes",
+      "ok": true
+    },
+    {
+      "name": "N6 SSE tokens never change progress",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "assertions": 23,
+    "passed": 23,
+    "failed": 0
+  }
+}

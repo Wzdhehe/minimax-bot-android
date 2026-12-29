@@ -1,0 +1,20 @@
+✔ parseArgs reads flag values and boolean flags (1.586947ms)
+✔ markerGuard detects an enclosing preview guard in Kotlin source text (1.562702ms)
+✔ markerGuard does not invent a guard for an unguarded call (0.214454ms)
+✔ scanProduct returns a consistent static schema and status-cost arithmetic (129.435156ms)
+✔ modelReport is deterministic and exposes 60 s / 3600 s virtual horizons for every scenario (153.518743ms)
+✔ virtual-clock tick arithmetic: 2 s tick yields 30 / 1800 ticks per 60 s / 3600 s when off-tick is active, 0 when suspended (118.284892ms)
+✔ status() cost scales linearly with per-tick status computes and respects SDK 36 hiding (111.28333ms)
+✔ disable→enable model: suspended ticker shows zero off-window ticks and restores on re-enable (112.365407ms)
+✔ negatives: 10 must-fix + 13 guard cases with unique ids and satisfiable fixed facts (142.237731ms)
+✔ negatives fixed-simulation keeps guards green (anti-masking) and are not vacuously satisfiable (140.801909ms)
+✔ V14 demand ticker: off scenarios schedule 0 ticks, on+observer keeps 2 s ticks (110.277886ms)
+✔ sha256 helper is deterministic for identical input (0.827448ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1138.763718

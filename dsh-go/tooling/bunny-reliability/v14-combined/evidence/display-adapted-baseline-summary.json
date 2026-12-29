@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-29T12:28:44.745Z",
+  "productRoot": "<PRODUCT_ROOT>",
+  "sourceDigest": "b2456101313cacb5c94310d54b88f47e9d509221c177d26908ad2eb7304eb83b",
+  "sourceFlags": {
+    "resumeForcesFramesActive": true,
+    "resumeClearsFramesActive": false,
+    "modeSwitchResetsFramesActive": false,
+    "defaultFramesActiveTrue": true,
+    "defaultFramesActiveFalse": false,
+    "perFrameIdleTimer": true,
+    "persistentFrameCallback": true,
+    "testingSkipsPersistent": true,
+    "conditionalPersistent": true,
+    "setModeClearsActive": true,
+    "setModeCancelsIdle": true,
+    "setModeEndsInteraction": false,
+    "interactionOnlyStart": false,
+    "bunnyRefreshWidget": false,
+    "activityScopedHint": false,
+    "timestampTimerHint": false
+  },
+  "constants": {
+    "idleAfterMs": 700,
+    "motionDurationMs": 1200,
+    "motionCycleMs": 1320
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "runs": 2,
+  "warmup": 1,
+  "seed": 20261229,
+  "behavior": {
+    "file": "tests/behavior.test.mjs",
+    "exitCode": 0,
+    "tests": 12,
+    "pass": 12,
+    "fail": 0,
+    "skipped": 0,
+    "notOk": [],
+    "firstError": null,
+    "expectedOnBaseline": "pass"
+  },
+  "repro": [
+    {
+      "file": "tests/repro-01-resume-inactive.test.mjs",
+      "exitCode": 1,
+      "status": "fail",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "notOk": [
+        "not ok 1 - REPRO-01: auto must not stay pinned after inactive-only resume with no new frame"
+      ],
+      "firstError": "afterResume high refresh 20000ms > 750ms; frames=0 writes=3 preferredMode=3 nativeFramesActive=true",
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-02-cursor-focus.test.mjs",
+      "exitCode": 1,
+      "status": "fail",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "notOk": [
+        "not ok 1 - REPRO-02: focused text-field cursor blink (500ms) must not hold auto high refresh past 700ms"
+      ],
+      "firstError": "afterTapSettle high refresh 12000ms > 50ms; frames=24 writes=3 (cursor blink every 500ms < 700ms idleAfter)",
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-03-mode-switch.test.mjs",
+      "exitCode": 1,
+      "status": "fail",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "notOk": [
+        "not ok 1 - REPRO-03: max -> auto with no following frame must not reuse stale native framesActive=true"
+      ],
+      "firstError": "afterAuto high refresh 19000ms > 750ms; frames=0 writes=3 preferredMode=3 nativeFramesActive=true",
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-04-thinking-idle.test.mjs",
+      "exitCode": 1,
+      "status": "fail",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "notOk": [
+        "not ok 1 - POLICY-01: static thinking dots alone must not hold auto high refresh after 700ms"
+      ],
+      "firstError": "thinkingAfterSend high refresh 39000ms > 50ms; frames=4273 motionFrames=4391 timers=4399",
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-05-test-seam.test.mjs",
+      "exitCode": 1,
+      "status": "fail",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "notOk": [
+        "not ok 1 - AUDIT-01: production auto path is covered by Flutter tests instead of being skipped under FLUTTER_TEST"
+      ],
+      "firstError": "FLUTTER_TEST skips addPersistentFrameCallback=true; refresh_rate_test asserts setFrameActive=false; test names=[\"the stored choice loads and saves\",\"the default is auto, and old installs read as auto\",\"mode changes reach the platform once\"]",
+      "expectedOnV13Baseline": "fail"
+    }
+  ],
+  "counts": {
+    "behaviorPass": 12,
+    "behaviorFail": 0,
+    "reproPass": 0,
+    "reproFail": 5
+  },
+  "note": "Repro tests assert required behavior; on the V13 baseline REPRO-01..04 and AUDIT-01 fail and are reported as failures, never as passes."
+}

@@ -1,0 +1,250 @@
+{
+  "root": "/workspace/v14/combined",
+  "node": "v24.22.3",
+  "at": "2026-12-29T12:15:50.858Z",
+  "generated": "/workspace/v14/plugin-build-v14/mobile.generated.mjs",
+  "generatedSha256": "0ac4b51e5d8f5d6a47998b9b22df4fd75d843d2eec6e6cfa3106b7b9ede5ffca",
+  "runs": [
+    {
+      "node": "v24.22.3",
+      "mode": "fresh-empty",
+      "opens": 30,
+      "base": {
+        "external": 6531670,
+        "arrayBuffers": 611303,
+        "heapUsed": 8242168,
+        "rss": 88920064,
+        "activeResources": 2
+      },
+      "afterOpen": {
+        "external": 6924926,
+        "arrayBuffers": 1004519,
+        "heapUsed": 9519576,
+        "rss": 93904896,
+        "activeResources": 2
+      },
+      "afterClose": {
+        "external": 6924926,
+        "arrayBuffers": 1004519,
+        "heapUsed": 9539288,
+        "rss": 93904896,
+        "activeResources": 2
+      },
+      "deltaOpenExternal": 393256,
+      "deltaOpenArrayBuffers": 393216,
+      "deltaOpenHeapUsed": 1277408,
+      "deltaOpenRss": 4984832,
+      "deltaCloseExternal": 393256,
+      "deltaCloseArrayBuffers": 393216,
+      "deltaCloseHeapUsed": 1297120,
+      "deltaCloseRss": 4984832,
+      "liveWeakRefsBeforeClose": 1,
+      "liveWeakRefsAfterClose": 1,
+      "trackedWeakRefs": 30,
+      "closeError": null,
+      "perOpenExternalOpen": 13109,
+      "perOpenExternalClose": 13109
+    },
+    {
+      "node": "v24.22.3",
+      "mode": "fresh-plugin",
+      "opens": 30,
+      "base": {
+        "external": 6533718,
+        "arrayBuffers": 611303,
+        "heapUsed": 9245728,
+        "rss": 90054656,
+        "activeResources": 2
+      },
+      "afterOpen": {
+        "external": 7647870,
+        "arrayBuffers": 1725415,
+        "heapUsed": 11196096,
+        "rss": 99569664,
+        "activeResources": 2
+      },
+      "afterClose": {
+        "external": 7647870,
+        "arrayBuffers": 1725415,
+        "heapUsed": 11205904,
+        "rss": 101507072,
+        "activeResources": 2
+      },
+      "deltaOpenExternal": 1114152,
+      "deltaOpenArrayBuffers": 1114112,
+      "deltaOpenHeapUsed": 1950368,
+      "deltaOpenRss": 9515008,
+      "deltaCloseExternal": 1114152,
+      "deltaCloseArrayBuffers": 1114112,
+      "deltaCloseHeapUsed": 1960176,
+      "deltaCloseRss": 11452416,
+      "liveWeakRefsBeforeClose": 1,
+      "liveWeakRefsAfterClose": 1,
+      "trackedWeakRefs": 30,
+      "closeError": null,
+      "perOpenExternalOpen": 37138,
+      "perOpenExternalClose": 37138
+    },
+    {
+      "node": "v24.22.3",
+      "mode": "fresh-empty",
+      "opens": 120,
+      "base": {
+        "external": 6531670,
+        "arrayBuffers": 611303,
+        "heapUsed": 8241640,
+        "rss": 89387008,
+        "activeResources": 2
+      },
+      "afterOpen": {
+        "external": 8104574,
+        "arrayBuffers": 2184167,
+        "heapUsed": 9860368,
+        "rss": 106491904,
+        "activeResources": 2
+      },
+      "afterClose": {
+        "external": 8104574,
+        "arrayBuffers": 2184167,
+        "heapUsed": 9876360,
+        "rss": 106233856,
+        "activeResources": 2
+      },
+      "deltaOpenExternal": 1572904,
+      "deltaOpenArrayBuffers": 1572864,
+      "deltaOpenHeapUsed": 1618728,
+      "deltaOpenRss": 17104896,
+      "deltaCloseExternal": 1572904,
+      "deltaCloseArrayBuffers": 1572864,
+      "deltaCloseHeapUsed": 1634720,
+      "deltaCloseRss": 16846848,
+      "liveWeakRefsBeforeClose": 1,
+      "liveWeakRefsAfterClose": 1,
+      "trackedWeakRefs": 120,
+      "closeError": null,
+      "perOpenExternalOpen": 13108,
+      "perOpenExternalClose": 13108
+    },
+    {
+      "node": "v24.22.3",
+      "mode": "fresh-plugin",
+      "opens": 120,
+      "base": {
+        "external": 6533718,
+        "arrayBuffers": 611303,
+        "heapUsed": 9245632,
+        "rss": 90349568,
+        "activeResources": 2
+      },
+      "afterOpen": {
+        "external": 11055742,
+        "arrayBuffers": 5133287,
+        "heapUsed": 12253056,
+        "rss": 125984768,
+        "activeResources": 2
+      },
+      "afterClose": {
+        "external": 11055742,
+        "arrayBuffers": 5133287,
+        "heapUsed": 12266632,
+        "rss": 125726720,
+        "activeResources": 2
+      },
+      "deltaOpenExternal": 4522024,
+      "deltaOpenArrayBuffers": 4521984,
+      "deltaOpenHeapUsed": 3007424,
+      "deltaOpenRss": 35635200,
+      "deltaCloseExternal": 4522024,
+      "deltaCloseArrayBuffers": 4521984,
+      "deltaCloseHeapUsed": 3021000,
+      "deltaCloseRss": 35377152,
+      "liveWeakRefsBeforeClose": 1,
+      "liveWeakRefsAfterClose": 1,
+      "trackedWeakRefs": 120,
+      "closeError": null,
+      "perOpenExternalOpen": 37684,
+      "perOpenExternalClose": 37684
+    },
+    {
+      "node": "v24.22.3",
+      "mode": "same-instance-list",
+      "opens": 300,
+      "base": {
+        "external": 6533718,
+        "arrayBuffers": 611303,
+        "heapUsed": 9245784,
+        "rss": 90202112,
+        "activeResources": 2
+      },
+      "afterOpen": {
+        "external": 6533758,
+        "arrayBuffers": 611303,
+        "heapUsed": 9349472,
+        "rss": 92364800,
+        "activeResources": 2
+      },
+      "afterClose": {
+        "external": 6533758,
+        "arrayBuffers": 611303,
+        "heapUsed": 9359752,
+        "rss": 92581888,
+        "activeResources": 2
+      },
+      "deltaOpenExternal": 40,
+      "deltaOpenArrayBuffers": 0,
+      "deltaOpenHeapUsed": 103688,
+      "deltaOpenRss": 2162688,
+      "deltaCloseExternal": 40,
+      "deltaCloseArrayBuffers": 0,
+      "deltaCloseHeapUsed": 113968,
+      "deltaCloseRss": 2379776,
+      "liveWeakRefsBeforeClose": 1,
+      "liveWeakRefsAfterClose": 1,
+      "trackedWeakRefs": 1,
+      "closeError": null,
+      "perOpenExternalOpen": 0,
+      "perOpenExternalClose": 0
+    },
+    {
+      "node": "v24.22.3",
+      "mode": "owner-switch",
+      "opens": 30,
+      "base": {
+        "external": 6533718,
+        "arrayBuffers": 611303,
+        "heapUsed": 9245632,
+        "rss": 89645056,
+        "activeResources": 2
+      },
+      "afterOpen": {
+        "external": 7254654,
+        "arrayBuffers": 1332199,
+        "heapUsed": 10988032,
+        "rss": 97263616,
+        "activeResources": 2
+      },
+      "afterClose": {
+        "external": 7254654,
+        "arrayBuffers": 1332199,
+        "heapUsed": 10996920,
+        "rss": 97140736,
+        "activeResources": 2
+      },
+      "deltaOpenExternal": 720936,
+      "deltaOpenArrayBuffers": 720896,
+      "deltaOpenHeapUsed": 1742400,
+      "deltaOpenRss": 7618560,
+      "deltaCloseExternal": 720936,
+      "deltaCloseArrayBuffers": 720896,
+      "deltaCloseHeapUsed": 1751288,
+      "deltaCloseRss": 7495680,
+      "liveWeakRefsBeforeClose": 1,
+      "liveWeakRefsAfterClose": 1,
+      "trackedWeakRefs": 1,
+      "closeError": null,
+      "perOpenExternalOpen": 24031,
+      "perOpenExternalClose": 24031
+    }
+  ],
+  "boundary": "Host Node probe only; no Android device/FPS/battery claim. No product source changes; generated bundle built from V14 product sources."
+}

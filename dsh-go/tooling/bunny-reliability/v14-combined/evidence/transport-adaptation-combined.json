@@ -1,0 +1,82 @@
+{
+  "root": "/workspace/v14/combined",
+  "node": "v24.22.3",
+  "at": "2026-12-29T12:23:15.704Z",
+  "cases": {
+    "busyRaceOneShot": {
+      "taskCalls": 4,
+      "armed": false,
+      "fired": true,
+      "busyAfterRace": false,
+      "rowAfterRace": [
+        "job"
+      ],
+      "rowAfterSameSlotRetry": [],
+      "jobClearedSameSlot": true
+    },
+    "staticSweepOrder": {
+      "sweepStart": 25476,
+      "noExpiryEarly": true,
+      "retrySafe": true,
+      "oldLiteralPresent": false
+    },
+    "control": {
+      "row": [],
+      "cleared": true
+    },
+    "batchCap": {
+      "remainingAfterFirst": 2,
+      "remainingSameSlot": 2,
+      "perSweepCap": 8
+    }
+  },
+  "assertions": [
+    {
+      "name": "busy race retry clears job in same slot",
+      "ok": true,
+      "detail": {
+        "taskCalls": 4,
+        "armed": false,
+        "fired": true,
+        "busyAfterRace": false,
+        "rowAfterRace": [
+          "job"
+        ],
+        "rowAfterSameSlotRetry": [],
+        "jobClearedSameSlot": true
+      }
+    },
+    {
+      "name": "V14 sweep retries same slot after busy during await tasks()",
+      "ok": true,
+      "detail": {
+        "sweepStart": 25476,
+        "noExpiryEarly": true,
+        "retrySafe": true,
+        "oldLiteralPresent": false
+      }
+    },
+    {
+      "name": "old static literal is gone (original static-audit check is obsolete)",
+      "ok": true
+    },
+    {
+      "name": "control clears job without race",
+      "ok": true
+    },
+    {
+      "name": "batch cap 8 preserved",
+      "ok": true,
+      "detail": {
+        "remainingAfterFirst": 2,
+        "remainingSameSlot": 2,
+        "perSweepCap": 8
+      }
+    }
+  ],
+  "summary": {
+    "assertions": 5,
+    "passed": 5,
+    "failed": 0
+  }
+}

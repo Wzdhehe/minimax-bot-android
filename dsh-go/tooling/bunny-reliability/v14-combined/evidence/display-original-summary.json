@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-29T12:26:14.952Z",
+  "productRoot": "<PRODUCT_ROOT>",
+  "sourceDigest": "8feeddcca6eef350cdcc25b4cec639542b9e71324a2ce138c18974b2d716fc29",
+  "sourceFlags": {
+    "resumeForcesFramesActive": false,
+    "resumeClearsFramesActive": false,
+    "modeSwitchResetsFramesActive": false,
+    "defaultFramesActiveTrue": false,
+    "defaultFramesActiveFalse": true,
+    "perFrameIdleTimer": true,
+    "persistentFrameCallback": false,
+    "testingSkipsPersistent": true,
+    "conditionalPersistent": false,
+    "setModeClearsActive": false,
+    "setModeCancelsIdle": true,
+    "activityScopedHint": false,
+    "timestampTimerHint": false
+  },
+  "constants": {
+    "idleAfterMs": 700,
+    "motionDurationMs": 1200,
+    "motionCycleMs": 1320
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "runs": 2,
+  "warmup": 1,
+  "seed": 20261229,
+  "behavior": {
+    "file": "tests/behavior.test.mjs",
+    "exitCode": 0,
+    "tests": 12,
+    "pass": 12,
+    "fail": 0,
+    "skipped": 0,
+    "notOk": [],
+    "firstError": null,
+    "expectedOnBaseline": "pass"
+  },
+  "repro": [
+    {
+      "file": "tests/repro-01-resume-inactive.test.mjs",
+      "exitCode": 0,
+      "status": "pass",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "notOk": [],
+      "firstError": null,
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-02-cursor-focus.test.mjs",
+      "exitCode": 0,
+      "status": "pass",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "notOk": [],
+      "firstError": null,
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-03-mode-switch.test.mjs",
+      "exitCode": 1,
+      "status": "fail",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "notOk": [
+        "not ok 1 - REPRO-03: max -> auto with no following frame must not reuse stale native framesActive=true"
+      ],
+      "firstError": "afterAuto high refresh 19000ms > 750ms; frames=0 writes=3 preferredMode=3 nativeFramesActive=true",
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-04-thinking-idle.test.mjs",
+      "exitCode": 0,
+      "status": "pass",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "notOk": [],
+      "firstError": null,
+      "expectedOnV13Baseline": "fail"
+    },
+    {
+      "file": "tests/repro-05-test-seam.test.mjs",
+      "exitCode": 1,
+      "status": "fail",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "notOk": [
+        "not ok 1 - AUDIT-01: production auto path is covered by Flutter tests instead of being skipped under FLUTTER_TEST"
+      ],
+      "firstError": "FLUTTER_TEST skips addPersistentFrameCallback=true; refresh_rate_test asserts setFrameActive=false; test names=[\"the stored choice loads and saves\",\"the default is auto, and old installs read as auto\",\"mode changes reach the platform once\"]",
+      "expectedOnV13Baseline": "fail"
+    }
+  ],
+  "counts": {
+    "behaviorPass": 12,
+    "behaviorFail": 0,
+    "reproPass": 3,
+    "reproFail": 2
+  },
+  "note": "Repro tests assert required behavior; on the V13 baseline REPRO-01..04 and AUDIT-01 fail and are reported as failures, never as passes."
+}

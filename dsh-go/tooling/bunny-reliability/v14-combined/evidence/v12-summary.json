@@ -1,0 +1,82 @@
+{
+  "tool": "qa/v12-combined-final @ e0d2a038d575e0e8ae8d1344b3553fdc27fc0918 (copied out-of-tree, removed before commit)",
+  "product_sha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "node": "v24.22.3",
+  "run_all": {
+    "generatedAt": "2026-12-29T12:16:57.395Z",
+    "files": 9,
+    "wallMs": 11221,
+    "per_file": {
+      "t01-plugin-isolation.mjs": {
+        "pass": 5,
+        "fail": 0,
+        "exit": 0
+      },
+      "t02-plugin-lifecycle-mcp.mjs": {
+        "pass": 3,
+        "fail": 0,
+        "exit": 0
+      },
+      "t03-chat-workbench-history.mjs": {
+        "pass": 3,
+        "fail": 0,
+        "exit": 0
+      },
+      "t04-permission-matrix-races.mjs": {
+        "pass": 3,
+        "fail": 0,
+        "exit": 0
+      },
+      "t05-web-search-boundary.mjs": {
+        "pass": 3,
+        "fail": 0,
+        "exit": 0
+      },
+      "t06-ubuntu-idle-residual.mjs": {
+        "pass": 2,
+        "fail": 0,
+        "exit": 0
+      },
+      "t07-long-history-cold-start.mjs": {
+        "pass": 2,
+        "fail": 0,
+        "exit": 0
+      },
+      "t08-diagnostics-redaction.mjs": {
+        "pass": 2,
+        "fail": 0,
+        "exit": 0
+      },
+      "t09-task-parallel-permissions.mjs": {
+        "pass": 2,
+        "fail": 0,
+        "exit": 0
+      }
+    },
+    "total": {
+      "tests": 25,
+      "pass": 25,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "note": "tool TAP regex reports 0/0 on Node 24 spec reporter; counted from tap files (✔ 25 / ✖ 0), all exit 0"
+  },
+  "run_regression": {
+    "generatedAt": "2026-12-29T12:17:09.881Z",
+    "files": 13,
+    "total": {
+      "tests": 172,
+      "pass": 172,
+      "fail": 0,
+      "skipped": 0
+    },
+    "note": "V12 branch record was 169; V14 repo adds 3 tests (bunny-history 12->14, bunny-task-scheduler 45->46)"
+  },
+  "semantic_notes": [
+    "Node 24 spec reporter vs V12 TAP regex: tool count 0 is a parser compatibility issue, not failure.",
+    "t06-ubuntu-idle-residual passes but does not exercise V14 Main-level opt-out switch; covered separately by bunny-ubuntu test/tools.test.mjs + Gate.",
+    "V12 owner-switch external/arrayBuffers observation is repoduced and now attributed to memfs 4.51.1 rm/rmdir inode retention (DEF-V14C-001).",
+    "V12 tests do not assert activity/refresh/PhoneTicker/notify batching/sweep retry/progress publish; those are covered by V14 probes."
+  ]
+}

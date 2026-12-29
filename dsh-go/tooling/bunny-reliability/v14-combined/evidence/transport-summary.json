@@ -1,0 +1,183 @@
+{
+  "tool": "v14-transport (from qa/v14-transport @ 6370481fa144)",
+  "product_root": "/workspace/v14/combined",
+  "product_sha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "baseline_sha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "node": "v24.22.3",
+  "runs": 5,
+  "wallMs": 12423,
+  "sections_ok": [
+    "staticAudit",
+    "historySweep",
+    "taskQuery",
+    "notificationCost",
+    "clientScenarios",
+    "isolatedVariants",
+    "fdConcurrency",
+    "existingNodeTests",
+    "reproExpectedCurrentFailures"
+  ],
+  "staticAudit": {
+    "total": 15,
+    "passed": 14,
+    "failed": [
+      "sweep_slot_consumed_before_recheck"
+    ],
+    "note": "obsolete V13 literal check; V14 order is retry-safe (see transport-adaptation-combined.json)"
+  },
+  "fdConcurrency": {
+    "summary": {
+      "1": {
+        "runs": 5,
+        "ok": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "wallMsMedian": 21.31,
+        "wallMsRange": [
+          20.25,
+          21.96
+        ]
+      },
+      "4": {
+        "runs": 5,
+        "ok": [
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "wallMsMedian": 23.58,
+        "wallMsRange": [
+          22.89,
+          24.48
+        ]
+      },
+      "8": {
+        "runs": 5,
+        "ok": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "wallMsMedian": 26.88,
+        "wallMsRange": [
+          25.85,
+          31.93
+        ]
+      },
+      "16": {
+        "runs": 5,
+        "ok": [
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "wallMsMedian": 30.01,
+        "wallMsRange": [
+          29.49,
+          32.47
+        ]
+      },
+      "32": {
+        "runs": 5,
+        "ok": [
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "wallMsMedian": 33.1,
+        "wallMsRange": [
+          32.38,
+          34.64
+        ]
+      },
+      "64": {
+        "runs": 5,
+        "ok": [
+          64,
+          64,
+          64,
+          64,
+          64
+        ],
+        "wallMsMedian": 42.22,
+        "wallMsRange": [
+          38.26,
+          56.44
+        ]
+      }
+    },
+    "boundary65": {
+      "concurrency": 65,
+      "requests": 65,
+      "ok": 64,
+      "failed": 1,
+      "wallMs": 41.89,
+      "errors": [
+        "BrokenPipeError"
+      ],
+      "childStats": {
+        "served": 64,
+        "peak": 64,
+        "ingressCode": "bot_transport_unavailable"
+      }
+    }
+  },
+  "reproExpectedCurrentFailures": [
+    {
+      "file": "sweep-busy-hour.mjs",
+      "exitCode": 1,
+      "diagnostic": "old fixture sets busy on every tasks() call; false positive on V14; adapted probe 5/5 on V14, 2/5 on V13"
+    },
+    {
+      "file": "progress-token-amplification.mjs",
+      "exitCode": 1,
+      "diagnostic": "DEFECT: each token causes one full /state reload plus one immediate /task/inbox request and resets inbox idle"
+    },
+    {
+      "file": "notification-full-scan.mjs",
+      "exitCode": 0,
+      "diagnostic": "fixed on V14 (256 tasks -> 2 SQL/poll, 1 state query)"
+    }
+  ],
+  "token_by_token_60s_simulated": {
+    "tokens": 120,
+    "progress": {
+      "requests": 154,
+      "bytes": 14476
+    },
+    "state": {
+      "requests": 121,
+      "bytes": 1295520
+    },
+    "inbox": {
+      "requests": 120,
+      "bytes": 13680
+    },
+    "notifications": {
+      "requests": 12,
+      "bytes": 1020
+    },
+    "total": {
+      "requests": 407,
+      "bytes": 1324696
+    }
+  },
+  "existingNodeTests": {
+    "exitCode": 0,
+    "permissionScript": true,
+    "note": "tool TAP parser reports 0/0 on Node 24 spec reporter; not counted as pass; see existing-regression-summary.json/host-v13-summary.json"
+  },
+  "boundary": "Host Node + synthetic fixtures only; Dart token amplification remains open (DEF-V14T-01)."
+}

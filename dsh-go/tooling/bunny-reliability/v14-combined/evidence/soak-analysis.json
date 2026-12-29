@@ -1,0 +1,681 @@
+{
+  "dir": "/workspace/v14/v14-combined-out/soak",
+  "generatedAt": "2026-12-29T13:39:59.905Z",
+  "arms": {
+    "bounded": {
+      "segments": 7,
+      "actualMs": 5520149,
+      "iterations": 44277,
+      "errors": 0,
+      "fatal": [],
+      "startedAt": 1798545842239,
+      "endedAt": 1798551547190,
+      "wallSpanMs": 5704951,
+      "secretChecks": 446,
+      "secretLeaks": 0,
+      "recoveredAtStart": 12,
+      "recoveredAcrossSegments": 12,
+      "features": {
+        "idempotent_create": 890,
+        "needs_review": 890,
+        "diagnostic_snapshot": 446,
+        "diagnostics": 22141,
+        "fixture_prune_calls": 890,
+        "iteration": 44277,
+        "failed": 8858,
+        "denied": 8856,
+        "expired": 8852,
+        "executed": 16821,
+        "pending_resolved": 22127,
+        "claimed_resolved": 22122
+      },
+      "approvalsFinal": {
+        "total": 950,
+        "byState": {
+          "claimed": 2,
+          "completed_denied": 11,
+          "completed_executed": 14,
+          "completed_expired": 3,
+          "completed_failed": 4,
+          "completed_needs_review": 902,
+          "pending": 14
+        },
+        "pending": 14,
+        "claimed": 2,
+        "completed": 934,
+        "needsReview": 902,
+        "pendingExpired": 0
+      },
+      "sqliteMax": {
+        "dbBytes": 450560,
+        "walBytes": 4177712,
+        "shmBytes": 32768
+      },
+      "fixtureFinal": {
+        "createdRows": 1934,
+        "historyCreated": 967,
+        "needsReviewCreated": 20,
+        "fixturePruned": 1958,
+        "productPruned": 0,
+        "pruneCalls": 20,
+        "capReached": false,
+        "retainedInMemory": 36,
+        "pendingTracked": 2,
+        "claimedTracked": 2,
+        "receiptRing": 32
+      },
+      "sampleCount": 381,
+      "sampleStats": {
+        "rssAfterGc": {
+          "min": 86114304,
+          "q1": 95404032,
+          "median": 96202752,
+          "q3": 96804864,
+          "max": 97394688
+        },
+        "heapUsedAfterGc": {
+          "min": 9874688,
+          "q1": 10323200,
+          "median": 10347352,
+          "q3": 10370048,
+          "max": 10382344
+        },
+        "heapUsedBeforeGc": {
+          "min": 10363352,
+          "q1": 10954568,
+          "median": 11094920,
+          "q3": 11179280,
+          "max": 13717312
+        },
+        "externalAfterGc": {
+          "min": 4139445,
+          "q1": 4139445,
+          "median": 4139445,
+          "q3": 4139445,
+          "max": 4139445
+        },
+        "arrayBuffersAfterGc": {
+          "min": 215747,
+          "q1": 215747,
+          "median": 215747,
+          "q3": 215747,
+          "max": 215747
+        },
+        "externalBeforeGc": {
+          "min": 4139441,
+          "q1": 4140021,
+          "median": 4140213,
+          "q3": 4140341,
+          "max": 4204977
+        },
+        "arrayBuffersBeforeGc": {
+          "min": 215747,
+          "q1": 216323,
+          "median": 216515,
+          "q3": 216643,
+          "max": 281319
+        },
+        "fdCount": {
+          "min": 24,
+          "q1": 24,
+          "median": 24,
+          "q3": 24,
+          "max": 24
+        },
+        "activeResources": {
+          "min": 0,
+          "q1": 0,
+          "median": 0,
+          "q3": 0,
+          "max": 0
+        },
+        "approvalsTotal": {
+          "min": 0,
+          "q1": 277,
+          "median": 500,
+          "q3": 736,
+          "max": 983
+        },
+        "fixtureRetainedRows": {
+          "min": 0,
+          "q1": 277,
+          "median": 500,
+          "q3": 736,
+          "max": 983
+        }
+      },
+      "firstSample": {
+        "at": 1798545842296,
+        "rss": 86114304,
+        "heap": 9874848,
+        "external": 4139445,
+        "arrayBuffers": 215747,
+        "fd": 24,
+        "active": 0,
+        "sqlite": {
+          "dbBytes": 4096,
+          "walBytes": 12392,
+          "shmBytes": 32768
+        },
+        "approvals": {
+          "total": 0,
+          "byState": {},
+          "pending": 0,
+          "claimed": 0,
+          "completed": 0,
+          "needsReview": 0,
+          "pendingExpired": 0
+        },
+        "fixture": {
+          "createdRows": 0,
+          "historyCreated": 0,
+          "needsReviewCreated": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "pruneCalls": 0,
+          "capReached": false,
+          "retainedRows": 0,
+          "inMemory": 0,
+          "pendingTracked": 0,
+          "claimedTracked": 0,
+          "receiptRing": 0
+        }
+      },
+      "lastSample": {
+        "at": 1798551547185,
+        "rss": 94810112,
+        "heap": 10273248,
+        "external": 4139445,
+        "arrayBuffers": 215747,
+        "fd": 24,
+        "active": 0,
+        "sqlite": {
+          "dbBytes": 450560,
+          "walBytes": 4136512,
+          "shmBytes": 32768
+        },
+        "approvals": {
+          "total": 950,
+          "byState": {
+            "claimed": 2,
+            "completed_denied": 11,
+            "completed_executed": 14,
+            "completed_expired": 3,
+            "completed_failed": 4,
+            "completed_needs_review": 902,
+            "pending": 14
+          },
+          "pending": 14,
+          "claimed": 2,
+          "completed": 934,
+          "needsReview": 902,
+          "pendingExpired": 0
+        },
+        "fixture": {
+          "createdRows": 1934,
+          "historyCreated": 967,
+          "needsReviewCreated": 20,
+          "fixturePruned": 1958,
+          "productPruned": 0,
+          "pruneCalls": 20,
+          "capReached": false,
+          "retainedRows": 950,
+          "inMemory": 36,
+          "pendingTracked": 2,
+          "claimedTracked": 2,
+          "receiptRing": 32
+        }
+      },
+      "fdValues": [
+        24
+      ],
+      "activeResourceValues": [
+        0
+      ],
+      "sqliteFiles": {
+        "dbBytes": 454656,
+        "walBytes": 0
+      }
+    },
+    "no-cleanup": {
+      "segments": 7,
+      "actualMs": 5520206,
+      "iterations": 44225,
+      "errors": 0,
+      "fatal": [],
+      "startedAt": 1798545842222,
+      "endedAt": 1798551547799,
+      "wallSpanMs": 5705577,
+      "secretChecks": 444,
+      "secretLeaks": 0,
+      "recoveredAtStart": 12,
+      "recoveredAcrossSegments": 12,
+      "features": {
+        "idempotent_create": 887,
+        "needs_review": 887,
+        "diagnostic_snapshot": 444,
+        "diagnostics": 22113,
+        "iteration": 44225,
+        "failed": 8847,
+        "denied": 8845,
+        "expired": 8843,
+        "executed": 16803,
+        "pending_resolved": 22099,
+        "claimed_resolved": 22098
+      },
+      "approvalsFinal": {
+        "total": 88450,
+        "byState": {
+          "claimed": 2,
+          "completed_denied": 30944,
+          "completed_executed": 38901,
+          "completed_expired": 8843,
+          "completed_failed": 8847,
+          "completed_needs_review": 899,
+          "pending": 14
+        },
+        "pending": 14,
+        "claimed": 2,
+        "completed": 88434,
+        "needsReview": 899,
+        "pendingExpired": 0
+      },
+      "sqliteMax": {
+        "dbBytes": 34590720,
+        "walBytes": 4136512,
+        "shmBytes": 32768
+      },
+      "fixtureFinal": {
+        "createdRows": 1916,
+        "historyCreated": 958,
+        "needsReviewCreated": 20,
+        "fixturePruned": 0,
+        "productPruned": 0,
+        "pruneCalls": 0,
+        "capReached": false,
+        "retainedInMemory": 36,
+        "pendingTracked": 2,
+        "claimedTracked": 2,
+        "receiptRing": 32
+      },
+      "sampleCount": 381,
+      "sampleStats": {
+        "rssAfterGc": {
+          "min": 87326720,
+          "q1": 97923072,
+          "median": 98672640,
+          "q3": 100818944,
+          "max": 103399424
+        },
+        "heapUsedAfterGc": {
+          "min": 9868456,
+          "q1": 10312240,
+          "median": 10338384,
+          "q3": 10361736,
+          "max": 10376272
+        },
+        "heapUsedBeforeGc": {
+          "min": 10333304,
+          "q1": 10899104,
+          "median": 11052640,
+          "q3": 11153432,
+          "max": 13713992
+        },
+        "externalAfterGc": {
+          "min": 4139445,
+          "q1": 4139445,
+          "median": 4139445,
+          "q3": 4139445,
+          "max": 4139445
+        },
+        "arrayBuffersAfterGc": {
+          "min": 215747,
+          "q1": 215747,
+          "median": 215747,
+          "q3": 215747,
+          "max": 215747
+        },
+        "externalBeforeGc": {
+          "min": 4139441,
+          "q1": 4140021,
+          "median": 4140149,
+          "q3": 4140277,
+          "max": 4204977
+        },
+        "arrayBuffersBeforeGc": {
+          "min": 215747,
+          "q1": 216259,
+          "median": 216451,
+          "q3": 216579,
+          "max": 281319
+        },
+        "fdCount": {
+          "min": 24,
+          "q1": 24,
+          "median": 24,
+          "q3": 24,
+          "max": 24
+        },
+        "activeResources": {
+          "min": 0,
+          "q1": 0,
+          "median": 0,
+          "q3": 0,
+          "max": 0
+        },
+        "approvalsTotal": {
+          "min": 0,
+          "q1": 22348,
+          "median": 44278,
+          "q3": 66698,
+          "max": 88450
+        },
+        "fixtureRetainedRows": {
+          "min": 0,
+          "q1": 22348,
+          "median": 44278,
+          "q3": 66698,
+          "max": 88450
+        }
+      },
+      "firstSample": {
+        "at": 1798545842296,
+        "rss": 87326720,
+        "heap": 9870920,
+        "external": 4139445,
+        "arrayBuffers": 215747,
+        "fd": 24,
+        "active": 0,
+        "sqlite": {
+          "dbBytes": 4096,
+          "walBytes": 12392,
+          "shmBytes": 32768
+        },
+        "approvals": {
+          "total": 0,
+          "byState": {},
+          "pending": 0,
+          "claimed": 0,
+          "completed": 0,
+          "needsReview": 0,
+          "pendingExpired": 0
+        },
+        "fixture": {
+          "createdRows": 0,
+          "historyCreated": 0,
+          "needsReviewCreated": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "pruneCalls": 0,
+          "capReached": false,
+          "retainedRows": 0,
+          "inMemory": 0,
+          "pendingTracked": 0,
+          "claimedTracked": 0,
+          "receiptRing": 0
+        }
+      },
+      "lastSample": {
+        "at": 1798551547794,
+        "rss": 97136640,
+        "heap": 10264432,
+        "external": 4139445,
+        "arrayBuffers": 215747,
+        "fd": 24,
+        "active": 0,
+        "sqlite": {
+          "dbBytes": 34590720,
+          "walBytes": 4136512,
+          "shmBytes": 32768
+        },
+        "approvals": {
+          "total": 88450,
+          "byState": {
+            "claimed": 2,
+            "completed_denied": 30944,
+            "completed_executed": 38901,
+            "completed_expired": 8843,
+            "completed_failed": 8847,
+            "completed_needs_review": 899,
+            "pending": 14
+          },
+          "pending": 14,
+          "claimed": 2,
+          "completed": 88434,
+          "needsReview": 899,
+          "pendingExpired": 0
+        },
+        "fixture": {
+          "createdRows": 1916,
+          "historyCreated": 958,
+          "needsReviewCreated": 20,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "pruneCalls": 0,
+          "capReached": false,
+          "retainedRows": 88450,
+          "inMemory": 36,
+          "pendingTracked": 2,
+          "claimedTracked": 2,
+          "receiptRing": 32
+        }
+      },
+      "fdValues": [
+        24
+      ],
+      "activeResourceValues": [
+        0
+      ],
+      "sqliteFiles": {
+        "dbBytes": 34639872,
+        "walBytes": 0
+      }
+    },
+    "empty": {
+      "segments": 7,
+      "actualMs": 5520435,
+      "iterations": 0,
+      "errors": 0,
+      "fatal": [],
+      "startedAt": 1798545842238,
+      "endedAt": 1798551547994,
+      "wallSpanMs": 5705756,
+      "secretChecks": 0,
+      "secretLeaks": 0,
+      "recoveredAtStart": 0,
+      "recoveredAcrossSegments": 0,
+      "features": {},
+      "approvalsFinal": {
+        "total": 0,
+        "byState": {},
+        "pending": 0,
+        "claimed": 0,
+        "completed": 0,
+        "needsReview": 0,
+        "pendingExpired": 0
+      },
+      "sqliteMax": {
+        "dbBytes": 12288,
+        "walBytes": 12392,
+        "shmBytes": 32768
+      },
+      "fixtureFinal": {
+        "createdRows": 0,
+        "historyCreated": 0,
+        "needsReviewCreated": 0,
+        "fixturePruned": 0,
+        "productPruned": 0,
+        "pruneCalls": 0,
+        "capReached": false,
+        "retainedInMemory": 0,
+        "pendingTracked": 0,
+        "claimedTracked": 0,
+        "receiptRing": 0
+      },
+      "sampleCount": 382,
+      "sampleStats": {
+        "rssAfterGc": {
+          "min": 80474112,
+          "q1": 91701248,
+          "median": 91971584,
+          "q3": 92188672,
+          "max": 92430336
+        },
+        "heapUsedAfterGc": {
+          "min": 9869856,
+          "q1": 9976480,
+          "median": 9987392,
+          "q3": 10003944,
+          "max": 10006296
+        },
+        "heapUsedBeforeGc": {
+          "min": 9955264,
+          "q1": 10017808,
+          "median": 10026248,
+          "q3": 10039368,
+          "max": 11130256
+        },
+        "externalAfterGc": {
+          "min": 4139445,
+          "q1": 4139445,
+          "median": 4139445,
+          "q3": 4139445,
+          "max": 4139445
+        },
+        "arrayBuffersAfterGc": {
+          "min": 215747,
+          "q1": 215747,
+          "median": 215747,
+          "q3": 215747,
+          "max": 215747
+        },
+        "externalBeforeGc": {
+          "min": 4139441,
+          "q1": 4139445,
+          "median": 4139445,
+          "q3": 4139445,
+          "max": 4204977
+        },
+        "arrayBuffersBeforeGc": {
+          "min": 215747,
+          "q1": 215747,
+          "median": 215747,
+          "q3": 215747,
+          "max": 281319
+        },
+        "fdCount": {
+          "min": 24,
+          "q1": 24,
+          "median": 24,
+          "q3": 24,
+          "max": 24
+        },
+        "activeResources": {
+          "min": 0,
+          "q1": 0,
+          "median": 0,
+          "q3": 0,
+          "max": 0
+        },
+        "approvalsTotal": {
+          "min": 0,
+          "q1": 0,
+          "median": 0,
+          "q3": 0,
+          "max": 0
+        },
+        "fixtureRetainedRows": {
+          "min": 0,
+          "q1": 0,
+          "median": 0,
+          "q3": 0,
+          "max": 0
+        }
+      },
+      "firstSample": {
+        "at": 1798545842302,
+        "rss": 86495232,
+        "heap": 9869992,
+        "external": 4139445,
+        "arrayBuffers": 215747,
+        "fd": 24,
+        "active": 0,
+        "sqlite": {
+          "dbBytes": 4096,
+          "walBytes": 12392,
+          "shmBytes": 32768
+        },
+        "approvals": {
+          "total": 0,
+          "byState": {},
+          "pending": 0,
+          "claimed": 0,
+          "completed": 0,
+          "needsReview": 0,
+          "pendingExpired": 0
+        },
+        "fixture": {
+          "createdRows": 0,
+          "historyCreated": 0,
+          "needsReviewCreated": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "pruneCalls": 0,
+          "capReached": false,
+          "retainedRows": 0,
+          "inMemory": 0,
+          "pendingTracked": 0,
+          "claimedTracked": 0,
+          "receiptRing": 0
+        }
+      },
+      "lastSample": {
+        "at": 1798551547989,
+        "rss": 92057600,
+        "heap": 9973840,
+        "external": 4139445,
+        "arrayBuffers": 215747,
+        "fd": 24,
+        "active": 0,
+        "sqlite": {
+          "dbBytes": 12288,
+          "walBytes": 0,
+          "shmBytes": 32768
+        },
+        "approvals": {
+          "total": 0,
+          "byState": {},
+          "pending": 0,
+          "claimed": 0,
+          "completed": 0,
+          "needsReview": 0,
+          "pendingExpired": 0
+        },
+        "fixture": {
+          "createdRows": 0,
+          "historyCreated": 0,
+          "needsReviewCreated": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "pruneCalls": 0,
+          "capReached": false,
+          "retainedRows": 0,
+          "inMemory": 0,
+          "pendingTracked": 0,
+          "claimedTracked": 0,
+          "receiptRing": 0
+        }
+      },
+      "fdValues": [
+        24
+      ],
+      "activeResourceValues": [
+        0
+      ],
+      "sqliteFiles": {
+        "dbBytes": 12288,
+        "walBytes": 0
+      }
+    }
+  }
+}

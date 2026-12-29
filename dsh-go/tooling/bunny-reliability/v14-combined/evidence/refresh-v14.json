@@ -1,0 +1,626 @@
+{
+  "root": "/workspace/v14/combined",
+  "node": "v24.22.3",
+  "at": "2026-12-29T12:15:22.348Z",
+  "variant": "v14-interaction-only",
+  "facts": {
+    "root": "/workspace/v14/combined",
+    "node": "v24.22.3",
+    "at": "2026-12-29T12:15:22.334Z",
+    "files": {
+      "refresh_rate.dart": {
+        "sha256": "8690d8bc97ced66f057de24b366058296279d479e74f3d9937f75c539588fc70",
+        "lines": 97
+      },
+      "bunny_refresh.dart": {
+        "exists": true,
+        "sha256": "2db80ebc05e04f415fe8ac231aa72a3fd29fc3569d13c379b6642a6486e85379",
+        "lines": 61
+      },
+      "app.dart": {
+        "sha256": "af0c6454914e12c8db1e1257671347ad033328a519213b978ebdd1d778a44a4e",
+        "lines": 175
+      },
+      "MainActivity.kt": {
+        "sha256": "8f0c7d380402bfb180ee4b562d8fddf229c0b0ca7847bf633cc7f1469eebf88b",
+        "lines": 255
+      },
+      "bunny_v14_refresh_test.dart": {
+        "exists": true,
+        "sha256": "7e738de82bb0746efe20490651436621e2f74688a2feaf75a64ae144e38e2b52",
+        "lines": 52
+      }
+    },
+    "idleAfterMs": 700,
+    "hasInteractionOnlyParam": true,
+    "appStartsInteractionOnly": true,
+    "hasBunnyRefreshWidget": true,
+    "bunnyRefreshPointerHandlers": true,
+    "bunnyRefreshScrollUpdate": true,
+    "bunnyRefreshResumeDoesNotTouch": true,
+    "appWrapsBunnyRefresh": true,
+    "servicePersistentExcludedForInteractionOnly": true,
+    "serviceInteractionAutoOnly": true,
+    "setModeEndsInteraction": true,
+    "mainDefaultFramesActiveFalse": true,
+    "mainOnResumeBunnyOnly": true,
+    "mainOnResumeForcesTrue": false,
+    "testExists": true,
+    "testCoversTouchFlingResumeMode": true
+  },
+  "boundary": "Source-faithful virtual-clock model derived from product source; NOT a Flutter/Dart test run and NOT real device refresh rate, battery or FPS.",
+  "scenarios": {
+    "static-startup-no-touch": {
+      "name": "static-startup-no-touch",
+      "durationMs": 5000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 0,
+      "highHzWindows": [],
+      "frames": 0,
+      "transitions": [],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "inertial-long-fling": {
+      "name": "inertial-long-fling",
+      "durationMs": 10000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 4700,
+      "highHzWindows": [
+        [
+          1000,
+          5700
+        ]
+      ],
+      "frames": 481,
+      "transitions": [
+        {
+          "atMs": 1000,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 5700,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "cursor-focused-static": {
+      "name": "cursor-focused-static",
+      "durationMs": 15000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 700,
+      "highHzWindows": [
+        [
+          500,
+          1200
+        ]
+      ],
+      "frames": 25,
+      "transitions": [
+        {
+          "atMs": 500,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 1200,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "thinking-animation-static": {
+      "name": "thinking-animation-static",
+      "durationMs": 60000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 0,
+      "highHzWindows": [],
+      "frames": 4800,
+      "transitions": [],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "resume-inactive-no-frame": {
+      "name": "resume-inactive-no-frame",
+      "durationMs": 15000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 0,
+      "highHzWindows": [],
+      "frames": 0,
+      "transitions": [],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "resume-then-touch": {
+      "name": "resume-then-touch",
+      "durationMs": 12000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 700,
+      "highHzWindows": [
+        [
+          7000,
+          7700
+        ]
+      ],
+      "frames": 1,
+      "transitions": [
+        {
+          "atMs": 7000,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 7700,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "max-to-auto-no-frame": {
+      "name": "max-to-auto-no-frame",
+      "durationMs": 12000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 3700,
+      "highHzWindows": [
+        [
+          2000,
+          2500
+        ],
+        [
+          2500,
+          5000
+        ],
+        [
+          8000,
+          8700
+        ]
+      ],
+      "frames": 0,
+      "transitions": [
+        {
+          "atMs": 2000,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 2500,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        },
+        {
+          "atMs": 2500,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setRefreshRateMode",
+          "activityMode": "max",
+          "framesActive": false
+        },
+        {
+          "atMs": 5000,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setRefreshRateMode",
+          "activityMode": "auto",
+          "framesActive": false
+        },
+        {
+          "atMs": 8000,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 8700,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "passive-streaming-frames": {
+      "name": "passive-streaming-frames",
+      "durationMs": 15000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 0,
+      "highHzWindows": [],
+      "frames": 81,
+      "transitions": [],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "fling-then-cursor": {
+      "name": "fling-then-cursor",
+      "durationMs": 15000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 2691.667,
+      "highHzWindows": [
+        [
+          1000,
+          3691.667
+        ]
+      ],
+      "frames": 259,
+      "transitions": [
+        {
+          "atMs": 1000,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": true
+        },
+        {
+          "atMs": 3691.667,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setFrameActive",
+          "activityMode": "auto",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    },
+    "max-and-system-modes": {
+      "name": "max-and-system-modes",
+      "durationMs": 8000,
+      "variant": "v14-interaction-only",
+      "highHzMs": 3000,
+      "highHzWindows": [
+        [
+          1000,
+          4000
+        ]
+      ],
+      "frames": 0,
+      "transitions": [
+        {
+          "atMs": 1000,
+          "from": 0,
+          "to": 3,
+          "reason": "channel:setRefreshRateMode",
+          "activityMode": "max",
+          "framesActive": false
+        },
+        {
+          "atMs": 4000,
+          "from": 3,
+          "to": 0,
+          "reason": "channel:setRefreshRateMode",
+          "activityMode": "system",
+          "framesActive": false
+        }
+      ],
+      "final": {
+        "mode": "auto",
+        "activityMode": "auto",
+        "framesActive": false,
+        "preferred": 0,
+        "serviceActive": false,
+        "registeredPersistent": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "R0 V14 source facts complete",
+      "ok": true,
+      "detail": {
+        "root": "/workspace/v14/combined",
+        "node": "v24.22.3",
+        "at": "2026-12-29T12:15:22.334Z",
+        "files": {
+          "refresh_rate.dart": {
+            "sha256": "8690d8bc97ced66f057de24b366058296279d479e74f3d9937f75c539588fc70",
+            "lines": 97
+          },
+          "bunny_refresh.dart": {
+            "exists": true,
+            "sha256": "2db80ebc05e04f415fe8ac231aa72a3fd29fc3569d13c379b6642a6486e85379",
+            "lines": 61
+          },
+          "app.dart": {
+            "sha256": "af0c6454914e12c8db1e1257671347ad033328a519213b978ebdd1d778a44a4e",
+            "lines": 175
+          },
+          "MainActivity.kt": {
+            "sha256": "8f0c7d380402bfb180ee4b562d8fddf229c0b0ca7847bf633cc7f1469eebf88b",
+            "lines": 255
+          },
+          "bunny_v14_refresh_test.dart": {
+            "exists": true,
+            "sha256": "7e738de82bb0746efe20490651436621e2f74688a2feaf75a64ae144e38e2b52",
+            "lines": 52
+          }
+        },
+        "idleAfterMs": 700,
+        "hasInteractionOnlyParam": true,
+        "appStartsInteractionOnly": true,
+        "hasBunnyRefreshWidget": true,
+        "bunnyRefreshPointerHandlers": true,
+        "bunnyRefreshScrollUpdate": true,
+        "bunnyRefreshResumeDoesNotTouch": true,
+        "appWrapsBunnyRefresh": true,
+        "servicePersistentExcludedForInteractionOnly": true,
+        "serviceInteractionAutoOnly": true,
+        "setModeEndsInteraction": true,
+        "mainDefaultFramesActiveFalse": true,
+        "mainOnResumeBunnyOnly": true,
+        "mainOnResumeForcesTrue": false,
+        "testExists": true,
+        "testCoversTouchFlingResumeMode": true
+      }
+    },
+    {
+      "name": "R1 static startup does not pin high Hz",
+      "ok": true
+    },
+    {
+      "name": "R2 inertial fling keeps high Hz and releases ~700ms after last update",
+      "ok": true,
+      "detail": {
+        "highHzMs": 4700,
+        "windows": [
+          [
+            1000,
+            5700
+          ]
+        ]
+      }
+    },
+    {
+      "name": "R3 cursor blink does not renew high Hz (only the initial tap window)",
+      "ok": true,
+      "detail": {
+        "frames": 25,
+        "highHzMs": 700,
+        "windows": [
+          [
+            500,
+            1200
+          ]
+        ]
+      }
+    },
+    {
+      "name": "R4 thinking animation does not renew high Hz",
+      "ok": true,
+      "detail": {
+        "frames": 4800
+      }
+    },
+    {
+      "name": "R5 resume with no new frame does not renew",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "R6 resume then touch activates only on touch and releases",
+      "ok": true,
+      "detail": {
+        "highHzMs": 700,
+        "windows": [
+          [
+            7000,
+            7700
+          ]
+        ]
+      }
+    },
+    {
+      "name": "R7 max pins, auto endInteraction releases without new frame, later touch re-activates",
+      "ok": true,
+      "detail": {
+        "highHzMs": 3700,
+        "windows": [
+          [
+            2000,
+            2500
+          ],
+          [
+            2500,
+            5000
+          ],
+          [
+            8000,
+            8700
+          ]
+        ],
+        "transitions": [
+          {
+            "atMs": 2000,
+            "from": 0,
+            "to": 3,
+            "reason": "channel:setFrameActive",
+            "activityMode": "auto",
+            "framesActive": true
+          },
+          {
+            "atMs": 2500,
+            "from": 3,
+            "to": 0,
+            "reason": "channel:setFrameActive",
+            "activityMode": "auto",
+            "framesActive": false
+          },
+          {
+            "atMs": 2500,
+            "from": 0,
+            "to": 3,
+            "reason": "channel:setRefreshRateMode",
+            "activityMode": "max",
+            "framesActive": false
+          },
+          {
+            "atMs": 5000,
+            "from": 3,
+            "to": 0,
+            "reason": "channel:setRefreshRateMode",
+            "activityMode": "auto",
+            "framesActive": false
+          },
+          {
+            "atMs": 8000,
+            "from": 0,
+            "to": 3,
+            "reason": "channel:setFrameActive",
+            "activityMode": "auto",
+            "framesActive": true
+          },
+          {
+            "atMs": 8700,
+            "from": 3,
+            "to": 0,
+            "reason": "channel:setFrameActive",
+            "activityMode": "auto",
+            "framesActive": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "R8 passive streaming frames do not renew",
+      "ok": true
+    },
+    {
+      "name": "R9 fling active window ends before cursor-only period",
+      "ok": true,
+      "detail": {
+        "highHzMs": 2691.667,
+        "windows": [
+          [
+            1000,
+            3691.667
+          ]
+        ]
+      }
+    },
+    {
+      "name": "R10 max pins, system declares none",
+      "ok": true,
+      "detail": {
+        "windows": [
+          [
+            1000,
+            4000
+          ]
+        ],
+        "transitions": [
+          {
+            "atMs": 1000,
+            "from": 0,
+            "to": 3,
+            "reason": "channel:setRefreshRateMode",
+            "activityMode": "max",
+            "framesActive": false
+          },
+          {
+            "atMs": 4000,
+            "from": 3,
+            "to": 0,
+            "reason": "channel:setRefreshRateMode",
+            "activityMode": "system",
+            "framesActive": false
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "checks": 11,
+    "passed": 11,
+    "failed": 0
+  }
+}
