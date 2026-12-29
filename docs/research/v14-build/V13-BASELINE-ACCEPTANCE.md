@@ -140,6 +140,7 @@ node dsh-go/tooling/bunny-reliability/v14-build/run_v12_reference.mjs \
 
 ### 5.2 阻塞与未通过项
 
+- 本轮执行的主机测试均为真实墙钟；没有运行虚拟时钟或模拟设备时间，未把 V13 文档中的 Widget Test 虚拟秒数当作本次实测时间。
 - `test_production_frame`：依赖系统 `zstd`，本沙箱缺失，跳过；不计通过。需在安装 `zstd` 的构建机/CI 复跑。
 - `gate.py pins`：本轮尝试**未完成/未通过**。浅克隆缺少 producer 提交 `787f87af8420e55fb7f3c51e254db696e6eb3ab2` 的祖先历史，`git fetch --deepen` 多次遇到 `GnuTLS recv error (-110)`；该失败不是产品结论，但也不能算通过，需完整历史或 CI 复核。
 - 无 Java/Javac/Gradle/Flutter/Dart/Android SDK/NDK/adb：无法执行构建、`flutter test`、Kotlin/JVM、aapt2/apksigner/zipalign 与真机安装。
@@ -156,6 +157,12 @@ node dsh-go/tooling/bunny-reliability/v14-build/run_v12_reference.mjs \
    `assemble.py` 默认离线（不传 `--fetch` 时 `predownload`/`fetch_inputs.py` 只允许离线缓存），并设置 `bunnyUbuntuMode=required`（`:54-55`）。
 5. **Gradle 变体与隔离**：`build.gradle.kts:70` Preview `applicationId` 为 `io.github.ccch1mneyyy.dsh_app.bunny.preview`；`:96` arm64 flavor `abiFilters += "arm64-v8a"`；`:110-113` 只在 `debug` source set 叠加 `src/bunny` 的 res/manifest/assets；`:172-176` 在 `bunnySingleArm64=true` 时只启用 `arm64Debug` 且要求 Ubuntu bundle；`:202-203` 的 Preview pre-build 只允许 `preX64DebugBuild`/`preArm64DebugBuild`；`:162` release 无 `key.properties` 时退回 debug 签名；`:133-140` `useLegacyPackaging=false`、`keepDebugSymbols`、`noCompress += gz/xz/zst/tar`。
 6. **发布/验包**：`dsh-go/tooling/bunny-arm64/release.py:21` 固定 `PACKAGE = 'io.github.ccch1mneyyy.dsh_app.bunny.preview'`；`:96-112` 检查 package/权限/隔离服务/Phone Use 必须 opt-in；`:137-149` 检查单一 ARM64、危险后缀、凭据模式、必须存在 `libnode.so`/`kernel.dat`/`root.dat`；`:180-181` 将 `variant='arm64Debug', signing='ephemeral debug'` 写入 `BUILD-INFO.json`。设备验包 `run-bunny-arm64-device.py:125-126` 要求精确 Preview 包名和 `application-debuggable`，并校验单一 ARM64、native STORE、16 KiB 对齐（`:95-121`）。
+
+### 6.1 实际入口与旧 DSH / 非 Preview 路径的区分
+
+- **本轮唯一针对的实际入口是 ARM64 Bunny Preview**：workflow `bunny-arm64-preview.yml` → `release.sh` → `assemble.py --build-apk` → `flutter build apk --debug --flavor arm64 --dart-define=BUNNY_PREVIEW=true`。Gradle 的 `bunnyPreview` 因此为真（`build.gradle.kts:28`），选择 `applicationId ...bunny.preview`（`:70`）、Preview 资产目录 `build/bunny-preview`（`:29`）、`src/bunny` 覆盖层（`:110-113`）以及 `bunnyUbuntuMode=required`（`assemble.py:54-55`）。
+- **Bunny 运行路径**：`BotCodeAssets.kt:48-53` 以 Preview 包名进入 Preview 分支，要求专用 pin `787f87af8420e55fb7f3c51e254db696e6eb3ab2`、`RuntimeDatabaseLayout.BUNNY` 和 `schemaVersion=1`；`MainActivity.kt:133,173,180,187` 只有在包名以 `.bunny.preview` 结尾时才挂接 `BunnyBrowser`/Ubuntu channel。隔离运行服务为 `IsolatedBotService`，Ubuntu 为 `WorkerService`；`release.py:99-112` 对它们做独立进程、非导出和 Phone Use 默认禁用检查。
+- **旧 DSH / 非 Preview 路径不是本轮构建入口**：没有 `BUNNY_PREVIEW=true` 时，`applicationId` 为 `...mbot`，资产目录是 `build/product`，`BotCodeAssets` 使用旧 pin `97818b2890b4acae1c6bd1200a226ff506680628`，并接受 `RuntimeDatabaseLayout.PRIMARY`（`BotCodeAssetsTest.kt:64-67`）；该路径不受 `bunnySingleArm64` Preview 单变体与 `release.py` Preview 包名门控保护，不能把它的行为外推到 Preview，也不能用 Preview 的 Debug 结论代表旧 DSH/PRoot 路径。Preview 主 Manifest 虽仍合并部分遗留组件，但 `release.py:96-112` 和 `gate.py verify_staging` 才是 Preview 发布准入边界。
 
 ## 7. 为什么当前 Preview 是 Debug
 
