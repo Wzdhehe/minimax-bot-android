@@ -12,6 +12,7 @@ scenario=r"""
                 card=row['ask']['permission']
                 assert card['action']=='self_reminder' and card['risk']=='high'
                 response('Scheduled')
+                action('send_to_user',dict(content=['Scheduled'],end_turn=True))
                 request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
                     **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
                 wait_for('completed')

@@ -417,7 +417,7 @@ int approvalDeadline(Map ask) {
 int taskDeadline(BunnyTaskRequest r) =>
     r.permissionExpiresAtMs > 0 && r.permissionExpiresAtMs < r.expiresAtMs ? r.permissionExpiresAtMs : r.expiresAtMs;
 
-Future<void> decideTaskPermission(ApprovalCall call, BunnyTaskRequest request, String decision) async {
+Future<void> decideTaskPermission(ApprovalCall call, BunnyTaskRequest request, String decision,{String? automaticMode}) async {
   final body = {'requestId': request.requestId, 'decision': decision};
   if (request.version == null) {
     // Old unversioned cards have no receipt route. Preserve explicit rejections.
@@ -428,7 +428,10 @@ Future<void> decideTaskPermission(ApprovalCall call, BunnyTaskRequest request, S
     return;
   }
   final owner = {'sessionId': request.sessionId, 'requestId': request.requestId};
-  await ApprovalLedger.shared.decide(call, 'task/permission', {...body, ...owner, 'version': request.version}, owner);
+  final receipt = await ApprovalLedger.shared.decide(call, 'task/permission', {
+    ...body, ...owner, 'version': request.version, 'automaticMode': ?automaticMode,
+  }, owner);
+  if (automaticMode != null && receipt['outcome'] == 'expired') throw StateError('permission_expired');
 }
 
 class ApprovalHistory extends StatelessWidget {

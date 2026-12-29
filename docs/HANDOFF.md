@@ -1441,3 +1441,6 @@ Windows 主机验证：V11 基线探针 9 项复现（含 rebindOpError=unsuppor
 
 ## V13 A · Android 凭据生命周期
 浏览器保留单租约与前台检查，只对明确未发证的自动请求返回 occupied。MMX 按请求 ID 撤销单次凭据。现有 BrowserLeaseTest、BunnyWebTest 加新回归 26/26 通过，Kotlin 编译含 BunnyBrowser、BunnyMmx，未在真机执行 WebView。Flutter 端需配套接收 occupied，旧客户端不带 automatic，不改变其返回值。
+
+## V13 A · Flutter 前台授权调度与联合验收
+fix/v13-permission-runtime 的 Node、原生与 Flutter 提交需要成套接入。主聊与任务从现有状态和收件箱调度公开网页、符合模式的 MMX 生成以及已明确授权的 Ubuntu 任务。人工接管、系统权限、敏感操作和不确定回执保护保留。Flutter 157、Node 604、Kotlin/JVM 26、Linux Preview 7 通过。定向分析 18 info。详见[权限矩阵、复现、接线及真机待验](qa/v13-permission-runtime.md)。

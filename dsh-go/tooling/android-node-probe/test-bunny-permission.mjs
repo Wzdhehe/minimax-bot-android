@@ -334,3 +334,19 @@ for (const [initial,live] of [['bypassPermissions','auto'],['default','bypassPer
   assert.deepEqual(store.calls,[]);
   assert.equal(run.ask.permission.action,'delete_deliverable');
 }
+
+// This is the Node gate, not the UI decision. Automatic native operations
+// must still create an exact, expiring approval in full access.
+for (const mode of ['default','auto','bypassPermissions']) {
+  const high={highRisk:true};
+  for(const name of ['mmx','phone_flow','bash','ubuntu_read','mcp_invoke','mcp_resources_read',
+      'android_clock_read','android_location_get','remember','work_ledger','self_reminder']) {
+    assert.deepEqual(permissionRequired(mode,name,{}),high,mode+' '+name);
+  }
+  assert.deepEqual(permissionRequired(mode,'browser',{action:'navigate',input:{url:'https://example.com/'}}),high);
+  assert.equal(permissionRequired(mode,'browser',{action:'inspect',input:{}}),null);
+  assert.deepEqual(permissionRequired(mode,'web_search',{provider:'crossref'}),high);
+  for(const name of ['web_fetch','web_search']) {
+    assert.deepEqual(permissionRequired(mode,name,{}),mode==='bypassPermissions'?null:high,mode+' '+name);
+  }
+}

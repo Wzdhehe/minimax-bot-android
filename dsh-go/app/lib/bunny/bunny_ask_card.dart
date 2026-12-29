@@ -550,6 +550,11 @@ class _BunnyAskCardState extends State<BunnyAskCard> with WidgetsBindingObserver
     }
     final mode = BunnyHome.mediaMode(context);
     final question = steps.firstOrNull?['question'];
+    if(effective=='pending' && _isStructuredPermission && question is String && BunnyHome.managesGrants(context) &&
+        (permission?['action']=='browser' || (widget.ask['expiresAt'] is int && permission?['risk']=='high' &&
+        automaticGeneration(mode,'${permission?['action']}',question)))){
+      return BunnyHome.grantControls(permission!['requestId'] as String,_manual(context,colors,permission,effective,steps));
+    }
     if (effective == 'pending' && _isStructuredPermission && !widget.busy && steps.length == 1 &&
         widget.onPermissionDecision != null && question is String && permission?['action'] == 'browser') {
       final payload = _permissionPayload('allow')!;

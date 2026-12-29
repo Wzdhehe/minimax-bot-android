@@ -360,6 +360,11 @@ class _BunnyTaskRequestCardState extends State<BunnyTaskRequestCard> {
     final request = widget.request;
     final mode = BunnyHome.mediaMode(context);
     final question = request.question ?? _steps.firstOrNull?.question ?? '';
+    if (request.version!=null && BunnyHome.managesGrants(context) && (request.permissionAction=='browser' ||
+        isUbuntuTool(request.permissionAction) ||
+        automaticGeneration(mode,request.permissionAction??'',question))) {
+      return BunnyHome.grantControls(request.requestId,_manual(context,theme,colors,zh,request));
+    }
     if (_canAct && widget.pending && !_busy && isUbuntuTool(request.permissionAction) &&
         request.kind == 'permission' && mode != 'default') {
       return UbuntuDispatch(
