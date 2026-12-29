@@ -1,0 +1,23 @@
+# node --test --test-concurrency=1 (Node v22.19.0, run 2026-12-29)
+## new v14-guest tests
+### node-ubuntu-synthetic
+# tests 9
+# pass 9
+# fail 0
+# skipped 0
+### node-plugin-projection
+# tests 1
+# pass 1
+# fail 0
+# skipped 0
+### node-static-contract
+# tests 4
+# pass 4
+# fail 0
+# skipped 0
+## baseline bunny-ubuntu Node tests (4 files)
+# tests 25
+# pass 25
+# fail 0
+# skipped 0
+## note: bunny-plugins/mobile.test.mjs blocked before running (missing fflate / generated bundles); see plugin-mobile-blocked.txt
