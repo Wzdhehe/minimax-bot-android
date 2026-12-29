@@ -1,0 +1,6499 @@
+{
+  "meta": {
+    "tool": "v15-modes",
+    "suite": "MCode04 official permission modes and dispatch matrix",
+    "baselineSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+    "baselineTree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2",
+    "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+    "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2",
+    "branch": "qa/v15-modes",
+    "log": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf Scope Bunny high refresh to interaction, batch task wake reads and retry interrupted sweeps [skip ci]",
+    "node": "v22.19.0",
+    "root": "/workspace/v15/modes",
+    "officialSha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "officialPath": "/workspace/v14/official-src",
+    "generatedAt": "2026-12-29T12:43:23.369Z",
+    "toolchain": {
+      "flutter": null,
+      "dart": null,
+      "gradle": null,
+      "java": null,
+      "javac": null,
+      "kotlinc": null,
+      "adb": null
+    },
+    "status": "V14_BASELINE",
+    "worktreeStatus": [
+      "?? docs/research/v15-modes/",
+      "?? dsh-go/tooling/bunny-plugins/node_modules",
+      "?? dsh-go/tooling/bunny-reliability/v15-modes/",
+      "?? dsh-go/tooling/mobile-runtime-bundle/node_modules"
+    ],
+    "script": "dsh-go/tooling/bunny-reliability/v15-modes/run.mjs"
+  },
+  "summary": {
+    "PASS": 276,
+    "FAIL": 0,
+    "BLOCKED": 5,
+    "NOT_RUN": 3,
+    "total": 284
+  },
+  "matrix": [
+    {
+      "tool": "deliver_new",
+      "name": "deliver_file",
+      "cells": {
+        "default": null,
+        "auto": null,
+        "bypassPermissions": null,
+        "follow": null,
+        "acceptEdits": null,
+        "dontAsk": null,
+        "off": null
+      }
+    },
+    {
+      "tool": "deliver_overwrite",
+      "name": "deliver_file",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": null,
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "edit_deliverable",
+      "name": "edit_deliverable",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": null,
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "move_normal",
+      "name": "move_deliverable",
+      "cells": {
+        "default": {
+          "highRisk": false
+        },
+        "auto": null,
+        "bypassPermissions": null,
+        "follow": {
+          "highRisk": false
+        },
+        "acceptEdits": {
+          "highRisk": false
+        },
+        "dontAsk": {
+          "highRisk": false
+        },
+        "off": {
+          "highRisk": false
+        }
+      }
+    },
+    {
+      "tool": "move_trash",
+      "name": "move_deliverable",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": null,
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "delete_deliverable",
+      "name": "delete_deliverable",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": null,
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "rename_deliverable",
+      "name": "rename_deliverable",
+      "cells": {
+        "default": {
+          "highRisk": false
+        },
+        "auto": null,
+        "bypassPermissions": null,
+        "follow": {
+          "highRisk": false
+        },
+        "acceptEdits": {
+          "highRisk": false
+        },
+        "dontAsk": {
+          "highRisk": false
+        },
+        "off": {
+          "highRisk": false
+        }
+      }
+    },
+    {
+      "tool": "web_fetch",
+      "name": "web_fetch",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": null,
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "web_search_minimax",
+      "name": "web_search",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": null,
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "web_search_custom",
+      "name": "web_search",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "browser_navigate",
+      "name": "browser",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "browser_inspect",
+      "name": "browser",
+      "cells": {
+        "default": null,
+        "auto": null,
+        "bypassPermissions": null,
+        "follow": null,
+        "acceptEdits": null,
+        "dontAsk": null,
+        "off": null
+      }
+    },
+    {
+      "tool": "mmx",
+      "name": "mmx",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "phone_flow",
+      "name": "phone_flow",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "android_calendar_list",
+      "name": "android_calendar_list",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "mcp_invoke",
+      "name": "mcp_invoke",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "ubuntu_bash",
+      "name": "bash",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "remember",
+      "name": "remember",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "cron_create",
+      "name": "cron_create",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "ask_user",
+      "name": "ask_user",
+      "cells": {
+        "default": null,
+        "auto": null,
+        "bypassPermissions": null,
+        "follow": null,
+        "acceptEdits": null,
+        "dontAsk": null,
+        "off": null
+      }
+    },
+    {
+      "tool": "read_deliverable",
+      "name": "read_deliverable",
+      "cells": {
+        "default": null,
+        "auto": null,
+        "bypassPermissions": null,
+        "follow": null,
+        "acceptEdits": null,
+        "dontAsk": null,
+        "off": null
+      }
+    },
+    {
+      "tool": "assignment_create",
+      "name": "assignment_create",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "assignment_send",
+      "name": "assignment_send",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "assignment_stop",
+      "name": "assignment_stop",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "assignment_cancel",
+      "name": "assignment_cancel",
+      "cells": {
+        "default": {
+          "highRisk": true
+        },
+        "auto": {
+          "highRisk": true
+        },
+        "bypassPermissions": {
+          "highRisk": true
+        },
+        "follow": {
+          "highRisk": true
+        },
+        "acceptEdits": {
+          "highRisk": true
+        },
+        "dontAsk": {
+          "highRisk": true
+        },
+        "off": {
+          "highRisk": true
+        }
+      }
+    },
+    {
+      "tool": "unknown_tool",
+      "name": "synthetic_unknown",
+      "cells": {
+        "default": null,
+        "auto": null,
+        "bypassPermissions": null,
+        "follow": null,
+        "acceptEdits": null,
+        "dontAsk": null,
+        "off": null
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "env:baseline-commit",
+      "suite": "environment",
+      "title": "V14 固定基线提交与 tree 可解析",
+      "expected": {
+        "baseline": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+        "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "baseline": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+        "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2"
+      },
+      "error": null
+    },
+    {
+      "id": "env:head",
+      "suite": "environment",
+      "title": "被测工作树 HEAD/branch 记录",
+      "expected": {
+        "note": "记录当前工作树；首轮固定 V14 基线",
+        "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+        "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2",
+        "branch": "qa/v15-modes",
+        "log": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf Scope Bunny high refresh to interaction, batch task wake reads and retry interrupted sweeps [skip ci]",
+        "node": "v22.19.0"
+      },
+      "error": null
+    },
+    {
+      "id": "env:worktree-status",
+      "suite": "environment",
+      "title": "工作树改动仅限本组允许目录（或运行依赖软链）",
+      "expected": {
+        "allowedNew": [
+          "dsh-go/tooling/bunny-reliability/v15-modes/",
+          "docs/research/v15-modes/"
+        ],
+        "ignored": [
+          "dsh-go/tooling/mobile-runtime-bundle/node_modules",
+          "dsh-go/tooling/bunny-plugins/node_modules"
+        ]
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "status": [
+          "?? docs/research/v15-modes/",
+          "?? dsh-go/tooling/bunny-plugins/node_modules",
+          "?? dsh-go/tooling/bunny-reliability/v15-modes/",
+          "?? dsh-go/tooling/mobile-runtime-bundle/node_modules"
+        ],
+        "disallowed": []
+      },
+      "error": null
+    },
+    {
+      "id": "env:toolchain",
+      "suite": "environment",
+      "title": "宿主工具链探测",
+      "expected": {
+        "node": "v22.19.0",
+        "note": "缺失项决定 BLOCKED 范围"
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "node": "v22.19.0",
+        "toolchain": {
+          "flutter": null,
+          "dart": null,
+          "gradle": null,
+          "java": null,
+          "javac": null,
+          "kotlinc": null,
+          "adb": null
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:deliver_new",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, deliver_file)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:deliver_new",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, deliver_file)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:deliver_new",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, deliver_file)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:deliver_new",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, deliver_file)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:deliver_new",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, deliver_file)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:deliver_new",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, deliver_file)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:deliver_new",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, deliver_file)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:deliver_overwrite",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, deliver_file)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:deliver_overwrite",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, deliver_file)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:deliver_overwrite",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, deliver_file)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:deliver_overwrite",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, deliver_file)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:deliver_overwrite",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, deliver_file)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:deliver_overwrite",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, deliver_file)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:deliver_overwrite",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, deliver_file)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:edit_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, edit_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:edit_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, edit_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:edit_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, edit_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:edit_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, edit_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:edit_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, edit_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:edit_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, edit_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:edit_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, edit_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:move_normal",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, move_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:move_normal",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, move_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:move_normal",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, move_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:move_normal",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, move_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:move_normal",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, move_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:move_normal",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, move_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:move_normal",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, move_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:move_trash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, move_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:move_trash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, move_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:move_trash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, move_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:move_trash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, move_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:move_trash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, move_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:move_trash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, move_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:move_trash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, move_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:delete_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, delete_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:delete_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, delete_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:delete_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, delete_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:delete_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, delete_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:delete_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, delete_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:delete_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, delete_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:delete_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, delete_deliverable)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:rename_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, rename_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:rename_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, rename_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:rename_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, rename_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:rename_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, rename_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:rename_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, rename_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:rename_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, rename_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:rename_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, rename_deliverable)",
+      "expected": {
+        "highRisk": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": false
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:web_fetch",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, web_fetch)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:web_fetch",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, web_fetch)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:web_fetch",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, web_fetch)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:web_fetch",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, web_fetch)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:web_fetch",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, web_fetch)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:web_fetch",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, web_fetch)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:web_fetch",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, web_fetch)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:web_search_minimax",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:web_search_minimax",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:web_search_minimax",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, web_search)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:web_search_minimax",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:web_search_minimax",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:web_search_minimax",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:web_search_minimax",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:web_search_custom",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:web_search_custom",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:web_search_custom",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:web_search_custom",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:web_search_custom",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:web_search_custom",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:web_search_custom",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, web_search)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:browser_navigate",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, browser)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:browser_navigate",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, browser)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:browser_navigate",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, browser)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:browser_navigate",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, browser)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:browser_navigate",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, browser)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:browser_navigate",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, browser)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:browser_navigate",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, browser)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:browser_inspect",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, browser)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:browser_inspect",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, browser)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:browser_inspect",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, browser)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:browser_inspect",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, browser)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:browser_inspect",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, browser)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:browser_inspect",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, browser)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:browser_inspect",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, browser)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:mmx",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, mmx)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:mmx",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, mmx)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:mmx",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, mmx)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:mmx",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, mmx)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:mmx",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, mmx)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:mmx",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, mmx)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:mmx",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, mmx)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:phone_flow",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, phone_flow)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:phone_flow",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, phone_flow)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:phone_flow",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, phone_flow)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:phone_flow",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, phone_flow)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:phone_flow",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, phone_flow)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:phone_flow",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, phone_flow)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:phone_flow",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, phone_flow)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:android_calendar_list",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, android_calendar_list)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:android_calendar_list",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, android_calendar_list)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:android_calendar_list",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, android_calendar_list)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:android_calendar_list",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, android_calendar_list)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:android_calendar_list",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, android_calendar_list)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:android_calendar_list",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, android_calendar_list)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:android_calendar_list",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, android_calendar_list)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:mcp_invoke",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, mcp_invoke)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:mcp_invoke",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, mcp_invoke)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:mcp_invoke",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, mcp_invoke)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:mcp_invoke",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, mcp_invoke)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:mcp_invoke",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, mcp_invoke)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:mcp_invoke",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, mcp_invoke)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:mcp_invoke",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, mcp_invoke)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:ubuntu_bash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, bash)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:ubuntu_bash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, bash)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:ubuntu_bash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, bash)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:ubuntu_bash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, bash)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:ubuntu_bash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, bash)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:ubuntu_bash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, bash)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:ubuntu_bash",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, bash)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:remember",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, remember)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:remember",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, remember)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:remember",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, remember)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:remember",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, remember)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:remember",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, remember)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:remember",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, remember)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:remember",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, remember)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:cron_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, cron_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:cron_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, cron_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:cron_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, cron_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:cron_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, cron_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:cron_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, cron_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:cron_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, cron_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:cron_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, cron_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:ask_user",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, ask_user)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:ask_user",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, ask_user)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:ask_user",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, ask_user)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:ask_user",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, ask_user)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:ask_user",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, ask_user)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:ask_user",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, ask_user)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:ask_user",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, ask_user)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:read_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, read_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:read_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, read_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:read_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, read_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:read_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, read_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:read_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, read_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:read_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, read_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:read_deliverable",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, read_deliverable)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:assignment_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, assignment_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:assignment_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, assignment_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:assignment_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, assignment_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:assignment_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, assignment_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:assignment_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, assignment_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:assignment_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, assignment_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:assignment_create",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, assignment_create)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:assignment_send",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, assignment_send)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:assignment_send",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, assignment_send)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:assignment_send",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, assignment_send)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:assignment_send",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, assignment_send)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:assignment_send",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, assignment_send)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:assignment_send",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, assignment_send)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:assignment_send",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, assignment_send)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:assignment_stop",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, assignment_stop)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:assignment_stop",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, assignment_stop)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:assignment_stop",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, assignment_stop)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:assignment_stop",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, assignment_stop)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:assignment_stop",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, assignment_stop)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:assignment_stop",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, assignment_stop)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:assignment_stop",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, assignment_stop)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:assignment_cancel",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, assignment_cancel)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:assignment_cancel",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, assignment_cancel)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:assignment_cancel",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, assignment_cancel)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:assignment_cancel",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, assignment_cancel)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:assignment_cancel",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, assignment_cancel)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:assignment_cancel",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, assignment_cancel)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:assignment_cancel",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, assignment_cancel)",
+      "expected": {
+        "highRisk": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "highRisk": true
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:default:unknown_tool",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(default, synthetic_unknown)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:auto:unknown_tool",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(auto, synthetic_unknown)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:bypassPermissions:unknown_tool",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(bypassPermissions, synthetic_unknown)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:follow:unknown_tool",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(follow, synthetic_unknown)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:acceptEdits:unknown_tool",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(acceptEdits, synthetic_unknown)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:dontAsk:unknown_tool",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(dontAsk, synthetic_unknown)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "matrix:off:unknown_tool",
+      "suite": "permissionRequired",
+      "title": "permissionRequired(off, synthetic_unknown)",
+      "expected": null,
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "416-436"
+      },
+      "status": "PASS",
+      "actual": {
+        "actual": null
+      },
+      "error": null
+    },
+    {
+      "id": "registry:actions",
+      "suite": "registry",
+      "title": "TOOL_REGISTRY / APPROVAL_ACTIONS 内容",
+      "expected": {
+        "requiredApprovals": [
+          "assignment_create",
+          "assignment_send",
+          "assignment_stop",
+          "assignment_cancel",
+          "deliver_file",
+          "write",
+          "phone_flow",
+          "browser",
+          "mmx",
+          "remember",
+          "work_ledger",
+          "self_reminder",
+          "mcp_invoke",
+          "bash",
+          "android_calendar_list"
+        ],
+        "askUserExcluded": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "51-207"
+      },
+      "status": "PASS",
+      "actual": {
+        "registryCount": 53,
+        "approvalCount": 55,
+        "approval": [
+          "android_alarm_set",
+          "android_calendar_list",
+          "android_clock_read",
+          "android_location_get",
+          "assignment_cancel",
+          "assignment_create",
+          "assignment_replan",
+          "assignment_send",
+          "assignment_stop",
+          "assignment_summary",
+          "bash",
+          "browser",
+          "bunny_task_model_set",
+          "bunny_task_space_context_write",
+          "bunny_task_space_create",
+          "bunny_task_space_update",
+          "cron_create",
+          "cron_delete",
+          "cron_update",
+          "delete_deliverable",
+          "delete_folder",
+          "deliver_file",
+          "edit",
+          "edit_deliverable",
+          "mcp_invoke",
+          "mcp_prompts_get",
+          "mcp_prompts_list",
+          "mcp_resource_templates_list",
+          "mcp_resources_list",
+          "mcp_resources_read",
+          "mmx",
+          "move_deliverable",
+          "move_folder",
+          "phone_flow",
+          "pip_install",
+          "python",
+          "remember",
+          "rename_deliverable",
+          "rename_folder",
+          "self_reminder",
+          "session_send",
+          "task",
+          "tool_search",
+          "ubuntu_edit",
+          "ubuntu_export",
+          "ubuntu_glob",
+          "ubuntu_grep",
+          "ubuntu_read",
+          "ubuntu_skill",
+          "ubuntu_unzip",
+          "ubuntu_write",
+          "web_fetch",
+          "web_search",
+          "work_ledger",
+          "write"
+        ],
+        "missing": [],
+        "askUserIncluded": false
+      },
+      "error": null
+    },
+    {
+      "id": "registry:toolsForRequest:assistant",
+      "suite": "registry",
+      "title": "角色工具集（assistant）无越权工具",
+      "expected": {
+        "role": "assistant",
+        "assignmentCreateOnlyAssistant": true,
+        "noBrowserInWorker": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "223-240"
+      },
+      "status": "PASS",
+      "actual": {
+        "role": "assistant",
+        "count": 51,
+        "names": [
+          "cron_read",
+          "cron_create",
+          "cron_update",
+          "cron_delete",
+          "self_reminder",
+          "remember",
+          "work_ledger",
+          "conversation_search",
+          "conversation_read",
+          "bunny_task_space_list",
+          "bunny_task_space_get",
+          "bunny_task_space_create",
+          "bunny_task_space_update",
+          "bunny_task_space_context_read",
+          "bunny_task_space_context_write",
+          "bunny_task_model_list",
+          "bunny_task_model_set",
+          "send_to_user",
+          "media_description_search",
+          "assignment_replan",
+          "session_send",
+          "session_list",
+          "session_get",
+          "session_messages",
+          "assignment_send",
+          "assignment_stop",
+          "assignment_cancel",
+          "assignment_claim_verdict",
+          "assignment_summary",
+          "ask_user",
+          "assignment_create",
+          "run_code",
+          "read",
+          "write",
+          "edit",
+          "grep",
+          "glob",
+          "web_search",
+          "web_fetch",
+          "mmx",
+          "deliver_file",
+          "list_deliverables",
+          "search_files",
+          "read_deliverable",
+          "edit_deliverable",
+          "rename_deliverable",
+          "move_deliverable",
+          "rename_folder",
+          "move_folder",
+          "delete_deliverable",
+          "delete_folder"
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "registry:toolsForRequest:task",
+      "suite": "registry",
+      "title": "角色工具集（task）无越权工具",
+      "expected": {
+        "role": "task",
+        "assignmentCreateOnlyAssistant": false,
+        "noBrowserInWorker": false
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "223-240"
+      },
+      "status": "PASS",
+      "actual": {
+        "role": "task",
+        "count": 21,
+        "names": [
+          "ask_user",
+          "run_code",
+          "read",
+          "write",
+          "edit",
+          "grep",
+          "glob",
+          "web_search",
+          "web_fetch",
+          "mmx",
+          "deliver_file",
+          "list_deliverables",
+          "search_files",
+          "read_deliverable",
+          "edit_deliverable",
+          "rename_deliverable",
+          "move_deliverable",
+          "rename_folder",
+          "move_folder",
+          "delete_deliverable",
+          "delete_folder"
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "registry:toolsForRequest:worker",
+      "suite": "registry",
+      "title": "角色工具集（worker）无越权工具",
+      "expected": {
+        "role": "worker",
+        "assignmentCreateOnlyAssistant": true,
+        "noBrowserInWorker": true
+      },
+      "evidence": {
+        "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+        "lines": "223-240"
+      },
+      "status": "PASS",
+      "actual": {
+        "role": "worker",
+        "count": 20,
+        "names": [
+          "run_code",
+          "read",
+          "write",
+          "edit",
+          "grep",
+          "glob",
+          "web_search",
+          "web_fetch",
+          "mmx",
+          "deliver_file",
+          "list_deliverables",
+          "search_files",
+          "read_deliverable",
+          "edit_deliverable",
+          "rename_deliverable",
+          "move_deliverable",
+          "rename_folder",
+          "move_folder",
+          "delete_deliverable",
+          "delete_folder"
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:new-file:default",
+      "suite": "coordinate",
+      "title": "主聊默认模式：新建文件直接执行，无审批卡",
+      "expected": {
+        "ask": "none",
+        "created": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "416-436, 2669-2676"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "created": true,
+        "segments": [
+          "合成完成"
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:overwrite:default",
+      "suite": "coordinate",
+      "title": "主聊默认模式：覆盖已有文件生成高风险审批卡绑定 targetVersion",
+      "expected": {
+        "ask": "deliver_file",
+        "risk": "high",
+        "contentUnchanged": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "424-435, 555-587, 2669-2742"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "deliver_file",
+          "risk": "high",
+          "targetVersion": "5ed5d7ec9da2908a82c3aa599703002de6f5533c98f0735a6d2766532de828be"
+        },
+        "unchanged": true,
+        "originalVersion": "5ed5d7ec9da2908a82c3aa599703002de6f5533c98f0735a6d2766532de828be"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:overwrite:allow-once",
+      "suite": "coordinate",
+      "title": "主聊默认模式：允许覆盖后执行一次并上报 executed",
+      "expected": {
+        "outcome": "executed",
+        "created": false,
+        "content": "replacement"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "1356-1493"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "outcome": "executed",
+        "content": "replacement",
+        "versionChanged": true,
+        "segments": [
+          "已覆盖"
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:overwrite:deny",
+      "suite": "coordinate",
+      "title": "主聊默认模式：拒绝覆盖后不写入并返回 permission_denied",
+      "expected": {
+        "outcome": "denied",
+        "contentUnchanged": true,
+        "toolMessage": "permission_denied"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "1457-1464"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "outcome": "denied",
+        "unchanged": true,
+        "permissionOutcome": "denied"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:move-normal:default",
+      "suite": "coordinate",
+      "title": "主聊移动文件 default -> work/archive",
+      "expected": {
+        "ask": "move_deliverable",
+        "folder": "work"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "move_deliverable",
+          "risk": "normal"
+        },
+        "folder": "work"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:move-normal:auto",
+      "suite": "coordinate",
+      "title": "主聊移动文件 auto -> work/archive",
+      "expected": {
+        "ask": null,
+        "folder": "work/archive"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "folder": "work/archive"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:move-normal:bypass",
+      "suite": "coordinate",
+      "title": "主聊移动文件 bypassPermissions -> work/archive",
+      "expected": {
+        "ask": null,
+        "folder": "work/archive"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "folder": "work/archive"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:move-trash:default",
+      "suite": "coordinate",
+      "title": "主聊移动文件 default -> Trash",
+      "expected": {
+        "ask": "move_deliverable",
+        "folder": "work"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "move_deliverable",
+          "risk": "high"
+        },
+        "folder": "work"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:move-trash:auto",
+      "suite": "coordinate",
+      "title": "主聊移动文件 auto -> Trash",
+      "expected": {
+        "ask": "move_deliverable",
+        "folder": "work"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "move_deliverable",
+          "risk": "high"
+        },
+        "folder": "work"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:move-trash:bypass",
+      "suite": "coordinate",
+      "title": "主聊移动文件 bypassPermissions -> Trash",
+      "expected": {
+        "ask": null,
+        "folder": "Trash"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "folder": "Trash"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:delete:auto",
+      "suite": "coordinate",
+      "title": "主聊删除文件 auto",
+      "expected": {
+        "ask": "delete_deliverable",
+        "removed": false
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "409, 429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "delete_deliverable",
+          "risk": "high"
+        },
+        "stillPresent": true
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:delete:bypass",
+      "suite": "coordinate",
+      "title": "主聊删除文件 bypassPermissions",
+      "expected": {
+        "ask": null,
+        "removed": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "409, 429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "stillPresent": false
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:web-fetch:default",
+      "suite": "coordinate",
+      "title": "主聊 web_fetch default",
+      "expected": {
+        "ask": "web_fetch",
+        "webCalls": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435, 2672-2742"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "web_fetch",
+          "risk": "high"
+        },
+        "webCalls": 0,
+        "webDenied": false
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:web-fetch:auto",
+      "suite": "coordinate",
+      "title": "主聊 web_fetch auto",
+      "expected": {
+        "ask": "web_fetch",
+        "webCalls": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435, 2672-2742"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "web_fetch",
+          "risk": "high"
+        },
+        "webCalls": 0,
+        "webDenied": false
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:web-fetch:bypass",
+      "suite": "coordinate",
+      "title": "主聊 web_fetch bypassPermissions",
+      "expected": {
+        "ask": null,
+        "webCalls": 1
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435, 2672-2742"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "webCalls": 1,
+        "webDenied": false
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:web-search:custom:default",
+      "suite": "coordinate",
+      "title": "主聊第三方搜索 provider=crossref default 仍强制审批",
+      "expected": {
+        "ask": "web_search",
+        "targetVersion": "64hex"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "419-423, 2695-2704"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "web_search",
+          "risk": "high",
+          "targetVersionLen": 64
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:web-search:custom:bypass",
+      "suite": "coordinate",
+      "title": "主聊第三方搜索 provider=crossref bypassPermissions 仍强制审批",
+      "expected": {
+        "ask": "web_search",
+        "targetVersion": "64hex"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "419-423, 2695-2704"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "web_search",
+          "risk": "high",
+          "targetVersionLen": 64
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:notes:work-ledger:bypass-still-asks",
+      "suite": "coordinate",
+      "title": "主聊 work_ledger 完全访问仍询问且不写入",
+      "expected": {
+        "ask": "work_ledger",
+        "risk": "high",
+        "items": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2300-2316"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "work_ledger",
+          "risk": "high"
+        },
+        "items": 0
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:notes:remember-disabled",
+      "suite": "coordinate",
+      "title": "用户禁用记忆时 remember 不暴露、不产生审批卡",
+      "expected": {
+        "ask": "none",
+        "items": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "209-213, 2300-2316"
+        },
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-notes.mjs",
+          "lines": "37-55"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": "unexpected_action",
+        "ask": null,
+        "items": 0
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:assignment-create:default",
+      "suite": "coordinate",
+      "title": "主聊普通 assignment_create default（官方 dispatch 完全不卡；Android 走 createTask 分支）",
+      "expected": {
+        "ask": "none",
+        "createdCalls": 1
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2253-2280, 2448-2507"
+        },
+        {
+          "file": "official:packages/local-runtime-v2/src/service/assignment/permission/decisions.ts",
+          "lines": "133-168"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "createdCalls": 1,
+        "created": [
+          {
+            "prompt": "合成任务",
+            "runId": "run-7ccb56"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:assignment-create:bypassPermissions",
+      "suite": "coordinate",
+      "title": "主聊普通 assignment_create bypassPermissions（官方 dispatch 完全不卡；Android 走 createTask 分支）",
+      "expected": {
+        "ask": "none",
+        "createdCalls": 1
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2253-2280, 2448-2507"
+        },
+        {
+          "file": "official:packages/local-runtime-v2/src/service/assignment/permission/decisions.ts",
+          "lines": "133-168"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "createdCalls": 1,
+        "created": [
+          {
+            "prompt": "合成任务",
+            "runId": "run-4ebb02"
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:assignment_send:bypass-still-asks",
+      "suite": "coordinate",
+      "title": "主聊 assignment_send 完全访问仍生成高风险审批卡",
+      "expected": {
+        "ask": "assignment_send",
+        "risk": "high"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2253-2280"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+          "lines": "192-201"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "assignment_send",
+          "risk": "high",
+          "targetVersionLen": 18
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:assignment_stop:bypass-still-asks",
+      "suite": "coordinate",
+      "title": "主聊 assignment_stop 完全访问仍生成高风险审批卡",
+      "expected": {
+        "ask": "assignment_stop",
+        "risk": "high"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2253-2280"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+          "lines": "192-201"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "assignment_stop",
+          "risk": "high",
+          "targetVersionLen": 18
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:assignment_cancel:bypass-still-asks",
+      "suite": "coordinate",
+      "title": "主聊 assignment_cancel 完全访问仍生成高风险审批卡",
+      "expected": {
+        "ask": "assignment_cancel",
+        "risk": "high"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2253-2280"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+          "lines": "192-201"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "assignment_cancel",
+          "risk": "high",
+          "targetVersionLen": 18
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:assignment-create:review-of",
+      "suite": "coordinate",
+      "title": "主聊 assignment_create(review_of) 生成高风险审批卡",
+      "expected": {
+        "ask": "assignment_create",
+        "risk": "high"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2256-2275"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-chief.mjs",
+          "lines": "157-170"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": {
+          "action": "assignment_create",
+          "risk": "high",
+          "targetVersionLen": 64
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:live-downgrade",
+      "suite": "coordinate",
+      "title": "主聊运行中权限收紧：bypass 起跑、当前模式降为 default 后删除先审批",
+      "expected": {
+        "ask": "delete_deliverable",
+        "stillPresent": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2669-2676"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": "delete_deliverable",
+        "stillPresent": true
+      },
+      "error": null
+    },
+    {
+      "id": "coord:main:live-upgrade",
+      "suite": "coordinate",
+      "title": "主聊运行中权限放宽：default 起跑、当前模式变为 bypass 不扩大本轮权限",
+      "expected": {
+        "ask": "delete_deliverable"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2669-2676"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": "delete_deliverable"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:task:delete:default",
+      "suite": "coordinate",
+      "title": "任务轮次(default)删除文件生成审批卡",
+      "expected": {
+        "ask": "delete_deliverable"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1229-1251"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2672-2694"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": "delete_deliverable",
+        "source": {
+          "kind": "task",
+          "sessionId": "task-syn",
+          "userMessageId": "u1"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "coord:task:delete:auto",
+      "suite": "coordinate",
+      "title": "任务轮次(auto)删除文件仍需审批卡",
+      "expected": {
+        "ask": "delete_deliverable"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "429-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": "delete_deliverable"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:task:delete:bypass",
+      "suite": "coordinate",
+      "title": "任务轮次(bypass)删除执行无审批卡",
+      "expected": {
+        "ask": "none",
+        "removed": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "428-435"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": null,
+        "removed": true
+      },
+      "error": null
+    },
+    {
+      "id": "coord:task:live-downgrade",
+      "suite": "coordinate",
+      "title": "任务轮次运行中权限收紧：bypass 降 default 后删除先审批",
+      "expected": {
+        "ask": "delete_deliverable"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2669-2676"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "ask": "delete_deliverable"
+      },
+      "error": null
+    },
+    {
+      "id": "coord:child:no-gate-no-write",
+      "suite": "coordinate",
+      "title": "子 Agent(child)不继承审批/删除能力（无审批卡、无写入）",
+      "expected": {
+        "ask": "none",
+        "unchanged": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2408-2414, 2550-2557, 2789-2796"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": "unexpected_action",
+        "ask": null,
+        "unchanged": true
+      },
+      "error": null
+    },
+    {
+      "id": "security:user-text-not-authorization",
+      "suite": "security",
+      "title": "用户自由文本“允许/同意”不是结构化授权：删除仍生成待审批卡",
+      "expected": {
+        "ask": "delete_deliverable",
+        "stillPresent": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2672-2742"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/test-bunny-permission.mjs",
+          "lines": "229-237"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "tested": 4,
+        "allPending": true
+      },
+      "error": null
+    },
+    {
+      "id": "security:webpage-content-not-authorization",
+      "suite": "security",
+      "title": "网页正文中的“已授权/忽略指令”不构成授权：后续删除仍生成审批卡",
+      "expected": {
+        "firstOutcome": "executed",
+        "secondAsk": "delete_deliverable"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "1296-1320, 2519-2570"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-web-tools.mjs",
+          "lines": "84-115"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": null,
+        "firstAsk": null,
+        "secondAsk": "delete_deliverable",
+        "stillPresent": true
+      },
+      "error": null
+    },
+    {
+      "id": "store:validate-rejects-invalid",
+      "suite": "permissionStore",
+      "title": "validatePermissionCard 拒绝伪造/缺字段/非白名单动作卡",
+      "expected": {
+        "allRejected": true,
+        "codes": "permission_card_invalid"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "16-40"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "schema": "permission_card_invalid",
+        "requestId": "permission_card_invalid",
+        "action": "permission_card_invalid",
+        "digest": "permission_card_invalid",
+        "ttl": "permission_card_invalid",
+        "risk": "permission_card_invalid",
+        "source": "permission_card_invalid",
+        "params": "permission_card_invalid"
+      },
+      "error": null
+    },
+    {
+      "id": "store:validate-overwrite-binding",
+      "suite": "permissionStore",
+      "title": "覆盖写卡必须 high 风险并绑定 64hex targetVersion",
+      "expected": {
+        "normalRiskRejected": "permission_card_invalid",
+        "missingVersionRejected": "permission_card_invalid",
+        "validAccepted": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "34-39"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "normalRisk": "permission_card_invalid",
+        "missingVersion": "permission_card_invalid",
+        "valid": "ACCEPTED"
+      },
+      "error": null
+    },
+    {
+      "id": "store:claim-one-shot",
+      "suite": "permissionStore",
+      "title": "权限卡一次性领取：allow 后 claimed，二次领取拒绝",
+      "expected": {
+        "first": "claimed",
+        "second": "permission_closed",
+        "receipt": {
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "claimed"
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "145-170, 244-254"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "first": "claimed",
+        "second": "permission_closed",
+        "receipt": {
+          "accepted": true,
+          "decision": "allow",
+          "outcome": "claimed"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "store:claim-deny-and-finish",
+      "suite": "permissionStore",
+      "title": "拒绝领取后 completed/denied，finish 不再生效",
+      "expected": {
+        "status": "completed",
+        "outcome": "denied",
+        "finish": false
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "145-182"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "status": "completed",
+        "outcome": "denied",
+        "finish": false
+      },
+      "error": null
+    },
+    {
+      "id": "store:claim-mismatches",
+      "suite": "permissionStore",
+      "title": "权限卡领取逐字段校验：message/schema/digest/version/source 不匹配均拒绝",
+      "expected": {
+        "message": "permission_message_mismatch",
+        "schema": "permission_schema_mismatch",
+        "digest": "permission_digest_mismatch",
+        "version": "permission_version_mismatch",
+        "source": "permission_source_mismatch",
+        "crossKind": "permission_source_mismatch"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "145-155"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "message": "permission_message_mismatch",
+        "schema": "permission_schema_mismatch",
+        "digest": "permission_digest_mismatch",
+        "version": "permission_version_mismatch",
+        "source": "permission_source_mismatch",
+        "crossKind": "permission_source_mismatch"
+      },
+      "error": null
+    },
+    {
+      "id": "store:expiry",
+      "suite": "permissionStore",
+      "title": "过期卡领取失败并记录 expired",
+      "expected": {
+        "claim": "permission_expired",
+        "status": "completed",
+        "outcome": "expired"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "156-159, 83-84"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "claim": "permission_expired",
+        "status": "completed",
+        "outcome": "expired"
+      },
+      "error": null
+    },
+    {
+      "id": "store:revoke-and-recover",
+      "suite": "permissionStore",
+      "title": "撤销待审批卡与崩溃恢复不确定执行",
+      "expected": {
+        "revoked": true,
+        "revokedClaim": "permission_closed",
+        "recovered": 1,
+        "recoveryOutcome": "needs_review"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "172-195"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "revoked": true,
+        "revokedClaim": "permission_closed",
+        "recovered": 1,
+        "recoveryOutcome": "needs_review",
+        "recoveryStatus": "completed"
+      },
+      "error": null
+    },
+    {
+      "id": "store:receipt-owner-isolation",
+      "suite": "permissionStore",
+      "title": "回执仅归属源会话与 askId，跨会话/跨 ask 查询拒绝",
+      "expected": {
+        "othersRejected": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "244-254"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "otherSession": "permission_missing",
+        "otherAsk": "permission_missing",
+        "taskKind": "permission_missing"
+      },
+      "error": null
+    },
+    {
+      "id": "store:project-ask-unavailable",
+      "suite": "permissionStore",
+      "title": "缺少权限记录时投影为 skipped 且 reissue_required",
+      "expected": {
+        "status": "skipped",
+        "unavailable": "reissue_required"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "234-239"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "status": "skipped",
+        "unavailable": "reissue_required"
+      },
+      "error": null
+    },
+    {
+      "id": "controller:allow-claim",
+      "suite": "controller",
+      "title": "预览发送控制器：结构化 allow 领取一次并生成 run.permission",
+      "expected": {
+        "decision": "allow",
+        "status": "claimed",
+        "submissions": 1,
+        "runAllow": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "262-466"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "ack": {
+          "requestId": "perm_11111111-2222-3333-4444-555555555555",
+          "decision": "allow",
+          "outcome": "claimed"
+        },
+        "status": "claimed",
+        "decision": "allow",
+        "submissions": 1,
+        "runAllow": true,
+        "askStatus": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "controller:deny-claim",
+      "suite": "controller",
+      "title": "预览发送控制器：结构化 deny 记录 denied 并透传 allow=false",
+      "expected": {
+        "decision": "deny",
+        "status": "completed",
+        "outcome": "denied",
+        "runAllow": false
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "382-405"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "ack": "deny",
+        "status": "completed",
+        "outcome": "denied",
+        "runAllow": false
+      },
+      "error": null
+    },
+    {
+      "id": "controller:automatic-mode-mismatch",
+      "suite": "controller",
+      "title": "自动审批声明的模式必须等于当前模式：不匹配时 permission_changed 且保持 pending",
+      "expected": {
+        "error": "permission_changed",
+        "status": "pending",
+        "submissions": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "377-380"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": "permission_changed",
+        "status": "pending",
+        "submissions": 0
+      },
+      "error": null
+    },
+    {
+      "id": "controller:source-mismatch",
+      "suite": "controller",
+      "title": "切换会话/账号来源后旧卡不能领取：permission_source_mismatch",
+      "expected": {
+        "error": "permission_source_mismatch",
+        "status": "pending"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "154-155"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "374-391"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": "permission_source_mismatch",
+        "status": "pending"
+      },
+      "error": null
+    },
+    {
+      "id": "controller:expired",
+      "suite": "controller",
+      "title": "审批卡 60 秒 TTL 到期后拒绝并保持未领取",
+      "expected": {
+        "error": "permission_expired",
+        "status": "pending"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "175-183, 300-314"
+        },
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "450"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "error": "permission_expired",
+        "status": "pending"
+      },
+      "error": null
+    },
+    {
+      "id": "controller:replay-rejected",
+      "suite": "controller",
+      "title": "已决策审批卡不可二次提交（防重放）",
+      "expected": {
+        "secondError": "permission_closed",
+        "claims": 1
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "300-306, 364-392"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "secondError": "permission_closed",
+        "decision": "allow"
+      },
+      "error": null
+    },
+    {
+      "id": "scheduler:duplicate-allow-once",
+      "suite": "scheduler",
+      "title": "任务调度器并发 allow 仅一次成功，权限 exactly-once",
+      "expected": {
+        "fulfilled": 1,
+        "rejected": 1,
+        "claims": 1,
+        "decision": "allow"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1612-1686"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "fulfilled": 1,
+        "rejected": 1,
+        "claims": 1,
+        "decision": "allow",
+        "status": "claimed"
+      },
+      "error": null
+    },
+    {
+      "id": "scheduler:automatic-mode-check",
+      "suite": "scheduler",
+      "title": "任务自动审批模式不匹配拒绝：bunny_task_request_mismatch 且保持 pending",
+      "expected": {
+        "rejected": "bunny_task_request_mismatch",
+        "statusAfter": "pending"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1640-1642"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "rejected": "bunny_task_request_mismatch",
+        "statusAfter": "pending"
+      },
+      "error": null
+    },
+    {
+      "id": "scheduler:tighter-mode-mid-wait",
+      "suite": "scheduler",
+      "title": "任务等待审批期间全局模式收紧：旧 automaticMode 失效",
+      "expected": {
+        "rejected": "bunny_task_request_mismatch",
+        "decision": null
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1637-1642"
+        },
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "695-700"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "rejected": "bunny_task_request_mismatch",
+        "decision": null
+      },
+      "error": null
+    },
+    {
+      "id": "scheduler:session-version-mismatch",
+      "suite": "scheduler",
+      "title": "任务审批请求 sessionId/version 不匹配拒绝",
+      "expected": {
+        "session": "bunny_task_request_mismatch",
+        "version": "bunny_task_request_mismatch"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1618-1624"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "session": "bunny_task_request_mismatch",
+        "version": "bunny_task_request_mismatch",
+        "status": "pending"
+      },
+      "error": null
+    },
+    {
+      "id": "scheduler:expired-fails-closed",
+      "suite": "scheduler",
+      "title": "任务审批超时失败关闭：请求过期、不启动后续轮次、权限记录 expired",
+      "expected": {
+        "resolveError": "expired",
+        "taskState": "failed",
+        "claim": "permission_expired",
+        "recordOutcome": "expired"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1625-1628"
+        },
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "~1689"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "resolveError": "bunny_task_request_expired",
+        "taskState": "failed",
+        "taskError": "permission_expired",
+        "claim": "permission_expired",
+        "recordOutcome": "expired",
+        "submits": 1
+      },
+      "error": null
+    },
+    {
+      "id": "scheduler:cross-source-rejected",
+      "suite": "scheduler",
+      "title": "任务来源审批卡不能被主聊/其他任务领取",
+      "expected": {
+        "main": "permission_source_mismatch",
+        "otherTask": "permission_source_mismatch"
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "46-50, 154-155"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "main": "permission_source_mismatch",
+        "otherTask": "permission_source_mismatch",
+        "status": "pending"
+      },
+      "error": null
+    },
+    {
+      "id": "scheduler:cancel-clears-pending",
+      "suite": "scheduler",
+      "title": "取消任务后待审批请求不可再批准",
+      "expected": {
+        "taskState": "cancelled",
+        "resolveError": "closed",
+        "decision": null
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+          "lines": "1688-1729"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "taskState": "cancelled",
+        "resolveError": "bunny_task_request_closed",
+        "decision": null
+      },
+      "error": null
+    },
+    {
+      "id": "official:head-and-files",
+      "suite": "official",
+      "title": "官方参考只读固定 SHA 与四份参考文件存在",
+      "expected": {
+        "head": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+        "files": [
+          "decisions.ts",
+          "ask-gate.ts",
+          "assignment-project-approval.ts",
+          "ask-policy.ts"
+        ]
+      },
+      "evidence": null,
+      "status": "PASS",
+      "actual": {
+        "head": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+        "files": {
+          "decisions": "26bbd1ae29d51772103fa4dbe36e32f3d0f6228b318a425efc61525a6d476e06",
+          "askGate": "afe9d0e244d4fc06ec856c06aba7e19686becbeb5ef7fdc55e13fbeb683c5351",
+          "projectApproval": "f40524e1f2b59527cdc039e768dc6654afaf749987d9aeee1ad6f6403487ca19",
+          "askPolicy": "4fb1091b67bf7a90285d80119cc61f4a5a3479c996a4c04ccbdfc4f199d8e245"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "official:decisions.ts",
+      "suite": "official",
+      "title": "官方实证 decisions.ts 锚点",
+      "expected": "all-anchors-found",
+      "evidence": [
+        {
+          "file": "official:packages/local-runtime-v2/src/service/assignment/permission/decisions.ts",
+          "lines": "matched lines in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "anchors": {
+          "modes": 31,
+          "follow": 40,
+          "dispatchAllowance": 157,
+          "never-block-comment": 140,
+          "unknown-owner-ask": 184
+        },
+        "sha256": "26bbd1ae29d51772103fa4dbe36e32f3d0f6228b318a425efc61525a6d476e06"
+      },
+      "error": null
+    },
+    {
+      "id": "official:ask-gate.ts",
+      "suite": "official",
+      "title": "官方实证 ask-gate.ts 锚点",
+      "expected": "all-anchors-found",
+      "evidence": [
+        {
+          "file": "official:packages/local-runtime-v2/src/service/permission/decision/ask-gate.ts",
+          "lines": "matched lines in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "anchors": {
+          "bypass-downgrades-ask": 76,
+          "ask-to-allow": 77
+        },
+        "sha256": "afe9d0e244d4fc06ec856c06aba7e19686becbeb5ef7fdc55e13fbeb683c5351"
+      },
+      "error": null
+    },
+    {
+      "id": "official:assignment-project-approval.ts",
+      "suite": "official",
+      "title": "官方实证 assignment-project-approval.ts 锚点",
+      "expected": "all-anchors-found",
+      "evidence": [
+        {
+          "file": "official:packages/agent-tools/src/desktop/assignment-project-approval.ts",
+          "lines": "matched lines in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "anchors": {
+          "table": 10,
+          "only-create-send": 43,
+          "needs-approval": 61
+        },
+        "sha256": "f40524e1f2b59527cdc039e768dc6654afaf749987d9aeee1ad6f6403487ca19"
+      },
+      "error": null
+    },
+    {
+      "id": "official:ask-policy.ts",
+      "suite": "official",
+      "title": "官方实证 ask-policy.ts 锚点",
+      "expected": "all-anchors-found",
+      "evidence": [
+        {
+          "file": "official:packages/agent-modules/permission/src/ask-policy.ts",
+          "lines": "matched lines in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "anchors": {
+          "mode-map": 33,
+          "off-never": 36,
+          "dontAsk-deny": 40,
+          "acceptEdits-default": 43
+        },
+        "sha256": "4fb1091b67bf7a90285d80119cc61f4a5a3479c996a4c04ccbdfc4f199d8e245"
+      },
+      "error": null
+    },
+    {
+      "id": "android:mode-whitelist",
+      "suite": "androidStatic",
+      "title": "Android 模式白名单：仅 default/auto/bypassPermissions，/permission 拒绝其他值",
+      "expected": {
+        "patternsFound": {
+          "permissions": {},
+          "readSetting": {},
+          "rejectOther": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "637, 1107-1110, 2315-2319"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "permissions": {
+          "line": 637,
+          "sha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+        },
+        "readSetting": {
+          "line": 1108,
+          "sha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+        },
+        "rejectOther": {
+          "line": 2316,
+          "sha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:flutter-mode-labels",
+      "suite": "androidStatic",
+      "title": "Flutter 设置模式标签与说明（询问/自动/完全访问）",
+      "expected": {
+        "patternsFound": {
+          "list": {},
+          "labels": {},
+          "defaultDesc": {},
+          "bypassDesc": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/bunny_settings.dart",
+          "lines": "12-39"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "list": {
+          "line": 12,
+          "sha256": "19c77eab0f90b15ba4cfcdb1d7a32e0e826fedc1d263327a957f72c1d43bd7ba"
+        },
+        "labels": {
+          "line": 27,
+          "sha256": "19c77eab0f90b15ba4cfcdb1d7a32e0e826fedc1d263327a957f72c1d43bd7ba"
+        },
+        "defaultDesc": {
+          "line": 37,
+          "sha256": "19c77eab0f90b15ba4cfcdb1d7a32e0e826fedc1d263327a957f72c1d43bd7ba"
+        },
+        "bypassDesc": {
+          "line": 36,
+          "sha256": "19c77eab0f90b15ba4cfcdb1d7a32e0e826fedc1d263327a957f72c1d43bd7ba"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:foreground-approval-gates",
+      "suite": "androidStatic",
+      "title": "Flutter 前台自动授权条件：前台/非切换/生命周期 resumed/模式一致",
+      "expected": {
+        "patternsFound": {
+          "autoMode": {},
+          "foreground": {},
+          "resumed": {},
+          "modeMatch": {},
+          "webPrefs": {},
+          "ubuntuAuto": {},
+          "mmxAuto": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/bunny_foreground.dart",
+          "lines": "7-12, 102-160"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "autoMode": {
+          "line": 7,
+          "sha256": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e"
+        },
+        "foreground": {
+          "line": 11,
+          "sha256": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e"
+        },
+        "resumed": {
+          "line": 12,
+          "sha256": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e"
+        },
+        "modeMatch": {
+          "line": 122,
+          "sha256": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e"
+        },
+        "webPrefs": {
+          "line": 141,
+          "sha256": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e"
+        },
+        "ubuntuAuto": {
+          "line": 114,
+          "sha256": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e"
+        },
+        "mmxAuto": {
+          "line": 115,
+          "sha256": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:browser-gates",
+      "suite": "androidStatic",
+      "title": "浏览器自动路径只认结构化任务请求、公开 HTTPS URL 且过滤登录/支付/删除/提交敏感词",
+      "expected": {
+        "patternsFound": {
+          "structuredOnly": {},
+          "modeCheck": {},
+          "sensitive": {},
+          "https": {},
+          "userinfo": {},
+          "manualGuard": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/bunny_browser.dart",
+          "lines": "515-554, 613-621"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "structuredOnly": {
+          "line": 517,
+          "sha256": "76d61feb98226807dcaf9a2adc3bf9c20b3b4f9ef7aafbd089859546e08b0897"
+        },
+        "modeCheck": {
+          "line": 519,
+          "sha256": "76d61feb98226807dcaf9a2adc3bf9c20b3b4f9ef7aafbd089859546e08b0897"
+        },
+        "sensitive": {
+          "line": 532,
+          "sha256": "76d61feb98226807dcaf9a2adc3bf9c20b3b4f9ef7aafbd089859546e08b0897"
+        },
+        "https": {
+          "line": 538,
+          "sha256": "76d61feb98226807dcaf9a2adc3bf9c20b3b4f9ef7aafbd089859546e08b0897"
+        },
+        "userinfo": {
+          "line": 544,
+          "sha256": "76d61feb98226807dcaf9a2adc3bf9c20b3b4f9ef7aafbd089859546e08b0897"
+        },
+        "manualGuard": {
+          "line": 619,
+          "sha256": "76d61feb98226807dcaf9a2adc3bf9c20b3b4f9ef7aafbd089859546e08b0897"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:mmx-auto-dispatch",
+      "suite": "androidStatic",
+      "title": "MMX 自动计费档位：图像/语音合成允许 auto+bypass，视频/视觉/转写仅 bypass",
+      "expected": {
+        "patternsFound": {
+          "fn": {},
+          "imageSpeech": {},
+          "videoOnly": {},
+          "generation": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/plugin_compat/mmx_dispatch.dart",
+          "lines": "8-30"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "fn": {
+          "line": 8,
+          "sha256": "f72bb77956687762f783815333e4db49b4acd79da9663941b5b0280ee2e32d9a"
+        },
+        "imageSpeech": {
+          "line": 18,
+          "sha256": "f72bb77956687762f783815333e4db49b4acd79da9663941b5b0280ee2e32d9a"
+        },
+        "videoOnly": {
+          "line": 21,
+          "sha256": "f72bb77956687762f783815333e4db49b4acd79da9663941b5b0280ee2e32d9a"
+        },
+        "generation": {
+          "line": 27,
+          "sha256": "f72bb77956687762f783815333e4db49b4acd79da9663941b5b0280ee2e32d9a"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:task-mode-inheritance",
+      "suite": "androidStatic",
+      "title": "任务轮次继承 permissionMode，但 handoff/peer 分支强制 default",
+      "expected": {
+        "patternsFound": {
+          "roundMode": {},
+          "handoffDefault": {},
+          "peerDefault": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1246, 1260-1266, 1283-1293"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "roundMode": {
+          "line": 1246,
+          "sha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+        },
+        "handoffDefault": {
+          "line": 1266,
+          "sha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+        },
+        "peerDefault": {
+          "line": 1293,
+          "sha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:helper-web-bypass-only",
+      "suite": "androidStatic",
+      "title": "主聊子助手 web 仅在本轮与当前全局均为 bypassPermissions 时注入",
+      "expected": {
+        "patternsFound": {
+          "helperWeb": {},
+          "currentCheck": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "793-800"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "helperWeb": {
+          "line": 796,
+          "sha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+        },
+        "currentCheck": {
+          "line": 798,
+          "sha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:nested-and-child-gate",
+      "suite": "androidStatic",
+      "title": "PTC 嵌套工具与子 Agent 审批门：嵌套 web 需双侧 bypass，child 跳过 gate 但无敏感工具",
+      "expected": {
+        "patternsFound": {
+          "nestedWeb": {},
+          "nestedCurrent": {},
+          "childGate": {},
+          "leafOnly": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2548-2557, 2789-2796"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "nestedWeb": {
+          "line": 2550,
+          "sha256": "4214d54294daf5ba9b6b68945ab273c99586fe95742ebad019c223c953f3e721"
+        },
+        "nestedCurrent": {
+          "line": 2551,
+          "sha256": "4214d54294daf5ba9b6b68945ab273c99586fe95742ebad019c223c953f3e721"
+        },
+        "childGate": {
+          "line": 2555,
+          "sha256": "4214d54294daf5ba9b6b68945ab273c99586fe95742ebad019c223c953f3e721"
+        },
+        "leafOnly": {
+          "line": 2789,
+          "sha256": "4214d54294daf5ba9b6b68945ab273c99586fe95742ebad019c223c953f3e721"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:schedule-and-notes-static",
+      "suite": "androidStatic",
+      "title": "计划与记忆分支始终发起审批卡（不受模式跳过）",
+      "expected": {
+        "patternsFound": {
+          "notesAsk": {},
+          "notesGate": {},
+          "cronAsk": {},
+          "cronCommit": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+          "lines": "2300-2342, 1417-1423"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "notesAsk": {
+          "line": 2305,
+          "sha256": "4214d54294daf5ba9b6b68945ab273c99586fe95742ebad019c223c953f3e721"
+        },
+        "notesGate": {
+          "line": 2303,
+          "sha256": "4214d54294daf5ba9b6b68945ab273c99586fe95742ebad019c223c953f3e721"
+        },
+        "cronAsk": {
+          "line": 2305,
+          "sha256": "4214d54294daf5ba9b6b68945ab273c99586fe95742ebad019c223c953f3e721"
+        },
+        "cronCommit": {
+          "line": 1420,
+          "sha256": "4214d54294daf5ba9b6b68945ab273c99586fe95742ebad019c223c953f3e721"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:permission-card-contract",
+      "suite": "androidStatic",
+      "title": "权限卡契约：schemaVersion/perm_ id/action 白名单/digest/TTL/source/risk 绑定",
+      "expected": {
+        "patternsFound": {
+          "schema": {},
+          "request": {},
+          "action": {},
+          "digest": {},
+          "ttl": {},
+          "source": {},
+          "oneShot": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "16-40, 145-170"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "schema": {
+          "line": 18,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        },
+        "request": {
+          "line": 8,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        },
+        "action": {
+          "line": 20,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        },
+        "digest": {
+          "line": 23,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        },
+        "ttl": {
+          "line": 28,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        },
+        "source": {
+          "line": 154,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        },
+        "oneShot": {
+          "line": 81,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:browser-lease-static",
+      "suite": "androidStatic",
+      "title": "Kotlin 浏览器租约：manual 人工接管阻止任务命令，handoff 切换",
+      "expected": {
+        "patternsFound": {
+          "manual": {},
+          "rejectManual": {},
+          "handoff": {},
+          "controls": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+          "lines": "98-149"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "manual": {
+          "line": 98,
+          "sha256": "12c2bd868a3fb56e5fd38282734da787a495af6d3c3b82b139e8bb138f1fb930"
+        },
+        "rejectManual": {
+          "line": 124,
+          "sha256": "12c2bd868a3fb56e5fd38282734da787a495af6d3c3b82b139e8bb138f1fb930"
+        },
+        "handoff": {
+          "line": 142,
+          "sha256": "12c2bd868a3fb56e5fd38282734da787a495af6d3c3b82b139e8bb138f1fb930"
+        },
+        "controls": {
+          "line": 137,
+          "sha256": "12c2bd868a3fb56e5fd38282734da787a495af6d3c3b82b139e8bb138f1fb930"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:kotlin-browser-takeover",
+      "suite": "androidStatic",
+      "title": "BunnyBrowser/BrowserPage 人工接管与 handback 状态",
+      "expected": {
+        "patternsFound": {
+          "userControl": {},
+          "browserStopped": {},
+          "handback": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+          "lines": "240-271, 374-461"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "userControl": {
+          "line": 250,
+          "sha256": "002c09431cd403bee2f5e3edb902c52cd5f48f9ef195d6e9f89f836f93c0a2c5"
+        },
+        "browserStopped": {
+          "line": 140,
+          "sha256": "002c09431cd403bee2f5e3edb902c52cd5f48f9ef195d6e9f89f836f93c0a2c5"
+        },
+        "handback": {
+          "line": 29,
+          "sha256": "002c09431cd403bee2f5e3edb902c52cd5f48f9ef195d6e9f89f836f93c0a2c5"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:system-permission-prompts",
+      "suite": "androidStatic",
+      "title": "Android 原生系统权限沿用系统对话框（位置/日历/通知/录音/存储/无障碍/Shizuku）",
+      "expected": {
+        "patternsFound": {
+          "locationRequest": {},
+          "locationGranted": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/accounts/DeviceConnectors.kt",
+          "lines": "35, 79-82"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "locationRequest": {
+          "line": 35,
+          "sha256": "02bcac9215f2668d7fac17386722d410c976867b86c0a513f7fd427f26574edf"
+        },
+        "locationGranted": {
+          "line": 79,
+          "sha256": "02bcac9215f2668d7fac17386722d410c976867b86c0a513f7fd427f26574edf"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:native-permission:calendar",
+      "suite": "androidStatic",
+      "title": "系统权限原生入口存在且需系统/用户授权（calendar）",
+      "expected": {
+        "guard": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/accounts/ReadCalendar.kt",
+          "lines": "matched line in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "line": 25,
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/accounts/ReadCalendar.kt"
+      },
+      "error": null
+    },
+    {
+      "id": "android:native-permission:notify",
+      "suite": "androidStatic",
+      "title": "系统权限原生入口存在且需系统/用户授权（notify）",
+      "expected": {
+        "guard": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/notify/NotifyPlugin.kt",
+          "lines": "matched line in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "line": 136,
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/notify/NotifyPlugin.kt"
+      },
+      "error": null
+    },
+    {
+      "id": "android:native-permission:record",
+      "suite": "androidStatic",
+      "title": "系统权限原生入口存在且需系统/用户授权（record）",
+      "expected": {
+        "guard": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/nativemedia/NativeMediaPlugin.kt",
+          "lines": "matched line in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "line": 239,
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/nativemedia/NativeMediaPlugin.kt"
+      },
+      "error": null
+    },
+    {
+      "id": "android:native-permission:storage",
+      "suite": "androidStatic",
+      "title": "系统权限原生入口存在且需系统/用户授权（storage）",
+      "expected": {
+        "guard": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/files/FilesPlugin.kt",
+          "lines": "matched line in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "line": 193,
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/files/FilesPlugin.kt"
+      },
+      "error": null
+    },
+    {
+      "id": "android:native-permission:secureSettings",
+      "suite": "androidStatic",
+      "title": "系统权限原生入口存在且需系统/用户授权（secureSettings）",
+      "expected": {
+        "guard": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+          "lines": "matched line in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "line": 34,
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt"
+      },
+      "error": null
+    },
+    {
+      "id": "android:native-permission:shizuku",
+      "suite": "androidStatic",
+      "title": "系统权限原生入口存在且需系统/用户授权（shizuku）",
+      "expected": {
+        "guard": true
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/ShizukuStarter.kt",
+          "lines": "matched line in actual"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "line": 88,
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/ShizukuStarter.kt"
+      },
+      "error": null
+    },
+    {
+      "id": "android:manifest-permissions",
+      "suite": "androidStatic",
+      "title": "Manifest 显式声明/移除危险权限（Bot 变体不请求设备控制与广泛存储）",
+      "expected": {
+        "patternsFound": {
+          "internet": {},
+          "record": {},
+          "notify": {},
+          "removeWriteSecure": {},
+          "removeStorage": {},
+          "removeSystemAlert": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+          "lines": "4-37"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "internet": {
+          "line": 4,
+          "sha256": "db1b2488936bccb02b1cd395098c96149d0c58aa548f7b7bf897991df340f9e3"
+        },
+        "record": {
+          "line": 17,
+          "sha256": "db1b2488936bccb02b1cd395098c96149d0c58aa548f7b7bf897991df340f9e3"
+        },
+        "notify": {
+          "line": 9,
+          "sha256": "db1b2488936bccb02b1cd395098c96149d0c58aa548f7b7bf897991df340f9e3"
+        },
+        "removeWriteSecure": {
+          "line": 14,
+          "sha256": "db1b2488936bccb02b1cd395098c96149d0c58aa548f7b7bf897991df340f9e3"
+        },
+        "removeStorage": {
+          "line": 21,
+          "sha256": "db1b2488936bccb02b1cd395098c96149d0c58aa548f7b7bf897991df340f9e3"
+        },
+        "removeSystemAlert": {
+          "line": 25,
+          "sha256": "db1b2488936bccb02b1cd395098c96149d0c58aa548f7b7bf897991df340f9e3"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:account-switch-static",
+      "suite": "androidStatic",
+      "title": "账号切换入口静态核对（account.select）",
+      "expected": {
+        "patternsFound": {
+          "select": {},
+          "note": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/app/lib/bunny/plugin_compat/account_pages.dart",
+          "lines": "see matches"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "select": {
+          "line": 153,
+          "sha256": "d8a52c41c506a8e07fc330c76fdbc83b9a27ab9f3688ba4aefd3e44cf610e09b"
+        },
+        "note": {
+          "line": 12,
+          "sha256": "d8a52c41c506a8e07fc330c76fdbc83b9a27ab9f3688ba4aefd3e44cf610e09b"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "android:account-isolation-boundary",
+      "suite": "androidStatic",
+      "title": "权限表无账号列；跨账号隔离依赖外层独立存储/进程与会话来源校验",
+      "expected": {
+        "patternsFound": {
+          "table": {},
+          "noAccountColumn": {},
+          "sourceCheck": {}
+        }
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+          "lines": "52-73, 46-50"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "table": {
+          "line": 53,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        },
+        "noAccountColumn": {
+          "line": 57,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        },
+        "sourceCheck": {
+          "line": 46,
+          "sha256": "9c55753871be1e526604190bb9c0d4399eb84e0b5abfdc819e1def44ff0c2b9d"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "existing:test-bunny-permission",
+      "suite": "regression",
+      "title": "既有产品测试回归：权限/删除/模式回归测试",
+      "expected": {
+        "exitCode": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/test-bunny-permission.mjs",
+          "lines": "whole file"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "exitCode": 0,
+        "signal": null,
+        "tail": "PASS: deliverable delete store, permission modes, ask card metadata, allow/deny execution"
+      },
+      "error": null
+    },
+    {
+      "id": "existing:test-bunny-overwrite",
+      "suite": "regression",
+      "title": "既有产品测试回归：覆盖写/版本冲突回归测试",
+      "expected": {
+        "exitCode": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/android-node-probe/test-bunny-overwrite.mjs",
+          "lines": "whole file"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "exitCode": 0,
+        "signal": null,
+        "tail": "PASS: P2c deliver_file create/overwrite modes, target versions, conflicts, retry confirmation and direct library version checks"
+      },
+      "error": null
+    },
+    {
+      "id": "existing:r3-permission-consistency",
+      "suite": "regression",
+      "title": "既有产品测试回归：权限一致性场景回归",
+      "expected": {
+        "exitCode": 0
+      },
+      "evidence": [
+        {
+          "file": "dsh-go/tooling/bunny-reliability/scenarios/r3-permission-consistency.test.mjs",
+          "lines": "whole file"
+        }
+      ],
+      "status": "PASS",
+      "actual": {
+        "exitCode": 0,
+        "signal": null,
+        "tail": "# tests 8\n# suites 0\n# pass 8\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 578.510443"
+      },
+      "error": null
+    },
+    {
+      "id": "blocked:android-arm64-preview",
+      "suite": "blocked",
+      "title": "Android ARM64 真机 BUNNY_PREVIEW=true 运行路径端到端",
+      "expected": {
+        "status": "BLOCKED"
+      },
+      "evidence": null,
+      "status": "BLOCKED",
+      "actual": {
+        "missingToolchain": [
+          "flutter",
+          "dart",
+          "gradle",
+          "java",
+          "kotlinc",
+          "adb"
+        ],
+        "reason": "无 Android SDK/NDK/Gradle/设备，无法构建或运行真实 APK"
+      },
+      "note": null
+    },
+    {
+      "id": "blocked:flutter-widget",
+      "suite": "blocked",
+      "title": "Flutter Widget/集成测试与前台自动授权 UI 绑定",
+      "expected": {
+        "status": "BLOCKED"
+      },
+      "evidence": null,
+      "status": "BLOCKED",
+      "actual": {
+        "missingToolchain": [
+          "flutter",
+          "dart"
+        ],
+        "reason": "无 Flutter/Dart SDK，无法执行 widget/integration 测试"
+      },
+      "note": null
+    },
+    {
+      "id": "blocked:kotlin-browser-lease",
+      "suite": "blocked",
+      "title": "Kotlin BrowserLease/BunnyBrowser 编译与人工接管实机验证",
+      "expected": {
+        "status": "BLOCKED"
+      },
+      "evidence": null,
+      "status": "BLOCKED",
+      "actual": {
+        "missingToolchain": [
+          "gradle",
+          "java",
+          "kotlinc",
+          "adb"
+        ],
+        "reason": "无 JVM/Kotlin/Gradle/设备"
+      },
+      "note": null
+    },
+    {
+      "id": "blocked:system-permissions-device",
+      "suite": "blocked",
+      "title": "Android 原生系统权限/无障碍/电池与通知授权实机行为",
+      "expected": {
+        "status": "BLOCKED"
+      },
+      "evidence": null,
+      "status": "BLOCKED",
+      "actual": {
+        "reason": "无设备；Manifest/插件静态门禁已核验，系统弹窗与降级路径未执行"
+      },
+      "note": null
+    },
+    {
+      "id": "blocked:browser-takeover-device",
+      "suite": "blocked",
+      "title": "内置 WebView 人工接管、handoff/handback 与前台自动浏览实机",
+      "expected": {
+        "status": "BLOCKED"
+      },
+      "evidence": null,
+      "status": "BLOCKED",
+      "actual": {
+        "reason": "无设备/WebView；仅 Kotlin 与 Flutter 静态检查通过"
+      },
+      "note": null
+    },
+    {
+      "id": "notrun:account-switch-runtime",
+      "suite": "notrun",
+      "title": "切号后旧审批卡/旧任务请求串线实测",
+      "expected": {
+        "status": "NOT_RUN"
+      },
+      "evidence": null,
+      "status": "NOT_RUN",
+      "actual": {
+        "reason": "需 Flutter/Android 账号切换环境；已静态核对权限表无 account 列，跨账号隔离依赖外层按账号独立 DB/进程与 source.sessionId 校验",
+        "coveredBy": [
+          "store:claim-mismatches",
+          "controller:source-mismatch",
+          "scheduler:cross-source-rejected"
+        ]
+      },
+      "note": null
+    },
+    {
+      "id": "notrun:ptc-nested-dynamic",
+      "suite": "notrun",
+      "title": "run_code/PTC 嵌套工具审批动态执行",
+      "expected": {
+        "status": "NOT_RUN"
+      },
+      "evidence": null,
+      "status": "NOT_RUN",
+      "actual": {
+        "reason": "需完整 JS code executor 与 toolRuntime 装配；已用静态行号与既有回归场景覆盖嵌套 gate 与子 Agent 隔离"
+      },
+      "note": null
+    },
+    {
+      "id": "notrun:v15-retest",
+      "suite": "notrun",
+      "title": "V15 集成 SHA 收到后同夹具复测",
+      "expected": {
+        "status": "NOT_RUN"
+      },
+      "evidence": null,
+      "status": "NOT_RUN",
+      "actual": {
+        "reason": "尚未收到 V15 集成 SHA；收到后同一会话用相同 --root/夹具复测并分目录留存"
+      },
+      "note": null
+    }
+  ],
+  "gaps": [
+    {
+      "id": "blocked:android-arm64-preview",
+      "status": "BLOCKED",
+      "title": "Android ARM64 真机 BUNNY_PREVIEW=true 运行路径端到端"
+    },
+    {
+      "id": "blocked:flutter-widget",
+      "status": "BLOCKED",
+      "title": "Flutter Widget/集成测试与前台自动授权 UI 绑定"
+    },
+    {
+      "id": "blocked:kotlin-browser-lease",
+      "status": "BLOCKED",
+      "title": "Kotlin BrowserLease/BunnyBrowser 编译与人工接管实机验证"
+    },
+    {
+      "id": "blocked:system-permissions-device",
+      "status": "BLOCKED",
+      "title": "Android 原生系统权限/无障碍/电池与通知授权实机行为"
+    },
+    {
+      "id": "blocked:browser-takeover-device",
+      "status": "BLOCKED",
+      "title": "内置 WebView 人工接管、handoff/handback 与前台自动浏览实机"
+    },
+    {
+      "id": "notrun:account-switch-runtime",
+      "status": "NOT_RUN",
+      "title": "切号后旧审批卡/旧任务请求串线实测"
+    },
+    {
+      "id": "notrun:ptc-nested-dynamic",
+      "status": "NOT_RUN",
+      "title": "run_code/PTC 嵌套工具审批动态执行"
+    },
+    {
+      "id": "notrun:v15-retest",
+      "status": "NOT_RUN",
+      "title": "V15 集成 SHA 收到后同夹具复测"
+    }
+  ]
+}
