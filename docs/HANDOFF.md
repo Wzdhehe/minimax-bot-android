@@ -1499,3 +1499,6 @@ fix/v15-orchestration 基于 f411d72f。三槽等待让位、优先续跑及 Pre
 
 ## V15 CodexA · 主聊接线
 bunny-preview.mjs 仅接入 mainSteering、idleBarrier、历史和通知、requestWake(delay)；bunny-actions.mjs 仅改 streamOnce 与 work 的生成信号和步骤边界。依赖 335071f、63a8622。Linux Preview 插话、聊天、派工及 Chief 集成通过；双进程聊天另以 --bundle-chat 通过。主控只在 active.canSteer 时提交 {text,steer:{sessionId,id,requestId}}，不携带权限或文件。未支持的宿主沿用旧流程。
+
+## V15 CodexA · 晚到事件与账号隔离
+独立模块新增 reportRecipients、最新报告键复核、失败发布等待空闲。bunny-main-steering 接受 BunnyClient 注入的 timezone，不改变原轮时区。真实 coordinator 在派工栅栏内接收三条输入，2 次模型调用、1 次派工；Preview 进度、抢占和冷重启模型分类计数 AAC → AACC。Node 组合 376 通过。旧 test-bunny-preview.py 在基线与候选均于 908 行失败，未计通过。宿主账号接线随下一提交。

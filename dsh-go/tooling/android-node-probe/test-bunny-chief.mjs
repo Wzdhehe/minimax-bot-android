@@ -511,3 +511,83 @@ test('V15 A is busy while B and C finish: one wake, no model before idle or dupl
   await start({requestWake:()=>{}}).drain();
   assert.equal(calls.length,1);
 });
+
+test('V15 a newer round supersedes the pending synthesis of the same task',async t=>{
+  const {db,start,deliver}=await fixture(t);
+  const w=start({requestWake:()=>{},assess:async()=>{
+    deliver('a2');
+    db.exec("UPDATE bunny_task_reports SET session_id='a1' WHERE report_key='a2'");
+    return 'outdated synthesis';
+  }});
+  deliver('a1');
+  await w.drain();
+  assert.notEqual(w.reply('a1'),'outdated synthesis');
+  assert.equal(db.prepare("SELECT claimed FROM bunny_chief_queue WHERE key='a2'").get().claimed,null);
+});
+
+test('V15 report lease fences account switch during synthesis and isolates cold pending owners',async t=>{
+  const {reportRecipients}=await import('./bunny-chief-delivery.mjs');
+  const {db,start,deliver}=await fixture(t);
+  let owner='A',generation='1';
+  const recipients=reportRecipients(db,'main',()=>({owner,generation}));
+  const assessed=[];
+  const config={recipients,requestWake:()=>{},assess:async(_,rows)=>{
+    assessed.push(rows.map(r=>r.id));
+    if(owner==='A'){owner='B';generation='2';return 'wrong generation';}
+    return 'ok';
+  }};
+  const first=start(config);
+  recipients.bind('xA',recipients.snapshot());
+  recipients.bind('xB',{owner:'B'});
+  deliver('xA');deliver('xB');
+  await first.drain();
+  assert.notEqual(first.reply('xA'),'wrong generation');
+  await first.close();
+  const next=start(config);
+  await next.drain();
+  assert.equal(next.reply('xB'),'ok');
+  assert.deepEqual(assessed,[['xA'],['xB']]);
+});
+
+test('V15 user starts during assessment; publication waits for idle and repeated drain cannot double-send',async t=>{
+  const {idleBarrier}=await import('./bunny-main-steering.mjs');
+  const {start,deliver}=await fixture(t);
+  let busy=false,admissions=0;
+  const barrier=idleBarrier(()=>busy);
+  const blocked=Promise.withResolvers();
+  const w=start({requestWake:()=>{},waitIdle(signal){
+    if(busy)blocked.resolve();
+    return barrier.wait(signal);
+  },assess:async()=>{admissions++;busy=true;return 'independent';}});
+  deliver('b');
+  const drain=w.drain();
+  await blocked.promise;
+  assert.equal(w.reply('b'),null);
+  busy=false;barrier.resume();
+  await drain;
+  assert.equal(w.reply('b'),'independent');
+  await w.drain();
+  assert.equal(admissions,1);
+});
+
+test('V15 late failed assessment defers fallback until idle, restart does not assess again',async t=>{
+  const {idleBarrier}=await import('./bunny-main-steering.mjs');
+  const {start,deliver,calls}=await fixture(t);
+  const blocked=Promise.withResolvers();
+  let busy=false;
+  const barrier=idleBarrier(()=>busy);
+  const w=start({requestWake:()=>{},waitIdle(signal){
+    if(busy)blocked.resolve();
+    return barrier.wait(signal);
+  },assess:async()=>{calls.push(1);busy=true;throw Error('offline');}});
+  deliver('c','failed');
+  const drain=w.drain();
+  await blocked.promise;
+  assert.equal(w.reply('c'),null);
+  busy=false;barrier.resume();
+  await drain;
+  assert.match(w.reply('c'),/综合核验中断/);
+  await w.close();
+  await start({requestWake:()=>{}}).drain();
+  assert.equal(calls.length,1);
+});

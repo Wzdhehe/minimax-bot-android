@@ -73,3 +73,53 @@ test('idle gate yields to user, aborted waiter cannot publish',async()=>{
   busy=false;gate.resume();
   await gate.wait(new AbortController().signal);
 });
+
+test('real coordinator: pending tool commits once, three corrections reach next model with receipt',async t=>{
+  const {coordinate}=await import('./bunny-actions.mjs');
+  const {run,send}=setup(t);
+  const model={providerId:'p',modelId:'m',apiFormat:'openai-completions',contextWindow:200000,maxTokens:1000};
+  Object.assign(run,{model,worker:model,source:{kind:'main',sessionId:'s'}});
+  const tool=(name,params)=>({choices:[{delta:{tool_calls:[{id:name,function:{name,arguments:JSON.stringify(params)}}]}}]});
+  const started=Promise.withResolvers(),finish=Promise.withResolvers();
+  let effects=0;
+  const requests=[];
+  const outcome=coordinate(run,{check(){},chief:{},publish:async()=>{},
+    input:[{role:'user',content:'fixture start'}],
+    async createTask(){
+      effects++;started.resolve();await finish.promise;
+      return {status:'accepted',sessionId:'mvs_real'};
+    },
+    client:{stream({request,onEvent}){
+      requests.push(request);
+      assert(requests.length<=2);
+      onEvent(requests.length===1?tool('assignment_create',{prompt:'fixture study'}):
+        tool('send_to_user',{content:['acknowledged'],end_turn:true}));
+    }}},()=>{});
+  await Promise.race([started.promise,outcome.then(()=>{throw Error('missing tool');})]);
+  for(let i=1;i<=3;i++)assert.equal(send(i).preemptRequested,false);
+  assert.equal(requests.length,1);
+  finish.resolve();
+  await outcome;
+  assert.equal(effects,1);
+  assert.equal(requests.length,2);
+  const second=JSON.stringify(requests[1].messages);
+  assert.match(second,/mvs_real.*text1.*text2.*text3/s);
+});
+
+test('V15 stop wins the abort race and account rotation refuses pickup',async t=>{
+  const {port,send,account,run}=setup(t);
+  const ctl=new AbortController();
+  const gen=port.generate(ctl.signal,signal=>new Promise((_,reject)=>
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true})));
+  send(1);
+  run.stopRequested=true;
+  ctl.abort();
+  await assert.rejects(gen);
+  assert.equal(port.finish('aborted'),undefined);
+  const other=setup(t);
+  other.send(2);
+  other.account.generation='two';
+  await assert.rejects(other.port.take(),/steering_changed/);
+  assert.equal(other.port.finish('completed'),undefined);
+  assert.equal(account.generation,'one');
+});

@@ -5,7 +5,7 @@ import {deliveryJournal} from './bunny-chief-delivery.mjs';
 import {failureAdvice,reportGroups} from './bunny-chief-evidence.mjs';
 // Reports remain authoritative. The optional assistant adds one read-only
 // assessment per batch. A claimed request must never replay after process death.
-export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],markDelivered=()=>{},onResult=()=>{},now=Date.now}) {
+export function createChiefWake({requestWake,waitIdle,recipients,db,main,ready,scope,assess,inspect,compare,supplement,autonomy,cronFor=()=>null,artifacts=()=>[],markDelivered=()=>{},onResult=()=>{},now=Date.now}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS bunny_chief_queue(
       key TEXT PRIMARY KEY, batch TEXT, claimed INTEGER, reply TEXT);
@@ -39,25 +39,32 @@ export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess
   `);
   // Count actual batch admissions, not timers, per receiver across projects,
   // cron identities, queue deletion, rechecks and process restarts.
-  function remaining(){
+  const receiver=lease=>lease?JSON.stringify([main,lease.owner]):main;
+  const params=lease=>recipients?[main,lease?.owner??null]:[main];
+  const ownership=recipients?` AND EXISTS(SELECT 1 FROM bunny_chief_origins o
+    WHERE o.receiver=r.main_session_id AND o.task=r.session_id AND o.account=?)`:'';
+  const latest=db.prepare(`SELECT report_key FROM bunny_task_reports
+    WHERE main_session_id=? AND session_id=? AND delivered_at_ms IS NOT NULL
+    ORDER BY rowid DESC LIMIT 1`);
+  function remaining(lease){
     if(!requestWake)return 0;
     const t=now();
     const row=db.prepare(`SELECT at_ms FROM bunny_chief_window WHERE receiver=? AND at_ms>?
-      ORDER BY at_ms DESC LIMIT 1 OFFSET 2`).get(main,t-60000);
+      ORDER BY at_ms DESC LIMIT 1 OFFSET 2`).get(receiver(lease),t-60000);
     return row?Math.min(60000,row.at_ms+60000-t):0;
   }
   const groups=reportGroups(db,main,scope);
   const pending=db.prepare(`SELECT r.report_key AS key,r.session_id AS id,r.state,r.title,r.text,r.error
     FROM bunny_chief_queue q JOIN bunny_task_reports r ON q.key=r.report_key
     JOIN preview_messages p ON p.id=r.message_id
-    WHERE r.main_session_id=? AND q.claimed IS NULL ORDER BY r.delivered_at_ms,q.rowid LIMIT 20`);
+    WHERE r.main_session_id=? AND q.claimed IS NULL ${ownership} ORDER BY r.delivered_at_ms,q.rowid LIMIT 20`);
   const claim=db.prepare('UPDATE bunny_chief_queue SET claimed=?,batch=? WHERE key=? AND claimed IS NULL');
   const save=db.prepare('UPDATE bunny_chief_queue SET reply=? WHERE key=? AND batch=?');
   const get=db.prepare('SELECT reply FROM bunny_chief_queue WHERE key=?');
   const revision=db.prepare('SELECT count(reply) AS n FROM bunny_chief_queue');
   const queued=db.prepare(`SELECT 1 FROM bunny_chief_queue q JOIN bunny_task_reports r ON q.key=r.report_key
     JOIN preview_messages p ON p.id=r.message_id
-    WHERE r.main_session_id=? AND q.claimed IS NULL LIMIT 1`);
+    WHERE r.main_session_id=? AND q.claimed IS NULL ${ownership} LIMIT 1`);
   const journal=deliveryJournal(db,main);
   const members=db.prepare(`SELECT r.state FROM bunny_chief_queue q
     JOIN bunny_task_reports r ON q.key=r.report_key JOIN preview_messages p ON p.id=r.message_id
@@ -86,17 +93,29 @@ export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess
   });
   let timer,running,controller,closed=false;
   function schedule() {
-    if (closed || timer || running || !queued.get(main)) return;
-    if(requestWake) return requestWake(Math.max(2000,remaining()));
+    if(closed || timer || running)return;
+    const lease=recipients?.snapshot();
+    if(!queued.get(...params(lease)))return;
+    if(requestWake) return requestWake(Math.max(2000,remaining(lease)));
     timer=setTimeout(()=>{ timer=null; drain().catch(()=>{}); },2000);
     timer.unref?.();
   }
   async function processBatch() {
     if (closed) return;
-    if(remaining()>0)return;
+    const lease=recipients?.snapshot();
+    const sameAccount=()=>!recipients || recipients.current(lease);
+    if(!sameAccount() || remaining(lease)>0)return;
     const model=await ready();
-    if (!model || closed) return;
-    const candidates=pending.all(main);
+    if (!model || closed || !sameAccount()) return;
+    const page=pending.all(...params(lease));
+    // Do not assess an old version merely because its delivery arrived late.
+    // Keep the original task report accessible and mark only its wake consumed.
+    const fresh=row=>!requestWake || cronFor(row.id,row.key) || latest.get(main,row.id)?.report_key===row.key;
+    const candidates=page.filter(row=>{
+      if(fresh(row))return true;
+      claim.run(now(),row.key,row.key);
+      return false;
+    });
     if (!candidates.length) return;
     const space=scope(candidates[0].id);
     const group=groups.group(candidates[0].id);
@@ -109,10 +128,10 @@ export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess
     db.exec('BEGIN IMMEDIATE');
     try {
       if(requestWake){
-        if(remaining()>0){db.exec('ROLLBACK');return;}
+        if(remaining(lease)>0){db.exec('ROLLBACK');return;}
         const t=now();
-        db.prepare('DELETE FROM bunny_chief_window WHERE receiver=? AND at_ms<=?').run(main,t-60000);
-        db.prepare('INSERT INTO bunny_chief_window VALUES(?,?)').run(main,t);
+        db.prepare('DELETE FROM bunny_chief_window WHERE receiver=? AND at_ms<=?').run(receiver(lease),t-60000);
+        db.prepare('INSERT INTO bunny_chief_window VALUES(?,?)').run(receiver(lease),t);
       }
       for (const row of batch) {
         if (!claim.run(now(),key,row.key).changes) throw Error('version_conflict');
@@ -122,7 +141,7 @@ export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess
     } catch(e) { db.exec('ROLLBACK'); throw e; }
     controller=new AbortController();
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(45000)]);
-    let stale=false,silent=false,phase='prepared';
+    let failed=false,superseded=false,stale=false,silent=false,phase='prepared';
     const enterExecution=()=>{
       phase='executing';
       journal.begin('report',key,main,phase);
@@ -158,7 +177,14 @@ export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess
         for(const check of guards.values()) if(!check()) { stale=true; break; }
         return !stale;
       };
-      const valid=()=>!signal.aborted && !closed && group!==false &&
+      const currentRows=()=>{
+        if(!sameAccount() || rows.some(r=>!fresh(r) || (recipients && !recipients.owns(r.id,lease)))){
+          superseded=true;
+          return false;
+        }
+        return true;
+      };
+      const valid=()=>!signal.aborted && !closed && group!==false && currentRows() &&
         rows.every(r=>scope(r.id)===space && groups.group(r.id)===group && (!versions.has(r.id) || versions.get(r.id)===autonomy.sequence(r.id))) &&
         (!group || unchanged()) && currentEvidence();
       if (!valid() || !rows.length || (group && !batch.some(r=>keys.includes(r.key)))) return;
@@ -216,7 +242,7 @@ export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess
         return false;
       };
       const prior = async id => {
-        if (!inspect || scope(id)!==space || groups.group(id)!==group) return;
+        if ((recipients && !recipients.owns(id,lease)) || !inspect || scope(id)!==space || groups.group(id)!==group) return;
         const row=groups.snapshot(id,[id]).find(r=>r.id===id);
         if (!row?.key || row.pending || row.state!=='completed') return;
         const review=await inspect(row,signal);
@@ -281,16 +307,23 @@ export function createChiefWake({requestWake,waitIdle,db,main,ready,scope,assess
           if (cron || synthesized) markDelivered(rows.map(row=>row.key));
           journal.finish('report',key,phase);
         });
-      } else if (!signal.aborted && !closed) interrupted(key);
+      } else failed=true;
     } catch {
-      if (!closed && !controller.signal.aborted) interrupted(key);
+      failed=true;
     } finally {
+      // A local failure notice is also a publication. Do not let a timeout
+      // bypass the idle gate. Shutdown/disable can still cancel this wait.
+      if(!closed && (failed || signal.aborted || stale) && !controller.signal.aborted){
+        try{
+          if(waitIdle)await waitIdle(controller.signal);
+          if(!closed && !controller.signal.aborted && sameAccount() && batch.every(fresh)) interrupted(key);
+        }catch(error){if(!controller.signal.aborted)throw error;}
+      }
       if (!closed) {
-        if ((signal.aborted || stale) && !controller.signal.aborted) interrupted(key);
         journal.finish('report',key,phase);
       }
       controller=null;
-      if (!closed) onResult(batch,silent);
+      if (!closed) onResult(batch,silent || superseded || !sameAccount());
     }
   }
   function drain() {

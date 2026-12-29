@@ -76,12 +76,17 @@ export function mainSteering({db,session,binding,current,settle=signal=>delay(80
   }
   function submit(body){
     const s=body?.steer;
-    requireValid(exact(body,['steer','text']) && exact(s,['id','sessionId','requestId','withdraw']) &&
+    // BunnyClient adds timezone to every send, including withdrawals.
+    // Accept it as transport metadata, never as a change to this turn.
+    requireValid(exact(body,['steer','text','timezone']) &&
+      (body.timezone===undefined || (typeof body.timezone==='string' && body.timezone.length<=128)) && exact(s,['id','sessionId','requestId','withdraw']) &&
       s.sessionId===session && typeof s.id==='string' && typeof s.requestId==='string' &&
       /^[a-zA-Z0-9:_-]{8,128}$/.test(s.requestId) &&
       (s.withdraw===true?body.text===undefined:s.withdraw===undefined &&
         typeof body.text==='string' && body.text.trim() && body.text.length<=16000));
-    const key=[owner(),session,s.id,s.requestId];
+    let account;
+    try{account=owner();}catch{throw Error('steering_changed');}
+    const key=[account,session,s.id,s.requestId];
     const prior=get.get(...key);
     const receipt={id:s.id,sessionId:session,requestId:s.requestId,accepted:true};
     if(prior && !s.withdraw){
@@ -102,7 +107,8 @@ export function mainSteering({db,session,binding,current,settle=signal=>delay(80
   }
   function history(ids){
     const result=new Map();
-    if(!ids.length)return result;
+    if(!ids.length || !db.prepare('SELECT 1 FROM bunny_main_steering WHERE session=? LIMIT 1').get(session))
+      return result;
     let account;
     try{account=owner();}catch{return result;}
     for(let i=0;i<ids.length;i+=256){
