@@ -19,7 +19,8 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
  * ACCESSIBILITY_ENABLED, no other setting, and backs off so it can't loop.
  *
  * Checked when [PhoneControl] comes up (the app's start), after an update ([Receiver]), when a
- * task starts or needs the main screen, and on [PhoneControl]'s 2-second tick.
+ * task starts or needs the main screen, and on service/grant changes. Only an
+ * outstanding recovery keeps [PhoneControl]'s 2-second retry timer alive on its own.
  */
 object A11yKeeper {
     private const val TAG = "DshA11yKeeper"
@@ -115,14 +116,14 @@ class KeeperPlan(private val pkg: String, private val cls: String) {
             nextAt = 0L
             return Step.NONE
         }
+        // There need not be any checks between the bind and disconnect events.
+        if (heldSince != NEVER && now - heldSince >= STABLE_MS) {
+            writes = 0
+            nextAt = 0L
+        }
         if (connected) {
             unboundSince = NEVER
             if (heldSince == NEVER) heldSince = now
-            // Held a while: whatever took it away before was not a fight, start the backoff over.
-            if (now - heldSince >= STABLE_MS) {
-                writes = 0
-                nextAt = 0L
-            }
             return Step.NONE
         }
         heldSince = NEVER

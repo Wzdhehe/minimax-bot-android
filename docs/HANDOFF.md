@@ -1478,3 +1478,9 @@ UbuntuPage 保持原入口，增加允许使用 Ubuntu 开关、忙时提示及�
 ## V14 CodexB-settings · 设置重组与按需加载
 
 fix/v14-settings 基于 20d96ca6，产品 c51b32b。沿用 BunnyHome 两入口与原 UbuntuPage，主控无需额外接线。隐藏的任务开关与回收站读取移到各自子页。Preview 组合 171 项通过，30 次一级进出隐藏读 90 → 0，新增 30 次本地账号状态读取。ARM64 原生页面和账号切换待验，详见[映射、回归及计时范围](qa/v14-settings.md)。
+
+## V14 · CodexC-android · 空闲唤醒与后台生命周期
+
+独立分支 `fix/v14-android`，固定基线 `20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff`，产品及回归验证至 `40ab704112856582b92c40e11871012b64155d4b`。ced0be57 旧 Phone 定时器按需调度，a49be462 瞬时读取失败保留已知本地期限，b0db9e40 拦截中断后的旧 WebView 手势，40ab7041 补 MCP 取消回归。主控按序合入，无新 Dart/权限/构建接线，保留 BunnyPhoneService 原生审批及通知时钟职责。
+
+宿主 Kotlin 208 项通过。模拟禁用旧 Phone 每小时周期回调 1,800 → 0，单次读取失败样本提醒迟到 4,500 → 0 ms。真机功耗、系统唤醒、厂商调度与完整 Android 编译未测。复现、风险及数据见 [V14 Android 验收](qa/v14-android.md)。

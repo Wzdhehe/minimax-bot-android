@@ -120,7 +120,9 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 async(result) {
                     when {
                         !live() -> cancelledSelection()
-                        control.background.rootGrantSelected() -> control.background.grantRootSecureSettings()
+                        control.background.rootGrantSelected() -> control.background.grantRootSecureSettings().also {
+                            if (it["ok"] == true) control.onKeeperGrant()
+                        }
                         else -> control.grantSecureSettings()
                     }
                 }

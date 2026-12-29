@@ -63,4 +63,19 @@ class KeeperPlanTest {
         p.next(true, true, me, true, now - 520_000)
         assertEquals(KeeperPlan.Step.ADD, p.next(true, true, null, false, now - 519_999))
     }
+
+    @Test fun stableDisconnectDoesNotNeedIntermediateChecks() {
+        for (duration in listOf(KeeperPlan.STABLE_MS - 1, KeeperPlan.STABLE_MS)) {
+            val p = plan()
+            var now = 0L
+            repeat(6) {
+                assertEquals(KeeperPlan.Step.ADD, p.next(true, true, null, false, now))
+                now += KeeperPlan.backoff(it + 1)
+            }
+            val bound = now - KeeperPlan.backoff(6) + 1
+            p.next(true, false, null, true, bound)
+            val expected = if (duration < KeeperPlan.STABLE_MS) KeeperPlan.Step.NONE else KeeperPlan.Step.ADD
+            assertEquals(expected, p.next(true, true, null, false, bound + duration))
+        }
+    }
 }

@@ -185,4 +185,41 @@ class McpMobileTest {
         assertTrue(registry.catalog(true).toString().contains("state=authorization_rejected"))
         assertNotNull(op("login"))
     }
+
+    @Test fun cancellationChecksOnlyWhileExecutingAndNoTimerAfterAbort() {
+        registry.complete(login())
+        val armedAt = java.util.concurrent.atomic.AtomicLong()
+        val checks = java.util.concurrent.atomic.AtomicInteger()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(3)
+            armedAt.set(System.nanoTime())
+            while (!chain.call().isCanceled() && System.nanoTime() < until) Thread.sleep(1)
+            check(chain.call().isCanceled())
+            throw java.io.IOException("mock cancelled")
+        }.build()
+        val exchange = McpExchange(registry, client)
+        val q = JSONObject(config).put("op","open").put("service","demo").put("revision", generation())
+            .put("action","tool_search").put("approval","perm_12345678").put("method","POST")
+            .put("headers",JSONObject()).put("body","{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\"}")
+        repeat(6) { sample ->
+            assertEquals(0, exchange.pendingTimers())
+            armedAt.set(0L)
+            checks.set(0)
+            assertThrows(java.io.IOException::class.java) {
+                exchange.command(q) {
+                    val cancel = armedAt.get() != 0L
+                    if (cancel) checks.incrementAndGet()
+                    cancel
+                }
+            }
+            val elapsed = System.nanoTime() - armedAt.get()
+            assertTrue(checks.get() > 0)
+            assertEquals(0, exchange.pendingTimers())
+            if (sample > 0) println("MCP ${checks.get()} $elapsed")
+        }
+        val count = checks.get()
+        Thread.sleep(120)
+        assertEquals(count, checks.get())
+        assertEquals(0, exchange.pendingTimers())
+    }
 }

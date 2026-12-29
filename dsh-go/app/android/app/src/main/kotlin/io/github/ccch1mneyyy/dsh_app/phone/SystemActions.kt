@@ -46,11 +46,13 @@ object AppVisibility : Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityResumed(activity: Activity) {
-        synchronized(resumedActivities) { if (resumedActivities.add(activity)) resumed.incrementAndGet() }
+        val first = synchronized(resumedActivities) { resumedActivities.add(activity) && resumed.incrementAndGet() == 1 }
+        if (first) PhoneControl.peek()?.onVisibilityChanged()
     }
 
     override fun onActivityPaused(activity: Activity) {
-        synchronized(resumedActivities) { if (resumedActivities.remove(activity)) resumed.decrementAndGet() }
+        val last = synchronized(resumedActivities) { resumedActivities.remove(activity) && resumed.decrementAndGet() == 0 }
+        if (last) PhoneControl.peek()?.onVisibilityChanged()
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
