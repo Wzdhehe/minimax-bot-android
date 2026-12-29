@@ -4,6 +4,7 @@
   'use strict';
   const {action, input, epoch} = command;
   const reject = error => ({error});
+  if (command.detached && (!(innerWidth > 0 && innerHeight > 0) || action === 'play' || action === 'locate')) return reject('browser_suspended');
   const stale = () => reject('stale_ref');
   // The host passes the validated final URL, never a model-supplied field.
   if (command.committed !== undefined &&
