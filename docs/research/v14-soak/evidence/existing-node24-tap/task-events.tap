@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: event store assigns stable per-task sequence and replays cursor pages without duplicates
+ok 1 - event store assigns stable per-task sequence and replays cursor pages without duplicates
+  ---
+  duration_ms: 6.034234
+  type: 'test'
+  ...
+# Subtest: payload sanitizer redacts secrets and private paths, truncates bounded output and rejects invalid values
+ok 2 - payload sanitizer redacts secrets and private paths, truncates bounded output and rejects invalid values
+  ---
+  duration_ms: 1.991991
+  type: 'test'
+  ...
+# Subtest: ask card projection keeps only displayable fields
+ok 3 - ask card projection keeps only displayable fields
+  ---
+  duration_ms: 0.50987
+  type: 'test'
+  ...
+# Subtest: task query lists sanitized summaries and pages events strictly within the task
+ok 4 - task query lists sanitized summaries and pages events strictly within the task
+  ---
+  duration_ms: 4.863079
+  type: 'test'
+  ...
+# Subtest: event recorder stores bounded redacted thinking summaries once per round step
+ok 5 - event recorder stores bounded redacted thinking summaries once per round step
+  ---
+  duration_ms: 1.46047
+  type: 'test'
+  ...
+# Subtest: event recorder turns task messages, same-name tool calls and deliverables into distinct events
+ok 6 - event recorder turns task messages, same-name tool calls and deliverables into distinct events
+  ---
+  duration_ms: 3.439728
+  type: 'test'
+  ...
+# Subtest: run_code failures stay artifact-free and successful outputs emit per-file artifacts
+ok 7 - run_code failures stay artifact-free and successful outputs emit per-file artifacts
+  ---
+  duration_ms: 2.311423
+  type: 'test'
+  ...
+# Subtest: pending request inbox lists only waiting tasks with projected ask and permission cards
+ok 8 - pending request inbox lists only waiting tasks with projected ask and permission cards
+  ---
+  duration_ms: 1.947097
+  type: 'test'
+  ...
+# Subtest: reopening SQLite preserves a user quote targeting one of two identical messages
+ok 9 - reopening SQLite preserves a user quote targeting one of two identical messages
+  ---
+  duration_ms: 13.595805
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 122.454837

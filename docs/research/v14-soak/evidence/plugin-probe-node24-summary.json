@@ -1,0 +1,126 @@
+{
+  "root": "/workspace/v14/soak",
+  "head": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "node": "v24.22.3",
+  "generated": "/workspace/v14/plugin-build/mobile.generated.mjs",
+  "generatedSha": "0ac4b51e5d8f5d6a47998b9b22df4fd75d843d2eec6e6cfa3106b7b9ede5ffca",
+  "startedAt": "2026-12-29T06:12:04.141Z",
+  "workload": "V12 plugin store block: owner switch every 25, install/enable, turn receipt, composerCatalog, runtimeSnapshot, skill toggle",
+  "gc": {
+    "reps": 5,
+    "durationSec": 8,
+    "summary": {
+      "rss": {
+        "median": 92286976,
+        "min": 90214400,
+        "max": 92585984,
+        "medianMiB": 88.012,
+        "minMiB": 86.035,
+        "maxMiB": 88.297
+      },
+      "heapUsed": {
+        "median": 10382680,
+        "min": 10382488,
+        "max": 10383128,
+        "medianMiB": 9.902,
+        "minMiB": 9.902,
+        "maxMiB": 9.902
+      },
+      "external": {
+        "median": 6664830,
+        "min": 6664830,
+        "max": 6664830,
+        "medianMiB": 6.356,
+        "minMiB": 6.356,
+        "maxMiB": 6.356
+      },
+      "arrayBuffers": {
+        "median": 742375,
+        "min": 742375,
+        "max": 742375,
+        "medianMiB": 0.708,
+        "minMiB": 0.708,
+        "maxMiB": 0.708
+      },
+      "iterations": {
+        "median": 72,
+        "min": 72,
+        "max": 72
+      }
+    },
+    "rows": [
+      {
+        "iterations": 72,
+        "errors": 0
+      },
+      {
+        "iterations": 72,
+        "errors": 0
+      },
+      {
+        "iterations": 72,
+        "errors": 0
+      },
+      {
+        "iterations": 72,
+        "errors": 0
+      },
+      {
+        "iterations": 72,
+        "errors": 0
+      }
+    ]
+  },
+  "noGc": {
+    "reps": 3,
+    "durationSec": 15,
+    "runs": [
+      {
+        "iterations": 135,
+        "errors": 0,
+        "samples": 17,
+        "extBeforeFirstMiB": 6.232,
+        "extBeforeLastMiB": 6.419,
+        "extBeforeMaxMiB": 6.419,
+        "abBeforeFirstMiB": 0.584,
+        "abBeforeLastMiB": 0.771,
+        "abBeforeMaxMiB": 0.771,
+        "extAfterGcMiB": 6.419,
+        "abAfterGcMiB": 0.77,
+        "heapAfterGcMiB": 10.18,
+        "rssAfterGcMiB": 91.438
+      },
+      {
+        "iterations": 133,
+        "errors": 0,
+        "samples": 17,
+        "extBeforeFirstMiB": 6.232,
+        "extBeforeLastMiB": 6.419,
+        "extBeforeMaxMiB": 6.419,
+        "abBeforeFirstMiB": 0.584,
+        "abBeforeLastMiB": 0.771,
+        "abBeforeMaxMiB": 0.771,
+        "extAfterGcMiB": 6.419,
+        "abAfterGcMiB": 0.77,
+        "heapAfterGcMiB": 10.18,
+        "rssAfterGcMiB": 91.77
+      },
+      {
+        "iterations": 135,
+        "errors": 0,
+        "samples": 17,
+        "extBeforeFirstMiB": 6.318,
+        "extBeforeLastMiB": 6.419,
+        "extBeforeMaxMiB": 6.419,
+        "abBeforeFirstMiB": 0.67,
+        "abBeforeLastMiB": 0.771,
+        "abBeforeMaxMiB": 0.771,
+        "extAfterGcMiB": 6.419,
+        "abAfterGcMiB": 0.77,
+        "heapAfterGcMiB": 10.181,
+        "rssAfterGcMiB": 90.949
+      }
+    ]
+  },
+  "boundary": "Host Node fixture only; not Android device memory/FPS/battery. Generated bundle was built in an independent copy from pinned official 83d6ef82 (webui account section omitted; mobile bundle does not include account entry)."
+}

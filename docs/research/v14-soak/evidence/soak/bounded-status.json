@@ -1,0 +1,86 @@
+{
+  "tag": "bounded",
+  "mode": "bounded",
+  "root": "/workspace/v14/soak",
+  "launcherPid": 4966,
+  "targetSec": 5520,
+  "completedMs": 5521014,
+  "completedSec": 5521.014,
+  "wallStartedAt": 1798524730804,
+  "wallEndedAt": 1798530255844,
+  "wallElapsedMs": 5525040,
+  "segments": [
+    {
+      "index": 0,
+      "file": "bounded-seg000.json",
+      "pid": 4994,
+      "startedAt": 1798524730804,
+      "endedAt": 1798525630985,
+      "actualMs": 900181,
+      "iterations": 6742,
+      "errors": 0
+    },
+    {
+      "index": 1,
+      "file": "bounded-seg001.json",
+      "pid": 5704,
+      "startedAt": 1798525631797,
+      "endedAt": 1798526531951,
+      "actualMs": 900154,
+      "iterations": 6734,
+      "errors": 0
+    },
+    {
+      "index": 2,
+      "file": "bounded-seg002.json",
+      "pid": 5881,
+      "startedAt": 1798526532674,
+      "endedAt": 1798527432765,
+      "actualMs": 900091,
+      "iterations": 6726,
+      "errors": 0
+    },
+    {
+      "index": 3,
+      "file": "bounded-seg003.json",
+      "pid": 5975,
+      "startedAt": 1798527433368,
+      "endedAt": 1798528333477,
+      "actualMs": 900109,
+      "iterations": 6665,
+      "errors": 0
+    },
+    {
+      "index": 4,
+      "file": "bounded-seg004.json",
+      "pid": 6091,
+      "startedAt": 1798528334117,
+      "endedAt": 1798529234287,
+      "actualMs": 900170,
+      "iterations": 6810,
+      "errors": 0
+    },
+    {
+      "index": 5,
+      "file": "bounded-seg005.json",
+      "pid": 6153,
+      "startedAt": 1798529234883,
+      "endedAt": 1798530135002,
+      "actualMs": 900119,
+      "iterations": 6740,
+      "errors": 0
+    },
+    {
+      "index": 6,
+      "file": "bounded-seg006.json",
+      "pid": 6222,
+      "startedAt": 1798530135654,
+      "endedAt": 1798530255844,
+      "actualMs": 120190,
+      "iterations": 904,
+      "errors": 0
+    }
+  ],
+  "updatedAt": 1798530255956,
+  "phase": "done"
+}

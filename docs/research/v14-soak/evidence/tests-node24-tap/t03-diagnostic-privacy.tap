@@ -1,0 +1,34 @@
+TAP version 13
+# Subtest: t03 runtime diagnostics never retains injected secrets and stays bounded
+ok 1 - t03 runtime diagnostics never retains injected secrets and stays bounded
+  ---
+  duration_ms: 12.214083
+  type: 'test'
+  ...
+# Subtest: t03 task events redact secrets in free text, sensitive keys and persisted payload
+ok 2 - t03 task events redact secrets in free text, sensitive keys and persisted payload
+  ---
+  duration_ms: 3.071233
+  type: 'test'
+  ...
+# Subtest: t03 permission receipts and diagnostics exclude synthetic secrets; local DB scope documented
+ok 3 - t03 permission receipts and diagnostics exclude synthetic secrets; local DB scope documented
+  ---
+  duration_ms: 2.779856
+  type: 'test'
+  ...
+# Subtest: t03 child process stdout/stderr and log capture contain no synthetic secrets
+ok 4 - t03 child process stdout/stderr and log capture contain no synthetic secrets
+  ---
+  duration_ms: 193.449812
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 459.866701

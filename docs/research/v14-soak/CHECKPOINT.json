@@ -1,0 +1,128 @@
+{
+  "task": "T-MCode-Bunny-V14-Soak (V13 baseline independent acceptance)",
+  "baseline": "fix/v13-combined@20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "qa_branch": "qa/v14-soak",
+  "status": "complete_v13_ready_for_v14_retest",
+  "node_main": "v24.22.3",
+  "node_compare": "v22.19.0",
+  "tests": {
+    "v13_host_node24": {
+      "files": 51,
+      "tests": 606,
+      "pass": 606,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "durationMs": 21443
+    },
+    "v13_host_node22": {
+      "files": 51,
+      "tests": 606,
+      "pass": 600,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 6,
+      "durationMs": 19974
+    },
+    "existing_node24": {
+      "suites": 9,
+      "tests": 81,
+      "pass": 81,
+      "fail": 0,
+      "blocked": 1,
+      "note": "plugins-v13 blocked without generated link; separately store-v13 3/3 and composer 22/22 passed with temp link"
+    },
+    "independent": {
+      "t01": "2/2 pass",
+      "t02": "0/4 expected red - retention_api_missing",
+      "t03": "4/4 pass"
+    }
+  },
+  "soak": {
+    "started_utc": "2026-12-29T06:12:10.804Z",
+    "ended_utc": "2026-12-29T07:44:16.977Z",
+    "arms": {
+      "bounded": {
+        "actual_sec": 5521.014,
+        "wall_span_sec": 5525.04,
+        "iterations": 41321,
+        "errors": 0,
+        "samples": 382,
+        "final_rows": 864,
+        "needs_review": 842,
+        "fixture_pruned": 81778,
+        "product_pruned": 0,
+        "db_mib": 0.402,
+        "wal_max_mib": 3.98
+      },
+      "no-cleanup": {
+        "actual_sec": 5520.751,
+        "wall_span_sec": 5526.166,
+        "iterations": 41408,
+        "errors": 0,
+        "samples": 381,
+        "final_rows": 82816,
+        "needs_review": 844,
+        "fixture_pruned": 0,
+        "product_pruned": 0,
+        "db_mib": 30.926,
+        "wal_max_mib": 3.953
+      },
+      "empty": {
+        "actual_sec": 5520.451,
+        "wall_span_sec": 5524.812,
+        "iterations": 0,
+        "errors": 0,
+        "samples": 382,
+        "final_rows": 0,
+        "db_mib": 0.012
+      }
+    },
+    "gc_post_external_mib": 3.948,
+    "gc_post_arraybuffers_mib": 0.206,
+    "gc_post_external_delta_mib": 0,
+    "gc_post_arraybuffers_delta_mib": 0,
+    "fd": {
+      "min": 24,
+      "max": 24
+    },
+    "active_resources": {
+      "min": 0,
+      "max": 0,
+      "types": []
+    },
+    "secret_checks": 835,
+    "secret_leaks": 0
+  },
+  "defects": [
+    {
+      "id": "DEF-V14SOAK-001",
+      "severity": "P3",
+      "title": "no approval retention/cleanup API",
+      "location": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs:53-92,196; bunny-preview.mjs:541-542",
+      "evidence": "t02 0/4 retention_api_missing; soak productPruned=0 fixturePruned=81778"
+    },
+    {
+      "id": "DEF-V14SOAK-002",
+      "severity": "P2",
+      "title": "plugin store reopen on owner switch retains external/arrayBuffers linearly",
+      "location": "dsh-go/tooling/bunny-plugins/owner-store.mjs:61-64,74-87; mobile.mjs:124-151,185,300,323-340",
+      "evidence": "probe-store-open: +37,138 B/open Node24, +12,835 B/open Node22; 10min long probe +7.66 MiB Node24, slope .7707 MiB/min; V12 +17.45 MiB matches 1429 switches*12.8KiB"
+    }
+  ],
+  "evidence": {
+    "dir": "docs/research/v14-soak/evidence",
+    "files": 55,
+    "verification": "ok (jsonValid=true, noSyntheticSecrets=true, gitStatus allowedOnly=true at collection)",
+    "generated_bundle_sha256": "0ac4b51e5d8f5d6a47998b9b22df4fd75d843d2eec6e6cfa3106b7b9ede5ffca"
+  },
+  "blocked": [
+    "Flutter/Dart",
+    "JDK/Kotlin/JVM",
+    "Gradle/Android SDK/adb/APK",
+    "WebView/accessibility/native grants",
+    "native Ubuntu Guest",
+    "real device FPS/power"
+  ],
+  "v14_retest": "same --root tools; t02 must turn green; rerun 90+ min soak and plugin store probes"
+}

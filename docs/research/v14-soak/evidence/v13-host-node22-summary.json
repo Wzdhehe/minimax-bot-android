@@ -1,0 +1,15 @@
+{
+  "root": "/workspace/v14/soak",
+  "head": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "node": "v22.19.0",
+  "files": 51,
+  "generatedDir": "/workspace/v14/plugin-build",
+  "generatedLinked": 2,
+  "exitCode": 1,
+  "tests": 606,
+  "pass": 600,
+  "fail": 0,
+  "skipped": 0,
+  "cancelled": 6,
+  "durationMs": 19974
+}

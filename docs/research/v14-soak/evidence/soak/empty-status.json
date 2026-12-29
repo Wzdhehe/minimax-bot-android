@@ -1,0 +1,86 @@
+{
+  "tag": "empty",
+  "mode": "empty",
+  "root": "/workspace/v14/soak",
+  "launcherPid": 4978,
+  "targetSec": 5520,
+  "completedMs": 5520451,
+  "completedSec": 5520.451,
+  "wallStartedAt": 1798524730860,
+  "wallEndedAt": 1798530255672,
+  "wallElapsedMs": 5524812,
+  "segments": [
+    {
+      "index": 0,
+      "file": "empty-seg000.json",
+      "pid": 5002,
+      "startedAt": 1798524730860,
+      "endedAt": 1798525630954,
+      "actualMs": 900094,
+      "iterations": 0,
+      "errors": 0
+    },
+    {
+      "index": 1,
+      "file": "empty-seg001.json",
+      "pid": 5703,
+      "startedAt": 1798525631759,
+      "endedAt": 1798526531816,
+      "actualMs": 900057,
+      "iterations": 0,
+      "errors": 0
+    },
+    {
+      "index": 2,
+      "file": "empty-seg002.json",
+      "pid": 5873,
+      "startedAt": 1798526532504,
+      "endedAt": 1798527432562,
+      "actualMs": 900058,
+      "iterations": 0,
+      "errors": 0
+    },
+    {
+      "index": 3,
+      "file": "empty-seg003.json",
+      "pid": 5968,
+      "startedAt": 1798527433278,
+      "endedAt": 1798528333334,
+      "actualMs": 900056,
+      "iterations": 0,
+      "errors": 0
+    },
+    {
+      "index": 4,
+      "file": "empty-seg004.json",
+      "pid": 6084,
+      "startedAt": 1798528334072,
+      "endedAt": 1798529234128,
+      "actualMs": 900056,
+      "iterations": 0,
+      "errors": 0
+    },
+    {
+      "index": 5,
+      "file": "empty-seg005.json",
+      "pid": 6146,
+      "startedAt": 1798529234824,
+      "endedAt": 1798530134881,
+      "actualMs": 900057,
+      "iterations": 0,
+      "errors": 0
+    },
+    {
+      "index": 6,
+      "file": "empty-seg006.json",
+      "pid": 6215,
+      "startedAt": 1798530135599,
+      "endedAt": 1798530255672,
+      "actualMs": 120073,
+      "iterations": 0,
+      "errors": 0
+    }
+  ],
+  "updatedAt": 1798530255795,
+  "phase": "done"
+}

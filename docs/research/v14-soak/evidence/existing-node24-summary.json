@@ -1,0 +1,113 @@
+{
+  "root": "/workspace/v14/soak",
+  "head": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "node": "v24.22.3",
+  "startedAt": "2026-12-29T06:07:08.803Z",
+  "suites": [
+    {
+      "id": "permission-decisions",
+      "rel": "dsh-go/tooling/android-node-probe/test-bunny-permission-decisions.mjs",
+      "exitCode": 0,
+      "durationMs": 438,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "permission",
+      "rel": "dsh-go/tooling/android-node-probe/test-bunny-permission.mjs",
+      "exitCode": 0,
+      "durationMs": 338,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "runtime-diagnostics",
+      "rel": "dsh-go/tooling/android-node-probe/test-bunny-runtime-diagnostics.mjs",
+      "exitCode": 0,
+      "durationMs": 303,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "preview-ask",
+      "rel": "dsh-go/tooling/android-node-probe/test-bunny-preview-ask.mjs",
+      "exitCode": 0,
+      "durationMs": 427,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "overwrite",
+      "rel": "dsh-go/tooling/android-node-probe/test-bunny-overwrite.mjs",
+      "exitCode": 0,
+      "durationMs": 438,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "workbench-v12",
+      "rel": "dsh-go/tooling/android-node-probe/test-bunny-workbench-v12.mjs",
+      "exitCode": 0,
+      "durationMs": 719,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "task-scheduler",
+      "rel": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.test.mjs",
+      "exitCode": 0,
+      "durationMs": 497,
+      "tests": 45,
+      "pass": 45,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "task-events",
+      "rel": "dsh-go/runtime/minimax-bot-host/bunny-task-events.test.mjs",
+      "exitCode": 0,
+      "durationMs": 165,
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "history",
+      "rel": "dsh-go/runtime/minimax-bot-host/bunny-history.test.mjs",
+      "exitCode": 0,
+      "durationMs": 342,
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0
+    }
+  ],
+  "blocked": [
+    {
+      "id": "plugins-v13",
+      "rel": "dsh-go/tooling/bunny-plugins/store-v13.test.mjs",
+      "reason": "missing_generated_artifact:dsh-go/tooling/bunny-plugins/mobile.generated.mjs"
+    }
+  ],
+  "totals": {
+    "files": 9,
+    "tests": 81,
+    "pass": 81,
+    "fail": 0,
+    "skipped": 0
+  },
+  "durationMs": 3673
+}

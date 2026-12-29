@@ -1,0 +1,3743 @@
+TAP version 13
+# Subtest: input, criterion and entry-name helpers match official task semantics
+ok 1 - input, criterion and entry-name helpers match official task semantics
+  ---
+  duration_ms: 5.417691
+  type: 'test'
+  ...
+# Subtest: non-Bunny callers and malformed creates are rejected without side effects
+ok 2 - non-Bunny callers and malformed creates are rejected without side effects
+  ---
+  duration_ms: 2.74521
+  type: 'test'
+  ...
+# Subtest: create stores official session fields, Space link, assignment and first message
+ok 3 - create stores official session fields, Space link, assignment and first message
+  ---
+  duration_ms: 4.67909
+  type: 'test'
+  ...
+# Subtest: explicit space id/name and model validation precede side effects
+ok 4 - explicit space id/name and model validation precede side effects
+  ---
+  duration_ms: 3.906776
+  type: 'test'
+  ...
+# Subtest: same requestId sequential and concurrent calls reuse one task
+ok 5 - same requestId sequential and concurrent calls reuse one task
+  ---
+  duration_ms: 31.134322
+  type: 'test'
+  ...
+# Subtest: default internal Space conflict is resolved by re-reading the worklines
+ok 6 - default internal Space conflict is resolved by re-reading the worklines
+  ---
+  duration_ms: 2.029401
+  type: 'test'
+  ...
+# Subtest: failed create removes its session, directory, log and task and can be retried
+ok 7 - failed create removes its session, directory, log and task and can be retried
+  ---
+  duration_ms: 4.014368
+  type: 'test'
+  ...
+# Subtest: cleanup failure leaves cleanup_pending and startup recovery finishes without orphans
+ok 8 - cleanup failure leaves cleanup_pending and startup recovery finishes without orphans
+  ---
+  duration_ms: 3.488529
+  type: 'test'
+  ...
+# Subtest: crash between steps is recovered without orphan sessions, directories or duplicate tasks
+ok 9 - crash between steps is recovered without orphan sessions, directories or duplicate tasks
+  ---
+  duration_ms: 3.960227
+  type: 'test'
+  ...
+# Subtest: restart reads source, Space and model snapshot; missing sessions filter and unavailable models are marked
+ok 10 - restart reads source, Space and model snapshot; missing sessions filter and unavailable models are marked
+  ---
+  duration_ms: 4.340032
+  type: 'test'
+  ...
+# Subtest: corrupt log paths never delete files outside the internal Space artifacts directory
+ok 11 - corrupt log paths never delete files outside the internal Space artifacts directory
+  ---
+  duration_ms: 1.153732
+  type: 'test'
+  ...
+# Subtest: stale creation log with another session id cleans its orphan and reuses the official task
+ok 12 - stale creation log with another session id cleans its orphan and reuses the official task
+  ---
+  duration_ms: 2.058496
+  type: 'test'
+  ...
+# Subtest: project excerpt selection requires its own opt-in, uses source indexes and leaves the document intact
+ok 13 - project excerpt selection requires its own opt-in, uses source indexes and leaves the document intact
+  ---
+  duration_ms: 11.648753
+  type: 'test'
+  ...
+# Subtest: project ranking rejects stale
+ok 14 - project ranking rejects stale
+  ---
+  duration_ms: 1.73134
+  type: 'test'
+  ...
+# Subtest: project ranking rejects disable
+ok 15 - project ranking rejects disable
+  ---
+  duration_ms: 2.038969
+  type: 'test'
+  ...
+# Subtest: project ranking rejects forged
+ok 16 - project ranking rejects forged
+  ---
+  duration_ms: 1.624368
+  type: 'test'
+  ...
+# Subtest: queued project ranking rechecks the source before sending
+ok 17 - queued project ranking rechecks the source before sending
+  ---
+  duration_ms: 3.443023
+  type: 'test'
+  ...
+# Subtest: constants lock official defaults and ratios
+ok 18 - constants lock official defaults and ratios
+  ---
+  duration_ms: 2.292436
+  type: 'test'
+  ...
+# Subtest: token estimation is conservative for ASCII, CJK, emoji and objects
+ok 19 - token estimation is conservative for ASCII, CJK, emoji and objects
+  ---
+  duration_ms: 0.595601
+  type: 'test'
+  ...
+# Subtest: message and attachment estimation charges structure and media stand-ins
+ok 20 - message and attachment estimation charges structure and media stand-ins
+  ---
+  duration_ms: 0.645245
+  type: 'test'
+  ...
+# Subtest: window resolution honors a smaller override, model and conservative fallback
+ok 21 - window resolution honors a smaller override, model and conservative fallback
+  ---
+  duration_ms: 0.358465
+  type: 'test'
+  ...
+# Subtest: effort ranks normalize and clamp thinking reserve at high
+ok 22 - effort ranks normalize and clamp thinking reserve at high
+  ---
+  duration_ms: 0.561056
+  type: 'test'
+  ...
+# Subtest: output limits are protocol specific and clamp to model and window
+ok 23 - output limits are protocol specific and clamp to model and window
+  ---
+  duration_ms: 1.015673
+  type: 'test'
+  ...
+# Subtest: effort reserve shrinks available input budget
+ok 24 - effort reserve shrinks available input budget
+  ---
+  duration_ms: 1.959309
+  type: 'test'
+  ...
+# Subtest: context budget formula, thresholds and failures
+ok 25 - context budget formula, thresholds and failures
+  ---
+  duration_ms: 3.126146
+  type: 'test'
+  ...
+# Subtest: dynamic request output limit shrinks with input and rejects overflow
+ok 26 - dynamic request output limit shrinks with input and rejects overflow
+  ---
+  duration_ms: 0.790409
+  type: 'test'
+  ...
+# Subtest: usage extraction handles all four protocols and malformed shapes
+ok 27 - usage extraction handles all four protocols and malformed shapes
+  ---
+  duration_ms: 1.165505
+  type: 'test'
+  ...
+# Subtest: usage anchors are session/model/system/tools/window bound and LRU bounded
+ok 28 - usage anchors are session/model/system/tools/window bound and LRU bounded
+  ---
+  duration_ms: 2.058506
+  type: 'test'
+  ...
+# Subtest: anchor projection only trusts an intact message prefix
+ok 29 - anchor projection only trusts an intact message prefix
+  ---
+  duration_ms: 0.64782
+  type: 'test'
+  ...
+# Subtest: trimOldestTurn drops one complete turn and preserves system/current turn
+ok 30 - trimOldestTurn drops one complete turn and preserves system/current turn
+  ---
+  duration_ms: 0.316957
+  type: 'test'
+  ...
+# Subtest: omitOldestLargeToolOutput replaces only large re-fetchable results with a reference placeholder
+ok 31 - omitOldestLargeToolOutput replaces only large re-fetchable results with a reference placeholder
+  ---
+  duration_ms: 2.515567
+  type: 'test'
+  ...
+# Subtest: D2 constants, official headings and protocol rules are fixed
+ok 32 - D2 constants, official headings and protocol rules are fixed
+  ---
+  duration_ms: 3.055192
+  type: 'test'
+  ...
+# Subtest: strict parser accepts the five sections and ledger operations
+ok 33 - strict parser accepts the five sections and ledger operations
+  ---
+  duration_ms: 2.944044
+  type: 'test'
+  ...
+# Subtest: strict parser rejects malformed or unsafe outputs
+ok 34 - strict parser rejects malformed or unsafe outputs
+  ---
+  duration_ms: 29.031372
+  type: 'test'
+  ...
+# Subtest: store persists summaries and notes with version/cutoff CAS and rollback
+ok 35 - store persists summaries and notes with version/cutoff CAS and rollback
+  ---
+  duration_ms: 5.53931
+  type: 'test'
+  ...
+# Subtest: planner compacts only complete oldest turns and keeps recent turns within target
+ok 36 - planner compacts only complete oldest turns and keeps recent turns within target
+  ---
+  duration_ms: 17.211868
+  type: 'test'
+  ...
+# Subtest: planner keeps tool-call groups atomic and handles a huge single turn as infeasible
+ok 37 - planner keeps tool-call groups atomic and handles a huge single turn as infeasible
+  ---
+  duration_ms: 5.171317
+  type: 'test'
+  ...
+# Subtest: compactor compacts 100 turns, retains recent raw turns and recompacts only new ones
+ok 38 - compactor compacts 100 turns, retains recent raw turns and recompacts only new ones
+  ---
+  duration_ms: 78.030079
+  type: 'test'
+  ...
+# Subtest: compaction failure preserves history and old summary, then later succeeds
+ok 39 - compaction failure preserves history and old summary, then later succeeds
+  ---
+  duration_ms: 42.866963
+  type: 'test'
+  ...
+# Subtest: compact fails safely when the summary request throws or is aborted
+ok 40 - compact fails safely when the summary request throws or is aborted
+  ---
+  duration_ms: 8.942908
+  type: 'test'
+  ...
+# Subtest: task checkpoint rejects chat format and retires orphaned ledger only on successful replacement
+ok 41 - task checkpoint rejects chat format and retires orphaned ledger only on successful replacement
+  ---
+  duration_ms: 59.083005
+  type: 'test'
+  ...
+# Subtest: planner stops before mismatched tool result and reports the entire retained suffix
+ok 42 - planner stops before mismatched tool result and reports the entire retained suffix
+  ---
+  duration_ms: 0.945089
+  type: 'test'
+  ...
+# Subtest: a smaller model compacts before sending and a single oversized prompt never calls the summarizer
+ok 43 - a smaller model compacts before sending and a single oversized prompt never calls the summarizer
+  ---
+  duration_ms: 28.688276
+  type: 'test'
+  ...
+# Subtest: reopen recovers the last committed checkpoint and its matching ledger without replaying retired notes
+ok 44 - reopen recovers the last committed checkpoint and its matching ledger without replaying retired notes
+  ---
+  duration_ms: 2.636624
+  type: 'test'
+  ...
+# Subtest: a corrupt checkpoint cannot overwrite another session, and failed compaction cannot advance the backup
+ok 45 - a corrupt checkpoint cannot overwrite another session, and failed compaction cannot advance the backup
+  ---
+  duration_ms: 1.384818
+  type: 'test'
+  ...
+# Subtest: live schema pressure tightens admission on the same model without deleting history
+ok 46 - live schema pressure tightens admission on the same model without deleting history
+  ---
+  duration_ms: 79.533961
+  type: 'test'
+  ...
+# Subtest: background failure backs off, urgent new work bypasses the delay
+ok 47 - background failure backs off, urgent new work bypasses the delay
+  ---
+  duration_ms: 82.717335
+  type: 'test'
+  ...
+# Subtest: store commit rejects updates when the session no longer exists
+ok 48 - store commit rejects updates when the session no longer exists
+  ---
+  duration_ms: 7.009829
+  type: 'test'
+  ...
+# Subtest: per-session lock serializes writers while other sessions proceed
+ok 49 - per-session lock serializes writers while other sessions proceed
+  ---
+  duration_ms: 101.669409
+  type: 'test'
+  ...
+# Subtest: background compaction does not block send, model switch reuses writer and anchors invalidate
+ok 50 - background compaction does not block send, model switch reuses writer and anchors invalidate
+  ---
+  duration_ms: 59.525848
+  type: 'test'
+  ...
+# Subtest: user stop aborts the session summary stream and never commits partial output
+ok 51 - user stop aborts the session summary stream and never commits partial output
+  ---
+  duration_ms: 40.445734
+  type: 'test'
+  ...
+# Subtest: summary timeout is enforced, ignores late partial output and preserves state
+not ok 52 - summary timeout is enforced, ignores late partial output and preserves state
+  ---
+  duration_ms: 74.653862
+  type: 'test'
+  location: '/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v14/soak/dsh-go/runtime/minimax-bot-host/bunny-context-concurrency.test.mjs:304:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: close aborts pending background compaction and rejects new work
+not ok 53 - close aborts pending background compaction and rejects new work
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v14/soak/dsh-go/runtime/minimax-bot-host/bunny-context-concurrency.test.mjs:340:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: hard-cap loop compacts repeatedly until the request fits without touching raw turns
+not ok 54 - hard-cap loop compacts repeatedly until the request fits without touching raw turns
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v14/soak/dsh-go/runtime/minimax-bot-host/bunny-context-concurrency.test.mjs:373:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: concurrent new messages during compaction stay queued as raw suffix after cutoff
+not ok 55 - concurrent new messages during compaction stay queued as raw suffix after cutoff
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v14/soak/dsh-go/runtime/minimax-bot-host/bunny-context-concurrency.test.mjs:411:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: unexpected process exit leaves no partial summary and restart reuses committed state
+not ok 56 - unexpected process exit leaves no partial summary and restart reuses committed state
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v14/soak/dsh-go/runtime/minimax-bot-host/bunny-context-concurrency.test.mjs:458:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: a delayed first summary cannot commit after deletion and the next turn rebuilds from survivors
+not ok 57 - a delayed first summary cannot commit after deletion and the next turn rebuilds from survivors
+  ---
+  duration_ms: 0
+  type: 'test'
+  location: '/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v14/soak/dsh-go/runtime/minimax-bot-host/bunny-context-concurrency.test.mjs:635:1'
+  failureType: 'cancelledByParent'
+  error: 'Promise resolution is still pending but the event loop has already resolved'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    process.emit (node:events:519:28)
+  ...
+# Subtest: search only visible projections, authorized task and report, never tool bytes
+ok 58 - search only visible projections, authorized task and report, never tool bytes
+  ---
+  duration_ms: 12.815349
+  type: 'test'
+  ...
+# Subtest: calendar filtering, stable cursor under inserts, original and adjacent messages
+ok 59 - calendar filtering, stable cursor under inserts, original and adjacent messages
+  ---
+  duration_ms: 26.168421
+  type: 'test'
+  ...
+# Subtest: complete turns and summary cutoff stay protected, missing budget stays unknown
+ok 60 - complete turns and summary cutoff stay protected, missing budget stays unknown
+  ---
+  duration_ms: 4.840404
+  type: 'test'
+  ...
+# Subtest: stale preview, in-flight change, expiry and model change fail closed
+ok 61 - stale preview, in-flight change, expiry and model change fail closed
+  ---
+  duration_ms: 4.903082
+  type: 'test'
+  ...
+# Subtest: atomic removal only touches selected originals and copied quotes, retries are idempotent
+ok 62 - atomic removal only touches selected originals and copied quotes, retries are idempotent
+  ---
+  duration_ms: 4.996176
+  type: 'test'
+  ...
+# Subtest: removing a summarized message invalidates derived context atomically, never the independent ledger
+ok 63 - removing a summarized message invalidates derived context atomically, never the independent ledger
+  ---
+  duration_ms: 8.348529
+  type: 'test'
+  ...
+# Subtest: local asset deletion requires the opt-in ticket and rechecks both task and chat references
+ok 64 - local asset deletion requires the opt-in ticket and rechecks both task and chat references
+  ---
+  duration_ms: 6.434996
+  type: 'test'
+  ...
+# Subtest: default deletion preserves an exclusive copy and cannot be upgraded after commit
+ok 65 - default deletion preserves an exclusive copy and cannot be upgraded after commit
+  ---
+  duration_ms: 3.221817
+  type: 'test'
+  ...
+# Subtest: outside-only tickets cannot delete a current turn
+ok 66 - outside-only tickets cannot delete a current turn
+  ---
+  duration_ms: 7.403309
+  type: 'test'
+  ...
+# Subtest: archive opt-in, grace, pending review and single task isolation
+ok 67 - archive opt-in, grace, pending review and single task isolation
+  ---
+  duration_ms: 6.137004
+  type: 'test'
+  ...
+# Subtest: task titles prefer purpose, shorten tool requests and preserve names
+ok 68 - task titles prefer purpose, shorten tool requests and preserve names
+  ---
+  duration_ms: 0.588118
+  type: 'test'
+  ...
+# Subtest: byte cap keeps the boundary locked without hiding a complete recent turn
+ok 69 - byte cap keeps the boundary locked without hiding a complete recent turn
+  ---
+  duration_ms: 205.15151
+  type: 'test'
+  ...
+# Subtest: ID-backed quote survives deleting an identical neighbour but not its source
+ok 70 - ID-backed quote survives deleting an identical neighbour but not its source
+  ---
+  duration_ms: 4.230725
+  type: 'test'
+  ...
+# Subtest: long-term preferences default off and are separate from ledger across restart
+ok 71 - long-term preferences default off and are separate from ledger across restart
+  ---
+  duration_ms: 6.290093
+  type: 'test'
+  ...
+# Subtest: same-topic correction supersedes constraint and a resolved question disappears
+ok 72 - same-topic correction supersedes constraint and a resolved question disappears
+  ---
+  duration_ms: 1.295519
+  type: 'test'
+  ...
+# Subtest: bind source, refuse task writes, replay and stale approvals after toggling
+ok 73 - bind source, refuse task writes, replay and stale approvals after toggling
+  ---
+  duration_ms: 2.744267
+  type: 'test'
+  ...
+# Subtest: reject malformed input and obvious credentials, enforce limits without evicting
+ok 74 - reject malformed input and obvious credentials, enforce limits without evicting
+  ---
+  duration_ms: 2.941638
+  type: 'test'
+  ...
+# Subtest: o200k counts the full approved block, keeps older entries that fit and escapes control tags
+ok 75 - o200k counts the full approved block, keeps older entries that fit and escapes control tags
+  ---
+  duration_ms: 491.248229
+  type: 'test'
+  ...
+# Subtest: official daily expression follows local time and advances past DST gaps and double runs
+ok 76 - official daily expression follows local time and advances past DST gaps and double runs
+  ---
+  duration_ms: 27.223869
+  type: 'test'
+  ...
+# Subtest: pause, restart, edit and delete invalidate earlier revisions
+ok 77 - pause, restart, edit and delete invalidate earlier revisions
+  ---
+  duration_ms: 7.336202
+  type: 'test'
+  ...
+# Subtest: reminder fires without a model and does not duplicate on restart
+ok 78 - reminder fires without a model and does not duplicate on restart
+  ---
+  duration_ms: 21.286259
+  type: 'test'
+  ...
+# Subtest: dispatch claims once before await and links to the real session
+ok 79 - dispatch claims once before await and links to the real session
+  ---
+  duration_ms: 3.084298
+  type: 'test'
+  ...
+# Subtest: missed work never silently spends tokens, dispatch failure is visible
+ok 80 - missed work never silently spends tokens, dispatch failure is visible
+  ---
+  duration_ms: 2.923545
+  type: 'test'
+  ...
+# Subtest: invalid timezones and invalid expressions never reach storage
+ok 81 - invalid timezones and invalid expressions never reach storage
+  ---
+  duration_ms: 2.31025
+  type: 'test'
+  ...
+# Subtest: a create receipt survives restart, edit and deletion without a second charge
+ok 82 - a create receipt survives restart, edit and deletion without a second charge
+  ---
+  duration_ms: 6.58582
+  type: 'test'
+  ...
+# Subtest: hung dispatch cannot block reminders or later work, late completion cannot erase unknown
+ok 83 - hung dispatch cannot block reminders or later work, late completion cannot erase unknown
+  ---
+  duration_ms: 43.415255
+  type: 'test'
+  ...
+# Subtest: late daily work skips one occurrence and keeps the next day
+ok 84 - late daily work skips one occurrence and keeps the next day
+  ---
+  duration_ms: 2.906393
+  type: 'test'
+  ...
+# Subtest: late dispatch reconciles only the durable assignment for this slot, even after deleting the plan
+ok 85 - late dispatch reconciles only the durable assignment for this slot, even after deleting the plan
+  ---
+  duration_ms: 39.181604
+  type: 'test'
+  ...
+# Subtest: restart checks uncertain requests without reissuing them or overwriting acknowledgement
+ok 86 - restart checks uncertain requests without reissuing them or overwriting acknowledgement
+  ---
+  duration_ms: 4.465528
+  type: 'test'
+  ...
+# Subtest: failed queue wake keeps the created session accessible
+ok 87 - failed queue wake keeps the created session accessible
+  ---
+  duration_ms: 2.805002
+  type: 'test'
+  ...
+# Subtest: boot recovers a completed assignment from a legacy interrupted claim without replay
+ok 88 - boot recovers a completed assignment from a legacy interrupted claim without replay
+  ---
+  duration_ms: 4.185711
+  type: 'test'
+  ...
+# Subtest: each daily cron delivery owns one session, with no stale links after failure or a miss
+ok 89 - each daily cron delivery owns one session, with no stale links after failure or a miss
+  ---
+  duration_ms: 6.92605
+  type: 'test'
+  ...
+# Subtest: changing a work schedule to a reminder detaches the old work link
+ok 90 - changing a work schedule to a reminder detaches the old work link
+  ---
+  duration_ms: 3.105236
+  type: 'test'
+  ...
+# Subtest: cron provenance is bound before kick, without exposing prompts or mixing ordinary work
+ok 91 - cron provenance is bound before kick, without exposing prompts or mixing ordinary work
+  ---
+  duration_ms: 18.842438
+  type: 'test'
+  ...
+# Subtest: run now consumes a one-off and retains daily recurrence, rejecting stale taps
+ok 92 - run now consumes a one-off and retains daily recurrence, rejecting stale taps
+  ---
+  duration_ms: 3.816265
+  type: 'test'
+  ...
+# Subtest: manual interval reuses its dedicated session and keeps report identity across restart
+ok 93 - manual interval reuses its dedicated session and keeps report identity across restart
+  ---
+  duration_ms: 3.559843
+  type: 'test'
+  ...
+# Subtest: weekly and monthly calendars keep local time and skip nonexistent days
+ok 94 - weekly and monthly calendars keep local time and skip nonexistent days
+  ---
+  duration_ms: 58.235319
+  type: 'test'
+  ...
+# Subtest: upgrade preserves legacy runs and allows a second delivery to the same task
+ok 95 - upgrade preserves legacy runs and allows a second delivery to the same task
+  ---
+  duration_ms: 3.446749
+  type: 'test'
+  ...
+# Subtest: interrupted recurring work resumes only by choice and never replays the uncertain slot
+ok 96 - interrupted recurring work resumes only by choice and never replays the uncertain slot
+  ---
+  duration_ms: 18.572459
+  type: 'test'
+  ...
+# Subtest: a repeated completion on a reused chat cannot interrupt the next report
+ok 97 - a repeated completion on a reused chat cannot interrupt the next report
+  ---
+  duration_ms: 3.334979
+  type: 'test'
+  ...
+# Subtest: unresolved schedule notices survive restart until explicit review, without a second dispatch
+ok 98 - unresolved schedule notices survive restart until explicit review, without a second dispatch
+  ---
+  duration_ms: 3.520639
+  type: 'test'
+  ...
+# Subtest: cron run pages keep tied creation times stable, preserve interrupted status and isolate cursors
+ok 99 - cron run pages keep tied creation times stable, preserve interrupted status and isolate cursors
+  ---
+  duration_ms: 5.228505
+  type: 'test'
+  ...
+# Subtest: external clock sleeps through ten idle minutes, restarts on create and resume, and drains on delete
+ok 100 - external clock sleeps through ten idle minutes, restarts on create and resume, and drains on delete
+  ---
+  duration_ms: 3.525497
+  type: 'test'
+  ...
+# Subtest: a distant reminder sleeps between safety checks and fires once at its slot
+ok 101 - a distant reminder sleeps between safety checks and fires once at its slot
+  ---
+  duration_ms: 3.011721
+  type: 'test'
+  ...
+# 8h scheduler scans including initial and due: 33
+# Subtest: notification snapshots reuse timing metadata and invalidate on pause, resume, delivery and delete
+ok 102 - notification snapshots reuse timing metadata and invalidate on pause, resume, delivery and delete
+  ---
+  duration_ms: 3.356509
+  type: 'test'
+  ...
+# 120 unchanged notification queries, schedule row decodes: 1
+# Subtest: earlier alarm preempts an overnight slot and offline work recovers exactly once
+ok 103 - earlier alarm preempts an overnight slot and offline work recovers exactly once
+  ---
+  duration_ms: 47.868239
+  type: 'test'
+  ...
+# Subtest: standalone scheduler has no idle interval and cancels the next timeout on close
+ok 104 - standalone scheduler has no idle interval and cancels the next timeout on close
+  ---
+  duration_ms: 2.15606
+  type: 'test'
+  ...
+# Subtest: event store assigns stable per-task sequence and replays cursor pages without duplicates
+ok 105 - event store assigns stable per-task sequence and replays cursor pages without duplicates
+  ---
+  duration_ms: 9.649388
+  type: 'test'
+  ...
+# Subtest: payload sanitizer redacts secrets and private paths, truncates bounded output and rejects invalid values
+ok 106 - payload sanitizer redacts secrets and private paths, truncates bounded output and rejects invalid values
+  ---
+  duration_ms: 10.328727
+  type: 'test'
+  ...
+# Subtest: ask card projection keeps only displayable fields
+ok 107 - ask card projection keeps only displayable fields
+  ---
+  duration_ms: 0.682795
+  type: 'test'
+  ...
+# Subtest: task query lists sanitized summaries and pages events strictly within the task
+ok 108 - task query lists sanitized summaries and pages events strictly within the task
+  ---
+  duration_ms: 12.915998
+  type: 'test'
+  ...
+# Subtest: event recorder stores bounded redacted thinking summaries once per round step
+ok 109 - event recorder stores bounded redacted thinking summaries once per round step
+  ---
+  duration_ms: 1.965882
+  type: 'test'
+  ...
+# Subtest: event recorder turns task messages, same-name tool calls and deliverables into distinct events
+ok 110 - event recorder turns task messages, same-name tool calls and deliverables into distinct events
+  ---
+  duration_ms: 8.30149
+  type: 'test'
+  ...
+# Subtest: run_code failures stay artifact-free and successful outputs emit per-file artifacts
+ok 111 - run_code failures stay artifact-free and successful outputs emit per-file artifacts
+  ---
+  duration_ms: 1.701053
+  type: 'test'
+  ...
+# Subtest: pending request inbox lists only waiting tasks with projected ask and permission cards
+ok 112 - pending request inbox lists only waiting tasks with projected ask and permission cards
+  ---
+  duration_ms: 2.725521
+  type: 'test'
+  ...
+# Subtest: reopening SQLite preserves a user quote targeting one of two identical messages
+ok 113 - reopening SQLite preserves a user quote targeting one of two identical messages
+  ---
+  duration_ms: 95.455309
+  type: 'test'
+  ...
+# Subtest: task report builder uses deterministic ids, projects the final reply and dedupes artifacts
+ok 114 - task report builder uses deterministic ids, projects the final reply and dedupes artifacts
+  ---
+  duration_ms: 8.612595
+  type: 'test'
+  ...
+# Subtest: task report builder bounds replies, falls back without events and rejects invalid states
+ok 115 - task report builder bounds replies, falls back without events and rejects invalid states
+  ---
+  duration_ms: 1.427148
+  type: 'test'
+  ...
+# Subtest: task report delivery writes once, keeps failures pending and retries without faking success
+ok 116 - task report delivery writes once, keeps failures pending and retries without faking success
+  ---
+  duration_ms: 4.49847
+  type: 'test'
+  ...
+# Subtest: task reports coalesce concurrent deliveries, isolate main sessions and fall back when reads fail
+ok 117 - task reports coalesce concurrent deliveries, isolate main sessions and fall back when reads fail
+  ---
+  duration_ms: 7.741335
+  type: 'test'
+  ...
+# Subtest: task report context is bounded, labelled as data and limited to recent undelivered reports
+ok 118 - task report context is bounded, labelled as data and limited to recent undelivered reports
+  ---
+  duration_ms: 0.883223
+  type: 'test'
+  ...
+# Subtest: assistant wakes once after delivery, waits for an idle main chat and never replays after restart
+ok 119 - assistant wakes once after delivery, waits for an idle main chat and never replays after restart
+  ---
+  duration_ms: 2.878751
+  type: 'test'
+  ...
+# Subtest: acknowledge only ordinary reports admitted to the current prompt
+ok 120 - acknowledge only ordinary reports admitted to the current prompt
+  ---
+  duration_ms: 10.091481
+  type: 'test'
+  ...
+# Subtest: tasks start serially, consume pendingStart and keep the next task queued
+ok 121 - tasks start serially, consume pendingStart and keep the next task queued
+  ---
+  duration_ms: 31.442472
+  type: 'test'
+  ...
+# Subtest: deadline closes the original Ask but a fresh instruction can resume work
+ok 122 - deadline closes the original Ask but a fresh instruction can resume work
+  ---
+  duration_ms: 18.449007
+  type: 'test'
+  ...
+# Subtest: an ask waits, releases the slot and resumes only after an atomic answer
+ok 123 - an ask waits, releases the slot and resumes only after an atomic answer
+  ---
+  duration_ms: 37.384029
+  type: 'test'
+  ...
+# Subtest: permission waits, claims once and resumes with the exact approved action
+ok 124 - permission waits, claims once and resumes with the exact approved action
+  ---
+  duration_ms: 16.424596
+  type: 'test'
+  ...
+# Subtest: append is idempotent, queues behind the active round and reopens a completed assignment
+ok 125 - append is idempotent, queues behind the active round and reopens a completed assignment
+  ---
+  duration_ms: 13.176389
+  type: 'test'
+  ...
+# Subtest: cancel stops only the chosen task, closes its assignment and starts the next task
+ok 126 - cancel stops only the chosen task, closes its assignment and starts the next task
+  ---
+  duration_ms: 23.090296
+  type: 'test'
+  ...
+# Subtest: an unavailable task model fails truthfully without falling back or submitting
+ok 127 - an unavailable task model fails truthfully without falling back or submitting
+  ---
+  duration_ms: 4.437255
+  type: 'test'
+  ...
+# Subtest: recovery never replays an interrupted round and still starts unattempted tasks
+ok 128 - recovery never replays an interrupted round and still starts unattempted tasks
+  ---
+  duration_ms: 60.773538
+  type: 'test'
+  ...
+# Subtest: waiting requests survive restart and expired permissions fail closed
+ok 129 - waiting requests survive restart and expired permissions fail closed
+  ---
+  duration_ms: 11.973615
+  type: 'test'
+  ...
+# Subtest: listRequests rejects an invalid filter and close stops an active round without switching to failed
+ok 130 - listRequests rejects an invalid filter and close stops an active round without switching to failed
+  ---
+  duration_ms: 3.164718
+  type: 'test'
+  ...
+# Subtest: a late cancel keeps terminal states and never rewrites the official completion
+ok 131 - a late cancel keeps terminal states and never rewrites the official completion
+  ---
+  duration_ms: 10.938776
+  type: 'test'
+  ...
+# Subtest: scheduler records round, request, answer and result events through the projection store
+ok 132 - scheduler records round, request, answer and result events through the projection store
+  ---
+  duration_ms: 10.320211
+  type: 'test'
+  ...
+# Subtest: permission projections, denial and cancelled waiting requests are recorded without secrets
+ok 133 - permission projections, denial and cancelled waiting requests are recorded without secrets
+  ---
+  duration_ms: 42.702873
+  type: 'test'
+  ...
+# Subtest: terminal transitions notify onTaskEnded and isolate a failing callback
+ok 134 - terminal transitions notify onTaskEnded and isolate a failing callback
+  ---
+  duration_ms: 4.836877
+  type: 'test'
+  ...
+# Subtest: task follow-up keeps its own quote and attachment through the queue and retry
+ok 135 - task follow-up keeps its own quote and attachment through the queue and retry
+  ---
+  duration_ms: 4.500203
+  type: 'test'
+  ...
+# Subtest: task file grants survive the queue and retire once after execution or cancellation
+ok 136 - task file grants survive the queue and retire once after execution or cancellation
+  ---
+  duration_ms: 9.734138
+  type: 'test'
+  ...
+# Subtest: interrupt advances queued messages in order without closing the conversation or reporting early
+ok 137 - interrupt advances queued messages in order without closing the conversation or reporting early
+  ---
+  duration_ms: 10.915482
+  type: 'test'
+  ...
+# Subtest: stop preserves the task, drops only its pending inputs and allows a fresh turn
+ok 138 - stop preserves the task, drops only its pending inputs and allows a fresh turn
+  ---
+  duration_ms: 8.437436
+  type: 'test'
+  ...
+# Subtest: queue edits use exact versions, full text and durable order, immediate append takes priority
+ok 139 - queue edits use exact versions, full text and durable order, immediate append takes priority
+  ---
+  duration_ms: 8.978826
+  type: 'test'
+  ...
+# Subtest: drag applies to normal dispatch and editing or cancelling releases only the selected grant
+ok 140 - drag applies to normal dispatch and editing or cancelling releases only the selected grant
+  ---
+  duration_ms: 11.136228
+  type: 'test'
+  ...
+# Subtest: bounded parallelism fills independent slots, preserves waits and drains on shrink
+ok 141 - bounded parallelism fills independent slots, preserves waits and drains on shrink
+  ---
+  duration_ms: 53.4668
+  type: 'test'
+  ...
+# Subtest: a queued follow-up never overlaps its own turn and cancellation stays local
+ok 142 - a queued follow-up never overlaps its own turn and cancellation stays local
+  ---
+  duration_ms: 5.245757
+  type: 'test'
+  ...
+# Subtest: unlimited admits six independent sessions without parallel turns on one session
+ok 143 - unlimited admits six independent sessions without parallel turns on one session
+  ---
+  duration_ms: 5.544329
+  type: 'test'
+  ...
+# Subtest: Chief mutation versions protect new queue entries and acceptance closes only the completed turn
+ok 144 - Chief mutation versions protect new queue entries and acceptance closes only the completed turn
+  ---
+  duration_ms: 5.590456
+  type: 'test'
+  ...
+# Subtest: automatic revision counts each completed turn once and permits further rounds
+ok 145 - automatic revision counts each completed turn once and permits further rounds
+  ---
+  duration_ms: 10.47852
+  type: 'test'
+  ...
+# Subtest: orphaned model read continues once without replay or approval
+ok 146 - orphaned model read continues once without replay or approval
+  ---
+  duration_ms: 4.575676
+  type: 'test'
+  ...
+# Subtest: resume admission rechecks the current model and respects settled or aborted turns
+ok 147 - resume admission rechecks the current model and respects settled or aborted turns
+  ---
+  duration_ms: 9.182398
+  type: 'test'
+  ...
+# Subtest: Chief V2 successor CAS rejects live, stale, revoked and already closed turns
+ok 148 - Chief V2 successor CAS rejects live, stale, revoked and already closed turns
+  ---
+  duration_ms: 4.553974
+  type: 'test'
+  ...
+# Subtest: peer wake has a private queue identity, rechecks eligibility and never enters memory capture
+ok 149 - peer wake has a private queue identity, rechecks eligibility and never enters memory capture
+  ---
+  duration_ms: 9.908806
+  type: 'test'
+  ...
+# Subtest: live steering consumes only immediate plain text in the same round, restores history and honors queue edits
+ok 150 - live steering consumes only immediate plain text in the same round, restores history and honors queue edits
+  ---
+  duration_ms: 35.991987
+  type: 'test'
+  ...
+# Subtest: restart after steering receipt never repeats the input or resumes using outdated instructions
+ok 151 - restart after steering receipt never repeats the input or resumes using outdated instructions
+  ---
+  duration_ms: 5.076087
+  type: 'test'
+  ...
+# Subtest: a queued approval already marked uncertain on restart is not executed
+ok 152 - a queued approval already marked uncertain on restart is not executed
+  ---
+  duration_ms: 6.26173
+  type: 'test'
+  ...
+# Subtest: interrupted approved turn retains the authoritative result: needs_review
+ok 153 - interrupted approved turn retains the authoritative result: needs_review
+  ---
+  duration_ms: 5.807935
+  type: 'test'
+  ...
+# Subtest: interrupted approved turn retains the authoritative result: executed
+ok 154 - interrupted approved turn retains the authoritative result: executed
+  ---
+  duration_ms: 5.244585
+  type: 'test'
+  ...
+# Subtest: interrupted approved turn retains the authoritative result: failed
+ok 155 - interrupted approved turn retains the authoritative result: failed
+  ---
+  duration_ms: 5.869281
+  type: 'test'
+  ...
+# Subtest: Chief approved assignment_send: steer
+ok 156 - Chief approved assignment_send: steer
+  ---
+  duration_ms: 4.889246
+  type: 'test'
+  ...
+# Subtest: Chief approved assignment_send: queue
+ok 157 - Chief approved assignment_send: queue
+  ---
+  duration_ms: 3.657486
+  type: 'test'
+  ...
+# Subtest: Chief approved assignment_send: disabled
+ok 158 - Chief approved assignment_send: disabled
+  ---
+  duration_ms: 3.660663
+  type: 'test'
+  ...
+# Subtest: Chief approved assignment_send: stale
+ok 159 - Chief approved assignment_send: stale
+  ---
+  duration_ms: 2.967538
+  type: 'test'
+  ...
+# Subtest: D: stop during approval retains instructions, recovery waits for explicit resume once
+ok 160 - D: stop during approval retains instructions, recovery waits for explicit resume once
+  ---
+  duration_ms: 7.708965
+  type: 'test'
+  ...
+# Subtest: D: approval expiry cannot implicitly run a pending instruction on restart
+ok 161 - D: approval expiry cannot implicitly run a pending instruction on restart
+  ---
+  duration_ms: 4.623375
+  type: 'test'
+  ...
+# Subtest: D: failed model after approval preserves acknowledged follow-up without abort or replay
+ok 162 - D: failed model after approval preserves acknowledged follow-up without abort or replay
+  ---
+  duration_ms: 6.348253
+  type: 'test'
+  ...
+# Subtest: D: quoted guidance reaches the browser owner before admission, once and without quote text
+ok 163 - D: quoted guidance reaches the browser owner before admission, once and without quote text
+  ---
+  duration_ms: 3.674208
+  type: 'test'
+  ...
+# Subtest: wake projection preserves work, waits, visibility and missing runtime initialization
+ok 164 - wake projection preserves work, waits, visibility and missing runtime initialization
+  ---
+  duration_ms: 4.24887
+  type: 'test'
+  ...
+# Subtest: V11 selected append stays intact through queue, approval, answer, then expires
+ok 165 - V11 selected append stays intact through queue, approval, answer, then expires
+  ---
+  duration_ms: 10.198613
+  type: 'test'
+  ...
+# Subtest: queued Space and model are frozen; only complete pairs in that Space may leave
+ok 166 - queued Space and model are frozen; only complete pairs in that Space may leave
+  ---
+  duration_ms: 7.188154
+  type: 'test'
+  ...
+# Subtest: unowned restart, duplicate staging, mismatched root and revoked policy cannot send
+ok 167 - unowned restart, duplicate staging, mismatched root and revoked policy cannot send
+  ---
+  duration_ms: 0.931394
+  type: 'test'
+  ...
+# Subtest: revocation while loading history prevents both commit and outbound request
+ok 168 - revocation while loading history prevents both commit and outbound request
+  ---
+  duration_ms: 0.61623
+  type: 'test'
+  ...
+# Subtest: lost settlement cannot be reported as an ordinary failed turn
+ok 169 - lost settlement cannot be reported as an ordinary failed turn
+  ---
+  duration_ms: 1.124668
+  type: 'test'
+  ...
+# Subtest: an exception in the accepted callback settles the lease and does not trap close
+ok 170 - an exception in the accepted callback settles the lease and does not trap close
+  ---
+  duration_ms: 0.728141
+  type: 'test'
+  ...
+# Subtest: history pagination loads more than 40 messages in chronological order
+ok 171 - history pagination loads more than 40 messages in chronological order
+  ---
+  duration_ms: 2.851379
+  type: 'test'
+  ...
+# Subtest: history paging stops once loaded history exceeds the model window
+ok 172 - history paging stops once loaded history exceeds the model window
+  ---
+  duration_ms: 40.983346
+  type: 'test'
+  ...
+# Subtest: coordinate receives session, usage anchors and the frozen staged model snapshot
+ok 173 - coordinate receives session, usage anchors and the frozen staged model snapshot
+  ---
+  duration_ms: 57.318974
+  type: 'test'
+  ...
+# Subtest: context prepares summary history before coordinate and is closed with the executor
+ok 174 - context prepares summary history before coordinate and is closed with the executor
+  ---
+  duration_ms: 1.899336
+  type: 'test'
+  ...
+# Subtest: a context preparation failure falls back to complete raw history
+ok 175 - a context preparation failure falls back to complete raw history
+  ---
+  duration_ms: 1.515464
+  type: 'test'
+  ...
+# Subtest: context pagination continues past the window until the summary cutoff is loaded
+ok 176 - context pagination continues past the window until the summary cutoff is loaded
+  ---
+  duration_ms: 2.573405
+  type: 'test'
+  ...
+# Subtest: abort cancels the session context stream and settles as aborted without sending
+ok 177 - abort cancels the session context stream and settles as aborted without sending
+  ---
+  duration_ms: 1.126321
+  type: 'test'
+  ...
+# Subtest: abort ignores a different session or turn and never cancels another context
+ok 178 - abort ignores a different session or turn and never cancels another context
+  ---
+  duration_ms: 1.132622
+  type: 'test'
+  ...
+# Subtest: reply callback receives session and turn metadata for task noteReply
+ok 179 - reply callback receives session and turn metadata for task noteReply
+  ---
+  duration_ms: 0.824192
+  type: 'test'
+  ...
+# Subtest: committed user messages are reported once and observer failures never fail the turn
+ok 180 - committed user messages are reported once and observer failures never fail the turn
+  ---
+  duration_ms: 0.743379
+  type: 'test'
+  ...
+# Subtest: a slow task executor does not block main chat and task abort is isolated
+ok 181 - a slow task executor does not block main chat and task abort is isolated
+  ---
+  duration_ms: 1.519091
+  type: 'test'
+  ...
+# Subtest: failed turns report a safe error code to onFailure
+ok 182 - failed turns report a safe error code to onFailure
+  ---
+  duration_ms: 0.683517
+  type: 'test'
+  ...
+# Subtest: non-code failure details stay private and map to a stable code
+ok 183 - non-code failure details stay private and map to a stable code
+  ---
+  duration_ms: 0.696111
+  type: 'test'
+  ...
+# Subtest: one executor streams two sessions and aborts only the matching turn
+ok 184 - one executor streams two sessions and aborts only the matching turn
+  ---
+  duration_ms: 1.216
+  type: 'test'
+  ...
+# Subtest: published follow-up is recalled as assistant only, never an arbitrary orphan or another space
+ok 185 - published follow-up is recalled as assistant only, never an arbitrary orphan or another space
+  ---
+  duration_ms: 0.896287
+  type: 'test'
+  ...
+# Subtest: D: a transport code survives a failed turn after a durable progress write
+ok 186 - D: a transport code survives a failed turn after a durable progress write
+  ---
+  duration_ms: 0.673769
+  type: 'test'
+  ...
+# Subtest: D: even identifier-shaped unknown errors are not public codes
+ok 187 - D: even identifier-shaped unknown errors are not public codes
+  ---
+  duration_ms: 0.5686
+  type: 'test'
+  ...
+# Subtest: settings validate limits, keep current space and reject stale writes
+ok 188 - settings validate limits, keep current space and reject stale writes
+  ---
+  duration_ms: 5.800551
+  type: 'test'
+  ...
+# Subtest: review scopes evidence, deduplicates in flight and invalidates on file change
+ok 189 - review scopes evidence, deduplicates in flight and invalidates on file change
+  ---
+  duration_ms: 12.691155
+  type: 'test'
+  ...
+# Subtest: an old review cannot approve a newer result or a cleared conversation
+ok 190 - an old review cannot approve a newer result or a cleared conversation
+  ---
+  duration_ms: 3.012071
+  type: 'test'
+  ...
+# Subtest: partial evidence, malformed answers and errors never produce a pass
+ok 191 - partial evidence, malformed answers and errors never produce a pass
+  ---
+  duration_ms: 4.502196
+  type: 'test'
+  ...
+# Subtest: only four native streams run across clients and a waiting abort never opens a channel
+ok 192 - only four native streams run across clients and a waiting abort never opens a channel
+  ---
+  duration_ms: 3.364134
+  type: 'test'
+  ...
+# Subtest: omitted attachments and quotes prevent full approval
+ok 193 - omitted attachments and quotes prevent full approval
+  ---
+  duration_ms: 3.223238
+  type: 'test'
+  ...
+# Subtest: upgrade preserves selection and review choice, resets retired slots and validates child limits
+ok 194 - upgrade preserves selection and review choice, resets retired slots and validates child limits
+  ---
+  duration_ms: 3.711909
+  type: 'test'
+  ...
+# Subtest: a new turn supersedes a pending review without waiting for its stale answer
+ok 195 - a new turn supersedes a pending review without waiting for its stale answer
+  ---
+  duration_ms: 2.872118
+  type: 'test'
+  ...
+# Subtest: approval revisions change on identical re-review and on file replacement
+ok 196 - approval revisions change on identical re-review and on file replacement
+  ---
+  duration_ms: 1.741078
+  type: 'test'
+  ...
+# Subtest: claim is durable and binds an exact review, file version and task turn
+ok 197 - claim is durable and binds an exact review, file version and task turn
+  ---
+  duration_ms: 4.145525
+  type: 'test'
+  ...
+# Subtest: a long series of steering corrections cannot earn a pass with omitted requirements
+ok 198 - a long series of steering corrections cannot earn a pass with omitted requirements
+  ---
+  duration_ms: 35.0533
+  type: 'test'
+  ...
+# Subtest: focused review refuses changed inputs before billing
+ok 199 - focused review refuses changed inputs before billing
+  ---
+  duration_ms: 1.220698
+  type: 'test'
+  ...
+# Subtest: stop invalidates a prior pass, rejects delayed replies and needs an explicit one-use restart
+ok 200 - stop invalidates a prior pass, rejects delayed replies and needs an explicit one-use restart
+  ---
+  duration_ms: 4.203064
+  type: 'test'
+  ...
+# Subtest: review restart after process loss cannot revive an old verdict or bill automatically
+ok 201 - review restart after process loss cannot revive an old verdict or bill automatically
+  ---
+  duration_ms: 1.575106
+  type: 'test'
+  ...
+# Subtest: Skydive defaults off and survives reopening independently of space revisions
+ok 202 - Skydive defaults off and survives reopening independently of space revisions
+  ---
+  duration_ms: 1.283507
+  type: 'test'
+  ...
+# Subtest: PTC persists independently of Skydive and rejects non-boolean settings
+ok 203 - PTC persists independently of Skydive and rejects non-boolean settings
+  ---
+  duration_ms: 1.267506
+  type: 'test'
+  ...
+# Subtest: uncertain prose and malformed followups cannot authorize rework
+ok 204 - uncertain prose and malformed followups cannot authorize rework
+  ---
+  duration_ms: 6.025165
+  type: 'test'
+  ...
+# PASS: P3a legacy copy precheck (128 MiB + actual bytes), selected-entry ZIP budget (32 MiB boundary and +1), no archive/unread limit
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-attachments.mjs
+ok 14 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-attachments.mjs
+  ---
+  duration_ms: 2670.526839
+  type: 'test'
+  ...
+# PASS: read_deliverable distinguishes same-name folders and pages by id
+# PASS: edit_deliverable enforces version and unique original text
+# PASS: edit_deliverable follows permissions and rejects stale approvals
+# PASS: search_files stays inside attachments and deliverables with bounded snippets
+# PASS: C1 authorized file read/edit/search tools
+# PASS: mobile path tools, literal edits, line paging, RE2, private names and grant scope
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-authorized-files.mjs
+ok 15 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-authorized-files.mjs
+  ---
+  duration_ms: 603.100371
+  type: 'test'
+  ...
+# Subtest: actual report wake admits only the offered transient retry once, including after re-opening
+ok 207 - actual report wake admits only the offered transient retry once, including after re-opening
+  ---
+  duration_ms: 17.817708
+  type: 'test'
+  ...
+# Subtest: forged evidence, arbitrary tool args, user correction, denial and tool effects cannot authorize retries
+ok 208 - forged evidence, arbitrary tool args, user correction, denial and tool effects cannot authorize retries
+  ---
+  duration_ms: 10.342243
+  type: 'test'
+  ...
+# Subtest: compact context replacement uses only original scope and user goal, cannot recurse
+ok 209 - compact context replacement uses only original scope and user goal, cannot recurse
+  ---
+  duration_ms: 3.819741
+  type: 'test'
+  ...
+# Subtest: deferred assignment requires same dispatch and project, survives reopen, independent failure does not block
+ok 210 - deferred assignment requires same dispatch and project, survives reopen, independent failure does not block
+  ---
+  duration_ms: 4.135387
+  type: 'test'
+  ...
+# Subtest: moving, stopping or switching off review blocks dependency release
+ok 211 - moving, stopping or switching off review blocks dependency release
+  ---
+  duration_ms: 2.785345
+  type: 'test'
+  ...
+# Subtest: structured project scope requires a valid id and honors explicit selection; no new task tool
+ok 212 - structured project scope requires a valid id and honors explicit selection; no new task tool
+  ---
+  duration_ms: 2.089163
+  type: 'test'
+  ...
+# Subtest: retry eligibility is revoked on permission errors, risk filter or stale report
+ok 213 - retry eligibility is revoked on permission errors, risk filter or stale report
+  ---
+  duration_ms: 31.276289
+  type: 'test'
+  ...
+# Subtest: ordinary duplicate model calls use the same assignment key, separate scope and criteria remain distinct
+ok 214 - ordinary duplicate model calls use the same assignment key, separate scope and criteria remain distinct
+  ---
+  duration_ms: 0.303071
+  type: 'test'
+  ...
+# Subtest: four native stream formats constrain recovery to offered IDs and reject extras
+ok 215 - four native stream formats constrain recovery to offered IDs and reject extras
+  ---
+  duration_ms: 1.699701
+  type: 'test'
+  ...
+# Subtest: failed dependency creation survives reopen with the same request id
+ok 216 - failed dependency creation survives reopen with the same request id
+  ---
+  duration_ms: 2.675878
+  type: 'test'
+  ...
+# Subtest: large cohort inspects every claimed report and releases a last-page dependency
+ok 217 - large cohort inspects every claimed report and releases a last-page dependency
+  ---
+  duration_ms: 24.233949
+  type: 'test'
+  ...
+# Subtest: cancelled and admitted plans never report waiting on replay
+ok 218 - cancelled and admitted plans never report waiting on replay
+  ---
+  duration_ms: 4.471659
+  type: 'test'
+  ...
+# Subtest: a missing verdict is explicit and a manual pass reopens the same cohort once
+ok 219 - a missing verdict is explicit and a manual pass reopens the same cohort once
+  ---
+  duration_ms: 4.181383
+  type: 'test'
+  ...
+# Subtest: only actual parents are compared while C is pending: revise
+ok 220 - only actual parents are compared while C is pending: revise
+  ---
+  duration_ms: 17.039162
+  type: 'test'
+  ...
+# Subtest: only actual parents are compared while C is pending: pass
+ok 221 - only actual parents are compared while C is pending: pass
+  ---
+  duration_ms: 4.102635
+  type: 'test'
+  ...
+# Subtest: only actual parents are compared while C is pending: changed
+ok 222 - only actual parents are compared while C is pending: changed
+  ---
+  duration_ms: 3.90942
+  type: 'test'
+  ...
+# Subtest: wake rejects unsupported summary, empty replacement and missing dependency receipt
+ok 223 - wake rejects unsupported summary, empty replacement and missing dependency receipt
+  ---
+  duration_ms: 2.29431
+  type: 'test'
+  ...
+# Subtest: V3 dependency hint isolates failed parents and keeps the passed sibling
+ok 224 - V3 dependency hint isolates failed parents and keeps the passed sibling
+  ---
+  duration_ms: 37.27306
+  type: 'test'
+  ...
+# Subtest: browser capability has no text or inheritance interface
+ok 225 - browser capability has no text or inheritance interface
+  ---
+  duration_ms: 2.052434
+  type: 'test'
+  ...
+# Subtest: execution checks policy again after approval and close needs no navigate grant
+ok 226 - execution checks policy again after approval and close needs no navigate grant
+  ---
+  duration_ms: 1.628667
+  type: 'test'
+  ...
+# Subtest: stale skill, browser retry and denied fallback never reach the transport
+ok 227 - stale skill, browser retry and denied fallback never reach the transport
+  ---
+  duration_ms: 27.1183
+  type: 'test'
+  ...
+# Subtest: official single-tab close action is scoped and recorded as a tool result
+ok 228 - official single-tab close action is scoped and recorded as a tool result
+  ---
+  duration_ms: 3.198974
+  type: 'test'
+  ...
+# Subtest: a blocked run discards a late enabled status
+ok 229 - a blocked run discards a late enabled status
+  ---
+  duration_ms: 0.402928
+  type: 'test'
+  ...
+# Subtest: revocation removes stale browser schemas before the first model request
+ok 230 - revocation removes stale browser schemas before the first model request
+  ---
+  duration_ms: 1.625841
+  type: 'test'
+  ...
+# Subtest: explicit close uses the existing empty-input, owner-bound close path
+ok 231 - explicit close uses the existing empty-input, owner-bound close path
+  ---
+  duration_ms: 0.527212
+  type: 'test'
+  ...
+# Subtest: video commands bind one ref and never accept URL, seek or generated approval
+ok 232 - video commands bind one ref and never accept URL, seek or generated approval
+  ---
+  duration_ms: 0.523205
+  type: 'test'
+  ...
+# Subtest: all permission modes route video refs through the host, revocation stops a late approval
+ok 233 - all permission modes route video refs through the host, revocation stops a late approval
+  ---
+  duration_ms: 20.482786
+  type: 'test'
+  ...
+# Subtest: browser scoped to task and only safe actions
+ok 234 - browser scoped to task and only safe actions
+  ---
+  duration_ms: 4.565907
+  type: 'test'
+  ...
+# Subtest: navigation needs a one-shot card even in bypass mode and read uses the same session
+ok 235 - navigation needs a one-shot card even in bypass mode and read uses the same session
+  ---
+  duration_ms: 23.925218
+  type: 'test'
+  ...
+# Subtest: missing approval fails before transport and manual takeover is not retried
+ok 236 - missing approval fails before transport and manual takeover is not retried
+  ---
+  duration_ms: 0.434378
+  type: 'test'
+  ...
+# Subtest: mobile query and select use closed schemas and one-shot permission cards
+ok 237 - mobile query and select use closed schemas and one-shot permission cards
+  ---
+  duration_ms: 44.822525
+  type: 'test'
+  ...
+# Subtest: reject non-public and ambiguous browser arguments before transport
+ok 238 - reject non-public and ambiguous browser arguments before transport
+  ---
+  duration_ms: 0.530028
+  type: 'test'
+  ...
+# Subtest: one read-only flow takes one transport call, cannot smuggle writes or scripts
+ok 239 - one read-only flow takes one transport call, cannot smuggle writes or scripts
+  ---
+  duration_ms: 0.459876
+  type: 'test'
+  ...
+# Subtest: bounded wait and text query reject network and script variants
+ok 240 - bounded wait and text query reject network and script variants
+  ---
+  duration_ms: 0.30778
+  type: 'test'
+  ...
+# Subtest: seek branches are bounded read-only steps
+ok 241 - seek branches are bounded read-only steps
+  ---
+  duration_ms: 0.321596
+  type: 'test'
+  ...
+# Subtest: locate pins the image model, asks once and never logs the frame handle
+ok 242 - locate pins the image model, asks once and never logs the frame handle
+  ---
+  duration_ms: 11.892672
+  type: 'test'
+  ...
+# Subtest: status stays local, defaults closed, and disabled tools cannot resume
+ok 243 - status stays local, defaults closed, and disabled tools cannot resume
+  ---
+  duration_ms: 3.018092
+  type: 'test'
+  ...
+# Subtest: disabling the browser removes it before the next model step
+ok 244 - disabling the browser removes it before the next model step
+  ---
+  duration_ms: 1.951073
+  type: 'test'
+  ...
+# Subtest: semantic lookup, visible rows and text waits accept no unrestricted selectors
+ok 245 - semantic lookup, visible rows and text waits accept no unrestricted selectors
+  ---
+  duration_ms: 0.364096
+  type: 'test'
+  ...
+# Subtest: Flash flat navigation and nested display metadata reach canonical approval
+ok 246 - Flash flat navigation and nested display metadata reach canonical approval
+  ---
+  duration_ms: 4.927257
+  type: 'test'
+  ...
+# Subtest: invalid browser arguments emit redacted failures and a specific stall
+ok 247 - invalid browser arguments emit redacted failures and a specific stall
+  ---
+  duration_ms: 10.981256
+  type: 'test'
+  ...
+# Subtest: missing URL can be corrected before approval; only approved target reaches broker, then inspect
+ok 248 - missing URL can be corrected before approval; only approved target reaches broker, then inspect
+  ---
+  duration_ms: 4.115789
+  type: 'test'
+  ...
+# Subtest: verifier must return the agreed envelope, no assistant uses ordinary review, revoked work stops
+ok 249 - verifier must return the agreed envelope, no assistant uses ordinary review, revoked work stops
+  ---
+  duration_ms: 4.091564
+  type: 'test'
+  ...
+# Subtest: a source label without an observed fetch cannot close a citation task
+ok 250 - a source label without an observed fetch cannot close a citation task
+  ---
+  duration_ms: 0.694739
+  type: 'test'
+  ...
+# Subtest: only same-round successful source observations corroborate prices, mismatches block pass
+ok 251 - only same-round successful source observations corroborate prices, mismatches block pass
+  ---
+  duration_ms: 1.676226
+  type: 'test'
+  ...
+# Subtest: phones A supported, B asks original session for price source, C failed, X isolated, restart no replay
+ok 252 - phones A supported, B asks original session for price source, C failed, X isolated, restart no replay
+  ---
+  duration_ms: 305.15364
+  type: 'test'
+  ...
+# Subtest: project binding accepts only a structured non-internal project id
+ok 253 - project binding accepts only a structured non-internal project id
+  ---
+  duration_ms: 0.299554
+  type: 'test'
+  ...
+# Subtest: creation goes through a real approval, denied/stale grant cannot dispatch; approved assignments share project
+ok 254 - creation goes through a real approval, denied/stale grant cannot dispatch; approved assignments share project
+  ---
+  duration_ms: 46.169761
+  type: 'test'
+  ...
+# Subtest: review gates honor disabled automation, risk filter, revoked wake, move and failed tasks
+ok 255 - review gates honor disabled automation, risk filter, revoked wake, move and failed tasks
+  ---
+  duration_ms: 1.290169
+  type: 'test'
+  ...
+# Subtest: issue reservations roll back with scheduler and reject same turn, duplicate issue, allow continued progress
+ok 256 - issue reservations roll back with scheduler and reject same turn, duplicate issue, allow continued progress
+  ---
+  duration_ms: 4.79017
+  type: 'test'
+  ...
+# Subtest: revocation during verifier discards the result without invoking fallback
+ok 257 - revocation during verifier discards the result without invoking fallback
+  ---
+  duration_ms: 0.58441
+  type: 'test'
+  ...
+# Subtest: moving a task discards pending old reports and allows later standalone reports
+ok 258 - moving a task discards pending old reports and allows later standalone reports
+  ---
+  duration_ms: 2.067573
+  type: 'test'
+  ...
+# Subtest: one cohort spanning multiple pages produces only one combined conclusion
+ok 259 - one cohort spanning multiple pages produces only one combined conclusion
+  ---
+  duration_ms: 39.877674
+  type: 'test'
+  ...
+# Subtest: cancelling a review aborts its verifier without starting a fallback
+ok 260 - cancelling a review aborts its verifier without starting a fallback
+  ---
+  duration_ms: 0.703936
+  type: 'test'
+  ...
+# Subtest: a price or citation without observed evidence cannot pass
+ok 261 - a price or citation without observed evidence cannot pass
+  ---
+  duration_ms: 0.395364
+  type: 'test'
+  ...
+# Subtest: coalesced background pulses defer to user work, clock deadlines continue, close prevents replay
+ok 262 - coalesced background pulses defer to user work, clock deadlines continue, close prevents replay
+  ---
+  duration_ms: 5.722194
+  type: 'test'
+  ...
+# Subtest: review gate ties approval and claim to exact evidence, current project and report
+ok 263 - review gate ties approval and claim to exact evidence, current project and report
+  ---
+  duration_ms: 5.055208
+  type: 'test'
+  ...
+# Subtest: offline file handoff revalidates project, recipient, deletion and content per read
+ok 264 - offline file handoff revalidates project, recipient, deletion and content per read
+  ---
+  duration_ms: 1.084622
+  type: 'test'
+  ...
+# Subtest: one concurrent helper can process three calls before its separate total budget
+ok 265 - one concurrent helper can process three calls before its separate total budget
+  ---
+  duration_ms: 8.531643
+  type: 'test'
+  ...
+# Subtest: approved helper evidence is offline, has no continuation handle and requires a fresh card after edits
+ok 266 - approved helper evidence is offline, has no continuation handle and requires a fresh card after edits
+  ---
+  duration_ms: 23.710754
+  type: 'test'
+  ...
+# Subtest: a model flag cannot reopen a stopped review or close without a user-requested fresh verdict
+ok 267 - a model flag cannot reopen a stopped review or close without a user-requested fresh verdict
+  ---
+  duration_ms: 1.058313
+  type: 'test'
+  ...
+# Subtest: official assignment inputs normalize to one versioned mobile grant and reject mixed targets
+ok 268 - official assignment inputs normalize to one versioned mobile grant and reject mixed targets
+  ---
+  duration_ms: 1.015913
+  type: 'test'
+  ...
+# Subtest: delegated handoffs are scoped to one batch, never persisted or passed to another model
+ok 269 - delegated handoffs are scoped to one batch, never persisted or passed to another model
+  ---
+  duration_ms: 12.05048
+  type: 'test'
+  ...
+# Subtest: repeated requests share a timer, earlier changes and wall clock jumps take precedence
+ok 270 - repeated requests share a timer, earlier changes and wall clock jumps take precedence
+  ---
+  duration_ms: 2.40615
+  type: 'test'
+  ...
+# Subtest: clock corrections do not start idle jobs or bypass report delays
+ok 271 - clock corrections do not start idle jobs or bypass report delays
+  ---
+  duration_ms: 1.033877
+  type: 'test'
+  ...
+# Subtest: competing handoffs admit one successor, transfer dependency and expose both directions
+ok 272 - competing handoffs admit one successor, transfer dependency and expose both directions
+  ---
+  duration_ms: 10.33557
+  type: 'test'
+  ...
+# Subtest: no successor execution on failure
+ok 273 - no successor execution on failure
+  ---
+  duration_ms: 2.346038
+  type: 'test'
+  ...
+# Subtest: no successor execution on cancel
+ok 274 - no successor execution on cancel
+  ---
+  duration_ms: 2.369852
+  type: 'test'
+  ...
+# Subtest: no successor execution on move
+ok 275 - no successor execution on move
+  ---
+  duration_ms: 2.454361
+  type: 'test'
+  ...
+# Subtest: no successor execution on model
+ok 276 - no successor execution on model
+  ---
+  duration_ms: 2.35822
+  type: 'test'
+  ...
+# Subtest: no successor execution on interruption
+ok 277 - no successor execution on interruption
+  ---
+  duration_ms: 12.155838
+  type: 'test'
+  ...
+# Subtest: restart after official close repairs dependency without opening or replaying a turn
+ok 278 - restart after official close repairs dependency without opening or replaying a turn
+  ---
+  duration_ms: 2.732825
+  type: 'test'
+  ...
+# Subtest: unavailable model, report as grant, self and foreign targets are rejected
+ok 279 - unavailable model, report as grant, self and foreign targets are rejected
+  ---
+  duration_ms: 2.394449
+  type: 'test'
+  ...
+# Subtest: peer content is inert, approval-bound, scoped and idempotent
+ok 280 - peer content is inert, approval-bound, scoped and idempotent
+  ---
+  duration_ms: 3.049682
+  type: 'test'
+  ...
+# Subtest: waiting plan may only switch to real siblings after fresh approval
+ok 281 - waiting plan may only switch to real siblings after fresh approval
+  ---
+  duration_ms: 2.973198
+  type: 'test'
+  ...
+# Subtest: real coordinate path returns a high-risk card even in full access
+ok 282 - real coordinate path returns a high-risk card even in full access
+  ---
+  duration_ms: 19.227232
+  type: 'test'
+  ...
+# Subtest: cross review uses verifier envelope without a web grant, revoked work discarded
+ok 283 - cross review uses verifier envelope without a web grant, revoked work discarded
+  ---
+  duration_ms: 1.88549
+  type: 'test'
+  ...
+# Subtest: media retrieval requires explicit executed receipt, live message and current scope
+ok 284 - media retrieval requires explicit executed receipt, live message and current scope
+  ---
+  duration_ms: 2.190615
+  type: 'test'
+  ...
+# Subtest: relay requires exact sibling evidence and forbids cross-project or invented origin
+ok 285 - relay requires exact sibling evidence and forbids cross-project or invented origin
+  ---
+  duration_ms: 2.075408
+  type: 'test'
+  ...
+# Subtest: user stop during admission revokes ownership even if runtime is already stopped
+ok 286 - user stop during admission revokes ownership even if runtime is already stopped
+  ---
+  duration_ms: 1.527506
+  type: 'test'
+  ...
+# Subtest: peer is consumed at most once across restarts; approval receipt stays spent
+ok 287 - peer is consumed at most once across restarts; approval receipt stays spent
+  ---
+  duration_ms: 2.069817
+  type: 'test'
+  ...
+# Subtest: parallel main helpers finish out of order, preserve tool IDs, and never create assignments
+ok 288 - parallel main helpers finish out of order, preserve tool IDs, and never create assignments
+  ---
+  duration_ms: 46.425632
+  type: 'test'
+  ...
+# Subtest: stop a single main helper during a public read, preserving its sibling
+ok 289 - stop a single main helper during a public read, preserving its sibling
+  ---
+  duration_ms: 1.060447
+  type: 'test'
+  ...
+# Subtest: public reads reject credential fields and local addresses before broker admission
+ok 290 - public reads reject credential fields and local addresses before broker admission
+  ---
+  duration_ms: 1.373927
+  type: 'test'
+  ...
+# Subtest: restart reconciles a committed assistant reply before peer acknowledgement
+ok 291 - restart reconciles a committed assistant reply before peer acknowledgement
+  ---
+  duration_ms: 1.480768
+  type: 'test'
+  ...
+# Subtest: approved idle peer persists one wake, never copies content into an instruction
+ok 292 - approved idle peer persists one wake, never copies content into an instruction
+  ---
+  duration_ms: 1.862317
+  type: 'test'
+  ...
+# Subtest: moved or stopped target cannot be woken by prior peer approval
+ok 293 - moved or stopped target cannot be woken by prior peer approval
+  ---
+  duration_ms: 1.594502
+  type: 'test'
+  ...
+# Subtest: approved idle peer wake is bound to settings, terminal revision and one delivery
+ok 294 - approved idle peer wake is bound to settings, terminal revision and one delivery
+  ---
+  duration_ms: 2.452408
+  type: 'test'
+  ...
+# Subtest: busy peer stays passive and a raced admission retains the original reference
+ok 295 - busy peer stays passive and a raced admission retains the original reference
+  ---
+  duration_ms: 2.037777
+  type: 'test'
+  ...
+# Subtest: peer-only check sends no tools and rejects a fabricated action
+ok 296 - peer-only check sends no tools and rejects a fabricated action
+  ---
+  duration_ms: 2.076089
+  type: 'test'
+  ...
+# Subtest: state baseline advances only on delivery, resets across project/model/history and omits raw data
+ok 297 - state baseline advances only on delivery, resets across project/model/history and omits raw data
+  ---
+  duration_ms: 1.892643
+  type: 'test'
+  ...
+# Subtest: state is recomputed on follow-up, dropped before exceeding a model window
+ok 298 - state is recomputed on follow-up, dropped before exceeding a model window
+  ---
+  duration_ms: 17.092983
+  type: 'test'
+  ...
+# Subtest: steering during a model call discards its stale action and sends the correction in the same turn
+ok 299 - steering during a model call discards its stale action and sends the correction in the same turn
+  ---
+  duration_ms: 3.639393
+  type: 'test'
+  ...
+# Subtest: model selects the action for identical text; prose never starts an operation
+ok 300 - model selects the action for identical text; prose never starts an operation
+  ---
+  duration_ms: 47.572202
+  type: 'test'
+  ...
+# Subtest: default-on, idle wait, restart, merge by space, exclude stopped and deduplicate
+ok 301 - default-on, idle wait, restart, merge by space, exclude stopped and deduplicate
+  ---
+  duration_ms: 15.397231
+  type: 'test'
+  ...
+# Subtest: failed inference is never replayed, disable drops backlog and aborts in-flight work
+ok 302 - failed inference is never replayed, disable drops backlog and aborts in-flight work
+  ---
+  duration_ms: 7.575504
+  type: 'test'
+  ...
+# Subtest: limit five per batch and no rate cap across restarts
+ok 303 - limit five per batch and no rate cap across restarts
+  ---
+  duration_ms: 9.194301
+  type: 'test'
+  ...
+# Subtest: stop and cancel use distinct versioned scheduler operations and review blocks acceptance
+ok 304 - stop and cancel use distinct versioned scheduler operations and review blocks acceptance
+  ---
+  duration_ms: 2.035674
+  type: 'test'
+  ...
+# Subtest: daily counters survive restart, count failed calls and leave manual work available
+ok 305 - daily counters survive restart, count failed calls and leave manual work available
+  ---
+  duration_ms: 4.573882
+  type: 'test'
+  ...
+# Subtest: risk review selects consequential work, sensitive tools, errors and incomplete evidence
+ok 306 - risk review selects consequential work, sensitive tools, errors and incomplete evidence
+  ---
+  duration_ms: 0.374616
+  type: 'test'
+  ...
+# Subtest: silent success keeps cards, but a failed task or an artifact forces a visible assessment
+ok 307 - silent success keeps cards, but a failed task or an artifact forces a visible assessment
+  ---
+  duration_ms: 43.722152
+  type: 'test'
+  ...
+# Subtest: deliverable projection rejects other rounds, owners, sessions and deleted files
+ok 308 - deliverable projection rejects other rounds, owners, sessions and deleted files
+  ---
+  duration_ms: 0.992519
+  type: 'test'
+  ...
+# Subtest: legacy caps cannot block wake, review or rework and explicit opt-out persists
+ok 309 - legacy caps cannot block wake, review or rework and explicit opt-out persists
+  ---
+  duration_ms: 4.988332
+  type: 'test'
+  ...
+# Subtest: approved cron → independent sessions → report to Bunny → one visible summary per run
+ok 310 - approved cron → independent sessions → report to Bunny → one visible summary per run
+  ---
+  duration_ms: 38.416953
+  type: 'test'
+  ...
+# Subtest: scheduled completion is not silently dropped on empty, silent or failed summarization
+ok 311 - scheduled completion is not silently dropped on empty, silent or failed summarization
+  ---
+  duration_ms: 8.859311
+  type: 'test'
+  ...
+# Subtest: restart resumes prepared reports but never repeats ambiguous model execution
+ok 312 - restart resumes prepared reports but never repeats ambiguous model execution
+  ---
+  duration_ms: 3.639062
+  type: 'test'
+  ...
+# Subtest: a pending summary cannot reuse an invalidated review
+ok 313 - a pending summary cannot reuse an invalidated review
+  ---
+  duration_ms: 0.435861
+  type: 'test'
+  ...
+# Subtest: usage follows admission day, counts provider maxima once and separates compression estimates
+ok 314 - usage follows admission day, counts provider maxima once and separates compression estimates
+  ---
+  duration_ms: 2.633579
+  type: 'test'
+  ...
+# Subtest: assignment_claim_verdict reads the current outcome without accepting or bypassing scoped approval
+ok 315 - assignment_claim_verdict reads the current outcome without accepting or bypassing scoped approval
+  ---
+  duration_ms: 1.4074
+  type: 'test'
+  ...
+# Subtest: review_of binds the exact report, focus, selected reviewer and approval
+ok 316 - review_of binds the exact report, focus, selected reviewer and approval
+  ---
+  duration_ms: 1.447074
+  type: 'test'
+  ...
+# Subtest: wake commits only the synthesized evidence with the reply, across restarts
+ok 317 - wake commits only the synthesized evidence with the reply, across restarts
+  ---
+  duration_ms: 5.609272
+  type: 'test'
+  ...
+# Subtest: deleting a report during synthesis leaves no delivery receipt or reply
+ok 318 - deleting a report during synthesis leaves no delivery receipt or reply
+  ---
+  duration_ms: 3.172503
+  type: 'test'
+  ...
+# Subtest: wake leaves the batch unread when synthesis races a file
+ok 319 - wake leaves the batch unread when synthesis races a file
+  ---
+  duration_ms: 6.416641
+  type: 'test'
+  ...
+# Subtest: wake leaves the batch unread when synthesis races a review
+ok 320 - wake leaves the batch unread when synthesis races a review
+  ---
+  duration_ms: 4.160273
+  type: 'test'
+  ...
+# PASS: D2 summary text never authorizes permissions or answers
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-context-safety.mjs
+ok 23 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-context-safety.mjs
+  ---
+  duration_ms: 302.959138
+  type: 'test'
+  ...
+# PASS: D1 usage extraction, conservative fallbacks, anchors and model-switch recalibration
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-context-usage.mjs
+ok 24 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-context-usage.mjs
+  ---
+  duration_ms: 263.848028
+  type: 'test'
+  ...
+# PASS: Bunny context SQLite dual-file multi-process integration (new-message send during compaction, model switch, cancel without partial commit, version/session conflict, restart reuse, raw row hash unchanged)
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-context.mjs
+ok 25 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-context.mjs
+  ---
+  duration_ms: 980.75965
+  type: 'test'
+  ...
+# Subtest: opt in, quoted/temporary/secret exclusion, confirmed correction preserves source and stale adoption fails
+ok 324 - opt in, quoted/temporary/secret exclusion, confirmed correction preserves source and stale adoption fails
+  ---
+  duration_ms: 310.790755
+  type: 'test'
+  ...
+# Subtest: one explicit merge handles duplicate keys but never removes ledger entries
+ok 325 - one explicit merge handles duplicate keys but never removes ledger entries
+  ---
+  duration_ms: 176.945443
+  type: 'test'
+  ...
+# Subtest: project digest filters tools, keeps manual sections, survives moves and revision conflicts
+ok 326 - project digest filters tools, keeps manual sections, survives moves and revision conflicts
+  ---
+  duration_ms: 428.398443
+  type: 'test'
+  ...
+# Subtest: approval required, one pending slot, restart and simultaneous ticks run just once
+ok 327 - approval required, one pending slot, restart and simultaneous ticks run just once
+  ---
+  duration_ms: 162.873237
+  type: 'test'
+  ...
+# Subtest: cancel before due is project bound, deleted receipt cannot recreate
+ok 328 - cancel before due is project bound, deleted receipt cannot recreate
+  ---
+  duration_ms: 134.962164
+  type: 'test'
+  ...
+# Subtest: no recursive/unknown URL, additional arguments or auto-report target
+ok 329 - no recursive/unknown URL, additional arguments or auto-report target
+  ---
+  duration_ms: 82.388285
+  type: 'test'
+  ...
+# Subtest: expired prevents publication and retries
+ok 330 - expired prevents publication and retries
+  ---
+  duration_ms: 143.533534
+  type: 'test'
+  ...
+# Subtest: changed model prevents publication and retries
+ok 331 - changed model prevents publication and retries
+  ---
+  duration_ms: 158.698106
+  type: 'test'
+  ...
+# Subtest: reset prevents publication and retries
+ok 332 - reset prevents publication and retries
+  ---
+  duration_ms: 111.271479
+  type: 'test'
+  ...
+# Subtest: automatic prevents publication and retries
+ok 333 - automatic prevents publication and retries
+  ---
+  duration_ms: 119.790469
+  type: 'test'
+  ...
+# Subtest: silent prevents publication and retries
+ok 334 - silent prevents publication and retries
+  ---
+  duration_ms: 124.143605
+  type: 'test'
+  ...
+# Subtest: unsupported evidence prevents publication and retries
+ok 335 - unsupported evidence prevents publication and retries
+  ---
+  duration_ms: 77.455147
+  type: 'test'
+  ...
+# Subtest: cancel active prevents publication and retries
+ok 336 - cancel active prevents publication and retries
+  ---
+  duration_ms: 123.823051
+  type: 'test'
+  ...
+# Subtest: crash prevents publication and retries
+ok 337 - crash prevents publication and retries
+  ---
+  duration_ms: 93.425767
+  type: 'test'
+  ...
+# Subtest: recent linked user turn is pinned to its original project and omitted after reset
+ok 338 - recent linked user turn is pinned to its original project and omitted after reset
+  ---
+  duration_ms: 90.600528
+  type: 'test'
+  ...
+# Subtest: identical page, same check after restart does not bill twice for analysis
+ok 339 - identical page, same check after restart does not bill twice for analysis
+  ---
+  duration_ms: 85.649516
+  type: 'test'
+  ...
+# Subtest: long manual prefix survives new task events, compact context reserves the final sections
+ok 340 - long manual prefix survives new task events, compact context reserves the final sections
+  ---
+  duration_ms: 83.927843
+  type: 'test'
+  ...
+# Subtest: stable profile and habits survive review, scoped tasks and secrets are excluded
+ok 341 - stable profile and habits survive review, scoped tasks and secrets are excluded
+  ---
+  duration_ms: 239.80607
+  type: 'test'
+  ...
+# Subtest: valid memories fit together with the separate ledger regardless of query
+ok 342 - valid memories fit together with the separate ledger regardless of query
+  ---
+  duration_ms: 95.893403
+  type: 'test'
+  ...
+# Subtest: retain bounded report evidence without inferring decisions, maintain source under project moves
+ok 343 - retain bounded report evidence without inferring decisions, maintain source under project moves
+  ---
+  duration_ms: 84.887802
+  type: 'test'
+  ...
+# Subtest: user reschedule is time-only, bound to version and durable
+ok 344 - user reschedule is time-only, bound to version and durable
+  ---
+  duration_ms: 80.512093
+  type: 'test'
+  ...
+# Subtest: missed check requires explicit future reschedule
+ok 345 - missed check requires explicit future reschedule
+  ---
+  duration_ms: 174.078785
+  type: 'test'
+  ...
+# Subtest: reviewed check requires explicit future reschedule
+ok 346 - reviewed check requires explicit future reschedule
+  ---
+  duration_ms: 109.71622
+  type: 'test'
+  ...
+# Subtest: a new completion cannot inherit a previous report while delivery is pending
+ok 347 - a new completion cannot inherit a previous report while delivery is pending
+  ---
+  duration_ms: 107.812365
+  type: 'test'
+  ...
+# Subtest: maintenance advances through a backlog without skipping early preferences
+ok 348 - maintenance advances through a backlog without skipping early preferences
+  ---
+  duration_ms: 2713.252335
+  type: 'test'
+  ...
+# Subtest: reading preferences and reply language are independent candidates
+ok 349 - reading preferences and reply language are independent candidates
+  ---
+  duration_ms: 160.674317
+  type: 'test'
+  ...
+# Subtest: forgotten preferences survive restart without leaking into settings or automatic suggestions
+ok 350 - forgotten preferences survive restart without leaking into settings or automatic suggestions
+  ---
+  duration_ms: 147.829863
+  type: 'test'
+  ...
+# Subtest: only opted-in user-authored task follow-ups are proposed, with live sources after restart
+ok 351 - only opted-in user-authored task follow-ups are proposed, with live sources after restart
+  ---
+  duration_ms: 276.213199
+  type: 'test'
+  ...
+# Subtest: model memory is separately enabled, extractive, scoped, revision checked and idle when unchanged
+ok 352 - model memory is separately enabled, extractive, scoped, revision checked and idle when unchanged
+  ---
+  duration_ms: 264.222764
+  type: 'test'
+  ...
+# Subtest: late model memory suggestions cannot cross opt-out, source deletion or failed inference
+ok 353 - late model memory suggestions cannot cross opt-out, source deletion or failed inference
+  ---
+  duration_ms: 221.791542
+  type: 'test'
+  ...
+# Subtest: project brief traces user constraints, current next step and reported files without granting access
+ok 354 - project brief traces user constraints, current next step and reported files without granting access
+  ---
+  duration_ms: 175.328849
+  type: 'test'
+  ...
+# Subtest: self reminder time-only proposal needs approval, preserves URL and rejects stale rescheduling
+ok 355 - self reminder time-only proposal needs approval, preserves URL and rejects stale rescheduling
+  ---
+  duration_ms: 101.873884
+  type: 'test'
+  ...
+# Subtest: equivalent short-answer preferences collapse but a correction requires approval
+ok 356 - equivalent short-answer preferences collapse but a correction requires approval
+  ---
+  duration_ms: 203.574411
+  type: 'test'
+  ...
+# Subtest: idle classification drains remaining rows even when a model takes longer than the retry delay
+ok 357 - idle classification drains remaining rows even when a model takes longer than the retry delay
+  ---
+  duration_ms: 2517.3832
+  type: 'test'
+  ...
+# Subtest: brief excerpt keeps the latest generated progress ahead of older events after a long manual prefix
+ok 358 - brief excerpt keeps the latest generated progress ahead of older events after a long manual prefix
+  ---
+  duration_ms: 126.87628
+  type: 'test'
+  ...
+# Subtest: Android wake: reboot, offline hold, duplicate alarms and approved success continuation
+ok 359 - Android wake: reboot, offline hold, duplicate alarms and approved success continuation
+  ---
+  duration_ms: 106.307973
+  type: 'test'
+  ...
+# Subtest: a page substring or model assertion alone never dispatches a continuation
+ok 360 - a page substring or model assertion alone never dispatches a continuation
+  ---
+  duration_ms: 166.419974
+  type: 'test'
+  ...
+# Subtest: lost continuation receipt is uncertain and cannot be replayed by Android
+ok 361 - lost continuation receipt is uncertain and cannot be replayed by Android
+  ---
+  duration_ms: 97.749498
+  type: 'test'
+  ...
+# Subtest: negation, quote, rhetorical question, mixed language and a steering change are data, never local preference commands
+ok 362 - negation, quote, rhetorical question, mixed language and a steering change are data, never local preference commands
+  ---
+  duration_ms: 269.013133
+  type: 'test'
+  ...
+# Subtest: V4 opt-in and unreviewed suggestions cannot expand consent or authorize adoption
+ok 363 - V4 opt-in and unreviewed suggestions cannot expand consent or authorize adoption
+  ---
+  duration_ms: 140.080782
+  type: 'test'
+  ...
+# Subtest: contradictory replacement targets and malformed output leave existing memory unchanged
+ok 364 - contradictory replacement targets and malformed output leave existing memory unchanged
+  ---
+  duration_ms: 151.217751
+  type: 'test'
+  ...
+# Subtest: approved update to a previously empty section advances exactly one revision
+ok 365 - approved update to a previously empty section advances exactly one revision
+  ---
+  duration_ms: 314.932343
+  type: 'test'
+  ...
+# Subtest: queued memory classification rechecks source before provider access
+ok 366 - queued memory classification rechecks source before provider access
+  ---
+  duration_ms: 132.401964
+  type: 'test'
+  ...
+# Subtest: queued memory classification rechecks memory before provider access
+ok 367 - queued memory classification rechecks memory before provider access
+  ---
+  duration_ms: 156.563366
+  type: 'test'
+  ...
+# Subtest: queued memory classification rechecks unchanged before provider access
+ok 368 - queued memory classification rechecks unchanged before provider access
+  ---
+  duration_ms: 127.059544
+  type: 'test'
+  ...
+# Subtest: seven sections, full/partial edits, stale writes and protected cleanup
+ok 369 - seven sections, full/partial edits, stale writes and protected cleanup
+  ---
+  duration_ms: 7.288293
+  type: 'test'
+  ...
+# Subtest: space tools maintain existing selection and reject stale approvals
+ok 370 - space tools maintain existing selection and reject stale approvals
+  ---
+  duration_ms: 5.073142
+  type: 'test'
+  ...
+# Subtest: conflicting brief tool returns fresh content, not a second write
+ok 371 - conflicting brief tool returns fresh content, not a second write
+  ---
+  duration_ms: 2.555051
+  type: 'test'
+  ...
+# Subtest: model must exist and be confirmed before it becomes the default
+ok 372 - model must exist and be confirmed before it becomes the default
+  ---
+  duration_ms: 2.72486
+  type: 'test'
+  ...
+# Subtest: segment windows persist without deleting searchable messages or affecting another matter
+ok 373 - segment windows persist without deleting searchable messages or affecting another matter
+  ---
+  duration_ms: 3.321764
+  type: 'test'
+  ...
+# Subtest: memory capture needs opt-in, excludes old, quoted, sensitive and assistant text, binds source
+ok 374 - memory capture needs opt-in, excludes old, quoted, sensitive and assistant text, binds source
+  ---
+  duration_ms: 13.514385
+  type: 'test'
+  ...
+# Subtest: parallel calls count once, nested calls count sequentially, writes and delegation remain free
+ok 375 - parallel calls count once, nested calls count sequentially, writes and delegation remain free
+  ---
+  duration_ms: 0.592726
+  type: 'test'
+  ...
+# Subtest: old conversation: suppress unsupported dispatch, surface only accepted session
+ok 376 - old conversation: suppress unsupported dispatch, surface only accepted session
+  ---
+  duration_ms: 20.481854
+  type: 'test'
+  ...
+# Subtest: send_to_user progress and terminal responses cannot publish a fake receipt
+ok 377 - send_to_user progress and terminal responses cannot publish a fake receipt
+  ---
+  duration_ms: 3.826054
+  type: 'test'
+  ...
+# Subtest: failed or deferred assignment cannot become successful via text or trigger another create
+ok 378 - failed or deferred assignment cannot become successful via text or trigger another create
+  ---
+  duration_ms: 6.886947
+  type: 'test'
+  ...
+# Subtest: no dispatch on direct-only, missing worker or unrelated chat
+ok 379 - no dispatch on direct-only, missing worker or unrelated chat
+  ---
+  duration_ms: 8.665716
+  type: 'test'
+  ...
+# Subtest: transient status loss retries read only; disabled, denied and cancelled stay closed
+ok 380 - transient status loss retries read only; disabled, denied and cancelled stay closed
+  ---
+  duration_ms: 0.944779
+  type: 'test'
+  ...
+# Subtest: main → task → one-shot browser approval → navigate → inspect on same lease
+ok 381 - main → task → one-shot browser approval → navigate → inspect on same lease
+  ---
+  duration_ms: 11.748751
+  type: 'test'
+  ...
+# Subtest: scalar navigation canonicalizes only unambiguous validated HTTPS targets
+ok 382 - scalar navigation canonicalizes only unambiguous validated HTTPS targets
+  ---
+  duration_ms: 0.539676
+  type: 'test'
+  ...
+# Subtest: a question about the previous dispatch cannot create a new task
+ok 383 - a question about the previous dispatch cannot create a new task
+  ---
+  duration_ms: 2.426559
+  type: 'test'
+  ...
+# Subtest: main browser: skill required, direct approval, no worker, same lease on handback
+ok 384 - main browser: skill required, direct approval, no worker, same lease on handback
+  ---
+  duration_ms: 7.006462
+  type: 'test'
+  ...
+# Subtest: catalog does not depend on chat keywords
+ok 385 - catalog does not depend on chat keywords
+  ---
+  duration_ms: 3.098233
+  type: 'test'
+  ...
+# Subtest: unverified links and identifiers cannot escape through text, even after a negative sentence
+ok 386 - unverified links and identifiers cannot escape through text, even after a negative sentence
+  ---
+  duration_ms: 14.316867
+  type: 'test'
+  ...
+# Subtest: structured project reuse locks the scope for later siblings
+ok 387 - structured project reuse locks the scope for later siblings
+  ---
+  duration_ms: 5.988446
+  type: 'test'
+  ...
+# Subtest: Skydive prefers grouped steps only for available tools without changing permissions
+ok 388 - Skydive prefers grouped steps only for available tools without changing permissions
+  ---
+  duration_ms: 4.873296
+  type: 'test'
+  ...
+# Subtest: one public contract, legacy call normalized, host renders missing link
+ok 389 - one public contract, legacy call normalized, host renders missing link
+  ---
+  duration_ms: 1.67335
+  type: 'test'
+  ...
+# Subtest: unsupported reports blocked on both output paths; explanatory text survives
+ok 390 - unsupported reports blocked on both output paths; explanatory text survives
+  ---
+  duration_ms: 7.638712
+  type: 'test'
+  ...
+# Subtest: legacy and canonical requests share the first host outcome including uncertain failures
+ok 391 - legacy and canonical requests share the first host outcome including uncertain failures
+  ---
+  duration_ms: 5.023869
+  type: 'test'
+  ...
+# Subtest: D: replayed progress call and final echo have one visible identity
+ok 392 - D: replayed progress call and final echo have one visible identity
+  ---
+  duration_ms: 4.303482
+  type: 'test'
+  ...
+# Subtest: work and child loops run past old caps with the production restricted JS executor
+ok 393 - work and child loops run past old caps with the production restricted JS executor
+  ---
+  duration_ms: 53.973073
+  type: 'test'
+  ...
+# Subtest: unchanged results stop polling; a time deadline is not a step counter
+ok 394 - unchanged results stop polling; a time deadline is not a step counter
+  ---
+  duration_ms: 3.977779
+  type: 'test'
+  ...
+# Subtest: compact paired exchanges without losing latest instruction or latest result
+ok 395 - compact paired exchanges without losing latest instruction or latest result
+  ---
+  duration_ms: 0.62694
+  type: 'test'
+  ...
+# Subtest: interruption retains only scoped receipts, resume never executes stored operations
+ok 396 - interruption retains only scoped receipts, resume never executes stored operations
+  ---
+  duration_ms: 9.05561
+  type: 'test'
+  ...
+# Subtest: task PTC reads local JSON, refuses nested writes and reports child events
+ok 397 - task PTC reads local JSON, refuses nested writes and reports child events
+  ---
+  duration_ms: 8.278597
+  type: 'test'
+  ...
+# Subtest: parallel sources keep input order, validate the whole batch and preserve web approval
+ok 398 - parallel sources keep input order, validate the whole batch and preserve web approval
+  ---
+  duration_ms: 44.802727
+  type: 'test'
+  ...
+# Subtest: versioned evidence is task scoped and a child cannot re-delegate
+ok 399 - versioned evidence is task scoped and a child cannot re-delegate
+  ---
+  duration_ms: 2.770206
+  type: 'test'
+  ...
+# Subtest: ephemeral main helper uses no assignment, no persistent child, no recursive task
+ok 400 - ephemeral main helper uses no assignment, no persistent child, no recursive task
+  ---
+  duration_ms: 11.139203
+  type: 'test'
+  ...
+# Subtest: revoked full permission and cancelled requests do not initiate web reads
+ok 401 - revoked full permission and cancelled requests do not initiate web reads
+  ---
+  duration_ms: 4.060124
+  type: 'test'
+  ...
+# Subtest: pending effects survive reopen without storing payloads and expire
+ok 402 - pending effects survive reopen without storing payloads and expire
+  ---
+  duration_ms: 1.401249
+  type: 'test'
+  ...
+# Subtest: safe recovery binds an unclosed model boundary to one session, turn and model
+ok 403 - safe recovery binds an unclosed model boundary to one session, turn and model
+  ---
+  duration_ms: 2.047606
+  type: 'test'
+  ...
+# Subtest: actual coordinator blocks extra tools during recovery even after browser refresh
+ok 404 - actual coordinator blocks extra tools during recovery even after browser refresh
+  ---
+  duration_ms: 4.005181
+  type: 'test'
+  ...
+# Subtest: write barrier survives receipt eviction and separate file lists stay attached to their own actions
+ok 405 - write barrier survives receipt eviction and separate file lists stay attached to their own actions
+  ---
+  duration_ms: 2.037506
+  type: 'test'
+  ...
+# Subtest: turn scoped paging preserves Unicode, excludes attachments and invalidates handles
+ok 406 - turn scoped paging preserves Unicode, excludes attachments and invalidates handles
+  ---
+  duration_ms: 0.857705
+  type: 'test'
+  ...
+# Subtest: assistant tool page becomes visible only after an actual large result
+ok 407 - assistant tool page becomes visible only after an actual large result
+  ---
+  duration_ms: 5.870793
+  type: 'test'
+  ...
+# Subtest: task tool page becomes visible only after an actual large result
+ok 408 - task tool page becomes visible only after an actual large result
+  ---
+  duration_ms: 4.465047
+  type: 'test'
+  ...
+# Subtest: PTC catalog, stable local sources and ordered new outputs use the production runner
+ok 409 - PTC catalog, stable local sources and ordered new outputs use the production runner
+  ---
+  duration_ms: 7.374776
+  type: 'test'
+  ...
+# Subtest: mixed local and external batches are rejected before any read
+ok 410 - mixed local and external batches are rejected before any read
+  ---
+  duration_ms: 2.185475
+  type: 'test'
+  ...
+# Subtest: only transient transport failures before the first event retry and cancellation interrupts backoff
+ok 411 - only transient transport failures before the first event retry and cancellation interrupts backoff
+  ---
+  duration_ms: 1.176305
+  type: 'test'
+  ...
+# Subtest: V3 preflight and backoff cancellation never expose the caller reason or retry
+ok 412 - V3 preflight and backoff cancellation never expose the caller reason or retry
+  ---
+  duration_ms: 0.729885
+  type: 'test'
+  ...
+# Subtest: reported tokens and cache counters remain scoped and do not persist event text
+ok 413 - reported tokens and cache counters remain scoped and do not persist event text
+  ---
+  duration_ms: 3.186039
+  type: 'test'
+  ...
+# Subtest: PTC child calls keep the parent on both persisted events
+ok 414 - PTC child calls keep the parent on both persisted events
+  ---
+  duration_ms: 4.309474
+  type: 'test'
+  ...
+# Subtest: Linux SIGKILL leaves only the completed read boundary eligible in a reopened SQLite database
+ok 415 - Linux SIGKILL leaves only the completed read boundary eligible in a reopened SQLite database
+  ---
+  duration_ms: 129.37222
+  type: 'test'
+  ...
+# Subtest: cancelling after staging discards the run and does not publish any files
+ok 416 - cancelling after staging discards the run and does not publish any files
+  ---
+  duration_ms: 0.410523
+  type: 'test'
+  ...
+# Subtest: duplicate effects blocked within one model run
+ok 417 - duplicate effects blocked within one model run
+  ---
+  duration_ms: 4.901729
+  type: 'test'
+  ...
+# Subtest: same transaction proof survives a process exit between publish and the finished event
+ok 418 - same transaction proof survives a process exit between publish and the finished event
+  ---
+  duration_ms: 108.452972
+  type: 'test'
+  ...
+# Subtest: multi-output evidence requires every version, rollback leaves no partial results
+ok 419 - multi-output evidence requires every version, rollback leaves no partial results
+  ---
+  duration_ms: 2.859695
+  type: 'test'
+  ...
+# Subtest: two compactions preserve prior page references without copying prior prose
+ok 420 - two compactions preserve prior page references without copying prior prose
+  ---
+  duration_ms: 0.720917
+  type: 'test'
+  ...
+# Subtest: attachment evidence requires the current imported text, revalidates bytes and expires with the helper
+ok 421 - attachment evidence requires the current imported text, revalidates bytes and expires with the helper
+  ---
+  duration_ms: 1.611093
+  type: 'test'
+  ...
+# Subtest: PTC code uses the same scoped read API on main and task, ordered results and session copies
+ok 422 - PTC code uses the same scoped read API on main and task, ordered results and session copies
+  ---
+  duration_ms: 12.198558
+  type: 'test'
+  ...
+# Subtest: PTC web waits overlap with a bounded peak and require both original and live permissions
+ok 423 - PTC web waits overlap with a bounded peak and require both original and live permissions
+  ---
+  duration_ms: 53.048814
+  type: 'test'
+  ...
+# Subtest: PTC disabled rejects legacy batches and code bridges while plain scripts work
+ok 424 - PTC disabled rejects legacy batches and code bridges while plain scripts work
+  ---
+  duration_ms: 4.31299
+  type: 'test'
+  ...
+# Subtest: PTC leaves can read granted evidence only and cannot spawn or reach the workspace
+ok 425 - PTC leaves can read granted evidence only and cannot spawn or reach the workspace
+  ---
+  duration_ms: 2.74073
+  type: 'test'
+  ...
+# Subtest: PTC rejects browser, MCP, Ubuntu, scripts, nested agents and writes even in elevated mode
+ok 426 - PTC rejects browser, MCP, Ubuntu, scripts, nested agents and writes even in elevated mode
+  ---
+  duration_ms: 4.984225
+  type: 'test'
+  ...
+# Subtest: PTC slow reads do not consume compute time, wall timeout aborts and drops staged cache
+ok 427 - PTC slow reads do not consume compute time, wall timeout aborts and drops staged cache
+  ---
+  duration_ms: 154.097063
+  type: 'test'
+  ...
+# Subtest: PTC rejects mixed batches before I/O and never exceeds its total call allowance
+ok 428 - PTC rejects mixed batches before I/O and never exceeds its total call allowance
+  ---
+  duration_ms: 8.254713
+  type: 'test'
+  ...
+# Subtest: PTC skill file reads honor scoped receipt checks and exact hook names
+ok 429 - PTC skill file reads honor scoped receipt checks and exact hook names
+  ---
+  duration_ms: 4.267826
+  type: 'test'
+  ...
+# Subtest: PTC switch revocation blocks remaining calls, publication and cache commit
+ok 430 - PTC switch revocation blocks remaining calls, publication and cache commit
+  ---
+  duration_ms: 3.975164
+  type: 'test'
+  ...
+# Subtest: V3 PTC publication is pinned through interruption and ignores display metadata
+ok 431 - V3 PTC publication is pinned through interruption and ignores display metadata
+  ---
+  duration_ms: 4.288444
+  type: 'test'
+  ...
+# Subtest: V3 conflict in one streamed invocation id stops before any file write
+ok 432 - V3 conflict in one streamed invocation id stops before any file write
+  ---
+  duration_ms: 5.209919
+  type: 'test'
+  ...
+# Subtest: V3 provider replay uses event identity, never the shared response id or repeated text
+ok 433 - V3 provider replay uses event identity, never the shared response id or repeated text
+  ---
+  duration_ms: 0.629235
+  type: 'test'
+  ...
+# Subtest: V3 retry respects Retry-After and suppresses late callbacks after an idle timeout
+ok 434 - V3 retry respects Retry-After and suppresses late callbacks after an idle timeout
+  ---
+  duration_ms: 16.33688
+  type: 'test'
+  ...
+# Subtest: V3 model window changes invalidate recovery and isolate cache and cost estimates
+ok 435 - V3 model window changes invalidate recovery and isolate cache and cost estimates
+  ---
+  duration_ms: 1.25859
+  type: 'test'
+  ...
+# Subtest: V3 oversized computation results page by handle, never retain raw attachments
+ok 436 - V3 oversized computation results page by handle, never retain raw attachments
+  ---
+  duration_ms: 0.255361
+  type: 'test'
+  ...
+# Subtest: V3 a rejected helper releases its evidence without taking another slot
+ok 437 - V3 a rejected helper releases its evidence without taking another slot
+  ---
+  duration_ms: 0.194006
+  type: 'test'
+  ...
+# Subtest: V3 SSE transport ids suppress replays without modifying provider JSON
+ok 438 - V3 SSE transport ids suppress replays without modifying provider JSON
+  ---
+  duration_ms: 5.471301
+  type: 'test'
+  ...
+# Subtest: V3 output limit switch invalidates a provider anchor at the same context window
+ok 439 - V3 output limit switch invalidates a provider anchor at the same context window
+  ---
+  duration_ms: 0.653741
+  type: 'test'
+  ...
+# Subtest: V3 cancelled parent cannot start queued work or strand the helper lease
+ok 440 - V3 cancelled parent cannot start queued work or strand the helper lease
+  ---
+  duration_ms: 0.316506
+  type: 'test'
+  ...
+# Subtest: V4 incomplete plan gets a verification step before delivery and can change approach
+ok 441 - V4 incomplete plan gets a verification step before delivery and can change approach
+  ---
+  duration_ms: 6.350627
+  type: 'test'
+  ...
+# Subtest: V4 pending items never silently turn into a success after a second premature reply
+ok 442 - V4 pending items never silently turn into a success after a second premature reply
+  ---
+  duration_ms: 3.284545
+  type: 'test'
+  ...
+# Subtest: V4 checklist is scoped, redacted, ordered, resettable and rejects stale writers
+ok 443 - V4 checklist is scoped, redacted, ordered, resettable and rejects stale writers
+  ---
+  duration_ms: 2.858743
+  type: 'test'
+  ...
+# Subtest: V4 interrupted tool argument stream resets only that step after a committed PTC publication
+ok 444 - V4 interrupted tool argument stream resets only that step after a committed PTC publication
+  ---
+  duration_ms: 406.132599
+  type: 'test'
+  ...
+# Subtest: V4 retry cannot re-send an attachment or fall back on a quota refusal
+ok 445 - V4 retry cannot re-send an attachment or fall back on a quota refusal
+  ---
+  duration_ms: 4.051429
+  type: 'test'
+  ...
+# Subtest: V4 repeated observations prompt replanning, correction clears the streak
+ok 446 - V4 repeated observations prompt replanning, correction clears the streak
+  ---
+  duration_ms: 2.728989
+  type: 'test'
+  ...
+# Subtest: V4 same-task page survives restart with no file copy, rejects stale content and other sessions
+ok 447 - V4 same-task page survives restart with no file copy, rejects stale content and other sessions
+  ---
+  duration_ms: 3.419018
+  type: 'test'
+  ...
+# Subtest: V4 benchmark four tasks compare ten fixture prices with a single interrupted task
+ok 448 - V4 benchmark four tasks compare ten fixture prices with a single interrupted task
+  ---
+  duration_ms: 464.54433
+  type: 'test'
+  ...
+# HARNESS_METRICS {"model":"scripted","tasks":4,"peak":4,"requests":17,"toolCalls":12,"ptcReads":40,"retries":1,"fixtureUsage":{"reported":16,"input":1600,"output":160,"cached":480},"fixtureCacheHitRatio":0.3}
+# Subtest: V4 actual deliverable cursor is revalidated on the next coordinator turn
+ok 449 - V4 actual deliverable cursor is revalidated on the next coordinator turn
+  ---
+  duration_ms: 6.167833
+  type: 'test'
+  ...
+# Subtest: V4 Linux SIGKILL preserves checklist and cursor without reauthorizing old actions
+ok 450 - V4 Linux SIGKILL preserves checklist and cursor without reauthorizing old actions
+  ---
+  duration_ms: 113.14182
+  type: 'test'
+  ...
+# PASS: quote metadata keeps an opaque message ID, strips extra fields and accepts legacy records
+# PASS: exports and virtual ZIP layout limits
+# PASS: 5 GiB ZIP64 listZip pagination, unread huge entry, cursor validation
+# INFO: virtual-zip calls=257 peak=65536 totalBytes=74972 heapDelta=736128 stats={"readBytes":74972,"zipBytes":503}
+# PASS: 5 GiB ZIP64 readZipEntry by id/name/duplicates with bounded provider ranges
+# INFO: coordinate-zip requests=5 requestBytes=127314 providerCalls=236 providerBytes=74282
+# PASS: coordinate reference ZIP turn uses bounded reads and leaks no raw URI or unselected data
+# PASS: binding provider parses info JSON/object, reads Uint8Array/ArrayBuffer and maps errors
+# PASS: unknown-size non-seekable stream pages readText and maps out-of-order offset to not_seekable
+# PASS: size_unknown and not_seekable guards for ZIP listing
+# PASS: insufficient_space maps through reader and read_attachment tool
+# PASS: local_file_revoked hides content and coordinate still finishes the chat turn
+# PASS: read_attachment with an id outside current items returns attachment_not_found
+# PASS: ZIP entry errors: CRC, encryption, unsupported method, oversized entry
+# PASS: ZIP entry guards: local name mismatch, traversal, symlink, missing entry
+# PASS: source_changed when provider info size changes mid-read
+# PASS: reader-level repeated readText hits local_budget_exceeded
+# PASS: tool-level shared zip budget: four 8 MiB entries succeed, fifth returns zip_total_too_large
+# PASS: preview send with fileId reference resolves provider info and keeps old fields out
+# PASS: preview send rejects reference when provider info fails or provider is missing
+# PASS: preview send legacy attachmentId flow remains intact
+# PASS: list_attachments reports reference items without path
+# PASS: readText trims trailing invalid UTF-8 without empty-success progress loops
+# PASS: readText UTF-8 pagination keeps characters whole and NUL marks binary
+# PASS: strict sequential provider pages ASCII with default limit without offset drift or double charge
+# PASS: strict sequential provider keeps a 4-byte UTF-8 character split across the 64 KiB read boundary
+# PASS: read_attachment pages a strict sequential text reference across tool calls without duplicate reads
+# SUMMARY: 25 passed, 0 failed
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-local-files.mjs
+ok 30 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-local-files.mjs
+  ---
+  duration_ms: 1038.18344
+  type: 'test'
+  ...
+# Subtest: Android MCP through real coordinator, permissions and mocked native stream
+ok 452 - Android MCP through real coordinator, permissions and mocked native stream
+  ---
+  duration_ms: 47.01856
+  type: 'test'
+  ...
+# Subtest: plugin consent bound to exact manifest and unavailable from children or PTC
+ok 453 - plugin consent bound to exact manifest and unavailable from children or PTC
+  ---
+  duration_ms: 1.965
+  type: 'test'
+  ...
+# Subtest: native calendar stays opt-in, scoped, bounded and approved even in full access
+ok 454 - native calendar stays opt-in, scoped, bounded and approved even in full access
+  ---
+  duration_ms: 5.03012
+  type: 'test'
+  ...
+# Subtest: device tools require scoped consent and exact alarm time and label, even in bypass mode
+ok 455 - device tools require scoped consent and exact alarm time and label, even in bypass mode
+  ---
+  duration_ms: 7.559242
+  type: 'test'
+  ...
+# Subtest: live location is gated by scope, precise permission, switch and generation
+ok 456 - live location is gated by scope, precise permission, switch and generation
+  ---
+  duration_ms: 1.275823
+  type: 'test'
+  ...
+# Subtest: task approval projects only a device binding and visible question
+ok 457 - task approval projects only a device binding and visible question
+  ---
+  duration_ms: 1.555088
+  type: 'test'
+  ...
+# Subtest: late catalogue cannot replace newer owner, failed lookup retires stale tools
+ok 458 - late catalogue cannot replace newer owner, failed lookup retires stale tools
+  ---
+  duration_ms: 0.828119
+  type: 'test'
+  ...
+# Subtest: approval cannot be replayed against a native connector
+ok 459 - approval cannot be replayed against a native connector
+  ---
+  duration_ms: 0.628804
+  type: 'test'
+  ...
+# Subtest: unsupported stream response closes handle immediately without remote retry
+ok 460 - unsupported stream response closes handle immediately without remote retry
+  ---
+  duration_ms: 1.576929
+  type: 'test'
+  ...
+# Subtest: task plugin discovery, simultaneous requests, separate invocation approval and late disconnect
+ok 461 - task plugin discovery, simultaneous requests, separate invocation approval and late disconnect
+  ---
+  duration_ms: 22.752429
+  type: 'test'
+  ...
+# Subtest: identical concurrent catalogues keep both session views without crossing sessions
+ok 462 - identical concurrent catalogues keep both session views without crossing sessions
+  ---
+  duration_ms: 1.298024
+  type: 'test'
+  ...
+# Subtest: native failures use only safe codes and never echo device data
+ok 463 - native failures use only safe codes and never echo device data
+  ---
+  duration_ms: 0.867072
+  type: 'test'
+  ...
+# PASS: P3b/D1 final UTF-8 request budget, token budget, protocol output fields, boundaries, error codes and mm_file capability
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-model-budget.mjs
+ok 32 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-model-budget.mjs
+  ---
+  duration_ms: 433.795995
+  type: 'test'
+  ...
+# PASS: P3c media references, protocol markers, budget separation and preview guards
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-model-media.mjs
+ok 33 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-model-media.mjs
+  ---
+  duration_ms: 313.161157
+  type: 'test'
+  ...
+# PASS: P2c deliver_file create/overwrite modes, target versions, conflicts, retry confirmation and direct library version checks
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-overwrite.mjs
+ok 34 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-overwrite.mjs
+  ---
+  duration_ms: 373.285243
+  type: 'test'
+  ...
+# PASS: P2b structured permission decisions persisted, bounded, one-time and restart-safe
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-permission-decisions.mjs
+ok 35 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-permission-decisions.mjs
+  ---
+  duration_ms: 391.812447
+  type: 'test'
+  ...
+# PASS: deliverable delete store, permission modes, ask card metadata, allow/deny execution
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-permission.mjs
+ok 36 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-permission.mjs
+  ---
+  duration_ms: 252.074129
+  type: 'test'
+  ...
+# Subtest: full access cannot skip Android approval or change task scope
+ok 469 - full access cannot skip Android approval or change task scope
+  ---
+  duration_ms: 18.815176
+  type: 'test'
+  ...
+# Subtest: denied, malformed and injected plans never start
+ok 470 - denied, malformed and injected plans never start
+  ---
+  duration_ms: 0.70617
+  type: 'test'
+  ...
+# Subtest: known batch stops and releases on first failed receipt
+ok 471 - known batch stops and releases on first failed receipt
+  ---
+  duration_ms: 0.643562
+  type: 'test'
+  ...
+# Subtest: successful receipt reports step numbers and untrusted labels only
+ok 472 - successful receipt reports step numbers and untrusted labels only
+  ---
+  duration_ms: 0.569422
+  type: 'test'
+  ...
+# Subtest: openai-completions dispatches a full line before the stream ends
+ok 473 - openai-completions dispatches a full line before the stream ends
+  ---
+  duration_ms: 10.523584
+  type: 'test'
+  ...
+# Subtest: anthropic-messages dispatches a full line before the stream ends
+ok 474 - anthropic-messages dispatches a full line before the stream ends
+  ---
+  duration_ms: 1.167569
+  type: 'test'
+  ...
+# Subtest: openai-responses dispatches a full line before the stream ends
+ok 475 - openai-responses dispatches a full line before the stream ends
+  ---
+  duration_ms: 1.068682
+  type: 'test'
+  ...
+# Subtest: google-generative-ai dispatches a full line before the stream ends
+ok 476 - google-generative-ai dispatches a full line before the stream ends
+  ---
+  duration_ms: 1.040579
+  type: 'test'
+  ...
+# Subtest: task refresh retains only the approved monotone suffix
+ok 477 - task refresh retains only the approved monotone suffix
+  ---
+  duration_ms: 1.188998
+  type: 'test'
+  ...
+# Subtest: invalid, duplicate or incomplete planning commands stop the stream
+ok 478 - invalid, duplicate or incomplete planning commands stop the stream
+  ---
+  duration_ms: 1.881503
+  type: 'test'
+  ...
+# Subtest: cancelled tasks release ownership without dispatching later steps
+ok 479 - cancelled tasks release ownership without dispatching later steps
+  ---
+  duration_ms: 0.694568
+  type: 'test'
+  ...
+# Subtest: task resumes after approval with real planner payload and untrusted receipt
+ok 480 - task resumes after approval with real planner payload and untrusted receipt
+  ---
+  duration_ms: 1.943099
+  type: 'test'
+  ...
+# Subtest: stopping from overlay invalidates a pending success receipt
+ok 481 - stopping from overlay invalidates a pending success receipt
+  ---
+  duration_ms: 0.437865
+  type: 'test'
+  ...
+# Subtest: each mode asks first even for read-only access and full permissions
+ok 482 - each mode asks first even for read-only access and full permissions
+  ---
+  duration_ms: 18.462952
+  type: 'test'
+  ...
+# Subtest: identical second observe cannot reuse a previous result or permission
+ok 483 - identical second observe cannot reuse a previous result or permission
+  ---
+  duration_ms: 1.699571
+  type: 'test'
+  ...
+# Subtest: sensitive input never becomes a visible plan
+ok 484 - sensitive input never becomes a visible plan
+  ---
+  duration_ms: 2.15072
+  type: 'test'
+  ...
+# Subtest: resumed task hides phone tools when another session owns the phone or the app changed
+ok 485 - resumed task hides phone tools when another session owns the phone or the app changed
+  ---
+  duration_ms: 1.799478
+  type: 'test'
+  ...
+# Subtest: rejected value stays out of approval, tool events and model follow-up
+ok 486 - rejected value stays out of approval, tool events and model follow-up
+  ---
+  duration_ms: 2.083773
+  type: 'test'
+  ...
+# Subtest: window image requires explicit model input and native availability
+ok 487 - window image requires explicit model input and native availability
+  ---
+  duration_ms: 0.405303
+  type: 'test'
+  ...
+# Subtest: tool offers optional image input and binds the recipient, ignoring model-supplied overrides
+ok 488 - tool offers optional image input and binds the recipient, ignoring model-supplied overrides
+  ---
+  duration_ms: 3.532472
+  type: 'test'
+  ...
+# Subtest: approved observation forwards one transient frame and never logs its reference
+ok 489 - approved observation forwards one transient frame and never logs its reference
+  ---
+  duration_ms: 1.747681
+  type: 'test'
+  ...
+# Subtest: planner observes twice under one approval and keeps image references out of final chat
+ok 490 - planner observes twice under one approval and keeps image references out of final chat
+  ---
+  duration_ms: 1.676266
+  type: 'test'
+  ...
+# Subtest: vision permission cannot be reused after model changes
+ok 491 - vision permission cannot be reused after model changes
+  ---
+  duration_ms: 0.280969
+  type: 'test'
+  ...
+# Subtest: a cancelled or failed vision request releases the device
+ok 492 - a cancelled or failed vision request releases the device
+  ---
+  duration_ms: 2.058325
+  type: 'test'
+  ...
+# Subtest: visual taps reject missing frames, invalid positions and subsequent points on the same frame
+ok 493 - visual taps reject missing frames, invalid positions and subsequent points on the same frame
+  ---
+  duration_ms: 0.819333
+  type: 'test'
+  ...
+# Subtest: main chat exposes only ready device plugins, no worker required
+ok 494 - main chat exposes only ready device plugins, no worker required
+  ---
+  duration_ms: 7.066065
+  type: 'test'
+  ...
+# Subtest: long presses and horizontal scrolling are distinct exact approvals
+ok 495 - long presses and horizontal scrolling are distinct exact approvals
+  ---
+  duration_ms: 0.507155
+  type: 'test'
+  ...
+# Subtest: Skydive seek shows direction and physical move bound; no hidden extra budget
+ok 496 - Skydive seek shows direction and physical move bound; no hidden extra budget
+  ---
+  duration_ms: 0.321425
+  type: 'test'
+  ...
+# Subtest: Skydive planner DONE cannot skip a final approved check or replay earlier actions
+ok 497 - Skydive planner DONE cannot skip a final approved check or replay earlier actions
+  ---
+  duration_ms: 0.846704
+  type: 'test'
+  ...
+# PASS: P2a/P2b expired/skipped permission rejected server-side; structured decision required; normal Ask late answer rejected
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-preview-ask.mjs
+ok 38 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-preview-ask.mjs
+  ---
+  duration_ms: 333.990686
+  type: 'test'
+  ...
+# PASS: C3 run_code execution, error feedback, repair rerun, artifact publication, task events and assistant tool orchestration
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-run-code.mjs
+ok 39 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-run-code.mjs
+  ---
+  duration_ms: 433.903779
+  type: 'test'
+  ...
+# Subtest: a browser failure stays distinct from an allowed decision and later model failure
+ok 500 - a browser failure stays distinct from an allowed decision and later model failure
+  ---
+  duration_ms: 2.504415
+  type: 'test'
+  ...
+# Subtest: stream error preserves safe provider cause before generic model failure
+ok 501 - stream error preserves safe provider cause before generic model failure
+  ---
+  duration_ms: 12.949732
+  type: 'test'
+  ...
+# Subtest: retries are observable but diagnostic callbacks never reach the transport
+ok 502 - retries are observable but diagnostic callbacks never reach the transport
+  ---
+  duration_ms: 0.92947
+  type: 'test'
+  ...
+# Subtest: faults survive normal traffic, all rings bounded, no raw payloads
+ok 503 - faults survive normal traffic, all rings bounded, no raw payloads
+  ---
+  duration_ms: 2.357709
+  type: 'test'
+  ...
+# Subtest: assistant default crossref
+ok 504 - assistant default crossref
+  ---
+  duration_ms: 43.929403
+  type: 'test'
+  ...
+# Subtest: assistant default searxng
+ok 505 - assistant default searxng
+  ---
+  duration_ms: 21.676103
+  type: 'test'
+  ...
+# Subtest: assistant auto crossref
+ok 506 - assistant auto crossref
+  ---
+  duration_ms: 20.532499
+  type: 'test'
+  ...
+# Subtest: assistant auto searxng
+ok 507 - assistant auto searxng
+  ---
+  duration_ms: 28.517304
+  type: 'test'
+  ...
+# Subtest: assistant bypassPermissions crossref
+ok 508 - assistant bypassPermissions crossref
+  ---
+  duration_ms: 19.724428
+  type: 'test'
+  ...
+# Subtest: assistant bypassPermissions searxng
+ok 509 - assistant bypassPermissions searxng
+  ---
+  duration_ms: 18.488532
+  type: 'test'
+  ...
+# Subtest: task default crossref
+ok 510 - task default crossref
+  ---
+  duration_ms: 90.595598
+  type: 'test'
+  ...
+# Subtest: task default searxng
+ok 511 - task default searxng
+  ---
+  duration_ms: 86.352429
+  type: 'test'
+  ...
+# Subtest: task auto crossref
+ok 512 - task auto crossref
+  ---
+  duration_ms: 116.468322
+  type: 'test'
+  ...
+# Subtest: task auto searxng
+ok 513 - task auto searxng
+  ---
+  duration_ms: 106.687868
+  type: 'test'
+  ...
+# Subtest: task bypassPermissions crossref
+ok 514 - task bypassPermissions crossref
+  ---
+  duration_ms: 55.305373
+  type: 'test'
+  ...
+# Subtest: task bypassPermissions searxng
+ok 515 - task bypassPermissions searxng
+  ---
+  duration_ms: 67.643583
+  type: 'test'
+  ...
+# Subtest: model cannot grant or select arbitrary host
+ok 516 - model cannot grant or select arbitrary host
+  ---
+  duration_ms: 0.362993
+  type: 'test'
+  ...
+# Subtest: unconfigured or changed backend sends nothing
+ok 517 - unconfigured or changed backend sends nothing
+  ---
+  duration_ms: 2.705915
+  type: 'test'
+  ...
+# Subtest: provider_timeout is terminal for web tools
+ok 518 - provider_timeout is terminal for web tools
+  ---
+  duration_ms: 2.595577
+  type: 'test'
+  ...
+# Subtest: provider_network is terminal for web tools
+ok 519 - provider_network is terminal for web tools
+  ---
+  duration_ms: 2.346258
+  type: 'test'
+  ...
+# Subtest: provider_rate_limit is terminal for web tools
+ok 520 - provider_rate_limit is terminal for web tools
+  ---
+  duration_ms: 2.396022
+  type: 'test'
+  ...
+# Subtest: provider_rejected is terminal for web tools
+ok 521 - provider_rejected is terminal for web tools
+  ---
+  duration_ms: 3.247214
+  type: 'test'
+  ...
+# Subtest: SQLite claims bind session, id, digest, version, expiry and prevent replay
+ok 522 - SQLite claims bind session, id, digest, version, expiry and prevent replay
+  ---
+  duration_ms: 9.432641
+  type: 'test'
+  ...
+# Subtest: expiry during status read prevents sending
+ok 523 - expiry during status read prevents sending
+  ---
+  duration_ms: 1.159313
+  type: 'test'
+  ...
+# Subtest: chief can deliver after search or refusal
+ok 524 - chief can deliver after search or refusal
+  ---
+  duration_ms: 7.890305
+  type: 'test'
+  ...
+# Subtest: cancel, empty and absent credential are distinct
+ok 525 - cancel, empty and absent credential are distinct
+  ---
+  duration_ms: 0.484673
+  type: 'test'
+  ...
+# Subtest: a truncated, hidden or redacted question cannot be approved
+ok 526 - a truncated, hidden or redacted question cannot be approved
+  ---
+  duration_ms: 4.935172
+  type: 'test'
+  ...
+# Subtest: MiniMax stays on its own search grant, never substitutes anonymous sources
+ok 527 - MiniMax stays on its own search grant, never substitutes anonymous sources
+  ---
+  duration_ms: 51.769594
+  type: 'test'
+  ...
+# Subtest: assistant sends ds1214 through the current native bridge
+ok 528 - assistant sends ds1214 through the current native bridge
+  ---
+  duration_ms: 6.896996
+  type: 'test'
+  ...
+# Subtest: task sends ds1214 through the current native bridge
+ok 529 - task sends ds1214 through the current native bridge
+  ---
+  duration_ms: 0.588137
+  type: 'test'
+  ...
+# PASS: U1 persisted message times attach to history queries only for the active session
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-timeline.mjs
+ok 43 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-timeline.mjs
+  ---
+  duration_ms: 37.362378
+  type: 'test'
+  ...
+# Subtest: http discovers lazily, paginates, loads references and invokes
+ok 531 - http discovers lazily, paginates, loads references and invokes
+  ---
+  duration_ms: 65.996442
+  type: 'test'
+  ...
+# Subtest: streamable-http discovers lazily, paginates, loads references and invokes
+ok 532 - streamable-http discovers lazily, paginates, loads references and invokes
+  ---
+  duration_ms: 43.047031
+  type: 'test'
+  ...
+# Subtest: sse discovers lazily, paginates, loads references and invokes
+ok 533 - sse discovers lazily, paginates, loads references and invokes
+  ---
+  duration_ms: 73.291899
+  type: 'test'
+  ...
+# Subtest: resources, templates and prompts are data, never followed or executed
+ok 534 - resources, templates and prompts are data, never followed or executed
+  ---
+  duration_ms: 48.389771
+  type: 'test'
+  ...
+# Subtest: safe discovery reconnects once, mutation never replayed after disconnect
+ok 535 - safe discovery reconnects once, mutation never replayed after disconnect
+  ---
+  duration_ms: 17.389983
+  type: 'test'
+  ...
+# Subtest: timeouts, cancellation and disabled service close blocked requests
+ok 536 - timeouts, cancellation and disabled service close blocked requests
+  ---
+  duration_ms: 248.579269
+  type: 'test'
+  ...
+# Subtest: OAuth S256, single use callback, refresh rotation, account and endpoint scope, revoke
+ok 537 - OAuth S256, single use callback, refresh rotation, account and endpoint scope, revoke
+  ---
+  duration_ms: 23.791837
+  type: 'test'
+  ...
+# Subtest: redirect, invalid result, oversized output and protocol mismatch fail closed
+ok 538 - redirect, invalid result, oversized output and protocol mismatch fail closed
+  ---
+  duration_ms: 29.000113
+  type: 'test'
+  ...
+# Subtest: authorization is live, no remote PTC or recursive calls and no hook escalation
+ok 539 - authorization is live, no remote PTC or recursive calls and no hook escalation
+  ---
+  duration_ms: 2.737675
+  type: 'test'
+  ...
+# Subtest: market install, opt-in, skill change, declared tool intersection, update and uninstall invalidate bindings
+ok 540 - market install, opt-in, skill change, declared tool intersection, update and uninstall invalidate bindings
+  ---
+  duration_ms: 10.642018
+  type: 'test'
+  ...
+# Subtest: revocation failure clears local vault and active sessions, invalid redirect rejected
+ok 541 - revocation failure clears local vault and active sessions, invalid redirect rejected
+  ---
+  duration_ms: 12.58175
+  type: 'test'
+  ...
+# Subtest: host denies after initialization, async check, closed session, stale card and account switch
+ok 542 - host denies after initialization, async check, closed session, stale card and account switch
+  ---
+  duration_ms: 4.218653
+  type: 'test'
+  ...
+# Subtest: SQLite registry restores service settings only, never credentials, approvals or discovered tools
+ok 543 - SQLite registry restores service settings only, never credentials, approvals or discovered tools
+  ---
+  duration_ms: 9.657383
+  type: 'test'
+  ...
+# Subtest: 401 refresh for discovery only and invalid refresh grant stops further requests
+ok 544 - 401 refresh for discovery only and invalid refresh grant stops further requests
+  ---
+  duration_ms: 14.293062
+  type: 'test'
+  ...
+# Subtest: approved hook adapters observe only scoped event metadata and can deny a skill but not grant
+ok 545 - approved hook adapters observe only scoped event metadata and can deny a skill but not grant
+  ---
+  duration_ms: 1.863108
+  type: 'test'
+  ...
+# Subtest: hung hook fails closed and cancelling before transport emits no network calls
+ok 546 - hung hook fails closed and cancelling before transport emits no network calls
+  ---
+  duration_ms: 81.725918
+  type: 'test'
+  ...
+# Subtest: finished sessions release MCP state even when cancelled, beyond 256 tasks
+ok 547 - finished sessions release MCP state even when cancelled, beyond 256 tasks
+  ---
+  duration_ms: 33.588873
+  type: 'test'
+  ...
+# Subtest: explicit empty declaration denies all tools for manual and plugin services
+ok 548 - explicit empty declaration denies all tools for manual and plugin services
+  ---
+  duration_ms: 13.04385
+  type: 'test'
+  ...
+# Subtest: resource hooks distinguish list/read without disclosing paths or file data
+ok 549 - resource hooks distinguish list/read without disclosing paths or file data
+  ---
+  duration_ms: 1.198888
+  type: 'test'
+  ...
+# Subtest: real approval cards, one-time claim, expiry, denial, changed target and untrusted model handoff
+ok 550 - real approval cards, one-time claim, expiry, denial, changed target and untrusted model handoff
+  ---
+  duration_ms: 38.508125
+  type: 'test'
+  ...
+# Subtest: mobile package snapshot exposes safe declared tools and enabled skill transitions only
+ok 551 - mobile package snapshot exposes safe declared tools and enabled skill transitions only
+  ---
+  duration_ms: 40.580907
+  type: 'test'
+  ...
+# Subtest: a damaged MCP row never blocks loading healthy settings or impersonates another id
+ok 552 - a damaged MCP row never blocks loading healthy settings or impersonates another id
+  ---
+  duration_ms: 2.978328
+  type: 'test'
+  ...
+# PASS: tool registry, four protocols, cron proposals, time validation and refusal in all modes
+# PASS: opt-in preference, approved main-only context and declined ledger across four protocols
+# PASS: main-only conversation search, read and citation IDs across four protocols
+# PASS: Chief tool dispatch, scoping, one-time approval handoff and stale version across four protocols
+# PASS: staged send_to_user and immediate end_turn across four protocols
+# PASS: self_reminder requires a high-risk card including the exact GET in all three modes
+# PASS: weekly/monthly proposals and scoped cron delivery history
+# PASS Wikipedia consent
+# PASS search failure blocks unsolicited browser
+# Subtest: /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-tools.mjs
+ok 46 - /workspace/v14/soak/dsh-go/tooling/android-node-probe/test-bunny-tools.mjs
+  ---
+  duration_ms: 723.825209
+  type: 'test'
+  ...
+# Subtest: bound references: disabled, enabled, conflict, stale queue, cross-account, restart, uninstall
+ok 554 - bound references: disabled, enabled, conflict, stale queue, cross-account, restart, uninstall
+  ---
+  duration_ms: 78.360521
+  type: 'test'
+  ...
+# Subtest: main send preserves text, quote and retry refs, legacy send never queries catalog
+ok 555 - main send preserves text, quote and retry refs, legacy send never queries catalog
+  ---
+  duration_ms: 15.015392
+  type: 'test'
+  ...
+# Subtest: assistant real skill → approve discovery → approve invocation → model receives echo
+ok 556 - assistant real skill → approve discovery → approve invocation → model receives echo
+  ---
+  duration_ms: 56.636679
+  type: 'test'
+  ...
+# Subtest: task real skill → approve discovery → approve invocation → model receives echo
+ok 557 - task real skill → approve discovery → approve invocation → model receives echo
+  ---
+  duration_ms: 50.230416
+  type: 'test'
+  ...
+# Subtest: queued / disable fences v11-demo
+ok 558 - queued / disable fences v11-demo
+  ---
+  duration_ms: 11.268847
+  type: 'test'
+  ...
+# Subtest: queued / uninstall fences v11-demo
+ok 559 - queued / uninstall fences v11-demo
+  ---
+  duration_ms: 12.801934
+  type: 'test'
+  ...
+# Subtest: queued / switch fences v11-demo
+ok 560 - queued / switch fences v11-demo
+  ---
+  duration_ms: 6.752324
+  type: 'test'
+  ...
+# Subtest: queued / cancel fences v11-demo
+ok 561 - queued / cancel fences v11-demo
+  ---
+  duration_ms: 8.403943
+  type: 'test'
+  ...
+# Subtest: queued / rotate fences v11-demo
+ok 562 - queued / rotate fences v11-demo
+  ---
+  duration_ms: 7.045646
+  type: 'test'
+  ...
+# Subtest: approved / disable fences v11-demo
+ok 563 - approved / disable fences v11-demo
+  ---
+  duration_ms: 9.84152
+  type: 'test'
+  ...
+# Subtest: approved / uninstall fences v11-demo
+ok 564 - approved / uninstall fences v11-demo
+  ---
+  duration_ms: 8.198958
+  type: 'test'
+  ...
+# Subtest: approved / switch fences v11-demo
+ok 565 - approved / switch fences v11-demo
+  ---
+  duration_ms: 21.740464
+  type: 'test'
+  ...
+# Subtest: approved / cancel fences v11-demo
+ok 566 - approved / cancel fences v11-demo
+  ---
+  duration_ms: 24.483549
+  type: 'test'
+  ...
+# Subtest: approved / rotate fences v11-demo
+ok 567 - approved / rotate fences v11-demo
+  ---
+  duration_ms: 8.308263
+  type: 'test'
+  ...
+# Subtest: streaming / disable fences v11-demo
+ok 568 - streaming / disable fences v11-demo
+  ---
+  duration_ms: 10.291136
+  type: 'test'
+  ...
+# Subtest: streaming / uninstall fences v11-demo
+ok 569 - streaming / uninstall fences v11-demo
+  ---
+  duration_ms: 10.668066
+  type: 'test'
+  ...
+# Subtest: streaming / switch fences v11-demo
+ok 570 - streaming / switch fences v11-demo
+  ---
+  duration_ms: 10.309902
+  type: 'test'
+  ...
+# Subtest: streaming / cancel fences v11-demo
+ok 571 - streaming / cancel fences v11-demo
+  ---
+  duration_ms: 14.427575
+  type: 'test'
+  ...
+# Subtest: streaming / rotate fences v11-demo
+ok 572 - streaming / rotate fences v11-demo
+  ---
+  duration_ms: 9.85719
+  type: 'test'
+  ...
+# Subtest: MCP-only plugin remains selectable without loading the disabled Skill
+ok 573 - MCP-only plugin remains selectable without loading the disabled Skill
+  ---
+  duration_ms: 5.975992
+  type: 'test'
+  ...
+# Subtest: missing adapter fails closed for selections only
+ok 574 - missing adapter fails closed for selections only
+  ---
+  duration_ms: 0.279917
+  type: 'test'
+  ...
+# Subtest: ordinary chat stays local to the model and a stale model turn cannot request discovery
+ok 575 - ordinary chat stays local to the model and a stale model turn cannot request discovery
+  ---
+  duration_ms: 11.724636
+  type: 'test'
+  ...
+# Subtest: one final bubble and no assistant preamble
+ok 576 - one final bubble and no assistant preamble
+  ---
+  duration_ms: 16.218707
+  type: 'test'
+  ...
+# Subtest: one hidden follow-up, then explicit missing reply
+ok 577 - one hidden follow-up, then explicit missing reply
+  ---
+  duration_ms: 7.996647
+  type: 'test'
+  ...
+# Subtest: tool preamble retry happens before dispatch and only once
+ok 578 - tool preamble retry happens before dispatch and only once
+  ---
+  duration_ms: 5.223956
+  type: 'test'
+  ...
+# Subtest: acknowledged progress survives new call ids, repeated final and disconnect
+ok 579 - acknowledged progress survives new call ids, repeated final and disconnect
+  ---
+  duration_ms: 7.036098
+  type: 'test'
+  ...
+# Subtest: local append remains local through approval and restart, not next assignment
+ok 580 - local append remains local through approval and restart, not next assignment
+  ---
+  duration_ms: 0.74369
+  type: 'test'
+  ...
+# Subtest: approval trace correlates queue, tool, model and result with no request payload
+ok 581 - approval trace correlates queue, tool, model and result with no request payload
+  ---
+  duration_ms: 2.000787
+  type: 'test'
+  ...
+# Subtest: assistant rechecks claim at execution boundary before model and tool
+ok 582 - assistant rechecks claim at execution boundary before model and tool
+  ---
+  duration_ms: 0.935922
+  type: 'test'
+  ...
+# Subtest: task rechecks claim at execution boundary before model and tool
+ok 583 - task rechecks claim at execution boundary before model and tool
+  ---
+  duration_ms: 0.452842
+  type: 'test'
+  ...
+# Subtest: repair step cannot repeat a write or convert preface into dispatch
+ok 584 - repair step cannot repeat a write or convert preface into dispatch
+  ---
+  duration_ms: 2.793449
+  type: 'test'
+  ...
+# Subtest: prior turn progress never satisfies another delivered input
+ok 585 - prior turn progress never satisfies another delivered input
+  ---
+  duration_ms: 3.161894
+  type: 'test'
+  ...
+# Subtest: repair unsupported assertion without discarding unrelated verified findings
+ok 586 - repair unsupported assertion without discarding unrelated verified findings
+  ---
+  duration_ms: 1.335545
+  type: 'test'
+  ...
+# Subtest: partially repeated progress is committed once
+ok 587 - partially repeated progress is committed once
+  ---
+  duration_ms: 1.666748
+  type: 'test'
+  ...
+# Subtest: openai-completions drops unpaired results only on the wire and before budgeting
+ok 588 - openai-completions drops unpaired results only on the wire and before budgeting
+  ---
+  duration_ms: 9.757142
+  type: 'test'
+  ...
+# Subtest: openai-responses drops unpaired results only on the wire and before budgeting
+ok 589 - openai-responses drops unpaired results only on the wire and before budgeting
+  ---
+  duration_ms: 3.989662
+  type: 'test'
+  ...
+# Subtest: anthropic-messages drops unpaired results only on the wire and before budgeting
+ok 590 - anthropic-messages drops unpaired results only on the wire and before budgeting
+  ---
+  duration_ms: 2.773122
+  type: 'test'
+  ...
+# Subtest: google-generative-ai drops unpaired results only on the wire and before budgeting
+ok 591 - google-generative-ai drops unpaired results only on the wire and before budgeting
+  ---
+  duration_ms: 1.257568
+  type: 'test'
+  ...
+# Subtest: a queued main request rechecks memory before opening a native descriptor
+ok 592 - a queued main request rechecks memory before opening a native descriptor
+  ---
+  duration_ms: 58.651011
+  type: 'test'
+  ...
+# Subtest: deleting memory during retry backoff never replays the stale prompt
+ok 593 - deleting memory during retry backoff never replays the stale prompt
+  ---
+  duration_ms: 404.967074
+  type: 'test'
+  ...
+# Subtest: rebuilding a revoked prompt does not restore spent retries
+ok 594 - rebuilding a revoked prompt does not restore spent retries
+  ---
+  duration_ms: 1207.162724
+  type: 'test'
+  ...
+# Subtest: a second revision race fails closed without sending or replaying actions
+ok 595 - a second revision race fails closed without sending or replaying actions
+  ---
+  duration_ms: 2.704171
+  type: 'test'
+  ...
+# Subtest: unmatched assistant calls keep visible prose but no dangling provider call
+ok 596 - unmatched assistant calls keep visible prose but no dangling provider call
+  ---
+  duration_ms: 0.40365
+  type: 'test'
+  ...
+# Subtest: Google function responses recover a missing name from the adjacent call
+ok 597 - Google function responses recover a missing name from the adjacent call
+  ---
+  duration_ms: 0.404241
+  type: 'test'
+  ...
+# Subtest: no provider substitution or private inputs
+ok 598 - no provider substitution or private inputs
+  ---
+  duration_ms: 3.418266
+  type: 'test'
+  ...
+# Subtest: only matching host consent can send a query
+ok 599 - only matching host consent can send a query
+  ---
+  duration_ms: 0.727941
+  type: 'test'
+  ...
+# Subtest: cancel and redact upstream errors without retry
+ok 600 - cancel and redact upstream errors without retry
+  ---
+  duration_ms: 1.075945
+  type: 'test'
+  ...
+# Subtest: restart after interruption, TTL migration, closed and superseded writers, explicit clear
+ok 601 - restart after interruption, TTL migration, closed and superseded writers, explicit clear
+  ---
+  duration_ms: 51.560311
+  type: 'test'
+  ...
+# Subtest: 1000 parallel task snapshots use constant read count and omit file contents
+ok 602 - 1000 parallel task snapshots use constant read count and omit file contents
+  ---
+  duration_ms: 250.981873
+  type: 'test'
+  ...
+# 1000 projection + files 22.31 ms, SQL reads 4
+# Subtest: deferred dispatch, reused request, repeated approval, crash recovery, deletion and owner isolation
+ok 603 - deferred dispatch, reused request, repeated approval, crash recovery, deletion and owner isolation
+  ---
+  duration_ms: 1.52425
+  type: 'test'
+  ...
+# Subtest: references are metadata only, never authority, project crossing, stale and malformed inputs fail closed
+ok 604 - references are metadata only, never authority, project crossing, stale and malformed inputs fail closed
+  ---
+  duration_ms: 4.677516
+  type: 'test'
+  ...
+# Subtest: main send and retry bind IDs every time without changing user text or granting tools
+ok 605 - main send and retry bind IDs every time without changing user text or granting tools
+  ---
+  duration_ms: 1.339161
+  type: 'test'
+  ...
+# Subtest: 1000 cold assignment rows seed once and warm workbench does not write
+ok 606 - 1000 cold assignment rows seed once and warm workbench does not write
+  ---
+  duration_ms: 13.715193
+  type: 'test'
+  ...
+# scheduler cold 6.83 ms, reads 3, writes 1
+# scheduler warm 4.20 ms, reads 2, writes 0
+1..606
+# tests 606
+# suites 0
+# pass 600
+# fail 0
+# cancelled 6
+# skipped 0
+# todo 0
+# duration_ms 19934.340417

@@ -1,0 +1,9 @@
+baseline_head=20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff
+root=/workspace/v14/soak
+node_main=v24.22.3
+node_compare=v22.19.0
+tool_runtime_node=v24.22.3
+uname=Linux cloud-compute-new-45pgm 5.10.134-18.0.15.lifsea8.x86_64 #1 SMP Mon Dec 7 15:30:15 CST 2026 x86_64 GNU/Linux
+nproc=2
+generated_mobile_sha256=0ac4b51e5d8f5d6a47998b9b22df4fd75d843d2eec6e6cfa3106b7b9ede5ffca
+generated_at=2026-12-29T08:09:14.745Z

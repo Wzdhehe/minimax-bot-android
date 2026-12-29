@@ -1,0 +1,522 @@
+{
+  "root": "/workspace/v14/soak",
+  "head": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "node": "v22.19.0",
+  "startedAt": "2026-12-29T05:59:56.812Z",
+  "reps": 5,
+  "warmupReps": 1,
+  "durationSec": 8,
+  "intervalSec": 3,
+  "maxRate": 9,
+  "modes": [
+    "bounded",
+    "no-cleanup",
+    "empty"
+  ],
+  "metrics": [
+    "rss",
+    "heapPost",
+    "heapPre",
+    "extPost",
+    "extPreMax",
+    "abPost",
+    "abPreMax",
+    "maxWal",
+    "retainedRows",
+    "fixturePruned",
+    "productPruned",
+    "iterations"
+  ],
+  "results": {
+    "bounded": {
+      "rows": [
+        {
+          "iterations": 62,
+          "rss": 79470592,
+          "heapPost": 9243552,
+          "heapPre": 9761216,
+          "extPost": 3487660,
+          "extPreMax": 3488108,
+          "abPost": 79526,
+          "abPreMax": 79974,
+          "maxWal": 2146552,
+          "retainedRows": 28,
+          "fixturePruned": 96,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 62,
+          "rss": 79593472,
+          "heapPost": 9243552,
+          "heapPre": 9764048,
+          "extPost": 3487660,
+          "extPreMax": 3488108,
+          "abPost": 79526,
+          "abPreMax": 79974,
+          "maxWal": 2146552,
+          "retainedRows": 28,
+          "fixturePruned": 96,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 62,
+          "rss": 79491072,
+          "heapPost": 9247144,
+          "heapPre": 9768216,
+          "extPost": 3487660,
+          "extPreMax": 3488108,
+          "abPost": 79526,
+          "abPreMax": 79974,
+          "maxWal": 2146552,
+          "retainedRows": 28,
+          "fixturePruned": 96,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 62,
+          "rss": 78344192,
+          "heapPost": 9247024,
+          "heapPre": 9806368,
+          "extPost": 3487660,
+          "extPreMax": 3488172,
+          "abPost": 79526,
+          "abPreMax": 80038,
+          "maxWal": 2146552,
+          "retainedRows": 28,
+          "fixturePruned": 96,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 62,
+          "rss": 79712256,
+          "heapPost": 9246296,
+          "heapPre": 9764400,
+          "extPost": 3487660,
+          "extPreMax": 3488108,
+          "abPost": 79526,
+          "abPreMax": 79974,
+          "maxWal": 2146552,
+          "retainedRows": 28,
+          "fixturePruned": 96,
+          "productPruned": 0,
+          "secretLeaks": 0
+        }
+      ],
+      "rss": {
+        "median": 79491072,
+        "min": 78344192,
+        "max": 79712256,
+        "medianMiB": 75.809,
+        "minMiB": 74.715,
+        "maxMiB": 76.02
+      },
+      "heapPost": {
+        "median": 9246296,
+        "min": 9243552,
+        "max": 9247144,
+        "medianMiB": 8.818,
+        "minMiB": 8.815,
+        "maxMiB": 8.819
+      },
+      "heapPre": {
+        "median": 9764400,
+        "min": 9761216,
+        "max": 9806368,
+        "medianMiB": 9.312,
+        "minMiB": 9.309,
+        "maxMiB": 9.352
+      },
+      "extPost": {
+        "median": 3487660,
+        "min": 3487660,
+        "max": 3487660,
+        "medianMiB": 3.326,
+        "minMiB": 3.326,
+        "maxMiB": 3.326
+      },
+      "extPreMax": {
+        "median": 3488108,
+        "min": 3488108,
+        "max": 3488172,
+        "medianMiB": 3.327,
+        "minMiB": 3.327,
+        "maxMiB": 3.327
+      },
+      "abPost": {
+        "median": 79526,
+        "min": 79526,
+        "max": 79526,
+        "medianMiB": 0.076,
+        "minMiB": 0.076,
+        "maxMiB": 0.076
+      },
+      "abPreMax": {
+        "median": 79974,
+        "min": 79974,
+        "max": 80038,
+        "medianMiB": 0.076,
+        "minMiB": 0.076,
+        "maxMiB": 0.076
+      },
+      "maxWal": {
+        "median": 2146552,
+        "min": 2146552,
+        "max": 2146552,
+        "medianMiB": 2.047,
+        "minMiB": 2.047,
+        "maxMiB": 2.047
+      },
+      "retainedRows": {
+        "median": 28,
+        "min": 28,
+        "max": 28
+      },
+      "fixturePruned": {
+        "median": 96,
+        "min": 96,
+        "max": 96
+      },
+      "productPruned": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "iterations": {
+        "median": 62,
+        "min": 62,
+        "max": 62
+      }
+    },
+    "no-cleanup": {
+      "rows": [
+        {
+          "iterations": 62,
+          "rss": 79671296,
+          "heapPost": 9239136,
+          "heapPre": 9758968,
+          "extPost": 3487660,
+          "extPreMax": 3488108,
+          "abPost": 79526,
+          "abPreMax": 79974,
+          "maxWal": 2142432,
+          "retainedRows": 124,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 63,
+          "rss": 79323136,
+          "heapPost": 9238464,
+          "heapPre": 9794800,
+          "extPost": 3487660,
+          "extPreMax": 3488172,
+          "abPost": 79526,
+          "abPreMax": 80038,
+          "maxWal": 2167152,
+          "retainedRows": 126,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 63,
+          "rss": 79843328,
+          "heapPost": 9238432,
+          "heapPre": 9798312,
+          "extPost": 3487660,
+          "extPreMax": 3488172,
+          "abPost": 79526,
+          "abPreMax": 80038,
+          "maxWal": 2167152,
+          "retainedRows": 126,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 63,
+          "rss": 79220736,
+          "heapPost": 9238600,
+          "heapPre": 9797960,
+          "extPost": 3487660,
+          "extPreMax": 3488172,
+          "abPost": 79526,
+          "abPreMax": 80038,
+          "maxWal": 2167152,
+          "retainedRows": 126,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 62,
+          "rss": 79802368,
+          "heapPost": 9238312,
+          "heapPre": 9756640,
+          "extPost": 3487660,
+          "extPreMax": 3488108,
+          "abPost": 79526,
+          "abPreMax": 79974,
+          "maxWal": 2142432,
+          "retainedRows": 124,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        }
+      ],
+      "rss": {
+        "median": 79671296,
+        "min": 79220736,
+        "max": 79843328,
+        "medianMiB": 75.98,
+        "minMiB": 75.551,
+        "maxMiB": 76.145
+      },
+      "heapPost": {
+        "median": 9238464,
+        "min": 9238312,
+        "max": 9239136,
+        "medianMiB": 8.81,
+        "minMiB": 8.81,
+        "maxMiB": 8.811
+      },
+      "heapPre": {
+        "median": 9794800,
+        "min": 9756640,
+        "max": 9798312,
+        "medianMiB": 9.341,
+        "minMiB": 9.305,
+        "maxMiB": 9.344
+      },
+      "extPost": {
+        "median": 3487660,
+        "min": 3487660,
+        "max": 3487660,
+        "medianMiB": 3.326,
+        "minMiB": 3.326,
+        "maxMiB": 3.326
+      },
+      "extPreMax": {
+        "median": 3488172,
+        "min": 3488108,
+        "max": 3488172,
+        "medianMiB": 3.327,
+        "minMiB": 3.327,
+        "maxMiB": 3.327
+      },
+      "abPost": {
+        "median": 79526,
+        "min": 79526,
+        "max": 79526,
+        "medianMiB": 0.076,
+        "minMiB": 0.076,
+        "maxMiB": 0.076
+      },
+      "abPreMax": {
+        "median": 80038,
+        "min": 79974,
+        "max": 80038,
+        "medianMiB": 0.076,
+        "minMiB": 0.076,
+        "maxMiB": 0.076
+      },
+      "maxWal": {
+        "median": 2167152,
+        "min": 2142432,
+        "max": 2167152,
+        "medianMiB": 2.067,
+        "minMiB": 2.043,
+        "maxMiB": 2.067
+      },
+      "retainedRows": {
+        "median": 126,
+        "min": 124,
+        "max": 126
+      },
+      "fixturePruned": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "productPruned": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "iterations": {
+        "median": 63,
+        "min": 62,
+        "max": 63
+      }
+    },
+    "empty": {
+      "rows": [
+        {
+          "iterations": 0,
+          "rss": 79429632,
+          "heapPost": 9012392,
+          "heapPre": 9038712,
+          "extPost": 3487660,
+          "extPreMax": 3487660,
+          "abPost": 79526,
+          "abPreMax": 79526,
+          "maxWal": 12392,
+          "retainedRows": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 0,
+          "rss": 78450688,
+          "heapPost": 9012536,
+          "heapPre": 9038856,
+          "extPost": 3487660,
+          "extPreMax": 3487660,
+          "abPost": 79526,
+          "abPreMax": 79526,
+          "maxWal": 12392,
+          "retainedRows": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 0,
+          "rss": 78692352,
+          "heapPost": 9012464,
+          "heapPre": 9038784,
+          "extPost": 3487660,
+          "extPreMax": 3487660,
+          "abPost": 79526,
+          "abPreMax": 79526,
+          "maxWal": 12392,
+          "retainedRows": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 0,
+          "rss": 79413248,
+          "heapPost": 9012392,
+          "heapPre": 9038712,
+          "extPost": 3487660,
+          "extPreMax": 3487660,
+          "abPost": 79526,
+          "abPreMax": 79526,
+          "maxWal": 12392,
+          "retainedRows": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        },
+        {
+          "iterations": 0,
+          "rss": 76890112,
+          "heapPost": 9012464,
+          "heapPre": 9038784,
+          "extPost": 3487660,
+          "extPreMax": 3487660,
+          "abPost": 79526,
+          "abPreMax": 79526,
+          "maxWal": 12392,
+          "retainedRows": 0,
+          "fixturePruned": 0,
+          "productPruned": 0,
+          "secretLeaks": 0
+        }
+      ],
+      "rss": {
+        "median": 78692352,
+        "min": 76890112,
+        "max": 79429632,
+        "medianMiB": 75.047,
+        "minMiB": 73.328,
+        "maxMiB": 75.75
+      },
+      "heapPost": {
+        "median": 9012464,
+        "min": 9012392,
+        "max": 9012536,
+        "medianMiB": 8.595,
+        "minMiB": 8.595,
+        "maxMiB": 8.595
+      },
+      "heapPre": {
+        "median": 9038784,
+        "min": 9038712,
+        "max": 9038856,
+        "medianMiB": 8.62,
+        "minMiB": 8.62,
+        "maxMiB": 8.62
+      },
+      "extPost": {
+        "median": 3487660,
+        "min": 3487660,
+        "max": 3487660,
+        "medianMiB": 3.326,
+        "minMiB": 3.326,
+        "maxMiB": 3.326
+      },
+      "extPreMax": {
+        "median": 3487660,
+        "min": 3487660,
+        "max": 3487660,
+        "medianMiB": 3.326,
+        "minMiB": 3.326,
+        "maxMiB": 3.326
+      },
+      "abPost": {
+        "median": 79526,
+        "min": 79526,
+        "max": 79526,
+        "medianMiB": 0.076,
+        "minMiB": 0.076,
+        "maxMiB": 0.076
+      },
+      "abPreMax": {
+        "median": 79526,
+        "min": 79526,
+        "max": 79526,
+        "medianMiB": 0.076,
+        "minMiB": 0.076,
+        "maxMiB": 0.076
+      },
+      "maxWal": {
+        "median": 12392,
+        "min": 12392,
+        "max": 12392,
+        "medianMiB": 0.012,
+        "minMiB": 0.012,
+        "maxMiB": 0.012
+      },
+      "retainedRows": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fixturePruned": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "productPruned": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "iterations": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      }
+    }
+  },
+  "boundary": "Short host fixtures (seconds) with forced GC per sample; not Android device heap/FPS/battery evidence."
+}

@@ -1,0 +1,20 @@
+{
+  "root": "/workspace/v14/soak",
+  "evidenceDir": "/workspace/v14/soak/docs/research/v14-soak/evidence",
+  "at": "2026-12-29T08:09:15.087Z",
+  "checks": {
+    "baselineExpected": true,
+    "gitStatus": {
+      "lines": 2,
+      "allowedOnly": true,
+      "unexpected": []
+    },
+    "evidenceFiles": 55,
+    "noSyntheticSecretsInEvidence": true,
+    "jsonValid": true
+  },
+  "jsonErrors": [],
+  "secretHits": [],
+  "status": "ok",
+  "productHead": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff"
+}

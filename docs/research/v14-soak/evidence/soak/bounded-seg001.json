@@ -1,0 +1,82 @@
+{
+  "tag": "bounded",
+  "mode": "bounded",
+  "segment": 1,
+  "pid": 5704,
+  "node": "v24.22.3",
+  "productRoot": "/workspace/v14/soak",
+  "dbPath": "/workspace/v14/soak/dsh-go/tooling/bunny-reliability/v14-soak/out/soak-v13/bounded.sqlite",
+  "requestedDurationMs": 900000,
+  "startedAt": 1798525631797,
+  "endedAt": 1798526531951,
+  "actualMs": 900154,
+  "iterations": 6734,
+  "errors": 0,
+  "errorList": [],
+  "fatal": null,
+  "features": {
+    "idempotent_create": 135,
+    "needs_review": 135,
+    "diagnostic_snapshot": 68,
+    "diagnostics": 3367,
+    "fixture_prune_calls": 135,
+    "iteration": 6734,
+    "failed": 1347,
+    "denied": 1347,
+    "expired": 1347,
+    "executed": 2558,
+    "pending_resolved": 3365,
+    "claimed_resolved": 3365
+  },
+  "cleanupApi": null,
+  "recoveredAtStart": 2,
+  "recoveredAcrossSegments": 2,
+  "secretChecks": 68,
+  "secretLeaks": 0,
+  "fixture": {
+    "createdRows": 13468,
+    "historyCreated": 6734,
+    "needsReviewCreated": 135,
+    "fixturePruned": 13345,
+    "productPruned": 0,
+    "pruneCalls": 135,
+    "capReached": false,
+    "retainedInMemory": 36,
+    "pendingTracked": 2,
+    "claimedTracked": 2,
+    "receiptRing": 32
+  },
+  "approvals": {
+    "total": 344,
+    "byState": {
+      "claimed": 2,
+      "completed_denied": 23,
+      "completed_executed": 29,
+      "completed_expired": 7,
+      "completed_failed": 7,
+      "completed_needs_review": 272,
+      "pending": 4
+    },
+    "pending": 4,
+    "claimed": 2,
+    "completed": 338,
+    "needsReview": 272,
+    "pendingExpired": 2
+  },
+  "sqlite": {
+    "dbBytes": 167936,
+    "walBytes": 4136512,
+    "shmBytes": 32768
+  },
+  "finalSample": {
+    "rss": 96432128,
+    "heapUsedBeforeGc": 10375048,
+    "heapUsedAfterGc": 10338240,
+    "externalBeforeGc": 4139445,
+    "externalAfterGc": 4139445,
+    "arrayBuffersBeforeGc": 215747,
+    "arrayBuffersAfterGc": 215747,
+    "fdCount": 24,
+    "activeResources": 0
+  }
+}

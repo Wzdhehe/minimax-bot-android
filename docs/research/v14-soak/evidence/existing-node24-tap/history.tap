@@ -1,0 +1,88 @@
+TAP version 13
+# Subtest: search only visible projections, authorized task and report, never tool bytes
+ok 1 - search only visible projections, authorized task and report, never tool bytes
+  ---
+  duration_ms: 11.441578
+  type: 'test'
+  ...
+# Subtest: calendar filtering, stable cursor under inserts, original and adjacent messages
+ok 2 - calendar filtering, stable cursor under inserts, original and adjacent messages
+  ---
+  duration_ms: 20.852792
+  type: 'test'
+  ...
+# Subtest: complete turns and summary cutoff stay protected, missing budget stays unknown
+ok 3 - complete turns and summary cutoff stay protected, missing budget stays unknown
+  ---
+  duration_ms: 4.998604
+  type: 'test'
+  ...
+# Subtest: stale preview, in-flight change, expiry and model change fail closed
+ok 4 - stale preview, in-flight change, expiry and model change fail closed
+  ---
+  duration_ms: 4.520294
+  type: 'test'
+  ...
+# Subtest: atomic removal only touches selected originals and copied quotes, retries are idempotent
+ok 5 - atomic removal only touches selected originals and copied quotes, retries are idempotent
+  ---
+  duration_ms: 3.917508
+  type: 'test'
+  ...
+# Subtest: removing a summarized message invalidates derived context atomically, never the independent ledger
+ok 6 - removing a summarized message invalidates derived context atomically, never the independent ledger
+  ---
+  duration_ms: 7.373356
+  type: 'test'
+  ...
+# Subtest: local asset deletion requires the opt-in ticket and rechecks both task and chat references
+ok 7 - local asset deletion requires the opt-in ticket and rechecks both task and chat references
+  ---
+  duration_ms: 5.683143
+  type: 'test'
+  ...
+# Subtest: default deletion preserves an exclusive copy and cannot be upgraded after commit
+ok 8 - default deletion preserves an exclusive copy and cannot be upgraded after commit
+  ---
+  duration_ms: 2.536267
+  type: 'test'
+  ...
+# Subtest: outside-only tickets cannot delete a current turn
+ok 9 - outside-only tickets cannot delete a current turn
+  ---
+  duration_ms: 5.053707
+  type: 'test'
+  ...
+# Subtest: archive opt-in, grace, pending review and single task isolation
+ok 10 - archive opt-in, grace, pending review and single task isolation
+  ---
+  duration_ms: 4.738094
+  type: 'test'
+  ...
+# Subtest: task titles prefer purpose, shorten tool requests and preserve names
+ok 11 - task titles prefer purpose, shorten tool requests and preserve names
+  ---
+  duration_ms: 0.366731
+  type: 'test'
+  ...
+# Subtest: byte cap keeps the boundary locked without hiding a complete recent turn
+ok 12 - byte cap keeps the boundary locked without hiding a complete recent turn
+  ---
+  duration_ms: 90.014402
+  type: 'test'
+  ...
+# Subtest: ID-backed quote survives deleting an identical neighbour but not its source
+ok 13 - ID-backed quote survives deleting an identical neighbour but not its source
+  ---
+  duration_ms: 3.033654
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 299.596878
