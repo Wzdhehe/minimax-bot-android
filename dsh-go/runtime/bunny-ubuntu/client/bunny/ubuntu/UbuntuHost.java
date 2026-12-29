@@ -22,6 +22,32 @@ public final class UbuntuHost {
         if(Files.isSymbolicLink(dir)) throw new IOException("unsafe_directory");
         return dir;
     }
+    // Main is the sole writer. A zero-byte opt-out marker survives process
+    // death and app updates but is not restored from another device's backup.
+    private static Boolean allowed;
+    private static Path marker(Context c){
+        return c.getNoBackupFilesDir().toPath().resolve("ubuntu-disabled");
+    }
+    private static boolean enabled(Context c){
+        if(allowed==null)allowed=Files.notExists(marker(c),LinkOption.NOFOLLOW_LINKS);
+        return allowed;
+    }
+    private static void configure(Context c,boolean enable) throws IOException {
+        if(enabled(c)==enable)return;
+        synchronized(current==null ? UbuntuHost.class : current){
+            if(current!=null && current.occupied())throw new IOException("busy");
+            persist(c,enable);
+        }
+    }
+    private static void persist(Context c,boolean enable) throws IOException {
+        if(enable)Files.delete(marker(c));
+        else Files.createFile(marker(c));
+        allowed=enable;
+        // A command which already obtained the old reference either opened a
+        // slot before this change (busy) or must see a closed broker.
+        shutdown();
+        last="";
+    }
     private static String checkedApk;
     private static void checkBundle(Context c) throws IOException {
         if(!c.getPackageName().endsWith(".bunny.preview") || Build.VERSION.SDK_INT<29 ||
@@ -62,8 +88,20 @@ public final class UbuntuHost {
     }
     public static JSONObject command(Context c,JSONObject body,BooleanSupplier cancelled) {
         try {
-            TaskBroker b=broker(c,"status".equals(body.optString("ubuntu")));
-            if(b==null)return TaskBroker.idleStatus(body);
+            String op=body.optString("ubuntu");
+            TaskBroker b;
+            synchronized(UbuntuHost.class){
+                if(!enabled(c)){
+                    if(op.equals("status"))return TaskBroker.idleStatus(body).put("available",false);
+                    return new JSONObject().put("ubuntu",true).put("ok",false).put("error","disabled");
+                }
+                b=broker(c,!op.equals("open"));
+            }
+            if(b==null){
+                JSONObject idle=TaskBroker.idleStatus(body);
+                if(op.equals("status") || !idle.optBoolean("ok"))return idle;
+                return idle.put("ok",false).put("error","workspace_lost");
+            }
             JSONObject r=b.command(body,cancelled);
             if(!r.optBoolean("ok"))last=r.optString("error","worker_failed");
             else if("run".equals(body.optString("ubuntu")))last="";
@@ -76,12 +114,17 @@ public final class UbuntuHost {
     /** Only called via the UI platform channel. Never route these names through command. */
     public static synchronized Map<String,Object> control(Context c,String op,String session,String id,String proof,String mode) throws Exception {
         Map<String,Object> m=new HashMap<>();
+        if(op.equals("enable") || op.equals("disable")){
+            configure(c,op.equals("enable"));
+            op="status";
+        }
+        m.put("enabled",enabled(c));
         TaskBroker b;
         if(current==null && (op.equals("automatic") || op.equals("grantTask") || op.equals("review") || op.equals("approve") || op.equals("revoke")))
             throw new IOException("approval_expired");
-        try { b=broker(c,op.equals("status") || op.equals("release")); }
+        try { b=broker(c,true); }
         catch(Exception e){
-            if(!"status".equals(op))throw e;
+            if(!"status".equals(op) && !"capability".equals(op))throw e;
             m.put("available",false); m.put("error",reason(e));return m;
         }
         switch(op){
@@ -91,7 +134,12 @@ public final class UbuntuHost {
             case "approve": b.approve(session,id,proof);return m;
             case "revoke": b.revoke(session,id);return m;
             case "release": if(b!=null)b.release();break;
-            case "clear": b.clearCache(root(c).resolve("cache"));break;
+            case "clear":
+                Path cache=root(c).resolve("cache");
+                if(b==null)TaskBroker.clearIdleCache(cache);
+                else b.clearCache(cache);
+                break;
+            case "capability": m.put("available",true);return m;
             case "status": break;
             default: throw new IOException("unknown_operation");
         }

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import '../bunny_tasks.dart';
+import 'ubuntu.dart' show ubuntuSettingsRevision;
 
 /// Keep the file action out of builds that do not contain local processing.
 class TaskFilesAction extends StatefulWidget {
@@ -22,13 +23,25 @@ class _TaskFilesActionState extends State<TaskFilesAction> {
   @override
   void initState() {
     super.initState();
+    ubuntuSettingsRevision.addListener(check);
     check();
   }
 
+  @override
+  void dispose() {
+    ubuntuSettingsRevision.removeListener(check);
+    super.dispose();
+  }
+
   Future<void> check() async {
+    final revision = ubuntuSettingsRevision.value;
+    if (available) setState(() => available = false);
     try {
-      final info = await const MethodChannel('bunny/ubuntu').invokeMapMethod<String, dynamic>('status');
-      if (mounted && info?['available'] == true) setState(() => available = true);
+      final info = await const MethodChannel('bunny/ubuntu').invokeMapMethod<String, dynamic>('capability');
+      if (mounted && revision == ubuntuSettingsRevision.value &&
+          info?['available'] == true && info?['enabled'] != false) {
+        setState(() => available = true);
+      }
     } catch (_) {
       // Unsupported or missing platform channel.
     }

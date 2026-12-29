@@ -115,3 +115,41 @@ test('first plan failure immediately frees the slot without an execution',async(
   await assert.rejects(task.plan(card),/invalid_request/);
   assert.deepEqual(sent,['status','open','plan','release']);
 });
+
+test('disabled status removes tools and invalidates a retained approval without a run or release RPC',async()=>{
+  const sessions=createUbuntuSessions(), sent=[];
+  let available=true;
+  const client={async stream({web,onEvent}){
+    sent.push(web.ubuntu);
+    onEvent({web:{ubuntu:true,ok:true,available,lease:web.ubuntu==='open'?'L':''}});
+  }};
+  const connect=()=>sessions.connect({client,model:{},session:'t',attachments:{items:[]},resolveSkill:()=>{}});
+  const original=await connect();
+  assert(original.tools.some(t=>t.name==='ubuntu_skill'));
+  const targetVersion=await original.plan(card);
+  available=false;
+  assert.equal(await connect(),null);
+  const replay=JSON.parse(await original.execute({...card,allow:true,targetVersion}));
+  assert.equal(replay.error,'workspace_lost');
+  await sessions.release('t');
+  assert.deepEqual(sent,['status','open','plan','status']);
+  available=true;
+  assert((await connect()).tools.some(t=>t.name==='python'));
+});
+
+test('only a host-confirmed missing APK capability is sticky, not disabled, errors or leases',async()=>{
+  for(const error of ['not_bundled','unsupported_device','disabled','invalid_bundle','unavailable']){
+    let count=0;
+    const client={async stream({onEvent}){
+      count++;
+      onEvent({web:{ubuntu:true,ok:false,error}});
+    }};
+    const sessions=createUbuntuSessions();
+    for(let i=0;i<100;i++)
+      assert.equal(await sessions.connect({client,model:{},session:String(i)}),null);
+    assert.equal(count,['not_bundled','unsupported_device'].includes(error)?1:100);
+    const aborted=AbortSignal.abort();
+    await assert.rejects(sessions.connect({client,model:{},session:'cancel',signal:aborted}),{name:'AbortError'});
+    assert.equal(count,['not_bundled','unsupported_device'].includes(error)?1:100);
+  }
+});

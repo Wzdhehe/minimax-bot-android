@@ -9,6 +9,37 @@ import 'bunny_test_support.dart';
 
 void main() {
   const channel = MethodChannel('bunny/ubuntu');
+  testWidgets('toggle persists on page reopen and invalidates mounted file actions', (tester) async {
+    var enabled = true;
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'disable') enabled = false;
+      if (call.method == 'enable') enabled = true;
+      return {'enabled': enabled, 'available': true};
+    });
+    await tester.pumpWidget(bunnyApp(Scaffold(
+      appBar: AppBar(actions: [TaskFilesAction(session: 's', call: (_, [body]) async => {})]),
+      body: const UbuntuSettingsTile(),
+    )));
+    await tester.pumpAndSettle();
+    final files = find.byKey(const Key('bunny.task.ubuntuInputs'));
+    expect(files, findsOneWidget);
+    for (final before in [true, false]) {
+      await tester.tap(find.byType(UbuntuSettingsTile));
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const Key('bunny.ubuntu.enabled'));
+      expect(tester.widget<SwitchListTile>(toggle).value, before);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(enabled, !before);
+      Navigator.of(tester.element(toggle)).pop();
+      await tester.pumpAndSettle();
+      expect(files, enabled ? findsOneWidget : findsNothing);
+    }
+    expect(calls.where((op) => op == 'capability'), hasLength(3));
+    expect(calls, isNot(contains('release')));
+  });
   testWidgets('no image: explains disabled state', (tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       channel,
@@ -34,6 +65,7 @@ void main() {
     });
     await tester.pumpWidget(bunnyApp(const UbuntuPage()));
     await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged, isNull);
     expect(find.text('1.0 MiB'), findsOneWidget);
     await tester.tap(find.text('清理镜像缓存'));
     expect(calls, ['status']);

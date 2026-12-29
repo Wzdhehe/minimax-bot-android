@@ -223,6 +223,9 @@ public final class TaskBroker implements AutoCloseable {
     public synchronized void release() { if(active!=null)retire(active,"cancelled"); }
     public synchronized void clearCache(Path dir) throws IOException {
         require(active==null,"busy");
+        clearIdleCache(dir);
+    }
+    static void clearIdleCache(Path dir) throws IOException {
         if(!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS))return;
         try(DirectoryStream<Path> rows=Files.newDirectoryStream(dir)){
             for(Path row:rows)if(Files.isRegularFile(row,LinkOption.NOFOLLOW_LINKS) &&

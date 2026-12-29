@@ -6,6 +6,9 @@ import '../../l10n/l10n.dart';
 
 const _channel = MethodChannel('bunny/ubuntu');
 
+// Invalidates mounted task actions even if settings was popped mid-write.
+final ubuntuSettingsRevision = ValueNotifier<int>(0);
+
 bool isUbuntuTool(String? name) => const {
   'bash',
   'python',
@@ -115,9 +118,11 @@ class _UbuntuPageState extends State<UbuntuPage> {
     setState(() => busy = true);
     try {
       final data = await _channel.invokeMapMethod<String, dynamic>(op);
+      if (op == 'enable' || op == 'disable') ubuntuSettingsRevision.value++;
       if (mounted) setState(() => state = data);
-    } catch (_) {
-      if (mounted) setState(() => state = {...?state, 'error': op == 'status' ? 'unavailable' : 'busy'});
+    } catch (error) {
+      final code = error is PlatformException ? error.code : 'unavailable';
+      if (mounted) setState(() => state = {...?state, 'error': code});
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -148,7 +153,12 @@ class _UbuntuPageState extends State<UbuntuPage> {
     final data = state;
     final available = data?['available'] == true;
     final active = data?['occupied'] == true;
-    final reason = data?['error'];
+    final enabled = data?['enabled'] != false;
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final wait = zh
+        ? '环境使用中，请等待任务结束或确认释放后再关闭。'
+        : 'Wait for the task to finish or confirm release before disabling.';
+    final reason = data?['error'] == 'busy' ? wait : data?['error'];
     return Scaffold(
       appBar: AppBar(
         title: Text(l.ubuntuTitle),
@@ -169,7 +179,7 @@ class _UbuntuPageState extends State<UbuntuPage> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(available ? Icons.terminal : Icons.info_outline),
-                title: Text(available ? l.ubuntuReady : l.ubuntuUnavailable),
+                title: Text(!available ? l.ubuntuUnavailable : enabled ? l.ubuntuReady : (zh ? '已关闭' : 'Disabled')),
                 subtitle: Text(
                   available ? "Ubuntu ${data['ubuntu']} · Python ${data['python']}" : l.ubuntuRequirements,
                 ),
@@ -177,6 +187,14 @@ class _UbuntuPageState extends State<UbuntuPage> {
             if (reason is String && reason.isNotEmpty)
               SelectableText(reason, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             if (available) ...[
+              SwitchListTile(
+                key: const Key('bunny.ubuntu.enabled'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(zh ? '允许使用 Ubuntu' : 'Allow Ubuntu'),
+                subtitle: Text(active ? wait : (zh ? '仅在获批执行时启动' : 'Starts only on approved execution')),
+                value: enabled,
+                onChanged: busy || active ? null : (value) => _call(value ? 'enable' : 'disable'),
+              ),
               const Divider(),
               ListTile(
                 contentPadding: EdgeInsets.zero,

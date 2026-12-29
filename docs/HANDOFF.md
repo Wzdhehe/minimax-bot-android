@@ -1465,3 +1465,12 @@ fix/v13-permission-runtime 的 Node、原生与 Flutter 提交需要成套接入
 ## V13 B 插件性能与资源
 
 基于 59452f24，独立分支 fix/v13-plugin-performance。账号隔离派生索引、按需解压、市场分页及版本批处理、连接器惰性列表。合并时同步重打 mobile.generated.mjs，不提交生成物。首次索引迁移仍需完整解析，1000 项单独进出复测每轮中位增加约 5 ms，GC 后未见市场页面残留。测试范围、限制、真机待测见 [V13 性能报告](qa/v13-plugin-performance.md)。
+
+## V14 CodexA-guest · 原生门控与任务调用
+从 fix/v13-combined 20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff 独立开发 fix/v14-guest。Bunny Preview Main 独占 noBackupFilesDir/ubuntu-disabled，默认允许，只有前台设置通道能写。占用时拒绝关闭，确认释放仍走原路径。任务 status 不可用即不提供工具，动态开关、租约及授权不缓存。Node 专项 27/27，Linux Preview 主聊集成、API35 Java/Kotlin 编译、宿主模拟与 Linux ARM64 QEMU 双命令单次开机已过。详细接口及后续验证见 docs/qa/v14-guest.md。未打包，Android 实机绑定及能耗未知。
+
+## V14 CodexA-guest · 设置与工具目录
+UbuntuPage 保持原入口，增加允许使用 Ubuntu 开关、忙时提示及失效通知，任务文件按钮只查 capability。B 移动原入口即可，主控不需要增加通用轮询、传递配置或改 bunny-preview.mjs。Flutter 10/10，真实协调器 + 合成模型验证任务工具目录 34 → 23 → 34，除 Guest 外逐项一致。Linux QEMU 获批后执行和取消已通过。手机实测仍需后续验收。
+
+## V14 CodexA-guest · 验收收尾
+被测产品 dc5d18d9cd72a51b227695b1f9e334e184c8822c。Node 27/27、Flutter 10/10、静态分析、宿主四个期限与真实 Linux QEMU 崩溃恢复均通过。长集成首次外层超时，复测退出 0。完整记录见 docs/qa/v14-guest.md。合入时保持原生、Node 和 Flutter 同版，Android 实际绑定次数与能耗 UNKNOWN。
