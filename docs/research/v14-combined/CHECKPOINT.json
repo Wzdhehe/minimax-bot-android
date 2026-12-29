@@ -1,0 +1,234 @@
+{
+  "task": "Bunny Android V14 · MCode9-combined · 第二阶段 V14 联合复验",
+  "date_utc": "2026-12-29",
+  "role": "云 MCode 独立验收员",
+  "repository": "Wzdhehe/minimax-bot-android",
+  "baseline": {
+    "branch": "fix/v13-combined",
+    "ref": "origin/fix/v13-combined",
+    "sha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+    "role": "仅对照"
+  },
+  "target": {
+    "branch": "fix/v14-combined",
+    "ref": "origin/fix/v14-combined",
+    "sha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+    "tree": "c85bf86b74d37ea5595a85c67500aeea2f1d77e2",
+    "parent": "7be66b41c0dfb5a7dcb072ad9f6d3a3abf45e47a",
+    "diff_vs_baseline": "58 files changed, 2269 insertions(+), 269 deletions(-)"
+  },
+  "ancestors_verified": {
+    "A_guest": "3db012515621e8c73701912fb51b042ad2f81467",
+    "B_settings": "0d04e47d6250a221b681f1b7483b5058c6b8f50d",
+    "C_android_callback": "71522cf5098c1e3c85d59bc76082d322bf981825",
+    "main_chat_activity": "4c57d65378691d42f53615860974d1e86977915c",
+    "method": "git merge-base --is-ancestor <commit> f411d72ff246aa0153a8c7fa5c9ff3a6771451bf (all exit 0)",
+    "evidence": "dsh-go/tooling/bunny-reliability/v14-combined/evidence/ancestors.txt"
+  },
+  "qa_branch": "qa/v14-combined",
+  "worktree": "/workspace/v14/combined",
+  "tools": {
+    "node": "v24.22.3",
+    "node_path": "/workspace/v14/node24/bin/node",
+    "jdk": "17.0.21.1 (JVM fixture only)",
+    "kotlin": "2.4.0 (JVM fixture only)",
+    "junit": "4.13.2",
+    "python": "3.11.2",
+    "git": "2.39.5",
+    "sqlite": "node:sqlite built-in"
+  },
+  "scope": {
+    "added_directories": [
+      "docs/research/v14-combined/",
+      "dsh-go/tooling/bunny-reliability/v14-combined/"
+    ],
+    "product_files_changed": false,
+    "old_tests_or_assertions_changed": false,
+    "pins_signatures_ci_locks_or_apk_changed": false,
+    "pr_created": false,
+    "qa_or_combined_branch_merged": false,
+    "temp_artifacts_removed_before_commit": [
+      "dsh-go/tooling/bunny-plugins/node_modules symlink",
+      "dsh-go/tooling/mobile-runtime-bundle/node_modules symlink",
+      "dsh-go/tooling/bunny-plugins/*.generated.mjs symlinks",
+      "dsh-go/tooling/bunny-plugins/mobile-notices.generated.txt symlink",
+      "dsh-go/tooling/bunny-reliability/v12-combined-final/ temp copy",
+      "dsh-go/tooling/bunny-reliability/v14-transport/ temp copy"
+    ]
+  },
+  "plugin_build": {
+    "dir": "/workspace/v14/plugin-build-v14",
+    "upstream_official_head": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "upstream_webui_head": "78ff70e617f6a778b799f2759d4b362de9fa512f",
+    "sha256": {
+      "mobile.generated.mjs": "0ac4b51e5d8f5d6a47998b9b22df4fd75d843d2eec6e6cfa3106b7b9ede5ffca",
+      "bunny-plugins.generated.mjs": "5035b36f0a074fce933a0a2261607f596127ff0814d06df9875e5c7fc841a7ea",
+      "account-core.generated.mjs": "06b89a5754f2e78a3e15b0675a0ab6b826d9ee8b832f811768d2844c04b8d5f4",
+      "bunny-account.generated.mjs": "aa6c1245419aee21bffe13b2aed303fa98a1144ef9daf114eb33cd0e5694186c",
+      "official.generated.mjs": "9d9e024bb2309c46032d10c34ab1f0b65559a8a10945a37ddb93cde77c9626fc",
+      "mobile-notices.generated.txt": "2f95e04b8a78f071e9216c7290f3513622f4e0db8561fc6e1f57690d723a9873"
+    }
+  },
+  "results": {
+    "activity_probe": { "v14": "26/26", "v13_control": "26/26 but activity:null (feature absent)", "notes": "9 scenarios; send_to_user 2 parts -> progress 0->2, 1 publish (2 parts), 2 patches; duplicate no resend; SSE 3 tokens progress=0; poll 14/10/700 unchanged" },
+    "test_bunny_activity": "4/4",
+    "refresh_probe": { "v14": "11/11", "v13_control": "6/6 reproduces old defects", "notes": "virtual clock/source model only; bunny_v14_refresh_test.dart NOT run (no Flutter/Dart)" },
+    "display_qa": {
+      "original_v14": "behavior 12/12, repro 3/5 (repro-03 and repro-05 old-shape false positives)",
+      "adapted_v13_baseline": "12/12 + repro 0/5 (expected red)",
+      "adapted_v14": "12/12 + repro 5/5"
+    },
+    "notify_wake_probe": {
+      "v14": "23/23",
+      "v13_control": "18/23",
+      "sql_counts_v14": { "0_items": "0 SQL / 0 status", "1_item": "2 SQL / 1 status", "64_items": "2 SQL / 1 status", "256_items": "2 SQL / 1 status (V13 state query 257)" },
+      "other": "expired pending->expired, runtime failed permission_expired, wake=false; hidden account excluded; missing row init once; immediate status change 1 state per round"
+    },
+    "notify_qa": { "node": "6/6", "android_fixture": "18 pass + A15 fail (expected=1 actual=2)", "kotlin_existing": "24/24", "benchmarks": "recorded in evidence (JVM/Node only, not device)" },
+    "transport": {
+      "original_v14": "9 sections ok, wall 12,423 ms, runs=5; static 14/15 (stale literal); FD 1..64 pass; 65 boundary 64/65 + ingress bot_transport_unavailable",
+      "adapted_busy_probe": { "v13": "2/5 (expected red)", "v14": "5/5" },
+      "progress_token_amplification_repro_v14": "exit 1 (DEF-V14T-01 open; 60s/120 tokens: 407 requests, 1,324,696 B)"
+    },
+    "guest": {
+      "node_tests": "27/27 (duration_ms 500.87)",
+      "gate": "exit 0 (late release created directory=false; start calls=0 boots=0 asset reads=0; restart passed)",
+      "probes": "enabled [1.814,5.211]ms, disabled [0.734,9.074]ms, not_bundled 1000x only 1 call [0.525,0.766]ms",
+      "contract_note": "OBS-V14C-01: V14 default opt-out (enabled) vs V13 preset D0 default disabled"
+    },
+    "phone": {
+      "adapted_v13_baseline": "EXPECTED_RED_GREEN (must-fix 0/10, guards 13/13)",
+      "adapted_v14": "ALL_GREEN (must-fix 10/10, guards 13/13)",
+      "original_v14": "must-fix 10/10, guards 9/13, exit 2 (NEG-G01/G10/G11/G12 old scheduleWithFixedDelay literal false positives)",
+      "adapted_self_test": "12/12",
+      "PhoneTickerTest_jvm": "OK (4 tests)"
+    },
+    "mcode8": {
+      "t01": "2/2",
+      "t02": "0/4 failure retention_api_missing (expected red, DEF-V14SOAK-001; not counted as pass)",
+      "t03": "4/4",
+      "store_open_v14": { "empty_30": "external +393,256 B / arrayBuffers +393,216 B", "plugin_30": "external +1,114,152 B (matches control)" },
+      "memfs_witness": { "rm_read_30": "external +393,256 B / arrayBuffers +393,216 B; fileInodes 30; bufferBytes 122,880", "unlink_control": "external +40 B / arrayBuffers 0" },
+      "store_attribution": "growth linear 30->120, same-instance list +40/0, owner-switch +720,936/+720,896, WeakRefs all alive, db.close() no drop; root cause memfs 4.51.1 rm/rmdir only deleteLink"
+    },
+    "v12_rerun": { "run_all": "9 files, 25/25 pass", "run_regression": "13 suites, 172/172 pass (V12 recorded 169; V14 +3)", "semantic_notes": "see 12-V12-RERUN.md" },
+    "existing_and_host": { "run_existing": "10 suites 86/86 (4,020 ms)", "run_v13_host": "51 files 608/608 (21,588 ms)", "test_bunny_activity": "4/4" },
+    "soak": {
+      "tool": "qa/v14-soak @ 8233f3d71e38adc4afaa6dfb31cdf786cef037dd (--root=/workspace/v14/combined; QA tool not merged)",
+      "runner": "Node v24.22.3, launcher 7 segments per arm, fresh process per segment, same SQLite file, 15s sampling, max-rate=9",
+      "arms": {
+        "bounded": { "completed_s": 5520.149, "wall_span_s": 5704.951, "segments": 7, "iterations": 44277, "errors": 0, "secret_checks": 446, "secret_leaks": 0, "recovered": 12, "approvals_final": 950, "fixture_retained_final": 950, "sqlite_db_final_bytes": 454656, "sqlite_wal_max_bytes": 4177712, "rss_after_gc_first_mib": 82.13, "rss_after_gc_last_mib": 90.42, "rss_after_gc_max_mib": 92.88, "heap_after_gc_first_mib": 9.42, "heap_after_gc_last_mib": 9.80, "external_after_gc_bytes": 4139445, "arraybuffers_after_gc_bytes": 215747, "fd": 24, "active_resources": 0, "cleanup": "fixture-side fallback only (cleanupApi=null, productPruned=0; DEF-V14SOAK-001)" },
+        "no-cleanup": { "completed_s": 5520.206, "wall_span_s": 5705.577, "segments": 7, "iterations": 44225, "errors": 0, "secret_checks": 444, "secret_leaks": 0, "recovered": 12, "approvals_final": 88450, "fixture_retained_final": 88450, "sqlite_db_final_bytes": 34639872, "sqlite_wal_max_bytes": 4136512, "rss_after_gc_first_mib": 83.28, "rss_after_gc_last_mib": 92.64, "rss_after_gc_max_mib": 98.61, "heap_after_gc_first_mib": 9.41, "heap_after_gc_last_mib": 9.79, "external_after_gc_bytes": 4139445, "arraybuffers_after_gc_bytes": 215747, "fd": 24, "active_resources": 0, "note": "88,450 retained approval rows grow SQLite file to 33.04 MiB; JS heap/external flat; not a memory leak" },
+        "empty": { "completed_s": 5520.435, "wall_span_s": 5705.756, "segments": 7, "iterations": 0, "errors": 0, "approvals_final": 0, "sqlite_db_final_bytes": 12288, "rss_after_gc_first_mib": 82.49, "rss_after_gc_last_mib": 87.79, "heap_after_gc_first_mib": 9.41, "heap_after_gc_last_mib": 9.51, "external_after_gc_bytes": 4139445, "arraybuffers_after_gc_bytes": 215747, "fd": 24, "active_resources": 0 }
+      },
+      "start_utc": "2026-12-29T12:04:02.239Z",
+      "end_utc": "2026-12-29T13:39:07.190Z",
+      "interruption": "approx 181 s (13:04:05Z-13:07:06Z): QA cleanup removed temp mobile-runtime-bundle/node_modules symlink; segment 4 launch failed 3x ERR_MODULE_NOT_FOUND (no product error, no samples lost); restored link and resumed cumulative 3600s to 5520s",
+      "v13_92min_data_used_for_v14": false,
+      "summary_file": "dsh-go/tooling/bunny-reliability/v14-combined/evidence/soak-analysis.json"
+    }
+  },
+  "defects": [
+    {
+      "id": "DEF-V14T-01",
+      "severity": "P1",
+      "status": "open (V14 unfixed)",
+      "summary": "Dart per-token full /state + inbox amplification; idle backoff reset",
+      "files": "dsh-go/app/lib/bunny/bunny_home.dart:1117,1305-1312,1387,1400-1405,1481-1489",
+      "repro": "qa/v14-transport repro/progress-token-amplification.mjs (V14 exit 1): 60s/120 tokens -> 407 requests, 1,324,696 B (state 121/1,295,520; inbox 120/13,680; progress 154/14,476; notifications 12/1,020)",
+      "expected": "Token stream must not trigger full /state+inbox reload per token; backoff stays effective",
+      "actual": "Each progress token triggers full /state and immediate inbox reload"
+    },
+    {
+      "id": "DEF-V14C-001",
+      "severity": "P2 (suggested)",
+      "status": "open (root cause identified; not a V14 regression; V14 does not modify bunny-plugins)",
+      "summary": "memfs 4.51.1 rm/rmdir only deleteLink, retaining inodes/buffers; plugin store reopen grows external/arrayBuffers linearly",
+      "files": "dsh-go/tooling/bunny-plugins/mobile.generated.mjs:2220-2225 (rmdir), 2226-2241 (rm) vs 2113-2123 (unlink); mobile.mjs:300,72,336; archive.mjs:198; owner-store.mjs:56-95; bunny-preview.mjs:497",
+      "repro": "dsh-go/tooling/bunny-reliability/v14-combined/repro/DEF-V14C-001.md; tests/memfs-rm-witness.mjs --mode=rm-read --opens=30 -> deltaExternal +393,256 B, deltaArrayBuffers +393,216 B, fileInodes 30, bufferBytes 122,880; unlink-control +40/0; probe-store-open empty +393,256, plugin +1,114,152",
+      "expected": "rm/rmdir releases inode and buffer; reopen external/arrayBuffers return near zero",
+      "actual": "Inodes/buffers retained; ~13,108.5 B/open empty and ~37,138 B/open with one demo plugin; db.close()+GC does not drop"
+    },
+    {
+      "id": "DEF-V14-01",
+      "severity": "P2",
+      "status": "open (V14 unfixed)",
+      "summary": "Notification duplicate-delivery window if process killed before persist; A15 still red",
+      "files": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyNotifications.kt:44-48 (apply()), 125-139 (show before persist); harness v14-notify android/harness/Harness.kt:702-715",
+      "repro": "qa/v14-notify run-all.sh --android-only --only A15: expected=1 actual=2",
+      "expected": "After abrupt kill before persist, restart must not show duplicate (shows=1)",
+      "actual": "shows=2"
+    },
+    {
+      "id": "DEF-V14SOAK-001",
+      "severity": "P3",
+      "status": "open (V14 unfixed)",
+      "summary": "Approval history retention cleanup API missing; MCode8 t02 0/4",
+      "files": "qa/v14-soak tests/t02-approval-retention.mjs:24,170 (retention_api_missing)",
+      "repro": "MCode8 run-tests.mjs t02 (0/4 retention_api_missing); V14 soak bounded falls back to fixture-side cleanup (productPruned=0)",
+      "expected": "Retention/limit cleanup API available",
+      "actual": "API missing"
+    }
+  ],
+  "observations": [
+    { "id": "OBS-V14C-01", "summary": "Ubuntu default is opt-out (enabled=true when marker absent; UbuntuHost.java:27-35), inconsistent with V13 QA preset contract D0 'default disabled'", "action": "Main control must confirm or change default + migration and rerun D0-D11" },
+    { "id": "OBS-V14C-02", "summary": "Old V13 QA tools false positives on V14 source shape: transport static stale literal + old busy fixture; display original repro-03/05; Phone original guard literals scheduleWithFixedDelay", "action": "Use preserved originals + adapted copies; not product regressions" },
+    { "id": "OBS-V14C-03", "summary": "V12 tool TAP parser returns 0/0 under Node 24 spec reporter; actual ✔ counts 25/25", "action": "Tooling compatibility only; verified by ✔ count" },
+    { "id": "OBS-V14C-04", "summary": "All 8 V13 QA branches had only V13-baseline results and V13 92-min soak data; not used as V14 conclusions", "action": "This report is the first V14 combined verification" }
+  ],
+  "recommendation": {
+    "device_acceptance": "CONDITIONAL GO to controlled ARM64 Bunny Preview device acceptance",
+    "production_release": "NOT RECOMMENDED / not ready; if gate requires P1=0, current candidate MUST NOT ship until DEF-V14T-01 fixed or waived in writing",
+    "must_verify_on_device": [
+      "DEF-V14T-01 and DEF-V14-01 / DEF-V14C-001 retests",
+      "cross-page settings override handback",
+      "background/lock-screen/AlarmManager/Doze notifications",
+      "real scroll refresh rate/FPS and Ubuntu disable old-approval behavior",
+      "Phone disable on Android runtime",
+      "real network disconnect/reconnect",
+      "account isolation and MCode8 long-run store reopen memory"
+    ],
+    "main_wiring_requirements": "See docs/research/v14-combined/15-RECOMMENDATION-MAIN-WIRING.md (9 items: activity/progress/refresh/notify/history/phone/ubuntu/plugins/boundaries)"
+  },
+  "untested_blocked": {
+    "flutter_dart": "BLOCKED (no Flutter/Dart SDK): bunny_activity_test.dart, bunny_v14_refresh_test.dart, bunny_v14_settings/navigation/ubuntu_test.dart, render 10 scenarios, existing Flutter regressions, dart analyze",
+    "android_build": "BLOCKED (no Android SDK/NDK/Gradle/adb/signing): V14 ARM64 Bunny Preview APK, full Kotlin compile, 16 KiB alignment, Preview Debug contract, release APK (must not publish)",
+    "android_runtime_device": "BLOCKED (no device/emulator): WebView takeover/settings handback, notification channels/lock screen/Doze/battery, real AlarmManager/WorkManager wakeups, accessibility/Binder/Shizuku, real refresh rate/FPS/touch latency/power/thermal, real network recovery, process kill restart, account switch UI, first launch/first frame",
+    "ubuntu_guest_full": "NOT RUN/BLOCKED: D0-D11 full contract, Java Grants(30/45/60/120s)/Deadlines/CacheTest, real Linux QEMU live.mjs, Flutter bunny_ubuntu_test.dart, catalog.mjs",
+    "mcode8_plugin_path": "Plugin-mode extra ~24 KB/open has source-path + attribution support but no separate plugin-ZIP memfs witness; real APK not run",
+    "explicitly_not_counted_as_pass": [
+      "t02-approval-retention 0/4 (retention_api_missing)",
+      "notify Android A15 fail",
+      "transport original static stale literal and old busy repro false positive",
+      "display original repro-03/05 failures on V14 (old shape assumptions)",
+      "phone original 4 guard false positives on V14 (old literal)",
+      "V13 92-minute soak data",
+      "any skipped/non-executed/static-only item",
+      "host CPU/frame callback/timer counts/MHz/JVM benchmarks are NOT phone power/wakeups/FPS"
+    ]
+  },
+  "evidence": {
+    "dir": "dsh-go/tooling/bunny-reliability/v14-combined/evidence",
+    "index": "dsh-go/tooling/bunny-reliability/v14-combined/evidence/INDEX.md",
+    "sha256sums": "dsh-go/tooling/bunny-reliability/v14-combined/evidence/SHA256SUMS",
+    "files": 45,
+    "sanitized": true,
+    "no_secrets_or_user_data": true
+  },
+  "docs": {
+    "index": "docs/research/v14-combined/README.md",
+    "executive_summary": "docs/research/v14-combined/00-EXECUTIVE-SUMMARY.md",
+    "scenarios": "docs/research/v14-combined/02-SCENARIO-STATUS.md",
+    "defects": "docs/research/v14-combined/13-DEFECTS-OBSERVATIONS.md",
+    "untested_blocked": "docs/research/v14-combined/14-UNTESTED-BLOCKED.md",
+    "recommendation_main_wiring": "docs/research/v14-combined/15-RECOMMENDATION-MAIN-WIRING.md",
+    "reproduce_evidence": "docs/research/v14-combined/16-REPRODUCE-EVIDENCE.md"
+  },
+  "delivery": {
+    "status": "pending_commit_push",
+    "branch": "qa/v14-combined",
+    "force_push": false,
+    "pr_created": false,
+    "combined_branch_merged": false
+  }
+}
