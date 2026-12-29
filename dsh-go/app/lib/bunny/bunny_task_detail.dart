@@ -74,9 +74,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   int _cursor = 0;
   bool _hasMore = false;
   int _olderThrough = 0;
-  final _scroll = ScrollController();
+  final _scroll = ScrollController(keepScrollOffset: false);
   final _showBottom = ValueNotifier(false);
   _TaskRows? _rows;
+  Key? _pivot;
+  int _revision = 0;
+  bool _seeking = false;
 
   final _unread = BunnyUnread();
   final _anchors = <String, BuildContext>{};
@@ -84,39 +87,88 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   Timer? _clearHighlight;
   int _seek = 0;
 
-  Future<void> _locateTaskMessage(String id) async {
+  void _cancelJump() {
+    _seek++;
+    _seeking = false;
+    _clearHighlight?.cancel();
+    _highlight.value = null;
+  }
+
+  Future<void> _locateTaskMessage(String id, {bool unread = false}) async {
     final ticket = ++_seek;
-    // Jump through the lazy list using only currently mounted anchors.
-    for (var attempt = 0; attempt < 32; attempt++) {
-      if (!mounted || ticket != _seek || !_scroll.hasClients) return;
-      final anchor = _anchors[id];
-      if (anchor != null && anchor.mounted) {
-        await Scrollable.ensureVisible(anchor, alignment: .4);
-        if (!mounted || ticket != _seek) return;
-        _highlight.value = id;
-        _clearHighlight?.cancel();
-        _clearHighlight = Timer(const Duration(milliseconds: 1600), () => _highlight.value = null);
-        if (_unread.boundary.value == id) _unread.count.value = 0;
+    final generation = _generation;
+    bool valid() => mounted && !_hidden && !_covered && ticket == _seek && generation == _generation;
+    _seeking = true;
+    try {
+      final plan = _rows;
+      if (plan == null || !_scroll.hasClients) return;
+      var target = unread ? plan.byEvent[id] : plan.byMessage[id];
+      if (target == null && !unread && _olderThrough > 0 && !_loadingMore) {
+        await _findEarlierMessage(id, valid);
+        if (!valid()) return;
+        target = _rows?.byMessage[id];
+      }
+      if (target == null) throw const FormatException();
+      final eventId = target.item.id;
+      if (!_anchors.containsKey(eventId)) {
+        final key = target.key;
+        setState(() {
+          _pivot = key;
+          _revision++;
+        });
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (!valid()) return;
+      final anchor = _anchors[eventId];
+      if (anchor == null || !anchor.mounted) throw const FormatException();
+      await Scrollable.ensureVisible(anchor, alignment: .4);
+      if (!valid()) return;
+      _highlight.value = eventId;
+      _clearHighlight?.cancel();
+      _clearHighlight = Timer(const Duration(milliseconds: 1600), () => _highlight.value = null);
+      if (_unread.boundary.value == eventId) _unread.count.value = 0;
+    } catch (_) {
+      if (valid()) _showActionError(_zh ? '未找到原消息' : 'Message unavailable');
+    } finally {
+      if (mounted && ticket == _seek) _seeking = false;
+    }
+  }
+
+  // Read disjoint ranges. Build the timeline once, only after an exact hit.
+  Future<void> _findEarlierMessage(String id, bool Function() valid) async {
+    final pages = <List<BunnyData>>[];
+    final start = _olderThrough;
+    var end = start;
+    final clock = Stopwatch()..start();
+    while (end > 0 && pages.length < 200 && clock.elapsed < const Duration(seconds: 30)) {
+      final after = end > 50 ? end - 50 : 0;
+      final response = await widget.call('task', {
+        'sessionId': widget.sessionId, 'afterSeq': after, 'limit': end - after,
+      }).timeout(const Duration(seconds: 12));
+      if (!valid() || _olderThrough != start) return;
+      final parsed = bunnyParseTaskPage(response, widget.sessionId, after);
+      final events = (parsed['events'] as List<BunnyData>).where((e) => e['seq'] <= end).toList();
+      if (events.isEmpty) return;
+      pages.add(events);
+      if (events.any((e) => (e['type'] == 'message.user' || e['type'] == 'message.assistant') &&
+          e['payload'] is Map && e['payload']['messageId'] == id)) {
+        setState(() {
+          _events.insertAll(0, pages.reversed.expand((page) => page));
+          _olderThrough = after;
+          _rebuildTimeline();
+        });
+        await WidgetsBinding.instance.endOfFrame;
         return;
       }
-      final rows = _rows?.rows;
-      if (rows == null || rows.isEmpty) break;
-      final index = rows.indexWhere((row) => row.item.id == id);
-      if (index < 0) break;
-      final pos = _scroll.position;
-      final current = rows.indexWhere((row) => _anchors.containsKey(row.item.id));
-      final offset = attempt == 0 || current < 0
-          ? pos.maxScrollExtent * index / rows.length
-          : pos.pixels + (index < current ? -1 : 1) * pos.viewportDimension * .8;
-      _scroll.jumpTo(offset.clamp(0.0, pos.maxScrollExtent).toDouble());
-      await WidgetsBinding.instance.endOfFrame;
+      end = after;
     }
-    if (mounted && ticket == _seek) _showActionError(_zh ? '未找到原消息' : 'Message unavailable');
   }
 
   void _trackBottom() {
-    if (_scroll.hasClients && _scroll.position.hasContentDimensions &&
-        _scroll.position.extentAfter <= 1 && _unread.boundary.value != null) _unread.clear();
+    if (!_seeking && _scroll.hasClients && _scroll.position.hasContentDimensions &&
+        _scroll.position.extentAfter <= 1 && _unread.boundary.value != null) {
+      _unread.clear();
+    }
     _showBottom.value = _scroll.hasClients && _scroll.position.hasContentDimensions &&
         _scroll.position.extentAfter >= 180;
   }
@@ -139,9 +191,16 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     _loadedOnce = true;
   }
 
+  bool get _atBottom => !_seeking && _scroll.hasClients && _scroll.position.hasContentDimensions &&
+      _scroll.position.extentAfter <= 1 && !_scroll.position.isScrollingNotifier.value;
+
   void _followLatest([int attempts = 4]) {
+    final ticket = _seek;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients || _scroll.position.isScrollingNotifier.value) return;
+      if (!mounted || ticket != _seek || _hidden || _covered || _seeking ||
+          !_scroll.hasClients || _scroll.position.isScrollingNotifier.value) {
+        return;
+      }
       if (_scroll.position.extentAfter <= 1) return;
       _scroll.jumpTo(_scroll.position.maxScrollExtent);
       if (attempts > 1) _followLatest(attempts - 1);
@@ -181,6 +240,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       return;
     }
     _covered = covered;
+    if (covered) {
+      _cancelJump();
+      BunnyBrowser.state.removeListener(_browserChanged);
+    } else {
+      BunnyBrowser.state.addListener(_browserChanged);
+      _browserTask = BunnyBrowser.state.value?['task'] as String?;
+    }
     _visibilityEpoch++;
     _pollTimer?.cancel();
     _resumeReads();
@@ -190,10 +256,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _hidden = true;
+      _cancelJump();
       _visibilityEpoch++;
       _pollTimer?.cancel();
     } else if (state == AppLifecycleState.resumed && _hidden) {
       _hidden = false;
+      _browserChanged();
       _tailPace.observe(changed: true);
       _resumeReads();
     }
@@ -209,8 +277,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       ..remove('todoCurrent')
       ..remove('todoTotal')
       ..remove('updatedAtMs');
+    final live = parsed['live'] as BunnyData?;
     return _tailSnapshot.update([
-      task, response['widgetsEnabled'], parsed['live'], parsed['nextCursor'], parsed['hasMore'],
+      task, response['widgetsEnabled'], live?['roundId'], live?['payload']['step'],
+      parsed['nextCursor'], parsed['hasMore'],
     ]);
   }
   final _widgetDraft = ValueNotifier<String?>(null);
@@ -225,13 +295,14 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   String? _appendRequestId;
   String _appendRequestText = '';
   String? _actionError;
-  final _timeline = ValueNotifier<List<BunnyTaskTimelineItem>>([]);
+  final _timeline = _TaskTimeline();
   BunnyData? _live;
 
   void _updateTail(BunnyData parsed, {bool eventsChanged = true}) {
     _cursor = parsed['nextCursor'] as int;
     _hasMore = parsed['hasMore'] as bool;
     final hadLive = _live != null;
+    _timeline.live.value = null;
     _live = parsed['live'] as BunnyData?;
     // Draft, queue or task metadata alone cannot change persisted rows.
     if (eventsChanged || hadLive || _live != null) _rebuildTimeline();
@@ -261,9 +332,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   String? _browserTask;
   void _browserChanged() {
     final task = BunnyBrowser.state.value?['task'] as String?;
-    if (!mounted || _browserTask == task) return;
+    if (!mounted || _hidden || _covered || _browserTask == task) return;
     setState(() => _browserTask = task);
-    if (task == widget.sessionId) _followLatest();
+    if (task == widget.sessionId && _atBottom) _followLatest();
   }
 
   @override
@@ -273,6 +344,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _clearHighlight?.cancel();
+    _anchors.clear();
     _highlight.dispose();
     _unread.dispose();
     _todos.dispose();
@@ -504,6 +576,25 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     }
   }
 
+  bool _removed(Object error) {
+    if (error is! BunnyTaskException || error.code != 'bunny_task_not_found') return false;
+    _cancelJump();
+    setState(() {
+      _task = null;
+      _rows = null;
+      _events.clear();
+      _live = null;
+      _timeline.live.value = null;
+      _timeline.value = const [];
+      _todos.value = const [];
+      _widgetDraft.value = null;
+      _unread.clear();
+      _loading = false;
+      _error = error;
+    });
+    return true;
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
     if (_readingPage || _hidden || _covered) {
@@ -551,16 +642,25 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       if (!mounted || generation != _generation) return;
       final task = parsed['task'] as BunnyTaskModel;
       final events = parsed['events'] as List<Map<String, dynamic>>;
+      final initial = !_loadedOnce;
+      final follow = initial || _atBottom;
+      if (!initial) _unread.appendTaskEvents(events, afterSeq: _cursor, reading: _scroll.hasClients && !follow);
+      final keepPrefix = !initial && older > _olderThrough && older <= _cursor && latest >= _cursor;
       setState(() {
         _markNewEvents(events, task);
         _task = task;
-        _olderThrough = older;
+        if (!keepPrefix) _olderThrough = older;
         _visualState(response);
         final raw = response['task'];
         if (raw is Map && raw['model'] is Map) _catalog['assistant'] = raw['model'];
-        _events
-          ..clear()
-          ..addAll(events);
+        if (keepPrefix) {
+          while (_events.isNotEmpty && _events.last['seq'] > older) {
+            _events.removeLast();
+          }
+        } else {
+          _events.clear();
+        }
+        _events.addAll(events);
         _observeTail(response, parsed);
         _tailPace.observe(changed: true);
         _updateTail(parsed);
@@ -568,16 +668,16 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _error = null;
         _moreError = null;
       });
-      if (widget.focusRequest != null && task.pendingRequest?.requestId == widget.focusRequest) {
+      if (initial && widget.focusRequest != null && task.pendingRequest?.requestId == widget.focusRequest) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
         });
-      } else {
+      } else if (follow) {
         _followLatest();
       }
       await _markSeen();
     } catch (error) {
-      if (stale()) return;
+      if (stale() || _removed(error)) return;
       setState(() {
         _loading = false;
         if (_task == null) {
@@ -599,8 +699,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
 
   Future<void> _loadEarlier() async {
-    if (_loading || _loadingMore || _olderThrough <= 0) return;
+    if (_seeking || _loading || _loadingMore || _olderThrough <= 0) return;
     final generation = _generation;
+    final epoch = _visibilityEpoch;
     _pollTimer?.cancel();
     final end = _olderThrough;
     final after = end > 50 ? end - 50 : 0;
@@ -611,6 +712,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       }).timeout(const Duration(seconds: 12));
       final parsed = bunnyParseTaskPage(response, widget.sessionId, after);
       if (!mounted || generation != _generation) return;
+      if (epoch != _visibilityEpoch) return;
       final earlier = (parsed['events'] as List<BunnyData>).where((e) => (e['seq'] as int) <= end);
       setState(() {
         _events.insertAll(0, earlier);
@@ -618,7 +720,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _olderThrough = after;
       });
     } catch (error) {
-      if (mounted && generation == _generation) setState(() => _moreError = error);
+      if (mounted && generation == _generation && epoch == _visibilityEpoch) setState(() => _moreError = error);
     } finally {
       if (mounted && generation == _generation) {
         setState(() => _loadingMore = false);
@@ -631,6 +733,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     if (_loading || _loadingMore || _polling || !_hasMore) return;
     _pollTimer?.cancel();
     final generation = _generation;
+    final epoch = _visibilityEpoch;
     setState(() {
       _loadingMore = true;
       _moreError = null;
@@ -639,6 +742,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor}).timeout(const Duration(seconds: 12));
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       if (!mounted || generation != _generation) return;
+      if (epoch != _visibilityEpoch) return;
       final events = parsed['events'] as List<Map<String, dynamic>>;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
@@ -654,11 +758,17 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       _schedulePoll();
     } catch (error) {
       if (!mounted || generation != _generation) return;
+      if (epoch != _visibilityEpoch) return;
       setState(() {
         _loadingMore = false;
         _moreError = error;
       });
       _schedulePoll();
+    } finally {
+      if (mounted && generation == _generation && epoch != _visibilityEpoch) {
+        setState(() => _loadingMore = false);
+        _schedulePoll();
+      }
     }
   }
 
@@ -703,7 +813,15 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       // Draft-only chunks keep the same poll cadence and leave the timeline,
       // composer and active selection mounted.
       final draft = response['widgetDraft'] as String?;
-      _tailPace.observe(changed: changed || draft != _widgetDraft.value);
+      final live = parsed['live'] as BunnyData?;
+      final delta = !changed && live != null &&
+          (live['payload']['text'] != _live?['payload']['text'] ||
+           live['payload']['truncated'] != _live?['payload']['truncated']);
+      if (delta) {
+        _live = live;
+        _timeline.live.value = bunnyBuildTaskTimeline([live]).single;
+      }
+      _tailPace.observe(changed: changed || delta || draft != _widgetDraft.value);
       _widgetDraft.value = draft;
       // Pending prompts may need another opportunity when their route is visible.
       if (!changed) {
@@ -714,11 +832,11 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         }
         return;
       }
-      _unread.appendTaskEvents(events, afterSeq: _cursor,
-          reading: _scroll.hasClients && _scroll.position.extentAfter >= 72);
+      final atBottom = _atBottom;
+      _unread.appendTaskEvents(events, afterSeq: _cursor, reading: _scroll.hasClients && !atBottom);
       _markNewEvents(events, parsed['task'] as BunnyTaskModel);
       final follow = (events.isNotEmpty || (_live == null && parsed['live'] != null)) &&
-          _scroll.hasClients && _scroll.position.extentAfter < 72;
+          atBottom;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
         _visualState(response);
@@ -727,7 +845,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       });
       if (follow) _followLatest();
       if (events.isNotEmpty) await _markSeen();
-    } catch (_) {
+    } catch (error) {
+      if (mounted && generation == _generation && epoch == _visibilityEpoch) _removed(error);
       // Keep the last good replay; the next one-shot poll retries while active.
     } finally {
       _polling = false;
@@ -779,6 +898,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       taskChat: BunnyTaskChat(
         unread: _unread,
         locateMessage: _locateTaskMessage,
+        onQuoteTask: widget.onQuoteTask,
+        onLocateMainMessage: widget.onLocateMessage,
+        locateUnread: (id) => _locateTaskMessage(id, unread: true),
         send: _sendAppend,
         sessionId: widget.sessionId,
         composerCatalog: () => widget.call('composerCatalog', {'sessionId': widget.sessionId}),
@@ -876,52 +998,72 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                   constraints: const BoxConstraints(maxWidth: 740),
                   child: Column(
                     children: [
-                      ValueListenableBuilder<List<BunnyTodo>>(
-                        valueListenable: _todos,
-                        builder: (_, items, _) => BunnyTodoBar(items: items, state: _task?.state ?? ''),
-                      ),
-                      if (_actionError != null)
-                        Text(
-                          _actionError!,
-                          key: const Key('bunny.task.actionError'),
-                          style: TextStyle(color: theme.colorScheme.error),
-                        ),
                       Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            NotificationListener<ScrollMetricsNotification>(
-                              onNotification: (metrics) {
-                                if (metrics.depth == 0 && mounted) _trackBottom();
-                                return false;
-                              },
-                              child: _body(context, theme, zh, bubble),
-                            ),
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 6,
-                              child: Center(
-                                child: ValueListenableBuilder<bool>(
-                                  valueListenable: _showBottom,
-                                  builder: (context, visible, _) {
-                                    if (!visible) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    return IconButton.filledTonal(
-                                      key: const Key('bunny.task.bottom'),
-                                      tooltip: labels.chatBackToBottom,
-                                      icon: const Icon(Icons.arrow_downward_rounded, size: 19),
-                                      onPressed: () {
-                                        _followLatest();
-                                        WidgetsBinding.instance.scheduleFrame();
-                                      },
-                                    );
-                                  },
+                        child: LayoutBuilder(
+                          builder: (context, bounds) => Column(
+                            children: [
+                              ValueListenableBuilder<List<BunnyTodo>>(
+                                valueListenable: _todos,
+                                builder: (_, items, _) => BunnyTodoBar(
+                                  items: items,
+                                  state: _task?.state ?? '',
+                                  available: bounds.maxHeight,
                                 ),
                               ),
-                            ),
-                          ],
+                              if (_actionError != null)
+                                Text(
+                                  _actionError!,
+                                  key: const Key('bunny.task.actionError'),
+                                  style: TextStyle(color: theme.colorScheme.error),
+                                ),
+                              Expanded(
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    NotificationListener<ScrollMetricsNotification>(
+                                      onNotification: (metrics) {
+                                        if (metrics.depth == 0 && mounted) _trackBottom();
+                                        return false;
+                                      },
+                                      child: RepaintBoundary(child: _body(context, theme, zh, bubble)),
+                                    ),
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 6,
+                                      child: Center(
+                                        child: ValueListenableBuilder<bool>(
+                                          valueListenable: _showBottom,
+                                          builder: (context, visible, _) {
+                                            if (!visible) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            return IconButton.filledTonal(
+                                              key: const Key('bunny.task.bottom'),
+                                              tooltip: labels.chatBackToBottom,
+                                              icon: const Icon(Icons.arrow_downward_rounded, size: 19),
+                                              onPressed: () {
+                                                _cancelJump();
+                                                final rows = _rows?.rows;
+                                                if (rows != null && rows.length > 100) {
+                                                  setState(() {
+                                                    _pivot = rows.last.key;
+                                                    _revision++;
+                                                  });
+                                                }
+                                                _followLatest();
+                                                WidgetsBinding.instance.scheduleFrame();
+                                              },
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       ValueListenableBuilder<String?>(
@@ -930,7 +1072,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                             ? const SizedBox.shrink()
                             : RepaintBoundary(
                                 child: ConstrainedBox(
-                                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .22),
+                                  constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom) * .22),
                                   child: SingleChildScrollView(
                                     child: bubble({'role':'assistant','id':'__draft__','text':preview,'_stream':true}),
                                   ),
@@ -1104,11 +1246,22 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       for (var i = 0; i < prefix.length; i++) ?prefix[i].key: i,
       for (var i = 0; i < suffix.length; i++) ValueKey(suffix[i].runtimeType): tailStart + i,
     };
-    return RefreshIndicator(
+    if (_pivot != null && !plan.positions.containsKey(_pivot)) _pivot = null;
+    if (_pivot == null && (previous == null || previous.rows.isEmpty) && plan.rows.length > 100 && focus == null) {
+      _pivot = plan.rows.last.key;
+    }
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (event) {
+        if (event.depth == 0 && event.dragDetails != null) _cancelJump();
+        return false;
+      },
+      child: RefreshIndicator(
       onRefresh: _load,
-      child: ListView.builder(
+      child: BunnyChatList(
+        key: ValueKey(_revision),
         controller: _scroll,
-        physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+        reverse: false,
+        pivot: _pivot,
         padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
         itemCount: tailStart + suffix.length,
         findChildIndexCallback: (key) {
@@ -1159,7 +1312,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           return KeyedSubtree(key: row.key, child: child);
         },
       ),
-    );
+    ));
   }
 
   Widget _timelineItem(BuildContext context, BunnyTaskTimelineItem item, bool zh, int nowMs, Widget Function(BunnyData) bubble) {
@@ -1211,7 +1364,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
             _metaRow(context, Icons.folder_outlined, zh ? '项目' : 'Project',
                 task.spaceName == '内部空间' ? context.l10n.bunnyNavUnfiled : task.spaceName!),
           Wrap(children: [
-            if (widget.onQuoteTask != null)
+            if (widget.onQuoteTask != null && task.state != 'archived')
               TextButton.icon(
                 onPressed: () {
                   Navigator.pop(context);
@@ -1645,6 +1798,7 @@ class _MessageAnchorState extends State<_MessageAnchor> {
     valueListenable: widget.highlight,
     child: widget.child,
     builder: (context, id, child) => ColoredBox(
+      key: id == widget.id ? ValueKey('bunny.task.highlight.$id') : null,
       color: id == widget.id ? Theme.of(context).colorScheme.primary.withValues(alpha: .14) : Colors.transparent,
       child: child!,
     ),

@@ -405,6 +405,16 @@ function hasLoneSurrogate(value) {
 
 const VIRTUAL_ZIP = buildVirtualZip();
 
+await test('quote metadata keeps an opaque message ID, strips extra fields and accepts legacy records',()=>{
+  const legacy={role:'assistant',text:'source'};
+  const quote={...legacy,messageId:'assistant-123-0'};
+  assert.deepEqual(quoteOf({...quote,sessionId:'other'}),quote);
+  assert.deepEqual(quoteOf(legacy),legacy);
+  for(const messageId of ['',42,'a b','x'.repeat(257)]){
+    assert.deepEqual(quoteOf({...legacy,messageId}),legacy);
+  }
+});
+
 await test('exports and virtual ZIP layout limits', async () => {
   assert.equal(MAX_LOCAL_RANGE_BYTES, 64 * 1024);
   assert.equal(MAX_LOCAL_READ_BYTES, 64 * MIB);

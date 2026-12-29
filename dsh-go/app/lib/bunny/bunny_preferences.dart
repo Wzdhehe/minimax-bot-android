@@ -267,10 +267,11 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
-            child: SingleChildScrollView(
+            child: ListView(
+              key: const Key('bunny.preferences.sections'),
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-              child: Column(
-                children: [
+              addRepaintBoundaries: false, // Each section already has one.
+              children: [
                   section(l.bunnyNavAccount, [
                     tile(
                       'account',
@@ -464,8 +465,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                       },
                     ),
                   ]),
-                ],
-              ),
+              ],
             ),
           ),
         ),

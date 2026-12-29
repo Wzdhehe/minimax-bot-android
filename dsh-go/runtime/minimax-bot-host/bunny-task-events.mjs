@@ -476,7 +476,8 @@ export function createBunnyTaskEventRecorder({ events, now = Date.now } = {}) {
         payload: {
           messageId, turnId, text,
           ...(selections?{selections}:{}),
-          ...(quote ? { quote: { role: quote.role, text: quote.text } } : {}),
+          ...(quote ? { quote: { role: quote.role, text: quote.text,
+            ...(typeof quote.messageId === 'string' && quote.messageId ? {messageId:quote.messageId} : {}) } } : {}),
           ...(file ? { file, fileKind, ...(Number.isSafeInteger(fileSize) ? { fileSize } : {}) } : {}),
           ...(typeof kind === 'string' && kind ? { kind } : {}),
         },

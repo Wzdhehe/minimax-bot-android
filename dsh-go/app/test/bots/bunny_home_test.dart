@@ -34,7 +34,11 @@ void main() {
     expect(find.text('语音输入'), findsOneWidget);
     expect(find.text('管理供应商'), findsOneWidget);
     final toggle = find.byKey(const Key('bunny.preferences.skydive'));
-    await tester.ensureVisible(toggle);
+    final sections = find.descendant(
+      of: find.byKey(const Key('bunny.preferences.sections')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(toggle, 300, scrollable: sections);
     await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
     await tester.tap(toggle);
@@ -51,13 +55,13 @@ void main() {
     expect(enabled, isTrue);
     expect(tester.widget<SwitchListTile>(ptcTile).value, isFalse);
     expect(await settings.immediateSend(), isFalse);
-    await tester.ensureVisible(find.text('立即发送'));
+    await tester.scrollUntilVisible(find.text('立即发送'), -300, scrollable: sections);
     await tester.pumpAndSettle();
     await tester.tap(find.text('立即发送'));
     await tester.pumpAndSettle();
     expect(await settings.immediateSend(), isTrue);
     final archive = find.byKey(const Key('bunny.models.archive'));
-    await tester.ensureVisible(archive);
+    await tester.scrollUntilVisible(archive, 300, scrollable: sections);
     await tester.pumpAndSettle();
     await tester.tap(archive);
     await tester.pumpAndSettle();

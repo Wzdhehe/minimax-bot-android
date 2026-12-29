@@ -277,3 +277,19 @@ test('byte cap keeps the boundary locked without hiding a complete recent turn',
   assert.equal(orphan.lock,'unknown');
   await assert.rejects(preview(orphan.message_id),/version_conflict/);
 });
+
+test('ID-backed quote survives deleting an identical neighbour but not its source',async t=>{
+  const {db,add,list,preview,remove}=fixture(t);
+  add('original','same');
+  add('neighbour','same');
+  add('reply','answer',{meta:{quote:{role:'user',text:'same',messageId:'original'}}});
+  const [,,original]=(await list()).items;
+  const neighbour=(await list()).items[1];
+  const other=await preview(neighbour.message_id);
+  assert.equal(other.quotes,0);
+  await remove(other.token);
+  const p=await preview(original.message_id);
+  assert.equal(p.quotes,1);
+  await remove(p.token);
+  assert.deepEqual(JSON.parse(db.prepare("SELECT meta FROM preview_messages WHERE id='reply'").get().meta),{quoteDeleted:true});
+});

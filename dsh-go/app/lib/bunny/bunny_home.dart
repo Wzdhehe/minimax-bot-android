@@ -46,6 +46,7 @@ import 'bunny_task_controls.dart';
 import 'bunny_task_detail.dart';
 import 'bunny_task_sidebar.dart';
 import 'bunny_tasks.dart';
+import 'bunny_workbench.dart' show BunnyQuoteTask;
 import 'bunny_browser.dart';
 import 'bunny_search_settings.dart';
 import 'ubuntu/ubuntu.dart';
@@ -349,10 +350,14 @@ class BunnyTaskChat {
     this.composerCatalog,
     this.unread,
     this.locateMessage,
+    this.locateUnread,
+    this.onQuoteTask,
+    this.onLocateMainMessage,
   });
   // TaskDetail owns its forward scroll controller and event cursor.
   final BunnyUnread? unread;
-  final ValueChanged<String>? locateMessage;
+  final ValueChanged<String>? locateMessage, locateUnread, onLocateMainMessage;
+  final BunnyQuoteTask? onQuoteTask;
   final String? sessionId;
   final Future<BunnyData> Function()? composerCatalog;
   final Widget Function(Widget composer, Widget Function(BunnyData) bubble, bool Function(BunnyData?) restore) layout;
@@ -515,7 +520,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           content: Text('$group · ${bunnyTaskStateLabel(task.state, zh)}'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: Text(label('关闭', 'Close'))),
-            if (widget.taskChat == null)
+            if (widget.taskChat == null && task.state != 'archived')
               FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(label('引用任务', 'Quote task'))),
           ],
         ),
@@ -577,10 +582,16 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         final visited = <String>{};
         final pages = <List<BunnyData>>[];
         var found = false;
-        while (cursor != null && visited.add(cursor)) {
+        final clock = Stopwatch()..start();
+        final seen = <String>{};
+        while (cursor != null && visited.length < 400 && visited.add(cursor) &&
+            seen.length < 12000 && clock.elapsed < const Duration(seconds: 30)) {
           final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
           if (!valid()) return;
           final rows = (page['messages'] as List).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+          final before = seen.length;
+          seen.addAll(rows.map((row) => row['id']).whereType<String>());
+          if (seen.length == before) break;
           pages.add(rows);
           cursor = page['nextCursor'] as String?;
           if (rows.any((row) => row['id'] == target)) {
@@ -691,14 +702,19 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   bool get _canPoll => !_backgrounded && !_covered;
   bool get _canTrackTurn => _canPoll || _localTurnAuthorized || (!_backgrounded && _autoMode && waiting);
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (widget.taskChat != null) return;
-    final covered = !TickerMode.valuesOf(context).enabled;
-    // A transparent modal leaves tickers enabled. Depend on current-route
-    // changes instead of waking every four seconds to check the route.
-    final current = ModalRoute.isCurrentOf(context) ?? true;
+  void _cancelLocation() {
+    _seek++;
+    _seeking = false;
+    _flash?.cancel();
+    if (_highlight.value != null) {
+      final ticket = _seek;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ticket == _seek) _highlight.value = null;
+      });
+    }
+  }
+
+  void _visibilityChanged(bool covered, bool current) {
     final visible = !covered && current;
     final becameVisible = visible && !_inboxVisible;
     _inboxVisible = visible;
@@ -707,12 +723,21 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _taskInboxTimer = null;
     }
     if (covered != _covered) {
+      if (covered) {
+        _cancelLocation();
+        BunnyBrowser.state.removeListener(_browserChanged);
+      } else {
+        BunnyBrowser.state.addListener(_browserChanged);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _canPoll) _browserChanged();
+        });
+      }
       _covered = covered;
       if (!_autoMode) _visibilityEpoch++;
       if (covered && !_canTrackTurn) pollTimer?.cancel();
       if (covered && _trackInbox) _scheduleTaskInbox();
       if (_canPoll) {
-        _recoverState();
+        if (_resumeDue) WidgetsBinding.instance.addPostFrameCallback((_) => _recoverState());
         if (waiting && !busy && !sending && !failed) _poll(generation, _activeId, immediate: true);
       }
     }
@@ -907,7 +932,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) _grantEpoch++;
     if (state == AppLifecycleState.resumed && !_backgrounded) _dispatchPending();
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _cancelLocation();
       _backgrounded = true;
+      _rowCache.clear();
       _visibilityEpoch++;
       // Authorized turns rely on terminal detection to release local files.
       if (!_localTurnAuthorized) pollTimer?.cancel();
@@ -922,6 +949,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (_trackInbox) unawaited(_refreshTaskInbox());
       return;
     }
+    _browserChanged();
     // Coming back may have missed terminal state while the process was paused.
     // Refresh through the merge path so loaded older pages and the anchor stay.
     _recoverState();
@@ -941,8 +969,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final manual = BunnyBrowser.state.value?['manual'] == true;
     final returned = _manualBrowser && !manual;
     _manualBrowser = manual;
-    if (_browserTask == task && !returned) return;
-    if (_browserTask != task) setState(() => _browserTask = task);
+    final changed = _canPoll && _browserTask != task;
+    if (!changed && !returned) return;
+    if (changed) setState(() => _browserTask = task);
     _dispatchPending();
   }
 
@@ -1024,9 +1053,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Widget _jumpToBottomButton(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return BunnyGlassBackdrop(
-      borderRadius: BorderRadius.circular(19),
-      sigma: 14,
+    return ClipOval(
       child: SizedBox(
         width: 38,
         height: 38,
@@ -1037,7 +1064,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           onPressed: _jumpToBottom,
           icon: const Icon(Icons.arrow_downward_rounded, size: 18),
           style: IconButton.styleFrom(
-            backgroundColor: bunnyGlassFill(context, light: .78, dark: .72),
+            backgroundColor: bunnyTopFill(context),
             foregroundColor: colors.onSurface,
             side: BorderSide(color: bunnyGlassHairline(context)),
             minimumSize: const Size(38, 38),
@@ -1115,10 +1142,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final currentIds = messages
-          .where((row) => row['_pending'] != true && row['_error'] == null && !'${row['id']}'.startsWith('local-'))
-          .map((row) => '${row['id']}')
-          .toSet();
+      final currentIds = (_history ??= _ChatHistoryIndex(messages)).committed;
       bool overlaps(List<Map<String, dynamic>> rows) => rows.any((row) =>
           row['_pending'] != true &&
           row['_error'] == null &&
@@ -1184,6 +1208,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         if (!mounted || id != generation) return;
       }
       final followLatest = !_seeking && scroll.hasClients && scroll.position.extentBefore <= 1;
+      final nextIndex = _ChatHistoryIndex(merged.messages);
       _quoteLinks.reconcile(latest, activeId != null);
       if (followLatest) {
         _unread.clear();
@@ -1191,7 +1216,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         final lastKnown = latest.lastIndexWhere((row) => currentIds.contains(row['id']));
         _unread.reconcile(latest.skip(lastKnown + 1), currentIds,
           reading: lastKnown >= 0 || bridgedWithoutOverlap,
-          present: {for (final row in merged.messages) '${row['id']}'});
+          present: nextIndex.committed);
         if (_unread.count.value > 0) _showJumpToBottom.value = true;
       }
       final anchor = followLatest ? null : _captureScrollAnchor();
@@ -1208,6 +1233,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         data = state;
         _widgetDraft.value=active is Map?active['widgetDraft'] as String?:null;
         messages = merged.messages;
+        _history = nextIndex;
         nextCursor = merged.nextCursor;
         waiting = activeId != null;
         activeRead = active is Map && active['read'] == true;
@@ -1429,7 +1455,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final session = response['mainSessionId'];
       if (session is String && session.isNotEmpty) {
         if (_mainSession != null && _mainSession != session) {
-          _resetReferences();
+          _resetReferences(sessionChanged: true);
           setState(() => _segment++);
           _pickerKey.currentState?.clear();
         }
@@ -2623,8 +2649,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BunnyTaskDetailPage(
-          onQuoteTask: quoteTask,
-          onLocateMessage: locateMessage,
+          onQuoteTask: widget.taskChat == null ? quoteTask : widget.taskChat?.onQuoteTask,
+          onLocateMessage: widget.taskChat == null ? locateMessage : widget.taskChat?.onLocateMainMessage,
           call: _taskCall,
           sessionId: sessionId,
           initialSummary: summary,
@@ -2637,7 +2663,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (!mounted) return;
+    if (!mounted || widget.taskChat != null) return;
     await _reloadMessages();
   }
 
@@ -2710,20 +2736,22 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     )));
   }
 
-  void _resetReferences() {
-    _seek++;
-    _seeking = false;
+  void _resetReferences({bool sessionChanged = false}) {
+    _cancelLocation();
+    _expandedFiles.clear();
+    _expandedReplies.clear();
+    _expandedOutgoing.clear();
+    _rowCache.clear();
     _pivot = null;
     _titles.value = {};
     _references = {};
     _unread.clear();
-    _quoteLinks.clear();
+    _quoteLinks.clear(sessionChanged: sessionChanged);
     replyQuote = null;
   }
 
   Future<void> _afterCleanup() async {
     if (!mounted) return;
-    _rowCache.clear();
     _resetReferences();
     // Older pages would otherwise reintroduce a deleted message on merge.
     setState(() {
@@ -2995,16 +3023,11 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final expanded = _expandedReplies.contains(id);
     // Bound parsing as well as painting. Never split an emoji or a combining
     // sequence. Copy and reply continue to use the original persisted row.
-    String preview() {
-      final lines = text.characters.take(720).toString().split('\n');
-      return '${lines.take(12).join('\n')}…';
-    }
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectionArea(child: render(expanded ? text : preview())),
+        SelectionArea(child: render(expanded ? text : _rowCache.preview(text))),
         TextButton.icon(
           key: ValueKey('bunny.fold.$id'),
           onPressed: () => setState(() {
@@ -3973,7 +3996,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
     if (task != null) {
       final unread = task.unread;
-      final locate = task.locateMessage;
+      final locate = task.locateUnread ?? task.locateMessage;
       final composer = _composer(context, MediaQuery.sizeOf(context).width < 400);
       return task.layout(
         unread == null || locate == null ? composer : Column(mainAxisSize: MainAxisSize.min, children: [
@@ -4217,7 +4240,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                       onNotification: _onScrollNotification,
                                       child: BunnyChatList(
                                           key: ValueKey(_pivotRevision),
-                                          controller: scroll, pivot: _pivot,
+                                          controller: scroll, pivot: _pivot == null ? null : ValueKey(_pivot!),
                                           padding: listPadding,
                                           findChildIndexCallback: locate,
                                           itemCount: rowCount + (nextCursor != null ? 1 : 0),
@@ -4349,11 +4372,11 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         ),
       ),
     );
-    return PerformancePage(bunnyLog.performance, Scene.mainChat.bit |
+    return _ChatVisibility(_visibilityChanged, PerformancePage(bunnyLog.performance, Scene.mainChat.bit |
       (waiting ? Scene.thinking.bit : 0) |
       (waiting && _widgetDraft.value?.isNotEmpty == true ? Scene.stream.bit : 0) |
       (busy || loadingOlder ? Scene.history.bit : 0) |
-      (pendingPermissions.isNotEmpty ? Scene.approval.bit : 0), child: surface);
+      (pendingPermissions.isNotEmpty ? Scene.approval.bit : 0), child: surface));
   }
 }
 

@@ -174,6 +174,18 @@ void main() {
       await t.pumpWidget(const SizedBox());
     }
   });
+  testWidgets('plain lines skip Markdown and switch back as syntax arrives', (t) async {
+    for (final text in ['已完成 12 项。', '**已完成**', '正文', '段落\n正文', '1. 步骤', 'https://example.org', 'A + B']) {
+      await t.pumpWidget(bunnyApp(BunnyMarkdown(text: text)));
+      if (text == '已完成 12 项。' || text == '正文') {
+        expect(find.byType(GptMarkdown), findsNothing);
+        expect(find.text(text), findsOneWidget);
+      } else {
+        expect(find.byType(GptMarkdown), findsOneWidget);
+      }
+    }
+  });
+
   testWidgets('mounted markdown refreshes callbacks, content and style without retaining old owners', (t) async {
     final events = <String>[];
     Future<GptMarkdown> render(String owner, String text, double size) async {
@@ -189,14 +201,15 @@ void main() {
       return t.widget<GptMarkdown>(find.byType(GptMarkdown));
     }
 
-    final initial = await render('first', 'sample', 16);
-    final reuse = await render('second', 'sample', 16);
+    const link = '[sample](#bunny/task/sample)';
+    final initial = await render('first', link, 16);
+    final reuse = await render('second', link, 16);
     expect(identical(reuse, initial), isTrue);
     reuse.onLinkTap!('#bunny/task/sample', '');
     expect(events, ['second/sample']);
-    final resized = await render('second', 'sample', 20);
+    final resized = await render('second', link, 20);
     expect(resized.style!.fontSize, 20);
-    expect((await render('second', 'new text', 20)).data, 'new text');
+    expect((await render('second', '**new text**', 20)).data, '**new text**');
   });
   testWidgets('repeated sessions recycle cards and preserve browser ownership across scroll', (t) async {
     final settings = await memorySettings();

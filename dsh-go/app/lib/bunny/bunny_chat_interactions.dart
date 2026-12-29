@@ -158,22 +158,24 @@ class BunnyChatList extends StatelessWidget {
     required this.itemCount,
     required this.itemBuilder,
     required this.pivot,
+    this.reverse = true,
   });
   final ScrollController controller;
   final EdgeInsets padding;
   final int? Function(Key) findChildIndexCallback;
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
-  final String? pivot;
+  final Key? pivot;
+  final bool reverse;
   @override
   Widget build(BuildContext context) {
     const physics = AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics());
     const dismiss = ScrollViewKeyboardDismissBehavior.onDrag;
-    final split = pivot == null ? null : findChildIndexCallback(ValueKey(pivot!));
+    final split = pivot == null ? null : findChildIndexCallback(pivot!);
     if (split == null || split == 0) {
       return ListView.builder(
         controller: controller,
-        reverse: true,
+        reverse: reverse,
         physics: physics,
         keyboardDismissBehavior: dismiss,
         padding: padding,
@@ -182,26 +184,29 @@ class BunnyChatList extends StatelessWidget {
         itemBuilder: itemBuilder,
       );
     }
-    final center = ValueKey(pivot!);
-    Widget side(bool older) => SliverPadding(
-      key: older ? center : null,
-      padding: padding.copyWith(top: older ? padding.top : 0, bottom: older ? 0 : padding.bottom),
+    final center = pivot!;
+    Widget side(bool forward) => SliverPadding(
+      key: forward ? center : null,
+      padding: padding.copyWith(
+        top: forward == reverse ? padding.top : 0,
+        bottom: forward == reverse ? 0 : padding.bottom,
+      ),
       sliver: SliverList.builder(
-        itemCount: older ? itemCount - split : split,
+        itemCount: forward ? itemCount - split : split,
         findChildIndexCallback: (key) {
           final i = findChildIndexCallback(key);
-          if (i == null || (i >= split) != older) return null;
-          return older ? i - split : split - 1 - i;
+          if (i == null || (i >= split) != forward) return null;
+          return forward ? i - split : split - 1 - i;
         },
-        itemBuilder: (context, i) => itemBuilder(context, older ? split + i : split - 1 - i),
+        itemBuilder: (context, i) => itemBuilder(context, forward ? split + i : split - 1 - i),
       ),
     );
     return CustomScrollView(
       key: center,
       controller: controller,
-      reverse: true,
+      reverse: reverse,
       center: center,
-      anchor: .38,
+      anchor: reverse ? .38 : .5,
       physics: physics,
       keyboardDismissBehavior: dismiss,
       slivers: [side(false), side(true)],

@@ -290,7 +290,9 @@ export function createBunnyHistory({db, main, tasks, projectDirectory, segmentWi
         const turn=parse(related.get(main,record.id)?.data_json)?.bunnyTurn;
         check(!turns.has(turn) && data.ask?.status!=='pending','version_conflict');
       }
-      if (!removed.has(record.id) && data.quote && texts.has(data.quote.role+'\n'+textOf(data.quote.text).trim())) {
+      if (!removed.has(record.id) && data.quote && (data.quote.messageId
+          ? removed.has(data.quote.messageId)
+          : texts.has(data.quote.role+'\n'+textOf(data.quote.text).trim()))) {
         matches.push(record);
       }
     }
@@ -406,15 +408,16 @@ export function createBunnyHistory({db, main, tasks, projectDirectory, segmentWi
       db.prepare('SELECT boundary FROM bunny_mobile_segments WHERE session=? AND space=?'):null;
     const ids=new Set();
     const protectedTurns=new Set(cards.all(main).map(r=>parse(r.data_json)?.bunnyTurn));
-    const quotes=new Set();
+    const quotes=new Set(),quotedIds=new Set();
     for(const row of allMeta.iterate()){
       const data=parse(row.meta);
-      if(data?.quote)quotes.add(data.quote.role+'\n'+textOf(data.quote.text).trim());
+      if(data?.quote?.messageId)quotedIds.add(data.quote.messageId);
+      else if(data?.quote)quotes.add(data.quote.role+'\n'+textOf(data.quote.text).trim());
     }
     if(boundary)for(const row of db.prepare('SELECT * FROM '+messageTable+' WHERE session_id=? ORDER BY id LIMIT 10000').iterate(main)){
       const item=project(row,allowed),m=parse(row.data_json);
       if(!item||protectedTurns.has(item.turn)||states.get(row.msg_id)!=='outside'||
-        reason(item,row,'outside')||quotes.has(item.role+'\n'+item.text.trim()))continue;
+        reason(item,row,'outside')||quotedIds.has(row.msg_id)||quotes.has(item.role+'\n'+item.text.trim()))continue;
       if(row.id<=boundary.get(main,m.bunnySpace??'')?.boundary)ids.add(item.message_id);
     }
     return {ids:[...ids],everySafe:values=>values.every(id=>ids.has(id))};

@@ -55,10 +55,23 @@ String _toolHint(BunnyTaskToolCall tool, {bool compact = false}) {
   return '';
 }
 
+// Streaming text does not change the event groups or the collapsed counts.
+// Only a sheet displaying that exact step needs to see intermediate text.
+class _TaskTimeline extends ValueNotifier<List<BunnyTaskTimelineItem>> {
+  _TaskTimeline() : super(const []);
+  final live = ValueNotifier<BunnyTaskTimelineItem?>(null);
+
+  @override
+  void dispose() {
+    live.dispose();
+    super.dispose();
+  }
+}
+
 class _ActivitySummary extends StatelessWidget {
   const _ActivitySummary({required this.group, required this.timeline, required this.zh, required this.openFile});
   final List<BunnyTaskTimelineItem> group;
-  final ValueNotifier<List<BunnyTaskTimelineItem>> timeline;
+  final _TaskTimeline timeline;
   final bool zh;
   final ValueChanged<BunnyTaskArtifact> openFile;
 
@@ -127,7 +140,7 @@ class _ActivitySummary extends StatelessWidget {
 
 class _ActivitySheet extends StatefulWidget {
   const _ActivitySheet({required this.timeline, required this.anchor, required this.zh, required this.openFile});
-  final ValueNotifier<List<BunnyTaskTimelineItem>> timeline;
+  final _TaskTimeline timeline;
   final String anchor;
   final bool zh;
   final ValueChanged<BunnyTaskArtifact> openFile;
@@ -235,12 +248,15 @@ class _ActivitySheetState extends State<_ActivitySheet> {
                                 return _ActivityRow(entry: entry, onTap: () => _select(entry.id));
                               },
                             )
-                          : _ActivityDetail(
-                              key: ValueKey(item.id),
-                              item: item,
-                              scroll: scroll,
-                              zh: widget.zh,
-                              openFile: widget.openFile,
+                          : ValueListenableBuilder<BunnyTaskTimelineItem?>(
+                              valueListenable: widget.timeline.live,
+                              builder: (_, latest, _) => _ActivityDetail(
+                                key: ValueKey(item.id),
+                                item: latest != null && latest.id == item.id && latest.seq == item.seq ? latest : item,
+                                scroll: scroll,
+                                zh: widget.zh,
+                                openFile: widget.openFile,
+                              ),
                             ),
                     ),
                   ],
@@ -342,9 +358,11 @@ class _ActivityDetailState extends State<_ActivityDetail> {
     final scroll = widget.scroll;
     if (widget.item.thinking?.text != oldWidget.item.thinking?.text &&
         scroll.hasClients &&
-        scroll.position.extentAfter < 50) {
+        scroll.position.extentAfter <= 1 && !scroll.position.isScrollingNotifier.value) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);
+        if (mounted && scroll.hasClients && !scroll.position.isScrollingNotifier.value) {
+          scroll.jumpTo(scroll.position.maxScrollExtent);
+        }
       });
     }
   }

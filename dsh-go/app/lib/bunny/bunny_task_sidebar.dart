@@ -330,7 +330,7 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
     sessionId: task.sessionId,
     title: task.displayTitle(_zh),
     originMessageId: task.originMessageId,
-    onQuoteTask: widget.onQuoteTask,
+    onQuoteTask: task.state == 'archived' ? null : widget.onQuoteTask,
     onLocateMessage: widget.onLocateMessage,
     files: bunnyTaskGroupOf(task) == BunnyTaskGroup.ended ? task.files : const [],
     openFile: (id) => Navigator.of(context).push(

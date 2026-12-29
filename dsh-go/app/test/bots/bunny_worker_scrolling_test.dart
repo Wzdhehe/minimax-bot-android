@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'package:dsh_app/bunny/bunny_task_detail.dart';
+import 'package:dsh_app/bunny/bunny_chat_interactions.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,13 +33,14 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      final list = t
-          .widgetList<ListView>(find.byType(ListView))
-          .firstWhere((l) => (l.childrenDelegate.estimatedChildCount ?? 0) >= n);
-      final delegate = list.childrenDelegate;
-      final eager = delegate is SliverChildListDelegate ? delegate.children.length : 0;
-      debugPrint('WORKER n=$n rows=${delegate.estimatedChildCount} eager=$eager');
-      expect(eager, 0);
+      final chat = find.byType(BunnyChatList);
+      expect(t.widget<BunnyChatList>(chat).itemCount, greaterThanOrEqualTo(n));
+      final lists = t.widgetList<SliverList>(find.descendant(of: chat, matching: find.byType(SliverList)));
+      expect(lists, isNotEmpty);
+      for (final list in lists) {
+        expect(list.delegate, isA<SliverChildBuilderDelegate>());
+      }
+      expect(find.text('step $n'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
   }

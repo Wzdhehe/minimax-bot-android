@@ -1587,7 +1587,7 @@ void main() {
     await tester.tap(find.byKey(const Key('bunny.task.append.send')));
     await tester.pumpAndSettle();
     expect(appends.length, 1);
-    expect(appends.single['quote'], {'role': 'user', 'text': '开始处理'});
+    expect(appends.single['quote'], {'role': 'user', 'text': '开始处理', 'messageId': 'm1'});
     expect(appends.single['file']['base64'], 'YWJj');
     expect(appends.single['sessionId'], 'task-1');
     expect(appends.single['text'], '补充日期范围');

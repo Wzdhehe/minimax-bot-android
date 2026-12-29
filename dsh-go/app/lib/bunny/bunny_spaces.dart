@@ -129,6 +129,7 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
     final preview = (task['preview'] as String? ?? '').trim();
     final status = bunnyTaskStateLabel(task['state'], zh);
     final waiting = const {'waiting_answer', 'waiting_approval'}.contains(task['state']);
+    final quote = task['state'] == 'archived' ? null : widget.onQuoteTask;
     final ended = canMoveTask(task['state']) || task['state'] == 'archived' || task['state'] == 'review_failed';
     final files = ended
         ? (task['files'] as List? ?? [])
@@ -145,13 +146,13 @@ class _BunnySpacesPageState extends State<BunnySpacesPage> {
             size: 20,
             color: bunnyTaskStateColor(context, task['state']),
           ),
-          trailing: widget.onQuoteTask == null && (widget.onLocateMessage == null || task['originMessageId'] == null)
+          trailing: quote == null && (widget.onLocateMessage == null || task['originMessageId'] == null)
               ? null
               : BunnyTaskMenu(
                   sessionId: task['id'],
                   title: task['title'],
                   originMessageId: task['originMessageId'] as String?,
-                  onQuoteTask: widget.onQuoteTask,
+                  onQuoteTask: quote,
                   onLocateMessage: widget.onLocateMessage,
                 ),
           key: Key("bunny.project.task.${task['id']}"),

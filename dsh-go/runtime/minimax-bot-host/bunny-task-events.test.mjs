@@ -5,6 +5,9 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   createBunnyTaskEventStore, createBunnyTaskQuery, createBunnyTaskEventRecorder, projectAskCard,
   TASK_EVENT_LIMITS, TASK_EVENT_TABLE,
@@ -412,6 +415,7 @@ test('event recorder turns task messages, same-name tool calls and deliverables 
 
   recorder.userMessage('task-r', {
     roundId: 'round-1', kind: 'start', turnId: 'turn-1', messageId: 'user-1', text: '请生成报告',
+    quote: {role:'user', text:'prior', messageId:'origin'},
   });
   recorder.userMessage('task-r', {
     roundId: 'round-1', kind: 'start', turnId: 'turn-1', messageId: 'user-1', text: 'duplicate',
@@ -483,6 +487,7 @@ test('event recorder turns task messages, same-name tool calls and deliverables 
   assert.equal(user.roundId, 'round-1');
   assert.deepEqual(user.payload, {
     messageId: 'user-1', turnId: 'turn-1', text: '请生成报告', kind: 'start',
+    quote: {role:'user', text:'prior', messageId:'origin'},
   });
   assert.equal(all.events[2].payload.text, '先写第一份。');
   assert.equal(all.events[3].payload.messageId, 'assistant-turn-1-1');
@@ -715,4 +720,31 @@ test('pending request inbox lists only waiting tasks with projected ask and perm
     events,
   });
   await assert.rejects(() => failing.listPendingRequests(), { message: 'bunny_task_unavailable' });
+});
+
+test('reopening SQLite preserves a user quote targeting one of two identical messages', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'bunny-quote-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'events.sqlite');
+  const db = new DatabaseSync(path);
+  const quote = { role: 'user', text: 'same', messageId: 'first' };
+  try {
+    const events = createBunnyTaskEventStore({ rawDb: db });
+    const recorder = createBunnyTaskEventRecorder({ events });
+    for (const messageId of ['first', 'second']) {
+      recorder.userMessage('job', { messageId, text: 'same' });
+    }
+    recorder.userMessage('job', { messageId: 'reply', text: 'ok', quote });
+  } finally {
+    db.close();
+  }
+  const reopened = new DatabaseSync(path);
+  try {
+    const store = createBunnyTaskEventStore({ rawDb: reopened });
+    const page = store.list('job', { afterSeq: 2, limit: 1 });
+    assert.deepEqual(page.events[0].payload.quote, quote);
+    assert.equal(page.events[0].payload.messageId, 'reply');
+  } finally {
+    reopened.close();
+  }
 });
