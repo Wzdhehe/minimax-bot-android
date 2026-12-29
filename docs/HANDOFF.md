@@ -1490,3 +1490,7 @@ fix/v14-settings 基于 20d96ca6，产品 c51b32b。沿用 BunnyHome 两入口�
 独立分支 `fix/v14-android`，固定基线 `20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff`，产品及回归验证至 `40ab704112856582b92c40e11871012b64155d4b`。ced0be57 旧 Phone 定时器按需调度，a49be462 瞬时读取失败保留已知本地期限，b0db9e40 拦截中断后的旧 WebView 手势，40ab7041 补 MCP 取消回归。主控按序合入，无新 Dart/权限/构建接线，保留 BunnyPhoneService 原生审批及通知时钟职责。
 
 宿主 Kotlin 208 项通过。模拟禁用旧 Phone 每小时周期回调 1,800 → 0，单次读取失败样本提醒迟到 4,500 → 0 ms。真机功耗、系统唤醒、厂商调度与完整 Android 编译未测。复现、风险及数据见 [V14 Android 验收](qa/v14-android.md)。
+
+## V15 · CodexB-permissions · 主聊与任务审批
+
+fix/v15-permissions 从 f411d72 开发，核心 3f83af2，接线 dfe1029，兼容及切号验证 874f360。主控按 docs/qa/v15-permissions.md 对接 pending、receipt 和任务可选字段，按 requestId 局部更新，accepted 不表示执行完成。合并 A 的调度修改时保留请求版本、取消结算和归属检查，C 保留浏览器租约门禁。Node 462 项及独立 Preview 通过，旧综合 Preview 首轮超时在基线同样复现。未改 Flutter、原生、构建或历史清理。
