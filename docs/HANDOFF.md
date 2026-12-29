@@ -1493,3 +1493,6 @@ fix/v14-settings 基于 20d96ca6，产品 c51b32b。沿用 BunnyHome 两入口�
 
 ## V15 CodexA · 调度与报告基础
 fix/v15-orchestration 基于 f411d72f。三槽等待让位、优先续跑及 Preview 停止事件、按接收者持久限频已补，scheduler、reports 和 Chief 组合 131 通过。原有调度器与 wakeRuntime 仍唯一。后续独立接线提交负责透传 requestWake 延时、忙闲事件和主聊插话，勿单摘基础提交作为完整交付。
+
+## V15 CodexA · 插话收件与终态
+新增 bunny-main-steering.mjs，按宿主账号、主会话、运行 ID、请求 ID 去重，原生绑定不可用时不开放插话。只取消当前生成，待取可撤回，重启不自动重放。4 项可控栅栏测试通过。下一提交接入 actions 与 preview。
