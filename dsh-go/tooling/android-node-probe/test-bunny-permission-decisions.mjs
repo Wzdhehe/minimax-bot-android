@@ -114,13 +114,13 @@ function decision(permission, value = 'allow', overrides = {}) {
   };
 }
 
-function makeHarness({ clock = base, sourceSession = 's1', submitText, selection, scheduleApproval, approvalEpoch } = {}) {
+function makeHarness({ scope, clock = base, sourceSession = 's1', submitText, selection, scheduleApproval, approvalEpoch } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE preview_messages (id TEXT PRIMARY KEY, meta TEXT NOT NULL)');
   const read = db.prepare('SELECT meta FROM preview_messages WHERE id=?');
   const write = db.prepare('INSERT OR REPLACE INTO preview_messages VALUES (?,?)');
   const time = { now: clock };
-  const permissions = createPermissionStore({ db, now: () => time.now });
+  const permissions = createPermissionStore({ db, scope, now: () => time.now });
   const askStore = createPreviewAskStore({
     read: id => read.get(id)?.meta,
     write: (id, json) => write.run(id, json),
@@ -138,7 +138,7 @@ function makeHarness({ clock = base, sourceSession = 's1', submitText, selection
     quoteOf: () => undefined,
     fileOf: () => undefined,
     permissions,
-    source: () => ({ kind: 'main', sessionId: sourceSession }),
+    source: () => ({ kind: 'main', sessionId: sourceSession,accountScope:scope?.() }),
     submitText: submitText ?? (async (text, id) => {
       submissions.push({ text, id });
       return { stop: async () => 'accepted', completion: Promise.resolve({ status: 'completed' }) };
@@ -554,5 +554,30 @@ console.log('PASS: P2b structured permission decisions persisted, bounded, one-t
   assert.equal(h.submissions.length,0);
   assert.equal(h.permissions.get(card.requestId).status,'pending');
   assert.equal((await h.controller({...body,automaticMode:'default'})).accepted,true);
+  h.db.close();
+}
+
+// An account change invalidates the entire old generation, even if a later
+// account uses the same main session. A fresh request still progresses.
+{
+  const {createApprovalQueue}=await import('./bunny-preview.mjs');
+  let busy=true, account='a';
+  const queue=createApprovalQueue(()=>busy);
+  const h=makeHarness({scope:()=>account,scheduleApproval:queue.schedule});
+  async function approve(id) {
+    const card=permissionCardFor(base,{source:{kind:'main',sessionId:'s1',runId:id,accountScope:account}});
+    h.seed(id,askFor(card));
+    const response=await h.controller({text:'允许',askId:id,permission:decision(card),acknowledge:true});
+    assert.equal(response.accepted,true);
+    return card.requestId;
+  }
+  const old=[await approve('x'),await approve('y')];
+  account='b';
+  await approve('z');
+  busy=false;
+  queue.advance();
+  await new Promise(resolve=>setImmediate(resolve));
+  for (const id of old) assert.equal(h.permissions.get(id).outcome,'queue_cancelled');
+  assert.equal(h.runs.length,1);
   h.db.close();
 }

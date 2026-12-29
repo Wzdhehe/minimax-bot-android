@@ -1231,7 +1231,7 @@ function activity(tool,grant) {
   return {tool};
 }
 
-async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
+async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
   const spaceFacts=hasSpace && input[0]?.role==='system' ? input[0].content : '';
   if (turnFacts || spaceFacts) input=input.slice(spaceFacts?1:0).map(m=>({...m}));
   if(turnFacts && input.at(-1)?.role==='user') Object.assign(input.at(-1),turnFacts);
@@ -1381,6 +1381,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
           const planned=await prepareRemote(call);
           if(planned.version!==grant.targetVersion)throw Error('stale_approval');
           if(frames.validateSelections)await frames.validateSelections();
+          if (checkClaim && !checkClaim(grant)) throw Error('permission_expired');
           result=JSON.stringify(await toolRuntime.invokeTool(call,{...remoteCtx,permission:grant}));
         } else if (isUbuntu(run.permission.action)) {
           if (run.permission.action==='ubuntu_skill' && !mobileSkills?.loaded(run.permission.params.skill)) {
@@ -2181,6 +2182,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       check();
       if(run.webDenied) continue stepsLoop;
       if(index && agent==='task' && run.takeSteering && await steer()) continue stepsLoop;
+      checkAccount?.();
       const action=actions[index];
       const visible=!depth && agent==='assistant';
       if(visible){

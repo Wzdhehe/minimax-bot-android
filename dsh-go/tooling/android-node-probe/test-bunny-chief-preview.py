@@ -211,16 +211,13 @@ direct_steer='''
 '''
 chief_steer='''
                 action('assignment_send',dict(session_id=sid,content='Only report size',reason='supplement'))
-                request('bunny/send',dict(text='Ask the task to report only size'))
-                row=wait_for('completed')['messages'][-1]
-                card=row['ask']['permission']
-                assert card['action']=='assignment_send' and card['params']['next_turn'] is False
-                assert not request('bunny/task',dict(sessionId=sid))['task'].get('queuedMessages')
                 response('Correction requested')
                 action('send_to_user',dict(content=['Correction requested'],end_turn=True))
-                request('bunny/send',dict(text='Allow',askId=row['id'],permission=dict(decision='allow',
-                    **{k:card[k] for k in ('schemaVersion','requestId','digest','targetVersion')})))
-                wait_for('completed')
+                request('bunny/send',dict(text='Ask the task to report only size'))
+                row=wait_for('completed')['messages'][-1]
+                assert not row.get('ask')
+                assert not request('bunny/permission',dict(op='pending'))['requests']
+                assert request('bunny/task',dict(sessionId=sid))['task'].get('queuedMessages')==['Only report size']
 '''
 steer_result='''
                 raw(providers[-6],[dict(type='content_block_delta',delta=dict(type='text_delta',text='Outdated result'))])

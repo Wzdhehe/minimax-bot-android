@@ -50,6 +50,7 @@ export function createSubagents({ db, execute }) {
       check();
       continuation?.admit?.();
       const text = await execute({
+        inheritedMode:ctx.inheritedMode,checkAccount:ctx.checkAccount,
         steering:continuation,
         model, prompt, grant, history:continuation?.history, signal:controller.signal, check,
         onUsage(usage,cached,retries) {
