@@ -1,0 +1,97 @@
+{
+  "schema": "bunny-v15-lease/checkpoint/1",
+  "task": "T-MCode-Bunny-V15-Lease",
+  "branch": "qa/v15-lease",
+  "worktree": "/workspace/v15/lease",
+  "base": {
+    "ref": "fix/v14-combined",
+    "sha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf"
+  },
+  "official": {
+    "repo": "MiniMax-AI/minimax-code",
+    "sha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "role": "read-only-reference"
+  },
+  "toolDir": "dsh-go/tooling/bunny-reliability/v15-lease",
+  "researchDir": "docs/research/v15-lease",
+  "evidence": "docs/research/v15-lease/evidence/results.json",
+  "rounds": [
+    {
+      "label": "v14-baseline",
+      "root": "/workspace/v15/lease",
+      "testedSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+      "environment": "Linux Debian 12 amd64 sandbox, Node v22.19.0",
+      "counts": {
+        "total": 26,
+        "PASS": 19,
+        "FAIL": 2,
+        "BLOCKED": 4,
+        "NOT_RUN": 1
+      },
+      "assertions": {
+        "total": 200,
+        "satisfied": 197,
+        "failed": 3,
+        "expectedDefectFailures": [
+          "S04-covered-route-no-slot",
+          "S19-cancel-grant-leak"
+        ]
+      },
+      "anchors": {
+        "ok": 59,
+        "total": 59
+      },
+      "knownDefects": [
+        "DEF-V15L-01",
+        "DEF-V15L-02"
+      ],
+      "blocked": [
+        "B01-kotlin-compile",
+        "B02-flutter-tests",
+        "B03-android-webview",
+        "B04-existing-browser-node-tests"
+      ],
+      "notRun": [
+        "N01-v15-retest"
+      ]
+    }
+  ],
+  "defects": [
+    {
+      "id": "DEF-V15L-01",
+      "severity": "P2",
+      "scenario": "S04-covered-route-no-slot",
+      "summary": "路由覆盖/无预览槽时命令 12 秒超时并保留隐藏租约",
+      "anchors": [
+        "BunnyBrowser.kt:100-107",
+        "BunnyBrowser.kt:337-350",
+        "BunnyBrowser.kt:360-366",
+        "BunnyBrowser.kt:387-434",
+        "bunny_browser.dart:339-352"
+      ]
+    },
+    {
+      "id": "DEF-V15L-02",
+      "severity": "P2",
+      "scenario": "S19-cancel-grant-leak",
+      "summary": "取消后未消费授权仍占用 30 秒",
+      "anchors": [
+        "BrowserLease.kt:105-122",
+        "BunnyBrowser.kt:318-320",
+        "bunny-preview.mjs:1185-1203",
+        "bunny-preview.mjs:1441",
+        "bunny-preview.mjs:1913"
+      ]
+    }
+  ],
+  "observations": [
+    "OBS-V15L-01 used 集合只增不减",
+    "OBS-V15L-02 加载中关闭先发布旧 owner 状态",
+    "OBS-V15L-03 前台自动授权主聊优先公平性",
+    "OBS-V15L-04 旧 BunnyBrowserDispatch 缺 automatic 标志"
+  ],
+  "next": [
+    "收到 V15 集成 SHA 后以 --root <V15_WORKTREE> --out docs/research/v15-lease/v15/evidence --expect fixed 复测",
+    "核对 results.json.head 等于 V15 SHA；不覆盖 V14 证据；仅非强推 qa/v15-lease"
+  ]
+}

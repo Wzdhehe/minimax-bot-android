@@ -1,0 +1,4054 @@
+{
+  "schema": "bunny-v15-lease/1",
+  "label": "v14-baseline",
+  "generatedAt": "2026-12-29T13:36:22.807Z",
+  "root": "/workspace/v15/lease",
+  "baseline": {
+    "ref": "fix/v14-combined",
+    "sha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf"
+  },
+  "official": {
+    "repo": "MiniMax-AI/minimax-code",
+    "sha": "83d6ef829e74471eef2ab0adfac9fad361c71967",
+    "role": "read-only-reference"
+  },
+  "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "branch": "qa/v15-lease",
+  "environment": {
+    "node": "v22.19.0",
+    "platform": "linux",
+    "arch": "x64",
+    "release": "5.10.134-18.0.15.lifsea8.x86_64",
+    "sandbox": "linux-cloud-sandbox"
+  },
+  "toolHashes": {
+    "run.mjs": "4e0698a01983f04225d5ff9b878cfbb7349f80579cec0a9082ec22699ba58690",
+    "lib/android-model.mjs": "09477498cc55ba29fe6d7b9aa082399b2aa8212dff0a09dd7297280c9503d0a9",
+    "lib/product.mjs": "d14ea7d3eb55f9b06a2a49a2f6e4739a4cc00b4add7db81f5ea4cf281fddf99e",
+    "lib/scenarios.mjs": "78ea1abb92990e6bf846d44e2ee0a94edd35ee306f43f002a3877ee6229494c2"
+  },
+  "productHashes": {
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt": "002c09431cd403bee2f5e3edb902c52cd5f48f9ef195d6e9f89f836f93c0a2c5",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt": "12c2bd868a3fb56e5fd38282734da787a495af6d3c3b82b139e8bb138f1fb930",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserPage.kt": "430282101f32b0a7c61b870e2d7216ae448dfd18b097316c1a4a94ab306fa18a",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserFlow.kt": "93c161a78bf00830c159257c277524995a84de06c5fc6f044f7c12ee0aaf6d49",
+    "dsh-go/app/lib/bunny/bunny_browser.dart": "76d61feb98226807dcaf9a2adc3bf9c20b3b4f9ef7aafbd089859546e08b0897",
+    "dsh-go/app/lib/bunny/bunny_foreground.dart": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e",
+    "dsh-go/app/lib/bunny/bunny_home.dart": "c53ab47f5f99e646fab522a37c13ce514724d0771a9f0ae74ad73338eea4bfd1",
+    "dsh-go/app/lib/bunny/bunny_task_detail.dart": "7aa4009ca33bada874d9ab4528606b1f80d1916a2954edcffbc8b45d9555bb25",
+    "dsh-go/tooling/android-node-probe/bunny-browser.mjs": "92139b1dc60ae962f95f53e346b3122cbf5f0840cc79d66efefb52c0c6ab155c",
+    "dsh-go/tooling/android-node-probe/bunny-preview.mjs": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/model/NativeModelBroker.kt": "7b6a3c1c2789e1ff2e211f2e15fb89ab341365dfdfb8f101826e4187a7d50e78",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotRuntimeExecution.kt": "be38fcb9f5120aea0996cc3cdb9b34657b656ec4aee187b219d3404fd733be59"
+  },
+  "anchors": {
+    "total": 59,
+    "ok": 59,
+    "missing": [],
+    "items": [
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "background expiry runnable",
+        "needle": "private val expireBackground=Runnable",
+        "ok": true,
+        "line": 108
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "120s idle release delay",
+        "needle": "main.postDelayed(expireBackground,120_000)",
+        "ok": true,
+        "line": 123
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "slot mount",
+        "needle": "private fun mount()",
+        "ok": true,
+        "line": 100
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "no slot pauses media",
+        "needle": "if (target==null && view.parent!=null) view.pauseMedia()",
+        "ok": true,
+        "line": 103
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "activity recreate closes",
+        "needle": "if (host.isFinishing || host.isChangingConfigurations) close()",
+        "ok": true,
+        "line": 118
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "close sequence",
+        "needle": "private fun close()",
+        "ok": true,
+        "line": 137
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "old page callback guard",
+        "needle": "if (source!=null && page===source)",
+        "ok": true,
+        "line": 159
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "native approve method",
+        "needle": "\"browserApprove\" ->",
+        "ok": true,
+        "line": 214
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "occupied only for automatic",
+        "needle": "if (args[\"automatic\"] == true && lease.occupied(requireNotNull(task))) return \"occupied\"",
+        "ok": true,
+        "line": 217
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "ui close method",
+        "needle": "\"browserClose\" ->",
+        "ok": true,
+        "line": 205
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "12s command timeout",
+        "needle": "result.get(12,TimeUnit.SECONDS)",
+        "ok": true,
+        "line": 360
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "timeout result",
+        "needle": "return failure(\"browser_timeout\")",
+        "ok": true,
+        "line": 362
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "eval requires attached and shown",
+        "needle": "require(view.isAttachedToWindow && view.isShown && view.ready &&",
+        "ok": true,
+        "line": 387
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "whenReady waits for attached dimensions",
+        "needle": "if (!view.ready || !view.isAttachedToWindow || view.width<=0 || view.height<=0)",
+        "ok": true,
+        "line": 431
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "claim before navigate",
+        "needle": "lease.claim(cmd,id,token)",
+        "ok": true,
+        "line": 337
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "navigate starts page before operation wait",
+        "needle": "if (cmd.action==\"navigate\")",
+        "ok": true,
+        "line": 350
+      },
+      {
+        "id": "BunnyBrowser.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyBrowser.kt",
+        "label": "release terminal response",
+        "needle": "if (lease.release(web.getString(\"session\"),web.getString(\"lease\"),terminal=true)) close()",
+        "ok": true,
+        "line": 319
+      },
+      {
+        "id": "BrowserLease.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "label": "unbounded used set",
+        "needle": "private val used = mutableSetOf<String>()",
+        "ok": true,
+        "line": 95
+      },
+      {
+        "id": "BrowserLease.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "label": "occupied check",
+        "needle": "fun occupied(task: String)",
+        "ok": true,
+        "line": 105
+      },
+      {
+        "id": "BrowserLease.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "label": "30s grant ttl",
+        "needle": "grant = Grant(task,id,question,clock()+30000)",
+        "ok": true,
+        "line": 113
+      },
+      {
+        "id": "BrowserLease.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "label": "release only matches owner",
+        "needle": "if (!matches(task, lease) || (manual && !terminal)) return false",
+        "ok": true,
+        "line": 119
+      },
+      {
+        "id": "BrowserLease.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "label": "used id recorded after claim",
+        "needle": "used.add(g.id)",
+        "ok": true,
+        "line": 131
+      },
+      {
+        "id": "BrowserLease.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "label": "clear keeps used",
+        "needle": "fun clear() { invalidate(); owner = null; token = null; manual = false; needsInspect = false }",
+        "ok": true,
+        "line": 149
+      },
+      {
+        "id": "BrowserLease.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "label": "approve signature",
+        "needle": "fun approve(task:String, id:String, question:String)",
+        "ok": true,
+        "line": 108
+      },
+      {
+        "id": "BrowserLease.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserLease.kt",
+        "label": "claim signature",
+        "needle": "fun claim(cmd: BrowserCommand, id:String?, lease:String? = null): Long",
+        "ok": true,
+        "line": 123
+      },
+      {
+        "id": "BrowserPage.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserPage.kt",
+        "label": "page load 10s timeout",
+        "needle": "handler.postDelayed(requireNotNull(deadline),10000)",
+        "ok": true,
+        "line": 132
+      },
+      {
+        "id": "BrowserPage.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserPage.kt",
+        "label": "renderer gone callback",
+        "needle": "override fun onRenderProcessGone",
+        "ok": true,
+        "line": 370
+      },
+      {
+        "id": "BrowserPage.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserPage.kt",
+        "label": "renderer gone status",
+        "needle": "changed(\"gone\")",
+        "ok": true,
+        "line": 374
+      },
+      {
+        "id": "BrowserPage.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserPage.kt",
+        "label": "pause cancels network",
+        "needle": "fun pause()",
+        "ok": true,
+        "line": 45
+      },
+      {
+        "id": "BrowserPage.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BrowserPage.kt",
+        "label": "page destroy",
+        "needle": "fun destroy()",
+        "ok": true,
+        "line": 437
+      },
+      {
+        "id": "bunny_browser.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_browser.dart",
+        "label": "card active route guard",
+        "needle": "final active = ModalRoute.isCurrentOf(context) != false;",
+        "ok": true,
+        "line": 339
+      },
+      {
+        "id": "bunny_browser.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_browser.dart",
+        "label": "platform view only when active",
+        "needle": "active && Platform.isAndroid",
+        "ok": true,
+        "line": 343
+      },
+      {
+        "id": "bunny_browser.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_browser.dart",
+        "label": "platform view type",
+        "needle": "viewType: 'minimax/browser'",
+        "ok": true,
+        "line": 345
+      },
+      {
+        "id": "bunny_browser.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_browser.dart",
+        "label": "occupied retry class",
+        "needle": "if (automatic && response == 'occupied') throw BunnyBrowserOccupied();",
+        "ok": true,
+        "line": 134
+      },
+      {
+        "id": "bunny_browser.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_browser.dart",
+        "label": "auto dispatch widget",
+        "needle": "class BunnyBrowserDispatch",
+        "ok": true,
+        "line": 556
+      },
+      {
+        "id": "bunny_browser.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_browser.dart",
+        "label": "legacy auto dispatch lacks automatic flag",
+        "needle": "await BunnyBrowser.approve(r.sessionId, r.requestId, item.question, valid, item.resolve);",
+        "ok": true,
+        "line": 628
+      },
+      {
+        "id": "bunny_home.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_home.dart",
+        "label": "main shows current owner card",
+        "needle": "final browserTask = (BunnyBrowser.state.value?['task'] as String?) ??",
+        "ok": true,
+        "line": 4037
+      },
+      {
+        "id": "bunny_home.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_home.dart",
+        "label": "main card uses current owner",
+        "needle": "child = BunnyBrowserCard(task: browserTask!, call: _browserCall);",
+        "ok": true,
+        "line": 4283
+      },
+      {
+        "id": "bunny_home.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_home.dart",
+        "label": "browser changed listener",
+        "needle": "void _browserChanged()",
+        "ok": true,
+        "line": 968
+      },
+      {
+        "id": "bunny_task_detail.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_task_detail.dart",
+        "label": "task card only for owner or summary",
+        "needle": "if (BunnyBrowser.state.value?['task'] == widget.sessionId || BunnyBrowser.summary(widget.sessionId)!=null)",
+        "ok": true,
+        "line": 1215
+      },
+      {
+        "id": "bunny_task_detail.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_task_detail.dart",
+        "label": "task card slot",
+        "needle": "BunnyBrowserCard(task: widget.sessionId, call: widget.call),",
+        "ok": true,
+        "line": 1216
+      },
+      {
+        "id": "bunny_foreground.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_foreground.dart",
+        "label": "main approvals iterated first",
+        "needle": "for (final row in history.approvals)",
+        "ok": true,
+        "line": 19
+      },
+      {
+        "id": "bunny_foreground.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_foreground.dart",
+        "label": "task approvals iterated second",
+        "needle": "for (final entry in _taskRequests)",
+        "ok": true,
+        "line": 75
+      },
+      {
+        "id": "bunny_foreground.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_foreground.dart",
+        "label": "serial web grant queue",
+        "needle": "_webQueue = _webQueue.then((_) => grant());",
+        "ok": true,
+        "line": 180
+      },
+      {
+        "id": "bunny_foreground.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_foreground.dart",
+        "label": "foreground automatic approve",
+        "needle": "await BunnyBrowser.approve(r.sessionId, id, q, valid, submit, automatic: true);",
+        "ok": true,
+        "line": 150
+      },
+      {
+        "id": "bunny_foreground.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_foreground.dart",
+        "label": "occupied reconsideration",
+        "needle": "on BunnyBrowserOccupied",
+        "ok": true,
+        "line": 151
+      },
+      {
+        "id": "bunny_foreground.dart",
+        "file": "dsh-go/app/lib/bunny/bunny_foreground.dart",
+        "label": "occupied retry",
+        "needle": "_attemptedGrants.remove(id);",
+        "ok": true,
+        "line": 153
+      },
+      {
+        "id": "bunny-browser.mjs",
+        "file": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+        "label": "main browser owner id",
+        "needle": "export const MAIN_BROWSER='bunny_main';",
+        "ok": true,
+        "line": 190
+      },
+      {
+        "id": "bunny-browser.mjs",
+        "file": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+        "label": "browser owner rule",
+        "needle": "export function browserOwner(run)",
+        "ok": true,
+        "line": 195
+      },
+      {
+        "id": "bunny-browser.mjs",
+        "file": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+        "label": "browser result binding",
+        "needle": "export async function browserResult(run,client,signal,params,approval,frames)",
+        "ok": true,
+        "line": 127
+      },
+      {
+        "id": "bunny-browser.mjs",
+        "file": "dsh-go/tooling/android-node-probe/bunny-browser.mjs",
+        "label": "capability latch",
+        "needle": "export function browserPolicy()",
+        "ok": true,
+        "line": 204
+      },
+      {
+        "id": "bunny-preview.mjs",
+        "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+        "label": "approval FIFO",
+        "needle": "export function createApprovalQueue(busy)",
+        "ok": true,
+        "line": 246
+      },
+      {
+        "id": "bunny-preview.mjs",
+        "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+        "label": "node release command",
+        "needle": "web:{browser:'release',session,lease}",
+        "ok": true,
+        "line": 1201
+      },
+      {
+        "id": "bunny-preview.mjs",
+        "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+        "label": "task end release",
+        "needle": "releaseBrowser(payload.sessionId);",
+        "ok": true,
+        "line": 1441
+      },
+      {
+        "id": "bunny-preview.mjs",
+        "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+        "label": "main failed release",
+        "needle": "if(status!=='completed' && run.browserLease===browserLeases.get(MAIN_BROWSER)?.lease)releaseBrowser(MAIN_BROWSER);",
+        "ok": true,
+        "line": 1913
+      },
+      {
+        "id": "NativeModelBroker.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/model/NativeModelBroker.kt",
+        "label": "release bypasses model resolution",
+        "needle": "if (request.web?.optString(\"browser\") == \"release\")",
+        "ok": true,
+        "line": 147
+      },
+      {
+        "id": "NativeModelBroker.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/model/NativeModelBroker.kt",
+        "label": "browser web routing",
+        "needle": "if (request.web?.has(\"phone\") == true || request.web?.has(\"browser\") == true)",
+        "ok": true,
+        "line": 186
+      },
+      {
+        "id": "BotRuntimeExecution.kt",
+        "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotRuntimeExecution.kt",
+        "label": "native broker browser binding",
+        "needle": "browser = if (preview) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser::command else null",
+        "ok": true,
+        "line": 141
+      },
+      {
+        "id": "v13-permission-runtime.md",
+        "file": "docs/qa/v13-permission-runtime.md",
+        "label": "foreground includes settings workbench other tasks",
+        "needle": "应用前台包括设置、工作台、其他任务页",
+        "ok": true,
+        "line": 15
+      }
+    ]
+  },
+  "counts": {
+    "total": 26,
+    "PASS": 19,
+    "FAIL": 2,
+    "BLOCKED": 4,
+    "NOT_RUN": 1
+  },
+  "scenarios": [
+    {
+      "id": "S01-acquire-main",
+      "title": "主聊获取唯一浏览器实例与事件顺序",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "navigate succeeds",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e1_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner is main",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "single page created",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "single webview created",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "instance increments to 1",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "page ready and attached",
+          "ok": true
+        },
+        {
+          "name": "revision strictly monotonic",
+          "ok": true,
+          "detail": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "name": "loading event already carries navigate action and precedes ready",
+          "ok": true,
+          "detail": {
+            "loading": 2,
+            "action": "navigate",
+            "ready": 4
+          }
+        },
+        {
+          "name": "seen refs populated by inspect",
+          "ok": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {}
+    },
+    {
+      "id": "S02-contention-four-owners",
+      "title": "主聊与三个任务竞争同一实例",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "task t1 automatic grant returns occupied",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":\"occupied\"}",
+            "expected": "{\"ok\":true,\"value\":\"occupied\"}"
+          }
+        },
+        {
+          "name": "task t1 manual approve rejected while owned",
+          "ok": true,
+          "detail": {
+            "ok": false,
+            "error": "lease_owner"
+          }
+        },
+        {
+          "name": "t2 automatic grant occupied",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":\"occupied\"}",
+            "expected": "{\"ok\":true,\"value\":\"occupied\"}"
+          }
+        },
+        {
+          "name": "t3 automatic grant occupied",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":\"occupied\"}",
+            "expected": "{\"ok\":true,\"value\":\"occupied\"}"
+          }
+        },
+        {
+          "name": "task t1 command without approval fails",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_unavailable"
+          }
+        },
+        {
+          "name": "owner unchanged",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "no competing page created",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "main closes via ui",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":true}",
+            "expected": "{\"ok\":true,\"value\":true}"
+          }
+        },
+        {
+          "name": "owner cleared after close",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "t1 grant succeeds after release",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "t1 acquires after main released",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e2_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "second page created",
+          "ok": true,
+          "detail": {
+            "actual": "2",
+            "expected": "2"
+          }
+        },
+        {
+          "name": "instance advances to 2",
+          "ok": true,
+          "detail": {
+            "actual": "2",
+            "expected": "2"
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 130,
+          "rev": 7,
+          "task": "t1",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 8,
+          "task": "t1",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 190,
+          "rev": 9,
+          "task": "t1",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 260,
+          "rev": 10,
+          "task": "t1",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {
+        "mainQuestionLength": 67,
+        "slotAttached": true
+      }
+    },
+    {
+      "id": "S03-fold-expand-task-switch",
+      "title": "折叠/全屏切换/任务切换保持单实例",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "collapse detaches slot/parent",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "collapse leaves owner",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "collapse pauses media",
+          "ok": true
+        },
+        {
+          "name": "collapse does not recreate page",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "expand reuses page id",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "expand same webview",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "expand same instance",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "expand reattaches parent",
+          "ok": true
+        },
+        {
+          "name": "full screen slot becomes parent",
+          "ok": true
+        },
+        {
+          "name": "minimize returns to chat slot",
+          "ok": true
+        },
+        {
+          "name": "task switch with no owner slot detaches view",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "task switch keeps owner main",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "task switch does not create page",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "owner blocks task auto grant",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":\"occupied\"}",
+            "expected": "{\"ok\":true,\"value\":\"occupied\"}"
+          }
+        },
+        {
+          "name": "returning to owner restores slot",
+          "ok": true
+        },
+        {
+          "name": "inspect works after return",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e2_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "still single instance after switches",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "inspect",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 160,
+          "rev": 7,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {}
+    },
+    {
+      "id": "S04-covered-route-no-slot",
+      "title": "路由覆盖/设置页无预览槽时命令超时并保留租约",
+      "suite": "android-model",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "model reproduces inspect timeout without slot",
+          "ok": true,
+          "detail": {
+            "elapsed": 12000,
+            "inspect": {
+              "browser": true,
+              "ok": false,
+              "error": "browser_timeout"
+            }
+          }
+        },
+        {
+          "name": "owner remains after timeout",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "hidden ready page retained",
+          "ok": true
+        },
+        {
+          "name": "EXPECT kept foreground command responsive without slot (DEF-V15L-01)",
+          "ok": false,
+          "detail": {
+            "elapsed": 12000,
+            "error": "browser_timeout"
+          }
+        },
+        {
+          "name": "no-slot navigate grant issued",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "model reproduces no-slot navigate timeout",
+          "ok": true,
+          "detail": {
+            "elapsed": 12000,
+            "nav": {
+              "browser": true,
+              "ok": false,
+              "error": "browser_timeout"
+            }
+          }
+        },
+        {
+          "name": "hidden page loaded but failed command",
+          "ok": true,
+          "detail": {
+            "owner": "t2",
+            "ready": true,
+            "pages": 1
+          }
+        },
+        {
+          "name": "hidden owner blocks main auto grant",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":\"occupied\"}",
+            "expected": "{\"ok\":true,\"value\":\"occupied\"}"
+          }
+        },
+        {
+          "name": "EXPECT no hidden lease retained after failed no-slot navigate (DEF-V15L-01)",
+          "ok": false,
+          "detail": {
+            "owner": "t2",
+            "ready": true
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "inspect",
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {
+        "inspectTimeoutMs": 12000,
+        "inspectResult": {
+          "browser": true,
+          "ok": false,
+          "error": "browser_timeout"
+        },
+        "inspectOwnerAfter": "bunny_main",
+        "inspectHiddenPageReady": true,
+        "noSlotNavigateMs": 12000,
+        "noSlotNavigateResult": {
+          "browser": true,
+          "ok": false,
+          "error": "browser_timeout"
+        },
+        "noSlotOwnerAfter": "t2",
+        "noSlotHiddenPageReady": true,
+        "noSlotPagesCreated": 1,
+        "noSlotFinalState": {
+          "task": "t2",
+          "host": "example.org",
+          "instance": 1,
+          "pendingUrl": null,
+          "committedUrl": "https://example.org/t2",
+          "manual": false,
+          "handback": false,
+          "phase": "ready",
+          "revision": 4,
+          "step": null,
+          "progress": 100,
+          "action": null,
+          "failed": false,
+          "back": false,
+          "forward": false,
+          "interactive": true
+        },
+        "noSlotBlockedMainGrant": {
+          "ok": true,
+          "value": "occupied"
+        }
+      },
+      "defect": "DEF-V15L-01"
+    },
+    {
+      "id": "S05-foreground-background-idle",
+      "title": "前后台暂停与 120 秒空闲释放",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "background clears grant and generation",
+          "ok": true
+        },
+        {
+          "name": "background keeps owner until expiry",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "background pauses page and media",
+          "ok": true
+        },
+        {
+          "name": "state reports paused phase",
+          "ok": true,
+          "detail": {
+            "task": "bunny_main",
+            "host": "example.org",
+            "instance": 1,
+            "pendingUrl": null,
+            "committedUrl": "https://example.org/docs",
+            "manual": false,
+            "handback": false,
+            "phase": "paused",
+            "revision": 6,
+            "step": null,
+            "progress": 100,
+            "action": null,
+            "failed": false,
+            "back": false,
+            "forward": false,
+            "interactive": true
+          }
+        },
+        {
+          "name": "page alive at 119999ms",
+          "ok": true
+        },
+        {
+          "name": "resume within 120s keeps page",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "resume clears paused",
+          "ok": true,
+          "detail": {
+            "actual": "false",
+            "expected": "false"
+          }
+        },
+        {
+          "name": "detach timer canceled by attach",
+          "ok": true
+        },
+        {
+          "name": "still alive before exact idle deadline",
+          "ok": true
+        },
+        {
+          "name": "owner cleared at 120000ms",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "page destroyed at 120000ms",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "webview destroyed once",
+          "ok": true,
+          "detail": {
+            "destroyed": 1
+          }
+        },
+        {
+          "name": "no duplicate expiry publishes",
+          "ok": true,
+          "detail": {
+            "actual": "9",
+            "expected": "9"
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": "bunny_main",
+          "phase": "paused",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 120129,
+          "rev": 7,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 122129,
+          "rev": 8,
+          "task": "bunny_main",
+          "phase": "paused",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 242129,
+          "rev": 9,
+          "task": null,
+          "phase": "paused",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        }
+      ],
+      "details": {}
+    },
+    {
+      "id": "S06-lock-screen",
+      "title": "锁屏期间暂停、阻断命令与空闲释放",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "command fails while activity absent",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_unavailable"
+          }
+        },
+        {
+          "name": "approval requires activity",
+          "ok": true,
+          "detail": {
+            "ok": false,
+            "error": "no_activity"
+          }
+        },
+        {
+          "name": "owner kept during lock under 120s",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "unlock within 120s resumes page",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "unlock keeps owner",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "long lock releases page",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "long lock destroys page",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        }
+      ],
+      "timeline": [],
+      "details": {}
+    },
+    {
+      "id": "S07-settings",
+      "title": "设置开关、清空与进行中操作取消",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "vision toggle returns prefs",
+          "ok": true,
+          "detail": {
+            "ok": true,
+            "value": {
+              "enabled": true,
+              "vision": false,
+              "publicAuto": true
+            }
+          }
+        },
+        {
+          "name": "vision off closes active page by product rule",
+          "ok": true,
+          "detail": {
+            "owner": null,
+            "destroyed": 1
+          }
+        },
+        {
+          "name": "locate approval rejected when vision off",
+          "ok": true,
+          "detail": {
+            "ok": false,
+            "error": "locate"
+          }
+        },
+        {
+          "name": "disable closes page and updates prefs",
+          "ok": true,
+          "detail": {
+            "ok": true,
+            "value": {
+              "enabled": false,
+              "vision": true,
+              "publicAuto": false
+            }
+          }
+        },
+        {
+          "name": "disable clears owner",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "disable destroys page",
+          "ok": true,
+          "detail": {
+            "actual": "1",
+            "expected": "1"
+          }
+        },
+        {
+          "name": "configure requires activity",
+          "ok": true,
+          "detail": {
+            "ok": false,
+            "error": "no_activity"
+          }
+        },
+        {
+          "name": "consumed permit id cannot be reused",
+          "ok": true,
+          "detail": {
+            "ok": false,
+            "error": "question"
+          }
+        },
+        {
+          "name": "reacquire after reenable works",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e2_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "clear closes active page",
+          "ok": true
+        },
+        {
+          "name": "disable interrupts in-flight command",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_stopped"
+          }
+        },
+        {
+          "name": "disable during in-flight clears owner",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "in-flight old page destroyed",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 130,
+          "rev": 7,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 130,
+          "rev": 8,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 9,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 190,
+          "rev": 10,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 260,
+          "rev": 11,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 260,
+          "rev": 12,
+          "task": null,
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        }
+      ],
+      "details": {
+        "offscreenSlotStillHeld": true
+      }
+    },
+    {
+      "id": "S08-activity-recreate",
+      "title": "Activity 重建立即关闭并隔离旧回调",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "recreate closes immediately without 2min wait",
+          "ok": true
+        },
+        {
+          "name": "recreate clears state task",
+          "ok": true,
+          "detail": {
+            "task": null,
+            "host": null,
+            "instance": 1,
+            "pendingUrl": null,
+            "committedUrl": null,
+            "manual": false,
+            "handback": false,
+            "phase": "paused",
+            "revision": 7,
+            "step": null,
+            "progress": 0,
+            "action": null,
+            "failed": null,
+            "back": false,
+            "forward": false,
+            "interactive": true
+          }
+        },
+        {
+          "name": "in-flight command fails browser_stopped",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_stopped"
+          }
+        },
+        {
+          "name": "late old callback does not revive page",
+          "ok": true
+        },
+        {
+          "name": "new activity attach leaves state empty",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "new activity can approve task",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "new activity navigates new page",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e3_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "new page destroys old webview",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "old page id differs",
+          "ok": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "inspect",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 230,
+          "rev": 7,
+          "task": null,
+          "phase": "paused",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 14000,
+          "rev": 8,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 14000,
+          "rev": 9,
+          "task": "t1",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 14000,
+          "rev": 10,
+          "task": "t1",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 14060,
+          "rev": 11,
+          "task": "t1",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 14130,
+          "rev": 12,
+          "task": "t1",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {}
+    },
+    {
+      "id": "S09-renderer-lost",
+      "title": "渲染进程丢失关闭页面并阻断旧回调",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "renderer gone closes owner/page",
+          "ok": true
+        },
+        {
+          "name": "pending command fails browser_stopped",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_stopped"
+          }
+        },
+        {
+          "name": "state ends with null task",
+          "ok": true
+        },
+        {
+          "name": "late evaluate does not re-open page",
+          "ok": true
+        },
+        {
+          "name": "next owner can approve after renderer loss",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "next owner gets new page",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e3_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "inspect",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 330,
+          "rev": 7,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 14000,
+          "rev": 8,
+          "task": "t2",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 14000,
+          "rev": 9,
+          "task": "t2",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 14060,
+          "rev": 10,
+          "task": "t2",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 14130,
+          "rev": 11,
+          "task": "t2",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {}
+    },
+    {
+      "id": "S10-load-timeout-retry",
+      "title": "页面加载 10 秒超时与重试",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "slow navigate approved",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "page timeout returns page_timeout at 10s",
+          "ok": true,
+          "detail": {
+            "elapsed": 10000,
+            "res": {
+              "browser": true,
+              "ok": false,
+              "error": "page_timeout"
+            }
+          }
+        },
+        {
+          "name": "owner retained with failed page",
+          "ok": true
+        },
+        {
+          "name": "retry accepted for failed page",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":true}",
+            "expected": "{\"ok\":true,\"value\":true}"
+          }
+        },
+        {
+          "name": "retry reopens ready page",
+          "ok": true
+        },
+        {
+          "name": "instance increments on retry load",
+          "ok": true,
+          "detail": {
+            "actual": "2",
+            "expected": "2"
+          }
+        },
+        {
+          "name": "inspect works after retry",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e1_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "late first load does not overwrite retry",
+          "ok": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 10000,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "timeout",
+          "instance": 1,
+          "manual": false,
+          "failed": true,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 10000,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "timeout",
+          "instance": 1,
+          "manual": false,
+          "failed": true,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 10000,
+          "rev": 6,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 10050,
+          "rev": 7,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 10060,
+          "rev": 8,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "inspect",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 10090,
+          "rev": 9,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {
+        "timeoutMs": 10000,
+        "timeoutResult": {
+          "browser": true,
+          "ok": false,
+          "error": "page_timeout"
+        },
+        "slotCreated": true
+      }
+    },
+    {
+      "id": "S11-command-timeout",
+      "title": "命令 12 秒超时与迟到回调忽略",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "command timeout at 12000ms",
+          "ok": true,
+          "detail": {
+            "elapsed": 12000,
+            "res": {
+              "browser": true,
+              "ok": false,
+              "error": "browser_timeout"
+            }
+          }
+        },
+        {
+          "name": "owner retained after command timeout",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "page remains ready",
+          "ok": true
+        },
+        {
+          "name": "running/action cleared by interrupt",
+          "ok": true
+        },
+        {
+          "name": "late eval callback does not complete or mutate",
+          "ok": true
+        },
+        {
+          "name": "next command succeeds",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e3_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "next claim increments generation",
+          "ok": true,
+          "detail": {
+            "before": 1,
+            "after": 3
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "inspect",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 14130,
+          "rev": 7,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "inspect",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 14160,
+          "rev": 8,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {
+        "timeoutMs": 12000,
+        "timeoutResult": {
+          "browser": true,
+          "ok": false,
+          "error": "browser_timeout"
+        }
+      }
+    },
+    {
+      "id": "S12-grant-expiry",
+      "title": "一次性授权 30 秒占用与过期",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "active grant occupies same and other tasks",
+          "ok": true
+        },
+        {
+          "name": "still occupied at 29999ms",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "free at 30000ms",
+          "ok": true,
+          "detail": {
+            "actual": "false",
+            "expected": "false"
+          }
+        },
+        {
+          "name": "expired grant cannot claim",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_unavailable"
+          }
+        },
+        {
+          "name": "unconsumed id can be reapproved after expiry",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":true}",
+            "expected": "{\"ok\":true,\"value\":true}"
+          }
+        },
+        {
+          "name": "reapproved grant works",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e1_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "consumed permit id recorded in unbounded used set",
+          "ok": true
+        }
+      ],
+      "timeline": [],
+      "details": {}
+    },
+    {
+      "id": "S13-close-release-manual",
+      "title": "关闭、释放与手动接管/交还",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "close rejects non-owner",
+          "ok": true,
+          "detail": {
+            "ok": false,
+            "error": "close_owner"
+          }
+        },
+        {
+          "name": "close rejects stale instance",
+          "ok": true,
+          "detail": {
+            "ok": false,
+            "error": "close_owner"
+          }
+        },
+        {
+          "name": "release from non-owner does not close",
+          "ok": true
+        },
+        {
+          "name": "take switches to manual",
+          "ok": true
+        },
+        {
+          "name": "command blocked during manual takeover",
+          "ok": true
+        },
+        {
+          "name": "return accepted",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":true}",
+            "expected": "{\"ok\":true,\"value\":true}"
+          }
+        },
+        {
+          "name": "return sets handback and needs inspect",
+          "ok": true
+        },
+        {
+          "name": "inspect satisfies handback",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e2_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner closes matching instance",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":true}",
+            "expected": "{\"ok\":true,\"value\":true}"
+          }
+        },
+        {
+          "name": "close clears owner/page",
+          "ok": true
+        },
+        {
+          "name": "close during loading fails pending command",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_stopped"
+          }
+        },
+        {
+          "name": "intermediate publish retains old owner before null",
+          "ok": true,
+          "detail": [
+            {
+              "t": 100,
+              "rev": 4,
+              "task": "bunny_main",
+              "phase": "interrupted"
+            },
+            {
+              "t": 100,
+              "rev": 5,
+              "task": null,
+              "phase": "interrupted"
+            }
+          ]
+        },
+        {
+          "name": "close revisions monotonic",
+          "ok": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": true,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 7,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": true,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 8,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "inspect",
+          "handback": true,
+          "host": "example.org"
+        },
+        {
+          "t": 160,
+          "rev": 9,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 160,
+          "rev": 10,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        }
+      ],
+      "details": {
+        "closeDuringLoadingEvents": [
+          {
+            "t": 100,
+            "rev": 4,
+            "task": "bunny_main",
+            "phase": "interrupted"
+          },
+          {
+            "t": 100,
+            "rev": 5,
+            "task": null,
+            "phase": "interrupted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S14-old-owner-stale",
+      "title": "旧 owner 回调与过期票据隔离",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "t1 closed",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "t2 approved",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "t2 owns new page",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e2_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ]
+          }
+        },
+        {
+          "name": "late old release is ok but no-op",
+          "ok": true
+        },
+        {
+          "name": "late old close rejected not_owner",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "not_owner",
+            "closed": false
+          }
+        },
+        {
+          "name": "late old command rejected",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_unavailable"
+          }
+        },
+        {
+          "name": "other task still occupied",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":\"occupied\"}",
+            "expected": "{\"ok\":true,\"value\":\"occupied\"}"
+          }
+        },
+        {
+          "name": "late old callbacks do not disturb t2 page",
+          "ok": true
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "t1",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "t1",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "t1",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "t1",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 130,
+          "rev": 7,
+          "task": "t2",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 8,
+          "task": "t2",
+          "phase": "loading",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 190,
+          "rev": 9,
+          "task": "t2",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 260,
+          "rev": 10,
+          "task": "t2",
+          "phase": "ready",
+          "instance": 2,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        }
+      ],
+      "details": {}
+    },
+    {
+      "id": "S15-node-result-binding",
+      "title": "真实 bunny-browser.mjs 绑定到本地原生模型",
+      "suite": "product-node",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "task approval issued",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":true}",
+            "expected": "{\"ok\":true,\"value\":true}"
+          }
+        },
+        {
+          "name": "browserResult navigate success untrusted",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": true,
+            "host": "example.org",
+            "text": "Example Domain",
+            "title": "Example",
+            "canGoBack": false,
+            "canGoForward": false,
+            "elements": [
+              {
+                "ref": "e1_1",
+                "kind": "link",
+                "label": "More information"
+              }
+            ],
+            "untrusted": true
+          }
+        },
+        {
+          "name": "web payload shape matches native contract",
+          "ok": true,
+          "detail": {
+            "actual": "{\"browser\":\"navigate\",\"session\":\"t1\",\"lease\":\"22222222-2222-4222-8222-222222222222\",\"input\":{\"url\":\"https://example.org/docs\"},\"approval\":\"perm_task-00000001\"}",
+            "expected": "{\"browser\":\"navigate\",\"session\":\"t1\",\"lease\":\"22222222-2222-4222-8222-222222222222\",\"input\":{\"url\":\"https://example.org/docs\"},\"approval\":\"perm_task-00000001\"}"
+          }
+        },
+        {
+          "name": "native owner set to session",
+          "ok": true,
+          "detail": {
+            "actual": "\"t1\"",
+            "expected": "\"t1\""
+          }
+        },
+        {
+          "name": "missing approval rejected before transport",
+          "ok": true,
+          "detail": {
+            "ok": false,
+            "error": "invalid_browser_action"
+          }
+        },
+        {
+          "name": "close_tab sends owner-bound close and closes",
+          "ok": true,
+          "detail": {
+            "closeParsed": {
+              "ok": true,
+              "browser": true,
+              "closed": true,
+              "untrusted": true
+            },
+            "closed": 1
+          }
+        },
+        {
+          "name": "close web payload",
+          "ok": true,
+          "detail": {
+            "actual": "{\"browser\":\"close\",\"session\":\"t1\",\"lease\":\"22222222-2222-4222-8222-222222222222\",\"input\":{}}",
+            "expected": "{\"browser\":\"close\",\"session\":\"t1\",\"lease\":\"22222222-2222-4222-8222-222222222222\",\"input\":{}}"
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "t1",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "t1",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "t1",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "t1",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        }
+      ],
+      "details": {
+        "calls": [
+          {
+            "browser": "navigate",
+            "session": "t1",
+            "lease": "22222222-2222-4222-8222-222222222222",
+            "input": {
+              "url": "https://example.org/docs"
+            },
+            "approval": "perm_task-00000001"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S16-node-owner-question-policy",
+      "title": "真实 bunny-browser.mjs owner/参数/策略",
+      "suite": "product-node",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "main owner only for main assistant",
+          "ok": true,
+          "detail": {
+            "actual": "\"bunny_main\"",
+            "expected": "\"bunny_main\""
+          }
+        },
+        {
+          "name": "task owner is task session",
+          "ok": true,
+          "detail": {
+            "actual": "\"task-a\"",
+            "expected": "\"task-a\""
+          }
+        },
+        {
+          "name": "recovery has no owner",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "worker/child has no owner",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "task cannot take bunny_main id",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "close normalizes to close_tab",
+          "ok": true,
+          "detail": {
+            "actual": "{\"action\":\"close_tab\"}",
+            "expected": "{\"action\":\"close_tab\"}"
+          }
+        },
+        {
+          "name": "bare host normalized with https",
+          "ok": true,
+          "detail": {
+            "actual": "{\"action\":\"navigate\",\"input\":{\"url\":\"https://example.org/docs\"}}",
+            "expected": "{\"action\":\"navigate\",\"input\":{\"url\":\"https://example.org/docs\"}}"
+          }
+        },
+        {
+          "name": "question matches native for navigate",
+          "ok": true,
+          "detail": {
+            "actual": "\"Browser · https://example.org/docs\\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。\"",
+            "expected": "\"Browser · https://example.org/docs\\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。\""
+          }
+        },
+        {
+          "name": "native question mirrors product navigate",
+          "ok": true,
+          "detail": {
+            "actual": "Browser · https://example.org/docs\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。",
+            "nativeQ": "Browser · https://example.org/docs\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。"
+          }
+        },
+        {
+          "name": "question matches native for click",
+          "ok": true,
+          "detail": {
+            "actual": "\"Browser · 点击同站链接 e1_2\"",
+            "expected": "\"Browser · 点击同站链接 e1_2\""
+          }
+        },
+        {
+          "name": "native question mirrors product click",
+          "ok": true,
+          "detail": {
+            "actual": "Browser · 点击同站链接 e1_2",
+            "nativeQ": "Browser · 点击同站链接 e1_2"
+          }
+        },
+        {
+          "name": "question matches native for play",
+          "ok": true,
+          "detail": {
+            "actual": "\"Browser · 播放视频 e3_1\"",
+            "expected": "\"Browser · 播放视频 e3_1\""
+          }
+        },
+        {
+          "name": "native question mirrors product play",
+          "ok": true,
+          "detail": {
+            "actual": "Browser · 播放视频 e3_1",
+            "nativeQ": "Browser · 播放视频 e3_1"
+          }
+        },
+        {
+          "name": "question matches native for fill",
+          "ok": true,
+          "detail": {
+            "actual": "\"Browser · 填写搜索框 e1_1「docs」\"",
+            "expected": "\"Browser · 填写搜索框 e1_1「docs」\""
+          }
+        },
+        {
+          "name": "native question mirrors product fill",
+          "ok": true,
+          "detail": {
+            "actual": "Browser · 填写搜索框 e1_1「docs」",
+            "nativeQ": "Browser · 填写搜索框 e1_1「docs」"
+          }
+        },
+        {
+          "name": "question matches native for back",
+          "ok": true,
+          "detail": {
+            "actual": "\"Browser · 后退\\n仅限当前网站的公开页面\"",
+            "expected": "\"Browser · 后退\\n仅限当前网站的公开页面\""
+          }
+        },
+        {
+          "name": "unsafe or malformed action rejected: navigate{\"url\":\"http://example.org/\"}",
+          "ok": true
+        },
+        {
+          "name": "unsafe or malformed action rejected: navigate{\"url\":\"https://example.org/?token=abc\"}",
+          "ok": true
+        },
+        {
+          "name": "unsafe or malformed action rejected: inspect{\"js\":\"1\"}",
+          "ok": true
+        },
+        {
+          "name": "unsafe or malformed action rejected: click{\"ref\":\"button\"}",
+          "ok": true
+        },
+        {
+          "name": "unsafe or malformed action rejected: fill{\"ref\":\"e1_1\",\"text\":\"password\"}",
+          "ok": true
+        },
+        {
+          "name": "policy allows before block",
+          "ok": true
+        },
+        {
+          "name": "policy block makes late status closed",
+          "ok": true,
+          "detail": {
+            "browser": false,
+            "browserVision": false
+          }
+        },
+        {
+          "name": "browserStatus retries one transient probe",
+          "ok": true,
+          "detail": {
+            "attempts": 2,
+            "status": {
+              "browser": true,
+              "browserVision": true
+            }
+          }
+        }
+      ],
+      "timeline": [],
+      "details": {}
+    },
+    {
+      "id": "S17-approval-queue-fairness",
+      "title": "真实 createApprovalQueue 的 FIFO/过期/取消",
+      "suite": "product-node",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "busy defers all jobs",
+          "ok": true,
+          "detail": {
+            "actual": "[]",
+            "expected": "[]"
+          }
+        },
+        {
+          "name": "first FIFO job starts",
+          "ok": true,
+          "detail": {
+            "actual": "[\"start1\"]",
+            "expected": "[\"start1\"]"
+          }
+        },
+        {
+          "name": "second FIFO job starts",
+          "ok": true,
+          "detail": {
+            "actual": "[\"start1\",\"start2\"]",
+            "expected": "[\"start1\",\"start2\"]"
+          }
+        },
+        {
+          "name": "third FIFO job starts",
+          "ok": true,
+          "detail": {
+            "actual": "[\"start1\",\"start2\",\"start3\"]",
+            "expected": "[\"start1\",\"start2\",\"start3\"]"
+          }
+        },
+        {
+          "name": "expired head skipped and later job runs",
+          "ok": true,
+          "detail": {
+            "actual": "[\"start1\",\"cancel2:queue_expired\",\"start3\"]",
+            "expected": "[\"start1\",\"cancel2:queue_expired\",\"start3\"]"
+          }
+        },
+        {
+          "name": "cancel clears all pending without starts",
+          "ok": true,
+          "detail": {
+            "actual": "[\"cancel10:none\",\"cancel11:none\"]",
+            "expected": "[\"cancel10:none\",\"cancel11:none\"]"
+          }
+        },
+        {
+          "name": "queue reusable after cancel",
+          "ok": true
+        },
+        {
+          "name": "four contenders serve in arrival order",
+          "ok": true,
+          "detail": [
+            "m",
+            "t1",
+            "t2",
+            "t3"
+          ]
+        },
+        {
+          "name": "all four served once FIFO",
+          "ok": true,
+          "detail": {
+            "actual": "[\"m\",\"t1\",\"t2\",\"t3\"]",
+            "expected": "[\"m\",\"t1\",\"t2\",\"t3\"]"
+          }
+        }
+      ],
+      "timeline": [],
+      "details": {
+        "queueFunctionLine": 246,
+        "queueSourceSha256": "0f399aac94e22d226cc078d2dc9c0f247a9d15a08ccf49b99cb31fed189a3faa"
+      }
+    },
+    {
+      "id": "S18-flutter-auto-queue",
+      "title": "Flutter 前台自动授权队列行为（源码派生）",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "first dispatch grants only main (FIFO priority)",
+          "ok": true,
+          "detail": {
+            "actual": "[\"bunny_main\"]",
+            "expected": "[\"bunny_main\"]"
+          }
+        },
+        {
+          "name": "four owners served one at a time in queue order",
+          "ok": true,
+          "detail": {
+            "actual": "[\"bunny_main\",\"t1\",\"t2\",\"t3\"]",
+            "expected": "[\"bunny_main\",\"t1\",\"t2\",\"t3\"]"
+          }
+        },
+        {
+          "name": "OBS main approvals precede tasks on every dispatch",
+          "ok": true,
+          "detail": {
+            "claims": [
+              "bunny_main",
+              "bunny_main",
+              "bunny_main",
+              "bunny_main"
+            ]
+          }
+        },
+        {
+          "name": "second request sees occupied and is removed for retry",
+          "ok": true,
+          "detail": {
+            "attempted": [
+              "perm_t1-occ00001"
+            ],
+            "claims": []
+          }
+        },
+        {
+          "name": "cancelled request is never granted or claimed",
+          "ok": true,
+          "detail": [
+            "t2"
+          ]
+        }
+      ],
+      "timeline": [],
+      "details": {
+        "starvationOrder": [
+          "bunny_main",
+          "bunny_main",
+          "bunny_main",
+          "bunny_main"
+        ],
+        "claims": [
+          "bunny_main",
+          "t1",
+          "t2",
+          "t3"
+        ]
+      }
+    },
+    {
+      "id": "S19-cancel-grant-leak",
+      "title": "取消任务后未消费授权仍占用 30 秒",
+      "suite": "android-model",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "t1 automatic grant issued while owner free",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":true}",
+            "expected": "{\"ok\":true,\"value\":true}"
+          }
+        },
+        {
+          "name": "owner still null before command",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "release for unowned grant answers ok but does not clear grant",
+          "ok": true
+        },
+        {
+          "name": "other task occupied by canceled unowned grant",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "t2 automatic grant blocked",
+          "ok": true,
+          "detail": {
+            "actual": "{\"ok\":true,\"value\":\"occupied\"}",
+            "expected": "{\"ok\":true,\"value\":\"occupied\"}"
+          }
+        },
+        {
+          "name": "still blocked at 29999ms",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        },
+        {
+          "name": "EXPECT cancelled unowned grant revoked immediately (DEF-V15L-02)",
+          "ok": false,
+          "detail": {
+            "blockedUntilMs": 30000,
+            "releaseResult": {
+              "browser": true,
+              "ok": true
+            }
+          }
+        },
+        {
+          "name": "finally free at 30000ms TTL",
+          "ok": true,
+          "detail": {
+            "actual": "false",
+            "expected": "false"
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        }
+      ],
+      "details": {
+        "releaseResult": {
+          "browser": true,
+          "ok": true
+        },
+        "grantAfterRelease": {
+          "task": "t1",
+          "id": "perm_t1-cancel0001",
+          "until": 30000
+        },
+        "releaseUnownedStillLeavesGrant": true,
+        "blockedUntilMs": 30000,
+        "t2ApproveWhileLeaked": {
+          "ok": true,
+          "value": "occupied"
+        }
+      },
+      "defect": "DEF-V15L-02"
+    },
+    {
+      "id": "S20-profile-retire",
+      "title": "切号退役使票据与排队回调失效",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "retire disables browser immediately",
+          "ok": true
+        },
+        {
+          "name": "command during retirement rejected",
+          "ok": true,
+          "detail": {
+            "browser": true,
+            "ok": false,
+            "error": "browser_stopped"
+          }
+        },
+        {
+          "name": "retire close cleared owner/page",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "retire destroyed page once",
+          "ok": true,
+          "detail": {
+            "actual": "null",
+            "expected": "null"
+          }
+        },
+        {
+          "name": "repeated retire closes only once",
+          "ok": true,
+          "detail": {
+            "destroyed": 1
+          }
+        },
+        {
+          "name": "new owner works after retirement settled",
+          "ok": true,
+          "detail": {
+            "actual": "true",
+            "expected": "true"
+          }
+        }
+      ],
+      "timeline": [
+        {
+          "t": 0,
+          "rev": 1,
+          "task": null,
+          "phase": "loading",
+          "instance": 0,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        },
+        {
+          "t": 0,
+          "rev": 2,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 0,
+          "rev": 3,
+          "task": "bunny_main",
+          "phase": "loading",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 60,
+          "rev": 4,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": "navigate",
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 5,
+          "task": "bunny_main",
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": false,
+          "action": null,
+          "handback": false,
+          "host": "example.org"
+        },
+        {
+          "t": 130,
+          "rev": 6,
+          "task": null,
+          "phase": "ready",
+          "instance": 1,
+          "manual": false,
+          "failed": null,
+          "action": null,
+          "handback": false,
+          "host": null
+        }
+      ],
+      "details": {
+        "eventsBefore": 6
+      }
+    },
+    {
+      "id": "S21-used-set-growth",
+      "title": "授权 ID used 集合只增不减（观察）",
+      "suite": "android-model",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "used set records every consumed approval id",
+          "ok": true,
+          "detail": {
+            "before": 500,
+            "after": 500
+          }
+        },
+        {
+          "name": "OBS used set survives clear/close without pruning",
+          "ok": true
+        }
+      ],
+      "timeline": [],
+      "details": {}
+    },
+    {
+      "id": "B01-kotlin-compile",
+      "title": "Kotlin/JVM 编译并运行 BrowserLeaseTest/BunnyBrowser 宿主测试",
+      "suite": "blocked",
+      "status": "BLOCKED",
+      "checks": [],
+      "timeline": [],
+      "details": {
+        "reason": "沙箱无 java/javac/kotlinc/Android 依赖，未编译 Kotlin；本工具仅做源码锚点 + 状态机模拟"
+      }
+    },
+    {
+      "id": "B02-flutter-tests",
+      "title": "Flutter bunny_browser/foreground 等 Widget 测试",
+      "suite": "blocked",
+      "status": "BLOCKED",
+      "checks": [],
+      "timeline": [],
+      "details": {
+        "reason": "沙箱无 flutter/dart，无法运行 Dart Widget 测试或验证真实路由重建"
+      }
+    },
+    {
+      "id": "B03-android-webview",
+      "title": "Android ARM64 BUNNY_PREVIEW=true 真机 WebView/Activity/锁屏/渲染进程/权限",
+      "suite": "blocked",
+      "status": "BLOCKED",
+      "checks": [],
+      "timeline": [],
+      "details": {
+        "reason": "无 Android SDK、Gradle、adb、设备；模拟不能证明 WebView 真机可持续运行"
+      }
+    },
+    {
+      "id": "B04-existing-browser-node-tests",
+      "title": "既有 test-bunny-browser*.mjs / dispatch-browser 套件",
+      "suite": "blocked",
+      "status": "BLOCKED",
+      "checks": [],
+      "timeline": [],
+      "details": {
+        "reason": "干净工作树缺少 dsh-go/tooling/mobile-runtime-bundle/node_modules/re2js，导入失败；未创建依赖软链"
+      }
+    },
+    {
+      "id": "N01-v15-retest",
+      "title": "V15 集成 SHA 同夹具复测",
+      "suite": "notrun",
+      "status": "NOT_RUN",
+      "checks": [],
+      "timeline": [],
+      "details": {
+        "reason": "V15 集成 SHA 尚未提供；首轮固定 V14 基线"
+      }
+    }
+  ]
+}
