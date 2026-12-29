@@ -1,0 +1,869 @@
+{
+  "schema": 1,
+  "kind": "v14-build-preview-chain-check",
+  "productRoot": "/workspace/repo3",
+  "checks": [
+    {
+      "id": "workflow-dispatch",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: workflow_dispatch:",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 4,
+      "match": "workflow_dispatch:"
+    },
+    {
+      "id": "workflow-push-feat-t-plugins",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: branches: [feat/t-plugins]",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 21,
+      "match": "branches: [feat/t-plugins]"
+    },
+    {
+      "id": "workflow-repo-id",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: github.repository_id == '1442982636'",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 31,
+      "match": "github.repository_id == '1442982636'"
+    },
+    {
+      "id": "workflow-ref-feat-t-plugins",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: github.ref == 'refs/heads/feat/t-plugins'",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 31,
+      "match": "github.ref == 'refs/heads/feat/t-plugins'"
+    },
+    {
+      "id": "workflow-source-run-verify",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: verify-arm64-source-run.py",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 75,
+      "match": "verify-arm64-source-run.py"
+    },
+    {
+      "id": "workflow-gate-pins",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: gate.py\" pins",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 69,
+      "match": "gate.py\" pins"
+    },
+    {
+      "id": "workflow-release-unit-tests",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: unittest discover -s \"$A\" -p 'test_release*.py'",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 70,
+      "match": "unittest discover -s \"$A\" -p 'test_release*.py'"
+    },
+    {
+      "id": "workflow-node-pin",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: node-version: 24.22.2",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 79,
+      "match": "node-version: 24.22.2"
+    },
+    {
+      "id": "workflow-java-pin",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: java-version: '17.0.17+10'",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 83,
+      "match": "java-version: '17.0.17+10'"
+    },
+    {
+      "id": "workflow-android-sdk",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: platforms;android-36' 'build-tools;36.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 92,
+      "match": "platforms;android-36' 'build-tools;36.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1"
+    },
+    {
+      "id": "workflow-assemble-verify",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: assemble.py\" --verify-only",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 101,
+      "match": "assemble.py\" --verify-only"
+    },
+    {
+      "id": "workflow-dependencies",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: dependencies.sh",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 108,
+      "match": "dependencies.sh"
+    },
+    {
+      "id": "workflow-release-sh",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: release.sh",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 110,
+      "match": "release.sh"
+    },
+    {
+      "id": "workflow-publish-artifact",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: gh release create \"$tag\" --repo \"$GITHUB_REPOSITORY\" --draft --prerelease",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 143,
+      "match": "gh release create \"$tag\" --repo \"$GITHUB_REPOSITORY\" --draft --prerelease"
+    },
+    {
+      "id": "workflow-no-publish-default",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: default: false",
+      "file": ".github/workflows/bunny-arm64-preview.yml",
+      "line": 19,
+      "match": "default: false"
+    },
+    {
+      "id": "deps-runtime-source-pin",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: MiniMax-AI/minimax-code 787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+      "file": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "line": 13,
+      "match": "MiniMax-AI/minimax-code 787f87af8420e55fb7f3c51e254db696e6eb3ab2"
+    },
+    {
+      "id": "deps-official-pin",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: MiniMax-AI/minimax-code 83d6ef829e74471eef2ab0adfac9fad361c71967",
+      "file": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "line": 14,
+      "match": "MiniMax-AI/minimax-code 83d6ef829e74471eef2ab0adfac9fad361c71967"
+    },
+    {
+      "id": "deps-webui-pin",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: mcode-webui/minimax-code 78ff70e617f6a778b799f2759d4b362de9fa512f",
+      "file": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "line": 15,
+      "match": "mcode-webui/minimax-code 78ff70e617f6a778b799f2759d4b362de9fa512f"
+    },
+    {
+      "id": "deps-flutter-version",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: branch 3.50.3",
+      "file": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "line": 20,
+      "match": "branch 3.50.3"
+    },
+    {
+      "id": "deps-flutter-commit",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: 493b58a7f990b9f69491a0116208c713946ece77",
+      "file": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "line": 21,
+      "match": "493b58a7f990b9f69491a0116208c713946ece77"
+    },
+    {
+      "id": "deps-no-key-properties",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: test ! -e dsh-go/app/android/key.properties",
+      "file": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "line": 26,
+      "match": "test ! -e dsh-go/app/android/key.properties"
+    },
+    {
+      "id": "deps-pub-enforce-lockfile",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: flutter pub get --enforce-lockfile",
+      "file": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "line": 25,
+      "match": "flutter pub get --enforce-lockfile"
+    },
+    {
+      "id": "deps-gradle-wrapper",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: gradle-9.3.1-all.zip",
+      "file": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "line": 28,
+      "match": "gradle-9.3.1-all.zip"
+    },
+    {
+      "id": "release-single-arm64",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: bunnySingleArm64=true",
+      "file": "dsh-go/tooling/bunny-arm64/release.sh",
+      "line": 6,
+      "match": "bunnySingleArm64=true"
+    },
+    {
+      "id": "release-gate-prepare",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: gate.py\" prepare",
+      "file": "dsh-go/tooling/bunny-arm64/release.sh",
+      "line": 7,
+      "match": "gate.py\" prepare"
+    },
+    {
+      "id": "release-gate-verify",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: gate.py\" verify",
+      "file": "dsh-go/tooling/bunny-arm64/release.sh",
+      "line": 8,
+      "match": "gate.py\" verify"
+    },
+    {
+      "id": "release-assemble-build-apk",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: assemble.py\" --build-apk",
+      "file": "dsh-go/tooling/bunny-arm64/release.sh",
+      "line": 9,
+      "match": "assemble.py\" --build-apk"
+    },
+    {
+      "id": "release-debug-apk-path",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: app-arm64-debug.apk",
+      "file": "dsh-go/tooling/bunny-arm64/release.sh",
+      "line": 10,
+      "match": "app-arm64-debug.apk"
+    },
+    {
+      "id": "release-bridge-verify",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: verify_bundle.py\" \"$work/boot\" \"$work/engine\" --apk \"$apk\" --bridge",
+      "file": "dsh-go/tooling/bunny-arm64/release.sh",
+      "line": 14,
+      "match": "verify_bundle.py\" \"$work/boot\" \"$work/engine\" --apk \"$apk\" --bridge"
+    },
+    {
+      "id": "release-report-apk",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: release.py\" apk",
+      "file": "dsh-go/tooling/bunny-arm64/release.sh",
+      "line": 15,
+      "match": "release.py\" apk"
+    },
+    {
+      "id": "assemble-debug-build",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: flutter', 'build', 'apk', '--debug'",
+      "file": "dsh-go/runtime/bunny-ubuntu/assemble.py",
+      "line": 56,
+      "match": "flutter', 'build', 'apk', '--debug'"
+    },
+    {
+      "id": "assemble-target-arm64",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: --target-platform', 'android-arm64'",
+      "file": "dsh-go/runtime/bunny-ubuntu/assemble.py",
+      "line": 56,
+      "match": "--target-platform', 'android-arm64'"
+    },
+    {
+      "id": "assemble-flavor-arm64",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: --flavor', 'arm64'",
+      "file": "dsh-go/runtime/bunny-ubuntu/assemble.py",
+      "line": 57,
+      "match": "--flavor', 'arm64'"
+    },
+    {
+      "id": "assemble-preview-define",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: --dart-define=BUNNY_PREVIEW=true",
+      "file": "dsh-go/runtime/bunny-ubuntu/assemble.py",
+      "line": 57,
+      "match": "--dart-define=BUNNY_PREVIEW=true"
+    },
+    {
+      "id": "assemble-ubuntu-required",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: bunnyUbuntuMode='required'",
+      "file": "dsh-go/runtime/bunny-ubuntu/assemble.py",
+      "line": 55,
+      "match": "bunnyUbuntuMode='required'"
+    },
+    {
+      "id": "assemble-ubuntu-bundle",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: ORG_GRADLE_PROJECT_bunnyUbuntuBundle",
+      "file": "dsh-go/runtime/bunny-ubuntu/assemble.py",
+      "line": 54,
+      "match": "ORG_GRADLE_PROJECT_bunnyUbuntuBundle"
+    },
+    {
+      "id": "gradle-preview-appid",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: io.github.ccch1mneyyy.dsh_app.bunny.preview",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 70,
+      "match": "io.github.ccch1mneyyy.dsh_app.bunny.preview"
+    },
+    {
+      "id": "gradle-product-appid",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: io.github.ccch1mneyyy.dsh_app.mbot",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 70,
+      "match": "io.github.ccch1mneyyy.dsh_app.mbot"
+    },
+    {
+      "id": "gradle-namespace",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: namespace = \"io.github.ccch1mneyyy.dsh_app\"",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 58,
+      "match": "namespace = \"io.github.ccch1mneyyy.dsh_app\""
+    },
+    {
+      "id": "gradle-minsdk26",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: minSdk = 26",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 73,
+      "match": "minSdk = 26"
+    },
+    {
+      "id": "gradle-targetsdk36",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: targetSdk = 36",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 78,
+      "match": "targetSdk = 36"
+    },
+    {
+      "id": "gradle-arm64-abi",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: ndk { abiFilters += \"arm64-v8a\"",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 96,
+      "match": "ndk { abiFilters += \"arm64-v8a\""
+    },
+    {
+      "id": "gradle-preview-debug-overlay",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: if (bunnyPreview) getByName(\"debug\").apply {             res.srcDir(\"src/bunny/res\")             manifest.srcFile(\"src/bunny/AndroidManifest.xml\")",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 110,
+      "match": "if (bunnyPreview) getByName(\"debug\").apply {             res.srcDir(\"src/bunny/res\")             manifest.srcFile(\"src/bunny/AndroidManifest.xml\")"
+    },
+    {
+      "id": "gradle-single-variant-arm64debug",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: if (variant.name != \"arm64Debug\") variant.enable = false",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 175,
+      "match": "if (variant.name != \"arm64Debug\") variant.enable = false"
+    },
+    {
+      "id": "gradle-single-variant-requires-ubuntu",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: require(ubuntuMode == \"required\" && ubuntuBundle != null)",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 173,
+      "match": "require(ubuntuMode == \"required\" && ubuntuBundle != null)"
+    },
+    {
+      "id": "gradle-preview-debug-only-pre",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: if (bunnyPreview && name !in setOf(\"preX64DebugBuild\", \"preArm64DebugBuild\"))",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 202,
+      "match": "if (bunnyPreview && name !in setOf(\"preX64DebugBuild\", \"preArm64DebugBuild\"))"
+    },
+    {
+      "id": "gradle-verify-ubuntu-pre",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: tasks.configureEach { if (name == \"preArm64DebugBuild\") dependsOn(checkUbuntu) }",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 185,
+      "match": "tasks.configureEach { if (name == \"preArm64DebugBuild\") dependsOn(checkUbuntu) }"
+    },
+    {
+      "id": "gradle-release-signing-fallback-debug",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: signingConfig = signingConfigs.getByName(if (keyProps.isEmpty) \"debug\" else \"release\")",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 162,
+      "match": "signingConfig = signingConfigs.getByName(if (keyProps.isEmpty) \"debug\" else \"release\")"
+    },
+    {
+      "id": "gradle-no-legacy-packaging",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: useLegacyPackaging = false",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 133,
+      "match": "useLegacyPackaging = false"
+    },
+    {
+      "id": "gradle-keep-debug-symbols",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: keepDebugSymbols +=",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 134,
+      "match": "keepDebugSymbols +="
+    },
+    {
+      "id": "gradle-nocompress-archive",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: noCompress += listOf(\"gz\", \"xz\", \"zst\", \"tar\")",
+      "file": "dsh-go/app/android/app/build.gradle.kts",
+      "line": 140,
+      "match": "noCompress += listOf(\"gz\", \"xz\", \"zst\", \"tar\")"
+    },
+    {
+      "id": "gradle-no-profile-preview-overlay",
+      "ok": true,
+      "severity": "fail",
+      "detail": ""
+    },
+    {
+      "id": "main-manifest-no-backup",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: android:allowBackup=\"false\"",
+      "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "line": 40,
+      "match": "android:allowBackup=\"false\""
+    },
+    {
+      "id": "main-manifest-extract-native-false",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: android:extractNativeLibs=\"false\"",
+      "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "line": 47,
+      "match": "android:extractNativeLibs=\"false\""
+    },
+    {
+      "id": "main-manifest-network-security",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: android:networkSecurityConfig=\"@xml/network_security_config\"",
+      "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "line": 48,
+      "match": "android:networkSecurityConfig=\"@xml/network_security_config\""
+    },
+    {
+      "id": "main-manifest-isolated-service",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: android:name=\".runtime.IsolatedBotService\" android:exported=\"false\"             android:isolatedProcess=\"true\"",
+      "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "line": 221,
+      "match": "android:name=\".runtime.IsolatedBotService\" android:exported=\"false\"             android:isolatedProcess=\"true\""
+    },
+    {
+      "id": "main-manifest-sqlite-backup-isolated",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: android:name=\".isolation.SqliteBackupService\"             android:exported=\"false\"             android:isolatedProcess=\"true\"",
+      "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "line": 243,
+      "match": "android:name=\".isolation.SqliteBackupService\"             android:exported=\"false\"             android:isolatedProcess=\"true\""
+    },
+    {
+      "id": "main-manifest-remove-secure-settings",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: WRITE_SECURE_SETTINGS\" tools:node=\"remove\"",
+      "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "line": 14,
+      "match": "WRITE_SECURE_SETTINGS\" tools:node=\"remove\""
+    },
+    {
+      "id": "bunny-manifest-phone-disabled",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: BunnyPhoneService\"             android:permission=\"android.permission.BIND_ACCESSIBILITY_SERVICE\"             android:label=\"Bunny · Phone Use\" android:enabled=\"false\"",
+      "file": "dsh-go/app/android/app/src/bunny/AndroidManifest.xml",
+      "line": 30,
+      "match": "BunnyPhoneService\"             android:permission=\"android.permission.BIND_ACCESSIBILITY_SERVICE\"             android:label=\"Bunny · Phone Use\" android:enabled=\"false\""
+    },
+    {
+      "id": "bunny-manifest-worker-isolated",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: WorkerService\" android:exported=\"false\"             android:process=\":ubuntu_guest\" android:isolatedProcess=\"true\"",
+      "file": "dsh-go/app/android/app/src/bunny/AndroidManifest.xml",
+      "line": 27,
+      "match": "WorkerService\" android:exported=\"false\"             android:process=\":ubuntu_guest\" android:isolatedProcess=\"true\""
+    },
+    {
+      "id": "profile-manifest-internet-only",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: android.permission.INTERNET",
+      "file": "dsh-go/app/android/app/src/profile/AndroidManifest.xml",
+      "line": 6,
+      "match": "android.permission.INTERNET"
+    },
+    {
+      "id": "profile-manifest-no-bunny-overlay",
+      "ok": true,
+      "severity": "fail",
+      "detail": "profile source manifest has only INTERNET; Bunny overlay is debug-only",
+      "file": "dsh-go/app/android/app/src/profile/AndroidManifest.xml",
+      "line": 1
+    },
+    {
+      "id": "release-py-package",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: PACKAGE = 'io.github.ccch1mneyyy.dsh_app.bunny.preview'",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 21,
+      "match": "PACKAGE = 'io.github.ccch1mneyyy.dsh_app.bunny.preview'"
+    },
+    {
+      "id": "release-py-forbidden-perms",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: WRITE_SECURE_SETTINGS','MANAGE_EXTERNAL_STORAGE','READ_PHONE_STATE",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 99,
+      "match": "WRITE_SECURE_SETTINGS','MANAGE_EXTERNAL_STORAGE','READ_PHONE_STATE"
+    },
+    {
+      "id": "release-py-isolated-services",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: for suffix in ('.runtime.IsolatedBotService','bunny.ubuntu.WorkerService','.isolation.SqliteBackupService')",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 103,
+      "match": "for suffix in ('.runtime.IsolatedBotService','bunny.ubuntu.WorkerService','.isolation.SqliteBackupService')"
+    },
+    {
+      "id": "release-py-phone-disabled",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: phone_not_opt_in",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 110,
+      "match": "phone_not_opt_in"
+    },
+    {
+      "id": "release-py-arm64-only",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: n.startswith('lib/arm64-v8a/')",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 137,
+      "match": "n.startswith('lib/arm64-v8a/')"
+    },
+    {
+      "id": "release-py-forbidden-ext",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: .apk','.jks','.keystore",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 138,
+      "match": ".apk','.jks','.keystore"
+    },
+    {
+      "id": "release-py-credential-scan",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: possible_credential",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 144,
+      "match": "possible_credential"
+    },
+    {
+      "id": "release-py-required-runtime",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: for name in ('libnode.so','kernel.dat','root.dat')",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 147,
+      "match": "for name in ('libnode.so','kernel.dat','root.dat')"
+    },
+    {
+      "id": "release-py-guest-boot",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: files = json.loads(z.read(manifest))['files']",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 158,
+      "match": "files = json.loads(z.read(manifest))['files']"
+    },
+    {
+      "id": "release-py-debug-metadata",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: variant='arm64Debug',signing='ephemeral debug'",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 181,
+      "match": "variant='arm64Debug',signing='ephemeral debug'"
+    },
+    {
+      "id": "release-py-preview-temp-cert-text",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: Temporary debug certificate",
+      "file": "dsh-go/tooling/bunny-arm64/release.py",
+      "line": 192,
+      "match": "Temporary debug certificate"
+    },
+    {
+      "id": "gate-pins-provenance",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: def provenance():",
+      "file": "dsh-go/tooling/bunny-arm64/gate.py",
+      "line": 25,
+      "match": "def provenance():"
+    },
+    {
+      "id": "gate-verify-staging",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: def verify_staging(record):",
+      "file": "dsh-go/tooling/bunny-arm64/gate.py",
+      "line": 94,
+      "match": "def verify_staging(record):"
+    },
+    {
+      "id": "gate-apk-gate",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: def apk_gate(sdk, apk):",
+      "file": "dsh-go/tooling/bunny-arm64/gate.py",
+      "line": 122,
+      "match": "def apk_gate(sdk, apk):"
+    },
+    {
+      "id": "device-preview-package",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: PACKAGE = common.PREVIEW",
+      "file": "dsh-go/tooling/android-node-probe/run-bunny-arm64-device.py",
+      "line": 35,
+      "match": "PACKAGE = common.PREVIEW"
+    },
+    {
+      "id": "device-preview-package-def",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: PREVIEW = 'io.github.ccch1mneyyy.dsh_app.bunny.preview'",
+      "file": "dsh-go/tooling/android-node-probe/run-bunny-device.py",
+      "line": 103,
+      "match": "PREVIEW = 'io.github.ccch1mneyyy.dsh_app.bunny.preview'"
+    },
+    {
+      "id": "device-requires-debuggable",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: application-debuggable\\s*$', badging, re.M), 'not_debuggable",
+      "file": "dsh-go/tooling/android-node-probe/run-bunny-arm64-device.py",
+      "line": 126,
+      "match": "application-debuggable\\s*$', badging, re.M), 'not_debuggable"
+    },
+    {
+      "id": "device-requires-16k",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: zip_not_16k_aligned",
+      "file": "dsh-go/tooling/android-node-probe/run-bunny-arm64-device.py",
+      "line": 119,
+      "match": "zip_not_16k_aligned"
+    },
+    {
+      "id": "device-requires-stored-libs",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: entry.compress_type == zipfile.ZIP_STORED",
+      "file": "dsh-go/tooling/android-node-probe/run-bunny-arm64-device.py",
+      "line": 114,
+      "match": "entry.compress_type == zipfile.ZIP_STORED"
+    },
+    {
+      "id": "device-elf-16k",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: elf_not_16k_aligned",
+      "file": "dsh-go/tooling/android-node-probe/run-bunny-arm64-device.py",
+      "line": 87,
+      "match": "elf_not_16k_aligned"
+    },
+    {
+      "id": "assets-preview-pin",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: if (preview) \"787f87af8420e55fb7f3c51e254db696e6eb3ab2\"",
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssets.kt",
+      "line": 49,
+      "match": "if (preview) \"787f87af8420e55fb7f3c51e254db696e6eb3ab2\""
+    },
+    {
+      "id": "assets-preview-requires-debuggable",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: if (preview && (!debuggable || layout != RuntimeDatabaseLayout.BUNNY || manifest.optInt(\"schemaVersion\") != 1))",
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssets.kt",
+      "line": 53,
+      "match": "if (preview && (!debuggable || layout != RuntimeDatabaseLayout.BUNNY || manifest.optInt(\"schemaVersion\") != 1))"
+    },
+    {
+      "id": "assets-test-asserts-debug-required",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: previewRequiresDebugDualLayoutAndDedicatedPin() {         assertThrows(IOException::class.java) { assets(debug = false)",
+      "file": "dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssetsTest.kt",
+      "line": 47,
+      "match": "previewRequiresDebugDualLayoutAndDedicatedPin() {         assertThrows(IOException::class.java) { assets(debug = false)"
+    },
+    {
+      "id": "preview-comment-debug-only",
+      "ok": true,
+      "severity": "fail",
+      "detail": "matched: Separate debug application only",
+      "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+      "line": 4,
+      "match": "Separate debug application only"
+    },
+    {
+      "id": "pin-candidate-not-admitted",
+      "ok": true,
+      "severity": "fail",
+      "detail": "admittedForProduct=False",
+      "file": "dsh-go/tooling/android-node-probe/node-arm64-candidate.json",
+      "line": 1
+    },
+    {
+      "id": "pin-arm64-api26",
+      "ok": true,
+      "severity": "fail",
+      "detail": "abi=arm64-v8a api=26",
+      "file": "dsh-go/tooling/android-node-probe/node-arm64-candidate.json",
+      "line": 1
+    },
+    {
+      "id": "pin-source-candidate-only",
+      "ok": true,
+      "severity": "fail",
+      "detail": "candidateOnly=True intl=full-icu abi=arm64-v8a",
+      "file": "dsh-go/tooling/android-node-probe/node-arm64-source-build.json",
+      "line": 1
+    },
+    {
+      "id": "pin-version-match",
+      "ok": true,
+      "severity": "fail",
+      "detail": "record=24.22.2 source=24.22.2",
+      "file": "dsh-go/tooling/android-node-probe/node-arm64-source-build.json",
+      "line": 1
+    },
+    {
+      "id": "pin-ndk-match",
+      "ok": true,
+      "severity": "fail",
+      "detail": "record=27.3.13750724 source=27.3.13750724",
+      "file": "dsh-go/tooling/android-node-probe/node-arm64-source-build.json",
+      "line": 1
+    },
+    {
+      "id": "pin-modules-icu",
+      "ok": true,
+      "severity": "fail",
+      "detail": "versions={'node': '24.22.2', 'modules': '137', 'icu': '78.3', 'unicode': '17.0'}",
+      "file": "dsh-go/tooling/android-node-probe/node-arm64-candidate.json",
+      "line": 1
+    },
+    {
+      "id": "pin-producer-input-hashes",
+      "ok": true,
+      "severity": "fail",
+      "detail": "checked 4 producer inputs; mismatches=[]",
+      "file": "dsh-go/tooling/android-node-probe/node-arm64-candidate.json",
+      "line": 1
+    },
+    {
+      "id": "pin-sqlite-source",
+      "ok": true,
+      "severity": "fail",
+      "detail": "version=12.11.1 sha256=ebf0ed75a7a5...",
+      "file": "dsh-go/tooling/android-node-probe/sqlite-runtime-pin.json",
+      "line": 1
+    }
+  ],
+  "summary": {
+    "total": 94,
+    "passed": 94,
+    "failed": 0,
+    "ok": true
+  },
+  "hashes": {
+    "pin:producerCommit": "787f087326c9bb4fad2f1fb25cb319e9e89342d5",
+    "pin:archiveSha256": "896cc19d86b134799edfd2ee804b7be45eb2015ea5e57d30e0f082e738ce073f",
+    "pin:librarySha256": "86a5f246fdddbab75e2473cfc7f91ac5917bc92be6bdcd9691c61bd4177ab9af",
+    ".github/workflows/bunny-arm64-preview.yml": "828a25cd18a0b4b4ab02d937c0fed8d7ce55d45c52764ab73b6c476f81b5f3b4",
+    "dsh-go/tooling/bunny-arm64/release.sh": "e8f6ff11a60d225a360af84107aff2c565fd6fc6a53cc6a0641d68189518a251",
+    "dsh-go/tooling/bunny-arm64/release.py": "d0961aa9060aa1fdd0297c810e46aff74079cb313951801347cc4d8f00c13e7d",
+    "dsh-go/tooling/bunny-arm64/gate.py": "8ac64259737c568956a02c2b38e077cad55c831e8133b271daa431b9040a0957",
+    "dsh-go/tooling/bunny-arm64/dependencies.sh": "a97052d917284ad4d3d457e02174e6f61573c196487c5ebde4d3017936586887",
+    "dsh-go/runtime/bunny-ubuntu/assemble.py": "9be90139c25772896c4a04d5684077f037074702b09864e80e7f689f0a78af67",
+    "dsh-go/app/android/app/build.gradle.kts": "bbc52ddc2a35eaca88d10c0946bf74452ed5035ed50cec02c842b2a63f1abfd8",
+    "dsh-go/app/android/app/src/main/AndroidManifest.xml": "db1b2488936bccb02b1cd395098c96149d0c58aa548f7b7bf897991df340f9e3",
+    "dsh-go/app/android/app/src/bunny/AndroidManifest.xml": "3b114933343b9de5a278c6c8bb4cd2cbe83a4942c1a9828ae002657d627cff42",
+    "dsh-go/app/android/app/src/profile/AndroidManifest.xml": "30b0832ed8b92dfbd6ae2abfa939ccf26333d37600056b1572bd4a397a18a74b",
+    "dsh-go/tooling/android-node-probe/run-bunny-arm64-device.py": "b56d0f1855f87384f02e501ddca525d25c128c96f6202417df95be4a534c8edf",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssets.kt": "483c841979c3164a8fe263fc7bf58717c783f491102188a18797bff56c10e1cc",
+    "dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssetsTest.kt": "e941a76ba0a6df1bf3b938f4cc25e97718854d348e0230a1e614ce99ab0b3421",
+    "dsh-go/tooling/android-node-probe/node-arm64-candidate.json": "bd674bb66cc047da0a6a2c6611f6b7dbbe6eea03970b4f81f1fc24036a0c3983",
+    "dsh-go/tooling/android-node-probe/node-arm64-source-build.json": "8bcf20f978b5963f8298cb73d3dbfc7645e477e35f85587df8982a327d53be70",
+    "dsh-go/tooling/android-node-probe/sqlite-runtime-pin.json": "6de29df1339adb3db6fab70e8f77e4a93f62f23e46a24d4835d5ab196bb0106d",
+    "dsh-go/tooling/android-node-probe/prepare-arm64-node.py": "a6c586aa88364beb00f3d7b6b043e723ac08d184ffe5a4bed7cf3d89e61fc108"
+  }
+}

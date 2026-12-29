@@ -1,0 +1,231 @@
+{
+  "schema": 1,
+  "kind": "v14-v12-reference-run",
+  "blocked": false,
+  "productRoot": "/workspace/repo3",
+  "referenceTools": "/workspace/ref-v12-tools/dsh-go/tooling/bunny-reliability/v12-combined-final",
+  "referenceIndependent": true,
+  "node": "/workspace/tools/node-v24.22.3-linux-x64/bin/node",
+  "nodeVersion": "v24.22.3",
+  "repeat": 5,
+  "totalWallMs": 99665,
+  "allPass": true,
+  "productTrackedChanged": false,
+  "productNewUntracked": false,
+  "timing": {
+    "independent": {
+      "runs": 5,
+      "wallMs": [
+        11723,
+        11819,
+        11895,
+        11939,
+        11985
+      ],
+      "medianMs": 11895,
+      "minMs": 11723,
+      "maxMs": 11985
+    },
+    "regression": {
+      "runs": 5,
+      "wallMs": [
+        7446,
+        7526,
+        7571,
+        7618,
+        7775
+      ],
+      "medianMs": 7571,
+      "minMs": 7446,
+      "maxMs": 7775
+    }
+  },
+  "rows": [
+    {
+      "iteration": 1,
+      "suite": "independent",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 11939,
+      "ok": true,
+      "summary": {
+        "files": 9,
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "t04-permission-matrix-races.mjs: exit=0 tests=3 pass=3 fail=0 1144ms\nt05-web-search-boundary.mjs: exit=0 tests=3 pass=3 fail=0 188ms\nt06-ubuntu-idle-residual.mjs: exit=0 tests=2 pass=2 fail=0 422ms\nt02-plugin-lifecycle-mcp.mjs: exit=0 tests=3 pass=3 fail=0 2617ms\nt08-diagnostics-redaction.mjs: exit=0 tests=2 pass=2 fail=0 173ms\nt09-task-parallel-permissions.mjs: exit=0 tests=2 pass=2 fail=0 199ms\nt07-long-history-cold-start.mjs: exit=0 tests=2 pass=2 fail=0 4195ms\nt01-plugin-isolation.mjs: exit=0 tests=5 pass=5 fail=0 7093ms\nt03-chat-workbench-history.mjs: exit=0 tests=3 pass=3 fail=0 11859ms\nTOTAL {\"files\":9,\"tests\":25,\"pass\":25,\"fail\":0,\"cancelled\":0,\"skipped\":0} wallMs=11878 concurrency=4\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 1,
+      "suite": "regression",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 7618,
+      "ok": true,
+      "summary": {
+        "files": 13,
+        "tests": 170,
+        "pass": 170,
+        "fail": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "bunny-task-scheduler.test.mjs: exit=0 pass=45/45 fail=0 473ms\nbunny-history.test.mjs: exit=0 pass=13/13 fail=0 360ms\ntest-bunny-workbench-v12.mjs: exit=0 pass=6/6 fail=0 741ms\ntest-bunny-permission-decisions.mjs: exit=0 pass=1/1 fail=0 396ms\ntest-bunny-v11-composer.mjs: exit=0 pass=22/22 fail=0 801ms\ntest-bunny-search-v8.mjs: exit=0 pass=24/24 fail=0 843ms\ntest-bunny-web-v7.mjs: exit=0 pass=3/3 fail=0 142ms\ntest-bunny-mcp-android.mjs: exit=0 pass=12/12 fail=0 372ms\ntest-bunny-runtime-diagnostics.mjs: exit=0 pass=4/4 fail=0 288ms\ntools.test.mjs: exit=0 pass=6/6 fail=0 182ms\nstore-owner.test.mjs: exit=0 pass=6/6 fail=0 713ms\nstore-v10.test.mjs: exit=0 pass=15/15 fail=0 1607ms\nstore-v11.test.mjs: exit=0 pass=13/13 fail=0 650ms\nTOTAL {\"files\":13,\"tests\":170,\"pass\":170,\"fail\":0,\"skipped\":0}\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 2,
+      "suite": "independent",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 11819,
+      "ok": true,
+      "summary": {
+        "files": 9,
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "t04-permission-matrix-races.mjs: exit=0 tests=3 pass=3 fail=0 1114ms\nt05-web-search-boundary.mjs: exit=0 tests=3 pass=3 fail=0 184ms\nt06-ubuntu-idle-residual.mjs: exit=0 tests=2 pass=2 fail=0 381ms\nt02-plugin-lifecycle-mcp.mjs: exit=0 tests=3 pass=3 fail=0 2555ms\nt08-diagnostics-redaction.mjs: exit=0 tests=2 pass=2 fail=0 162ms\nt09-task-parallel-permissions.mjs: exit=0 tests=2 pass=2 fail=0 197ms\nt07-long-history-cold-start.mjs: exit=0 tests=2 pass=2 fail=0 4124ms\nt01-plugin-isolation.mjs: exit=0 tests=5 pass=5 fail=0 6940ms\nt03-chat-workbench-history.mjs: exit=0 tests=3 pass=3 fail=0 11754ms\nTOTAL {\"files\":9,\"tests\":25,\"pass\":25,\"fail\":0,\"cancelled\":0,\"skipped\":0} wallMs=11774 concurrency=4\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 2,
+      "suite": "regression",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 7775,
+      "ok": true,
+      "summary": {
+        "files": 13,
+        "tests": 170,
+        "pass": 170,
+        "fail": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "bunny-task-scheduler.test.mjs: exit=0 pass=45/45 fail=0 484ms\nbunny-history.test.mjs: exit=0 pass=13/13 fail=0 366ms\ntest-bunny-workbench-v12.mjs: exit=0 pass=6/6 fail=0 780ms\ntest-bunny-permission-decisions.mjs: exit=0 pass=1/1 fail=0 412ms\ntest-bunny-v11-composer.mjs: exit=0 pass=22/22 fail=0 845ms\ntest-bunny-search-v8.mjs: exit=0 pass=24/24 fail=0 817ms\ntest-bunny-web-v7.mjs: exit=0 pass=3/3 fail=0 128ms\ntest-bunny-mcp-android.mjs: exit=0 pass=12/12 fail=0 409ms\ntest-bunny-runtime-diagnostics.mjs: exit=0 pass=4/4 fail=0 309ms\ntools.test.mjs: exit=0 pass=6/6 fail=0 141ms\nstore-owner.test.mjs: exit=0 pass=6/6 fail=0 709ms\nstore-v10.test.mjs: exit=0 pass=15/15 fail=0 1649ms\nstore-v11.test.mjs: exit=0 pass=13/13 fail=0 675ms\nTOTAL {\"files\":13,\"tests\":170,\"pass\":170,\"fail\":0,\"skipped\":0}\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 3,
+      "suite": "independent",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 11895,
+      "ok": true,
+      "summary": {
+        "files": 9,
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "t04-permission-matrix-races.mjs: exit=0 tests=3 pass=3 fail=0 1102ms\nt05-web-search-boundary.mjs: exit=0 tests=3 pass=3 fail=0 165ms\nt06-ubuntu-idle-residual.mjs: exit=0 tests=2 pass=2 fail=0 415ms\nt02-plugin-lifecycle-mcp.mjs: exit=0 tests=3 pass=3 fail=0 2545ms\nt08-diagnostics-redaction.mjs: exit=0 tests=2 pass=2 fail=0 184ms\nt09-task-parallel-permissions.mjs: exit=0 tests=2 pass=2 fail=0 194ms\nt07-long-history-cold-start.mjs: exit=0 tests=2 pass=2 fail=0 4116ms\nt01-plugin-isolation.mjs: exit=0 tests=5 pass=5 fail=0 6959ms\nt03-chat-workbench-history.mjs: exit=0 tests=3 pass=3 fail=0 11830ms\nTOTAL {\"files\":9,\"tests\":25,\"pass\":25,\"fail\":0,\"cancelled\":0,\"skipped\":0} wallMs=11847 concurrency=4\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 3,
+      "suite": "regression",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 7571,
+      "ok": true,
+      "summary": {
+        "files": 13,
+        "tests": 170,
+        "pass": 170,
+        "fail": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "bunny-task-scheduler.test.mjs: exit=0 pass=45/45 fail=0 467ms\nbunny-history.test.mjs: exit=0 pass=13/13 fail=0 354ms\ntest-bunny-workbench-v12.mjs: exit=0 pass=6/6 fail=0 749ms\ntest-bunny-permission-decisions.mjs: exit=0 pass=1/1 fail=0 393ms\ntest-bunny-v11-composer.mjs: exit=0 pass=22/22 fail=0 825ms\ntest-bunny-search-v8.mjs: exit=0 pass=24/24 fail=0 821ms\ntest-bunny-web-v7.mjs: exit=0 pass=3/3 fail=0 123ms\ntest-bunny-mcp-android.mjs: exit=0 pass=12/12 fail=0 360ms\ntest-bunny-runtime-diagnostics.mjs: exit=0 pass=4/4 fail=0 303ms\ntools.test.mjs: exit=0 pass=6/6 fail=0 130ms\nstore-owner.test.mjs: exit=0 pass=6/6 fail=0 676ms\nstore-v10.test.mjs: exit=0 pass=15/15 fail=0 1619ms\nstore-v11.test.mjs: exit=0 pass=13/13 fail=0 705ms\nTOTAL {\"files\":13,\"tests\":170,\"pass\":170,\"fail\":0,\"skipped\":0}\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 4,
+      "suite": "independent",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 11985,
+      "ok": true,
+      "summary": {
+        "files": 9,
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "t04-permission-matrix-races.mjs: exit=0 tests=3 pass=3 fail=0 1082ms\nt05-web-search-boundary.mjs: exit=0 tests=3 pass=3 fail=0 168ms\nt06-ubuntu-idle-residual.mjs: exit=0 tests=2 pass=2 fail=0 406ms\nt02-plugin-lifecycle-mcp.mjs: exit=0 tests=3 pass=3 fail=0 2550ms\nt08-diagnostics-redaction.mjs: exit=0 tests=2 pass=2 fail=0 171ms\nt09-task-parallel-permissions.mjs: exit=0 tests=2 pass=2 fail=0 192ms\nt07-long-history-cold-start.mjs: exit=0 tests=2 pass=2 fail=0 4185ms\nt01-plugin-isolation.mjs: exit=0 tests=5 pass=5 fail=0 7013ms\nt03-chat-workbench-history.mjs: exit=0 tests=3 pass=3 fail=0 11925ms\nTOTAL {\"files\":9,\"tests\":25,\"pass\":25,\"fail\":0,\"cancelled\":0,\"skipped\":0} wallMs=11942 concurrency=4\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 4,
+      "suite": "regression",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 7526,
+      "ok": true,
+      "summary": {
+        "files": 13,
+        "tests": 170,
+        "pass": 170,
+        "fail": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "bunny-task-scheduler.test.mjs: exit=0 pass=45/45 fail=0 461ms\nbunny-history.test.mjs: exit=0 pass=13/13 fail=0 360ms\ntest-bunny-workbench-v12.mjs: exit=0 pass=6/6 fail=0 716ms\ntest-bunny-permission-decisions.mjs: exit=0 pass=1/1 fail=0 415ms\ntest-bunny-v11-composer.mjs: exit=0 pass=22/22 fail=0 800ms\ntest-bunny-search-v8.mjs: exit=0 pass=24/24 fail=0 794ms\ntest-bunny-web-v7.mjs: exit=0 pass=3/3 fail=0 119ms\ntest-bunny-mcp-android.mjs: exit=0 pass=12/12 fail=0 370ms\ntest-bunny-runtime-diagnostics.mjs: exit=0 pass=4/4 fail=0 286ms\ntools.test.mjs: exit=0 pass=6/6 fail=0 133ms\nstore-owner.test.mjs: exit=0 pass=6/6 fail=0 677ms\nstore-v10.test.mjs: exit=0 pass=15/15 fail=0 1684ms\nstore-v11.test.mjs: exit=0 pass=13/13 fail=0 665ms\nTOTAL {\"files\":13,\"tests\":170,\"pass\":170,\"fail\":0,\"skipped\":0}\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 5,
+      "suite": "independent",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 11723,
+      "ok": true,
+      "summary": {
+        "files": 9,
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "t04-permission-matrix-races.mjs: exit=0 tests=3 pass=3 fail=0 1129ms\nt05-web-search-boundary.mjs: exit=0 tests=3 pass=3 fail=0 162ms\nt06-ubuntu-idle-residual.mjs: exit=0 tests=2 pass=2 fail=0 387ms\nt02-plugin-lifecycle-mcp.mjs: exit=0 tests=3 pass=3 fail=0 2482ms\nt08-diagnostics-redaction.mjs: exit=0 tests=2 pass=2 fail=0 169ms\nt09-task-parallel-permissions.mjs: exit=0 tests=2 pass=2 fail=0 181ms\nt07-long-history-cold-start.mjs: exit=0 tests=2 pass=2 fail=0 4050ms\nt01-plugin-isolation.mjs: exit=0 tests=5 pass=5 fail=0 6738ms\nt03-chat-workbench-history.mjs: exit=0 tests=3 pass=3 fail=0 11658ms\nTOTAL {\"files\":9,\"tests\":25,\"pass\":25,\"fail\":0,\"cancelled\":0,\"skipped\":0} wallMs=11676 concurrency=4\n",
+      "stderrTail": ""
+    },
+    {
+      "iteration": 5,
+      "suite": "regression",
+      "exitCode": 0,
+      "signal": null,
+      "timeout": false,
+      "wallMs": 7446,
+      "ok": true,
+      "summary": {
+        "files": 13,
+        "tests": 170,
+        "pass": 170,
+        "fail": 0,
+        "skipped": 0
+      },
+      "stdoutTail": "bunny-task-scheduler.test.mjs: exit=0 pass=45/45 fail=0 448ms\nbunny-history.test.mjs: exit=0 pass=13/13 fail=0 358ms\ntest-bunny-workbench-v12.mjs: exit=0 pass=6/6 fail=0 724ms\ntest-bunny-permission-decisions.mjs: exit=0 pass=1/1 fail=0 404ms\ntest-bunny-v11-composer.mjs: exit=0 pass=22/22 fail=0 819ms\ntest-bunny-search-v8.mjs: exit=0 pass=24/24 fail=0 814ms\ntest-bunny-web-v7.mjs: exit=0 pass=3/3 fail=0 124ms\ntest-bunny-mcp-android.mjs: exit=0 pass=12/12 fail=0 372ms\ntest-bunny-runtime-diagnostics.mjs: exit=0 pass=4/4 fail=0 290ms\ntools.test.mjs: exit=0 pass=6/6 fail=0 132ms\nstore-owner.test.mjs: exit=0 pass=6/6 fail=0 648ms\nstore-v10.test.mjs: exit=0 pass=15/15 fail=0 1557ms\nstore-v11.test.mjs: exit=0 pass=13/13 fail=0 708ms\nTOTAL {\"files\":13,\"tests\":170,\"pass\":170,\"fail\":0,\"skipped\":0}\n",
+      "stderrTail": ""
+    }
+  ],
+  "note": "Iteration 1 includes initial plugin/JIT noise; report median and range; host timing only."
+}

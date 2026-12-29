@@ -1,0 +1,34 @@
+✔ official manifest, SkillRegistry, extension and persisted lifecycle (106.893075ms)
+✔ reject version (7.141806ms)
+✔ reject badSemver (6.291916ms)
+✔ reject duplicate (6.529686ms)
+✔ reject missing (7.018572ms)
+✔ reject escape (5.924399ms)
+✔ reject mismatch (7.352565ms)
+✔ reject invalidZip (1.877639ms)
+✔ stdio never launched (12.292387ms)
+✔ streamable-http discovery, scoped approval, revocation (68.647638ms)
+✔ sse discovery, scoped approval, revocation (24.11752ms)
+✔ standalone refresh and official AgentExtension tool shape (5.253367ms)
+✔ network broker and explicit approval both required (12.543664ms)
+✔ manifest cannot grant host capabilities (7.570879ms)
+✔ approved tool args are frozen across asynchronous permission UI (26.286871ms)
+✔ uninstall while approving prevents all network traffic (19.251687ms)
+✔ market pages, verified install, failed update keeps active version, update disables (41.290067ms)
+✔ manual check-in coalesces and never auto claims (1.602257ms)
+✔ balance zero remains valid, partial results and logout (0.528622ms)
+✔ login only projects the verification prompt and coalesces requests (0.415087ms)
+✔ manual account switch persists and invalidates stale reads (5.67707ms)
+✔ routing opt-in, persisted backup priority and independent check-in (5.33418ms)
+✔ ignore transport errors, auth, throttling and already committed responses (4.73309ms)
+✔ unavailable backup skipped, all exhausted pauses, no replay (3.708609ms)
+✔ cancel or manual profile change stops fallback (5.020956ms)
+✔ MMX and ASR share explicit source, never silently fall back (15.049353ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1852.453759

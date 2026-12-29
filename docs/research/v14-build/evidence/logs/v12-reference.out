@@ -1,0 +1,1 @@
+{"allPass":true,"repeat":5,"totalWallMs":99665,"independent":5,"regression":5,"timing":{"independent":{"runs":5,"wallMs":[11723,11819,11895,11939,11985],"medianMs":11895,"minMs":11723,"maxMs":11985},"regression":{"runs":5,"wallMs":[7446,7526,7571,7618,7775],"medianMs":7571,"minMs":7446,"maxMs":7775}},"productTrackedChanged":false}

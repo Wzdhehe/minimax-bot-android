@@ -1,0 +1,18 @@
+test_guest_cache_uses_manifest_and_checks_root_length (test_release.Release.test_guest_cache_uses_manifest_and_checks_root_length) ... ok
+test_hex_engine_names (test_release.Release.test_hex_engine_names) ... ok
+test_manifest (test_release.Release.test_manifest) ... ok
+test_payload (test_release.Release.test_payload) ... ok
+test_transport (test_release.Release.test_transport) ... ok
+test_bad_guest (test_release_guest.Guest.test_bad_guest) ... ok
+test_guest_inventory (test_release_guest.Guest.test_guest_inventory) ... ok
+test_production_frame (test_release_guest.Guest.test_production_frame) ... skipped 'requires image builder zstd'
+test_abi_and_storage (test_release_inventory.Inventory.test_abi_and_storage) ... ok
+test_baseline_growth_and_missing_legal (test_release_inventory.Inventory.test_baseline_growth_and_missing_legal) ... ok
+test_digest_and_exact_local_offset (test_release_inventory.Inventory.test_digest_and_exact_local_offset) ... ok
+test_mmap_load (test_release_inventory.Inventory.test_mmap_load) ... ok
+test_ownership (test_release_inventory.Inventory.test_ownership) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.010s
+
+OK (skipped=1)

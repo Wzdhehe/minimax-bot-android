@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "kind": "v14-build-guardrail-check",
+  "productRoot": "/workspace/repo3",
+  "checks": [
+    {
+      "id": "default-refresh-auto",
+      "ok": true,
+      "kind": "fail",
+      "detail": "MainActivity refreshMode default='auto'; auto uses fastest mode while framesActive, system when idle",
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 236
+    },
+    {
+      "id": "refresh-auto-uses-frames",
+      "ok": true,
+      "kind": "fail",
+      "detail": "auto mode does not pin a lower refresh rate",
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 161
+    },
+    {
+      "id": "no-frame-rate-cap-identifiers",
+      "ok": true,
+      "kind": "fail",
+      "detail": "no frame cap identifiers in bunny UI/Kotlin",
+      "file": "dsh-go/app/lib/bunny",
+      "line": null
+    },
+    {
+      "id": "no-battery-tier-control",
+      "ok": true,
+      "kind": "fail",
+      "detail": "no battery tier controls found; system power-save is read/display only",
+      "file": "dsh-go/app/lib/bunny",
+      "line": null
+    },
+    {
+      "id": "tool-catalog-export",
+      "ok": true,
+      "kind": "fail",
+      "detail": "model-facing tool catalog is exported",
+      "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+      "line": 242
+    },
+    {
+      "id": "tool-catalog-used",
+      "ok": true,
+      "kind": "fail",
+      "detail": "preview entry imports/uses toolCatalog",
+      "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+      "line": 7
+    },
+    {
+      "id": "user-dispatch-marker",
+      "ok": true,
+      "kind": "fail",
+      "detail": "explicit user-dispatch marker is separate from model routing",
+      "file": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+      "line": 1180
+    },
+    {
+      "id": "surface-dsh-go-app-lib-bunny-bunny_permission_panel.dart",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/app/lib/bunny/bunny_permission_panel.dart",
+      "file": "dsh-go/app/lib/bunny/bunny_permission_panel.dart",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-app-lib-bunny-bunny_ask_card.dart",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/app/lib/bunny/bunny_ask_card.dart",
+      "file": "dsh-go/app/lib/bunny/bunny_ask_card.dart",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-app-lib-bunny-bunny_task_controls.dart",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/app/lib/bunny/bunny_task_controls.dart",
+      "file": "dsh-go/app/lib/bunny/bunny_task_controls.dart",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-app-lib-bunny-bunny_foreground.dart",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/app/lib/bunny/bunny_foreground.dart",
+      "file": "dsh-go/app/lib/bunny/bunny_foreground.dart",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-app-lib-bunny-bunny_background.dart",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/app/lib/bunny/bunny_background.dart",
+      "file": "dsh-go/app/lib/bunny/bunny_background.dart",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-app-lib-bunny-bunny_schedules.dart",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/app/lib/bunny/bunny_schedules.dart",
+      "file": "dsh-go/app/lib/bunny/bunny_schedules.dart",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-app-lib-bunny-bunny_diagnostics.dart",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/app/lib/bunny/bunny_diagnostics.dart",
+      "file": "dsh-go/app/lib/bunny/bunny_diagnostics.dart",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-tooling-android-node-probe-bunny-permissions.mjs",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+      "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-tooling-android-node-probe-bunny-runtime-diagnostics.mjs",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/tooling/android-node-probe/bunny-runtime-diagnostics.mjs",
+      "file": "dsh-go/tooling/android-node-probe/bunny-runtime-diagnostics.mjs",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-tooling-bunny-plugins-owner-store.mjs",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/tooling/bunny-plugins/owner-store.mjs",
+      "file": "dsh-go/tooling/bunny-plugins/owner-store.mjs",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-tooling-bunny-plugins-v11-demo.fixture.mjs",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/tooling/bunny-plugins/v11-demo.fixture.mjs",
+      "file": "dsh-go/tooling/bunny-plugins/v11-demo.fixture.mjs",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-runtime-minimax-bot-host-bunny-schedules.mjs",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/runtime/minimax-bot-host/bunny-schedules.mjs",
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-schedules.mjs",
+      "line": 1
+    },
+    {
+      "id": "surface-dsh-go-runtime-minimax-bot-host-bunny-task-scheduler.mjs",
+      "ok": true,
+      "kind": "info",
+      "detail": "present: dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+      "file": "dsh-go/runtime/minimax-bot-host/bunny-task-scheduler.mjs",
+      "line": 1
+    },
+    {
+      "id": "native-permission-required",
+      "ok": true,
+      "kind": "fail",
+      "detail": "permissionRequired gate remains",
+      "file": "dsh-go/tooling/android-node-probe/bunny-actions.mjs",
+      "line": 419
+    },
+    {
+      "id": "permission-card-validation",
+      "ok": true,
+      "kind": "fail",
+      "detail": "permission card validation remains",
+      "file": "dsh-go/tooling/android-node-probe/bunny-permissions.mjs",
+      "line": 16
+    },
+    {
+      "id": "diagnostics-unknown-mapping",
+      "ok": true,
+      "kind": "fail",
+      "detail": "diagnostic vocabulary maps unknown values to unknown",
+      "file": "dsh-go/tooling/android-node-probe/bunny-runtime-diagnostics.mjs",
+      "line": 19
+    },
+    {
+      "id": "manifest-no-backup",
+      "ok": true,
+      "kind": "fail",
+      "detail": "cloud backup disabled",
+      "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "line": 40
+    },
+    {
+      "id": "manifest-isolated-service",
+      "ok": true,
+      "kind": "fail",
+      "detail": "isolated runtime service retained",
+      "file": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "line": 221
+    },
+    {
+      "id": "offline-inputs-parse",
+      "ok": true,
+      "kind": "fail",
+      "detail": "offline pin documents parse: dsh-go/runtime/bunny-ubuntu/offline.json:3, dsh-go/runtime/bunny-ubuntu/wheels.json:10, dsh-go/runtime/bunny-ubuntu/engine-lock.json:59, dsh-go/runtime/bunny-ubuntu/catalog.json:9",
+      "file": "dsh-go/runtime/bunny-ubuntu/offline.json",
+      "line": 1
+    },
+    {
+      "id": "assemble-default-offline",
+      "ok": true,
+      "kind": "fail",
+      "detail": "assemble.py defaults to --offline unless --fetch is passed",
+      "file": "dsh-go/runtime/bunny-ubuntu/assemble.py",
+      "line": 29
+    },
+    {
+      "id": "bundle-pins-build-inputs",
+      "ok": true,
+      "kind": "fail",
+      "detail": "bundle verify checks build_inputs hashes",
+      "file": "dsh-go/runtime/bunny-ubuntu/verify_bundle.py",
+      "line": 50
+    },
+    {
+      "id": "preview-package-constants",
+      "ok": false,
+      "kind": "info",
+      "detail": "9 Kotlin lines reference the exact preview package id",
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BotProviderStore.kt",
+      "line": 178
+    },
+    {
+      "id": "debug-manifest-present",
+      "ok": true,
+      "kind": "fail",
+      "detail": "debug manifest is template INTERNET-only; debuggable comes from Android build type",
+      "file": "dsh-go/app/android/app/src/debug/AndroidManifest.xml",
+      "line": 6
+    },
+    {
+      "id": "bunny-worker-service",
+      "ok": true,
+      "kind": "fail",
+      "detail": "Bunny worker service lives in debug-only overlay manifest",
+      "file": "dsh-go/app/android/app/src/bunny/AndroidManifest.xml",
+      "line": 27
+    }
+  ],
+  "previewPackageConstantLines": [
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BotProviderStore.kt",
+      "line": 178
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BotSettingsPlugin.kt",
+      "line": 14
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyMmx.kt",
+      "line": 69
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt",
+      "line": 18
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/notify/ChatNotifier.kt",
+      "line": 45
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssets.kt",
+      "line": 48
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotRuntimeExecution.kt",
+      "line": 132
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotRuntimeService.kt",
+      "line": 20
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyBackground.kt",
+      "line": 14
+    }
+  ],
+  "summary": {
+    "total": 31,
+    "passed": 31,
+    "failed": 0,
+    "ok": true,
+    "note": "Static source checks only; they do not prove device behaviour."
+  }
+}

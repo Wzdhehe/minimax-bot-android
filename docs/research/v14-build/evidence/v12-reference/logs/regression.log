@@ -1,0 +1,14 @@
+bunny-task-scheduler.test.mjs: exit=0 pass=45/45 fail=0 473ms
+bunny-history.test.mjs: exit=0 pass=13/13 fail=0 360ms
+test-bunny-workbench-v12.mjs: exit=0 pass=6/6 fail=0 741ms
+test-bunny-permission-decisions.mjs: exit=0 pass=1/1 fail=0 396ms
+test-bunny-v11-composer.mjs: exit=0 pass=22/22 fail=0 801ms
+test-bunny-search-v8.mjs: exit=0 pass=24/24 fail=0 843ms
+test-bunny-web-v7.mjs: exit=0 pass=3/3 fail=0 142ms
+test-bunny-mcp-android.mjs: exit=0 pass=12/12 fail=0 372ms
+test-bunny-runtime-diagnostics.mjs: exit=0 pass=4/4 fail=0 288ms
+tools.test.mjs: exit=0 pass=6/6 fail=0 182ms
+store-owner.test.mjs: exit=0 pass=6/6 fail=0 713ms
+store-v10.test.mjs: exit=0 pass=15/15 fail=0 1607ms
+store-v11.test.mjs: exit=0 pass=13/13 fail=0 650ms
+TOTAL {"files":13,"tests":170,"pass":170,"fail":0,"skipped":0}

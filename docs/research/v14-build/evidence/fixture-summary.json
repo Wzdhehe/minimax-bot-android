@@ -1,0 +1,440 @@
+{
+  "schema": 1,
+  "kind": "v14-build-fixture-summary",
+  "baselineSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "git": {
+    "head": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+    "branch": "qa/v14-build",
+    "tracked_status": ""
+  },
+  "tools": {
+    "python": "3.11.2",
+    "platform": "Linux-5.10.134-18.0.15.lifsea8.x86_64-x86_64-with-glibc2.36",
+    "machine": "x86_64",
+    "git": "git version 2.39.5",
+    "node": "v22.19.0",
+    "java": null,
+    "javac": null,
+    "gradle": null,
+    "flutter": null,
+    "dart": null,
+    "adb": null,
+    "zstd": null,
+    "gcc": "gcc (Debian 12.2.0-14+deb12u1) 12.2.0",
+    "unzip": "UnZip 6.00 of 20 April 2009, by Debian. Original by Info-ZIP."
+  },
+  "files": [
+    {
+      "path": ".github/workflows/bunny-arm64-preview.yml",
+      "exists": true,
+      "required": true,
+      "bytes": 6454,
+      "sha256": "828a25cd18a0b4b4ab02d937c0fed8d7ce55d45c52764ab73b6c476f81b5f3b4"
+    },
+    {
+      "path": ".github/workflows/android-node-arm64-source.yml",
+      "exists": true,
+      "required": true,
+      "bytes": 5575,
+      "sha256": "7e9067da69c799b218f04077e605e218327d3c71369bdda631e4542baa5eb902"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/release.sh",
+      "exists": true,
+      "required": true,
+      "bytes": 919,
+      "sha256": "e8f6ff11a60d225a360af84107aff2c565fd6fc6a53cc6a0641d68189518a251"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/release.py",
+      "exists": true,
+      "required": true,
+      "bytes": 10804,
+      "sha256": "d0961aa9060aa1fdd0297c810e46aff74079cb313951801347cc4d8f00c13e7d"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/gate.py",
+      "exists": true,
+      "required": true,
+      "bytes": 9290,
+      "sha256": "8ac64259737c568956a02c2b38e077cad55c831e8133b271daa431b9040a0957"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/apk_inventory.py",
+      "exists": true,
+      "required": true,
+      "bytes": 10619,
+      "sha256": "8fa90dc5dd018799a4ed8a0f827622e7bb6455b0cd3bde9ff5ae816fed42acd2"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/dependencies.sh",
+      "exists": true,
+      "required": true,
+      "bytes": 1962,
+      "sha256": "a97052d917284ad4d3d457e02174e6f61573c196487c5ebde4d3017936586887"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/test_release.py",
+      "exists": true,
+      "required": true,
+      "bytes": 3220,
+      "sha256": "85c6a935949b70c0b1c76105f021f45dffc9150c9d17a34adfc5840d504446ee"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/test_release_guest.py",
+      "exists": true,
+      "required": true,
+      "bytes": 2224,
+      "sha256": "1a0d4f445faedbc76216c7adecbd3386bd2b8701b26c8e38c4eddccdf354f56c"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/test_release_inventory.py",
+      "exists": true,
+      "required": true,
+      "bytes": 3045,
+      "sha256": "c561ad6086e2d27bd66f9cb68254e2cb6335b12a19ecb443ac904c661b4125ae"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-arm64/device.py",
+      "exists": true,
+      "required": true,
+      "bytes": 19384,
+      "sha256": "ce6cb79366c87cd12b74408ddaafaa2afd94b1d038953b089b3e008921fe0675"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/run-bunny-arm64-device.py",
+      "exists": true,
+      "required": true,
+      "bytes": 12777,
+      "sha256": "b56d0f1855f87384f02e501ddca525d25c128c96f6202417df95be4a534c8edf"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/prepare-arm64-node.py",
+      "exists": true,
+      "required": true,
+      "bytes": 25965,
+      "sha256": "a6c586aa88364beb00f3d7b6b043e723ac08d184ffe5a4bed7cf3d89e61fc108"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/prepare-sqlite.py",
+      "exists": true,
+      "required": true,
+      "bytes": 12408,
+      "sha256": "8e53f1439ac9094bcdb995574faad1eaf78ed6fb19b26cbd3138b447fe6e79db"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/prepare-backup.py",
+      "exists": true,
+      "required": true,
+      "bytes": 13510,
+      "sha256": "7ee439e43924d686f3dba06e1004771f6f69dbc07214570c152c88e7ddbf0b13"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/build-arm64-source.py",
+      "exists": true,
+      "required": true,
+      "bytes": 9995,
+      "sha256": "068ee533ecbc4250cbf8cf817f96d550f570376a39180e2ab435fb3165878618"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/build-source.py",
+      "exists": true,
+      "required": true,
+      "bytes": 6763,
+      "sha256": "10e59bd34d6e6312a65fb0511c2df4523580c7b79938c439ca446318963df720"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/node-arm64-candidate.json",
+      "exists": true,
+      "required": true,
+      "bytes": 2017,
+      "sha256": "bd674bb66cc047da0a6a2c6611f6b7dbbe6eea03970b4f81f1fc24036a0c3983"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/node-arm64-source-build.json",
+      "exists": true,
+      "required": true,
+      "bytes": 630,
+      "sha256": "8bcf20f978b5963f8298cb73d3dbfc7645e477e35f85587df8982a327d53be70"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/node-runtime-pin.json",
+      "exists": true,
+      "required": true,
+      "bytes": 801,
+      "sha256": "18af517efc1773caf0abf582c541a82f1a06d190714a3f25eaa9bc96aee89381"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/node-source-build.json",
+      "exists": true,
+      "required": true,
+      "bytes": 627,
+      "sha256": "3b3376c31c1cdec2a13ff2582c5fa8c5b9c9608915c384467d7645620a23345e"
+    },
+    {
+      "path": "dsh-go/tooling/android-node-probe/sqlite-runtime-pin.json",
+      "exists": true,
+      "required": true,
+      "bytes": 420,
+      "sha256": "6de29df1339adb3db6fab70e8f77e4a93f62f23e46a24d4835d5ab196bb0106d"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/assemble.py",
+      "exists": true,
+      "required": true,
+      "bytes": 2641,
+      "sha256": "9be90139c25772896c4a04d5684077f037074702b09864e80e7f689f0a78af67"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/build_image.py",
+      "exists": true,
+      "required": true,
+      "bytes": 9762,
+      "sha256": "6ff2d80c98386fe67da009f05bf6cde3291ddd4c2cd131e6d2cd4d2389401d85"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/stage_engine.py",
+      "exists": true,
+      "required": true,
+      "bytes": 6984,
+      "sha256": "5ec89c633c00d8d25811e492e36cc5de0c05943b8a78538b07722737e4d26c39"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/verify_bundle.py",
+      "exists": true,
+      "required": true,
+      "bytes": 5441,
+      "sha256": "d40f536849c858295ef69b26a40f774d84e22d041d2a56b4f242848460b31b56"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/fetch_inputs.py",
+      "exists": true,
+      "required": true,
+      "bytes": 2560,
+      "sha256": "8ac16666a59b3653c30428b8663ed901fe6d7e523df102bfbfae69843a7b74fb"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/engine-lock.json",
+      "exists": true,
+      "required": true,
+      "bytes": 9034,
+      "sha256": "aaab1198607922c3aa2031a0eaa8af5ed6f97c43bbb246852f5b58a6d1305ea9"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/wheels.json",
+      "exists": true,
+      "required": true,
+      "bytes": 1692,
+      "sha256": "313073081630e3278b9b8909b5966653f1971a2813cd51fe0bd62bf34970aff7"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/offline.json",
+      "exists": true,
+      "required": true,
+      "bytes": 439,
+      "sha256": "d5528539ae3d9b479c51c40f20ba88e2d4fc8990dc2be3d184092bd95ee7ab3c"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/catalog.json",
+      "exists": true,
+      "required": true,
+      "bytes": 2659,
+      "sha256": "8653e44f2e81d5fa30d19c1e24552cb7e09c64046f58b4ed8adf0f4b39bf8ec2"
+    },
+    {
+      "path": "dsh-go/runtime/bunny-ubuntu/catalog.py",
+      "exists": true,
+      "required": true,
+      "bytes": 1890,
+      "sha256": "b0fd3b2b118e5a785dc39340693f59ab31701145085a591afe6dc1e76a3ca995"
+    },
+    {
+      "path": "dsh-go/app/android/app/build.gradle.kts",
+      "exists": true,
+      "required": true,
+      "bytes": 11201,
+      "sha256": "bbc52ddc2a35eaca88d10c0946bf74452ed5035ed50cec02c842b2a63f1abfd8"
+    },
+    {
+      "path": "dsh-go/app/android/settings.gradle.kts",
+      "exists": true,
+      "required": true,
+      "bytes": 1072,
+      "sha256": "9fee1780db78df33cbafc021d52219b6257dcd48a92c1bab9521c8248f9550ef"
+    },
+    {
+      "path": "dsh-go/app/android/gradle.properties",
+      "exists": true,
+      "required": true,
+      "bytes": 594,
+      "sha256": "2614f46f1f14fb1595f8f8165a8d49728804b09f87a84055d9a8dc7d909ea595"
+    },
+    {
+      "path": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+      "exists": true,
+      "required": true,
+      "bytes": 16261,
+      "sha256": "db1b2488936bccb02b1cd395098c96149d0c58aa548f7b7bf897991df340f9e3"
+    },
+    {
+      "path": "dsh-go/app/android/app/src/debug/AndroidManifest.xml",
+      "exists": true,
+      "required": true,
+      "bytes": 378,
+      "sha256": "30b0832ed8b92dfbd6ae2abfa939ccf26333d37600056b1572bd4a397a18a74b"
+    },
+    {
+      "path": "dsh-go/app/android/app/src/profile/AndroidManifest.xml",
+      "exists": true,
+      "required": true,
+      "bytes": 378,
+      "sha256": "30b0832ed8b92dfbd6ae2abfa939ccf26333d37600056b1572bd4a397a18a74b"
+    },
+    {
+      "path": "dsh-go/app/android/app/src/bunny/AndroidManifest.xml",
+      "exists": true,
+      "required": true,
+      "bytes": 3047,
+      "sha256": "3b114933343b9de5a278c6c8bb4cd2cbe83a4942c1a9828ae002657d627cff42"
+    },
+    {
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssets.kt",
+      "exists": true,
+      "required": true,
+      "bytes": 4411,
+      "sha256": "483c841979c3164a8fe263fc7bf58717c783f491102188a18797bff56c10e1cc"
+    },
+    {
+      "path": "dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssetsTest.kt",
+      "exists": true,
+      "required": true,
+      "bytes": 4038,
+      "sha256": "e941a76ba0a6df1bf3b938f4cc25e97718854d348e0230a1e614ce99ab0b3421"
+    },
+    {
+      "path": "dsh-go/app/pubspec.yaml",
+      "exists": true,
+      "required": true,
+      "bytes": 7690,
+      "sha256": "e49607b7e5b8a8d1415b308f76f86c2a2d7474fd6de8e1304301e255075f8e8b"
+    },
+    {
+      "path": "dsh-go/app/pubspec.lock",
+      "exists": true,
+      "required": true,
+      "bytes": 36783,
+      "sha256": "e38096fce05068d3c4d5a5ee80f0626199e2fc8431ab39c0cc6173d45c3c1405"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-plugins/package.json",
+      "exists": true,
+      "required": true,
+      "bytes": 567,
+      "sha256": "467d354118370d44525fa7f93270fa0acd60ad3f400d1b5af06d5493ddef88a4"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-plugins/package-lock.json",
+      "exists": true,
+      "required": true,
+      "bytes": 79138,
+      "sha256": "2fef1d7405a4ad0549ebf13e3aa951070e27772d416bb50c8274e9877575d60e"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-plugins/build.mjs",
+      "exists": true,
+      "required": true,
+      "bytes": 7100,
+      "sha256": "6c3c3e25b06a122b89bcc58537fdb378c906ba58da83a2cb1d7d849475b122f8"
+    },
+    {
+      "path": "dsh-go/tooling/mobile-runtime-bundle/package.json",
+      "exists": true,
+      "required": true,
+      "bytes": 1381,
+      "sha256": "65f9de7825c37f6eb714d3008c4a39d08b3c61f0fa5473d87745230bf863505a"
+    },
+    {
+      "path": "dsh-go/tooling/mobile-runtime-bundle/package-lock.json",
+      "exists": true,
+      "required": true,
+      "bytes": 130789,
+      "sha256": "2f75e0572b7a5ca81c6cf2525be908bc22d5c44a40452802fde10d2d28c6e6aa"
+    },
+    {
+      "path": "dsh-go/tooling/model-sdk-probe/package.json",
+      "exists": true,
+      "required": true,
+      "bytes": 472,
+      "sha256": "113ccf44f93a2c5120ac838f4367b2b3709ee1a80656eabe5d1827a4b504efde"
+    },
+    {
+      "path": "dsh-go/tooling/model-sdk-probe/package-lock.json",
+      "exists": true,
+      "required": true,
+      "bytes": 34670,
+      "sha256": "525e8798cbcfcb7a6417521bc5473903cc6b80d16fc70ede1a37ebb44c64e592"
+    }
+  ],
+  "optionalGenerated": [
+    {
+      "path": "dsh-go/tooling/bunny-plugins/mobile.generated.mjs",
+      "exists": true,
+      "required": false,
+      "bytes": 1661444,
+      "sha256": "d4a8ea027940c6689159f0d2e035cf92375e706bfa3dfb8672efd5cd7b350edb"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-plugins/official.generated.mjs",
+      "exists": true,
+      "required": false,
+      "bytes": 1011439,
+      "sha256": "c386ba296c89e8371198edc437bab3c6d2c0f30ceb58fe2c6598c9550a9d22fe"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-plugins/bunny-plugins.generated.mjs",
+      "exists": true,
+      "required": false,
+      "bytes": 1828931,
+      "sha256": "223f4ed0106d7d7ce603a9100dac887b0bd6627e46f325060cb40f291da3d936"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-plugins/account-core.generated.mjs",
+      "exists": true,
+      "required": false,
+      "bytes": 181892,
+      "sha256": "0c8322686164916e6b39296452ba4c4760d42941d3350b0c911bec102ea190a6"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-plugins/bunny-account.generated.mjs",
+      "exists": true,
+      "required": false,
+      "bytes": 192388,
+      "sha256": "6e77cec536f9a07d96ec6a7b5c9d7640000e3369bc1365797f7edc44539ef1a4"
+    },
+    {
+      "path": "dsh-go/tooling/bunny-plugins/mobile-notices.generated.txt",
+      "exists": true,
+      "required": false,
+      "bytes": 62770,
+      "sha256": "2f95e04b8a78f071e9216c7290f3513622f4e0db8561fc6e1f57690d723a9873"
+    }
+  ],
+  "fixtureSpec": {
+    "syntheticApk": {
+      "id": "v14-synthetic-apk-v1",
+      "generator": "apk_attribution.py --self-test",
+      "description": "Deterministic synthetic ZIP with representative preview categories; not a real APK and not V13 size evidence."
+    },
+    "v12Reference": {
+      "commit": "e0d2a038d575e0e8ae8d1344b3553fdc27fc0918",
+      "branch": "qa/v12-combined-final",
+      "independentDirectory": true,
+      "path": "/workspace/ref-v12-tools/dsh-go/tooling/bunny-reliability/v12-combined-final"
+    },
+    "samplePolicy": {
+      "hostTimingRuns": 5,
+      "warmupRuns": 1,
+      "deviceRuns": "not-run"
+    }
+  }
+}

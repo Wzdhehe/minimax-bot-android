@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "kind": "apk-attribution-self-test",
+  "fixture": {
+    "path": "synthetic-v14.apk",
+    "sha256": "00cb458c7a148beb1c4738348f592f2f6f125dd447bdd13b5b35ab3adaba02a8",
+    "bytes": 182354,
+    "note": "Generated synthetic ZIP; not a real APK and not V13 size evidence."
+  },
+  "passed": true,
+  "issues": [],
+  "summary": {
+    "groups": {
+      "Android resources": {
+        "count": 2,
+        "packed": 1110,
+        "bytes": 1110,
+        "ratio": 1.0
+      },
+      "DEX incl Kotlin": {
+        "count": 1,
+        "packed": 23,
+        "bytes": 2700,
+        "ratio": 0.008519
+      },
+      "Flutter engine": {
+        "count": 1,
+        "packed": 4096,
+        "bytes": 4096,
+        "ratio": 1.0
+      },
+      "Android Node + ICU": {
+        "count": 1,
+        "packed": 8192,
+        "bytes": 8192,
+        "ratio": 1.0
+      },
+      "QEMU": {
+        "count": 1,
+        "packed": 4096,
+        "bytes": 4096,
+        "ratio": 1.0
+      },
+      "VM bridge": {
+        "count": 1,
+        "packed": 2048,
+        "bytes": 2048,
+        "ratio": 1.0
+      },
+      "Linux kernel": {
+        "count": 1,
+        "packed": 14,
+        "bytes": 600,
+        "ratio": 0.023333
+      },
+      "Ubuntu rootfs": {
+        "count": 1,
+        "packed": 14,
+        "bytes": 1000,
+        "ratio": 0.014
+      },
+      "Ubuntu metadata": {
+        "count": 1,
+        "packed": 48,
+        "bytes": 65,
+        "ratio": 0.738462
+      },
+      "Node assets": {
+        "count": 1,
+        "packed": 45,
+        "bytes": 2080,
+        "ratio": 0.021635
+      },
+      "Dart debug": {
+        "count": 1,
+        "packed": 37,
+        "bytes": 16000,
+        "ratio": 0.002312
+      },
+      "Fonts": {
+        "count": 1,
+        "packed": 11,
+        "bytes": 400,
+        "ratio": 0.0275
+      },
+      "Legal": {
+        "count": 1,
+        "packed": 22,
+        "bytes": 20,
+        "ratio": 1.1
+      }
+    },
+    "guestCacheBytes": 1600,
+    "native": {
+      "count": 4,
+      "arm64Only": true,
+      "allStored": true,
+      "all16kAligned": true,
+      "allElf16k": true
+    }
+  },
+  "benchmark": {
+    "runs": 5,
+    "warmup": 5,
+    "wallMs": [
+      20.725,
+      20.51,
+      23.139,
+      20.752,
+      20.792
+    ],
+    "medianMs": 20.752,
+    "minMs": 20.51,
+    "maxMs": 23.139,
+    "note": "Host Python wall time over a synthetic fixture; not phone power, wakeups, or FPS."
+  }
+}
