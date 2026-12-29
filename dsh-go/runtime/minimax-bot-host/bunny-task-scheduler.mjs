@@ -425,7 +425,7 @@ export function createBunnyTaskScheduler({
   systemPrompt,
   permissionMode,
   createPermission,
-  claimPermission,
+  claimPermission, closePermission, visiblePermission, reviewPermission,
   readPermission,
   recordRoundEnded,
   recoverDispatch,
@@ -634,6 +634,18 @@ export function createBunnyTaskScheduler({
     return view;
   }
 
+  // Called inside the same SQLite transaction as the task transition.
+  function closeApprovals(sessionId) {
+    if (!closePermission) return;
+    const active = rounds.get(sessionId)?.requestRef;
+    const queued = new Set(store.pendingInputs(sessionId).map(input=>input.requestRef));
+    for (const request of store.sessionRequests(sessionId)) {
+      if (request.kind!==TASK_REQUEST_KINDS.permission) continue;
+      if (request.status===TASK_REQUEST_STATUSES.pending || request.requestId===active || queued.has(request.requestId))
+        closePermission(request, request.requestId===active);
+    }
+  }
+
   function expireRequestsLocked() {
     const timestamp = now();
     const expired = store.expiredRequests(timestamp);
@@ -714,6 +726,7 @@ export function createBunnyTaskScheduler({
     const marker = store.pendingInputs(view.sessionId)[0]?.queueRequestId
       ?? view.assignment?.pendingStart?.queuedAt ?? timestamp;
     store.atomic(() => {
+      closeApprovals(view.sessionId);
       store.holdAppends(view.sessionId, timestamp);
       store.failPendingInputs(view.sessionId, timestamp);
       saveRuntime(view.sessionId, {
@@ -924,6 +937,7 @@ export function createBunnyTaskScheduler({
       } catch (error) {
         const code = error?.message === 'bunny_submission_unavailable' || error?.message === 'bunny_model_unavailable'
           ? 'bunny_model_unavailable' : 'bunny_task_unavailable';
+        if (permission?.allow) reviewPermission?.(requestRef);
         store.holdAppends(view.sessionId, now());
         if (selectedInput) store.inputState(selectedInput.inputId,
           selectedInput.queueRequestId.startsWith('task-append-') ? TASK_INPUT_STATES.held : TASK_INPUT_STATES.failed,
@@ -963,6 +977,7 @@ export function createBunnyTaskScheduler({
         try { release(); } catch {}
         const code = typeof error?.message === 'string' && /^bunny_[a-z_]+$/.test(error.message)
           ? error.message : 'bunny_task_unavailable';
+        if (permission?.allow) reviewPermission?.(requestRef);
         store.holdAppends(view.sessionId, now());
         if (selectedInput) store.inputState(selectedInput.inputId, TASK_INPUT_STATES.failed, { nowMs: now() });
         saveRuntime(view.sessionId, { state: TASK_STATES.failed, error: code, requestId: null, inputId: null, updatedAtMs: now() });
@@ -1089,6 +1104,7 @@ export function createBunnyTaskScheduler({
           if (request) {
             // An aborted model reply can follow a committed tool write.
             // Prefer the durable receipt over inference from the model turn.
+            reviewPermission?.(request.requestId);
             const outcome = readPermission
               ? settledOutcome(permissionReceipt(round.sessionId, request.requestId))
               : round.permissionOutcome?.outcome
@@ -1114,7 +1130,8 @@ export function createBunnyTaskScheduler({
             store.atomic(() => {
               if (kind === TASK_REQUEST_KINDS.permission) {
                 if (typeof createPermission !== 'function') throw failure('bunny_task_request_unavailable');
-                const created = createPermission({ messageId, permission: ask.permission, nowMs: timestamp });
+                const created = createPermission({ messageId, permission: ask.permission, nowMs: timestamp,
+                  sessionId:round.sessionId,runId:round.id,turnId:round.turnId });
                 if (created && typeof created.then === 'function') throw failure('bunny_task_request_unavailable');
               }
               store.requestInsert({
@@ -1208,6 +1225,8 @@ export function createBunnyTaskScheduler({
   }
 
   function publicRequest(row) {
+    if (row.kind===TASK_REQUEST_KINDS.permission && visiblePermission &&
+        !visiblePermission(permissionReceipt(row.sessionId,row.requestId))) return undefined;
     return projectRequest(row);
   }
 
@@ -1379,6 +1398,7 @@ export function createBunnyTaskScheduler({
         round.interrupting = true;
         if (!advance) store.atomic(()=>{
           store.holdAppends(sessionId, timestamp);
+          closeApprovals(sessionId);
           store.cancelPendingInputs(sessionId, timestamp);
         });
         settling = round.settled;
@@ -1392,6 +1412,7 @@ export function createBunnyTaskScheduler({
       const request = runtime.requestId && store.request(runtime.requestId);
       store.atomic(() => {
         store.holdAppends(sessionId, timestamp);
+        closeApprovals(sessionId);
         store.cancelPendingInputs(sessionId, timestamp);
         store.cancelSessionRequests(sessionId, timestamp);
         saveRuntime(sessionId, { state: TASK_STATES.stopped, error: null,
@@ -1466,7 +1487,7 @@ export function createBunnyTaskScheduler({
     if (sessionId !== undefined && !identifier(sessionId)) throw failure('bunny_task_invalid');
     expireRequestsLocked();
     const rows = sessionId === undefined ? store.allRequests() : store.sessionRequests(sessionId);
-    return rows.map(publicRequest);
+    return rows.map(publicRequest).filter(Boolean);
   }
 
   async function append({ sessionId, text, requestId, extras, interruptVersion, preferSteering, rework, expectedVersion, scheduled, peerWake, onPeerQueued, onUserAppend, onUserConstraint } = {}) {
@@ -1614,9 +1635,17 @@ export function createBunnyTaskScheduler({
     });
   }
 
-  async function resolvePermission({ requestId, decision, sessionId, version, automaticMode } = {}) {
+  async function resolvePermission({ requestId, decision, sessionId, version, automaticMode, digest, targetVersion, turnId } = {}) {
     if (!identifier(requestId)) throw failure('bunny_task_invalid');
     if (decision !== 'allow' && decision !== 'deny') throw failure('bunny_task_decision_invalid');
+    // Independent owner lookups must not block decisions for other sessions.
+    // Re-read the mutable request and runtime under the scheduler lock.
+    requireOpen();
+    const prior=store.request(requestId);
+    if (!prior) throw failure('bunny_task_request_closed');
+    const view=await requireTaskView(prior.sessionId);
+    if (view.sessionId!==prior.sessionId || view.assignment?.assignerSessionId!==mainSessionId)
+      throw failure('bunny_task_request_mismatch');
     return withControl(async () => {
       requireOpen();
       expireRequestsLocked();
@@ -1635,11 +1664,14 @@ export function createBunnyTaskScheduler({
       try { payload = JSON.parse(request.payloadJson); } catch { payload = undefined; }
       const ask = payload?.ask;
       if (!isPlainObject(ask) || !isPlainObject(ask.permission)) throw failure('bunny_task_request_unavailable');
+      if ((digest!==undefined && digest!==ask.permission.digest) ||
+          (targetVersion!==undefined && targetVersion!==ask.permission.targetVersion) ||
+          (turnId!==undefined && turnId!==request.turnId)) throw failure('bunny_task_request_mismatch');
       if (typeof claimPermission !== 'function') throw failure('bunny_task_request_unavailable');
-      const view = await requireTaskView(request.sessionId);
+      if (request.sessionId!==prior.sessionId || request.turnId!==prior.turnId) throw failure('bunny_task_request_mismatch');
       const runtime = ensureRuntime(view);
       if (runtime.state === TASK_STATES.cancelled) throw failure('bunny_task_cancelled');
-      if (runtime.state !== TASK_STATES.waitingApproval || runtime.requestId !== requestId) {
+      if (runtime.state !== TASK_STATES.waitingApproval || runtime.requestId !== requestId || runtime.turnId!==request.turnId) {
         throw failure('bunny_task_request_mismatch');
       }
       const timestamp = now();
@@ -1653,7 +1685,7 @@ export function createBunnyTaskScheduler({
         }
         const projection = projectRequest(store.request(requestId));
         let claimed;
-        try { claimed = claimPermission({ request: projection, ask: cloneJson(ask), decision, nowMs: timestamp }); }
+        try { claimed = claimPermission({ request: projection, ask: cloneJson(ask), decision, automaticMode, nowMs: timestamp }); }
         catch (error) {
           if (typeof error?.message === 'string' && error.message.startsWith('permission_')) {
             throw failure(error.message === 'permission_expired' ? 'bunny_task_request_expired' : 'bunny_task_request_closed');
@@ -1686,7 +1718,8 @@ export function createBunnyTaskScheduler({
         ...(allow ? {} : { outcome: 'denied' }),
       }, { dedupeKey: 'request:' + requestId + ':status:' + TASK_REQUEST_STATUSES.answered });
       await pumpLocked();
-      return { requestId, sessionId: request.sessionId, status: TASK_REQUEST_STATUSES.answered, decision };
+      return { requestId, sessionId: request.sessionId, status: TASK_REQUEST_STATUSES.answered, decision,
+        accepted:true, outcome:allow?'claimed':'denied', expiresAt:request.expiresAtMs };
     });
   }
 
@@ -1719,6 +1752,7 @@ export function createBunnyTaskScheduler({
       const requestsToCancel = store.sessionRequests(sessionId).filter(item =>
         item.status === TASK_REQUEST_STATUSES.pending || item.status === TASK_REQUEST_STATUSES.skipped);
       store.atomic(() => {
+        closeApprovals(sessionId);
         store.cancelPendingInputs(sessionId, timestamp);
         store.cancelSessionRequests(sessionId, timestamp);
         if (!runtime) {
@@ -2002,6 +2036,14 @@ export function createBunnyTaskScheduler({
       return withControl(async () => { if (!closed) await pumpLocked(); });
     },
     listRequests,
+    pendingPermissionVersion({sessionId,requestId,turnId}) {
+      const current=store.runtime(sessionId);
+      const request=store.request(requestId);
+      if (current?.state===TASK_STATES.waitingApproval && current.requestId===requestId &&
+          current.turnId===turnId && request?.sessionId===sessionId && request.turnId===turnId &&
+          request.kind===TASK_REQUEST_KINDS.permission && request.status===TASK_REQUEST_STATUSES.pending)
+        return request.version;
+    },
     listWaitingTasks() {
       expireRequestsLocked();
       return store.waitingTasks();

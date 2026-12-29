@@ -1508,3 +1508,7 @@ bunny-preview.mjs 接 reportRecipients(main.rawDb,mainSessionId,binding)。creat
 
 ## V15 CodexA · 验收与主控对接
 被测产品 95d4711dec1172d80723d3b290ed72e0dca4a9ed。最终 Node 376/376、双进程聊天、4 套 Linux Preview 专项通过。旧全量 Preview 第 908 行在固定 V14 也失败，未算通过。主控按 [插话接口、事件时间线、命令和剩余边界](qa/v15-orchestration.md) 接 active.canSteer、sessionId、id、requestId，消费前可撤回。主控需保留两处共享入口提交 f7e34cc 与 95d4711，未改审批策略或 Flutter 页面。
+
+## V15 · CodexB-permissions · 主聊与任务审批
+
+fix/v15-permissions 从 f411d72 开发，核心 3f83af2，接线 dfe1029，兼容及切号验证 874f360。主控按 docs/qa/v15-permissions.md 对接 pending、receipt 和任务可选字段，按 requestId 局部更新，accepted 不表示执行完成。合并 A 的调度修改时保留请求版本、取消结算和归属检查，C 保留浏览器租约门禁。Node 462 项及独立 Preview 通过，旧综合 Preview 首轮超时在基线同样复现。未改 Flutter、原生、构建或历史清理。

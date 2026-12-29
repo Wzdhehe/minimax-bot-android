@@ -652,7 +652,7 @@ export function createBunnyAssignments({
     };
   }
 
-  async function create(input) {
+  async function create(input, authorizeProject) {
     const normalized = normalizeCreateInput(input);
     const key = lockKey(normalized.callerSessionId, normalized.requestId);
     return withLock(key, async () => {
@@ -663,6 +663,9 @@ export function createBunnyAssignments({
       }
       const model = await checkedModel(input.model);
       const space = await resolveSpace(normalized.space);
+      // Internal capability only, never part of normalized tool arguments.
+      if (authorizeProject && authorizeProject(space, caller.sessionId)!==true)
+        throw failure('bunny_assignment_space_unavailable');
       const sessionId = newSessionId();
       let workspaceDir;
       try {
