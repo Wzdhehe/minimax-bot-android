@@ -1490,3 +1490,9 @@ fix/v14-settings 基于 20d96ca6，产品 c51b32b。沿用 BunnyHome 两入口�
 独立分支 `fix/v14-android`，固定基线 `20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff`，产品及回归验证至 `40ab704112856582b92c40e11871012b64155d4b`。ced0be57 旧 Phone 定时器按需调度，a49be462 瞬时读取失败保留已知本地期限，b0db9e40 拦截中断后的旧 WebView 手势，40ab7041 补 MCP 取消回归。主控按序合入，无新 Dart/权限/构建接线，保留 BunnyPhoneService 原生审批及通知时钟职责。
 
 宿主 Kotlin 208 项通过。模拟禁用旧 Phone 每小时周期回调 1,800 → 0，单次读取失败样本提醒迟到 4,500 → 0 ms。真机功耗、系统唤醒、厂商调度与完整 Android 编译未测。复现、风险及数据见 [V14 Android 验收](qa/v14-android.md)。
+
+## V15 · CodexC · 浏览器归属、会话授权与跨页面执行
+
+分支 `fix/v15-browser` 从 `f411d72ff246aa0153a8c7fa5c9ff3a6771451bf` 开发，产品与测试至 `6679e00c97b63ec3e18fb03cd4dc7c1bde6720e5`。142cf5a1 原生队列、授权与生命周期，350935e2 浏览器专属 Flutter 事件及等待，8f68609f Node 会话模块，6679e00c 共享接线与集成回归。修复终止早于首个 claim 时迟到命令仍可打开页面的 P1。未改公共布局、上游 pin 或构建。
+
+主控监听 BunnyBrowser.queue，折叠只撤预览 slot。A 复用 waiting_approval，B 保留原决策与回执，取消等待同时终结对应审批卡。Node 50、JVM 34、Flutter 29 项通过，Linux Preview 主聊与派工各验证新旧协议。生命周期夹具 100 轮转换额外加载 0，真实 Android 脱离宿主布局和系统回收未测。见 [验收与接线](qa/v15-browser.md)。
