@@ -1,0 +1,245 @@
+diff -ruN a/lib/bunny/bunny_chat_rows.dart b/lib/bunny/bunny_chat_rows.dart
+--- a/lib/bunny/bunny_chat_rows.dart	2026-12-30 00:20:53.927254727 +0800
++++ b/lib/bunny/bunny_chat_rows.dart	2026-12-30 00:20:53.930254810 +0800
+@@ -39,6 +39,7 @@
+   @override
+   void initState() {
+     super.initState();
++    V15Probe.anchorInit();
+     widget.registry[widget.id] = context;
+   }
+ 
+@@ -51,6 +52,7 @@
+ 
+   @override
+   void dispose() {
++    V15Probe.anchorDispose();
+     if (identical(widget.registry[widget.id], context)) widget.registry.remove(widget.id);
+     super.dispose();
+   }
+@@ -74,11 +76,26 @@
+ }
+ 
+ class _HistoryThumbnailState extends State<_HistoryThumbnail> {
+-  Uint8List? _decode() => widget.cache.thumbnail(widget.raw);
++  Uint8List? _decode() {
++    V15Probe.thumbDecode();
++    return widget.cache.thumbnail(widget.raw);
++  }
+ 
+   late Uint8List? _thumb = _decode();
+ 
+   @override
++  void initState() {
++    super.initState();
++    V15Probe.thumbStateInit();
++  }
++
++  @override
++  void dispose() {
++    V15Probe.thumbStateDispose();
++    super.dispose();
++  }
++
++  @override
+   void didUpdateWidget(_HistoryThumbnail oldWidget) {
+     super.didUpdateWidget(oldWidget);
+     if (widget.raw != oldWidget.raw) _thumb = _decode();
+@@ -121,13 +138,23 @@
+   String preview(String text) {
+     final cacheable = text.length <= 16384;
+     final hit = cacheable ? _previews.remove(text) : null;
+-    if (hit != null) return _previews[text] = hit;
++    if (hit != null) {
++      V15Probe.previewHit();
++      final value = _previews[text] = hit;
++      V15Probe.sizes(preview: _previews.length);
++      return value;
++    }
++    V15Probe.previewMiss();
+     final lines = text.characters.take(720).toString().split('\n');
+     final result = "${lines.take(12).join('\n')}…";
+     if (cacheable) {
+-      if (_previews.length >= 24) _previews.remove(_previews.keys.first);
++      if (_previews.length >= 24) {
++        V15Probe.previewEvict();
++        _previews.remove(_previews.keys.first);
++      }
+       _previews[text] = result;
+     }
++    V15Probe.sizes(preview: _previews.length);
+     return result;
+   }
+ 
+@@ -136,6 +163,8 @@
+   final _folds = <(String, TextStyle, double, int, TextDirection, TextScaler, Locale), bool>{};
+ 
+   void clear() {
++    V15Probe.cacheClear();
++    V15Probe.sizes(preview: 0, thumbCountValue: 0, thumbBytesValue: 0, fold: 0);
+     _previews.clear();
+     _thumbs.clear();
+     _bytes = 0;
+@@ -145,18 +174,30 @@
+   Uint8List? thumbnail(Object? raw) {
+     if (raw is! String || raw.isEmpty) return null;
+     final hit = _thumbs.remove(raw);
+-    if (hit != null) return _thumbs[raw] = hit;
++    if (hit != null) {
++      V15Probe.thumbHit();
++      final value = _thumbs[raw] = hit;
++      V15Probe.sizes(thumbCountValue: _thumbs.length, thumbBytesValue: _bytes);
++      return value;
++    }
+     try {
++      V15Probe.thumbMiss();
+       final bytes = base64Decode(raw);
+       final cost = bytes.length + raw.length * 2;
+       const limit = 512 * 1024;
+-      if (cost > limit) return bytes;
++      if (cost > limit) {
++        V15Probe.thumbOversize();
++        return bytes;
++      }
+       while (_thumbs.length >= 32 || _bytes + cost > limit) {
++        V15Probe.thumbEvict();
+         final key = _thumbs.keys.first;
+         _bytes -= _thumbs.remove(key)!.length + key.length * 2;
+       }
+       _bytes += cost;
+-      return _thumbs[raw] = bytes;
++      final stored = _thumbs[raw] = bytes;
++      V15Probe.sizes(thumbCountValue: _thumbs.length, thumbBytesValue: _bytes);
++      return stored;
+     } on FormatException {
+       return null;
+     }
+@@ -169,16 +210,27 @@
+     final key = (text, style, width, lines, direction, scaler, locale);
+     final cacheable = text.length <= 4096;
+     final hit = cacheable ? _folds.remove(key) : null;
+-    if (hit != null) return _folds[key] = hit;
++    if (hit != null) {
++      V15Probe.foldHit();
++      final value = _folds[key] = hit;
++      V15Probe.sizes(fold: _folds.length);
++      return value;
++    }
++    V15Probe.foldMiss();
++    V15Probe.foldLayout();
+     final painter = TextPainter(text: TextSpan(text: text, style: style),
+         textDirection: direction, textScaler: scaler, locale: locale, maxLines: lines);
+     try {
+       painter.layout(maxWidth: width);
+       final value = painter.didExceedMaxLines;
+       if (cacheable) {
+-        if (_folds.length >= 128) _folds.remove(_folds.keys.first);
++        if (_folds.length >= 128) {
++          V15Probe.foldEvict();
++          _folds.remove(_folds.keys.first);
++        }
+         _folds[key] = value;
+       }
++      V15Probe.sizes(fold: _folds.length);
+       return value;
+     } finally {
+       painter.dispose();
+diff -ruN a/lib/bunny/bunny_markdown.dart b/lib/bunny/bunny_markdown.dart
+--- a/lib/bunny/bunny_markdown.dart	2026-12-30 00:20:53.922254589 +0800
++++ b/lib/bunny/bunny_markdown.dart	2026-12-30 00:20:53.927254727 +0800
+@@ -10,6 +10,7 @@
+ import '../ui/chat/render/table_syntax.dart';
+ import 'bunny_files.dart';
+ import 'bunny_tasks.dart';
++import 'v15_fling_probe.dart';
+ 
+ final RegExp _deliverWrapperTag = RegExp(r'</?deliver-assets\b[^>]*>', caseSensitive: false);
+ final RegExp _mediaTag = RegExp(r'<media\b([^>]*?)/?>(?:\s*</media>)?', caseSensitive: false);
+@@ -206,8 +207,21 @@
+   List<(String, String)> _links = const [];
+ 
+   @override
++  void initState() {
++    super.initState();
++    V15Probe.markdownInit();
++  }
++
++  @override
++  void dispose() {
++    V15Probe.markdownDispose();
++    super.dispose();
++  }
++
++  @override
+   void didChangeDependencies() {
+     super.didChangeDependencies();
++    if (_rendered != null) V15Probe.markdownInvalidate('dependencies');
+     _rendered = null;
+   }
+ 
+@@ -216,12 +230,14 @@
+     super.didUpdateWidget(oldWidget);
+     if (oldWidget.taskTitles != widget.taskTitles || oldWidget.text != widget.text || oldWidget.style != widget.style ||
+         widget.files.length != _links.length) {
++      V15Probe.markdownInvalidate('content');
+       _rendered = null;
+       return;
+     }
+     for (var i = 0; i < _links.length; i++) {
+       final file = widget.files[i];
+       if (_links[i] != (file.name, file.id)) {
++        V15Probe.markdownInvalidate('files');
+         _rendered = null;
+         break;
+       }
+@@ -268,14 +284,19 @@
+ 
+   @override
+   Widget build(BuildContext context) {
+-    if (_rendered case final cached?) return cached;
++    if (_rendered case final cached?) {
++      V15Probe.markdownHit();
++      return cached;
++    }
+     _links = [for (final file in widget.files) (file.name, file.id)];
+     final theme = Theme.of(context);
+     final colors = theme.colorScheme;
+     final body = widget.style ?? TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface);
+     if (_links.isEmpty && widget.text.length <= 512 && _plain.hasMatch(widget.text)) {
++      V15Probe.markdownPlain();
+       return _rendered = Text(widget.text, style: body);
+     }
++    V15Probe.markdownFull();
+     final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(widget._withFileLinks(bunnyNormalizeDeliverAssets(widget.text)))));
+     TextStyle heading(double size) => TextStyle(
+       fontSize: size,
+diff -ruN a/lib/bunny/bunny_motion.dart b/lib/bunny/bunny_motion.dart
+--- a/lib/bunny/bunny_motion.dart	2026-12-30 00:20:53.930254810 +0800
++++ b/lib/bunny/bunny_motion.dart	2026-12-30 00:20:53.934254920 +0800
+@@ -5,6 +5,7 @@
+ import 'package:flutter/material.dart';
+ 
+ import 'bunny_motion_visibility.dart';
++import 'v15_fling_probe.dart';
+ 
+ /// Only arrivals visible during their first layout get an entrance. A history
+ /// page, a recycled list child or a pending card moving into history stays still.
+@@ -37,6 +38,18 @@
+   late bool _animate = widget.fresh;
+ 
+   @override
++  void initState() {
++    super.initState();
++    V15Probe.arrivalInit();
++  }
++
++  @override
++  void dispose() {
++    V15Probe.arrivalDispose();
++    super.dispose();
++  }
++
++  @override
+   Widget build(BuildContext context) {
+     if (MediaQuery.disableAnimationsOf(context)) _animate = false;
+     if (!_animate) return widget.child;

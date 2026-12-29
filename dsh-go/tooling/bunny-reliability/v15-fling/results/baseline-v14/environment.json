@@ -1,0 +1,21 @@
+{
+  "platform": "linux x64",
+  "node": "v22.19.0",
+  "flutter": null,
+  "flutterAvailable": false,
+  "mode": "BUNNY_PREVIEW=true V10_WIRING=true (intended defines for Flutter runs)",
+  "seed": 150314,
+  "scales": [
+    1000,
+    10000,
+    50000
+  ],
+  "repeat": 5,
+  "probeScales": "1000",
+  "hostMetricsBoundary": "Linux host wall clock; widget-test simulated clock where reported; not Android device FPS or energy",
+  "repository": "Wzdhehe/minimax-bot-android",
+  "branch": "qa/v15-fling",
+  "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "baselineSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "expectSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf"
+}

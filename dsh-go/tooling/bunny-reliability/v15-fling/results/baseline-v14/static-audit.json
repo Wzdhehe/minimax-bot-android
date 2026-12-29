@@ -1,0 +1,657 @@
+{
+  "schemaVersion": 1,
+  "label": "baseline-v14",
+  "generatedAt": "2026-12-29T16:25:01.846Z",
+  "repository": "Wzdhehe/minimax-bot-android",
+  "branch": "qa/v15-fling",
+  "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "baselineSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "expectSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "environment": {
+    "platform": "linux x64",
+    "node": "v22.19.0",
+    "flutterAvailable": false,
+    "mode": "static-audit-only"
+  },
+  "productFileHashes": {
+    "lib/bunny/bunny_markdown.dart": "d170758ddd784f2981cef5d4fdec9588d8801e06920438d99eb04b632df45af3",
+    "lib/bunny/bunny_chat_rows.dart": "d7e73f1d201e2db168c01a4e01c6e78bd12c589ad0faf9fdfa8b57c3919ee888",
+    "lib/bunny/bunny_home.dart": "c53ab47f5f99e646fab522a37c13ce514724d0771a9f0ae74ad73338eea4bfd1",
+    "lib/bunny/bunny_task_detail.dart": "7aa4009ca33bada874d9ab4528606b1f80d1916a2954edcffbc8b45d9555bb25",
+    "lib/bunny/bunny_tasks.dart": "8fa5ee003105a0e5704a5dd8bce7c66e535afaa2d052449b9c71c0a26acbc5c2",
+    "lib/bunny/bunny_task_activity.dart": "cd7ab06e615931952170f6f37c220e7bc4616d2b92d94cd8d2fd64ea15562825",
+    "lib/bunny/bunny_chat_interactions.dart": "688dca38d0bc5ab6af4288b7c2fb272bfd9dd2606dd54a591fd53ced476f6ad6",
+    "lib/bunny/bunny_motion.dart": "0a04db6565746c3bee7b39ce3810dc9318a5457baba5424ffb965c4a7d8decf3",
+    "lib/performance/refresh_rate.dart": "8690d8bc97ced66f057de24b366058296279d479e74f3d9937f75c539588fc70",
+    "lib/performance/bunny_refresh.dart": "2db80ebc05e04f415fe8ac231aa72a3fd29fc3569d13c379b6642a6486e85379",
+    "lib/app.dart": "af0c6454914e12c8db1e1257671347ad033328a519213b978ebdd1d778a44a4e",
+    "android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt": "8f0c7d380402bfb180ee4b562d8fddf229c0b0ca7847bf633cc7f1469eebf88b",
+    "lib/bunny/bunny_files.dart": "e4a4d0796910164822cccdd35723276d2b6a4e1113f729314877d64a30651840"
+  },
+  "checks": [
+    {
+      "id": "plain_fast_path_present",
+      "status": "PASS",
+      "detail": "Short plain single-line text (<=512 chars, no attachments) returns Text directly and skips GptMarkdown.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 204,
+          "text": "static final _plain = RegExp(r'^[A-Za-z0-9\\u3400-\\u9fff][A-Za-z0-9\\u3400-\\u9fff ，。！？、：；…]*$');"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 276,
+          "text": "if (_links.isEmpty && widget.text.length <= 512 && _plain.hasMatch(widget.text)) {"
+        }
+      ]
+    },
+    {
+      "id": "fold_preview_bypasses_512_fast_path",
+      "status": "PASS",
+      "detail": "Folded replies (>1600 chars or >=24 newlines) render a preview of up to 720 graphemes + ellipsis (721 chars), which is over the 512-char plain gate; folded plain prose therefore still takes the full Markdown pipeline on every mount.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 3032,
+          "text": "if (text.length <= 1600 && '\\n'.allMatches(text).length < 24) return render(text);"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 125,
+          "text": "final lines = text.characters.take(720).toString().split('\\n');"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 126,
+          "text": "final result = \"${lines.take(12).join('\\n')}…\";"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 276,
+          "text": "if (_links.isEmpty && widget.text.length <= 512 && _plain.hasMatch(widget.text)) {"
+        }
+      ]
+    },
+    {
+      "id": "plain_fast_path_ascii_punctuation_gap",
+      "status": "PASS",
+      "detail": "The plain whitelist allows only spaces, CJK punctuation and ellipsis; ASCII period/comma/question/exclamation/hyphen keep short messages on the Markdown path by design (recorded as coverage gap risk).",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 204,
+          "text": "static final _plain = RegExp(r'^[A-Za-z0-9\\u3400-\\u9fff][A-Za-z0-9\\u3400-\\u9fff ，。！？、：；…]*$');"
+        }
+      ]
+    },
+    {
+      "id": "rendered_cache_is_state_local",
+      "status": "PASS",
+      "detail": "_rendered lives only in _BunnyMarkdownState; invalidation covers inherited-dependency change, text/taskTitles/style, file count and (name,id) pairs. Disposal destroys it, so a remounted row rebuilds/parses again.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 205,
+          "text": "Widget? _rendered;"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 209,
+          "text": "void didChangeDependencies() {"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 217,
+          "text": "if (oldWidget.taskTitles != widget.taskTitles || oldWidget.text != widget.text || oldWidget.style != widget.style ||"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 218,
+          "text": "widget.files.length != _links.length) {"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 224,
+          "text": "if (_links[i] != (file.name, file.id)) {"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 271,
+          "text": "if (_rendered case final cached?) return cached;"
+        }
+      ]
+    },
+    {
+      "id": "cache_bounds_declared",
+      "status": "PASS",
+      "detail": "Route-local caches: 24 previews (<=16384 chars), 32 thumbs / 512 KiB budget (oversize bytes returned uncached), 128 fold-overflow booleans (<=4096 chars).",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 128,
+          "text": "if (_previews.length >= 24) _previews.remove(_previews.keys.first);"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 122,
+          "text": "final cacheable = text.length <= 16384;"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 154,
+          "text": "while (_thumbs.length >= 32 || _bytes + cost > limit) {"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 152,
+          "text": "const limit = 512 * 1024;"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 153,
+          "text": "if (cost > limit) return bytes;"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 179,
+          "text": "if (_folds.length >= 128) _folds.remove(_folds.keys.first);"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 170,
+          "text": "final cacheable = text.length <= 4096;"
+        }
+      ]
+    },
+    {
+      "id": "cache_is_lru_on_hit",
+      "status": "PASS",
+      "detail": "Hits remove and re-insert, so eviction order is LRU; caches are cleared on memory pressure, background/paused, session switch and dispose, not on theme/font change (keys carry style/width/scaler/locale).",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 123,
+          "text": "final hit = cacheable ? _previews.remove(text) : null;"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 147,
+          "text": "final hit = _thumbs.remove(raw);"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 171,
+          "text": "final hit = cacheable ? _folds.remove(key) : null;"
+        },
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 930,
+          "text": "void didHaveMemoryPressure() => _rowCache.clear();"
+        },
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 937,
+          "text": "if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {"
+        },
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 2754,
+          "text": "_rowCache.clear();"
+        }
+      ]
+    },
+    {
+      "id": "code_block_has_no_highlight_in_chat",
+      "status": "PASS",
+      "detail": "Chat code blocks use a plain Text(code.trimRight()) in a horizontal SingleChildScrollView; no re_highlight/highlightCode call exists in bunny_markdown.dart. highlightCode is used only by the file viewer preview (bunny_files.dart). Code highlight cost in chat bubbles is therefore zero; the cost is GptMarkdown parse + text layout.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 231,
+          "text": "Widget _codeBuilder(BuildContext context, String name, String code, bool closed) {"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 253,
+          "text": "code.trimRight(),"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 279,
+          "text": "final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(widget._withFileLinks(bunnyNormalizeDeliverAssets(widget.text)))));"
+        },
+        {
+          "file": "lib/bunny/bunny_files.dart",
+          "line": 14,
+          "text": "import '../ui/chat/render/code_block.dart' show highlightCode;"
+        }
+      ]
+    },
+    {
+      "id": "table_uses_intrinsic_column_width",
+      "status": "PASS",
+      "detail": "Tables configure MinColumnWidth(IntrinsicColumnWidth(), FixedColumnWidth(260)) inside a horizontally scrollable table; intrinsic pass can be expensive for wide multi-column tables during fast fling.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 331,
+          "text": "columnWidth: const MinColumnWidth(IntrinsicColumnWidth(), FixedColumnWidth(260)),"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 332,
+          "text": "overflow: TableOverflow.scroll,"
+        }
+      ]
+    },
+    {
+      "id": "thumbnail_decode_build_path_and_uncapped_decode",
+      "status": "PASS",
+      "detail": "Thumbnails are base64-decoded synchronously during build/service of _HistoryThumbnailState and cached per state; Image.memory has fixed 48x48 layout but no cacheWidth/cacheHeight, so decode dimensions are not bounded by display size. Cache identity is the decoded Uint8List instance; after LRU eviction a new instance is produced.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 79,
+          "text": "late Uint8List? _thumb = _decode();"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 150,
+          "text": "final bytes = base64Decode(raw);"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 103,
+          "text": "child: Image.memory("
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 108,
+          "text": "gaplessPlayback: true,"
+        }
+      ]
+    },
+    {
+      "id": "task_timeline_drops_file_thumb",
+      "status": "PASS",
+      "detail": "bunnyBuildTaskTimeline copies messageId/quote/file/fileSize/fileKind into messageExtras but not fileThumb; _userBubble reads row[\"fileThumb\"] (_HistoryThumbnail). Task-page message events with a thumbnail payload therefore fall back to the generic file icon and cannot exercise image decode.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_tasks.dart",
+          "line": 1043,
+          "text": "messageExtras: {"
+        },
+        {
+          "file": "lib/bunny/bunny_tasks.dart",
+          "line": 1048,
+          "text": "if (payload['fileKind'] is String) 'fileKind': payload['fileKind'],"
+        },
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 3465,
+          "text": "_HistoryThumbnail(cache: _rowCache, id: id, raw: row['fileThumb'], local: local, color: textColor),"
+        }
+      ]
+    },
+    {
+      "id": "task_tool_cards_collapse_to_static_summary",
+      "status": "PASS",
+      "detail": "Contiguous thinking/tool items collapse into a StatelessWidget _ActivitySummary (min height 44, bottom sheet on tap); no AnimationController/Ticker in bunny_task_activity.dart. Static tool-card ablation is the baseline for task page; main-chat cards are ask/approval/report cards.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_task_activity.dart",
+          "line": 6,
+          "text": "List<List<BunnyTaskTimelineItem>> _activityGroups(List<BunnyTaskTimelineItem> items) {"
+        },
+        {
+          "file": "lib/bunny/bunny_task_activity.dart",
+          "line": 71,
+          "text": "class _ActivitySummary extends StatelessWidget {"
+        }
+      ]
+    },
+    {
+      "id": "task_page_uses_pivot_for_long_timeline",
+      "status": "PASS",
+      "detail": "Task timelines with >100 rows set pivot to the newest row key and use BunnyChatList (two lazy SliverLists around a center); main chat uses reversed ListView unless locating jumps set _pivot.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_task_detail.dart",
+          "line": 1256,
+          "text": "_pivot = plan.rows.last.key;"
+        },
+        {
+          "file": "lib/bunny/bunny_task_detail.dart",
+          "line": 1255,
+          "text": "if (_pivot == null && (previous == null || previous.rows.isEmpty) && plan.rows.length > 100 && focus == null) {"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_interactions.dart",
+          "line": 152,
+          "text": "class BunnyChatList extends StatelessWidget {"
+        }
+      ]
+    },
+    {
+      "id": "chat_list_is_lazy_sliver",
+      "status": "PASS",
+      "detail": "Both paths use lazy builder delegates (ListView.builder / SliverList.builder), so offscreen rows outside cacheExtent are unmounted and disposed rather than retained.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_chat_interactions.dart",
+          "line": 176,
+          "text": "return ListView.builder("
+        },
+        {
+          "file": "lib/bunny/bunny_chat_interactions.dart",
+          "line": 194,
+          "text": "sliver: SliverList.builder("
+        }
+      ]
+    },
+    {
+      "id": "history_index_rebuilt_on_refresh",
+      "status": "PASS",
+      "detail": "Every state refresh constructs a new _ChatHistoryIndex over all loaded messages (timeline marks with DateTime per row); O(loaded) work on the UI isolate alongside polling. Not exercised by pure offline fling fixture unless polling is enabled.",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 7,
+          "text": "_ChatHistoryIndex(List<BunnyData> messages) : marks = bunnyTimelineMarks(messages) {"
+        },
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 1217,
+          "text": "final nextIndex = _ChatHistoryIndex(merged.messages);"
+        },
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 1151,
+          "text": "final currentIds = (_history ??= _ChatHistoryIndex(messages)).committed;"
+        }
+      ]
+    },
+    {
+      "id": "high_refresh_interaction_only",
+      "status": "PASS",
+      "detail": "Bunny Preview starts RefreshRateService with interactionOnly; BunnyRefresh renews on pointer down/move/signal/up and every ScrollUpdateNotification (including ballistic), releasing via a 700ms timer. MainActivity pins fastest mode only while framesActive in auto mode. Drives real refresh behavior; cannot be converted to device FPS/energy from host tests.",
+      "evidence": [
+        {
+          "file": "lib/app.dart",
+          "line": 69,
+          "text": "RefreshRateService.instance.start(interactionOnly: bunny);"
+        },
+        {
+          "file": "lib/performance/refresh_rate.dart",
+          "line": 29,
+          "text": "static const idleAfter = Duration(milliseconds: 700);"
+        },
+        {
+          "file": "lib/performance/refresh_rate.dart",
+          "line": 67,
+          "text": "_idle = Timer(idleAfter, _release);"
+        },
+        {
+          "file": "lib/performance/bunny_refresh.dart",
+          "line": 48,
+          "text": "onPointerDown: _touch,"
+        },
+        {
+          "file": "lib/performance/bunny_refresh.dart",
+          "line": 52,
+          "text": "child: NotificationListener<ScrollUpdateNotification>("
+        },
+        {
+          "file": "android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+          "line": 136,
+          "text": "framesActive = !packageName.endsWith(\".bunny.preview\")"
+        },
+        {
+          "file": "android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+          "line": 151,
+          "text": "private fun applyRefreshRate() {"
+        }
+      ]
+    },
+    {
+      "id": "broken_link_rejects_unsafe_targets",
+      "status": "PASS",
+      "detail": "Internal task/space/cron links and bunny-file links are validated; non-https/file and path traversal segments return without invoking callbacks (broken-link regression target).",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 120,
+          "text": "Future<void> _openLink(BuildContext context, String url) async {"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 137,
+          "text": "if (raw.contains('/') || raw.contains(r'\\')) return;"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 153,
+          "text": "if ((scheme != 'http' && scheme != 'https') || uri.host.isEmpty) return;"
+        }
+      ]
+    },
+    {
+      "id": "target_product_tests_present",
+      "status": "PASS",
+      "detail": "The three V14 target test files exist in the tested tree.",
+      "evidence": []
+    },
+    {
+      "id": "product_tree_unmodified",
+      "status": "PASS",
+      "detail": "git status shows no changes outside the two QA-owned paths in this worktree.",
+      "evidence": []
+    },
+    {
+      "id": "head_matches_fixed_v14",
+      "status": "PASS",
+      "detail": "Tested HEAD is f411d72ff246aa0153a8c7fa5c9ff3a6771451bf; fixed V14 reference is f411d72ff246aa0153a8c7fa5c9ff3a6771451bf; expected f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+      "evidence": []
+    }
+  ],
+  "findings": [
+    {
+      "id": "V15F-01",
+      "severity": "P1-candidate",
+      "confidence": "static-unverified-runtime",
+      "title": "长回复折叠预览 721 字符 > 512 纯文本阈值，首次/重访每个长回复仍走完整 Markdown 管线",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 3032,
+          "text": "if (text.length <= 1600 && '\\n'.allMatches(text).length < 24) return render(text);"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 125,
+          "text": "final lines = text.characters.take(720).toString().split('\\n');"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 126,
+          "text": "final result = \"${lines.take(12).join('\\n')}…\";"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 276,
+          "text": "if (_links.isEmpty && widget.text.length <= 512 && _plain.hasMatch(widget.text)) {"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 204,
+          "text": "static final _plain = RegExp(r'^[A-Za-z0-9\\u3400-\\u9fff][A-Za-z0-9\\u3400-\\u9fff ，。！？、：；…]*$');"
+        }
+      ],
+      "shortestRepro": "主聊装载 1000 条混合消息，任意长 assistant 回复（>1600 字符的纯文本），从底部快速 fling 到远处再返回；观察 _BunnyMarkdownState 每次新挂载都构建新 GptMarkdown，即使文本无任何 Markdown 语法。最小单测可用 BunnyMarkdown(text: \"a\"*1601 with plain content) 包在重复挂载的 ListView 中；折叠路径把 text 变成 721 字符预览，未命中 <=512 纯文本分支。",
+      "expected": "无语法长纯文本的折叠预览应命中纯文本快速分支（或阈值覆盖预览长度），离屏重访不应重复完整 Markdown 解析。",
+      "observed": "静态确认 _foldReply 生成 720 grapheme + \"…\" 的预览；_BunnyMarkdownState 仅在 <=512 字符且 _plain 匹配时直接返回 Text，否则构造 GptMarkdownTheme+GptMarkdown 并运行 normalizeMath/table/markdown；_rendered 随 State dispose 丢失。",
+      "explains": "解释“小幅滚动流畅、长距离快速滑掉帧”的核心候选：小幅滑动停留在已挂载/已缓存 _rendered 的行；快速 fling 让大量新行进入 cacheExtent，每行首次挂载同步执行完整 Markdown 管线，往返滑回来又因 _rendered 丢失而重解析。",
+      "doesNotExplain": "不能证明实际帧耗时、掉帧率或真机 FPS；未运行 Flutter 测试；无法排除主线程外因素（图片引擎解码、平台刷新率切换、GC、平台通道）。"
+    },
+    {
+      "id": "V15F-02",
+      "severity": "P2",
+      "confidence": "static-unverified-runtime",
+      "title": "_rendered 与缩略图解码仅随 State 存活，快速长距离滚动时新挂载行同步 base64 解码且无跨挂载缓存",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 205,
+          "text": "Widget? _rendered;"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 79,
+          "text": "late Uint8List? _thumb = _decode();"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 150,
+          "text": "final bytes = base64Decode(raw);"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 153,
+          "text": "if (cost > limit) return bytes;"
+        },
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 103,
+          "text": "child: Image.memory("
+        }
+      ],
+      "shortestRepro": "混合夹具含 user 缩略图（fileThumb 非空），快速 fling 越过 40+ 行后折返；每次 _HistoryThumbnailState 首次 build 读取 late _thumb 触发 _decode()->base64Decode；超过 512KiB cost 的缩略图永远不缓存；Image.memory 未设 cacheWidth/cacheHeight。",
+      "expected": "快速滚动不应在 build 内做主线程 base64 解码；缩略图解码应可丢弃且按显示尺寸有界解码。",
+      "observed": "静态确认以上路径；_ChatRowCache 最多 32 个 / 512 KiB，超过直接返回解码字节不入缓存；每个 State 释放后重挂载重新解码。",
+      "explains": "带缩略图/文件的段落会放大快速 fling 的单帧成本；去图消融（noImages）可验证其贡献。",
+      "doesNotExplain": "无法量化 base64/图片解码占比；未验证真实缩略图尺寸上限（服务端可能限制无）；不含代码高亮（chat code block 为纯 Text）。"
+    },
+    {
+      "id": "V15F-03",
+      "severity": "P2",
+      "confidence": "static-confirmed-functional",
+      "title": "任务页时间线未把 payload.fileThumb 传入消息气泡，任务页无法复现缩略图混排",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_tasks.dart",
+          "line": 1043,
+          "text": "messageExtras: {"
+        },
+        {
+          "file": "lib/bunny/bunny_tasks.dart",
+          "line": 1048,
+          "text": "if (payload['fileKind'] is String) 'fileKind': payload['fileKind'],"
+        },
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 3465,
+          "text": "_HistoryThumbnail(cache: _rowCache, id: id, raw: row['fileThumb'], local: local, color: textColor),"
+        }
+      ],
+      "shortestRepro": "BunnyTaskDetailPage 返回 task 事件 message.user，payload 含 file/fileKind/fileSize/fileThumb（合法 PNG base64）；预期气泡出现 bunny.user.thumb.<id>，实际 messageExtras 不含 fileThumb，走 null -> 通用文件图标分支。",
+      "expected": "任务页与主聊使用同一消息渲染器，fileThumb 应随消息载荷传递（或明确文档说明任务事件协议不携带缩略图）。",
+      "observed": "bunny_tasks.dart:1043-1049 仅复制 messageId/quote/file/fileSize/fileKind；bunny_home.dart:3465 从 row[\"fileThumb\"] 取图。",
+      "explains": "任务页“缩略图混合”验收场景必须按缺图路径测；不是帧率主因，但会造成两页渲染路径不一致。",
+      "doesNotExplain": "不说明后端事件实际是否携带 fileThumb；属于契约/传递缺口。"
+    },
+    {
+      "id": "V15F-04",
+      "severity": "P2",
+      "confidence": "static-unverified-runtime",
+      "title": "表格 IntrinsicColumnWidth + 宽单元格在长距离 fling 时可能放大布局成本",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 331,
+          "text": "columnWidth: const MinColumnWidth(IntrinsicColumnWidth(), FixedColumnWidth(260)),"
+        },
+        {
+          "file": "lib/bunny/bunny_markdown.dart",
+          "line": 332,
+          "text": "overflow: TableOverflow.scroll,"
+        }
+      ],
+      "shortestRepro": "混合夹具的表格行使用 4 列较长中英单元格，快速 fling 经过连续表格行；每行首次挂载都运行 GptMarkdown 表格布局与 intrinsic 宽度计算。",
+      "expected": "表格在快速滚动中不应触发高成本 intrinsic 重算（可缓存或固定列宽）。",
+      "observed": "静态确认 TableStyle.columnWidth = MinColumnWidth(IntrinsicColumnWidth(), FixedColumnWidth(260))，overflow: scroll。",
+      "explains": "可作为“表格消融”变量验证；与 V15F-01 叠加。",
+      "doesNotExplain": "无运行时布局计数/耗时，无法确认 GptMarkdown 实际是否每帧重新 intrinsic。"
+    },
+    {
+      "id": "V15F-05",
+      "severity": "P3",
+      "confidence": "static-unverified-runtime",
+      "title": "主聊刷新 O(已加载条数) 重建 _ChatHistoryIndex 与时间线标记；50k 档轮询时可能额外掉帧",
+      "evidence": [
+        {
+          "file": "lib/bunny/bunny_chat_rows.dart",
+          "line": 7,
+          "text": "_ChatHistoryIndex(List<BunnyData> messages) : marks = bunnyTimelineMarks(messages) {"
+        },
+        {
+          "file": "lib/bunny/bunny_home.dart",
+          "line": 1217,
+          "text": "final nextIndex = _ChatHistoryIndex(merged.messages);"
+        }
+      ],
+      "shortestRepro": "50,000 条已加载消息且 active 轮询/状态刷新触发 _load，_load 中 new _ChatHistoryIndex(merged.messages) 与 bunnyTimelineMarks 每次扫描全部消息并逐条 DateTime。",
+      "expected": "状态刷新不应每次全量扫描消息/构造时间标记。",
+      "observed": "静态确认每次刷新构造 nextIndex；纯离线 fling 不触发该路径，需在夹具中启用轮询或直接调用 _load 复现。",
+      "explains": "与长距离 fling 本身无关，但可能解释“长会话中后台刷新时掉帧”；需要单独测。",
+      "doesNotExplain": "未测量扫描耗时；不在本次纯手势主测范围。"
+    },
+    {
+      "id": "V15F-06",
+      "severity": "P3",
+      "confidence": "static-unverified-runtime",
+      "title": "高刷只在交互期打开（700ms 空闲释放），120Hz 帧预算更紧；无真机不能给 FPS/功耗结论",
+      "evidence": [
+        {
+          "file": "lib/performance/refresh_rate.dart",
+          "line": 29,
+          "text": "static const idleAfter = Duration(milliseconds: 700);"
+        },
+        {
+          "file": "lib/performance/refresh_rate.dart",
+          "line": 67,
+          "text": "_idle = Timer(idleAfter, _release);"
+        },
+        {
+          "file": "lib/performance/bunny_refresh.dart",
+          "line": 48,
+          "text": "onPointerDown: _touch,"
+        },
+        {
+          "file": "lib/performance/bunny_refresh.dart",
+          "line": 52,
+          "text": "child: NotificationListener<ScrollUpdateNotification>("
+        },
+        {
+          "file": "lib/app.dart",
+          "line": 69,
+          "text": "RefreshRateService.instance.start(interactionOnly: bunny);"
+        },
+        {
+          "file": "android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+          "line": 136,
+          "text": "framesActive = !packageName.endsWith(\".bunny.preview\")"
+        }
+      ],
+      "shortestRepro": "BunnyRefresh 包裹根页面，触摸/ScrollUpdateNotification 续期 700ms；快速 fling 期间持续续期，松手 700ms 后释放；MainActivity auto 模式在 framesActive 时选最快显示模式。",
+      "expected": "交互期请求高刷、空闲释放，避免常驻高刷耗电。",
+      "observed": "静态确认实现与现有 bunny_v14_refresh_test 覆盖；本次无法运行 Flutter。高刷本身不新增行挂载，但会把帧预算从 16.7ms 收紧到 8.3ms，可能让 60Hz 可接受的挂载成本表现为掉帧。",
+      "explains": "解释“小幅流畅/长滑掉帧”的放大因素；需真机 FrameTiming + 120Hz 设置对比验证。",
+      "doesNotExplain": "不能给出任何 FPS、掉帧率或省电百分比。"
+    }
+  ],
+  "untrackedOrModified": [
+    "?? docs/research/v15-fling/",
+    "?? dsh-go/tooling/bunny-reliability/v15-fling/"
+  ]
+}

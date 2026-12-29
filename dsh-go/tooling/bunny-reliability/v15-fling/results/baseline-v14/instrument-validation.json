@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "label": "baseline-v14",
+  "script": "instrument.mjs",
+  "appliedTo": "disposable temp copy of dsh-go/app/lib (removed after check)",
+  "patchedFiles": [
+    "lib/bunny/bunny_markdown.dart",
+    "lib/bunny/bunny_chat_rows.dart",
+    "lib/bunny/bunny_motion.dart"
+  ],
+  "anchorsMatched": true,
+  "diff": "probe.diff",
+  "diffLines": 245,
+  "executedWidgetTests": "NOT_RUN",
+  "reason": "Flutter/Dart toolchain missing; patch anchors/diff generation validated only, no Dart compilation or test execution."
+}

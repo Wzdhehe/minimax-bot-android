@@ -1,0 +1,2 @@
+Flutter executable not found (looked at --flutter/FLUTTER/PATH). No widget tests were executed; source/static checks only.
+Intended commands are recorded in commands.json.

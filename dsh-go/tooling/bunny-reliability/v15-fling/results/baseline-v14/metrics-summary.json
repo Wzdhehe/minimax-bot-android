@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "label": "baseline-v14",
+  "head": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "baselineSha": "f411d72ff246aa0153a8c7fa5c9ff3a6771451bf",
+  "seed": 150314,
+  "scales": [
+    1000,
+    10000,
+    50000
+  ],
+  "repeat": 5,
+  "runAggregation": {
+    "groups": [],
+    "measuredRows": 0,
+    "excludedWarmup": 0
+  },
+  "probeAggregation": {
+    "groups": [],
+    "measuredRows": 0
+  },
+  "refreshRows": [],
+  "reproRows": [],
+  "note": "No Flutter rows: widget metrics were NOT_RUN/BLOCKED in this environment."
+}
