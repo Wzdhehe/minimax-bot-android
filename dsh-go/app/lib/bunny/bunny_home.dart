@@ -60,6 +60,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 part 'bunny_preferences.dart';
 part 'bunny_foreground.dart';
 part 'bunny_chat_rows.dart';
+part 'bunny_main_steering.dart';
 
 typedef BunnyData = Map<String, dynamic>;
 
@@ -661,6 +662,15 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   bool busy = false, failed = false, sending = false, waiting = false, activeRead = false;
   bool loadingOlder = false, uploading = false, recording = false, transcribing = false;
   String? _activeId;
+  final _steer = ValueNotifier<_SteerTarget?>(null);
+  _SteerAttempt? _steerRetry;
+  bool _steerBusy = false;
+
+  void _updateSteer(Object? active) {
+    final target = _steerTarget(active);
+    if (_steerRetry?.target != target) _steerRetry = null;
+    _steer.value = target;
+  }
   final _activity = ValueNotifier<BunnyActivity?>(null);
   int _progressCount = 0;
   String? _lastProjectTurn;
@@ -1012,6 +1022,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _mountedRows.clear();
     _rowCache.clear();
     _showJumpToBottom.dispose();
+    _steer.dispose();
     _activity.dispose();
     _widgetDraft.dispose();
     super.dispose();
@@ -1244,6 +1255,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         waiting = activeId != null;
         activeRead = active is Map && active['read'] == true;
         _activeId = activeId;
+        _updateSteer(active);
         _activity.value = activeId != null && active is Map ? bunnyActivity(active['activity']) : null;
         _progressCount = active is Map && active['progress'] is int ? active['progress'] as int : 0;
         sending = false;
@@ -1405,6 +1417,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           await _load(reconnect: false);
           return;
         }
+        _updateSteer(active);
         _activity.value = active is Map ? bunnyActivity(active['activity']) : null;
         final preview=active is Map ? active['widgetDraft'] as String? : null;
         final hadPreview = _widgetDraft.value?.isNotEmpty == true;
@@ -1949,6 +1962,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       messages.add(optimistic);
       selectedId = null;
       sending = true;
+      _updateSteer(null);
       _activity.value = null;
       waiting = true;
       activeRead = false;
@@ -2206,6 +2220,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           };
         }
       }
+      _updateSteer(null);
       _activity.value = null;
       waiting = true;
       _activeId ??= result['id'] as String?;
@@ -3395,6 +3410,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               ),
             ),
           ),
+          if (row['steering'] case final List additions)
+            for (final item in additions.whereType<Map>())
+              if (item['text'] is String && item['status'] != 'withdrawn') _guideRow(item),
           if (failed || aborted || read)
             Padding(
               padding: const EdgeInsets.only(top: 4, right: 4),
@@ -3822,6 +3840,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                           : Icon(recording ? Icons.mic_rounded : Icons.mic_none_rounded),
                     ),
+                  if (waiting && widget.taskChat == null && _activeId != null) _guideButton(),
                   if (waiting && _activeId != null)
                     IconButton.filled(
                       key: const Key('bunny.stop'),
@@ -4034,6 +4053,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final hasModel = model is Map && '${model['modelId'] ?? ''}'.isNotEmpty;
     final compact = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 420;
     final wide = MediaQuery.sizeOf(context).width >= bunnyTaskSidebarBreakpoint;
+    final liveBrowser = BunnyBrowser.state.value?['task'] != null;
     final browserTask = (BunnyBrowser.state.value?['task'] as String?) ??
         (messages.isNotEmpty && BunnyBrowser.summary(BunnyBrowser.mainOwner)!=null ? BunnyBrowser.mainOwner : null);
     // Keep pending approvals at the reachable end even if progress or task
@@ -4066,10 +4086,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           child: _mainApproval(row),
         ),
       for (final entry in _taskRequests)
-        if (entry.request.kind == 'permission' && entry.request.status == 'pending')
+        if ((entry.request.kind == 'permission' || (liveBrowser && entry.request.kind == 'ask')) && entry.request.status == 'pending')
           (
             id: entry.request.requestId,
-            expires: taskDeadline(entry.request),
+            expires: entry.request.kind == 'ask' && entry.request.expiresAtMs == 0 ? 0 : taskDeadline(entry.request),
             child: BunnyTaskRequestCard(
               panel: true, interactive: true, pending: true, request: entry.request,
               taskTitle: entry.task.displayTitle(Localizations.localeOf(context).languageCode == 'zh'),
@@ -4082,7 +4102,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (browserTask != null) {'id': '__browser__$browserTask', '_browser': true, 'role': 'assistant'},
       if (!failed)
         for (final entry in _taskRequests)
-          {'id': '__task_request__${entry.request.requestId}', '_taskRequest': entry, 'role': 'assistant'},
+          if (!liveBrowser)
+            {'id': '__task_request__${entry.request.requestId}', '_taskRequest': entry, 'role': 'assistant'},
       if (waiting && _widgetDraft.value?.isNotEmpty == true)
         {'id':'__draft__$_activeId','role':'assistant','_stream':true},
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
@@ -4280,7 +4301,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                             final requestEntry = row['_taskRequest'];
                                             final Widget child;
                                             if (row['_browser'] == true) {
-                                              child = BunnyBrowserCard(task: browserTask!, call: _browserCall);
+                                              child = BunnyBrowserCard(task: browserTask!, call: _browserCall, compact: approvals.isNotEmpty || MediaQuery.viewInsetsOf(context).bottom > 0);
                                             } else if (requestEntry is BunnyTaskInboxEntry) {
                                               child = _taskRequestBubble(requestEntry);
                                             } else if (row['_thinking'] == true) {
@@ -4367,7 +4388,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                     ],
                                   ),
                                 ),
-                              BunnyApprovalQueue(pendingPermissions, publicBrowserIds: publicBrowserIds, call: client.call, composer: _composer(context, compact),
+                              BunnyApprovalQueue(pendingPermissions,
+                                backgroundOnly: liveBrowser && approvals.isEmpty,
+                                questions: {for (final e in _taskRequests) if (e.request.kind == 'ask') e.request.requestId},
+                                publicBrowserIds: publicBrowserIds, call: client.call, composer: _composer(context, compact),
                                 onReconciled: () => _load(reconnect: false)),
                             ],
                           ),

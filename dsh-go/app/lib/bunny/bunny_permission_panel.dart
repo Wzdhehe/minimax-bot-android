@@ -140,9 +140,11 @@ String approvalPreview(String raw, {bool zh = true}) {
 }
 
 class BunnyApprovalQueue extends StatefulWidget {
-  const BunnyApprovalQueue(this.entries, {required this.composer, required this.call, this.onReconciled, this.publicBrowserIds = const {}, super.key});
+  const BunnyApprovalQueue(this.entries, {required this.composer, required this.call, this.onReconciled, this.publicBrowserIds = const {}, this.backgroundOnly = false, this.questions = const {}, super.key});
   final List<ApprovalEntry> entries;
   final Set<String> publicBrowserIds;
+  final bool backgroundOnly;
+  final Set<String> questions;
   final Widget composer;
   final ApprovalCall call;
   final VoidCallback? onReconciled;
@@ -167,6 +169,7 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    mini = widget.backgroundOnly && widget.publicBrowserIds.isEmpty;
     schedule();
   }
 
@@ -175,6 +178,9 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
     super.didUpdateWidget(old);
     if (widget.entries.isEmpty || widget.publicBrowserIds.difference(old.publicBrowserIds).isNotEmpty) {
       mini = false;
+      selected = null;
+    } else if (old.backgroundOnly != widget.backgroundOnly || old.entries.isEmpty) {
+      mini = widget.backgroundOnly && widget.publicBrowserIds.isEmpty;
       selected = null;
     }
     schedule();
@@ -217,7 +223,7 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
       final now = DateTime.now().millisecondsSinceEpoch;
       final items = widget.entries
           .where((e) => e.id.isNotEmpty && seen.add(e.id) && !ApprovalLedger.shared.closed(e.id) &&
-              (e.expires > now || ApprovalLedger.shared.busy(e.id) || ApprovalLedger.shared.uncertain(e.id)))
+              ((widget.questions.contains(e.id) && e.expires == 0) || e.expires > now || ApprovalLedger.shared.busy(e.id) || ApprovalLedger.shared.uncertain(e.id)))
           .toList();
       if (items.isEmpty) return widget.composer;
       // The dispatch widget must be mounted even when an older manual card was minimized.
@@ -225,7 +231,9 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
           items.where((e) => widget.publicBrowserIds.contains(e.id) &&
               !ApprovalLedger.shared.busy(e.id) && !ApprovalLedger.shared.uncertain(e.id)).firstOrNull ??
           items.first;
-      final title = l.bunnyApprovalTitle + ' · ' + items.length.toString();
+      final title = widget.backgroundOnly || widget.questions.contains(current.id)
+          ? '${Localizations.localeOf(context).languageCode == 'zh' ? '任务待处理' : 'Pending tasks'} · ${items.length}'
+          : l.bunnyApprovalTitle + ' · ' + items.length.toString();
       if (mini)
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -278,7 +286,12 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
                       },
               )
             else
-              KeyedSubtree(key: ValueKey(current.id), child: current.child),
+              KeyedSubtree(key: ValueKey(current.id), child: widget.questions.contains(current.id)
+                  ? ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom) * .42),
+                      child: SingleChildScrollView(child: current.child),
+                    )
+                  : current.child),
           ],
         ),
       );

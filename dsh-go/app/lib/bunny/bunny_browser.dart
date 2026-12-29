@@ -197,10 +197,11 @@ class BunnyBrowser {
 }
 
 class BunnyBrowserCard extends StatefulWidget {
-  const BunnyBrowserCard({super.key, required this.task, required this.call, this.full = false});
+  const BunnyBrowserCard({super.key, required this.task, required this.call, this.full = false, this.compact = false});
   final String task;
   final BunnyTaskCall call;
   final bool full;
+  final bool compact;
   @override
   State<BunnyBrowserCard> createState() => _BrowserCardState();
 }
@@ -389,6 +390,15 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
           : state['handback'] == true ? (zh ? '已交还，等待读取页面' : 'Returned, awaiting inspection')
           : (zh ? 'Bunny 浏览中' : 'Bunny browsing');
       final failed = state['failed'] == true || phase == 'failed';
+      if (widget.compact && !full && !manual && state['canCollapse'] == true) {
+        return ListTile(
+          key: const Key('bunny.browser.compact'),
+          leading: const Icon(Icons.language),
+          title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.fullscreen),
+          onTap: busy ? null : () => command('Open'),
+        );
+      }
       final active = ModalRoute.isCurrentOf(context) != false;
       final page = failed ? Center(child: Padding(padding:const EdgeInsets.all(18),
         child:Text(detail,textAlign:TextAlign.center))) : IgnorePointer(

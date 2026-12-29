@@ -1213,7 +1213,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     ];
     final suffix = <Widget>[
       if (BunnyBrowser.state.value?['task'] == widget.sessionId || BunnyBrowser.summary(widget.sessionId)!=null)
-        BunnyBrowserCard(task: widget.sessionId, call: widget.call),
+        BunnyBrowserCard(task: widget.sessionId, call: widget.call, compact: pending != null || MediaQuery.viewInsetsOf(context).bottom > 0),
       if (task.children.isNotEmpty && !_hasMore)
         BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),
       if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)
