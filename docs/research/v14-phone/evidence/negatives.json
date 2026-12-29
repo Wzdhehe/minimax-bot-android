@@ -1,0 +1,638 @@
+{
+ "generatedAt": "2026-12-29T06:22:24.178Z",
+ "summary": {
+  "total": 23,
+  "mustFix": {
+   "total": 10,
+   "passed": 0,
+   "failed": 10
+  },
+  "guards": {
+   "total": 13,
+   "passed": 13,
+   "failed": 0
+  },
+  "baselineSignature": "EXPECTED_RED_GREEN",
+  "fixedSignature": "NOT_FIXED"
+ },
+ "cases": [
+  {
+   "id": "NEG-C01",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "Preview 默认：Bunny Phone Use 未安装/关闭，无旧 dsh/phone 监听",
+   "expectation": "关闭状态无监听：1 小时内 2 秒 tick = 0、ticker 线程残留 = 0、status() 计算 = 0、init 一次性 keep = 0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 1800,
+    "a11yChecks": 1800,
+    "statusComputes": 0,
+    "statusComputesWhileOff": 0,
+    "statusEmits": 0,
+    "settingsSecureReads": 0,
+    "settingsGlobalReads": 0,
+    "shizukuPingBinder": 0,
+    "installSourceInfoReads": 0,
+    "applicationInfoReads": 0,
+    "fileExistsCalls": 0,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt:50",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt:41",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:149",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:523"
+   ]
+  },
+  {
+   "id": "NEG-C02",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "旧 DSH 关闭（dsh_phone.enabled=false），无监听",
+   "expectation": "关闭状态无监听：1 小时内 2 秒 tick = 0、ticker 线程残留 = 0、status() 计算 = 0、init 一次性 keep = 0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 1800,
+    "a11yChecks": 1800,
+    "statusComputes": 0,
+    "statusComputesWhileOff": 0,
+    "statusEmits": 0,
+    "settingsSecureReads": 0,
+    "settingsGlobalReads": 0,
+    "shizukuPingBinder": 0,
+    "installSourceInfoReads": 0,
+    "applicationInfoReads": 0,
+    "fileExistsCalls": 0,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt:41",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:141",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:149",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536"
+   ]
+  },
+  {
+   "id": "NEG-C03",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "Preview 关闭 + 存在旧 dsh/phone 监听（sink=1）：不得每 2 秒重算 status() 或读系统设置/绑定服务",
+   "expectation": "1 小时内 status()=0，Settings.Secure=0，Settings.Global=0，Shizuku.pingBinder=0，InstallSourceInfo=0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 3600,
+    "a11yChecks": 1800,
+    "statusComputes": 1800,
+    "statusComputesWhileOff": 1800,
+    "statusEmits": 0,
+    "settingsSecureReads": 1800,
+    "settingsGlobalReads": 3600,
+    "shizukuPingBinder": 7200,
+    "installSourceInfoReads": 3600,
+    "applicationInfoReads": 3600,
+    "fileExistsCalls": 3600,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:523",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:436",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundControl.kt:75",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/NotificationGate.kt:39"
+   ]
+  },
+  {
+   "id": "NEG-C04",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "旧 DSH 关闭 + 常驻监听（sink=1）：不得每 2 秒重算 status() 或读系统设置/绑定服务",
+   "expectation": "1 小时内 status()=0，Settings.Secure=0，Settings.Global=0，Shizuku.pingBinder=0，InstallSourceInfo=0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 3600,
+    "a11yChecks": 1800,
+    "statusComputes": 1800,
+    "statusComputesWhileOff": 1800,
+    "statusEmits": 0,
+    "settingsSecureReads": 1800,
+    "settingsGlobalReads": 3600,
+    "shizukuPingBinder": 7200,
+    "installSourceInfoReads": 3600,
+    "applicationInfoReads": 3600,
+    "fileExistsCalls": 3600,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:523",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:436",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundControl.kt:75",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:263"
+   ]
+  },
+  {
+   "id": "NEG-C05",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "开启 → setEnabled(false) 300 s 窗口：tick 必须停止（不得继续 2 秒唤醒），再开启后恢复",
+   "expectation": "300–600 s 关闭窗口内 ticksWhileOff=0；ticker 在关闭时停用/挂起",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 150,
+    "ticksWhileOn": 1650,
+    "prefsReads": 3602,
+    "a11yChecks": 1800,
+    "statusComputes": 1802,
+    "statusComputesWhileOff": 150,
+    "statusEmits": 2,
+    "settingsSecureReads": 1802,
+    "settingsGlobalReads": 3604,
+    "shizukuPingBinder": 7208,
+    "installSourceInfoReads": 3604,
+    "applicationInfoReads": 3604,
+    "fileExistsCalls": 3604,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:159",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:149",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536"
+   ]
+  },
+  {
+   "id": "NEG-C06",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "Preview 关闭：t=100s 加观察者、t=200s 移除，只允许一次初始推送，不得周期重算",
+   "expectation": "1 小时 status() ≤ 1（addSink 一次性 force 推送），ticks=0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 1851,
+    "a11yChecks": 1800,
+    "statusComputes": 51,
+    "statusComputesWhileOff": 50,
+    "statusEmits": 1,
+    "settingsSecureReads": 51,
+    "settingsGlobalReads": 102,
+    "shizukuPingBinder": 204,
+    "installSourceInfoReads": 102,
+    "applicationInfoReads": 102,
+    "fileExistsCalls": 102,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:508",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:513",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536"
+   ]
+  },
+  {
+   "id": "NEG-C07",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "旧 DSH 关闭：t=100s 加观察者、t=200s 移除，只允许一次初始推送，不得周期重算",
+   "expectation": "1 小时 status() ≤ 1（addSink 一次性 force 推送），ticks=0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 1851,
+    "a11yChecks": 1800,
+    "statusComputes": 51,
+    "statusComputesWhileOff": 50,
+    "statusEmits": 1,
+    "settingsSecureReads": 51,
+    "settingsGlobalReads": 102,
+    "shizukuPingBinder": 204,
+    "installSourceInfoReads": 102,
+    "applicationInfoReads": 102,
+    "fileExistsCalls": 102,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:508",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:513",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536"
+   ]
+  },
+  {
+   "id": "NEG-C08",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "Preview 关闭：进程重启一次后仍不得创建 dsh-phone-status ticker 线程",
+   "expectation": "tickerThreadsCreated=0，ticks=0，残留=0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 1800,
+    "a11yChecks": 1800,
+    "statusComputes": 0,
+    "statusComputesWhileOff": 0,
+    "statusEmits": 0,
+    "settingsSecureReads": 0,
+    "settingsGlobalReads": 0,
+    "shizukuPingBinder": 0,
+    "installSourceInfoReads": 0,
+    "applicationInfoReads": 0,
+    "fileExistsCalls": 0,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 2,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt:50",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:48",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:149"
+   ]
+  },
+  {
+   "id": "NEG-C09",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "Preview 关闭：引擎 onEngineStopped/onEngineReady 后不得重新创建或唤醒 ticker",
+   "expectation": "ticks=0，tickerThreadsCreated=0，残留=0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 1800,
+    "a11yChecks": 1800,
+    "statusComputes": 0,
+    "statusComputesWhileOff": 0,
+    "statusEmits": 0,
+    "settingsSecureReads": 0,
+    "settingsGlobalReads": 0,
+    "shizukuPingBinder": 0,
+    "installSourceInfoReads": 0,
+    "applicationInfoReads": 0,
+    "fileExistsCalls": 0,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:277",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:254",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:149"
+   ]
+  },
+  {
+   "id": "NEG-C10",
+   "kind": "must-fix",
+   "baselineExpected": "FAIL",
+   "status": "FAIL",
+   "title": "Preview 关闭：PhoneControl 构造时的一次性 ticker.execute(::keep) 也不得执行",
+   "expectation": "initKeepRuns=0，prefsReads=0，a11yChecks=0，statusComputes=0",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOff": 1800,
+    "ticksWhileOn": 0,
+    "prefsReads": 1800,
+    "a11yChecks": 1800,
+    "statusComputes": 0,
+    "statusComputesWhileOff": 0,
+    "statusEmits": 0,
+    "settingsSecureReads": 0,
+    "settingsGlobalReads": 0,
+    "shizukuPingBinder": 0,
+    "installSourceInfoReads": 0,
+    "applicationInfoReads": 0,
+    "fileExistsCalls": 0,
+    "a11ySettingsSecureReads": 0,
+    "a11ySettingsWrites": 0,
+    "tickerThreadsCreated": 1,
+    "tickerThreadsResidue": 1,
+    "initKeepRuns": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:141",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:151",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt:44"
+   ]
+  },
+  {
+   "id": "NEG-G01",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "不得靠延长间隔掩盖：2 s tick、3 min 空闲、30 s 停止保持、30 s 通知确认、250 ms 提示轮询、60.1 s 到期、keeper 退避常数保持",
+   "expectation": "所有计时常量与基线一致且可从源码解析",
+   "observed": {
+    "constants": {
+     "tickMs": 2000,
+     "engineReadyMs": 5000,
+     "idleMs": 180000,
+     "stopHoldMs": 30000,
+     "promptDeadlineMs": 30000,
+     "promptTickMs": 250,
+     "theNotificationClampMinMs": 5000,
+     "theNotificationClampMaxMs": 120000,
+     "bunnyExpireMs": 60100,
+     "keeperRebindGapMs": 1000,
+     "keeperUnboundMs": 10000,
+     "keeperStableMs": 60000,
+     "keeperFirstWaitMs": 5000,
+     "keeperMaxWaitMs": 600000
+    },
+    "matched": {
+     "tickMs": true,
+     "engineReadyMs": true,
+     "idleMs": true,
+     "stopHoldMs": true,
+     "promptDeadlineMs": true,
+     "promptTickMs": true,
+     "theNotificationClampMinMs": true,
+     "theNotificationClampMaxMs": true,
+     "bunnyExpireMs": true,
+     "keeperRebindGapMs": true,
+     "keeperUnboundMs": true,
+     "keeperStableMs": true,
+     "keeperFirstWaitMs": true,
+     "keeperMaxWaitMs": true
+    }
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:149",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePrompts.kt:45",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/NotificationGate.kt:67",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:82"
+   ]
+  },
+  {
+   "id": "NEG-G02",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "不得新增电量档位/唤醒类 API 或 Bunny Host 周期定时器",
+   "expectation": "phone/bot 文本中无 setExactAndAllowWhileIdle/isPowerSaveMode/JobScheduler/WorkManager/AlarmManager；Bunny Host 无周期定时器",
+   "observed": {
+    "powerApiHits": [],
+    "bunnyHostHasPeriodicTimer": false
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:81",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePrompts.kt:111"
+   ]
+  },
+  {
+   "id": "NEG-G03",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "A11yKeeper 仍只在 开关开 && 未连接 && 已授权 时读/写 Settings.Secure",
+   "expectation": "keeperReadGuarded=true 且 write() 仅在分支内被调用",
+   "observed": {
+    "keeperReadGuarded": true,
+    "keeperWriteOnlyGuarded": true
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt:45",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt:50",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt:68"
+   ]
+  },
+  {
+   "id": "NEG-G04",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "通知确认与提示计时保持独立且有效（30 s 到期、250 ms 轮询、5–120 s 确认超时）",
+   "expectation": "promptDeadlineIntact && promptPollIntact && gateClampIntact",
+   "observed": {
+    "promptDeadlineIntact": true,
+    "promptPollIntact": true,
+    "gateClampIntact": true
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePrompts.kt:45",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePrompts.kt:111",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/NotificationGate.kt:67"
+   ]
+  },
+  {
+   "id": "NEG-G05",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "旧 DSH 手机操控行为保留：dsh/phone 与 dsh/phone/events 注册、listen/cancel/detach 增删 sink、关闭时停任务和桥",
+   "expectation": "通道注册、sink 增删、setEnabled(false) 停任务/桥/emitStatus 均保持",
+   "observed": {
+    "channels": true,
+    "listen": true,
+    "cancel": true,
+    "detach": true,
+    "disable": true
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt:245",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt:252",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt:49",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:159"
+   ]
+  },
+  {
+   "id": "NEG-G06",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "观察者 addSink 仍收到一次当前状态快照（不能因挂起 ticker 而让旧 UI 无初始状态）",
+   "expectation": "addSink 初始推送机制保留",
+   "observed": {
+    "addSinkInitialPush": true,
+    "addSinkForcePush": true
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:508"
+   ]
+  },
+  {
+   "id": "NEG-G07",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "Bunny Phone Use 插件完整性与权限边界：1.3.0 资源校验、仅在 PREVIEW 包可设置、无障碍服务默认 enabled=false",
+   "expectation": "插件资产/BUNDLED_VERSION/安装校验/预览包保护/manifest 默认禁用保持",
+   "observed": {
+    "versionMatches": true,
+    "installRequiresNoInstalled": true,
+    "enableRequiresInstalled": true,
+    "settingsRequirePreview": true,
+    "validationRequiresFields": true
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:16",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:107",
+    "dsh-go/app/android/app/src/bunny/AndroidManifest.xml:30"
+   ]
+  },
+  {
+   "id": "NEG-G08",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "ARM64 Preview 构建重写与入口：BUNNY_PREVIEW=true → BunnyHome、debug 源集覆盖 src/bunny/manifest/assets、PhonePlugin 仍存在",
+   "expectation": "buildWiring && mainEntryPreview && PhonePlugin 注册行存在",
+   "observed": {
+    "buildWiring": true,
+    "mainEntryPreview": true,
+    "phonePluginAddLine": 50
+   },
+   "evidence": [
+    "dsh-go/app/android/app/build.gradle.kts:113",
+    "dsh-go/app/lib/main.dart:38",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt:50"
+   ]
+  },
+  {
+   "id": "NEG-G09",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "不得借修复恢复权限或无声明启用旧无障碍服务：WRITE_SECURE_SETTINGS 仍被 remove、PhoneA11yService 仍无 manifest 声明",
+   "expectation": "主清单 tools:node=remove 保留、旧 PhoneA11yService 未声明、BunnyPhoneService enabled=false",
+   "observed": {
+    "mainRemovesWriteSecureSettings": true,
+    "oldServiceDeadPath": true,
+    "bunnyPhoneServiceEnabledFalse": true
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/AndroidManifest.xml:14",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt:1"
+   ]
+  },
+  {
+   "id": "NEG-G10",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "再开启后 tick 必须恢复（不能用“关闭后永不启动”掩盖）",
+   "expectation": "disable→enable 场景 on 窗口 ticksWhileOn ≥ 1650（1 小时内）",
+   "observed": {
+    "ticks": 1800,
+    "ticksWhileOn": 1650,
+    "ticksWhileOff": 150,
+    "tickerThreadsCreated": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:159",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:149"
+   ]
+  },
+  {
+   "id": "NEG-G11",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "开启时任务空闲到期/停止仍生效（3 min 空闲与停止保持）",
+   "expectation": "task_end_stop: taskStart=1、idleTaskExpires=1、taskStop=1、ticks>0",
+   "observed": {
+    "ticks": 1800,
+    "taskStartEvents": 1,
+    "idleTaskExpires": 1,
+    "taskStopEvents": 1,
+    "keepExecuted": 1
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneTasks.kt:18",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneTasks.kt:19"
+   ]
+  },
+  {
+   "id": "NEG-G12",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "旧 DSH 开启且有监听时仍会检查 tick 并计算状态（不能把开启路径也冻掉）",
+   "expectation": "old_on_sink_nogrant: ticks ≥ 1 且 statusComputes ≥ 1",
+   "observed": {
+    "ticks": 1800,
+    "statusComputes": 1800,
+    "statusEmits": 0,
+    "shizukuPingBinder": 7200
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:536",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt:523"
+   ]
+  },
+  {
+   "id": "NEG-G13",
+   "kind": "guard",
+   "baselineExpected": "PASS",
+   "status": "PASS",
+   "title": "关闭时 A11yKeeper 不读/写无障碍设置、不触发回绑（即使持有监听）",
+   "expectation": "a11ySettingsSecureReads=0、a11ySettingsWrites=0、a11yRebinds=0",
+   "observed": {
+    "preview": {
+     "a11ySettingsSecureReads": 0,
+     "a11ySettingsWrites": 0,
+     "a11yGrantedChecks": 0
+    },
+    "old": {
+     "a11ySettingsSecureReads": 0,
+     "a11ySettingsWrites": 0,
+     "a11yRebinds": 0
+    }
+   },
+   "evidence": [
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt:44",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt:48",
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt:68"
+   ]
+  }
+ ]
+}

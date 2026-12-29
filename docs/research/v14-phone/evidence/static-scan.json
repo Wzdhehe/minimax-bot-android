@@ -1,0 +1,952 @@
+{
+ "meta": {
+  "tool": "v14-phone static-scan",
+  "generatedAt": "2026-12-29T06:22:24.069Z",
+  "productRoot": "<product>",
+  "head": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "baseline": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "baselineMatches": true,
+  "files": {
+   "mainDart": {
+    "path": "dsh-go/app/lib/main.dart",
+    "present": true
+   },
+   "appDart": {
+    "path": "dsh-go/app/lib/app.dart",
+    "present": true
+   },
+   "mainActivity": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+    "present": true
+   },
+   "phonePlugin": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt",
+    "present": true
+   },
+   "phoneControl": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt",
+    "present": true
+   },
+   "phoneTasks": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneTasks.kt",
+    "present": true
+   },
+   "phonePrompts": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePrompts.kt",
+    "present": true
+   },
+   "phoneBridge": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneBridge.kt",
+    "present": true
+   },
+   "phoneCore": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneCore.kt",
+    "present": true
+   },
+   "serialWorker": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/SerialWorker.kt",
+    "present": true
+   },
+   "notificationGate": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/NotificationGate.kt",
+    "present": true
+   },
+   "restrictedSettings": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/RestrictedSettings.kt",
+    "present": true
+   },
+   "a11yKeeper": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+    "present": true
+   },
+   "phoneA11yService": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/PhoneA11yService.kt",
+    "present": true
+   },
+   "phoneContracts": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneContracts.kt",
+    "present": true
+   },
+   "backgroundControl": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundControl.kt",
+    "present": true
+   },
+   "adbStarter": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/AdbStarter.kt",
+    "present": true
+   },
+   "shizukuStarter": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/ShizukuStarter.kt",
+    "present": true
+   },
+   "rootStarter": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/RootStarter.kt",
+    "present": true
+   },
+   "secureGrant": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/SecureSettingsGrant.kt",
+    "present": true
+   },
+   "phoneFlow": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneFlow.kt",
+    "present": true
+   },
+   "bunnyPhoneHost": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt",
+    "present": true
+   },
+   "bunnyPhoneService": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt",
+    "present": true
+   },
+   "botSettingsPlugin": {
+    "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BotSettingsPlugin.kt",
+    "present": true
+   },
+   "bunnyHome": {
+    "path": "dsh-go/app/lib/bunny/bunny_home.dart",
+    "present": true
+   },
+   "bunnyPhoneDart": {
+    "path": "dsh-go/app/lib/bunny/bunny_phone.dart",
+    "present": true
+   },
+   "homeShell": {
+    "path": "dsh-go/app/lib/ui/shell/home_shell.dart",
+    "present": true
+   },
+   "phoneStopWatcherDart": {
+    "path": "dsh-go/app/lib/ui/phone/phone_stop_watcher.dart",
+    "present": true
+   },
+   "phoneStateDart": {
+    "path": "dsh-go/app/lib/state/phone_state.dart",
+    "present": true
+   },
+   "phoneChannelDart": {
+    "path": "dsh-go/app/lib/phone/phone_channel.dart",
+    "present": true
+   },
+   "plusPanelDart": {
+    "path": "dsh-go/app/lib/ui/chat/widgets/plus_panel.dart",
+    "present": true
+   },
+   "mainManifest": {
+    "path": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+    "present": true
+   },
+   "bunnyManifest": {
+    "path": "dsh-go/app/android/app/src/bunny/AndroidManifest.xml",
+    "present": true
+   },
+   "debugManifest": {
+    "path": "dsh-go/app/android/app/src/debug/AndroidManifest.xml",
+    "present": true
+   },
+   "buildGradle": {
+    "path": "dsh-go/app/android/app/build.gradle.kts",
+    "present": true
+   },
+   "phoneUseJson": {
+    "path": "dsh-go/app/android/app/src/bunny/assets/bunny-plugins/phone-use.json",
+    "present": true
+   },
+   "releasePy": {
+    "path": "dsh-go/tooling/bunny-arm64/release.py",
+    "present": true
+   }
+  },
+  "productBasename": "phone"
+ },
+ "entry": {
+  "mainDartBunnyPreviewLine": 38,
+  "mainDartEntryLine": 38,
+  "appDartBunnyFlagLine": 42,
+  "mainActivityFile": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+  "provideFlutterEngineLine": 41,
+  "phonePluginAddLine": 50,
+  "phonePluginAddBlockStart": 44,
+  "phonePluginAddGuard": {
+   "guarded": false,
+   "reasons": []
+  },
+  "provideFlutterEngineHasPreviewToken": false,
+  "phonePluginFile": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt",
+  "onAttachedToEngineLine": 39,
+  "phoneControlGetLine": 41,
+  "phoneControlGetGuard": {
+   "guarded": false,
+   "reasons": []
+  },
+  "onDetachedFromEngineLine": 49,
+  "onDetachedFromEngineEnd": 57,
+  "onListenLine": 245,
+  "onCancelLine": 252,
+  "tickerFieldLine": 48,
+  "scheduleWithFixedDelayLine": 149,
+  "scheduleGuard": {
+   "guarded": false,
+   "reasons": []
+  },
+  "initLine": 141,
+  "initKeepLine": 151,
+  "tickerExecuteKeepGuard": {
+   "guarded": false,
+   "reasons": []
+  },
+  "tickLine": 536,
+  "pushIfChangedLine": 523,
+  "statusLine": 436,
+  "addSinkLine": 508,
+  "removeSinkLine": 513,
+  "emitStatusLine": 518,
+  "setEnabledLine": 159,
+  "onEngineStoppedLine": 277,
+  "onEngineReadyLine": 254,
+  "gating": {
+   "addGuardTokens": [],
+   "getGuardTokens": [],
+   "scheduleGuardTokens": [],
+   "keepGuardTokens": []
+  }
+ },
+ "tick": {
+  "tickBody": "private fun tick() {\n        try {\n            tasks.expireIdle()\n            A11yKeeper.check(app)\n            pushIfChanged(force = false)\n        } catch (_: Exception) {\n        }\n    }",
+  "pushIfChangedBodyStart": 523,
+  "pushBody": "private fun pushIfChanged(force: Boolean) {\n        if (sinks.isEmpty()) return\n        val s = try {\n            status()\n        } catch (_: Exception) {\n            return\n        }\n        if (!force && s == lastStatus) return\n        lastStatus = s\n        main.post { sinks.forEach { runCatching { it(s) } } }\n    }",
+  "sinkGuardInPush": true,
+  "sinkGuardInEmit": true,
+  "tickCalls": {
+   "expireIdle": true,
+   "a11yKeeperCheck": true,
+   "pushIfChanged": true
+  },
+  "statusText": "fun status(): Map<String, Any?> = linkedMapOf(\n        \"enabled\" to isEnabled(),\n        \"bridgeListening\" to bridge.listening,\n        \"a11y\" to linkedMapOf(\"enabled\" to a11yEnabledInSettings(), \"serviceConnected\" to (PhoneRegistry.mainDriver != null)),\n        \"overlay\" to (PhoneRegistry.overlayGate != null),\n        \"notifications\" to nm.areNotificationsEnabled(),\n        \"confirmationNotifications\" to notificationGate.available(),\n        \"background\" to backgroundStatus(),\n        \"a11yKeeper\" to keeperStatus(),\n        \"task\" to tasks.snapshot().toMap(),\n        \"device\" to linkedMapOf(\n            \"manufacturer\" to Build.MANUFACTURER,\n            \"sdkInt\" to Build.VERSION.SDK_INT,\n            \"sideloaded\" to sideloaded(),\n            \"restricted\" to RestrictedSettings.read(app),\n        ),\n    )",
+  "cost": {
+   "statusFnFound": true,
+   "rawFileOccurrences": {
+    "a11yEnabledInSettings": 5,
+    "nmAreNotificationsEnabled": 2,
+    "notificationGateAvailable": 1,
+    "restrictedRead": 1,
+    "sideloaded": 2,
+    "backgroundStatus": 1,
+    "grantPath": 2
+   },
+   "note": "rawFileOccurrences counts text hits in the whole file (not per status() compute); use statusCallsPerCompute for per-compute arithmetic."
+  },
+  "statusCallsPerCompute": {
+   "sharedPrefs": 1,
+   "settingsSecure": 1,
+   "settingsGlobalSdkLt36": 2,
+   "pingBinder": 4,
+   "checkSelfPermission": 4,
+   "getApplicationInfo": 2,
+   "fileExists": 2,
+   "appOpsSdk33": 1,
+   "installSourceSdk33": 2,
+   "installSourceSdk30to32": 1,
+   "areNotificationsEnabled": 2,
+   "createNotificationChannelSdk26": 1,
+   "getNotificationChannelSdk26": 1,
+   "rootStatusRead": 1,
+   "rootExternalCalls": 0,
+   "tasksSnapshot": 1,
+   "channelGroupReadsConditional": 1,
+   "readinessConditional": {
+    "configuredModeBranches": true,
+    "shizukuReason": true,
+    "adbReason": true,
+    "rootReason": true,
+    "note": "Default saved background mode is off (early return). A saved shizuku/sui/root/adb mode adds readiness probes inside background.status()."
+   },
+   "invokeCounts": {
+    "isEnabled": 1,
+    "a11yEnabled": 1,
+    "notificationsDirect": 1,
+    "confirmAvailable": 1,
+    "backgroundStatus": 1,
+    "keeperStatus": 1,
+    "tasksSnapshot": 1,
+    "sideloaded": 1,
+    "restricted": 1
+   },
+   "inner": {
+    "bgStatusCall": {
+     "shizukuStatus": 1,
+     "adbStatus": 1,
+     "rootStatus": 1,
+     "secureSettingsGranted": 1,
+     "readiness": 1
+    },
+    "grantPathCall": {
+     "shizukuStatus": 1,
+     "adbStatus": 1,
+     "earlyReturnWhenGranted": true
+    },
+    "keeperCall": {
+     "granted": 1,
+     "grantPath": 1
+    },
+    "shizukuPerStatus": {
+     "getApplicationInfo": 1,
+     "pingBinder": 2,
+     "checkSelfPermission": 1,
+     "suiStaticReads": 1
+    },
+    "adbPerStatus": {
+     "wirelessInvocations": 1,
+     "globalReadsSdkLt36": 1,
+     "hiddenFromSdk36": true,
+     "fileExists": 1
+    },
+    "rootPerStatus": {
+     "externalCalls": 0,
+     "inMemoryReads": 1
+    },
+    "gatePerStatus": {
+     "ensureChannelCalls": 1,
+     "channelAvailableCalls": 1,
+     "notificationsInChannelAvailable": 1,
+     "getNotificationChannel": 1,
+     "getChannelGroupConditional": 1,
+     "createNotificationChannelInEnsure": 1
+    },
+    "restrictedPerStatus": {
+     "sdk33Gate": true,
+     "appOps": 1,
+     "installSource": 1
+    },
+    "sideloadedPerStatus": {
+     "sdk30Gate": true,
+     "installSource": 1,
+     "installerPackage": 1
+    },
+    "adbStatusCalls": 2,
+    "shizukuStatusCalls": 2,
+    "secureSettingsGrantedChecks": 1,
+    "keeperGrantedChecks": 1
+   },
+   "assumptions": "One PhoneControl.status() compute, SDK 35, saved background mode off, WRITE_SECURE_SETTINGS not granted, notification permission granted, confirmation channel created without a group. Source-derived call-site counts only; not an Android runtime measurement."
+  },
+  "adbReadsSettingsGlobal": true,
+  "shizukuPings": 4,
+  "ensureChannelCreates": true
+ },
+ "a11y": {
+  "keeperFile": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+  "checkLine": 41,
+  "grantedLine": 32,
+  "readLine": 68,
+  "writeLine": 71,
+  "keeperCheckBody": "fun check(context: Context): Boolean {\n        val app = context.applicationContext\n        val plan = plan ?: KeeperPlan(app.packageName, PhoneA11yService::class.java.name).also { plan = it }\n        val on = PhoneControl.switchedOn(app)\n        val connected = PhoneA11yService.isConnected()\n        val granted = on && !connected && granted(app)\n        val list = if (granted) read(app) else null\n        val step = plan.next(on, granted, list, connected, SystemClock.elapsedRealtime())\n        try {\n            when (step) {\n                KeeperPlan.Step.ADD -> write(app, plan.withMe(list), enable = true)\n                KeeperPlan.Step.REBIND -> {\n                    write(app, plan.withoutMe(list), enable = false)\n                    SystemClock.sleep(REBIND_GAP_MS)\n                    // The person can turn phone control off or revoke the grant while we wait.\n                    if (!PhoneControl.switchedOn(app) || !granted(app)) return false\n                    write(app, plan.withMe(read(app)), enable = true)\n                }\n                KeeperPlan.Step.NONE -> return granted\n            }\n            Log.i(TAG, \"accessibility service ${if (step == KeeperPlan.Step.ADD) \"re-added\" else \"rebound\"}\")\n        } catch (e: Exception) {\n            Log.w(TAG, \"restore failed\", e)\n        }\n        return granted\n    }",
+  "readGuardedByGranted": true,
+  "phoneA11yServiceDecls": [],
+  "oldServiceDeclared": false
+ },
+ "timers": [
+  {
+   "id": "tick2s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt",
+   "line": 149,
+   "literal": "scheduleWithFixedDelay({ tick() }, 2, 2, TimeUnit.SECONDS)",
+   "note": "periodic 2 s; starts in init when PhoneControl is constructed"
+  },
+  {
+   "id": "engineReady5s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt",
+   "line": 256,
+   "literal": "ticker.schedule({ checkReached() }, 5, TimeUnit.SECONDS)",
+   "note": "one-shot 5 s after engine ready"
+  },
+  {
+   "id": "promptDeadline30s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePrompts.kt",
+   "line": 45,
+   "literal": "PromptContent(request.kind, request.text, sessionId = request.sessionId, host = request.host), 30_000,",
+   "note": "engine prompt deadline 30 000 ms"
+  },
+  {
+   "id": "promptTick250ms",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePrompts.kt",
+   "line": 111,
+   "literal": "main.postDelayed(this, minOf(250, ticket.remainingMs).coerceAtLeast(1))",
+   "note": "UI poll every <=250 ms only while a prompt ticket is live"
+  },
+  {
+   "id": "promptWait100ms",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePrompts.kt",
+   "line": 163,
+   "literal": "main.postDelayed(wait, 100)",
+   "note": "app prompt wait loop 100 ms while launching/presenting"
+  },
+  {
+   "id": "gateAskTimeout",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/NotificationGate.kt",
+   "line": 238,
+   "literal": "latch.await(timeoutMs, TimeUnit.MILLISECONDS)",
+   "note": "blocking confirmation wait; timeoutMs clamped 5 000..120 000 by confirm()"
+  },
+  {
+   "id": "gateTimeoutClamp",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/NotificationGate.kt",
+   "line": 67,
+   "literal": "timeoutMs = request.timeoutMs.coerceIn(5_000, 120_000)",
+   "note": "notification confirmation clamp"
+  },
+  {
+   "id": "tasksIdle3m",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneTasks.kt",
+   "line": 18,
+   "literal": "idleMs: Long = 3 * 60_000L",
+   "note": "idle task expiry 180 000 ms, evaluated on the 2 s tick"
+  },
+  {
+   "id": "tasksStopHold30s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneTasks.kt",
+   "line": 19,
+   "literal": "stopHoldMs: Long = 30_000L",
+   "note": "stop hold 30 000 ms"
+  },
+  {
+   "id": "keeperUnbound10s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+   "line": 172,
+   "literal": "const val UNBOUND_MS = 10_000L",
+   "note": "listed-but-unbound wait before REBIND"
+  },
+  {
+   "id": "keeperStable60s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+   "line": 175,
+   "literal": "const val STABLE_MS = 60_000L",
+   "note": "stable window resets backoff"
+  },
+  {
+   "id": "keeperRebindGap1s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+   "line": 28,
+   "literal": "const val REBIND_GAP_MS = 1_000L",
+   "note": "sleep between remove and re-add during REBIND"
+  },
+  {
+   "id": "keeperFirstWait5s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+   "line": 177,
+   "literal": "const val FIRST_WAIT_MS = 5_000L",
+   "note": "write backoff base 5 s -> 10 s -> ... max 10 min"
+  },
+  {
+   "id": "keeperMaxWait10m",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+   "line": 178,
+   "literal": "const val MAX_WAIT_MS = 10 * 60_000L",
+   "note": "write backoff cap"
+  },
+  {
+   "id": "bunnyExpire60s",
+   "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt",
+   "line": 82,
+   "literal": "main.postDelayed({ gate.expire() },60_100)",
+   "note": "one-shot 60 100 ms after an accepted phone=start command"
+  }
+ ],
+ "threads": {
+  "executors": [
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt",
+    "line": 33,
+    "threadNames": [
+     "dsh-phone-plugin"
+    ],
+    "text": "private val io = Executors.newSingleThreadExecutor { r -> Thread(r, \"dsh-phone-plugin\").apply { isDaemon = true } }",
+    "executor": true,
+    "lazy": true
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt",
+    "line": 34,
+    "threadNames": [
+     "dsh-phone-control"
+    ],
+    "text": "private val controlIo = Executors.newSingleThreadExecutor { r -> Thread(r, \"dsh-phone-control\").apply { isDaemon = true } }",
+    "executor": true,
+    "lazy": true
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt",
+    "line": 48,
+    "threadNames": [
+     "dsh-phone-status"
+    ],
+    "text": "private val ticker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, \"dsh-phone-status\").apply { isDaemon = true } }",
+    "executor": true,
+    "lazy": true
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundControl.kt",
+    "line": 41,
+    "threadNames": [
+     "dsh-privileged-keep"
+    ],
+    "text": "private val recovery = Executors.newSingleThreadExecutor { r -> Thread(r, \"dsh-privileged-keep\").apply { isDaemon = true } }",
+    "executor": true,
+    "lazy": true
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundControl.kt",
+    "line": 44,
+    "threadNames": [
+     "dsh-adb-pair"
+    ],
+    "text": "private val pairing = Executors.newSingleThreadExecutor { r -> Thread(r, \"dsh-adb-pair\").apply { isDaemon = true } }",
+    "executor": true,
+    "lazy": true
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundControl.kt",
+    "line": 293,
+    "threadNames": [],
+    "text": "Thread.currentThread().interrupt(); return false",
+    "executor": false,
+    "lazy": false
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundControl.kt",
+    "line": 296,
+    "threadNames": [],
+    "text": "if (Thread.currentThread().isInterrupted || activeChannel() == null) return false",
+    "executor": false,
+    "lazy": false
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundControl.kt",
+    "line": 521,
+    "threadNames": [],
+    "text": "Thread.currentThread().interrupt()",
+    "executor": false,
+    "lazy": false
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneBridge.kt",
+    "line": 48,
+    "threadNames": [
+     "dsh-phone-call"
+    ],
+    "text": "private val calls = Executors.newCachedThreadPool { r -> Thread(r, \"dsh-phone-call\").apply { isDaemon = true } }",
+    "executor": true,
+    "lazy": true
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/SerialWorker.kt",
+    "line": 61,
+    "threadNames": [],
+    "text": "return Executors.newSingleThreadExecutor { r -> Thread(r, \"$name-$gen\").apply { isDaemon = true } }",
+    "executor": true,
+    "lazy": true
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/SerialWorker.kt",
+    "line": 74,
+    "threadNames": [],
+    "text": "val self = Thread.currentThread()",
+    "executor": false,
+    "lazy": false
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/SerialWorker.kt",
+    "line": 116,
+    "threadNames": [],
+    "text": "Thread.currentThread().interrupt()",
+    "executor": false,
+    "lazy": false
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneCore.kt",
+    "line": 238,
+    "threadNames": [],
+    "text": "if (!tasks.isCurrent(owner) || Thread.currentThread().isInterrupted) return stoppedOut(\"open\")",
+    "executor": false,
+    "lazy": false
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneCore.kt",
+    "line": 512,
+    "threadNames": [],
+    "text": "if (!tasks.isCurrent(owner) || Thread.currentThread().isInterrupted) return stoppedOut(summary)",
+    "executor": false,
+    "lazy": false
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneCore.kt",
+    "line": 613,
+    "threadNames": [],
+    "text": "if (!tasks.isCurrent(owner) || Thread.currentThread().isInterrupted) return stoppedOut(\"handoff\")",
+    "executor": false,
+    "lazy": false
+   },
+   {
+    "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt",
+    "line": 60,
+    "threadNames": [],
+    "text": "private val monitor = Executors.newSingleThreadExecutor()",
+    "executor": true,
+    "lazy": true
+   }
+  ],
+  "shutdownLines": {
+   "phoneControlTicker": [],
+   "phonePluginExecutors": [],
+   "bunnyServiceMonitor": [
+    {
+     "line": 63,
+     "text": "monitor.shutdownNow()"
+    }
+   ]
+  }
+ },
+ "build": {
+  "gradleFile": "dsh-go/app/android/app/build.gradle.kts",
+  "bunnyPreviewLine": 28,
+  "applicationIdLine": 70,
+  "debugManifestOverrideLine": 112,
+  "debugResLine": 111,
+  "debugAssetsLine": 113,
+  "arm64AssetsLine": 120,
+  "singleArm64Line": 172,
+  "releasePyFile": "dsh-go/tooling/bunny-arm64/release.py",
+  "releasePhoneGate": [
+   {
+    "line": 108,
+    "text": "phone = [c for name,c in components.items() if name.endswith('.bot.BunnyPhoneService')]"
+   },
+   {
+    "line": 110,
+    "text": "phone[0].get(ANDROID+'permission')=='android.permission.BIND_ACCESSIBILITY_SERVICE','phone_not_opt_in')"
+   }
+  ],
+  "releaseForbiddenPermissions": [
+   {
+    "line": 99,
+    "text": "forbidden = {'WRITE_SECURE_SETTINGS','MANAGE_EXTERNAL_STORAGE','READ_PHONE_STATE'}"
+   },
+   {
+    "line": 100,
+    "text": "require(not any(p.split('.')[-1] in forbidden for p in permissions), 'unsafe_permission')"
+   }
+  ]
+ },
+ "manifests": {
+  "mainFile": "dsh-go/app/android/app/src/main/AndroidManifest.xml",
+  "bunnyFile": "dsh-go/app/android/app/src/bunny/AndroidManifest.xml",
+  "debugFile": "dsh-go/app/android/app/src/debug/AndroidManifest.xml",
+  "mainComponents": {
+   "activities": [
+    ".MainActivity",
+    ".LauncherMist",
+    ".LauncherMistAlt",
+    ".LauncherNight",
+    ".LauncherFrost",
+    ".LauncherInk",
+    ".links.LinkTrampolineActivity",
+    ".share.ShareActivity",
+    ".shortcuts.EntryActivity"
+   ],
+   "aliases": [
+    ".LauncherMist",
+    ".LauncherMistAlt",
+    ".LauncherNight",
+    ".LauncherFrost",
+    ".LauncherInk"
+   ],
+   "services": [
+    ".tile.NewChatTileService",
+    ".runtime.BotRuntimeService",
+    ".runtime.IsolatedBotService",
+    ".runtime.DshService",
+    ".isolation.AgentIsolationService",
+    ".isolation.SqliteBackupService",
+    ".isolation.AgentBrokerService",
+    ".pet.PetOverlayService"
+   ],
+   "receivers": [
+    ".notify.NotifyActionReceiver"
+   ],
+   "providers": [
+    "rikka.shizuku.ShizukuProvider",
+    "androidx.core.content.FileProvider"
+   ]
+  },
+  "bunnyComponents": {
+   "activities": [
+    ".accounts.LocationPermissionActivity",
+    ".accounts.CalendarPermissionActivity",
+    ".accounts.McpCallbackActivity"
+   ],
+   "services": [
+    "bunny.ubuntu.WorkerService",
+    ".bot.BunnyPhoneService"
+   ],
+   "receivers": [
+    ".runtime.BunnyWakeReceiver"
+   ]
+  },
+  "bunnyOverlapsWithMain": [],
+  "bunnyHasInternet": true,
+  "mainRemovesWriteSecureSettings": true,
+  "bunnyPhoneServicePresent": true,
+  "bunnyPhoneServiceEnabledFalse": true,
+  "bunnyPhoneServicePermission": true,
+  "bunnyPhoneServiceLine": 30,
+  "mainPhoneA11yDeclared": false
+ },
+ "plugin": {
+  "file": "dsh-go/app/android/app/src/bunny/assets/bunny-plugins/phone-use.json",
+  "asset": {
+   "schemaVersion": 1,
+   "id": "phone-use",
+   "version": "1.3.0",
+   "hostBinding": "android.accessibility.selected-app",
+   "tool": "phone_flow",
+   "roles": [
+    "task"
+   ],
+   "approval": "once-per-plan"
+  },
+  "bundledVersionLine": 19,
+  "bundledVersion": "1.3.0",
+  "previewPackage": "io.github.ccch1mneyyy.dsh_app.bunny.preview",
+  "versionMatches": true,
+  "installLine": 105,
+  "enableLine": 119,
+  "installRequiresNoInstalled": true,
+  "enableRequiresInstalled": true,
+  "enabledRequiresPreviewInstalledEnabled": true,
+  "settingsRequirePreview": true,
+  "validationRequiresFields": true,
+  "assetOnlyBunnyPath": true
+ },
+ "flutter": {
+  "mainEntryBunnyPreview": 38,
+  "homeShellHasStopWatcher": true,
+  "homeShellStopWatcherLine": 291,
+  "stopWatcherLine": 12,
+  "stopWatcherWatches": {
+   "phoneStopWatcherProvider": 19,
+   "phoneTurnEndProvider": 20,
+   "phoneConfirmPendingProvider": 21
+  },
+  "phoneControllerBuildRefreshLine": 95,
+  "phoneStatusListenLine": 124,
+  "phoneProviderLine": 348,
+  "bunnyHomeUsesLegacyPhoneProvider": false,
+  "bunnyHomeImportsLegacy": false,
+  "bunnyHomeUsesBunnyPhone": true,
+  "plusPanelPhoneProviderLine": 115
+ },
+ "bunny": {
+  "phoneHostFile": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt",
+  "phoneServiceFile": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt",
+  "phoneFlowFile": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneFlow.kt",
+  "expireTimerLine": 82,
+  "settingsPreviewGuardLine": 89,
+  "bunnyServiceMonitorLine": 60,
+  "bunnyServiceShutdownLine": 63,
+  "botSettingsRoutingLine": 66,
+  "botSettingsPhoneMethods": [
+   "phoneInstall",
+   "phoneUninstall",
+   "phoneEnable",
+   "phoneApps",
+   "phoneRestrictions",
+   "phoneBlock",
+   "phoneSelect",
+   "phoneAccess",
+   "phoneApprove",
+   "phoneRevoke",
+   "phoneStop",
+   "phoneState"
+  ],
+  "gateDeadlineBased": true,
+  "hasOtherPeriodicTimer": false
+ },
+ "behavior": {
+  "tickScheduleUnconditional": true,
+  "tickerExecuteKeepInInit": true,
+  "phoneControlGetUnconditional": true,
+  "phonePluginAddUnconditional": true,
+  "phonePluginGatedForPreview": false,
+  "tickStatusWhenSinkUnconditional": true,
+  "keeperReadGuarded": true,
+  "threadCreatedAtInitWhenOff": true,
+  "tickerStoppedOnDisable": false,
+  "tickerStoppedOnDetach": false,
+  "tickerStoppedOnEngineStop": false,
+  "addSinkForcePush": true,
+  "removeSinkGuardsStatus": false,
+  "enableRestartsTicker": false,
+  "addSinkInitialPush": true,
+  "setEnabledStopsTaskAndBridge": true,
+  "pluginAddsSinkOnListen": true,
+  "pluginRemovesSinkOnCancel": true,
+  "pluginRegistersChannels": true,
+  "detachRemovesSink": true,
+  "keeperWriteOnlyGuarded": true,
+  "promptDeadlineIntact": true,
+  "promptPollIntact": true,
+  "gateClampIntact": true,
+  "powerApiHits": [],
+  "bunnyHostHasPeriodicTimer": false,
+  "buildWiring": true,
+  "mainEntryPreview": true,
+  "tickRunsWhenOn": true,
+  "statusCallsPerCompute": {
+   "sharedPrefs": 1,
+   "settingsSecure": 1,
+   "settingsGlobalSdkLt36": 2,
+   "pingBinder": 4,
+   "checkSelfPermission": 4,
+   "getApplicationInfo": 2,
+   "fileExists": 2,
+   "appOpsSdk33": 1,
+   "installSourceSdk33": 2,
+   "installSourceSdk30to32": 1,
+   "areNotificationsEnabled": 2,
+   "createNotificationChannelSdk26": 1,
+   "getNotificationChannelSdk26": 1,
+   "rootStatusRead": 1,
+   "rootExternalCalls": 0,
+   "tasksSnapshot": 1,
+   "channelGroupReadsConditional": 1,
+   "readinessConditional": {
+    "configuredModeBranches": true,
+    "shizukuReason": true,
+    "adbReason": true,
+    "rootReason": true,
+    "note": "Default saved background mode is off (early return). A saved shizuku/sui/root/adb mode adds readiness probes inside background.status()."
+   },
+   "invokeCounts": {
+    "isEnabled": 1,
+    "a11yEnabled": 1,
+    "notificationsDirect": 1,
+    "confirmAvailable": 1,
+    "backgroundStatus": 1,
+    "keeperStatus": 1,
+    "tasksSnapshot": 1,
+    "sideloaded": 1,
+    "restricted": 1
+   },
+   "inner": {
+    "bgStatusCall": {
+     "shizukuStatus": 1,
+     "adbStatus": 1,
+     "rootStatus": 1,
+     "secureSettingsGranted": 1,
+     "readiness": 1
+    },
+    "grantPathCall": {
+     "shizukuStatus": 1,
+     "adbStatus": 1,
+     "earlyReturnWhenGranted": true
+    },
+    "keeperCall": {
+     "granted": 1,
+     "grantPath": 1
+    },
+    "shizukuPerStatus": {
+     "getApplicationInfo": 1,
+     "pingBinder": 2,
+     "checkSelfPermission": 1,
+     "suiStaticReads": 1
+    },
+    "adbPerStatus": {
+     "wirelessInvocations": 1,
+     "globalReadsSdkLt36": 1,
+     "hiddenFromSdk36": true,
+     "fileExists": 1
+    },
+    "rootPerStatus": {
+     "externalCalls": 0,
+     "inMemoryReads": 1
+    },
+    "gatePerStatus": {
+     "ensureChannelCalls": 1,
+     "channelAvailableCalls": 1,
+     "notificationsInChannelAvailable": 1,
+     "getNotificationChannel": 1,
+     "getChannelGroupConditional": 1,
+     "createNotificationChannelInEnsure": 1
+    },
+    "restrictedPerStatus": {
+     "sdk33Gate": true,
+     "appOps": 1,
+     "installSource": 1
+    },
+    "sideloadedPerStatus": {
+     "sdk30Gate": true,
+     "installSource": 1,
+     "installerPackage": 1
+    },
+    "adbStatusCalls": 2,
+    "shizukuStatusCalls": 2,
+    "secureSettingsGrantedChecks": 1,
+    "keeperGrantedChecks": 1
+   },
+   "assumptions": "One PhoneControl.status() compute, SDK 35, saved background mode off, WRITE_SECURE_SETTINGS not granted, notification permission granted, confirmation channel created without a group. Source-derived call-site counts only; not an Android runtime measurement."
+  },
+  "entryGate": {
+   "addGated": false,
+   "getGated": false,
+   "guardIsPreviewSpecific": false,
+   "guardIsSwitchSpecific": false,
+   "guardText": "  ",
+   "previewConstructOff": true,
+   "oldConstructOff": true,
+   "previewConstructOn": true,
+   "oldConstructOn": true
+  },
+  "previewConstructOff": true,
+  "oldConstructOff": true,
+  "previewConstructOn": true,
+  "oldConstructOn": true,
+  "previewDefaultOffTickActive": true,
+  "oldSwitchOffTickActive": true,
+  "constants": {
+   "tickMs": 2000,
+   "engineReadyMs": 5000,
+   "idleMs": 180000,
+   "stopHoldMs": 30000,
+   "promptDeadlineMs": 30000,
+   "promptTickMs": 250,
+   "theNotificationClampMinMs": 5000,
+   "theNotificationClampMaxMs": 120000,
+   "bunnyExpireMs": 60100,
+   "keeperRebindGapMs": 1000,
+   "keeperUnboundMs": 10000,
+   "keeperStableMs": 60000,
+   "keeperFirstWaitMs": 5000,
+   "keeperMaxWaitMs": 600000
+  },
+  "constantsMatched": {
+   "tickMs": true,
+   "engineReadyMs": true,
+   "idleMs": true,
+   "stopHoldMs": true,
+   "promptDeadlineMs": true,
+   "promptTickMs": true,
+   "theNotificationClampMinMs": true,
+   "theNotificationClampMaxMs": true,
+   "bunnyExpireMs": true,
+   "keeperRebindGapMs": true,
+   "keeperUnboundMs": true,
+   "keeperStableMs": true,
+   "keeperFirstWaitMs": true,
+   "keeperMaxWaitMs": true
+  }
+ },
+ "flags": {
+  "oldServiceDeadPath": true,
+  "writeSecureSettingsRemovedInMainManifest": true,
+  "sinkDefaultZeroInBunnyPreview": true
+ }
+}

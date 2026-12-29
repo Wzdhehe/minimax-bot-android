@@ -1,0 +1,59 @@
+{
+ "task": "V14-phone Phone Use idle overhead",
+ "branch": "qa/v14-phone",
+ "baseline": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+ "baselineRef": "origin/fix/v13-combined",
+ "measuredHead": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+ "baselineMatches": true,
+ "round": "V13 baseline (round 1)",
+ "toolVersion": "v14-phone/1.0.0",
+ "modelVersion": "v14-phone-tick-model/2",
+ "generatedAt": "2026-12-29T06:22:51.743Z",
+ "environment": {
+  "node": "v22.19.0",
+  "platform": "linux",
+  "arch": "x64",
+  "osRelease": "5.10.134-18.0.15.lifsea8.x86_64",
+  "cpuCount": 2,
+  "git": "git version 2.39.5"
+ },
+ "signatures": {
+  "total": 23,
+  "mustFix": {
+   "total": 10,
+   "passed": 0,
+   "failed": 10
+  },
+  "guards": {
+   "total": 13,
+   "passed": 13,
+   "failed": 0
+  },
+  "baselineSignature": "EXPECTED_RED_GREEN",
+  "fixedSignature": "NOT_FIXED"
+ },
+ "evidenceSha256Sums": [
+  "af4870e2bc624e5a7b0ee5cff22b082a3ec0b29ce59312075e3c4926e37749fd  host-measure.json",
+  "bee8bc5b2b3105a3a20546ebad0ec31fe365627fac7755ae2f8855f6079fd436  negatives.json",
+  "1174ba341eeb3659ce360635f38a003661f55dd0daee83b24b8651acd1e36fe1  run-summary.json",
+  "6e7a52bc959641d6c2ea5600ab017d0bc2e8d79e222de8405c13670e69506e43  static-scan.json",
+  "efe58ce75ef7bc8271c5c9a9dab1c6bc1388a75c8a795642fa0a32fef6be55d4  tick-model.json"
+ ],
+ "remoteSnapshotBeforePush": {
+  "fix/v13-combined": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "fix/v14-activity": "4c57d65378691d42f53615860974d1e86977915c",
+  "fix/v14-guest": "3db012515621e8c73701912fb51b042ad2f81467",
+  "fix/v14-settings": "0d04e47d6250a221b681f1b7483b5058c6b8f50d",
+  "qa/v14-phone": "absent-at-start"
+ },
+ "nextSteps": [
+  "Await V14 integration SHA from coordinator (do not wait idle).",
+  "Fetch integration SHA, verify branch/worktree, keep baseline unchanged.",
+  "Run: node dsh-go/tooling/bunny-reliability/v14-phone/run.mjs --product <worktree> --expect fixed --label v14-integrated",
+  "Run bench.mjs --runs 5 and tests/self.test.mjs; confirm host test 29/29 and self 11/11.",
+  "Confirm negatives summary fixedSignature=ALL_GREEN (10 must-fix + 13 guard).",
+  "Review static-scan.json facts against new source if derivation changed; do not weaken assertions.",
+  "Deliver delta evidence with new SHAs and SHA256SUMS."
+ ],
+ "status": "round1-delivered-baseline-red-green"
+}

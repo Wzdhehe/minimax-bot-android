@@ -1,0 +1,186 @@
+{
+ "generatedAt": "2026-12-29T06:22:24.187Z",
+ "tool": "v14-phone/1.0.0",
+ "modelVersion": "v14-phone-tick-model/2",
+ "label": "v13-baseline",
+ "expectation": "baseline",
+ "environment": {
+  "node": "v22.19.0",
+  "platform": "linux",
+  "arch": "x64",
+  "osRelease": "5.10.134-18.0.15.lifsea8.x86_64",
+  "cpuCount": 2,
+  "git": "git version 2.39.5"
+ },
+ "product": {
+  "basename": "phone",
+  "head": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "baseline": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "baselineMatches": true
+ },
+ "signatures": {
+  "total": 23,
+  "mustFix": {
+   "total": 10,
+   "passed": 0,
+   "failed": 10
+  },
+  "guards": {
+   "total": 13,
+   "passed": 13,
+   "failed": 0
+  },
+  "baselineSignature": "EXPECTED_RED_GREEN",
+  "fixedSignature": "NOT_FIXED"
+ },
+ "entry": {
+  "mainDartEntryLine": 38,
+  "phonePluginAddLine": 50,
+  "phoneControlGetLine": 41,
+  "scheduleWithFixedDelayLine": 149,
+  "tickLine": 536,
+  "entryGate": {
+   "addGated": false,
+   "getGated": false,
+   "guardIsPreviewSpecific": false,
+   "guardIsSwitchSpecific": false,
+   "guardText": "  ",
+   "previewConstructOff": true,
+   "oldConstructOff": true,
+   "previewConstructOn": true,
+   "oldConstructOn": true
+  }
+ },
+ "statusCostPerCompute": {
+  "sharedPrefs": 1,
+  "settingsSecure": 1,
+  "settingsGlobalSdkLt36": 2,
+  "pingBinder": 4,
+  "checkSelfPermission": 4,
+  "getApplicationInfo": 2,
+  "fileExists": 2,
+  "appOpsSdk33": 1,
+  "installSourceSdk33": 2,
+  "installSourceSdk30to32": 1,
+  "areNotificationsEnabled": 2,
+  "createNotificationChannelSdk26": 1,
+  "getNotificationChannelSdk26": 1,
+  "rootStatusRead": 1,
+  "rootExternalCalls": 0,
+  "tasksSnapshot": 1,
+  "channelGroupReadsConditional": 1,
+  "readinessConditional": {
+   "configuredModeBranches": true,
+   "shizukuReason": true,
+   "adbReason": true,
+   "rootReason": true,
+   "note": "Default saved background mode is off (early return). A saved shizuku/sui/root/adb mode adds readiness probes inside background.status()."
+  },
+  "invokeCounts": {
+   "isEnabled": 1,
+   "a11yEnabled": 1,
+   "notificationsDirect": 1,
+   "confirmAvailable": 1,
+   "backgroundStatus": 1,
+   "keeperStatus": 1,
+   "tasksSnapshot": 1,
+   "sideloaded": 1,
+   "restricted": 1
+  },
+  "inner": {
+   "bgStatusCall": {
+    "shizukuStatus": 1,
+    "adbStatus": 1,
+    "rootStatus": 1,
+    "secureSettingsGranted": 1,
+    "readiness": 1
+   },
+   "grantPathCall": {
+    "shizukuStatus": 1,
+    "adbStatus": 1,
+    "earlyReturnWhenGranted": true
+   },
+   "keeperCall": {
+    "granted": 1,
+    "grantPath": 1
+   },
+   "shizukuPerStatus": {
+    "getApplicationInfo": 1,
+    "pingBinder": 2,
+    "checkSelfPermission": 1,
+    "suiStaticReads": 1
+   },
+   "adbPerStatus": {
+    "wirelessInvocations": 1,
+    "globalReadsSdkLt36": 1,
+    "hiddenFromSdk36": true,
+    "fileExists": 1
+   },
+   "rootPerStatus": {
+    "externalCalls": 0,
+    "inMemoryReads": 1
+   },
+   "gatePerStatus": {
+    "ensureChannelCalls": 1,
+    "channelAvailableCalls": 1,
+    "notificationsInChannelAvailable": 1,
+    "getNotificationChannel": 1,
+    "getChannelGroupConditional": 1,
+    "createNotificationChannelInEnsure": 1
+   },
+   "restrictedPerStatus": {
+    "sdk33Gate": true,
+    "appOps": 1,
+    "installSource": 1
+   },
+   "sideloadedPerStatus": {
+    "sdk30Gate": true,
+    "installSource": 1,
+    "installerPackage": 1
+   },
+   "adbStatusCalls": 2,
+   "shizukuStatusCalls": 2,
+   "secureSettingsGrantedChecks": 1,
+   "keeperGrantedChecks": 1
+  },
+  "assumptions": "One PhoneControl.status() compute, SDK 35, saved background mode off, WRITE_SECURE_SETTINGS not granted, notification permission granted, confirmation channel created without a group. Source-derived call-site counts only; not an Android runtime measurement."
+ },
+ "constants": {
+  "tickMs": 2000,
+  "engineReadyMs": 5000,
+  "idleMs": 180000,
+  "stopHoldMs": 30000,
+  "promptDeadlineMs": 30000,
+  "promptTickMs": 250,
+  "theNotificationClampMinMs": 5000,
+  "theNotificationClampMaxMs": 120000,
+  "bunnyExpireMs": 60100,
+  "keeperRebindGapMs": 1000,
+  "keeperUnboundMs": 10000,
+  "keeperStableMs": 60000,
+  "keeperFirstWaitMs": 5000,
+  "keeperMaxWaitMs": 600000
+ },
+ "hostModelNote": "All counts are source-derived virtual-clock operations or static call-site counts. They are NOT Android runtime measurements, battery use, wakeups or FPS.",
+ "expectations": {
+  "baseline": "must-fix=FAIL, guards=PASS",
+  "fixed": "must-fix=PASS, guards=PASS",
+  "none": "no exit-code enforcement"
+ },
+ "checks": [
+  {
+   "name": "expect:baseline",
+   "ok": true,
+   "detail": "EXPECTED_RED_GREEN"
+  }
+ ],
+ "exitCode": 0,
+ "evidenceFiles": [
+  "host-measure.json",
+  "negatives.json",
+  "run-summary.json",
+  "static-scan.json",
+  "tick-model.json",
+  "SHA256SUMS"
+ ]
+}

@@ -1,0 +1,129 @@
+{
+ "generatedAt": "2026-12-29T06:22:27.462Z",
+ "environment": {
+  "node": "v22.19.0",
+  "platform": "linux",
+  "arch": "x64",
+  "osRelease": "5.10.134-18.0.15.lifsea8.x86_64",
+  "cpuCount": 2
+ },
+ "hostOnlyNote": "Host Linux/Node.js measurements. They are not Android runtime, battery, wakeup or FPS measurements.",
+ "productHead": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+ "baseline": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+ "runs": 5,
+ "warmup": 1,
+ "tools": {
+  "scanProduct": {
+   "runs": 5,
+   "samplesMs": [
+    107.664,
+    107.432,
+    104.43,
+    108.57,
+    102.437
+   ],
+   "medianMs": 107.432,
+   "minMs": 102.437,
+   "maxMs": 108.57
+  },
+  "modelReport": {
+   "runs": 5,
+   "samplesMs": [
+    62.055,
+    42.249,
+    34.902,
+    33.933,
+    31.879
+   ],
+   "medianMs": 34.902,
+   "minMs": 31.879,
+   "maxMs": 62.055
+  },
+  "evaluateNegatives": {
+   "runs": 5,
+   "samplesMs": [
+    26.067,
+    25.803,
+    25.789,
+    26.034,
+    25.731
+   ],
+   "medianMs": 25.803,
+   "minMs": 25.731,
+   "maxMs": 26.067
+  },
+  "modelVersion": "v14-phone-tick-model/2"
+ },
+ "hostNodeTest": {
+  "command": "node --test --test-concurrency=1 dsh-go/tooling/android-node-probe/test-bunny-phone.mjs",
+  "cwd": "<product>",
+  "status": "passed",
+  "warmup": {
+   "tests": 29,
+   "pass": 29,
+   "fail": 0,
+   "durationMs": 299.52503
+  },
+  "runs": [
+   {
+    "wallMs": 321.965,
+    "tests": 29,
+    "pass": 29,
+    "fail": 0,
+    "durationMs": 295.355067,
+    "exitStatus": 0,
+    "stdoutSha": "89047e332cd643b1"
+   },
+   {
+    "wallMs": 339.675,
+    "tests": 29,
+    "pass": 29,
+    "fail": 0,
+    "durationMs": 307.238978,
+    "exitStatus": 0,
+    "stdoutSha": "d74d69416c378b27"
+   },
+   {
+    "wallMs": 320.165,
+    "tests": 29,
+    "pass": 29,
+    "fail": 0,
+    "durationMs": 291.848303,
+    "exitStatus": 0,
+    "stdoutSha": "dd105ec29e01b5e0"
+   },
+   {
+    "wallMs": 327.256,
+    "tests": 29,
+    "pass": 29,
+    "fail": 0,
+    "durationMs": 300.749485,
+    "exitStatus": 0,
+    "stdoutSha": "12aa08052541b97b"
+   },
+   {
+    "wallMs": 322.564,
+    "tests": 29,
+    "pass": 29,
+    "fail": 0,
+    "durationMs": 296.421706,
+    "exitStatus": 0,
+    "stdoutSha": "245a71774fffd7b1"
+   }
+  ],
+  "wallMs": {
+   "runs": 5,
+   "samplesMs": [
+    321.965,
+    339.675,
+    320.165,
+    327.256,
+    322.564
+   ],
+   "medianMs": 322.564,
+   "minMs": 320.165,
+   "maxMs": 339.675
+  },
+  "note": "Host Node.js test of the phone-flow runtime bridge with synthetic fixtures. Not an Android device test."
+ }
+}
