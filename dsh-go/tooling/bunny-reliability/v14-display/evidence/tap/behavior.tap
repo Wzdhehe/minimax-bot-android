@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: scroll fling keeps high refresh for the whole scroll and releases 700ms after last frame
+ok 1 - scroll fling keeps high refresh for the whole scroll and releases 700ms after last frame
+  ---
+  duration_ms: 5.151518
+  type: 'test'
+  ...
+# Subtest: fast gestures merge within 700ms but separate after a >700ms gap without flapping
+ok 2 - fast gestures merge within 700ms but separate after a >700ms gap without flapping
+  ---
+  duration_ms: 2.151691
+  type: 'test'
+  ...
+# Subtest: static reading after startup settles requests no high refresh and leaves no timers
+ok 3 - static reading after startup settles requests no high refresh and leaves no timers
+  ---
+  duration_ms: 0.552036
+  type: 'test'
+  ...
+# Subtest: thinking scrolled out of a cached viewport stops ticker frames and restarts on return
+ok 4 - thinking scrolled out of a cached viewport stops ticker frames and restarts on return
+  ---
+  duration_ms: 5.426319
+  type: 'test'
+  ...
+# Subtest: animations disabled prevents thinking ticker frames entirely
+ok 5 - animations disabled prevents thinking ticker frames entirely
+  ---
+  duration_ms: 0.465232
+  type: 'test'
+  ...
+# Subtest: turning animations off mid-thinking stops ticker frames in the same frame
+ok 6 - turning animations off mid-thinking stops ticker frames in the same frame
+  ---
+  duration_ms: 2.082629
+  type: 'test'
+  ...
+# Subtest: full background resume schedules one frame and releases within 700ms (baseline bounded path)
+ok 7 - full background resume schedules one frame and releases within 700ms (baseline bounded path)
+  ---
+  duration_ms: 0.647879
+  type: 'test'
+  ...
+# Subtest: inactive-only resume followed by one frame releases within 700ms
+ok 8 - inactive-only resume followed by one frame releases within 700ms
+  ---
+  duration_ms: 0.504927
+  type: 'test'
+  ...
+# Subtest: mode switch with a following frame releases within 700ms; same mode does not duplicate calls
+ok 9 - mode switch with a following frame releases within 700ms; same mode does not duplicate calls
+  ---
+  duration_ms: 1.398773
+  type: 'test'
+  ...
+# Subtest: max pins the fastest mode; system never declares a preference
+ok 10 - max pins the fastest mode; system never declares a preference
+  ---
+  duration_ms: 0.972634
+  type: 'test'
+  ...
+# Subtest: streaming frames keep auto active; stream ending with animations off releases after 700ms
+ok 11 - streaming frames keep auto active; stream ending with animations off releases after 700ms
+  ---
+  duration_ms: 0.899997
+  type: 'test'
+  ...
+# Subtest: scrolling while thinking animates preserves scroll high refresh
+ok 12 - scrolling while thinking animates preserves scroll high refresh
+  ---
+  duration_ms: 4.828476
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 177.33894

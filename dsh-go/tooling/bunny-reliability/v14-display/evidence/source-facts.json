@@ -1,0 +1,312 @@
+{
+  "root": "<PRODUCT_ROOT>",
+  "scannedAt": "2026-12-29T06:16:54.758Z",
+  "files": {
+    "dsh-go/app/lib/main.dart": {
+      "exists": true,
+      "bytes": 1702,
+      "lines": 42,
+      "sha256": "00641d592d6f2aada4f2fdb64c4119ab46d94ca3ce638d3e50dd780e6534c07c"
+    },
+    "dsh-go/app/lib/app.dart": {
+      "exists": true,
+      "bytes": 6857,
+      "lines": 174,
+      "sha256": "a3327229926f8d8ca8d10c2eae0d5b791d968f997a1456b4e4911a42e322e042"
+    },
+    "dsh-go/app/lib/performance/refresh_rate.dart": {
+      "exists": true,
+      "bytes": 3016,
+      "lines": 92,
+      "sha256": "7a905385cc2e60994aef490254b5c97d30c13f01bc376f4cc95756111f54b7ad"
+    },
+    "dsh-go/app/lib/performance/performance_policy.dart": {
+      "exists": true,
+      "bytes": 4175,
+      "lines": 137,
+      "sha256": "b8435b24204748309749220c4d67fe16a611d87cb3e24d912ba83be309d0cde0"
+    },
+    "dsh-go/app/lib/bunny/bunny_motion.dart": {
+      "exists": true,
+      "bytes": 3815,
+      "lines": 129,
+      "sha256": "0a04db6565746c3bee7b39ce3810dc9318a5457baba5424ffb965c4a7d8decf3"
+    },
+    "dsh-go/app/lib/bunny/bunny_motion_visibility.dart": {
+      "exists": true,
+      "bytes": 2688,
+      "lines": 96,
+      "sha256": "422e792aeeccbd2f6320deadb491027d78e04b034b9d3e51b5760a658f0f9ad1"
+    },
+    "dsh-go/app/lib/bunny/bunny_home.dart": {
+      "exists": true,
+      "bytes": 180920,
+      "lines": 4436,
+      "sha256": "02686684b49144a0e77d185a4e6766e73e9c413f9d3d2f2f50dc4731c5f2ca25"
+    },
+    "dsh-go/app/lib/bunny/bunny_task_detail.dart": {
+      "exists": true,
+      "bytes": 72684,
+      "lines": 1807,
+      "sha256": "93cb5f3c60eebbb3f57dce29053a8ae87d767216bff2e9f8c680fb8308aac2c1"
+    },
+    "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt": {
+      "exists": true,
+      "bytes": 12756,
+      "lines": 255,
+      "sha256": "770d747e40d93ab676849ed85750cbc744ed84df9aeaf03ea05f35219037e2e5"
+    },
+    "dsh-go/app/test/performance/refresh_rate_test.dart": {
+      "exists": true,
+      "bytes": 2659,
+      "lines": 66,
+      "sha256": "6d36238ae6e835edc5fe9c73a59c98a58614440397aae975afe719b764f5da9c"
+    }
+  },
+  "sourceDigest": "e2c8eae43950b8535b09930a3ebf8670d86757a7a0294c79722049edf8f307f0",
+  "constants": {
+    "idleAfterMs": 700,
+    "motionDurationMs": 1200,
+    "motionCycleMs": 1320
+  },
+  "flags": {
+    "resumeForcesFramesActive": true,
+    "resumeClearsFramesActive": false,
+    "modeSwitchResetsFramesActive": false,
+    "defaultFramesActiveTrue": true,
+    "defaultFramesActiveFalse": false,
+    "perFrameIdleTimer": true,
+    "persistentFrameCallback": true,
+    "testingSkipsPersistent": true,
+    "conditionalPersistent": true,
+    "setModeClearsActive": true,
+    "setModeCancelsIdle": true,
+    "activityScopedHint": false,
+    "timestampTimerHint": false
+  },
+  "blocks": {
+    "onResume": {
+      "startLine": 131,
+      "endLine": 138
+    },
+    "onPause": {
+      "startLine": 168,
+      "endLine": 175
+    },
+    "applyRefreshRate": {
+      "startLine": 151,
+      "endLine": 166
+    },
+    "setRefreshRateMode": {
+      "startLine": 199,
+      "endLine": 206
+    }
+  },
+  "flutterTest": {
+    "exists": true,
+    "assertsSetFrameActive": false,
+    "assertsPersistentCallback": false,
+    "testNames": [
+      "the stored choice loads and saves",
+      "the default is auto, and old installs read as auto",
+      "mode changes reach the platform once"
+    ]
+  },
+  "keyLines": {
+    "appStartLine": 68,
+    "appModeLine": 124,
+    "mainPreviewLine": 38,
+    "motionCycleTimerLine": 85,
+    "motionForwardLine": 84,
+    "motionStopLine": 82,
+    "visibilityPlayLine": 68,
+    "visibilityDisabledLine": 28
+  },
+  "refs": [
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 19,
+      "text": "class RefreshRateService {"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 29,
+      "text": "static const idleAfter = Duration(milliseconds: 700);"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 39,
+      "text": "void start() {"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 44,
+      "text": "if (!_testing) WidgetsBinding.instance.addPersistentFrameCallback(_onFrame);"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 48,
+      "text": "static bool get _testing => Platform.environment.containsKey('FLUTTER_TEST');"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 51,
+      "text": "Future<void> setMode(RefreshRateMode mode) async {"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 59,
+      "text": "void _onFrame(Duration _) {"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 62,
+      "text": "_idle = Timer(idleAfter, _release);"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 68,
+      "text": "void _release() {"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 74,
+      "text": "void _sendMode() => _send('setRefreshRateMode', {'mode': _mode.name});"
+    },
+    {
+      "file": "dsh-go/app/lib/performance/refresh_rate.dart",
+      "line": 76,
+      "text": "void _sendActive(bool active) => _send('setFrameActive', {'active': active});"
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 131,
+      "text": "override fun onResume() {"
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 136,
+      "text": "framesActive = true"
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 151,
+      "text": "private fun applyRefreshRate() {"
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 158,
+      "text": "val want = when (refreshMode) {"
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 168,
+      "text": "override fun onPause() {"
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 199,
+      "text": "\"setRefreshRateMode\" -> {"
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 206,
+      "text": "\"setFrameActive\" -> {"
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 236,
+      "text": "private var refreshMode = \"auto\""
+    },
+    {
+      "file": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt",
+      "line": 239,
+      "text": "private var framesActive = true"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion.dart",
+      "line": 65,
+      "text": "class BunnyThinkingDots extends StatefulWidget {"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion.dart",
+      "line": 75,
+      "text": "late final _motion = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion.dart",
+      "line": 78,
+      "text": "void motionChanged(bool playing) {"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion.dart",
+      "line": 82,
+      "text": "_motion.stop();"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion.dart",
+      "line": 84,
+      "text": "_motion.forward(from: 0);"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion.dart",
+      "line": 85,
+      "text": "_cycle = Timer.periodic(const Duration(milliseconds: 1320), (_) => _motion.forward(from: 0));"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion_visibility.dart",
+      "line": 7,
+      "text": "mixin BunnyMotionVisibility<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion_visibility.dart",
+      "line": 45,
+      "text": "void didChangeAppLifecycleState(AppLifecycleState state) {"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion_visibility.dart",
+      "line": 61,
+      "text": "MatrixUtils.transformRect(box.getTransformTo(viewport), box.paintBounds).overlaps(viewport.paintBounds);"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion_visibility.dart",
+      "line": 68,
+      "text": "final play = _active && _enabled && _inView && (state == null || state == AppLifecycleState.resumed);"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion_visibility.dart",
+      "line": 75,
+      "text": "void deactivate() {"
+    },
+    {
+      "file": "dsh-go/app/lib/bunny/bunny_motion_visibility.dart",
+      "line": 90,
+      "text": "void dispose() {"
+    },
+    {
+      "file": "dsh-go/app/lib/app.dart",
+      "line": 68,
+      "text": "RefreshRateService.instance.start();"
+    },
+    {
+      "file": "dsh-go/app/lib/app.dart",
+      "line": 124,
+      "text": "RefreshRateService.instance.setMode(ref.watch(performancePrefsProvider.select((p) => p.refreshRate))),"
+    },
+    {
+      "file": "dsh-go/app/lib/main.dart",
+      "line": 18,
+      "text": "Future<void> main() => runWithFrameProbe(_startApp);"
+    },
+    {
+      "file": "dsh-go/app/lib/main.dart",
+      "line": 36,
+      "text": "runApp("
+    },
+    {
+      "file": "dsh-go/app/lib/main.dart",
+      "line": 38,
+      "text": "child: DshApp(home: bool.fromEnvironment('BUNNY_PREVIEW') ? BunnyHome() : BotEntry(), botAppearance: true),"
+    }
+  ]
+}

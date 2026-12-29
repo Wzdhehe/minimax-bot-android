@@ -1,0 +1,30 @@
+TAP version 13
+# Subtest: AUDIT-01: production auto path is covered by Flutter tests instead of being skipped under FLUTTER_TEST
+not ok 1 - AUDIT-01: production auto path is covered by Flutter tests instead of being skipped under FLUTTER_TEST
+  ---
+  duration_ms: 1.760749
+  type: 'test'
+  location: '<PRODUCT_ROOT>/dsh-go/tooling/bunny-reliability/v14-display/tests/repro-05-test-seam.test.mjs:7:1'
+  failureType: 'testCodeFailure'
+  error: 'FLUTTER_TEST skips addPersistentFrameCallback=true; refresh_rate_test asserts setFrameActive=false; test names=["the stored choice loads and saves","the default is auto, and old installs read as auto","mode changes reach the platform once"]'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file://<PRODUCT_ROOT>/dsh-go/tooling/bunny-reliability/v14-display/tests/repro-05-test-seam.test.mjs:10:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 141.997776
