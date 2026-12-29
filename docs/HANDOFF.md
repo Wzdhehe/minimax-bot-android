@@ -1459,3 +1459,9 @@ fix/v13-permission-runtime 的 Node、原生与 Flutter 提交需要成套接入
 ## V13 B 插件性能与资源
 
 基于 59452f24，独立分支 fix/v13-plugin-performance。账号隔离派生索引、按需解压、市场分页及版本批处理、连接器惰性列表。合并时同步重打 mobile.generated.mjs，不提交生成物。首次索引迁移仍需完整解析，1000 项单独进出复测每轮中位增加约 5 ms，GC 后未见市场页面残留。测试范围、限制、真机待测见 [V13 性能报告](qa/v13-plugin-performance.md)。
+
+## V14 · CodexC-android · 空闲唤醒与后台生命周期
+
+独立分支 `fix/v14-android`，固定基线 `20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff`，产品及回归验证至 `40ab704112856582b92c40e11871012b64155d4b`。ced0be57 旧 Phone 定时器按需调度，a49be462 瞬时读取失败保留已知本地期限，b0db9e40 拦截中断后的旧 WebView 手势，40ab7041 补 MCP 取消回归。主控按序合入，无新 Dart/权限/构建接线，保留 BunnyPhoneService 原生审批及通知时钟职责。
+
+宿主 Kotlin 208 项通过。模拟禁用旧 Phone 每小时周期回调 1,800 → 0，单次读取失败样本提醒迟到 4,500 → 0 ms。真机功耗、系统唤醒、厂商调度与完整 Android 编译未测。复现、风险及数据见 [V14 Android 验收](qa/v14-android.md)。
