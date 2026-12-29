@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-29T06:45:40Z",
+  "baselineSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "testedSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "branch": "qa/v14-notify",
+  "scope": "V13 baseline 20d96ca6 first-round acceptance; V14 integration SHA not yet provided",
+  "defects": [
+    {
+      "id": "DEF-V14-01",
+      "severity": "P2",
+      "status": "confirmed-harness-not-device",
+      "title": "Already-shown notification can be shown again after process death before SharedPreferences.apply flush",
+      "summary": "BunnyNotifications.persist() uses SharedPreferences.Editor.apply(); if the process dies after ChatNotifier.show and before the ledger write reaches disk, a new process restores an empty seen set while the Node notice queue (no ack) still returns the same event, so show() is invoked again.",
+      "components": [
+        "android",
+        "node"
+      ],
+      "files": [
+        {
+          "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyNotifications.kt",
+          "lines": "33-34,44-49,121-151,169-180",
+          "note": "ledger lazy restore; persist() uses apply(); update+show then persist; close/retire"
+        },
+        {
+          "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyNoticeLedger.kt",
+          "lines": "33-36,38-61,63-67",
+          "note": "seen/posted in-memory; posted.add before show; retry/retire"
+        },
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1473-1485,2144-2169",
+          "note": "bunny_notice_queue has no delivery ack; startup-only 24h cleanup; 256 cap; every /notifications returns all events"
+        },
+        {
+          "path": "docs/qa/bunny-v9-android-idle.md",
+          "lines": "12",
+          "note": "V9 already documented the SharedPreferences.apply residual window as requiring device testing"
+        }
+      ],
+      "repro": {
+        "case": "A15",
+        "fixture": "dsh-go/tooling/bunny-reliability/v14-notify/android/harness/Harness.kt (A15)",
+        "doc": "dsh-go/tooling/bunny-reliability/v14-notify/fixtures/repro-def-v14-01.md",
+        "command": "PRODUCT_ROOT=/workspace/review/repo-v14 TOOLCHAIN_DIR=/workspace/review/toolchain bash dsh-go/tooling/bunny-reliability/v14-notify/run-all.sh --android-only --only A15",
+        "steps": [
+          "Enable background (bunny_wake_v1.enabled=true); server returns synthetic event {sessionId:s1, kind:chat, id:c1}",
+          "BunnyNotifications.poll(false) shows once via NotifySink/ChatNotifier stub and persist() queues bunny_delivery_v1 via apply()",
+          "FakeAndroid.crashBeforeFlush() discards pending writes and reloads prefs from old disk state (seen empty)",
+          "New BunnyNotifications instance polls again; server still returns the same event",
+          "Expected shows.size == 1; actual shows.size == 2"
+        ],
+        "expected": "shows == 1 (no replay after restart)",
+        "actual": "shows == 2; AssertionError: duplicate after simulated abrupt kill window: expected=1 actual=2; A15 failed"
+      },
+      "results": {
+        "androidResults": "dsh-go/tooling/bunny-reliability/v14-notify/results/android-results.json",
+        "a15Assertions": 3,
+        "a15Status": "failed",
+        "fullSuitePassed": 18,
+        "fullSuiteFailed": 1
+      },
+      "rootCause": "System notification delivery and ledger persistence are not atomic. persist() uses asynchronous apply(); the ledger is in-memory only per instance; Node retains events in bunny_notice_queue without ack and returns them on every /notifications call for at least 24h (or until evicted at 256).",
+      "impact": "Violates the requirement that already-delivered events are never replayed after a restart in the crash window between notify and ledger flush. Real-device visibility depends on ChatNotifier same tag/id plus setOnlyAlertOnce(true) (in-place update without re-alert while notification still exists) and on whether the notification was dismissed or cleared by a reboot; real-device behavior is NOT tested and must not be asserted as necessarily two visible notifications.",
+      "limitations": [
+        "ChatNotifier is a test stub in A15; not the real Android NotificationManager/KeyguardManager path.",
+        "No adb/device/emulator available; no real force-kill, reboot, dismiss or SharedPreferences disk failure test.",
+        "V9 docs already acknowledged this residual window; this round turns it into a deterministic fixture.",
+        "A15 is reported as failed and is NOT counted as passed; run-all.sh exits non-zero without --allow-known-red."
+      ],
+      "suggestedFix": "Use a two-phase durable ledger or server ack: durably record a pending-show state before show, mark shown reliably afterwards, reconcile on startup using notification identity/active notifications to avoid both replay and loss; or add Node per-event delivery ack with idempotency. Replacing apply() with commit() alone shifts the crash window and can cause missed notifications; analyze both directions. Acceptance: A15 passes, add reverse crash-window test (durable before show, death before show must not drop), and run real-device force-kill/dismiss/reboot tests; any waiver must be explicit and documented."
+    }
+  ],
+  "observations": [
+    {
+      "id": "OBS-V14-01",
+      "severity": "observation",
+      "title": "Stale two-instance ledger model can post the same event twice",
+      "status": "model-only-not-confirmed-reachable",
+      "files": [
+        {
+          "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyNotifications.kt",
+          "lines": "33-34,77-78"
+        },
+        {
+          "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyNoticeLedger.kt",
+          "lines": "38-61"
+        },
+        {
+          "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BotRuntimeManager.kt",
+          "lines": "35-49,93-108"
+        }
+      ],
+      "detail": "A18 constructs two live BunnyNotifications instances that both load an empty ledger before an event arrives; A then posts once, B posts the same event again (staleDuplicateShows=2). Current single-service ownership + main-looper serialization + current()/ownsWake guards prevent this in A06/A07; treat as a guard for V14 if multi-instance publishing is introduced. A18 assertion now accepts 1..2 so a shared-ledger fix is not misreported as regression."
+    },
+    {
+      "id": "OBS-V14-02",
+      "severity": "observation",
+      "title": "recheck is not a due condition; blocked-notification recovery depends on resident polling or 15-minute recover worker",
+      "status": "design-boundary",
+      "files": [
+        {
+          "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyNotifications.kt",
+          "lines": "139-141"
+        },
+        {
+          "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyBackground.kt",
+          "lines": "34,40-45,58-60"
+        },
+        {
+          "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/BunnyPolling.kt",
+          "lines": "12-24"
+        }
+      ],
+      "detail": "recheck is persisted but excluded from due(); orphan() requires phase failed/stopped. With resident FGS alive, blocked non-pending events back off 5->10->20->30s and pending stays 5s. After process death (not force-stopped), recovery relies on the 15-minute KEEP recover worker (or next launch). A13 verifies blocked->recheck->orphan->restore once. Not a defect; V14 changing cadence/orphan/recover constants must rerun A01/A05/A13/A19 and device recovery timing."
+    },
+    {
+      "id": "OBS-V14-03",
+      "severity": "observation",
+      "title": "Node notice queue has no delivery ack; only startup 24h cleanup and 256 cap",
+      "status": "design-boundary",
+      "files": [
+        {
+          "path": "dsh-go/tooling/android-node-probe/bunny-preview.mjs",
+          "lines": "1473-1485,2165-2169"
+        }
+      ],
+      "detail": "bunny_notice_queue retains rows until next startup cleanup (>24h) or Map eviction at 256; /notifications returns all events every poll; Android bunny_delivery_v1.seen is the sole dedupe barrier. Normal steady state does not duplicate (A08/A14), but ledger loss/corruption/crash-before-flush (A15) exposes replay within 24h. Consider server ack together with DEF-V14-01; otherwise document risk and keep Android ledger durable."
+    }
+  ]
+}

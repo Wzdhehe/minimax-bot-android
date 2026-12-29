@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-29T06:45:40Z",
+  "branch": "qa/v14-notify",
+  "worktree": "/workspace/review/repo-v14",
+  "baselineRef": "origin/fix/v13-combined",
+  "baselineSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "testedSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "v14IntegrationSha": null,
+  "referenceSha": "e0d2a038d575e0e8ae8d1344b3553fdc27fc0918",
+  "referenceMaterialPath": "/workspace/review/ref-v12 (extracted separately; not merged)",
+  "round": "first-round-baseline-only",
+  "toolVersions": {
+    "jdk": "Eclipse Temurin 17.0.21.1+2",
+    "kotlin": "2.4.0 (kotlin-compiler-embeddable, K2JVMCompiler, -jvm-target 17)",
+    "junit": "4.13.2",
+    "hamcrest": "1.3",
+    "okhttp": "4.12.0",
+    "okio": "3.6.0",
+    "orgJson": "20240303",
+    "node": "v22.19.0",
+    "python": "3.11.2",
+    "os": "Linux x86_64 (kernel 5.10.134-18.0.15.lifsea8.x86_64)"
+  },
+  "missingTools": [
+    "flutter",
+    "dart",
+    "Android SDK / Gradle / build-tools / android.jar",
+    "adb",
+    "device or emulator",
+    "sqlite3 CLI",
+    "Preview SQLite native addon"
+  ],
+  "commands": {
+    "full": "cd /workspace/review/repo-v14 && PRODUCT_ROOT=/workspace/review/repo-v14 TOOLCHAIN_DIR=/workspace/review/toolchain bash dsh-go/tooling/bunny-reliability/v14-notify/run-all.sh --with-existing --bench --allow-known-red",
+    "fullWithoutKnownRed": "same without --allow-known-red (expected non-zero while A15 fails)",
+    "a15Minimal": "cd /workspace/review/repo-v14 && PRODUCT_ROOT=/workspace/review/repo-v14 TOOLCHAIN_DIR=/workspace/review/toolchain bash dsh-go/tooling/bunny-reliability/v14-notify/run-all.sh --android-only --only A15",
+    "nodeOnly": "cd /workspace/review/repo-v14 && PRODUCT_SHA=$(git rev-parse HEAD) node dsh-go/tooling/bunny-reliability/v14-notify/node/run-node.mjs \"$PWD\" dsh-go/tooling/bunny-reliability/v14-notify/results/node-results.json"
+  },
+  "results": {
+    "android": {
+      "total": 19,
+      "passed": 18,
+      "failed": 1,
+      "failedIds": [
+        "A15"
+      ],
+      "assertions": 249,
+      "knownRed": [
+        "A15"
+      ],
+      "wallClockMsSum": 13883,
+      "simulatedTimeNote": "A19 advances injected SystemClock.elapsed by 485000 ms (8m5s); not a real wait. Other A cases are immediate except real thread waits in A06/A07/A17.",
+      "resultsFile": "dsh-go/tooling/bunny-reliability/v14-notify/results/android-results.json",
+      "generatedAt": "2026-12-29T06:43:20.135226190Z"
+    },
+    "node": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "assertions": 71,
+      "wallClockMsSum": 791,
+      "simulatedTimeNote": "Injected now/monotonic covers 2026-01-01 onward, forward/backward jumps, DST, 10-minute followup grace; N06 uses real 150ms schedule with 600ms wait.",
+      "resultsFile": "dsh-go/tooling/bunny-reliability/v14-notify/results/node-results.json",
+      "generatedAt": "2026-12-29T06:43:21.064Z"
+    },
+    "existingUnmodified": {
+      "kotlin": {
+        "tests": 24,
+        "exit": 0
+      },
+      "node": {
+        "bunny-schedules.test.mjs": {
+          "pass": 29,
+          "fail": 0,
+          "exit": 0
+        },
+        "schedule.test.mjs": {
+          "pass": 1,
+          "fail": 0,
+          "exit": 0
+        },
+        "test-bunny-continuity.mjs": {
+          "pass": 45,
+          "fail": 0,
+          "exit": 0
+        }
+      },
+      "totalTests": 99,
+      "resultsFile": "dsh-go/tooling/bunny-reliability/v14-notify/results/unmodified-tests.json"
+    }
+  },
+  "benchmarks": {
+    "note": "Host JVM/Node microbenchmarks only; not phone CPU, battery, wakeups or real FPS; same host/fixtures, 1 warmup + 5 runs each; no V13-vs-V14 comparison because V14 integration SHA is not available.",
+    "android": {
+      "file": "dsh-go/tooling/bunny-reliability/v14-notify/results/android-bench.json",
+      "items": [
+        {
+          "name": "BunnyPollCadence.next x2e6",
+          "iterations": 2000000,
+          "medianMs": 4.85527,
+          "minMs": 4.774647,
+          "maxMs": 9.358455
+        },
+        {
+          "name": "BunnyWakePlan.due x2e6",
+          "iterations": 2000000,
+          "medianMs": 1.681836,
+          "minMs": 1.457884,
+          "maxMs": 5.267989
+        },
+        {
+          "name": "BunnyNoticeLedger.update x50k",
+          "iterations": 50000,
+          "medianMs": 48.726904,
+          "minMs": 17.578348,
+          "maxMs": 157.409789
+        }
+      ]
+    },
+    "node": {
+      "file": "dsh-go/tooling/bunny-reliability/v14-notify/results/node-bench.json",
+      "items": [
+        {
+          "name": "schedules.tick 25 reminders x100",
+          "iterations": 2500,
+          "medianMs": 46.62463300000002,
+          "minMs": 44.026387,
+          "maxMs": 61.13524799999999
+        },
+        {
+          "name": "wakeRuntime.checkTime x200k",
+          "iterations": 200000,
+          "medianMs": 3.263974000000019,
+          "minMs": 3.1069180000000074,
+          "maxMs": 14.108204999999998
+        },
+        {
+          "name": "nextDaily x20k",
+          "iterations": 20000,
+          "medianMs": 2482.301195,
+          "minMs": 2415.5955139999996,
+          "maxMs": 2521.4541610000015
+        }
+      ]
+    }
+  },
+  "defects": [
+    "DEF-V14-01"
+  ],
+  "observations": [
+    "OBS-V14-01",
+    "OBS-V14-02",
+    "OBS-V14-03"
+  ],
+  "unverified": [
+    "Flutter/Dart tests and UI panels",
+    "Gradle/APK build and Android SDK/android.jar compilation",
+    "Real Android system broadcasts, AlarmManager, WorkManager, FGS specialUse, Doze/power saver/OEM policies",
+    "Lock screen/Keyguard/USER_PRESENT unlock repost and real ChatNotifier",
+    "POST_NOTIFICATIONS system prompt/channels/notification tap/actions/timeoutAfter",
+    "Real force-kill, reboot, app upgrade, dismiss-notification behavior",
+    "End-to-end bunny-preview.mjs /notifications with real SQLite native addon",
+    "Real accounts, models, cloud/network, paid models, account isolation",
+    "Device battery, CPU, wakeups, FPS"
+  ],
+  "artifacts": {
+    "resultsSha256": {
+      "dsh-go/tooling/bunny-reliability/v14-notify/results/android-results.json": "295daf3b05ca4a4f4230f1f13dc10227c8fb7e6244110794fd8d2da3b78cfcae",
+      "dsh-go/tooling/bunny-reliability/v14-notify/results/node-results.json": "22521f60a538b7938209e413793c0d3c3abb87d803d50d3843f61bab05101094",
+      "dsh-go/tooling/bunny-reliability/v14-notify/results/android-bench.json": "4b9636214140db6c520db600a0a35b07290828d05b1d076ff7912e1ba5f32365",
+      "dsh-go/tooling/bunny-reliability/v14-notify/results/node-bench.json": "ff5adbf0459f5832e019ef898e0a700bb55b89c6915bb1b448212347b323e410",
+      "dsh-go/tooling/bunny-reliability/v14-notify/results/unmodified-tests.json": "e374c06598eb28f0e8ff14f8c57bb01b6db3761606b2a06898c7a47aa58767d2"
+    },
+    "docs": [
+      "docs/research/v14-notify/README.md",
+      "docs/research/v14-notify/00-EXECUTIVE-SUMMARY.md",
+      "docs/research/v14-notify/01-BASELINE-AND-ENV.md",
+      "docs/research/v14-notify/02-RUNTIME-MAP.md",
+      "docs/research/v14-notify/03-STATE-SCHEDULE-TABLE.md",
+      "docs/research/v14-notify/04-TEST-RESULTS.md",
+      "docs/research/v14-notify/05-DEFECTS.md",
+      "docs/research/v14-notify/06-UNVERIFIED-AND-RISKS.md",
+      "docs/research/v14-notify/07-WIRING-REQUIREMENTS.md",
+      "docs/research/v14-notify/defects.json",
+      "docs/research/v14-notify/verification.json"
+    ]
+  }
+}

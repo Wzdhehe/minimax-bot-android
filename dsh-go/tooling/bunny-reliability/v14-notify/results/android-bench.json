@@ -1,0 +1,59 @@
+{
+  "jvm": "17.0.21.1",
+  "productSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "note": "JVM microbenchmark only; not device CPU, battery, wakeups or FPS",
+  "generatedAt": "2026-12-29T06:43:21.923869846Z",
+  "benchmarks": [
+    {
+      "warmups": 1,
+      "maxMs": 9.358455,
+      "name": "BunnyPollCadence.next x2e6",
+      "samplesMs": [
+        9.358455,
+        4.85527,
+        4.932946,
+        4.774647,
+        4.844509
+      ],
+      "checksum": 151568315000,
+      "minMs": 4.774647,
+      "runs": 5,
+      "iterations": 2000000,
+      "medianMs": 4.85527
+    },
+    {
+      "warmups": 1,
+      "maxMs": 5.267989,
+      "name": "BunnyWakePlan.due x2e6",
+      "samplesMs": [
+        5.267989,
+        1.793077,
+        1.681836,
+        1.466018,
+        1.457884
+      ],
+      "checksum": 9975000,
+      "minMs": 1.457884,
+      "runs": 5,
+      "iterations": 2000000,
+      "medianMs": 1.681836
+    },
+    {
+      "warmups": 1,
+      "maxMs": 157.409789,
+      "name": "BunnyNoticeLedger.update x50k",
+      "samplesMs": [
+        157.409789,
+        55.559087,
+        17.578348,
+        19.633879,
+        48.726904
+      ],
+      "checksum": 0,
+      "minMs": 17.578348,
+      "runs": 5,
+      "iterations": 50000,
+      "medianMs": 48.726904
+    }
+  ]
+}

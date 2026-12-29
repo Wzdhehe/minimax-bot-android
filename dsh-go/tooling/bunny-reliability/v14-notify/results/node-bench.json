@@ -1,0 +1,62 @@
+{
+  "generatedAt": "2026-12-29T06:43:37.221Z",
+  "productRoot": "/workspace/review/repo-v14",
+  "productSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "node": "v22.19.0",
+  "note": "Host Node microbenchmark only; not device CPU, battery, wakeups or FPS",
+  "warmups": 1,
+  "runs": 5,
+  "benchmarks": [
+    {
+      "name": "schedules.tick 25 reminders x100",
+      "iterations": 2500,
+      "warmups": 1,
+      "runs": 5,
+      "samplesMs": [
+        61.13524799999999,
+        46.62463300000002,
+        56.23437200000001,
+        44.674030000000016,
+        44.026387
+      ],
+      "medianMs": 46.62463300000002,
+      "minMs": 44.026387,
+      "maxMs": 61.13524799999999,
+      "checksum": 12500
+    },
+    {
+      "name": "wakeRuntime.checkTime x200k",
+      "iterations": 200000,
+      "warmups": 1,
+      "runs": 5,
+      "samplesMs": [
+        14.108204999999998,
+        12.118595999999968,
+        3.1069180000000074,
+        3.2169849999999656,
+        3.263974000000019
+      ],
+      "medianMs": 3.263974000000019,
+      "minMs": 3.1069180000000074,
+      "maxMs": 14.108204999999998,
+      "checksum": 1000000
+    },
+    {
+      "name": "nextDaily x20k",
+      "iterations": 20000,
+      "warmups": 1,
+      "runs": 5,
+      "samplesMs": [
+        2457.49615,
+        2520.793923,
+        2415.5955139999996,
+        2482.301195,
+        2521.4541610000015
+      ],
+      "medianMs": 2482.301195,
+      "minMs": 2415.5955139999996,
+      "maxMs": 2521.4541610000015,
+      "checksum": 176729417040000000
+    }
+  ]
+}
