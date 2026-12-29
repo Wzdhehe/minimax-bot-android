@@ -1,0 +1,97 @@
+{
+  "scenario": "plugin_market_1000_skills_index",
+  "fixture": {
+    "packages": 20,
+    "skillsPerPackage": 50,
+    "pluginSkills": 1000,
+    "builtinSkills": 1,
+    "marketPages": 20,
+    "marketPageSize": 50,
+    "marketEntries": 1000,
+    "data": "synthetic only"
+  },
+  "tools": {
+    "node": "v22.19.0",
+    "bundleSha256": "d4a8ea027940c6689159f0d2e035cf92375e706bfa3dfb8672efd5cd7b350edb"
+  },
+  "seed": {
+    "installMs": 1876.12,
+    "packages": 20,
+    "localSkills": 1000,
+    "builtinSkills": 1,
+    "enabledPlugins": 20,
+    "counters": {
+      "deflateRawSync": 1000,
+      "inflateRawSync": 0
+    }
+  },
+  "marketSeed": {
+    "pages": 20,
+    "entries": 1000,
+    "ms": 50.92
+  },
+  "cleanReopen": {
+    "ms": 13.16,
+    "indexHitPlugins": 20,
+    "indexMissPlugins": 0,
+    "indexHitSkills": 1000,
+    "deflateRawSync": 0,
+    "inflateRawSyncOnList": 0,
+    "viewedSkills": 4,
+    "inflateRawSyncOnView": 4,
+    "listedPackages": 20,
+    "broken": 0
+  },
+  "indexInvalidation": {
+    "ms": 286.63,
+    "tampered": [
+      {
+        "kind": "seal"
+      },
+      {
+        "kind": "body"
+      },
+      {
+        "kind": "version"
+      },
+      {
+        "kind": "seal"
+      },
+      {
+        "kind": "body"
+      }
+    ],
+    "indexHitPlugins": 15,
+    "indexMissPlugins": 5,
+    "indexRepairedPlugins": 5,
+    "recompressedSkills": 250,
+    "localSkillsAfterHeal": 1000,
+    "broken": 0
+  },
+  "sourceBroken": {
+    "ms": 12.94,
+    "brokenPlugins": 1,
+    "hiddenSkills": 50,
+    "listedPackages": 19,
+    "visibleLocalSkills": 950,
+    "versionAction": "unavailable",
+    "versionReason": "broken",
+    "viewError": "SKILL_UNAVAILABLE",
+    "counters": {
+      "deflateRawSync": 0,
+      "inflateRawSync": 0
+    }
+  },
+  "marketCache": {
+    "ms": 14.49,
+    "pagesHit": 20,
+    "entriesHit": 1000,
+    "staleMiss": 1,
+    "malformedMiss": 1,
+    "headRefreshEvictedOldCursor": 1,
+    "freshHeadEntries": 2
+  },
+  "elapsedMs": 2257.26,
+  "startedAt": "2026-12-29T07:32:08.782Z",
+  "pass": true
+}

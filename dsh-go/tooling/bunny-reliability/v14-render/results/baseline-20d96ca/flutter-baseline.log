@@ -1,0 +1,33 @@
+00:00 +0: loading <TEMP>/dsh-go/app/test/bots/bunny_v13_profile_test.dart
+00:00 +0: <TEMP>/dsh-go/app/test/bots/bunny_v13_profile_test.dart: long task mounts the tail lazily and isolates live thinking deltas
+V13 task1000 builds=1115 paints=1599 messages=5 pages=4 hostMs=1167
+V13 thinking10 builds=116 paints=2842 messages=0 pages=0 hostMs=63
+00:01 +1: <TEMP>/dsh-go/app/test/bots/bunny_v13_profile_test.dart: settings round trips preserve a ten thousand row chat
+V13 settings3 builds=7158 paints=9138 messages=0 pages=0 hostMs=1430
+00:04 +2: loading <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart
+00:06 +2: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: covered main route continues worker once, handback=false
+00:08 +3: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: covered main route continues worker once, handback=true
+00:08 +4: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on background without a retry
+00:09 +5: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on takeover without a retry
+00:09 +6: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on mode without a retry
+00:09 +7: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on dispose without a retry
+00:09 +8: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on removed without a retry
+00:10 +9: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: a covered active main turn picks up a web grant without a visible card
+00:10 +10: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: manual, stale and sensitive requests do not block independent generation and remembered Ubuntu
+00:10 +11: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: only an explicitly unissued occupied grant is retried
+00:10 +12: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: expiry after grant revokes once, no re-execution, main=true
+00:11 +13: <TEMP>/dsh-go/app/test/bots/bunny_foreground_test.dart: expiry after grant revokes once, no re-execution, main=false
+00:11 +14: loading <TEMP>/dsh-go/app/test/plugin_compat/v13_performance_test.dart
+00:12 +14: <TEMP>/dsh-go/app/test/plugin_compat/v13_performance_test.dart: cache and identical live head reuse presentation but recheck installation
+00:12 +15: <TEMP>/dsh-go/app/test/plugin_compat/v13_performance_test.dart: 20 saved pages recheck in one host batch without importing any former state
+00:12 +16: <TEMP>/dsh-go/app/test/plugin_compat/v13_performance_test.dart: 1000 connector declarations build visible rows only and dispose without polling
+00:13 +17: loading <TEMP>/dsh-go/app/test/bots/bunny_skill_market_test.dart
+00:15 +17: <TEMP>/dsh-go/app/test/bots/bunny_skill_market_test.dart: runtime capabilities distinguish mixed, unsupported, authorization and setup
+00:16 +18: <TEMP>/dsh-go/app/test/bots/bunny_skill_market_test.dart: first page only, debounced search continues to next page
+00:17 +19: <TEMP>/dsh-go/app/test/bots/bunny_skill_market_test.dart: offline first page stays visible and uses cached next page
+00:17 +20: <TEMP>/dsh-go/app/test/bots/bunny_skill_market_test.dart: scroll loads a page once and stops at the terminal cursor
+00:17 +21: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎

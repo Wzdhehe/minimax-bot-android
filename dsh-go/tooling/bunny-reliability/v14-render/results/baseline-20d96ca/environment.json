@@ -1,0 +1,33 @@
+{
+  "tools": {
+    "node": "v22.19.0",
+    "platform": "linux",
+    "arch": "x64",
+    "release": "5.10.134-18.0.15.lifsea8.x86_64",
+    "cpuModel": "AMD EPYC",
+    "cpuCount": 2,
+    "totalMemMiB": 5120,
+    "git": "git version 2.39.5",
+    "java": null,
+    "androidSdk": false,
+    "adb": null,
+    "fontsProvided": true,
+    "pubCacheProvided": true,
+    "flutter": "Flutter 3.47.9 • channel stable • https://github.com/flutter/flutter.git",
+    "dart": "Tools • Dart 3.13.7 • DevTools 2.60.0",
+    "flutterCommandOk": true
+  },
+  "options": {
+    "repeat": 5,
+    "skipped": [],
+    "baselineFiles": [
+      "test/bots/bunny_v13_profile_test.dart",
+      "test/bots/bunny_foreground_test.dart",
+      "test/plugin_compat/v13_performance_test.dart",
+      "test/bots/bunny_skill_market_test.dart"
+    ],
+    "fontDirProvided": true,
+    "pubCacheProvided": true,
+    "pluginsBundlePresent": true
+  }
+}

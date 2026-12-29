@@ -1,0 +1,2471 @@
+{
+  "repeat": 5,
+  "expectedScenarios": [
+    "chat_10k_variable_height",
+    "large_markdown_isolated",
+    "three_fast_flings",
+    "streaming_updates",
+    "task_1000_events",
+    "todo_expand_keyboard",
+    "return_to_source",
+    "cross_page_manual_takeover_handback",
+    "settings_30_roundtrips",
+    "settings_30_roundtrips_dispose",
+    "keyboard_and_theme_changes",
+    "keyboard_and_theme_changes_dispose"
+  ],
+  "status": "pass",
+  "exitCode": 0,
+  "allPassedText": true,
+  "missingOrShortScenarios": [],
+  "parseErrors": [],
+  "scenarios": {
+    "chat_10k_variable_height": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 182,
+          "median": 199,
+          "max": 231,
+          "samples": [
+            231,
+            203,
+            182,
+            191,
+            199
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 300,
+          "median": 300,
+          "max": 300,
+          "samples": [
+            300,
+            300,
+            300,
+            300,
+            300
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "builds": {
+          "n": 5,
+          "min": 974,
+          "median": 974,
+          "max": 974,
+          "samples": [
+            974,
+            974,
+            974,
+            974,
+            974
+          ]
+        },
+        "paints": {
+          "n": 5,
+          "min": 903,
+          "median": 903,
+          "max": 903,
+          "samples": [
+            903,
+            903,
+            903,
+            903,
+            903
+          ]
+        },
+        "bubbleBuilds": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "homeBuilds": {
+          "n": 5,
+          "min": 2,
+          "median": 2,
+          "max": 2,
+          "samples": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "markdownBuilds": {
+          "n": 5,
+          "min": 2,
+          "median": 2,
+          "max": 2,
+          "samples": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "mountedBubbles": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "messageCount": {
+          "n": 5,
+          "min": 10000,
+          "median": 10000,
+          "max": 10000,
+          "samples": [
+            10000,
+            10000,
+            10000,
+            10000,
+            10000
+          ]
+        },
+        "disposeTransientCallbacks": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "idleFrames60s": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "idleRequests60s": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "observations": {
+        "bigMarkdownKeyMounted": true,
+        "disposeHasScheduledFrame": false
+      }
+    },
+    "large_markdown_isolated": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 214,
+          "median": 375,
+          "max": 482,
+          "samples": [
+            482,
+            389,
+            375,
+            270,
+            214
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "builds": {
+          "n": 5,
+          "min": 641,
+          "median": 641,
+          "max": 641,
+          "samples": [
+            641,
+            641,
+            641,
+            641,
+            641
+          ]
+        },
+        "paints": {
+          "n": 5,
+          "min": 849,
+          "median": 849,
+          "max": 849,
+          "samples": [
+            849,
+            849,
+            849,
+            849,
+            849
+          ]
+        },
+        "markdownBuilds": {
+          "n": 5,
+          "min": 1,
+          "median": 1,
+          "max": 1,
+          "samples": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "markdownWidgets": {
+          "n": 5,
+          "min": 1,
+          "median": 1,
+          "max": 1,
+          "samples": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "markdownChars": {
+          "n": 5,
+          "min": 19203,
+          "median": 19203,
+          "max": 19203,
+          "samples": [
+            19203,
+            19203,
+            19203,
+            19203,
+            19203
+          ]
+        },
+        "markdownBytes": {
+          "n": 5,
+          "min": 19203,
+          "median": 19203,
+          "max": 19203,
+          "samples": [
+            19203,
+            19203,
+            19203,
+            19203,
+            19203
+          ]
+        }
+      },
+      "observations": {}
+    },
+    "three_fast_flings": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 132,
+          "median": 201,
+          "max": 369,
+          "samples": [
+            369,
+            171,
+            201,
+            132,
+            284
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 691,
+          "median": 691,
+          "max": 691,
+          "samples": [
+            691,
+            691,
+            691,
+            691,
+            691
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "min": 44,
+          "median": 44,
+          "max": 44,
+          "samples": [
+            44,
+            44,
+            44,
+            44,
+            44
+          ]
+        },
+        "builds": {
+          "n": 5,
+          "min": 439,
+          "median": 439,
+          "max": 439,
+          "samples": [
+            439,
+            439,
+            439,
+            439,
+            439
+          ]
+        },
+        "paints": {
+          "n": 5,
+          "min": 1125,
+          "median": 1125,
+          "max": 1125,
+          "samples": [
+            1125,
+            1125,
+            1125,
+            1125,
+            1125
+          ]
+        },
+        "bubbleBuilds": {
+          "n": 5,
+          "min": 23,
+          "median": 23,
+          "max": 23,
+          "samples": [
+            23,
+            23,
+            23,
+            23,
+            23
+          ]
+        },
+        "homeBuilds": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "markdownBuilds": {
+          "n": 5,
+          "min": 2,
+          "median": 2,
+          "max": 2,
+          "samples": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "mountedBefore": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "mountedAfter": {
+          "n": 5,
+          "min": 11,
+          "median": 11,
+          "max": 11,
+          "samples": [
+            11,
+            11,
+            11,
+            11,
+            11
+          ]
+        },
+        "offsetAfter": {
+          "n": 5,
+          "min": 1082.8088307689438,
+          "median": 1082.8088307689438,
+          "max": 1082.8088307689438,
+          "samples": [
+            1082.8088307689438,
+            1082.8088307689438,
+            1082.8088307689438,
+            1082.8088307689438,
+            1082.8088307689438
+          ]
+        },
+        "disposeTransientCallbacks": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "idleFrames60s": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "idleRequests60s": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "observations": {
+        "disposeHasScheduledFrame": false
+      }
+    },
+    "streaming_updates": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 3,
+          "median": 4,
+          "max": 9,
+          "samples": [
+            9,
+            5,
+            3,
+            4,
+            4
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 10000,
+          "median": 10000,
+          "max": 10000,
+          "samples": [
+            10000,
+            10000,
+            10000,
+            10000,
+            10000
+          ]
+        },
+        "builds": {
+          "n": 5,
+          "min": 1,
+          "median": 1,
+          "max": 1,
+          "samples": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "paints": {
+          "n": 5,
+          "min": 289,
+          "median": 289,
+          "max": 289,
+          "samples": [
+            289,
+            289,
+            289,
+            289,
+            289
+          ]
+        },
+        "bubbleBuilds": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "homeBuilds": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "draftUpdates": {
+          "n": 5,
+          "min": 10,
+          "median": 10,
+          "max": 10,
+          "samples": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ]
+        },
+        "offsetBefore": {
+          "n": 5,
+          "min": 1100,
+          "median": 1100,
+          "max": 1100,
+          "samples": [
+            1100,
+            1100,
+            1100,
+            1100,
+            1100
+          ]
+        },
+        "disposeTransientCallbacks": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "idleFrames60s": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "idleRequests60s": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "observations": {
+        "disposeHasScheduledFrame": false
+      }
+    },
+    "task_1000_events": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 104,
+          "median": 150,
+          "max": 175,
+          "samples": [
+            104,
+            150,
+            132,
+            175,
+            168
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 128,
+          "median": 128,
+          "max": 128,
+          "samples": [
+            128,
+            128,
+            128,
+            128,
+            128
+          ]
+        },
+        "builds": {
+          "n": 5,
+          "min": 940,
+          "median": 940,
+          "max": 940,
+          "samples": [
+            940,
+            940,
+            940,
+            940,
+            940
+          ]
+        },
+        "paints": {
+          "n": 5,
+          "min": 1327,
+          "median": 1327,
+          "max": 1327,
+          "samples": [
+            1327,
+            1327,
+            1327,
+            1327,
+            1327
+          ]
+        },
+        "bubbleBuilds": {
+          "n": 5,
+          "min": 6,
+          "median": 6,
+          "max": 6,
+          "samples": [
+            6,
+            6,
+            6,
+            6,
+            6
+          ]
+        },
+        "taskPageBuilds": {
+          "n": 5,
+          "min": 2,
+          "median": 2,
+          "max": 2,
+          "samples": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "mountedBubbles": {
+          "n": 5,
+          "min": 6,
+          "median": 6,
+          "max": 6,
+          "samples": [
+            6,
+            6,
+            6,
+            6,
+            6
+          ]
+        },
+        "eventCount": {
+          "n": 5,
+          "min": 1000,
+          "median": 1000,
+          "max": 1000,
+          "samples": [
+            1000,
+            1000,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        "liveCalls": {
+          "n": 5,
+          "min": 10,
+          "median": 10,
+          "max": 10,
+          "samples": [
+            10,
+            10,
+            10,
+            10,
+            10
+          ]
+        },
+        "liveTaskPageBuilds": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "liveBubbleBuilds": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "liveFrames": {
+          "n": 5,
+          "min": 19,
+          "median": 19,
+          "max": 19,
+          "samples": [
+            19,
+            19,
+            19,
+            19,
+            19
+          ]
+        }
+      },
+      "observations": {}
+    },
+    "todo_expand_keyboard": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 80,
+          "median": 138,
+          "max": 170,
+          "samples": [
+            98,
+            138,
+            170,
+            80,
+            148
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 1200,
+          "median": 1200,
+          "max": 1200,
+          "samples": [
+            1200,
+            1200,
+            1200,
+            1200,
+            1200
+          ]
+        },
+        "builds": {
+          "n": 5,
+          "min": 1035,
+          "median": 1035,
+          "max": 1035,
+          "samples": [
+            1035,
+            1035,
+            1035,
+            1035,
+            1035
+          ]
+        },
+        "paints": {
+          "n": 5,
+          "min": 1473,
+          "median": 1473,
+          "max": 1473,
+          "samples": [
+            1473,
+            1473,
+            1473,
+            1473,
+            1473
+          ]
+        },
+        "taskPageBuilds": {
+          "n": 5,
+          "min": 2,
+          "median": 2,
+          "max": 2,
+          "samples": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "todoCount": {
+          "n": 5,
+          "min": 40,
+          "median": 40,
+          "max": 40,
+          "samples": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ]
+        },
+        "chatHeight": {
+          "n": 5,
+          "min": 123.19999999999999,
+          "median": 123.19999999999999,
+          "max": 123.19999999999999,
+          "samples": [
+            123.19999999999999,
+            123.19999999999999,
+            123.19999999999999,
+            123.19999999999999,
+            123.19999999999999
+          ]
+        },
+        "barBottom": {
+          "n": 5,
+          "min": 156.8,
+          "median": 156.8,
+          "max": 156.8,
+          "samples": [
+            156.8,
+            156.8,
+            156.8,
+            156.8,
+            156.8
+          ]
+        },
+        "inputBottom": {
+          "n": 5,
+          "min": 337,
+          "median": 337,
+          "max": 337,
+          "samples": [
+            337,
+            337,
+            337,
+            337,
+            337
+          ]
+        },
+        "residualAfterExpand": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "observations": {}
+    },
+    "return_to_source": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 542,
+          "median": 605,
+          "max": 713,
+          "samples": [
+            713,
+            578,
+            632,
+            605,
+            542
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 4300,
+          "median": 4300,
+          "max": 4300,
+          "samples": [
+            4300,
+            4300,
+            4300,
+            4300,
+            4300
+          ]
+        },
+        "builds": {
+          "n": 5,
+          "min": 6970,
+          "median": 6970,
+          "max": 6970,
+          "samples": [
+            6970,
+            6970,
+            6970,
+            6970,
+            6970
+          ]
+        },
+        "paints": {
+          "n": 5,
+          "min": 8862,
+          "median": 8862,
+          "max": 8862,
+          "samples": [
+            8862,
+            8862,
+            8862,
+            8862,
+            8862
+          ]
+        },
+        "bubbleBuilds": {
+          "n": 5,
+          "min": 64,
+          "median": 64,
+          "max": 64,
+          "samples": [
+            64,
+            64,
+            64,
+            64,
+            64
+          ]
+        },
+        "homeBuilds": {
+          "n": 5,
+          "min": 11,
+          "median": 11,
+          "max": 11,
+          "samples": [
+            11,
+            11,
+            11,
+            11,
+            11
+          ]
+        },
+        "taskPageBuilds": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "requests": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "messageCount": {
+          "n": 5,
+          "min": 1000,
+          "median": 1000,
+          "max": 1000,
+          "samples": [
+            1000,
+            1000,
+            1000,
+            1000,
+            1000
+          ]
+        }
+      },
+      "observations": {
+        "highlightFound": true
+      }
+    },
+    "cross_page_manual_takeover_handback": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 218,
+          "median": 315,
+          "max": 594,
+          "samples": [
+            402,
+            594,
+            291,
+            315,
+            218
+          ]
+        },
+        "manualBlockedGrants": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "handbackGrants": {
+          "n": 5,
+          "min": 1,
+          "median": 1,
+          "max": 1,
+          "samples": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "handbackAllows": {
+          "n": 5,
+          "min": 1,
+          "median": 1,
+          "max": 1,
+          "samples": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "replayGrantsAfterPop": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "observations": {
+        "settingsVisibleDuringHandback": true,
+        "handbackLog": [
+          "grant:worker",
+          "allow:5"
+        ]
+      }
+    },
+    "settings_30_roundtrips": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 2695,
+          "median": 3215,
+          "max": 4912,
+          "samples": [
+            4912,
+            3113,
+            3265,
+            3215,
+            2695
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 63000,
+          "median": 63000,
+          "max": 63000,
+          "samples": [
+            63000,
+            63000,
+            63000,
+            63000,
+            63000
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "min": 630,
+          "median": 630,
+          "max": 630,
+          "samples": [
+            630,
+            630,
+            630,
+            630,
+            630
+          ]
+        },
+        "builds": {
+          "n": 5,
+          "min": 71580,
+          "median": 71580,
+          "max": 71580,
+          "samples": [
+            71580,
+            71580,
+            71580,
+            71580,
+            71580
+          ]
+        },
+        "paints": {
+          "n": 5,
+          "min": 91380,
+          "median": 91380,
+          "max": 91380,
+          "samples": [
+            91380,
+            91380,
+            91380,
+            91380,
+            91380
+          ]
+        },
+        "bubbleBuilds": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "homeBuilds": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "roundtrips": {
+          "n": 5,
+          "min": 30,
+          "median": 30,
+          "max": 30,
+          "samples": [
+            30,
+            30,
+            30,
+            30,
+            30
+          ]
+        },
+        "residualAnimationCycles": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "unvisitedSubpageRequests": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "totalRequests": {
+          "n": 5,
+          "min": 90,
+          "median": 90,
+          "max": 90,
+          "samples": [
+            90,
+            90,
+            90,
+            90,
+            90
+          ]
+        }
+      },
+      "observations": {
+        "requestsByAction": {
+          "files": 30,
+          "spaces": 60
+        },
+        "requestsByOp": {
+          "files:retention": 30,
+          "spaces:skydive": 30,
+          "spaces:ptc": 30
+        }
+      }
+    },
+    "settings_30_roundtrips_dispose": {
+      "runs": 1,
+      "runIndices": [
+        0
+      ],
+      "metrics": {
+        "disposeTransientCallbacks": {
+          "n": 1,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0
+          ]
+        },
+        "idleFrames60s": {
+          "n": 1,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0
+          ]
+        },
+        "idleRequests60s": {
+          "n": 1,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0
+          ]
+        }
+      },
+      "observations": {
+        "disposeHasScheduledFrame": false
+      }
+    },
+    "keyboard_and_theme_changes": {
+      "runs": 5,
+      "runIndices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metrics": {
+        "hostMs": {
+          "n": 5,
+          "min": 136,
+          "median": 157,
+          "max": 201,
+          "samples": [
+            201,
+            147,
+            181,
+            157,
+            136
+          ]
+        },
+        "simMs": {
+          "n": 5,
+          "min": 1600,
+          "median": 1600,
+          "max": 1600,
+          "samples": [
+            1600,
+            1600,
+            1600,
+            1600,
+            1600
+          ]
+        },
+        "themeBuilds": {
+          "n": 5,
+          "min": 3420,
+          "median": 3420,
+          "max": 3420,
+          "samples": [
+            3420,
+            3420,
+            3420,
+            3420,
+            3420
+          ]
+        },
+        "themeBubbleBuilds": {
+          "n": 5,
+          "min": 16,
+          "median": 16,
+          "max": 16,
+          "samples": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        "themeHomeBuilds": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "mountedBubblesDark": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "mountedBubblesLight": {
+          "n": 5,
+          "min": 4,
+          "median": 4,
+          "max": 4,
+          "samples": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "scrollOffsetBefore": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "scrollOffsetDark": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "draftInputBottom": {
+          "n": 5,
+          "min": 489,
+          "median": 489,
+          "max": 489,
+          "samples": [
+            489,
+            489,
+            489,
+            489,
+            489
+          ]
+        },
+        "requestsDuringChanges": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 1,
+          "samples": [
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        },
+        "residualTransientCallbacks": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "observations": {
+        "brightnessDark": "dark",
+        "brightnessLight": "light"
+      }
+    },
+    "keyboard_and_theme_changes_dispose": {
+      "runs": 1,
+      "runIndices": [
+        0
+      ],
+      "metrics": {
+        "disposeTransientCallbacks": {
+          "n": 1,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0
+          ]
+        },
+        "idleFrames60s": {
+          "n": 1,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0
+          ]
+        },
+        "idleRequests60s": {
+          "n": 1,
+          "min": 0,
+          "median": 0,
+          "max": 0,
+          "samples": [
+            0
+          ]
+        }
+      },
+      "observations": {
+        "disposeHasScheduledFrame": false
+      }
+    }
+  },
+  "rawRuns": [
+    {
+      "scenario": "chat_10k_variable_height",
+      "run": 0,
+      "hostMs": 231,
+      "simMs": 300,
+      "frames": 4,
+      "builds": 974,
+      "paints": 903,
+      "bubbleBuilds": 4,
+      "homeBuilds": 2,
+      "markdownBuilds": 2,
+      "mountedBubbles": 4,
+      "messageCount": 10000,
+      "bigMarkdownKeyMounted": true,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "chat_10k_variable_height",
+      "run": 1,
+      "hostMs": 203,
+      "simMs": 300,
+      "frames": 4,
+      "builds": 974,
+      "paints": 903,
+      "bubbleBuilds": 4,
+      "homeBuilds": 2,
+      "markdownBuilds": 2,
+      "mountedBubbles": 4,
+      "messageCount": 10000,
+      "bigMarkdownKeyMounted": true,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "chat_10k_variable_height",
+      "run": 2,
+      "hostMs": 182,
+      "simMs": 300,
+      "frames": 4,
+      "builds": 974,
+      "paints": 903,
+      "bubbleBuilds": 4,
+      "homeBuilds": 2,
+      "markdownBuilds": 2,
+      "mountedBubbles": 4,
+      "messageCount": 10000,
+      "bigMarkdownKeyMounted": true,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "chat_10k_variable_height",
+      "run": 3,
+      "hostMs": 191,
+      "simMs": 300,
+      "frames": 4,
+      "builds": 974,
+      "paints": 903,
+      "bubbleBuilds": 4,
+      "homeBuilds": 2,
+      "markdownBuilds": 2,
+      "mountedBubbles": 4,
+      "messageCount": 10000,
+      "bigMarkdownKeyMounted": true,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "chat_10k_variable_height",
+      "run": 4,
+      "hostMs": 199,
+      "simMs": 300,
+      "frames": 4,
+      "builds": 974,
+      "paints": 903,
+      "bubbleBuilds": 4,
+      "homeBuilds": 2,
+      "markdownBuilds": 2,
+      "mountedBubbles": 4,
+      "messageCount": 10000,
+      "bigMarkdownKeyMounted": true,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "large_markdown_isolated",
+      "run": 0,
+      "hostMs": 482,
+      "simMs": 0,
+      "builds": 641,
+      "paints": 849,
+      "markdownBuilds": 1,
+      "markdownWidgets": 1,
+      "markdownChars": 19203,
+      "markdownBytes": 19203
+    },
+    {
+      "scenario": "large_markdown_isolated",
+      "run": 1,
+      "hostMs": 389,
+      "simMs": 0,
+      "builds": 641,
+      "paints": 849,
+      "markdownBuilds": 1,
+      "markdownWidgets": 1,
+      "markdownChars": 19203,
+      "markdownBytes": 19203
+    },
+    {
+      "scenario": "large_markdown_isolated",
+      "run": 2,
+      "hostMs": 375,
+      "simMs": 0,
+      "builds": 641,
+      "paints": 849,
+      "markdownBuilds": 1,
+      "markdownWidgets": 1,
+      "markdownChars": 19203,
+      "markdownBytes": 19203
+    },
+    {
+      "scenario": "large_markdown_isolated",
+      "run": 3,
+      "hostMs": 270,
+      "simMs": 0,
+      "builds": 641,
+      "paints": 849,
+      "markdownBuilds": 1,
+      "markdownWidgets": 1,
+      "markdownChars": 19203,
+      "markdownBytes": 19203
+    },
+    {
+      "scenario": "large_markdown_isolated",
+      "run": 4,
+      "hostMs": 214,
+      "simMs": 0,
+      "builds": 641,
+      "paints": 849,
+      "markdownBuilds": 1,
+      "markdownWidgets": 1,
+      "markdownChars": 19203,
+      "markdownBytes": 19203
+    },
+    {
+      "scenario": "three_fast_flings",
+      "run": 0,
+      "hostMs": 369,
+      "simMs": 691,
+      "frames": 44,
+      "builds": 439,
+      "paints": 1125,
+      "bubbleBuilds": 23,
+      "homeBuilds": 0,
+      "markdownBuilds": 2,
+      "mountedBefore": 4,
+      "mountedAfter": 11,
+      "offsetAfter": 1082.8088307689438,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "three_fast_flings",
+      "run": 1,
+      "hostMs": 171,
+      "simMs": 691,
+      "frames": 44,
+      "builds": 439,
+      "paints": 1125,
+      "bubbleBuilds": 23,
+      "homeBuilds": 0,
+      "markdownBuilds": 2,
+      "mountedBefore": 4,
+      "mountedAfter": 11,
+      "offsetAfter": 1082.8088307689438,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "three_fast_flings",
+      "run": 2,
+      "hostMs": 201,
+      "simMs": 691,
+      "frames": 44,
+      "builds": 439,
+      "paints": 1125,
+      "bubbleBuilds": 23,
+      "homeBuilds": 0,
+      "markdownBuilds": 2,
+      "mountedBefore": 4,
+      "mountedAfter": 11,
+      "offsetAfter": 1082.8088307689438,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "three_fast_flings",
+      "run": 3,
+      "hostMs": 132,
+      "simMs": 691,
+      "frames": 44,
+      "builds": 439,
+      "paints": 1125,
+      "bubbleBuilds": 23,
+      "homeBuilds": 0,
+      "markdownBuilds": 2,
+      "mountedBefore": 4,
+      "mountedAfter": 11,
+      "offsetAfter": 1082.8088307689438,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "three_fast_flings",
+      "run": 4,
+      "hostMs": 284,
+      "simMs": 691,
+      "frames": 44,
+      "builds": 439,
+      "paints": 1125,
+      "bubbleBuilds": 23,
+      "homeBuilds": 0,
+      "markdownBuilds": 2,
+      "mountedBefore": 4,
+      "mountedAfter": 11,
+      "offsetAfter": 1082.8088307689438,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "streaming_updates",
+      "run": 0,
+      "hostMs": 9,
+      "simMs": 10000,
+      "builds": 1,
+      "paints": 289,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "draftUpdates": 10,
+      "offsetBefore": 1100,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "streaming_updates",
+      "run": 1,
+      "hostMs": 5,
+      "simMs": 10000,
+      "builds": 1,
+      "paints": 289,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "draftUpdates": 10,
+      "offsetBefore": 1100,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "streaming_updates",
+      "run": 2,
+      "hostMs": 3,
+      "simMs": 10000,
+      "builds": 1,
+      "paints": 289,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "draftUpdates": 10,
+      "offsetBefore": 1100,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "streaming_updates",
+      "run": 3,
+      "hostMs": 4,
+      "simMs": 10000,
+      "builds": 1,
+      "paints": 289,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "draftUpdates": 10,
+      "offsetBefore": 1100,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "streaming_updates",
+      "run": 4,
+      "hostMs": 4,
+      "simMs": 10000,
+      "builds": 1,
+      "paints": 289,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "draftUpdates": 10,
+      "offsetBefore": 1100,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "task_1000_events",
+      "run": 0,
+      "hostMs": 104,
+      "simMs": 128,
+      "builds": 940,
+      "paints": 1327,
+      "bubbleBuilds": 6,
+      "taskPageBuilds": 2,
+      "mountedBubbles": 6,
+      "eventCount": 1000,
+      "liveCalls": 10,
+      "liveTaskPageBuilds": 0,
+      "liveBubbleBuilds": 0,
+      "liveFrames": 19
+    },
+    {
+      "scenario": "task_1000_events",
+      "run": 1,
+      "hostMs": 150,
+      "simMs": 128,
+      "builds": 940,
+      "paints": 1327,
+      "bubbleBuilds": 6,
+      "taskPageBuilds": 2,
+      "mountedBubbles": 6,
+      "eventCount": 1000,
+      "liveCalls": 10,
+      "liveTaskPageBuilds": 0,
+      "liveBubbleBuilds": 0,
+      "liveFrames": 19
+    },
+    {
+      "scenario": "task_1000_events",
+      "run": 2,
+      "hostMs": 132,
+      "simMs": 128,
+      "builds": 940,
+      "paints": 1327,
+      "bubbleBuilds": 6,
+      "taskPageBuilds": 2,
+      "mountedBubbles": 6,
+      "eventCount": 1000,
+      "liveCalls": 10,
+      "liveTaskPageBuilds": 0,
+      "liveBubbleBuilds": 0,
+      "liveFrames": 19
+    },
+    {
+      "scenario": "task_1000_events",
+      "run": 3,
+      "hostMs": 175,
+      "simMs": 128,
+      "builds": 940,
+      "paints": 1327,
+      "bubbleBuilds": 6,
+      "taskPageBuilds": 2,
+      "mountedBubbles": 6,
+      "eventCount": 1000,
+      "liveCalls": 10,
+      "liveTaskPageBuilds": 0,
+      "liveBubbleBuilds": 0,
+      "liveFrames": 19
+    },
+    {
+      "scenario": "task_1000_events",
+      "run": 4,
+      "hostMs": 168,
+      "simMs": 128,
+      "builds": 940,
+      "paints": 1327,
+      "bubbleBuilds": 6,
+      "taskPageBuilds": 2,
+      "mountedBubbles": 6,
+      "eventCount": 1000,
+      "liveCalls": 10,
+      "liveTaskPageBuilds": 0,
+      "liveBubbleBuilds": 0,
+      "liveFrames": 19
+    },
+    {
+      "scenario": "todo_expand_keyboard",
+      "run": 0,
+      "hostMs": 98,
+      "simMs": 1200,
+      "builds": 1035,
+      "paints": 1473,
+      "taskPageBuilds": 2,
+      "todoCount": 40,
+      "chatHeight": 123.19999999999999,
+      "barBottom": 156.8,
+      "inputBottom": 337,
+      "residualAfterExpand": 0
+    },
+    {
+      "scenario": "todo_expand_keyboard",
+      "run": 1,
+      "hostMs": 138,
+      "simMs": 1200,
+      "builds": 1035,
+      "paints": 1473,
+      "taskPageBuilds": 2,
+      "todoCount": 40,
+      "chatHeight": 123.19999999999999,
+      "barBottom": 156.8,
+      "inputBottom": 337,
+      "residualAfterExpand": 0
+    },
+    {
+      "scenario": "todo_expand_keyboard",
+      "run": 2,
+      "hostMs": 170,
+      "simMs": 1200,
+      "builds": 1035,
+      "paints": 1473,
+      "taskPageBuilds": 2,
+      "todoCount": 40,
+      "chatHeight": 123.19999999999999,
+      "barBottom": 156.8,
+      "inputBottom": 337,
+      "residualAfterExpand": 0
+    },
+    {
+      "scenario": "todo_expand_keyboard",
+      "run": 3,
+      "hostMs": 80,
+      "simMs": 1200,
+      "builds": 1035,
+      "paints": 1473,
+      "taskPageBuilds": 2,
+      "todoCount": 40,
+      "chatHeight": 123.19999999999999,
+      "barBottom": 156.8,
+      "inputBottom": 337,
+      "residualAfterExpand": 0
+    },
+    {
+      "scenario": "todo_expand_keyboard",
+      "run": 4,
+      "hostMs": 148,
+      "simMs": 1200,
+      "builds": 1035,
+      "paints": 1473,
+      "taskPageBuilds": 2,
+      "todoCount": 40,
+      "chatHeight": 123.19999999999999,
+      "barBottom": 156.8,
+      "inputBottom": 337,
+      "residualAfterExpand": 0
+    },
+    {
+      "scenario": "return_to_source",
+      "run": 0,
+      "hostMs": 713,
+      "simMs": 4300,
+      "builds": 6970,
+      "paints": 8862,
+      "bubbleBuilds": 64,
+      "homeBuilds": 11,
+      "taskPageBuilds": 4,
+      "requests": 4,
+      "messageCount": 1000,
+      "highlightFound": true
+    },
+    {
+      "scenario": "return_to_source",
+      "run": 1,
+      "hostMs": 578,
+      "simMs": 4300,
+      "builds": 6970,
+      "paints": 8862,
+      "bubbleBuilds": 64,
+      "homeBuilds": 11,
+      "taskPageBuilds": 4,
+      "requests": 4,
+      "messageCount": 1000,
+      "highlightFound": true
+    },
+    {
+      "scenario": "return_to_source",
+      "run": 2,
+      "hostMs": 632,
+      "simMs": 4300,
+      "builds": 6970,
+      "paints": 8862,
+      "bubbleBuilds": 64,
+      "homeBuilds": 11,
+      "taskPageBuilds": 4,
+      "requests": 4,
+      "messageCount": 1000,
+      "highlightFound": true
+    },
+    {
+      "scenario": "return_to_source",
+      "run": 3,
+      "hostMs": 605,
+      "simMs": 4300,
+      "builds": 6970,
+      "paints": 8862,
+      "bubbleBuilds": 64,
+      "homeBuilds": 11,
+      "taskPageBuilds": 4,
+      "requests": 4,
+      "messageCount": 1000,
+      "highlightFound": true
+    },
+    {
+      "scenario": "return_to_source",
+      "run": 4,
+      "hostMs": 542,
+      "simMs": 4300,
+      "builds": 6970,
+      "paints": 8862,
+      "bubbleBuilds": 64,
+      "homeBuilds": 11,
+      "taskPageBuilds": 4,
+      "requests": 4,
+      "messageCount": 1000,
+      "highlightFound": true
+    },
+    {
+      "scenario": "cross_page_manual_takeover_handback",
+      "run": 0,
+      "hostMs": 402,
+      "manualBlockedGrants": 0,
+      "handbackGrants": 1,
+      "handbackAllows": 1,
+      "replayGrantsAfterPop": 0,
+      "settingsVisibleDuringHandback": true,
+      "handbackLog": [
+        "grant:worker",
+        "allow:5"
+      ]
+    },
+    {
+      "scenario": "cross_page_manual_takeover_handback",
+      "run": 1,
+      "hostMs": 594,
+      "manualBlockedGrants": 0,
+      "handbackGrants": 1,
+      "handbackAllows": 1,
+      "replayGrantsAfterPop": 0,
+      "settingsVisibleDuringHandback": true,
+      "handbackLog": [
+        "grant:worker",
+        "allow:5"
+      ]
+    },
+    {
+      "scenario": "cross_page_manual_takeover_handback",
+      "run": 2,
+      "hostMs": 291,
+      "manualBlockedGrants": 0,
+      "handbackGrants": 1,
+      "handbackAllows": 1,
+      "replayGrantsAfterPop": 0,
+      "settingsVisibleDuringHandback": true,
+      "handbackLog": [
+        "grant:worker",
+        "allow:5"
+      ]
+    },
+    {
+      "scenario": "cross_page_manual_takeover_handback",
+      "run": 3,
+      "hostMs": 315,
+      "manualBlockedGrants": 0,
+      "handbackGrants": 1,
+      "handbackAllows": 1,
+      "replayGrantsAfterPop": 0,
+      "settingsVisibleDuringHandback": true,
+      "handbackLog": [
+        "grant:worker",
+        "allow:5"
+      ]
+    },
+    {
+      "scenario": "cross_page_manual_takeover_handback",
+      "run": 4,
+      "hostMs": 218,
+      "manualBlockedGrants": 0,
+      "handbackGrants": 1,
+      "handbackAllows": 1,
+      "replayGrantsAfterPop": 0,
+      "settingsVisibleDuringHandback": true,
+      "handbackLog": [
+        "grant:worker",
+        "allow:5"
+      ]
+    },
+    {
+      "scenario": "settings_30_roundtrips",
+      "run": 0,
+      "hostMs": 4912,
+      "simMs": 63000,
+      "frames": 630,
+      "builds": 71580,
+      "paints": 91380,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "roundtrips": 30,
+      "residualAnimationCycles": 0,
+      "unvisitedSubpageRequests": 0,
+      "requestsByAction": {
+        "files": 30,
+        "spaces": 60
+      },
+      "requestsByOp": {
+        "files:retention": 30,
+        "spaces:skydive": 30,
+        "spaces:ptc": 30
+      },
+      "totalRequests": 90
+    },
+    {
+      "scenario": "settings_30_roundtrips",
+      "run": 1,
+      "hostMs": 3113,
+      "simMs": 63000,
+      "frames": 630,
+      "builds": 71580,
+      "paints": 91380,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "roundtrips": 30,
+      "residualAnimationCycles": 0,
+      "unvisitedSubpageRequests": 0,
+      "requestsByAction": {
+        "files": 30,
+        "spaces": 60
+      },
+      "requestsByOp": {
+        "files:retention": 30,
+        "spaces:skydive": 30,
+        "spaces:ptc": 30
+      },
+      "totalRequests": 90
+    },
+    {
+      "scenario": "settings_30_roundtrips",
+      "run": 2,
+      "hostMs": 3265,
+      "simMs": 63000,
+      "frames": 630,
+      "builds": 71580,
+      "paints": 91380,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "roundtrips": 30,
+      "residualAnimationCycles": 0,
+      "unvisitedSubpageRequests": 0,
+      "requestsByAction": {
+        "files": 30,
+        "spaces": 60
+      },
+      "requestsByOp": {
+        "files:retention": 30,
+        "spaces:skydive": 30,
+        "spaces:ptc": 30
+      },
+      "totalRequests": 90
+    },
+    {
+      "scenario": "settings_30_roundtrips",
+      "run": 3,
+      "hostMs": 3215,
+      "simMs": 63000,
+      "frames": 630,
+      "builds": 71580,
+      "paints": 91380,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "roundtrips": 30,
+      "residualAnimationCycles": 0,
+      "unvisitedSubpageRequests": 0,
+      "requestsByAction": {
+        "files": 30,
+        "spaces": 60
+      },
+      "requestsByOp": {
+        "files:retention": 30,
+        "spaces:skydive": 30,
+        "spaces:ptc": 30
+      },
+      "totalRequests": 90
+    },
+    {
+      "scenario": "settings_30_roundtrips",
+      "run": 4,
+      "hostMs": 2695,
+      "simMs": 63000,
+      "frames": 630,
+      "builds": 71580,
+      "paints": 91380,
+      "bubbleBuilds": 0,
+      "homeBuilds": 0,
+      "roundtrips": 30,
+      "residualAnimationCycles": 0,
+      "unvisitedSubpageRequests": 0,
+      "requestsByAction": {
+        "files": 30,
+        "spaces": 60
+      },
+      "requestsByOp": {
+        "files:retention": 30,
+        "spaces:skydive": 30,
+        "spaces:ptc": 30
+      },
+      "totalRequests": 90
+    },
+    {
+      "scenario": "settings_30_roundtrips_dispose",
+      "run": 0,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    },
+    {
+      "scenario": "keyboard_and_theme_changes",
+      "run": 0,
+      "hostMs": 201,
+      "simMs": 1600,
+      "themeBuilds": 3420,
+      "themeBubbleBuilds": 16,
+      "themeHomeBuilds": 4,
+      "mountedBubblesDark": 4,
+      "mountedBubblesLight": 4,
+      "brightnessDark": "dark",
+      "brightnessLight": "light",
+      "scrollOffsetBefore": 0,
+      "scrollOffsetDark": 0,
+      "draftInputBottom": 489,
+      "requestsDuringChanges": 0,
+      "residualTransientCallbacks": 0
+    },
+    {
+      "scenario": "keyboard_and_theme_changes",
+      "run": 1,
+      "hostMs": 147,
+      "simMs": 1600,
+      "themeBuilds": 3420,
+      "themeBubbleBuilds": 16,
+      "themeHomeBuilds": 4,
+      "mountedBubblesDark": 4,
+      "mountedBubblesLight": 4,
+      "brightnessDark": "dark",
+      "brightnessLight": "light",
+      "scrollOffsetBefore": 0,
+      "scrollOffsetDark": 0,
+      "draftInputBottom": 489,
+      "requestsDuringChanges": 1,
+      "residualTransientCallbacks": 0
+    },
+    {
+      "scenario": "keyboard_and_theme_changes",
+      "run": 2,
+      "hostMs": 181,
+      "simMs": 1600,
+      "themeBuilds": 3420,
+      "themeBubbleBuilds": 16,
+      "themeHomeBuilds": 4,
+      "mountedBubblesDark": 4,
+      "mountedBubblesLight": 4,
+      "brightnessDark": "dark",
+      "brightnessLight": "light",
+      "scrollOffsetBefore": 0,
+      "scrollOffsetDark": 0,
+      "draftInputBottom": 489,
+      "requestsDuringChanges": 0,
+      "residualTransientCallbacks": 0
+    },
+    {
+      "scenario": "keyboard_and_theme_changes",
+      "run": 3,
+      "hostMs": 157,
+      "simMs": 1600,
+      "themeBuilds": 3420,
+      "themeBubbleBuilds": 16,
+      "themeHomeBuilds": 4,
+      "mountedBubblesDark": 4,
+      "mountedBubblesLight": 4,
+      "brightnessDark": "dark",
+      "brightnessLight": "light",
+      "scrollOffsetBefore": 0,
+      "scrollOffsetDark": 0,
+      "draftInputBottom": 489,
+      "requestsDuringChanges": 1,
+      "residualTransientCallbacks": 0
+    },
+    {
+      "scenario": "keyboard_and_theme_changes",
+      "run": 4,
+      "hostMs": 136,
+      "simMs": 1600,
+      "themeBuilds": 3420,
+      "themeBubbleBuilds": 16,
+      "themeHomeBuilds": 4,
+      "mountedBubblesDark": 4,
+      "mountedBubblesLight": 4,
+      "brightnessDark": "dark",
+      "brightnessLight": "light",
+      "scrollOffsetBefore": 0,
+      "scrollOffsetDark": 0,
+      "draftInputBottom": 489,
+      "requestsDuringChanges": 0,
+      "residualTransientCallbacks": 0
+    },
+    {
+      "scenario": "keyboard_and_theme_changes_dispose",
+      "run": 0,
+      "disposeTransientCallbacks": 0,
+      "disposeHasScheduledFrame": false,
+      "idleFrames60s": 0,
+      "idleRequests60s": 0
+    }
+  ]
+}

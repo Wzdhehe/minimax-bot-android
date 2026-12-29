@@ -1,0 +1,255 @@
+{
+  "schema": "v14-render-acceptance/1",
+  "label": "v13-baseline-20d96ca",
+  "startedAt": "2026-12-29T07:28:44.682Z",
+  "baselineSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "testedSha": "20d96ca64aa8ca8a4fd682a57f51eddc9b58c2ff",
+  "branch": "qa/v14-render",
+  "baselineIsAncestor": true,
+  "gitError": null,
+  "sourceTree": {
+    "trackedModified": [],
+    "trackedDirty": false,
+    "untrackedCount": 12,
+    "untrackedSample": [
+      "dsh-go/tooling/bunny-reliability/v14-render/flutter/v14_render_acceptance_test.dart",
+      "dsh-go/tooling/bunny-reliability/v14-render/node/market-1000-skills.mjs",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/environment.json",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/flutter-acceptance.log",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/flutter-baseline.log",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/flutter-metrics.json",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/flutter-pub-get.log",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/node-market-1000.json",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/node-market-1000.log",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/report.md",
+      "dsh-go/tooling/bunny-reliability/v14-render/results/baseline-20d96ca/summary.json",
+      "dsh-go/tooling/bunny-reliability/v14-render/run-acceptance.mjs"
+    ]
+  },
+  "tools": {
+    "node": "v22.19.0",
+    "platform": "linux",
+    "arch": "x64",
+    "release": "5.10.134-18.0.15.lifsea8.x86_64",
+    "cpuModel": "AMD EPYC",
+    "cpuCount": 2,
+    "totalMemMiB": 5120,
+    "git": "git version 2.39.5",
+    "java": null,
+    "androidSdk": false,
+    "adb": null,
+    "fontsProvided": true,
+    "pubCacheProvided": true,
+    "flutter": "Flutter 3.47.9 \u2022 channel stable \u2022 https://github.com/flutter/flutter.git",
+    "dart": "Dart 3.13.7",
+    "flutterCommandOk": true
+  },
+  "options": {
+    "repeat": 5,
+    "skipped": [],
+    "baselineFiles": [
+      "test/bots/bunny_v13_profile_test.dart",
+      "test/bots/bunny_foreground_test.dart",
+      "test/plugin_compat/v13_performance_test.dart",
+      "test/bots/bunny_skill_market_test.dart"
+    ],
+    "fontDirProvided": true,
+    "pubCacheProvided": true,
+    "pluginsBundlePresent": true
+  },
+  "commands": [
+    {
+      "cmd": "<FLUTTER> pub get --offline",
+      "cwd": "<TEMP>/dsh-go/app",
+      "status": 69,
+      "signal": null,
+      "error": null,
+      "elapsedMs": 22975,
+      "log": "flutter-pub-get.log"
+    },
+    {
+      "cmd": "<FLUTTER> pub get",
+      "cwd": "<TEMP>/dsh-go/app",
+      "status": 0,
+      "signal": null,
+      "error": null,
+      "elapsedMs": 13959,
+      "log": "flutter-pub-get.log"
+    },
+    {
+      "cmd": "<FLUTTER> test --no-pub -j 1 -r expanded test/bots/bunny_v13_profile_test.dart test/bots/bunny_foreground_test.dart test/plugin_compat/v13_performance_test.dart test/bots/bunny_skill_market_test.dart",
+      "cwd": "<TEMP>/dsh-go/app",
+      "status": 0,
+      "signal": null,
+      "error": null,
+      "elapsedMs": 61089,
+      "log": "flutter-baseline.log"
+    },
+    {
+      "cmd": "<FLUTTER> test --no-pub -j 1 -r expanded --dart-define=V14_REPEAT=5 test/bots/v14_render_acceptance_test.dart",
+      "cwd": "<TEMP>/dsh-go/app",
+      "status": 0,
+      "signal": null,
+      "error": null,
+      "elapsedMs": 75535,
+      "log": "flutter-acceptance.log"
+    },
+    {
+      "cmd": "/usr/local/bin/node <TOOLING>/node/market-1000-skills.mjs --plugins-root <PLUGINS_ROOT> --out <OUT>/node-market-1000.json",
+      "cwd": "<TOOLING>",
+      "status": 0,
+      "signal": null,
+      "error": null,
+      "elapsedMs": 2408,
+      "log": "node-market-1000.log"
+    }
+  ],
+  "stages": {
+    "flutter": {
+      "status": "pass",
+      "pubGet": "ok",
+      "baseline": {
+        "status": "pass",
+        "passedTests": 21,
+        "failedTests": 0,
+        "exitCode": 0,
+        "logFile": "flutter-baseline.log"
+      },
+      "acceptance": {
+        "status": "pass",
+        "exitCode": 0,
+        "logFile": "flutter-acceptance.log",
+        "metricsFile": "flutter-metrics.json",
+        "scenarioNames": [
+          "chat_10k_variable_height",
+          "large_markdown_isolated",
+          "three_fast_flings",
+          "streaming_updates",
+          "task_1000_events",
+          "todo_expand_keyboard",
+          "return_to_source",
+          "cross_page_manual_takeover_handback",
+          "settings_30_roundtrips",
+          "settings_30_roundtrips_dispose",
+          "keyboard_and_theme_changes",
+          "keyboard_and_theme_changes_dispose"
+        ],
+        "missingOrShortScenarios": []
+      }
+    },
+    "node": {
+      "status": "pass",
+      "exitCode": 0,
+      "logFile": "node-market-1000.log",
+      "metricsFile": "node-market-1000.json",
+      "metrics": {
+        "scenario": "plugin_market_1000_skills_index",
+        "fixture": {
+          "packages": 20,
+          "skillsPerPackage": 50,
+          "pluginSkills": 1000,
+          "builtinSkills": 1,
+          "marketPages": 20,
+          "marketPageSize": 50,
+          "marketEntries": 1000,
+          "data": "synthetic only"
+        },
+        "tools": {
+          "node": "v22.19.0",
+          "bundleSha256": "d4a8ea027940c6689159f0d2e035cf92375e706bfa3dfb8672efd5cd7b350edb"
+        },
+        "seed": {
+          "installMs": 1876.12,
+          "packages": 20,
+          "localSkills": 1000,
+          "builtinSkills": 1,
+          "enabledPlugins": 20,
+          "counters": {
+            "deflateRawSync": 1000,
+            "inflateRawSync": 0
+          }
+        },
+        "marketSeed": {
+          "pages": 20,
+          "entries": 1000,
+          "ms": 50.92
+        },
+        "cleanReopen": {
+          "ms": 13.16,
+          "indexHitPlugins": 20,
+          "indexMissPlugins": 0,
+          "indexHitSkills": 1000,
+          "deflateRawSync": 0,
+          "inflateRawSyncOnList": 0,
+          "viewedSkills": 4,
+          "inflateRawSyncOnView": 4,
+          "listedPackages": 20,
+          "broken": 0
+        },
+        "indexInvalidation": {
+          "ms": 286.63,
+          "tampered": [
+            {
+              "kind": "seal"
+            },
+            {
+              "kind": "body"
+            },
+            {
+              "kind": "version"
+            },
+            {
+              "kind": "seal"
+            },
+            {
+              "kind": "body"
+            }
+          ],
+          "indexHitPlugins": 15,
+          "indexMissPlugins": 5,
+          "indexRepairedPlugins": 5,
+          "recompressedSkills": 250,
+          "localSkillsAfterHeal": 1000,
+          "broken": 0
+        },
+        "sourceBroken": {
+          "ms": 12.94,
+          "brokenPlugins": 1,
+          "hiddenSkills": 50,
+          "listedPackages": 19,
+          "visibleLocalSkills": 950,
+          "versionAction": "unavailable",
+          "versionReason": "broken",
+          "viewError": "SKILL_UNAVAILABLE",
+          "counters": {
+            "deflateRawSync": 0,
+            "inflateRawSync": 0
+          }
+        },
+        "marketCache": {
+          "ms": 14.49,
+          "pagesHit": 20,
+          "entriesHit": 1000,
+          "staleMiss": 1,
+          "malformedMiss": 1,
+          "headRefreshEvictedOldCursor": 1,
+          "freshHeadEntries": 2
+        },
+        "elapsedMs": 2257.26,
+        "startedAt": "2026-12-29T07:32:08.782Z",
+        "pass": true
+      }
+    }
+  },
+  "untested": [
+    "Android APK build and Gradle/Kotlin/JVM tests: Java/Android SDK not available in this sandbox",
+    "Android emulator/device: native WebView, permission dialogs, browser lease, notifications not exercised",
+    "Real-device frame timing, input latency, power and system wakeups: host widget-test counters are not device measurements",
+    "Signed release APK, upstream pins, production CI and dependency locks are out of scope and unchanged",
+    "Kotlin/JVM suite blocked: no java binary",
+    "Android device checks blocked: no Android SDK/adb"
+  ],
+  "status": "pass",
+  "finishedAt": "2026-12-29T07:32:11.185Z",
+  "durationMs": 206503
+}
