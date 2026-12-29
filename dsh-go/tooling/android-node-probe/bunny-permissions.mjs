@@ -45,11 +45,13 @@ export function isStructuredPermission(permission) {
 
 export function permissionSourceMatches(recorded, current) {
   return plainObject(recorded) && plainObject(current) &&
-    typeof recorded.kind === 'string' && recorded.kind === current.kind &&
+    ['main','task'].includes(recorded.kind) && recorded.kind === current.kind &&
+    recorded.accountScope === current.accountScope &&
+    (recorded.runId === undefined || recorded.runId === (current.originRunId ?? current.runId)) &&
     typeof recorded.sessionId === 'string' && recorded.sessionId === current.sessionId;
 }
 
-export function createPermissionStore({ db, now = Date.now }) {
+export function createPermissionStore({ db, now = Date.now, scope }) {
   db.exec(`CREATE TABLE IF NOT EXISTS preview_permission_requests (
     request_id TEXT PRIMARY KEY,
     message_id TEXT NOT NULL,
@@ -71,6 +73,28 @@ export function createPermissionStore({ db, now = Date.now }) {
     result_json TEXT,
     completed_at INTEGER
   )`);
+  db.exec("CREATE INDEX IF NOT EXISTS preview_permission_open ON preview_permission_requests(status,expires_at)");
+  const open = db.prepare(`SELECT request_id AS requestId, message_id AS messageId, source_json,
+      expires_at AS expiresAt, digest, target_version AS targetVersion, action, status
+    FROM preview_permission_requests WHERE status='pending' AND expires_at>? ORDER BY expires_at,request_id`);
+  const cancel = db.prepare("UPDATE preview_permission_requests SET status='completed',outcome='queue_cancelled',completed_at=? WHERE request_id=? AND message_id=? AND status='pending'");
+  function visible(record) {
+    return !!record && (!scope || record.source.accountScope === scope());
+  }
+  function pending() {
+    const time=now(), account=scope?.();
+    const result=[];
+    for (const {source_json,...r} of open.all(time)) {
+      const source=JSON.parse(source_json);
+      if (scope && source.accountScope!==account) continue;
+      const {kind,sessionId,runId,turnId}=source;
+      result.push({...r,kind,sessionId,runId,turnId});
+    }
+    return result;
+  }
+  function cancelPending(requestId,messageId) {
+    return cancel.run(now(),requestId,messageId).changes===1;
+  }
   const insert = db.prepare(`INSERT OR IGNORE INTO preview_permission_requests
     (request_id,message_id,schema_version,source_json,action,params_json,digest,target_version,risk,
      created_at,expires_at,status,decision,decision_at,claimed_at,claimed_by_json,outcome,result_json,completed_at)
@@ -125,6 +149,8 @@ export function createPermissionStore({ db, now = Date.now }) {
     if (typeof messageId !== 'string' || !messageId.trim() || messageId.length > 256) throw Error('permission_message_invalid');
     validatePermissionCard(permission);
     if (!Number.isFinite(nowMs)) throw Error('permission_time_invalid');
+    if (scope && (!visible(permission) || !permission.source.runId ||
+        !['main','task'].includes(permission.source.kind))) throw Error('permission_source_mismatch');
     const args = [
       permission.requestId, messageId, permission.schemaVersion, JSON.stringify(permission.source),
       permission.action, JSON.stringify(permission.params), permission.digest, permission.targetVersion,
@@ -146,7 +172,7 @@ export function createPermissionStore({ db, now = Date.now }) {
     if (decision !== 'allow' && decision !== 'deny') throw Error('permission_decision_invalid');
     if (!Number.isFinite(nowMs)) throw Error('permission_time_invalid');
     const row = typeof requestId === 'string' && REQUEST_ID.test(requestId) ? rowToRecord(select.get(requestId)) : null;
-    if (!row) throw Error('permission_missing');
+    if (!visible(row)) throw Error('permission_missing');
     if (row.messageId !== messageId) throw Error('permission_message_mismatch');
     if (row.schemaVersion !== schemaVersion) throw Error('permission_schema_mismatch');
     if (row.digest !== digest) throw Error('permission_digest_mismatch');
@@ -193,7 +219,7 @@ export function createPermissionStore({ db, now = Date.now }) {
     return res.changes ?? 0;
   }
 
-  return Object.freeze({ get, create, claim, revoke, finish, markUncertain, recoverInterrupted });
+  return Object.freeze({ visible, pending, cancelPending, get, create, claim, revoke, finish, markUncertain, recoverInterrupted });
 }
 
 export function projectPermissionAsk(ask, record, nowMs = Date.now()) {
@@ -223,7 +249,7 @@ export function projectPermissionAsk(ask, record, nowMs = Date.now()) {
         permission: merged,
       };
     }
-    if (record.outcome === 'expired') {
+    if (record.status === 'completed' || record.outcome === 'expired') {
       return { ...ask, status: 'skipped', skippedAt: record.completedAt ?? nowMs, permission: merged };
     }
     if (ask.status === 'pending' && Number.isFinite(record.expiresAt) && nowMs >= record.expiresAt) {
@@ -248,6 +274,9 @@ export function permissionReceipt(record, owner, nowMs) {
   return {
     requestId: record.requestId,
     accepted: Boolean(record.decision),
+    status: record.status === 'pending' && nowMs >= record.expiresAt ? 'completed' : record.status,
+    expiresAt: record.expiresAt,
+    ...(record.source.runId ? {originRunId:record.source.runId} : {}),
     decision: record.decision,
     outcome: record.outcome ?? (record.decision ? 'claimed' : nowMs >= record.expiresAt ? 'expired' : 'pending'),
     ...(owner.kind === 'main' && record.claimedBy?.runId ? {id:record.claimedBy.runId} : {}),

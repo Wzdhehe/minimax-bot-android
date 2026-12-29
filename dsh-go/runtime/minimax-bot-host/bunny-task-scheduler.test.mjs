@@ -246,6 +246,7 @@ function createWorld() {
       createPermission: ports.createPermission,
       claimPermission: ports.claimPermission,
       readPermission: options.readPermission,
+      closePermission: options.closePermission,
     });
   }
 
@@ -1594,4 +1595,56 @@ test('wake poll batches all visible states in one query and sees changes immedia
   assert.equal(await s.hasWakeWork(),true);
   assert.equal(reads,2);
   w.rawDb.close();
+});
+
+test('V15 delayed owner A does not block B, cancellation wins against the late answer', async () => {
+  const world=createWorld();
+  const closed=[];
+  world.addTask('task-a');
+  world.addTask('task-b');
+  const s=world.scheduler({concurrency:()=>2,closePermission:r=>closed.push(r.requestId)});
+  await s.kick();
+  assert.equal(world.submissions.length,2);
+  const ids={};
+  for(const item of world.submissions) {
+    const sessionId=item.sessionId;
+    const requestId=ids[sessionId]='perm_bunny-'+sessionId;
+    world.finish(s,item,'completed',{ask:permissionAsk({sessionId,requestId,createdAt:world.now})});
+  }
+  await waitFor(()=>s.listRequests().length===2,'both cards');
+  const pending=(await s.getTask('task-b')).pendingRequest;
+  assert.equal(s.pendingPermissionVersion(pending),pending.version);
+  assert.equal(s.pendingPermissionVersion({...pending,turnId:'other'}),undefined);
+  const owner=world.tasks.getTask.bind(world.tasks);
+  const entered=Promise.withResolvers(), wait=Promise.withResolvers();
+  let hold=true;
+  world.tasks.getTask=async args=>{
+    const view=await owner(args);
+    if(hold && args.sessionId==='task-a') {
+      hold=false;
+      entered.resolve();
+      await wait.promise;
+    }
+    return view;
+  };
+  const late=s.resolvePermission({requestId:ids['task-a'],decision:'allow'});
+  await entered.promise;
+  const b={sessionId:'task-b',requestId:ids['task-b'],decision:'allow'};
+  for(const stale of [{digest:'0'.repeat(64)},{turnId:'other'},{targetVersion:'other'}])
+    await assert.rejects(s.resolvePermission({...b,...stale}),/mismatch/);
+  const replies=await Promise.allSettled([s.resolvePermission(b),s.resolvePermission(b)]);
+  assert.equal(replies.filter(r=>r.status==='fulfilled' && r.value.accepted).length,1);
+  assert.equal(replies.filter(r=>r.status==='rejected' && /closed/.test(r.reason.message)).length,1);
+  assert.equal(world.submissions.length,3);
+  assert.equal(world.submissions[2].sessionId,'task-b');
+  assert.equal(s.pendingPermissionVersion(pending),undefined);
+  assert.equal((await s.getTask('task-a')).pendingRequest.requestId,ids['task-a']);
+  await s.cancelTask('task-a');
+  wait.resolve();
+  await assert.rejects(late,/closed|cancelled/);
+  assert.deepEqual(closed,[ids['task-a']]);
+  assert.equal(world.calls.permissionClaims.length,1);
+  assert.equal(world.submissions.length,3);
+  world.finish(s,world.submissions[2]);
+  await waitFor(async()=> (await s.getTask('task-b')).state==='completed');
 });

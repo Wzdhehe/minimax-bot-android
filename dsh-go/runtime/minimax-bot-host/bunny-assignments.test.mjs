@@ -596,3 +596,20 @@ test('stale creation log with another session id cleans its orphan and reuses th
     assert.equal(world.calls.deleteSessions.includes(orphanId), true);
   } finally { world.close(); }
 });
+
+test('V15 trusted callback sees resolved project, never a missing selector or model authorization', async () => {
+  const w=createWorld();
+  try {
+    w.seedMainRoot();
+    const a=w.wrap(), calls=[];
+    const blocked=(space,caller)=>{ calls.push([space.name,caller]); return false; };
+    await assert.rejects(a.create(baseInput({requestId:'missing',space:'absent'}),blocked));
+    assert.equal(calls.length,0);
+    const input=baseInput({requestId:'gated'});
+    await assert.rejects(a.create(input,blocked),{code:'bunny_assignment_space_unavailable'});
+    assert.deepEqual(calls,[[DEFAULT_INTERNAL_SPACE_NAME,input.callerSessionId]]);
+    assert.equal(w.calls.createSessions.length,0);
+    const task=await a.create(input,(space,caller)=>!!space.id && caller===input.callerSessionId);
+    assert.ok(task.sessionId);
+  } finally { w.close(); }
+});
