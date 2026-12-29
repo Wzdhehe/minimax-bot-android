@@ -1459,3 +1459,7 @@ fix/v13-permission-runtime 的 Node、原生与 Flutter 提交需要成套接入
 ## V13 B 插件性能与资源
 
 基于 59452f24，独立分支 fix/v13-plugin-performance。账号隔离派生索引、按需解压、市场分页及版本批处理、连接器惰性列表。合并时同步重打 mobile.generated.mjs，不提交生成物。首次索引迁移仍需完整解析，1000 项单独进出复测每轮中位增加约 5 ms，GC 后未见市场页面残留。测试范围、限制、真机待测见 [V13 性能报告](qa/v13-plugin-performance.md)。
+
+## V14 CodexB-settings · 设置重组与按需加载
+
+fix/v14-settings 基于 20d96ca6，产品 c51b32b。沿用 BunnyHome 两入口与原 UbuntuPage，主控无需额外接线。隐藏的任务开关与回收站读取移到各自子页。Preview 组合 171 项通过，30 次一级进出隐藏读 90 → 0，新增 30 次本地账号状态读取。ARM64 原生页面和账号切换待验，详见[映射、回归及计时范围](qa/v14-settings.md)。
