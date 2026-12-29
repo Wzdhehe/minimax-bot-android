@@ -1,34 +1,65 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 part of 'bunny_home.dart';
 
+enum _Pane { root, chat, execution, storage, diagnostics }
+
 class _BunnyPreferences extends StatefulWidget {
-  const _BunnyPreferences({required this.home});
+  const _BunnyPreferences({required this.home, this.pane = _Pane.root});
+  final _Pane pane;
   final _BunnyHomeState home;
 
   @override
   State<_BunnyPreferences> createState() => _BunnyPreferencesState();
 }
 
-class _BunnyPreferencesState extends State<_BunnyPreferences> {
+class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => widget.pane == _Pane.execution;
+
   _BunnyHomeState get home => widget.home;
   BunnySettings get prefs => home.settings;
   L10n get l => lookupL10n(Localizations.localeOf(context));
-  bool now = false, busy = false;
-  int archive = 7;
+  bool busy = false;
+  bool? now;
+  int? archive;
+  bool readFailed = false;
+  Future<String?>? account;
+  Future<String?> _accountName() async {
+    try {
+      final status = await accountCall('status');
+      final name = status['activeName'];
+      if (status['authenticated'] == true && name is String && name.trim().isNotEmpty) return name.trim();
+    } catch (_) {
+      // The account route remains available when local status is unavailable.
+    }
+    return null;
+  }
+
   int? retention;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_read());
-    unawaited(_readSkydive());
-    unawaited(_readPtc());
+    switch (widget.pane) {
+      case _Pane.root:
+        account = _accountName();
+      case _Pane.execution:
+        unawaited(_readSkydive());
+        unawaited(_readPtc());
+        unawaited(_read());
+      case _Pane.chat:
+      case _Pane.storage:
+        unawaited(_read());
+      case _Pane.diagnostics:
+        break;
+    }
   }
 
   bool? skydive;
   bool skydiveFailed = false;
 
   Future<void> _readSkydive() async {
+    if (skydiveFailed) setState(() => skydiveFailed = false);
     try {
       final result = await home._taskCall('spaces', {'op': 'skydive'});
       final enabled = result['skydive'] as bool;
@@ -49,7 +80,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
       if (result['skydive'] != value) throw const FormatException();
       if (mounted) setState(() => skydive = value);
     } catch (_) {
-      await _readSkydive();
+      if (mounted) await _readSkydive();
       rethrow;
     }
   });
@@ -58,6 +89,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
   bool ptcFailed = false;
 
   Future<void> _readPtc() async {
+    if (ptcFailed) setState(() => ptcFailed = false);
     try {
       final result = await home._taskCall('spaces', {'op': 'ptc'});
       final enabled = result['ptc'] as bool;
@@ -78,44 +110,50 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
       if (result['ptc'] != value) throw const FormatException();
       if (mounted) setState(() => ptc = value);
     } catch (_) {
-      await _readPtc();
+      if (mounted) await _readPtc();
       rethrow;
     }
   });
 
-  String? version;
+  Future<void> _about() async {
+    String? version;
+    if (Platform.isAndroid) {
+      try {
+        version = await BunnyBrowser.channel.invokeMethod<String>('bunnyVersion');
+      } catch (_) {}
+    }
+    if (mounted && ModalRoute.isCurrentOf(context) == true) {
+      showLicensePage(context: context, applicationName: 'Bunny', applicationVersion: version);
+    }
+  }
+
   Future<void> open(Widget page) async {
     await Navigator.push(context, BunnySlideRoute<void>(builder: (_) => page));
   }
 
   Future<void> _read() async {
-    // Independent platform calls should not delay the local preferences.
-    if (Platform.isAndroid) {
-      unawaited(BunnyBrowser.channel.invokeMethod<String>('bunnyVersion').then((v) {
-        if (mounted && v != version) setState(() => version = v);
-      }).catchError((_) {}));
-    }
-    unawaited(home._filesCall('files', {'op': 'retention'}).then((response) {
-      final value = response['days'] as int?;
-      if (mounted && value != retention) setState(() => retention = value);
-    }).catchError((_) {}));
+    if (readFailed) setState(() => readFailed = false);
     try {
-      final (mode, days) = await (prefs.immediateSend(), prefs.archiveDays()).wait;
-      if (!mounted || (mode == now && days == archive)) return;
-      setState(() {
-        now = mode;
-        archive = days;
-      });
+      switch (widget.pane) {
+        case _Pane.chat:
+          now = await prefs.immediateSend();
+        case _Pane.execution:
+          archive = await prefs.archiveDays();
+        case _Pane.storage:
+          retention = (await home._filesCall('files', {'op': 'retention'}))['days'] as int;
+        default:
+          return;
+      }
     } catch (_) {
-      // Keep defaults if the local store is unavailable.
+      readFailed = true;
     }
+    if (mounted) setState(() {});
   }
 
   bool _builtBusy = false;
   // Values rendered by navigation tiles. Async reads can still rebuild the
   // page while covered, in which case restore the disabled controls on pop.
-  Object get _summaries => (archive, retention, home._themeMode, home.permission,
-      home._mmxReady, home._widgetsEnabled);
+  Object get _summaries => (archive, retention, home._themeMode, home.permission, home._mmxReady, home._widgetsEnabled);
 
   Future<void> _run(Future<void> Function() action, {bool navigating = false}) async {
     if (busy) return;
@@ -193,11 +231,12 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
     if (!mounted || result == null || result == (trash ? retention : archive)) return;
     if (trash) {
       if (result > 0 && !await _confirm('${l.bunnyPrefRetention} · ${_days(result)}', l.bunnyPrefRetentionInfo)) return;
+      if (!mounted) return;
       final response = await home._filesCall('files', {'op': 'setRetention', 'days': result});
       if (response['days'] != result) throw StateError('retention');
       retention = result;
     } else {
-      await home._taskCall('recall', {'op':'archiveDays','archive':result});
+      await home._taskCall('recall', {'op': 'archiveDays', 'archive': result});
       await prefs.setArchiveDays(result);
       archive = result;
       if (mounted && home.mounted) await home._sidebarKey.currentState?.reload();
@@ -206,63 +245,148 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
 
   @override
   Widget build(BuildContext context) {
-    _builtBusy = busy;
+    super.build(context);
+    final locked = _builtBusy = busy;
     final colors = Theme.of(context).colorScheme;
-    Widget section(String title, List<Widget> children) => RepaintBoundary(child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 22, 14, 9),
-          child: Text(
-            title,
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-        ),
-        Material(
-          color: colors.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: colors.outlineVariant.withValues(alpha: .36), width: .6),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (final (i, row) in children.indexed) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    thickness: .5,
-                    indent: 54,
-                    endIndent: 16,
-                    color: colors.outlineVariant.withValues(alpha: .5),
-                  ),
-                row,
+    Widget section(String title, List<Widget> children) => RepaintBoundary(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title.isEmpty)
+            const SizedBox(height: 12)
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 22, 14, 9),
+              child: Text(
+                title,
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+          Material(
+            color: colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: colors.outlineVariant.withValues(alpha: .36), width: .6),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, row) in children.indexed) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: .5,
+                      indent: 54,
+                      endIndent: 16,
+                      color: colors.outlineVariant.withValues(alpha: .5),
+                    ),
+                  row,
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
-    ));
+        ],
+      ),
+    );
     Widget tile(
       String id,
       IconData icon,
       String title, {
       String? value,
       Future<void> Function()? action,
-      bool destructive = false,
+      bool enabled = true,
     }) => ListTile(
       key: Key('bunny.models.$id'),
-      leading: Icon(icon, size: 21, color: destructive ? colors.error : colors.onSurfaceVariant),
+      leading: Icon(icon, size: 21, color: colors.onSurfaceVariant),
       minLeadingWidth: 22,
       minTileHeight: 54,
-      textColor: destructive ? colors.error : null,
       title: Text(title, style: const TextStyle(fontSize: 15)),
       subtitle: value != null ? Text(value, maxLines: 2, overflow: TextOverflow.ellipsis) : null,
       trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.outline),
-      onTap: busy ? null : () => _run(action ?? () => home._setting(id), navigating: true),
+      onTap: locked || !enabled ? null : () => _run(action ?? () => home._setting(id), navigating: true),
     );
+    final tr = home.label;
+    final chatTitle = tr('聊天偏好', 'Chat preferences');
+    final storageTitle = tr('存储管理', 'Storage management');
+    final diagnosticsTitle = tr('诊断与反馈', 'Diagnostics and feedback');
+    Future<void> pane(_Pane target) => open(_BunnyPreferences(home: home, pane: target));
+    final retry = readFailed
+        ? TextButton.icon(
+            onPressed: _read,
+            icon: const Icon(Icons.refresh),
+            label: Text(tr('读取失败，点按重试', 'Could not load. Tap to retry')),
+          )
+        : null;
+    if (widget.pane == _Pane.execution) {
+      return Column(
+        children: [
+          ?retry,
+          section(tr('任务偏好', 'Task preferences'), [
+            tile(
+              'archive',
+              Icons.archive_outlined,
+              l.bunnyPrefArchive,
+              value: archive == null ? '—' : _days(archive!),
+              enabled: archive != null,
+              action: () => _chooseDays(false),
+            ),
+            SwitchListTile.adaptive(
+              key: const Key('bunny.preferences.skydive'),
+              secondary: const Icon(Icons.bolt_outlined),
+              title: const Text('Skydive'),
+              subtitle: skydiveFailed
+                  ? TextButton(
+                      onPressed: _readSkydive,
+                      child: Text(
+                        Localizations.localeOf(context).languageCode == 'zh'
+                            ? '读取失败，点按重试'
+                            : 'Could not load. Tap to retry',
+                      ),
+                    )
+                  : Text(
+                      Localizations.localeOf(context).languageCode == 'zh'
+                          ? '浏览器和手机操控优先合并多步操作，仍需按原规则审批'
+                          : 'Prefer grouped browser and phone steps. Existing approvals still apply.',
+                    ),
+              value: skydive ?? false,
+              onChanged: busy || skydive == null || skydiveFailed ? null : _setSkydive,
+            ),
+            SwitchListTile.adaptive(
+              key: const Key('bunny.preferences.ptc'),
+              secondary: const Icon(Icons.data_object),
+              title: Text(
+                Localizations.localeOf(context).languageCode == 'zh'
+                    ? '程序化工具调用（PTC）'
+                    : 'Programmatic tool calling (PTC)',
+              ),
+              subtitle: ptcFailed
+                  ? TextButton(
+                      onPressed: _readPtc,
+                      child: Text(
+                        Localizations.localeOf(context).languageCode == 'zh'
+                            ? '读取失败，点按重试'
+                            : 'Could not load. Tap to retry',
+                      ),
+                    )
+                  : Text(
+                      Localizations.localeOf(context).languageCode == 'zh' ? '允许脚本批量读取已授权的数据。关闭后仍可离线计算。独立于 Skydive。' : 'Let scripts batch authorized reads. Offline calculations remain available when off. Independent of Skydive.',
+                    ),
+              value: ptc ?? false,
+              onChanged: busy || ptc == null || ptcFailed ? null : _setPtc,
+            ),
+          ]),
+          const SizedBox(height: 20),
+        ],
+      );
+    }
+    final title = switch (widget.pane) {
+      _Pane.chat => chatTitle,
+      _Pane.storage => storageTitle,
+      _Pane.diagnostics => diagnosticsTitle,
+      _ => l.bunnyPrefSettings,
+    };
     final surface = Scaffold(
-      appBar: AppBar(title: Text(l.bunnyPrefSettings)),
+      appBar: AppBar(title: Text(title)),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -270,45 +394,35 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
             child: ListView(
               key: const Key('bunny.preferences.sections'),
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-              addRepaintBoundaries: false, // Each section already has one.
+              addRepaintBoundaries: false,
               children: [
-                  section(l.bunnyNavAccount, [
-                    tile(
-                      'account',
-                      Icons.account_circle_outlined,
-                      'MiniMax ${l.bunnyNavAccount}',
-                      action: () async {
-                        await Navigator.push(
-                          context,
-                          BunnySlideRoute<void>(
-                            builder: (_) => const MobileAccountPage(),
-                          ),
-                        );
-                      },
-                    ),
-                  ]),
-                  section(l.bunnyPrefModels, [
-                    tile('models', Icons.layers_outlined, l.bunnyNavModels, action: home._models),
-                    tile('providers', Icons.dns_outlined, l.bunnyPrefProvider, value: home.label('可选 · 自备 API Key','Optional · bring your own API key')),
-                    tile('mmx', Icons.movie_filter_outlined, l.bunnyNavMedia),
-                  ]),
-                  section(home.label('聊天偏好', 'Chat preferences'), [
-                    tile('asr', Icons.graphic_eq_rounded, l.bunnyNavVoice, value: home._asrSummary),
+                ?retry,
+                if (widget.pane == _Pane.chat)
+                  section(tr('消息与展示', 'Messages and display'), [
                     SwitchListTile.adaptive(
                       key: const Key('bunny.preferences.widgets'),
-                      secondary:const Icon(Icons.insights_outlined),
-                      title:Text(home.label('交互式可视化','Interactive visualizations')),
-                      subtitle:Text(home.label('在回答中展示可操作的图表、演示和交互组件。','Show interactive charts, demos and controls in replies.')),
-                      value:home._widgetsEnabled,
-                      onChanged:busy?null:(enabled) async {
-                        if (busy) return;
-                        setState(()=>busy=true);
-                        try {
-                          await home._setWidgets(enabled);
-                        }catch(_){
-                          if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(home.label('保存失败','Could not save'))));
-                        }finally{if(mounted)setState(()=>busy=false);}
-                      },
+                      secondary: const Icon(Icons.insights_outlined),
+                      title: Text(home.label('交互式可视化', 'Interactive visualizations')),
+                      subtitle: Text(
+                        home.label('在回答中展示可操作的图表、演示和交互组件。', 'Show interactive charts, demos and controls in replies.'),
+                      ),
+                      value: home._widgetsEnabled,
+                      onChanged: busy
+                          ? null
+                          : (enabled) async {
+                              if (busy) return;
+                              setState(() => busy = true);
+                              try {
+                                await home._setWidgets(enabled);
+                              } catch (_) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context)
+                                      .showSnackBar(SnackBar(content: Text(home.label('保存失败', 'Could not save'))));
+                                }
+                              } finally {
+                                if (mounted) setState(() => busy = false);
+                              }
+                            },
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -323,8 +437,9 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                               ButtonSegment(value: false, label: Text(l.bunnyPrefWait)),
                               ButtonSegment(value: true, label: Text(l.bunnyPrefNow)),
                             ],
-                            selected: {now},
-                            onSelectionChanged: busy
+                            selected: {?now},
+                            emptySelectionAllowed: now == null,
+                            onSelectionChanged: busy || now == null
                                 ? null
                                 : (v) => _run(() async {
                                     await prefs.setImmediateSend(v.single);
@@ -333,81 +448,102 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            now ? l.bunnyPrefNowInfo : l.bunnyPrefWaitInfo,
+                            now == null
+                                ? '—'
+                                : now!
+                                ? l.bunnyPrefNowInfo
+                                : l.bunnyPrefWaitInfo,
                             style: TextStyle(fontSize: 12, height: 1.5, color: colors.onSurfaceVariant),
                           ),
                         ],
                       ),
                     ),
-                    tile('notifications', Icons.notifications_none_rounded, l.bunnyNoticesTitle),
+                  ]),
+                if (widget.pane == _Pane.storage)
+                  section(l.bunnyPrefStorage, [
+                    tile('history', Icons.manage_search_rounded, l.bunnyHistoryTitle),
                     tile(
-                      'theme',
-                      Icons.brightness_6_outlined,
-                      l.bunnyPrefTheme,
-                      value: home._themeModeLabel(home._themeMode),
+                      'retention',
+                      Icons.auto_delete_outlined,
+                      l.bunnyPrefRetention,
+                      enabled: retention != null,
+                      value: retention == null ? '—' : _days(retention!),
+                      action: () => _chooseDays(true),
+                    ),
+                    tile('cache', Icons.cleaning_services_outlined, l.bunnyPrefCache, action: _cleanCache),
+                  ]),
+                if (widget.pane == _Pane.diagnostics)
+                  section(home.label('诊断', 'Diagnostics'), [
+                    PerformanceTile(
+                      bunnyLog.performance,
+                      () => bunnyLog.sample(force: true),
+                      zh: Localizations.localeOf(context).languageCode == 'zh',
+                    ),
+                    tile(
+                      'diagnostics',
+                      Icons.description_outlined,
+                      home.label('导出诊断日志', 'Export diagnostics'),
+                      action: () => exportBunnyLog(context, runtimeTrace: home.client._diagnostics),
                     ),
                   ]),
-                  section(l.bunnyNavAgent, [
-                    tile(
-                      'archive',
-                      Icons.archive_outlined,
-                      l.bunnyPrefArchive,
-                      value: _days(archive),
-                      action: () => _chooseDays(false),
+                if (widget.pane == _Pane.root) ...[
+                  section('', [
+                    FutureBuilder<String?>(
+                      future: account,
+                      builder: (_, snapshot) => tile(
+                        'account',
+                        Icons.account_circle_outlined,
+                        'MiniMax ${l.bunnyNavAccount}',
+                        value: snapshot.connectionState == ConnectionState.done ? snapshot.data : null,
+                        action: () async {
+                          await open(const MobileAccountPage());
+                          if (!mounted) return;
+                          setState(() {
+                            account = _accountName();
+                          });
+                        },
+                      ),
                     ),
+                  ]),
+                  section(l.bunnyPrefModels, [
+                    tile('models', Icons.layers_outlined, l.bunnyNavModels, action: home._models),
+                    tile(
+                      'providers',
+                      Icons.dns_outlined,
+                      tr('自定义供应商', 'Custom providers'),
+                      value: tr('可选 · 自备 API Key', 'Optional · bring your own API key'),
+                    ),
+                    tile('mmx', Icons.movie_filter_outlined, l.bunnyNavMedia),
+                  ]),
+                  section('Bunny', [
+                    tile('chat', Icons.chat_bubble_outline, chatTitle, action: () => pane(_Pane.chat)),
                     tile(
                       'execution',
                       Icons.account_tree_outlined,
                       l.bunnyExecExecution,
-                      action: () => open(BunnyExecutionPage(call: home._taskCall)),
+                      action: () => open(
+                        BunnyExecutionPage(
+                          call: home._taskCall,
+                          preferences: _BunnyPreferences(home: home, pane: _Pane.execution),
+                        ),
+                      ),
                     ),
                     tile('notes', Icons.bookmarks_outlined, l.bunnyNotesTitle, action: home._openNotes),
                     tile(
                       'permission',
                       Icons.shield_outlined,
-                      l.bunnyNavPermission,
+                      tr('权限与安全', 'Permissions and security'),
                       value: bunnyPermissionTitle(context, home.permission),
                       action: home._choosePermission,
                     ),
-                    tile(
-                      'tools',
-                      Icons.handyman_outlined,
-                      l.bunnyNavTools,
-                      action: () => open(BunnySettingsPage(settings: prefs, tools: home._toolState, toolsOnly: true)),
-                    ),
-                    SwitchListTile.adaptive(
-                      key: const Key('bunny.preferences.skydive'),
-                      secondary: const Icon(Icons.bolt_outlined),
-                      title: const Text('Skydive'),
-                      subtitle: skydiveFailed
-                          ? TextButton(onPressed: _readSkydive, child: Text(Localizations.localeOf(context).languageCode == 'zh' ? '读取失败，点按重试' : 'Could not load. Tap to retry'))
-                          : Text(Localizations.localeOf(context).languageCode == 'zh'
-                              ? '浏览器和手机操控优先合并多步操作，仍需按原规则审批'
-                              : 'Prefer grouped browser and phone steps. Existing approvals still apply.'),
-                      value: skydive ?? false,
-                      onChanged: busy || skydive == null || skydiveFailed ? null : _setSkydive,
-                    ),
-                    SwitchListTile.adaptive(
-                      key: const Key('bunny.preferences.ptc'),
-                      secondary: const Icon(Icons.data_object),
-                      title: Text(Localizations.localeOf(context).languageCode == 'zh'
-                          ? '程序化工具调用（PTC）' : 'Programmatic tool calling (PTC)'),
-                      subtitle: ptcFailed
-                          ? TextButton(onPressed: _readPtc, child: Text(Localizations.localeOf(context).languageCode == 'zh' ? '读取失败，点按重试' : 'Could not load. Tap to retry'))
-                          : Text(Localizations.localeOf(context).languageCode == 'zh'
-                              ? '允许脚本批量读取已授权的数据。关闭后仍可离线计算。独立于 Skydive。'
-                              : 'Let scripts batch authorized reads. Offline calculations remain available when off. Independent of Skydive.'),
-                      value: ptc ?? false,
-                      onChanged: busy || ptc == null || ptcFailed ? null : _setPtc,
-                    ),
                   ]),
-                  section(l.bunnyNavDevice, [
+                  section(tr('工具与扩展', 'Tools and extensions'), [
                     if (Theme.of(context).platform == TargetPlatform.android &&
                         const bool.fromEnvironment('BUNNY_PREVIEW')) ...[
                       tile(
                         'pluginMarket',
                         Icons.extension_outlined,
-                        l.bunnyNavPlugins,
+                        tr('插件与技能', 'Plugins and skills'),
                         action: () => open(mobileMarket(MobileAdmin(home._taskCall))),
                       ),
                       tile(
@@ -422,7 +558,8 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                         ),
                       ),
                       tile(
-                        'searchBackend', Icons.travel_explore_outlined,
+                        'searchBackend',
+                        Icons.travel_explore_outlined,
                         Localizations.localeOf(context).languageCode == 'zh' ? '联网搜索' : 'Web search',
                         action: () => open(const BunnySearchSettings()),
                       ),
@@ -433,38 +570,52 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> {
                         action: () => open(const BunnyBrowserSettings()),
                       ),
                     ],
-                    tile('ubuntu', Icons.terminal_rounded, l.ubuntuTitle, action: () => open(const UbuntuPage())),
-                  ]),
-                  section(l.bunnyPrefStorage, [
-                    tile('history', Icons.manage_search_rounded, l.bunnyHistoryTitle),
                     tile(
-                      'retention',
-                      Icons.auto_delete_outlined,
-                      l.bunnyPrefRetention,
-                      value: retention == null ? '—' : _days(retention!),
-                      action: () => _chooseDays(true),
-                    ),
-                    tile('cache', Icons.cleaning_services_outlined, l.bunnyPrefCache, action: _cleanCache),
-                  ]),
-                  section(home.label('诊断', 'Diagnostics'), [
-                    PerformanceTile(bunnyLog.performance, () => bunnyLog.sample(force: true),
-                      zh: Localizations.localeOf(context).languageCode == 'zh'),
-                    tile('diagnostics', Icons.description_outlined,
-                      home.label('导出诊断日志', 'Export diagnostics'),
-                      action: () => exportBunnyLog(context, runtimeTrace: home.client._diagnostics),
+                      'tools',
+                      Icons.handyman_outlined,
+                      tr('更多工具', 'More tools'),
+                      action: () => open(BunnySettingsPage(settings: prefs, tools: home._toolState, toolsOnly: true)),
                     ),
                   ]),
-                  section(l.bunnyNavAbout, [
+                  section(tr('系统与性能', 'System and performance'), [
+                    tile(
+                      'ubuntu',
+                      Icons.terminal_rounded,
+                      tr('执行环境', 'Execution environment'),
+                      action: () => open(const UbuntuPage()),
+                    ),
+                    tile(
+                      'notifications',
+                      Icons.notifications_none_rounded,
+                      tr('后台与通知', 'Background and notifications'),
+                    ),
+                    tile('storage', Icons.storage_outlined, storageTitle, action: () => pane(_Pane.storage)),
+                  ]),
+                  section(l.bunnyNavGeneral, [
+                    tile(
+                      'theme',
+                      Icons.brightness_6_outlined,
+                      tr('外观', 'Appearance'),
+                      value: home._themeModeLabel(home._themeMode),
+                    ),
+                    tile('asr', Icons.graphic_eq_rounded, l.bunnyNavVoice, value: home._asrSummary),
+                  ]),
+                  section(tr('支持', 'Support'), [
+                    tile(
+                      'support',
+                      Icons.monitor_heart_outlined,
+                      diagnosticsTitle,
+                      action: () => pane(_Pane.diagnostics),
+                    ),
                     tile(
                       'licenses',
                       Icons.info_outline_rounded,
-                      l.bunnyNavLicense,
-                      value: version,
-                      action: () async {
-                        showLicensePage(context: context, applicationName: 'Bunny', applicationVersion: version);
-                      },
+                      tr('关于 Bunny', 'About Bunny'),
+                      value: l.bunnyNavLicense,
+                      action: _about,
                     ),
                   ]),
+                ],
               ],
             ),
           ),
@@ -485,8 +636,11 @@ class _SettingsProviderPort extends NativeBotProviders {
   }
 
   Future<MbotProviderCatalog> _track(Future<MbotProviderCatalog> result) {
-    _writes.add(result.then<void>((_) { changed = true; },
-        onError: (Object _, StackTrace _) {})); // original future reports errors to editor
+    _writes.add(
+      result.then<void>((_) {
+        changed = true;
+      }, onError: (Object _, StackTrace _) {}),
+    ); // original future reports errors to editor
     return result;
   }
 
@@ -498,6 +652,5 @@ class _SettingsProviderPort extends NativeBotProviders {
   Future<MbotProviderCatalog> delete(String id) => _track(super.delete(id));
 
   @override
-  Future<MbotProviderCatalog> selectDefault(String id, String model) =>
-      _track(super.selectDefault(id, model));
+  Future<MbotProviderCatalog> selectDefault(String id, String model) => _track(super.selectDefault(id, model));
 }

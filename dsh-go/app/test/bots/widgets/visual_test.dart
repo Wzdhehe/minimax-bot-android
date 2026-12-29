@@ -258,12 +258,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bunny.preferences')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bunny.models.chat')));
+    await tester.pumpAndSettle();
     final tile = find.byKey(const Key('bunny.preferences.widgets'));
     await tester.ensureVisible(tile);
     await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(client.state['widgetsEnabled'], false);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.textContaining('离线演示'), findsOneWidget);

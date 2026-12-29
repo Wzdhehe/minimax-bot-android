@@ -31,8 +31,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bunny.models.assistant')), findsNothing);
     expect(find.byKey(const Key('bunny.models.mmx')), findsOneWidget);
+    expect(find.text('自定义供应商'), findsOneWidget);
+    final voice = find.byKey(const Key('bunny.models.asr'));
+    await tester.scrollUntilVisible(voice, 300, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
     expect(find.text('语音输入'), findsOneWidget);
-    expect(find.text('管理供应商'), findsOneWidget);
+    final execution = find.byKey(const Key('bunny.models.execution'));
+    await tester.scrollUntilVisible(execution, -300, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(execution);
+    await tester.pumpAndSettle();
     final toggle = find.byKey(const Key('bunny.preferences.skydive'));
     final sections = find.descendant(
       of: find.byKey(const Key('bunny.preferences.sections')),
@@ -54,20 +62,27 @@ void main() {
     expect(ptc, isFalse);
     expect(enabled, isTrue);
     expect(tester.widget<SwitchListTile>(ptcTile).value, isFalse);
-    expect(await settings.immediateSend(), isFalse);
-    await tester.scrollUntilVisible(find.text('立即发送'), -300, scrollable: sections);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('立即发送'));
-    await tester.pumpAndSettle();
-    expect(await settings.immediateSend(), isTrue);
     final archive = find.byKey(const Key('bunny.models.archive'));
-    await tester.scrollUntilVisible(archive, 300, scrollable: sections);
+    await tester.scrollUntilVisible(archive, -300, scrollable: sections);
     await tester.pumpAndSettle();
     await tester.tap(archive);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bunny.days.14')));
     await tester.pumpAndSettle();
     expect(await settings.archiveDays(), 14);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final chat = find.byKey(const Key('bunny.models.chat'));
+    await tester.ensureVisible(chat);
+    await tester.pumpAndSettle();
+    await tester.tap(chat);
+    await tester.pumpAndSettle();
+    expect(await settings.immediateSend(), isFalse);
+    await tester.scrollUntilVisible(find.text('立即发送'), 300, scrollable: sections);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('立即发送'));
+    await tester.pumpAndSettle();
+    expect(await settings.immediateSend(), isTrue);
   });
 
   test('bunny effort sorting is weak to strong and keeps unknown levels', () {
