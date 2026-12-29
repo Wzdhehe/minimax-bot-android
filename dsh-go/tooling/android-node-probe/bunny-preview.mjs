@@ -1101,7 +1101,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     const {messages, nextCursor} = await session.history({ limit:30, before });
     return {messages: messages.map(hydrate), nextCursor};
   }
-  const active = () => current ? {id:current.id,read:current.read,widgetDraft:widgets.preview(current),progress:current.progress??0,projectCreated:!!current.projectCreated} : null;
+  const active = () => current ? {id:current.id,read:current.read,
+    activity:current.activity ?? (current.recentActivity?.until>Date.now() ? current.recentActivity.value : null),
+    widgetDraft:widgets.preview(current),progress:current.progress??0,projectCreated:!!current.projectCreated} : null;
   const permission = () => {
     const saved = api.readBunnySetting(store.db, 'preview.permission')?.value;
     return PERMISSIONS.includes(saved) ? saved : 'default';

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
 import 'bunny_permission_panel.dart';
+import 'bunny_activity.dart';
 import 'widgets/message.dart';
 import 'plugin_compat/mobile_pages.dart';
 import 'plugin_compat/mobile_bridge.dart';
@@ -660,6 +661,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   bool busy = false, failed = false, sending = false, waiting = false, activeRead = false;
   bool loadingOlder = false, uploading = false, recording = false, transcribing = false;
   String? _activeId;
+  final _activity = ValueNotifier<BunnyActivity?>(null);
   int _progressCount = 0;
   String? _lastProjectTurn;
   bool _localTurnAuthorized = false;
@@ -1010,6 +1012,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _mountedRows.clear();
     _rowCache.clear();
     _showJumpToBottom.dispose();
+    _activity.dispose();
     _widgetDraft.dispose();
     super.dispose();
   }
@@ -1241,6 +1244,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         waiting = activeId != null;
         activeRead = active is Map && active['read'] == true;
         _activeId = activeId;
+        _activity.value = activeId != null && active is Map ? bunnyActivity(active['activity']) : null;
         _progressCount = active is Map && active['progress'] is int ? active['progress'] as int : 0;
         sending = false;
         busy = false;
@@ -1401,6 +1405,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           await _load(reconnect: false);
           return;
         }
+        _activity.value = active is Map ? bunnyActivity(active['activity']) : null;
         final preview=active is Map ? active['widgetDraft'] as String? : null;
         final hadPreview = _widgetDraft.value?.isNotEmpty == true;
         _widgetDraft.value = preview;
@@ -1944,6 +1949,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       messages.add(optimistic);
       selectedId = null;
       sending = true;
+      _activity.value = null;
       waiting = true;
       activeRead = false;
       _activeId = null;
@@ -2200,6 +2206,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           };
         }
       }
+      _activity.value = null;
       waiting = true;
       _activeId ??= result['id'] as String?;
     });
@@ -4277,7 +4284,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                             } else if (requestEntry is BunnyTaskInboxEntry) {
                                               child = _taskRequestBubble(requestEntry);
                                             } else if (row['_thinking'] == true) {
-                                              child = const BunnyThinkingBubble();
+                                              child = ValueListenableBuilder<BunnyActivity?>(
+                                                valueListenable: _activity,
+                                                builder: (_, activity, _) => BunnyThinkingBubble(activity: activity),
+                                              );
                                             } else if (i < tail.length && row['_stream'] == true) {
                                               child = ValueListenableBuilder<String?>(
                                                 valueListenable: _widgetDraft,
@@ -4412,21 +4422,22 @@ class _MeasureSizeState extends State<_MeasureSize> {
 }
 
 class BunnyThinkingBubble extends StatelessWidget {
-  const BunnyThinkingBubble({super.key, this.agent = false});
+  const BunnyThinkingBubble({super.key, this.agent = false, this.activity});
+  final BunnyActivity? activity;
   final bool agent;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final text = zh ? '正在思考' : 'Thinking';
+    final text = zh ? (activity?.$1 ?? '正在思考') : (activity?.$2 ?? 'Thinking');
     return Padding(
       key: const Key('bunny.thinking'),
       padding: EdgeInsets.symmetric(vertical: agent ? 10 : 12),
       child: Row(children: [
         const BunnyArt(key: Key('bunny.thinking.avatar'), avatar: true),
         const SizedBox(width: 8),
-        Flexible(child: Text(text, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant))),
+        Flexible(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant))),
         const SizedBox(width: 6),
         const BunnyThinkingDots(),
       ]),

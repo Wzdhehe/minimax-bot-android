@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
 import 'bunny_permission_panel.dart';
+import 'bunny_activity.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -308,7 +309,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     if (eventsChanged || hadLive || _live != null) _rebuildTimeline();
   }
 
+  BunnyActivity? _taskActivity;
+
   void _rebuildTimeline() {
+    _taskActivity = bunnyTaskActivity(_events);
     _timeline.value = bunnyBuildTaskTimeline([..._events, ?_live]);
   }
 
@@ -583,6 +587,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       _task = null;
       _rows = null;
       _events.clear();
+      _taskActivity = null;
       _live = null;
       _timeline.live.value = null;
       _timeline.value = const [];
@@ -1213,7 +1218,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         BunnyChildrenPanel(task: task, call: widget.call, refresh: _load),
       if (task.state == 'completed' && task.turnId != null && task.latestSeq > 0 && !_hasMore)
         BunnyReviewPanel(task: task, call: widget.call, refresh: _load),
-      if (task.state == 'running' && !_hasMore) const BunnyThinkingBubble(agent: true),
+      if (task.state == 'running' && !_hasMore) BunnyThinkingBubble(agent: true, activity: _taskActivity),
       if (_hasMore || _moreError != null)
         Padding(
           padding: const EdgeInsets.only(top: 10),

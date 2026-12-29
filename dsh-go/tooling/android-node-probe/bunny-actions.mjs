@@ -1206,12 +1206,29 @@ export async function coordinate(run, options, markRead) {
     frames.trace?.finish(options.signal?.aborted?'aborted':'failed',error);
     throw error;
   } finally {
+    delete run.activity;
+    delete run.recentActivity;
     run.widgetDraft=null;
     await frames.children?.close();
     options.progress?.close();
     frames.pages?.clear();
     if (frames.close) await frames.close();
   }
+}
+
+// Only project public operation codes and approved task titles into progress.
+const publicTools=new Set(('assignment_create assignment_stop assignment_cancel assignment_send assignment_summary assignment_replan '+
+  'session_list session_get session_messages task task_append task_output task_stop web_search web_fetch browser phone_flow '+
+  'search_files read_attachment read_deliverable run_code mmx cron_create work_ledger remember bunny_task_space_create '+
+  'bunny_task_space_context_read ubuntu_exec ubuntu_skill').split(' '));
+function activity(tool,grant) {
+  if(!publicTools.has(tool)) return {tool:'tool'};
+  if(['assignment_stop','assignment_cancel','assignment_send'].includes(tool)){
+    if(!grant)return {tool:'prepare_'+tool};
+    const title=safeText(grant.params?.title,48).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').trim();
+    return title ? {tool,title} : {tool};
+  }
+  return {tool};
 }
 
 async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turnFacts, hasSpace, toolRuntime, mobileSkills, client, input, signal, check, files, onPermissionOutcome, usage, sessionId, createTask, chief, publish, schedules, notes, recall, checkpoint, progress, onUsage, onToolCall, onThinking, onThinkingProgress, onStepText, code, children, helpers }, markRead, frames) {
@@ -1354,6 +1371,7 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
     let result;
     let outcome;
     if (run.permission.allow) {
+      if(run.role!=='task')run.activity=activity(run.permission.action,run.permission);
       try {
         if(isRemote(run.permission.action)){
           const grant=run.permission;
@@ -1445,6 +1463,11 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       input.at(-1).content = 'The user denied permission for this action; it was not executed. Do not retry unless asked.\nUser reply: ' +
         input.at(-1).content;
     }
+    if(outcome==='executed' && run.activity && ['assignment_stop','assignment_cancel','assignment_send'].includes(run.activity.tool)){
+      // Short operations can finish between polls. Keep a bounded receipt, never a stale running label.
+      run.recentActivity={until:Date.now()+2000,value:{...run.activity,done:true}};
+    }
+    delete run.activity;
     if (outcome !== 'denied') onPermissionOutcome?.(run.permission.requestId, outcome,
       (isRemote(run.permission.action)||isWeb(run.permission.action))?JSON.stringify({ok:outcome==='executed'}):result);
     run.permissionResultOutcome = outcome;
@@ -2159,6 +2182,12 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       if(run.webDenied) continue stepsLoop;
       if(index && agent==='task' && run.takeSteering && await steer()) continue stepsLoop;
       const action=actions[index];
+      const visible=!depth && agent==='assistant';
+      if(visible){
+        delete run.recentActivity;
+        run.activity=activity(action.name);
+      }
+      try {
       // Canonicalize before permission signatures, planning or replay.
       if(action.name==='skill_run'){
         if(agent!=='task'||depth||!run.ubuntu?.tools.some(t=>t.name==='ubuntu_skill'))throw Error('tool_not_allowed');
@@ -2742,6 +2771,9 @@ async function coordinateTurn(run, { checkClaim, discoveries, refitHistory, turn
       messages.push({ role: 'assistant', content: assistantText(), toolCall: { id: action.id, name: action.name, args: action.params } });
       messages.push({ role: 'tool', toolCallId: action.id, name: action.name,
         content:agent==='task' ? pages.store(action.name,result) : result });
+      } finally {
+        if(visible)delete run.activity;
+      }
       }
       roundHint=budget?.hint??'';
     }

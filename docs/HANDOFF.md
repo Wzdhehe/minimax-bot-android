@@ -3,6 +3,12 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V14 当前动作（fix/v14-activity，基于 20d96ca6）
+
+参考官方 local-runtime-v2 的 assignment/orchestration/activity.service.ts 对工具活动的处理。Android 主聊复用 state/progress 的 active.activity，仅传公开操作码和经过滤的获批任务标题。暂停、取消、追加成功后两秒内可在下一次采样看到回执，结束回合时清除。任务页取最近 64 条事件中尚未结束的工具，优先已有展示描述。无可用动作时仍显示正在思考。无新增轮询、动画、模型调用或审批策略变更。
+
+验收入口为 android-node-probe/test-bunny-activity.mjs 与 app/test/bots/bunny_activity_test.dart。真机需核对快速操作可能在两次刷新间结束、长标题折行、拒绝与失败、切换会话和后台恢复。尚未打包或实测手机功耗。
+
 ## V13 联合候选（fix/v13-combined）
 
 59452f24 合入 A d8d12274、B c6ee2a8e、C 12b46d16。详见 docs/qa/v13-{permission-runtime,plugin-performance,chat-polish}.md。解决聊天生命周期冲突。原先切到设置时移除浏览器监听，交还控制后不能立即发起待处理授权。新增 handback=true 用例在 413c21a2 复现空调用，修复后前台交还触发一次原生授权和一次版本绑定的提交。仅可见聊天更新页面，后台、手动接管、敏感操作与 Android 原生保护仍保留。
