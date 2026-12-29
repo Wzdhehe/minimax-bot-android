@@ -303,6 +303,10 @@ void main() {
     for (final mode in ['auto', 'bypassPermissions']) {
       expect(bunnyBrowserAutomatic(mode, permission(q), q), isTrue);
       expect(bunnyBrowserAutomatic(mode, permission(nav), nav), isTrue);
+      const scoped = 'Browser · https://example.org/docs\n允许本会话在此站点阅读、滚动、点击、搜索、选择、导航和控制播放？页面文字将发给任务模型。';
+      expect(bunnyBrowserAutomatic(mode, permission(scoped), scoped), isTrue);
+      final sensitive = scoped.replaceFirst('/docs', '/%6cogin');
+      expect(bunnyBrowserAutomatic(mode, permission(sensitive), sensitive), isFalse);
       final login = nav.replaceFirst('/docs', '/login');
       expect(bunnyBrowserAutomatic(mode, permission(login), login), isFalse);
       const vision = "Browser · 图标定位\n允许发送当前公开网页的图标截图给 p / m 识别一次？";
@@ -375,4 +379,34 @@ void main() {
     expect(BunnyBrowser.state.value?['task'],'b');
     BunnyBrowser.acceptState({'revision':103});
   });
+  test('queued approval revalidates FIFO turn before submitting, account change cancels it', () async {
+    for (final switchAccount in [false, true]) {
+      var approved = 0, submitted = 0;
+      final base = switchAccount ? 1100 : 1000;
+      final waiting = {
+        'accountEpoch': 'one', 'task': 'A', 'revision': base,
+        'waiting': [{'task': 'B', 'request': 'b', 'turn': 'turnB'}],
+      };
+      messenger.setMockMethodCallHandler(BunnyBrowser.channel, (call) async {
+        if (call.method == 'browserState') return waiting;
+        if (call.method == 'browserApprove' && ++approved == 1) return 'queued';
+        return true;
+      });
+      final future = BunnyBrowser.approve('B', 'b', 'q', () => true, () async { submitted++; });
+      await Future<void>.delayed(Duration.zero);
+      expect(submitted, 0);
+      BunnyBrowser.acceptState({...waiting, 'task': null, 'nextRequest': 'D', 'revision': base+1});
+      expect(submitted, 0);
+      BunnyBrowser.acceptState({...waiting, 'task': null, 'accountEpoch': switchAccount ? 'two' : 'one',
+        'nextRequest': 'b', 'revision': base+2});
+      if (switchAccount) {
+        await expectLater(future, throwsStateError);
+        expect(submitted, 0);
+      } else {
+        await future;
+        expect(submitted, 1);
+      }
+    }
+  });
+
 }

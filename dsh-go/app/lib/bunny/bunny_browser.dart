@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -19,6 +20,8 @@ class BunnyBrowser {
   static const channel = MethodChannel('minimax/bot-settings');
   static const _events = MethodChannel('minimax/browser-events');
   static final state = ValueNotifier<Map?>(null);
+  // Also observable when there is no page yet. Never retain URLs in queue events.
+  static final queue = ValueNotifier<Map?>(null);
   static bool _started = false;
   static int _revision = -1;
   // Retain only a bounded in-memory host summary, never URLs or page text.
@@ -32,8 +35,16 @@ class BunnyBrowser {
     if (revision is! int || revision <= _revision) return;
     _revision = revision;
     final old=state.value;
+    final epoch = next?['accountEpoch'];
+    final changedAccount = queue.value?['accountEpoch'] != epoch;
+    if (changedAccount) _closed.clear();
+    queue.value = epoch == null ? null : {
+      for (final key in ['accountEpoch', 'task', 'ownerTurn', 'ownerRequest', 'manual', 'handback',
+        'revision', 'waiting', 'nextRequest', 'canCollapse', 'suspended', 'mounted', 'phase'])
+        key: next?[key],
+    };
     final prior=old?['task'];
-    if (prior is String && next?['task']!=prior) {
+    if (!changedAccount && prior is String && next?['task']!=prior) {
       final url=old?['committedUrl'] ?? old?['pendingUrl'];
       final host=url is String ? Uri.tryParse(url)?.host : old?['host'];
       _closed.remove(prior);
@@ -119,6 +130,37 @@ class BunnyBrowser {
     }
   }
 
+  static Future<bool> cancelWait(Map entry, String accountEpoch) async =>
+      await channel.invokeMethod<bool>('browserCancelWait', {
+        'accountEpoch': accountEpoch, 'task': entry['task'], 'turn': entry['turn'], 'id': entry['request'],
+      }) == true;
+
+  static Future<void> _awaitTurn(String task, String id, bool Function() valid) async {
+    final initial = await channel.invokeMapMethod('browserState');
+    _update(initial);
+    final epoch = initial?['accountEpoch'];
+    final ready = Completer<void>();
+    void changed() {
+      if (ready.isCompleted) return;
+      final snapshot = queue.value;
+      final pending = snapshot?['waiting'];
+      if (epoch == null || snapshot?['accountEpoch'] != epoch || !valid() || pending is! List ||
+          !pending.whereType<Map>().any((e) => e['task'] == task && e['request'] == id)) {
+        ready.completeError(StateError('expired'));
+      } else if (snapshot?['task'] == null && snapshot?['nextRequest'] == id &&
+          snapshot?['phase'] != 'paused') {
+        ready.complete();
+      }
+    }
+    queue.addListener(changed);
+    try {
+      changed();
+      await ready.future.timeout(const Duration(seconds: 60));
+    } finally {
+      queue.removeListener(changed);
+    }
+  }
+
   static Future<void> approve(
     String task,
     String id,
@@ -128,11 +170,22 @@ class BunnyBrowser {
     bool automatic = false,
   }) async {
     if (!valid()) throw StateError('expired');
-    final response = await channel.invokeMethod('browserApprove', {
+    Future<dynamic> request() => channel.invokeMethod('browserApprove', {
       'task': task, 'id': id, 'question': question, if (automatic) 'automatic': true,
     });
+    var response = await request();
+    if (!automatic && response == 'queued') {
+      try {
+        await _awaitTurn(task, id, valid);
+        if (!valid()) throw StateError('expired');
+        response = await request();
+      } catch (_) {
+        await channel.invokeMethod('browserRevoke', {'id': id});
+        rethrow;
+      }
+    }
     if (automatic && response == 'occupied') throw BunnyBrowserOccupied();
-    if (automatic && response != true) throw StateError('browser_unavailable');
+    if (response != true) throw StateError('browser_unavailable');
     try {
       if (!valid()) throw StateError('expired');
       await submit();
@@ -535,7 +588,7 @@ bool bunnyBrowserAutomatic(String mode, BunnyTaskRequest r, String question) {
       .hasMatch(question)) {
     return true;
   }
-  final url = RegExp(r'^Browser · (https://[a-zA-Z0-9.-]+(?:[/?][!-~]*)?)\n允许此任务打开网页、读取可见内容并滚动？页面文字将发给任务模型。$')
+  final url = RegExp(r'^Browser · (https://[a-zA-Z0-9.-]+(?:[/?][!-~]*)?)\n(?:允许此任务打开网页、读取可见内容并滚动|允许本会话在此站点阅读、滚动、点击、搜索、选择、导航和控制播放)？页面文字将发给任务模型。$')
       .firstMatch(question)
       ?.group(1);
   if (url == null || url.length > 320) return false;
