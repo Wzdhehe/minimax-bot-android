@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'bunny_poll_policy.dart';
+import 'bunny_v17_reads.dart';
 import 'bunny_chat_recovery.dart';
 import 'bunny_mmx.dart';
 import 'plugin_compat/mmx_dispatch.dart' show automaticGeneration;
@@ -89,6 +90,9 @@ const _jumpToBottomThreshold = 280.0;
 class BunnyClient {
   static const _native = MethodChannel('minimax/bot-runtime');
   final _http = HttpClient()..findProxy = (_) => 'DIRECT';
+  final _reads = BunnyReadTransport();
+  bool _rediscover = false;
+  int get readEpoch => _reads.epoch;
   Uri? _base;
   String? _auth;
 
@@ -158,19 +162,20 @@ class BunnyClient {
 
   Future<void> _connect() async {
     _checkOpen();
+    _reads.reset();
     _base = null;
     _auth = null;
-    await _native.invokeMethod<void>('start');
+    await _native.invokeMethod<void>('start').timeout(const Duration(seconds: 10));
     _checkOpen();
     // The previous run may still be draining after a provider edit.
     // Wait only on a read. Never replay a message, a probe or a write.
-    var service = await _native.invokeMapMethod<String, dynamic>('descriptor');
+    var service = await _native.invokeMapMethod<String, dynamic>('descriptor').timeout(const Duration(seconds: 10));
     for (var i = 0; service == null && i < 100; i++) {
       _checkOpen();
-      final status = await _native.invokeMapMethod<String, dynamic>('status');
+      final status = await _native.invokeMapMethod<String, dynamic>('status').timeout(const Duration(seconds: 10));
       if (!const {'stopping', 'starting', 'ready'}.contains(status?['phase'])) break;
       await _retryDescriptor();
-      service = await _native.invokeMapMethod<String, dynamic>('descriptor');
+      service = await _native.invokeMapMethod<String, dynamic>('descriptor').timeout(const Duration(seconds: 10));
     }
     _checkOpen();
     final url = service?['baseUrl'];
@@ -183,12 +188,37 @@ class BunnyClient {
     }
     _base = Uri.parse(url);
     _auth = 'Bearer $token';
+    _rediscover = false;
   }
 
-  Future<BunnyData> call(String action, [BunnyData? body]) =>
-      _trace(action, () => _request(action, body));
+  Future<BunnyData> call(String action, [BunnyData? body]) {
+    final read = body == null
+        ? const {'state', 'progress', 'task/inbox'}.contains(action)
+        : const {'history', 'task'}.contains(action);
+    if (!read) return _trace(action, () => _request(action, body));
+    final args = body == null ? null : Map<String, dynamic>.of(body);
+    return _trace(action, () async {
+      _checkOpen();
+      final budget = Stopwatch()..start();
+      const deadline = Duration(seconds: 11);
+      // A failed connection is rediscovered on the next read only. Never
+      // replay the previous request, especially a write with unknown outcome.
+      if (_rediscover || _connecting != null) {
+        await connect().timeout(deadline);
+        _checkOpen();
+      }
+      final epoch = readEpoch;
+      try {
+        return await _reads.run(action, args, deadline - budget.elapsed,
+            (http) => _request(action, args, reader: http, epoch: epoch));
+      } on IOException {
+        if (epoch == readEpoch) _rediscover = true;
+        rethrow;
+      }
+    });
+  }
 
-  Future<BunnyData> _request(String action, BunnyData? body) async {
+  Future<BunnyData> _request(String action, BunnyData? body, {HttpClient? reader, int? epoch}) async {
     if (action == 'send' && body != null) {
       try {
         final zone = await const MethodChannel('dsh/app').invokeMethod<String>('getTimeZoneId');
@@ -199,9 +229,13 @@ class BunnyClient {
         // Some hosts have no Android clock bridge.
       }
     }
-    final request = await _http
+    final request = await (reader ?? _http)
         .openUrl(body == null ? 'GET' : 'POST', _base!.resolve('/bunny/$action'))
         .timeout(const Duration(seconds: 10));
+    if (reader != null && epoch != readEpoch) {
+      request.abort();
+      throw const HttpException('Stale read');
+    }
     request.followRedirects = false;
     request.headers.set('Authorization', _auth!);
     if (body != null) {
@@ -211,6 +245,9 @@ class BunnyClient {
     final response = await request.close().timeout(const Duration(seconds: 60));
     final data = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
+      if (reader != null && epoch == readEpoch && (response.statusCode == 401 || response.statusCode == 403)) {
+        _rediscover = true;
+      }
       Object? code;
       if (response.statusCode != 409) bunnyLog.record(action, 'failed', http: response.statusCode);
       if (response.statusCode == 409) {
@@ -336,6 +373,7 @@ class BunnyClient {
     _retry?.cancel();
     final signal = _delay;
     if (signal != null && !signal.isCompleted) signal.complete();
+    _reads.reset();
     _http.close(force: true);
   }
 }
