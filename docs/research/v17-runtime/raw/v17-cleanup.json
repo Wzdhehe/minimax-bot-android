@@ -1,0 +1,121 @@
+{
+ "meta": {
+  "tool": "bunny-reliability/v17-runtime/run.mjs",
+  "root": "D:\\Bunny-V17\\MCode03\\src",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "seed": 20261107,
+  "warmup": 1,
+  "repeats": 5,
+  "startedAt": "2026-12-30T09:07:37.118Z",
+  "timeKinds": {
+   "virtual": "deterministic scenario clocks (1_800_000_000_000 ms epoch)",
+   "wall": "host process wall clock; not Android frame rate or battery proxy",
+   "static": "source inspection with file:line anchors",
+   "inferred": "derived from source when no runtime could execute"
+  },
+  "finishedAt": "2026-12-30T09:07:37.471Z"
+ },
+ "phases": {
+  "cleanup": {
+   "mode": "fresh throwaway SQLite DB; proposed cleanup SQL verified",
+   "checks": [
+    {
+     "name": "expired-pending-deleted",
+     "ok": true
+    },
+    {
+     "name": "unexpired-pending-retained",
+     "ok": true
+    },
+    {
+     "name": "claimed-inflight-retained-past-expiry",
+     "ok": true
+    },
+    {
+     "name": "executed-created",
+     "ok": true
+    },
+    {
+     "name": "executed-receipt-retained",
+     "ok": true
+    },
+    {
+     "name": "denied-receipt-retained",
+     "ok": true
+    },
+    {
+     "name": "revoked-retained",
+     "ok": true
+    },
+    {
+     "name": "schedules-untouched-by-prune",
+     "ok": true
+    },
+    {
+     "name": "no-foreign-keys-to-permissions",
+     "ok": true
+    },
+    {
+     "name": "unexpired-still-claimable-after-prune",
+     "ok": true
+    },
+    {
+     "name": "claimed-recoverable-after-prune",
+     "ok": true
+    },
+    {
+     "name": "executed-outcome-intact",
+     "ok": true
+    },
+    {
+     "name": "expired-missing-action-rejected",
+     "ok": true
+    },
+    {
+     "name": "revoked-late-claim-closed",
+     "ok": true
+    },
+    {
+     "name": "denied-late-claim-closed",
+     "ok": true
+    },
+    {
+     "name": "overbroad-delete-would-lose-protected-rows",
+     "ok": true
+    },
+    {
+     "name": "schedule-fires-once-after-prune",
+     "ok": true
+    }
+   ],
+   "counts": {
+    "beforeRows": 6,
+    "deleted": 1,
+    "afterRows": 5,
+    "claimedRecovered": 2,
+    "executedCreated": true,
+    "revoked": true,
+    "schedBefore": {
+     "origins": 0,
+     "schedules": 1,
+     "receipts": 1
+    },
+    "schedAfter": {
+     "origins": 0,
+     "schedules": 1,
+     "receipts": 1
+    },
+    "overbroadBefore": 4,
+    "overbroad": {
+     "wouldDelete": 4,
+     "lostClaimed": true,
+     "lostExecuted": true,
+     "rollbackRestored": true
+    },
+    "scheduleFired": true
+   }
+  }
+ }
+}

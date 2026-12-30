@@ -1,0 +1,868 @@
+{
+ "meta": {
+  "tool": "bunny-reliability/v17-runtime/run.mjs",
+  "root": "D:\\Bunny-V17\\MCode03\\src",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "seed": 20261107,
+  "warmup": 1,
+  "repeats": 5,
+  "startedAt": "2026-12-30T09:02:12.079Z",
+  "timeKinds": {
+   "virtual": "deterministic scenario clocks (1_800_000_000_000 ms epoch)",
+   "wall": "host process wall clock; not Android frame rate or battery proxy",
+   "static": "source inspection with file:line anchors",
+   "inferred": "derived from source when no runtime could execute"
+  },
+  "finishedAt": "2026-12-30T09:07:12.514Z"
+ },
+ "phases": {
+  "idle": {
+   "mode": "idle",
+   "durationMs": 300000,
+   "actualMs": 300190,
+   "seed": 20261107,
+   "startedAt": "2026-12-30T09:02:12.324Z",
+   "finishedAt": "2026-12-30T09:07:12.514Z",
+   "ops": {
+    "notifications": 0,
+    "inbox": 0,
+    "permissionsCreated": 0,
+    "permissionPendingQueries": 0,
+    "expiredClaimAttempts": 0,
+    "expiredClaimsRejected": 0,
+    "reportsDelivered": 0,
+    "schedulesCreated": 0,
+    "scheduleTicks": 0,
+    "noticesAdded": 0,
+    "mainQuestionsAdded": 0,
+    "fixtureFilesCreated": 0,
+    "fixtureFilesDeleted": 0,
+    "cacheCycles": 0,
+    "cacheUnpackRemoved": 0
+   },
+   "fixture": {
+    "dbRowsInserted": {
+     "preview_messages": 0,
+     "bunny_task_runtime": 0
+    },
+    "ops": 1,
+    "filesCreated": 0,
+    "mapTasks": 1,
+    "mainQuestions": 0,
+    "noticesInMemory": 0
+   },
+   "cleanup": {
+    "permissionRowsDeleted": 0,
+    "permissionExpiredMarked": 0,
+    "noticeCapEvictions": 0,
+    "cacheUnpackRemoved": 0,
+    "fixtureFilesRemoved": 0,
+    "jobDirsRemoved": 0,
+    "noticeQueueDeletes": 0,
+    "noticeStartupDeleted": 0
+   },
+   "productCounters": {
+    "notificationsHandler": 0,
+    "notificationsWithWake": 0,
+    "notificationsOffline": 0,
+    "taskQueryListPendingRequests": 0,
+    "scheduleWakeState": 0,
+    "tasksHasWakeWork": 0,
+    "tasksHasActiveTasks": 0,
+    "mainQuestionMetaReads": 0,
+    "mainQuestionMetaWrites": 0,
+    "wakesCheckTime": 0,
+    "wakesRequestClock": 0,
+    "chiefWakeSchedule": 0,
+    "notifyIdle": 0,
+    "taskInboxHandler": 0,
+    "taskReportsFlushPending": 0,
+    "recallSweepStub": 0,
+    "taskReportsStats": 0,
+    "chiefWakeRevision": 0,
+    "scheduleCreateCalls": 0,
+    "scheduleTickManual": 0,
+    "dispatchCalls": 0,
+    "scheduleNotify": 0,
+    "eventsReturned": 0,
+    "pendingReturned": 0,
+    "mainQuestionsLoaded": 0,
+    "notificationsSqlReads": 0,
+    "notificationsSqlWrites": 0,
+    "taskInboxSqlReads": 0,
+    "taskInboxSqlWrites": 0,
+    "noticeQueueInserts": 0,
+    "noticeQueueDeletes": 0,
+    "noticeCapEvictions": 0,
+    "noticeStartupDeleted": 0
+   },
+   "latencyMs": {
+    "notifications": {
+     "n": 0,
+     "min": null,
+     "max": null,
+     "median": null,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "mean": null,
+     "sampleN": 0
+    },
+    "inbox": {
+     "n": 0,
+     "min": null,
+     "max": null,
+     "median": null,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "mean": null,
+     "sampleN": 0
+    },
+    "permissionCreate": {
+     "n": 0,
+     "min": null,
+     "max": null,
+     "median": null,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "mean": null,
+     "sampleN": 0
+    },
+    "reportDeliver": {
+     "n": 0,
+     "min": null,
+     "max": null,
+     "median": null,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "mean": null,
+     "sampleN": 0
+    },
+    "scheduleCreate": {
+     "n": 0,
+     "min": null,
+     "max": null,
+     "median": null,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "mean": null,
+     "sampleN": 0
+    },
+    "scheduleTick": {
+     "n": 0,
+     "min": null,
+     "max": null,
+     "median": null,
+     "p50": null,
+     "p95": null,
+     "p99": null,
+     "mean": null,
+     "sampleN": 0
+    }
+   },
+   "samples": [
+    {
+     "at": "2026-12-30T09:02:12.382Z",
+     "elapsedSec": 0.1,
+     "memory": {
+      "rss": 59535360,
+      "heapTotal": 18989056,
+      "heapUsed": 11022216,
+      "external": 3825233,
+      "arrayBuffers": 121926
+     },
+     "handles": {
+      "activeHandles": 1,
+      "activeResources": {
+       "PipeWrap": 1
+      },
+      "libuvHandles": 10
+     },
+     "fd": {
+      "count": null,
+      "note": "N/A on win32 (no /proc/self/fd); see handles.libuvHandles/activeHandles"
+     },
+     "temp": {
+      "fixture": {
+       "files": 0,
+       "bytes": 0
+      },
+      "product": {
+       "files": 1,
+       "bytes": 192512
+      },
+      "cache": {
+       "files": 0,
+       "bytes": 0
+      }
+     },
+     "db": {
+      "fileBytes": 192512,
+      "pageCount": 47,
+      "pageSize": 4096,
+      "freelistCount": 0,
+      "rows": {
+       "bunny_cron_reports": 0,
+       "bunny_cron_runs": 0,
+       "bunny_mobile_origins": 0,
+       "bunny_mobile_schedules": 0,
+       "bunny_notice_queue": 0,
+       "bunny_report_replies": 0,
+       "bunny_schedule_receipts": 0,
+       "bunny_task_events": 0,
+       "bunny_task_input_extras": 0,
+       "bunny_task_inputs": 0,
+       "bunny_task_order": 0,
+       "bunny_task_reports": 0,
+       "bunny_task_requests": 0,
+       "bunny_task_runtime": 1,
+       "bunny_task_steering": 0,
+       "preview_messages": 0,
+       "preview_permission_requests": 0
+      }
+     },
+     "cleanup": {
+      "permissionRowsDeleted": 0,
+      "permissionExpiredMarked": 0,
+      "noticeCapEvictions": 0,
+      "cacheUnpackRemoved": 0,
+      "fixtureFilesRemoved": 0,
+      "jobDirsRemoved": 0,
+      "noticeQueueDeletes": 0,
+      "noticeStartupDeleted": 0
+     },
+     "product": {
+      "notificationsHandler": 0,
+      "taskInboxHandler": 0,
+      "taskQueryListPendingRequests": 0,
+      "scheduleWakeState": 0,
+      "tasksHasWakeWork": 0,
+      "scheduleNotify": 0,
+      "dispatchCalls": 0,
+      "mainQuestionMetaWrites": 0,
+      "taskInboxSqlReads": 0,
+      "taskInboxSqlWrites": 0
+     },
+     "fixture": {
+      "dbRowsInserted": {
+       "preview_messages": 0,
+       "bunny_task_runtime": 0
+      },
+      "ops": 1,
+      "filesCreated": 0,
+      "mapTasks": 1,
+      "mainQuestions": 0,
+      "noticesInMemory": 0
+     },
+     "index": 0
+    },
+    {
+     "at": "2026-12-30T09:03:13.029Z",
+     "elapsedSec": 60.7,
+     "memory": {
+      "rss": 60104704,
+      "heapTotal": 11911168,
+      "heapUsed": 9713312,
+      "external": 3744451,
+      "arrayBuffers": 38003
+     },
+     "handles": {
+      "activeHandles": 1,
+      "activeResources": {
+       "PipeWrap": 1,
+       "Timeout": 2
+      },
+      "libuvHandles": 10
+     },
+     "fd": {
+      "count": null,
+      "note": "N/A on win32 (no /proc/self/fd); see handles.libuvHandles/activeHandles"
+     },
+     "temp": {
+      "fixture": {
+       "files": 0,
+       "bytes": 0
+      },
+      "product": {
+       "files": 1,
+       "bytes": 192512
+      },
+      "cache": {
+       "files": 0,
+       "bytes": 0
+      }
+     },
+     "db": {
+      "fileBytes": 192512,
+      "pageCount": 47,
+      "pageSize": 4096,
+      "freelistCount": 0,
+      "rows": {
+       "bunny_cron_reports": 0,
+       "bunny_cron_runs": 0,
+       "bunny_mobile_origins": 0,
+       "bunny_mobile_schedules": 0,
+       "bunny_notice_queue": 0,
+       "bunny_report_replies": 0,
+       "bunny_schedule_receipts": 0,
+       "bunny_task_events": 0,
+       "bunny_task_input_extras": 0,
+       "bunny_task_inputs": 0,
+       "bunny_task_order": 0,
+       "bunny_task_reports": 0,
+       "bunny_task_requests": 0,
+       "bunny_task_runtime": 1,
+       "bunny_task_steering": 0,
+       "preview_messages": 0,
+       "preview_permission_requests": 0
+      }
+     },
+     "cleanup": {
+      "permissionRowsDeleted": 0,
+      "permissionExpiredMarked": 0,
+      "noticeCapEvictions": 0,
+      "cacheUnpackRemoved": 0,
+      "fixtureFilesRemoved": 0,
+      "jobDirsRemoved": 0,
+      "noticeQueueDeletes": 0,
+      "noticeStartupDeleted": 0
+     },
+     "product": {
+      "notificationsHandler": 0,
+      "taskInboxHandler": 0,
+      "taskQueryListPendingRequests": 0,
+      "scheduleWakeState": 0,
+      "tasksHasWakeWork": 0,
+      "scheduleNotify": 0,
+      "dispatchCalls": 0,
+      "mainQuestionMetaWrites": 0,
+      "taskInboxSqlReads": 0,
+      "taskInboxSqlWrites": 0
+     },
+     "fixture": {
+      "dbRowsInserted": {
+       "preview_messages": 0,
+       "bunny_task_runtime": 0
+      },
+      "ops": 1,
+      "filesCreated": 0,
+      "mapTasks": 1,
+      "mainQuestions": 0,
+      "noticesInMemory": 0
+     },
+     "index": 1
+    },
+    {
+     "at": "2026-12-30T09:04:12.638Z",
+     "elapsedSec": 120.3,
+     "memory": {
+      "rss": 60329984,
+      "heapTotal": 12173312,
+      "heapUsed": 9906120,
+      "external": 3744451,
+      "arrayBuffers": 38003
+     },
+     "handles": {
+      "activeHandles": 1,
+      "activeResources": {
+       "PipeWrap": 1,
+       "Timeout": 2
+      },
+      "libuvHandles": 10
+     },
+     "fd": {
+      "count": null,
+      "note": "N/A on win32 (no /proc/self/fd); see handles.libuvHandles/activeHandles"
+     },
+     "temp": {
+      "fixture": {
+       "files": 0,
+       "bytes": 0
+      },
+      "product": {
+       "files": 1,
+       "bytes": 192512
+      },
+      "cache": {
+       "files": 0,
+       "bytes": 0
+      }
+     },
+     "db": {
+      "fileBytes": 192512,
+      "pageCount": 47,
+      "pageSize": 4096,
+      "freelistCount": 0,
+      "rows": {
+       "bunny_cron_reports": 0,
+       "bunny_cron_runs": 0,
+       "bunny_mobile_origins": 0,
+       "bunny_mobile_schedules": 0,
+       "bunny_notice_queue": 0,
+       "bunny_report_replies": 0,
+       "bunny_schedule_receipts": 0,
+       "bunny_task_events": 0,
+       "bunny_task_input_extras": 0,
+       "bunny_task_inputs": 0,
+       "bunny_task_order": 0,
+       "bunny_task_reports": 0,
+       "bunny_task_requests": 0,
+       "bunny_task_runtime": 1,
+       "bunny_task_steering": 0,
+       "preview_messages": 0,
+       "preview_permission_requests": 0
+      }
+     },
+     "cleanup": {
+      "permissionRowsDeleted": 0,
+      "permissionExpiredMarked": 0,
+      "noticeCapEvictions": 0,
+      "cacheUnpackRemoved": 0,
+      "fixtureFilesRemoved": 0,
+      "jobDirsRemoved": 0,
+      "noticeQueueDeletes": 0,
+      "noticeStartupDeleted": 0
+     },
+     "product": {
+      "notificationsHandler": 0,
+      "taskInboxHandler": 0,
+      "taskQueryListPendingRequests": 0,
+      "scheduleWakeState": 0,
+      "tasksHasWakeWork": 0,
+      "scheduleNotify": 0,
+      "dispatchCalls": 0,
+      "mainQuestionMetaWrites": 0,
+      "taskInboxSqlReads": 0,
+      "taskInboxSqlWrites": 0
+     },
+     "fixture": {
+      "dbRowsInserted": {
+       "preview_messages": 0,
+       "bunny_task_runtime": 0
+      },
+      "ops": 1,
+      "filesCreated": 0,
+      "mapTasks": 1,
+      "mainQuestions": 0,
+      "noticesInMemory": 0
+     },
+     "index": 2
+    },
+    {
+     "at": "2026-12-30T09:05:13.139Z",
+     "elapsedSec": 180.8,
+     "memory": {
+      "rss": 60358656,
+      "heapTotal": 12173312,
+      "heapUsed": 10014984,
+      "external": 3744451,
+      "arrayBuffers": 38003
+     },
+     "handles": {
+      "activeHandles": 1,
+      "activeResources": {
+       "PipeWrap": 1,
+       "Timeout": 2
+      },
+      "libuvHandles": 10
+     },
+     "fd": {
+      "count": null,
+      "note": "N/A on win32 (no /proc/self/fd); see handles.libuvHandles/activeHandles"
+     },
+     "temp": {
+      "fixture": {
+       "files": 0,
+       "bytes": 0
+      },
+      "product": {
+       "files": 1,
+       "bytes": 192512
+      },
+      "cache": {
+       "files": 0,
+       "bytes": 0
+      }
+     },
+     "db": {
+      "fileBytes": 192512,
+      "pageCount": 47,
+      "pageSize": 4096,
+      "freelistCount": 0,
+      "rows": {
+       "bunny_cron_reports": 0,
+       "bunny_cron_runs": 0,
+       "bunny_mobile_origins": 0,
+       "bunny_mobile_schedules": 0,
+       "bunny_notice_queue": 0,
+       "bunny_report_replies": 0,
+       "bunny_schedule_receipts": 0,
+       "bunny_task_events": 0,
+       "bunny_task_input_extras": 0,
+       "bunny_task_inputs": 0,
+       "bunny_task_order": 0,
+       "bunny_task_reports": 0,
+       "bunny_task_requests": 0,
+       "bunny_task_runtime": 1,
+       "bunny_task_steering": 0,
+       "preview_messages": 0,
+       "preview_permission_requests": 0
+      }
+     },
+     "cleanup": {
+      "permissionRowsDeleted": 0,
+      "permissionExpiredMarked": 0,
+      "noticeCapEvictions": 0,
+      "cacheUnpackRemoved": 0,
+      "fixtureFilesRemoved": 0,
+      "jobDirsRemoved": 0,
+      "noticeQueueDeletes": 0,
+      "noticeStartupDeleted": 0
+     },
+     "product": {
+      "notificationsHandler": 0,
+      "taskInboxHandler": 0,
+      "taskQueryListPendingRequests": 0,
+      "scheduleWakeState": 0,
+      "tasksHasWakeWork": 0,
+      "scheduleNotify": 0,
+      "dispatchCalls": 0,
+      "mainQuestionMetaWrites": 0,
+      "taskInboxSqlReads": 0,
+      "taskInboxSqlWrites": 0
+     },
+     "fixture": {
+      "dbRowsInserted": {
+       "preview_messages": 0,
+       "bunny_task_runtime": 0
+      },
+      "ops": 1,
+      "filesCreated": 0,
+      "mapTasks": 1,
+      "mainQuestions": 0,
+      "noticesInMemory": 0
+     },
+     "index": 3
+    },
+    {
+     "at": "2026-12-30T09:06:12.761Z",
+     "elapsedSec": 240.4,
+     "memory": {
+      "rss": 60473344,
+      "heapTotal": 12173312,
+      "heapUsed": 10129432,
+      "external": 3744451,
+      "arrayBuffers": 38003
+     },
+     "handles": {
+      "activeHandles": 1,
+      "activeResources": {
+       "PipeWrap": 1,
+       "Timeout": 2
+      },
+      "libuvHandles": 10
+     },
+     "fd": {
+      "count": null,
+      "note": "N/A on win32 (no /proc/self/fd); see handles.libuvHandles/activeHandles"
+     },
+     "temp": {
+      "fixture": {
+       "files": 0,
+       "bytes": 0
+      },
+      "product": {
+       "files": 1,
+       "bytes": 192512
+      },
+      "cache": {
+       "files": 0,
+       "bytes": 0
+      }
+     },
+     "db": {
+      "fileBytes": 192512,
+      "pageCount": 47,
+      "pageSize": 4096,
+      "freelistCount": 0,
+      "rows": {
+       "bunny_cron_reports": 0,
+       "bunny_cron_runs": 0,
+       "bunny_mobile_origins": 0,
+       "bunny_mobile_schedules": 0,
+       "bunny_notice_queue": 0,
+       "bunny_report_replies": 0,
+       "bunny_schedule_receipts": 0,
+       "bunny_task_events": 0,
+       "bunny_task_input_extras": 0,
+       "bunny_task_inputs": 0,
+       "bunny_task_order": 0,
+       "bunny_task_reports": 0,
+       "bunny_task_requests": 0,
+       "bunny_task_runtime": 1,
+       "bunny_task_steering": 0,
+       "preview_messages": 0,
+       "preview_permission_requests": 0
+      }
+     },
+     "cleanup": {
+      "permissionRowsDeleted": 0,
+      "permissionExpiredMarked": 0,
+      "noticeCapEvictions": 0,
+      "cacheUnpackRemoved": 0,
+      "fixtureFilesRemoved": 0,
+      "jobDirsRemoved": 0,
+      "noticeQueueDeletes": 0,
+      "noticeStartupDeleted": 0
+     },
+     "product": {
+      "notificationsHandler": 0,
+      "taskInboxHandler": 0,
+      "taskQueryListPendingRequests": 0,
+      "scheduleWakeState": 0,
+      "tasksHasWakeWork": 0,
+      "scheduleNotify": 0,
+      "dispatchCalls": 0,
+      "mainQuestionMetaWrites": 0,
+      "taskInboxSqlReads": 0,
+      "taskInboxSqlWrites": 0
+     },
+     "fixture": {
+      "dbRowsInserted": {
+       "preview_messages": 0,
+       "bunny_task_runtime": 0
+      },
+      "ops": 1,
+      "filesCreated": 0,
+      "mapTasks": 1,
+      "mainQuestions": 0,
+      "noticesInMemory": 0
+     },
+     "index": 4
+    },
+    {
+     "at": "2026-12-30T09:07:12.513Z",
+     "elapsedSec": 300.2,
+     "memory": {
+      "rss": 60854272,
+      "heapTotal": 12173312,
+      "heapUsed": 10257864,
+      "external": 3744451,
+      "arrayBuffers": 38003
+     },
+     "handles": {
+      "activeHandles": 1,
+      "activeResources": {
+       "PipeWrap": 1
+      },
+      "libuvHandles": 10
+     },
+     "fd": {
+      "count": null,
+      "note": "N/A on win32 (no /proc/self/fd); see handles.libuvHandles/activeHandles"
+     },
+     "temp": {
+      "fixture": {
+       "files": 0,
+       "bytes": 0
+      },
+      "product": {
+       "files": 1,
+       "bytes": 192512
+      },
+      "cache": {
+       "files": 0,
+       "bytes": 0
+      }
+     },
+     "db": {
+      "fileBytes": 192512,
+      "pageCount": 47,
+      "pageSize": 4096,
+      "freelistCount": 0,
+      "rows": {
+       "bunny_cron_reports": 0,
+       "bunny_cron_runs": 0,
+       "bunny_mobile_origins": 0,
+       "bunny_mobile_schedules": 0,
+       "bunny_notice_queue": 0,
+       "bunny_report_replies": 0,
+       "bunny_schedule_receipts": 0,
+       "bunny_task_events": 0,
+       "bunny_task_input_extras": 0,
+       "bunny_task_inputs": 0,
+       "bunny_task_order": 0,
+       "bunny_task_reports": 0,
+       "bunny_task_requests": 0,
+       "bunny_task_runtime": 1,
+       "bunny_task_steering": 0,
+       "preview_messages": 0,
+       "preview_permission_requests": 0
+      }
+     },
+     "cleanup": {
+      "permissionRowsDeleted": 0,
+      "permissionExpiredMarked": 0,
+      "noticeCapEvictions": 0,
+      "cacheUnpackRemoved": 0,
+      "fixtureFilesRemoved": 0,
+      "jobDirsRemoved": 0,
+      "noticeQueueDeletes": 0,
+      "noticeStartupDeleted": 0
+     },
+     "product": {
+      "notificationsHandler": 0,
+      "taskInboxHandler": 0,
+      "taskQueryListPendingRequests": 0,
+      "scheduleWakeState": 0,
+      "tasksHasWakeWork": 0,
+      "scheduleNotify": 0,
+      "dispatchCalls": 0,
+      "mainQuestionMetaWrites": 0,
+      "taskInboxSqlReads": 0,
+      "taskInboxSqlWrites": 0
+     },
+     "fixture": {
+      "dbRowsInserted": {
+       "preview_messages": 0,
+       "bunny_task_runtime": 0
+      },
+      "ops": 1,
+      "filesCreated": 0,
+      "mapTasks": 1,
+      "mainQuestions": 0,
+      "noticesInMemory": 0
+     },
+     "index": 5
+    }
+   ],
+   "finalSample": {
+    "at": "2026-12-30T09:07:12.513Z",
+    "elapsedSec": 300.2,
+    "memory": {
+     "rss": 60854272,
+     "heapTotal": 12173312,
+     "heapUsed": 10257864,
+     "external": 3744451,
+     "arrayBuffers": 38003
+    },
+    "handles": {
+     "activeHandles": 1,
+     "activeResources": {
+      "PipeWrap": 1
+     },
+     "libuvHandles": 10
+    },
+    "fd": {
+     "count": null,
+     "note": "N/A on win32 (no /proc/self/fd); see handles.libuvHandles/activeHandles"
+    },
+    "temp": {
+     "fixture": {
+      "files": 0,
+      "bytes": 0
+     },
+     "product": {
+      "files": 1,
+      "bytes": 192512
+     },
+     "cache": {
+      "files": 0,
+      "bytes": 0
+     }
+    },
+    "db": {
+     "fileBytes": 192512,
+     "pageCount": 47,
+     "pageSize": 4096,
+     "freelistCount": 0,
+     "rows": {
+      "bunny_cron_reports": 0,
+      "bunny_cron_runs": 0,
+      "bunny_mobile_origins": 0,
+      "bunny_mobile_schedules": 0,
+      "bunny_notice_queue": 0,
+      "bunny_report_replies": 0,
+      "bunny_schedule_receipts": 0,
+      "bunny_task_events": 0,
+      "bunny_task_input_extras": 0,
+      "bunny_task_inputs": 0,
+      "bunny_task_order": 0,
+      "bunny_task_reports": 0,
+      "bunny_task_requests": 0,
+      "bunny_task_runtime": 1,
+      "bunny_task_steering": 0,
+      "preview_messages": 0,
+      "preview_permission_requests": 0
+     }
+    },
+    "cleanup": {
+     "permissionRowsDeleted": 0,
+     "permissionExpiredMarked": 0,
+     "noticeCapEvictions": 0,
+     "cacheUnpackRemoved": 0,
+     "fixtureFilesRemoved": 0,
+     "jobDirsRemoved": 0,
+     "noticeQueueDeletes": 0,
+     "noticeStartupDeleted": 0
+    },
+    "product": {
+     "notificationsHandler": 0,
+     "taskInboxHandler": 0,
+     "taskQueryListPendingRequests": 0,
+     "scheduleWakeState": 0,
+     "tasksHasWakeWork": 0,
+     "scheduleNotify": 0,
+     "dispatchCalls": 0,
+     "mainQuestionMetaWrites": 0,
+     "taskInboxSqlReads": 0,
+     "taskInboxSqlWrites": 0
+    },
+    "fixture": {
+     "dbRowsInserted": {
+      "preview_messages": 0,
+      "bunny_task_runtime": 0
+     },
+     "ops": 1,
+     "filesCreated": 0,
+     "mapTasks": 1,
+     "mainQuestions": 0,
+     "noticesInMemory": 0
+    },
+    "index": 5
+   },
+   "dbRowsFinal": {
+    "bunny_cron_reports": 0,
+    "bunny_cron_runs": 0,
+    "bunny_mobile_origins": 0,
+    "bunny_mobile_schedules": 0,
+    "bunny_notice_queue": 0,
+    "bunny_report_replies": 0,
+    "bunny_schedule_receipts": 0,
+    "bunny_task_events": 0,
+    "bunny_task_input_extras": 0,
+    "bunny_task_inputs": 0,
+    "bunny_task_order": 0,
+    "bunny_task_reports": 0,
+    "bunny_task_requests": 0,
+    "bunny_task_runtime": 1,
+    "bunny_task_steering": 0,
+    "preview_messages": 0,
+    "preview_permission_requests": 0
+   },
+   "jsonlPath": "D:\\Bunny-V17\\MCode03\\src\\docs\\research\\v17-runtime\\raw\\soak-idle-minute-samples.jsonl",
+   "notes": [
+    "Real Node modules and real SQLite file under D: tmp; host wall clock.",
+    "idle control performs no application traffic, only sampler ticks.",
+    "cache rootfs/unpack files are a filesystem retention model of Ubuntu cache, not JVM execution.",
+    "FD is N/A on win32 (no /proc/self/fd); libuv/active handle counts recorded instead."
+   ]
+  }
+ }
+}
