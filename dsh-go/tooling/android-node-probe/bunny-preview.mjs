@@ -1156,15 +1156,34 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     }
     return value;
   };
-  async function history(before) {
-    const {messages, nextCursor} = await session.history({ limit:30, before });
+  // The main transcript is device-local. Profile invalidation (including
+  // credential rotation) and changing the visible owner are distinct.
+  const historyEpoch = scope => createHash('sha256').update('history/v1/').update(scope).digest('hex');
+  function historyIdentity() {
+    if (process.platform!=='android' && !nativeFiles?.bunnyPluginBinding) return {mainSessionId};
+    const lease=binding();
+    return {mainSessionId,historyScope:createHash('sha256').update(lease.owner).digest('hex'),
+      historyEpoch:historyEpoch(accountScope(()=>lease))};
+  }
+  function confirmHistory(identity) {
+    if (historyIdentity().historyEpoch!==identity.historyEpoch) throw Error('ACCOUNT_CHANGED');
+    return identity;
+  }
+  async function history(before,identity=historyIdentity()) {
+    const {sessionId,messages, nextCursor} = await session.history({ limit:30, before });
+    if (sessionId!==mainSessionId) throw Error('bunny_history_invalid');
     const additions=steering.history(messages.filter(m=>m.role==='user').map(m=>m.id));
     let recipient;
     const account=()=>recipient===undefined ? (recipient=recipients.snapshot()) : recipient;
-    return {messages: messages.map(m=>additions.has(m.id)
-      ? {...hydrate(m,account),steering:additions.get(m.id)} : hydrate(m,account)), nextCursor};
+    const rows=messages.map(m=>additions.has(m.id)
+      ? {...hydrate(m,account),steering:additions.get(m.id)} : hydrate(m,account));
+    return {...confirmHistory(identity),before,messages:rows,nextCursor};
   }
+  // Bind the turn to its original owner, never to the profile polling it.
+  // No new Android binder call on the progress path.
   const active = () => current ? {id:current.id,read:current.read,
+    ...(current.initialScope && current.initialScope!=='offline'
+      ? {historyEpoch:historyEpoch(current.initialScope)} : {}),
     ...(current.mainSteering && current.userId && !current.stopRequested
       ? {sessionId:mainSessionId,canSteer:true}:{}),
     activity:current.activity ?? (current.recentActivity?.until>Date.now() ? current.recentActivity.value : null),
@@ -1996,6 +2015,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     },
   });
   async function state() {
+    const identity=historyIdentity();
     const assistant = await selection('assistant');
     const task = await selection('task');
     return { preview:true, contextMetrics:meter.diagnostics(), widgetsEnabled:widgets.enabled(), models:available, assistant, task,
@@ -2005,13 +2025,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       permission: permission(),
       tools: toolCatalog({ chief:true, recall:true, notes: notes.context(), assistantSelected: Boolean(assistant), workerSelected: Boolean(task),
         hasAttachments: Boolean(current?.attachments?.length) }),
-      ...await history(), active:active(), terminal };
+      ...await history(undefined,identity), active:active(), terminal };
   }
   async function taskInbox() {
+    const identity=historyIdentity();
     try { await taskReports.flushPending(); } catch { /* pending reports retry on the next poll */ }
     await recall.sweep().catch(()=>{});
     const requests = await taskQuery.listPendingRequests();
-    return { mainSessionId, active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
+    return { ...confirmHistory(identity), active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
     if(path==='/composerCatalog')return composer.catalog(body,signal);
