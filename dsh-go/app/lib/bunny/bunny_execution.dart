@@ -48,7 +48,9 @@ class _ExecutionState extends State<BunnyExecutionPage> {
       if (model != null) await widget.call('model', model);
       final next = await widget.call('spaces', {'op': 'list'});
       if (next['revision'] is! int || next['childLimit'] is! int) throw const FormatException();
-      if (!mounted) return;
+      // A popped route remains mounted through its reverse animation.
+      // Do not start a second host read for a screen already leaving.
+      if (!mounted || ModalRoute.of(context)?.isActive == false) return;
       if (update == null) catalog = await widget.call('state');
       if (mounted) setState(() => board = next);
     } catch (_) {

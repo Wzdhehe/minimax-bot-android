@@ -44,8 +44,6 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
       case _Pane.root:
         account = _accountName();
       case _Pane.execution:
-        unawaited(_readSkydive());
-        unawaited(_readPtc());
         unawaited(_read());
       case _Pane.chat:
       case _Pane.storage:
@@ -54,66 +52,6 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
         break;
     }
   }
-
-  bool? skydive;
-  bool skydiveFailed = false;
-
-  Future<void> _readSkydive() async {
-    if (skydiveFailed) setState(() => skydiveFailed = false);
-    try {
-      final result = await home._taskCall('spaces', {'op': 'skydive'});
-      final enabled = result['skydive'] as bool;
-      if (mounted) {
-        setState(() {
-          skydive = enabled;
-          skydiveFailed = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => skydiveFailed = true);
-    }
-  }
-
-  Future<void> _setSkydive(bool value) => _run(() async {
-    try {
-      final result = await home._taskCall('spaces', {'op': 'skydive', 'enabled': value});
-      if (result['skydive'] != value) throw const FormatException();
-      if (mounted) setState(() => skydive = value);
-    } catch (_) {
-      if (mounted) await _readSkydive();
-      rethrow;
-    }
-  });
-
-  bool? ptc;
-  bool ptcFailed = false;
-
-  Future<void> _readPtc() async {
-    if (ptcFailed) setState(() => ptcFailed = false);
-    try {
-      final result = await home._taskCall('spaces', {'op': 'ptc'});
-      final enabled = result['ptc'] as bool;
-      if (mounted) {
-        setState(() {
-          ptc = enabled;
-          ptcFailed = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => ptcFailed = true);
-    }
-  }
-
-  Future<void> _setPtc(bool value) => _run(() async {
-    try {
-      final result = await home._taskCall('spaces', {'op': 'ptc', 'enabled': value});
-      if (result['ptc'] != value) throw const FormatException();
-      if (mounted) setState(() => ptc = value);
-    } catch (_) {
-      if (mounted) await _readPtc();
-      rethrow;
-    }
-  });
 
   Future<void> _about() async {
     String? version;
@@ -330,50 +268,8 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
               enabled: archive != null,
               action: () => _chooseDays(false),
             ),
-            SwitchListTile.adaptive(
-              key: const Key('bunny.preferences.skydive'),
-              secondary: const Icon(Icons.bolt_outlined),
-              title: const Text('Skydive'),
-              subtitle: skydiveFailed
-                  ? TextButton(
-                      onPressed: _readSkydive,
-                      child: Text(
-                        Localizations.localeOf(context).languageCode == 'zh'
-                            ? '读取失败，点按重试'
-                            : 'Could not load. Tap to retry',
-                      ),
-                    )
-                  : Text(
-                      Localizations.localeOf(context).languageCode == 'zh'
-                          ? '浏览器和手机操控优先合并多步操作，仍需按原规则审批'
-                          : 'Prefer grouped browser and phone steps. Existing approvals still apply.',
-                    ),
-              value: skydive ?? false,
-              onChanged: busy || skydive == null || skydiveFailed ? null : _setSkydive,
-            ),
-            SwitchListTile.adaptive(
-              key: const Key('bunny.preferences.ptc'),
-              secondary: const Icon(Icons.data_object),
-              title: Text(
-                Localizations.localeOf(context).languageCode == 'zh'
-                    ? '程序化工具调用（PTC）'
-                    : 'Programmatic tool calling (PTC)',
-              ),
-              subtitle: ptcFailed
-                  ? TextButton(
-                      onPressed: _readPtc,
-                      child: Text(
-                        Localizations.localeOf(context).languageCode == 'zh'
-                            ? '读取失败，点按重试'
-                            : 'Could not load. Tap to retry',
-                      ),
-                    )
-                  : Text(
-                      Localizations.localeOf(context).languageCode == 'zh' ? '允许脚本批量读取已授权的数据。关闭后仍可离线计算。独立于 Skydive。' : 'Let scripts batch authorized reads. Offline calculations remain available when off. Independent of Skydive.',
-                    ),
-              value: ptc ?? false,
-              onChanged: busy || ptc == null || ptcFailed ? null : _setPtc,
-            ),
+            RepaintBoundary(child: _ExecutionToggle(call: home._taskCall, run: _run, op: 'skydive', locked: locked)),
+            RepaintBoundary(child: _ExecutionToggle(call: home._taskCall, run: _run, op: 'ptc', locked: locked)),
           ]),
           const SizedBox(height: 20),
         ],
@@ -653,4 +549,76 @@ class _SettingsProviderPort extends NativeBotProviders {
 
   @override
   Future<MbotProviderCatalog> selectDefault(String id, String model) => _track(super.selectDefault(id, model));
+}
+
+
+/// Read each switch once per mounted pane. Writes still use the pane's
+/// existing exclusion and error UI. A late read cannot supersede a write.
+class _ExecutionToggle extends StatefulWidget {
+  const _ExecutionToggle({required this.call, required this.run, required this.op, required this.locked});
+  final BunnyTaskCall call;
+  final Future<void> Function(Future<void> Function()) run;
+  final String op;
+  final bool locked;
+
+  @override
+  State<_ExecutionToggle> createState() => _ExecutionToggleState();
+}
+
+class _ExecutionToggleState extends State<_ExecutionToggle> {
+  bool? value;
+  bool failed = false;
+  int revision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(read());
+  }
+
+  Future<void> read() async {
+    final ticket = ++revision;
+    final op = widget.op;
+    if (failed) setState(() => failed = false);
+    try {
+      final result = await widget.call('spaces', {'op': op});
+      final enabled = result[op] as bool;
+      if (mounted && ticket == revision) setState(() => value = enabled);
+    } catch (_) {
+      if (mounted && ticket == revision) setState(() => failed = true);
+    }
+  }
+
+  Future<void> write(bool enabled) => widget.run(() async {
+    final ticket = ++revision;
+    final op = widget.op;
+    try {
+      final result = await widget.call('spaces', {'op': op, 'enabled': enabled});
+      if (result[op] != enabled) throw const FormatException();
+      if (mounted && ticket == revision) setState(() => value = enabled);
+    } catch (_) {
+      if (mounted && ticket == revision) await read();
+      rethrow;
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sky = widget.op == 'skydive';
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    return SwitchListTile.adaptive(
+      key: Key('bunny.preferences.${widget.op}'),
+      secondary: Icon(sky ? Icons.bolt_outlined : Icons.data_object),
+      title: Text(sky ? 'Skydive' : zh ? '程序化工具调用（PTC）' : 'Programmatic tool calling (PTC)'),
+      subtitle: failed
+          ? TextButton(onPressed: read, child: Text(zh ? '读取失败，点按重试' : 'Could not load. Tap to retry'))
+          : Text(sky
+              ? (zh ? '浏览器和手机操控优先合并多步操作，仍需按原规则审批'
+                    : 'Prefer grouped browser and phone steps. Existing approvals still apply.')
+              : (zh ? '允许脚本批量读取已授权的数据。关闭后仍可离线计算。独立于 Skydive。'
+                    : 'Let scripts batch authorized reads. Offline calculations remain available when off. Independent of Skydive.')),
+      value: value ?? false,
+      onChanged: widget.locked || value == null || failed ? null : write,
+    );
+  }
 }
