@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
+import 'dart:collection';
+import 'bunny_v16_sequence.dart';
 import 'bunny_permission_panel.dart';
 import 'bunny_activity.dart';
 import 'dart:convert';
@@ -71,7 +73,7 @@ class BunnyTaskDetailPage extends StatefulWidget {
 
 class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsBindingObserver {
   BunnyTaskModel? _task;
-  final List<Map<String, dynamic>> _events = [];
+  List<BunnyData> get _events => _timeline.projection.events;
   int _cursor = 0;
   bool _hasMore = false;
   int _olderThrough = 0;
@@ -103,11 +105,11 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     try {
       final plan = _rows;
       if (plan == null || !_scroll.hasClients) return;
-      var target = unread ? plan.byEvent[id] : plan.byMessage[id];
+      var target = unread ? plan.index.byEvent[id] : plan.index.byMessage[id];
       if (target == null && !unread && _olderThrough > 0 && !_loadingMore) {
         await _findEarlierMessage(id, valid);
         if (!valid()) return;
-        target = _rows?.byMessage[id];
+        target = _rows?.index.byMessage[id];
       }
       if (target == null) throw const FormatException();
       final eventId = target.item.id;
@@ -299,21 +301,23 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   final _timeline = _TaskTimeline();
   BunnyData? _live;
 
-  void _updateTail(BunnyData parsed, {bool eventsChanged = true}) {
+  void _updateTail(BunnyData parsed, {bool eventsChanged = true, bool replace = false}) {
     _cursor = parsed['nextCursor'] as int;
     _hasMore = parsed['hasMore'] as bool;
     final hadLive = _live != null;
     _timeline.live.value = null;
     _live = parsed['live'] as BunnyData?;
     // Draft, queue or task metadata alone cannot change persisted rows.
-    if (eventsChanged || hadLive || _live != null) _rebuildTimeline();
+    if (eventsChanged || hadLive || _live != null) {
+      _rebuildTimeline(replace ? null : parsed['events'] as List<BunnyData>);
+    }
   }
 
   BunnyActivity? _taskActivity;
 
-  void _rebuildTimeline() {
+  void _rebuildTimeline([List<BunnyData>? batch]) {
+    _timeline.update(batch, _live);
     _taskActivity = bunnyTaskActivity(_events);
-    _timeline.value = bunnyBuildTaskTimeline([..._events, ?_live]);
   }
 
   bool get _zh => Localizations.localeOf(context).languageCode == 'zh';
@@ -353,6 +357,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     _unread.dispose();
     _todos.dispose();
     _widgetDraft.dispose();
+    _rows = null;
     _timeline.dispose();
     _scroll.dispose();
     _showBottom.dispose();
@@ -586,7 +591,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     setState(() {
       _task = null;
       _rows = null;
-      _events.clear();
+      _timeline.release();
       _taskActivity = null;
       _live = null;
       _timeline.live.value = null;
@@ -668,7 +673,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         _events.addAll(events);
         _observeTail(response, parsed);
         _tailPace.observe(changed: true);
-        _updateTail(parsed);
+        _updateTail(parsed, replace: true);
         _loading = false;
         _error = null;
         _moreError = null;
@@ -748,11 +753,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       if (!mounted || generation != _generation) return;
       if (epoch != _visibilityEpoch) return;
-      final events = parsed['events'] as List<Map<String, dynamic>>;
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
         _visualState(response);
-        _events.addAll(events);
         _observeTail(response, parsed);
         _tailPace.observe(changed: true);
         _updateTail(parsed);
@@ -845,7 +848,6 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       setState(() {
         _task = parsed['task'] as BunnyTaskModel;
         _visualState(response);
-        _events.addAll(events);
         _updateTail(parsed, eventsChanged: events.isNotEmpty);
       });
       if (follow) _followLatest();
@@ -884,7 +886,8 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         (permission is Map && permission['requestId'] == request.requestId);
   }
 
-  bool _pendingInTimeline(BunnyTaskRequest request) => _events.any((event) => _matchesRequest(event, request));
+  bool _pendingInTimeline(BunnyTaskRequest request) =>
+      request.requestId.isNotEmpty && _timeline.projection.requests.contains(request.requestId);
 
   @override
   Widget build(BuildContext context) {
@@ -1049,7 +1052,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
                                               icon: const Icon(Icons.arrow_downward_rounded, size: 19),
                                               onPressed: () {
                                                 _cancelJump();
-                                                final rows = _rows?.rows;
+                                                final rows = _rows;
                                                 if (rows != null && rows.length > 100) {
                                                   setState(() {
                                                     _pivot = rows.last.key;
@@ -1178,7 +1181,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final previous = _rows;
     final plan = previous != null && identical(previous.items, items) && previous.focus == focus
         ? previous
-        : (_rows = _TaskRows(items, focus));
+        : (_rows = _TaskRows(_timeline.index, _timeline.display, items, focus));
     final prefix = <Widget>[
       if (_olderThrough > 0)
         TextButton(
@@ -1244,16 +1247,16 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
           ),
         ),
     ];
-    final tailStart = prefix.length + plan.rows.length;
+    final tailStart = prefix.length + plan.length;
     // Each footer type occurs at most once. Preserve the browser and panels
     // across timeline insertions without pinning offscreen children.
     final edges = <Key, int>{
       for (var i = 0; i < prefix.length; i++) ?prefix[i].key: i,
       for (var i = 0; i < suffix.length; i++) ValueKey(suffix[i].runtimeType): tailStart + i,
     };
-    if (_pivot != null && !plan.positions.containsKey(_pivot)) _pivot = null;
-    if (_pivot == null && (previous == null || previous.rows.isEmpty) && plan.rows.length > 100 && focus == null) {
-      _pivot = plan.rows.last.key;
+    if (_pivot != null && plan.position(_pivot!) == null) _pivot = null;
+    if (_pivot == null && (previous == null || previous.isEmpty) && plan.length > 100 && focus == null) {
+      _pivot = plan.last.key;
     }
     return NotificationListener<ScrollStartNotification>(
       onNotification: (event) {
@@ -1270,7 +1273,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
         padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
         itemCount: tailStart + suffix.length,
         findChildIndexCallback: (key) {
-          final index = plan.positions[key];
+          final index = plan.position(key);
           return index == null ? edges[key] : prefix.length + index;
         },
         itemBuilder: (context, index) {
@@ -1279,12 +1282,12 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
             final footer = suffix[index - tailStart];
             return KeyedSubtree(key: ValueKey(footer.runtimeType), child: footer);
           }
-          final row = plan.rows[index - prefix.length];
+          final row = plan[index - prefix.length];
           final item = row.item;
           Widget child;
           if (row.activity case final group?) {
             child = _ActivitySummary(
-              group: group, zh: zh, timeline: _timeline,
+              summary: group, zh: zh, timeline: _timeline,
               openFile: (file) => unawaited(_openArtifact(file)),
             );
           } else if (row.file case final file?) {
@@ -1294,7 +1297,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
             if (item.kind == BunnyTaskItemKind.request || item.kind == BunnyTaskItemKind.message) {
               child = _arrivals.wrap('task:${item.seq}', child, outgoing: item.role == 'user');
             }
-            if (plan.marks[item.id] case final mark?) {
+            if (plan.index.marks[item.id] case final mark?) {
               child = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

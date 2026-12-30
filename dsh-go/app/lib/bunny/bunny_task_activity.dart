@@ -3,18 +3,6 @@ part of 'bunny_task_detail.dart';
 
 // Keep messages, files, decisions and round boundaries visible. Only contiguous
 // public summaries and tool records belong in a collapsed activity group.
-List<List<BunnyTaskTimelineItem>> _activityGroups(List<BunnyTaskTimelineItem> items) {
-  final groups = <List<BunnyTaskTimelineItem>>[];
-  for (final item in items) {
-    if (_activity(item) && groups.isNotEmpty && _activity(groups.last.first)) {
-      groups.last.add(item);
-    } else {
-      groups.add([item]);
-    }
-  }
-  return groups;
-}
-
 bool _activity(BunnyTaskTimelineItem item) => item.thinking != null || item.tool != null;
 
 String _toolName(L10n l, String name) => switch (name) {
@@ -59,18 +47,45 @@ String _toolHint(BunnyTaskToolCall tool, {bool compact = false}) {
 // Only a sheet displaying that exact step needs to see intermediate text.
 class _TaskTimeline extends ValueNotifier<List<BunnyTaskTimelineItem>> {
   _TaskTimeline() : super(const []);
+  var projection = BunnyTaskProjection();
+  var index = _TaskRowIndex();
+  var display = TaskSequence<_TaskRow>();
+
+  void release() {
+    projection = BunnyTaskProjection();
+    index = _TaskRowIndex();
+    display = TaskSequence();
+  }
+
+  void update(List<BunnyData>? batch, BunnyData? transient) {
+    if (batch == null) {
+      projection.rebuild();
+    } else {
+      projection.append(batch);
+    }
+    if (projection.rebuilt || projection.retimed) index = _TaskRowIndex();
+    final changes = projection.retimed ? projection.items : projection.changed;
+    for (final item in changes) {
+      index.apply(item);
+    }
+    final liveItem = transient == null ? null : bunnyBuildTaskTimeline([transient]).single;
+    display = index.display(liveItem);
+    value = liveItem == null ? projection.items : projection.items.put((liveItem.seq, 0), liveItem);
+  }
+
   final live = ValueNotifier<BunnyTaskTimelineItem?>(null);
 
   @override
   void dispose() {
+    release();
     live.dispose();
     super.dispose();
   }
 }
 
 class _ActivitySummary extends StatelessWidget {
-  const _ActivitySummary({required this.group, required this.timeline, required this.zh, required this.openFile});
-  final List<BunnyTaskTimelineItem> group;
+  const _ActivitySummary({required this.summary, required this.timeline, required this.zh, required this.openFile});
+  final _Group summary;
   final _TaskTimeline timeline;
   final bool zh;
   final ValueChanged<BunnyTaskArtifact> openFile;
@@ -79,7 +94,8 @@ class _ActivitySummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = lookupL10n(Localizations.localeOf(context));
     final colors = Theme.of(context).colorScheme;
-    final thoughts = group.where((item) => item.thinking != null).length;
+    final group = summary.entries;
+    final thoughts = summary.thoughts;
     final tools = group.length - thoughts;
     final single = group.length == 1 ? group.first.tool : null;
     final label = single != null
@@ -88,7 +104,7 @@ class _ActivitySummary extends StatelessWidget {
             if (thoughts > 0) labels.bunnyWorkspaceThoughts(thoughts),
             if (tools > 0) labels.bunnyWorkspaceTools(tools),
           ].join(zh ? '，' : ', ');
-    final failed = group.any((item) => item.tool?.status == 'failed');
+    final failed = summary.failures > 0;
     return Align(
       alignment: Alignment.centerLeft,
       child: InkWell(
@@ -179,10 +195,9 @@ class _ActivitySheetState extends State<_ActivitySheet> {
     return ValueListenableBuilder(
       valueListenable: widget.timeline,
       builder: (context, items, _) {
-        final group =
-            _activityGroups(items).where((g) => g.any((e) => e.id == widget.anchor)).firstOrNull ??
-            const <BunnyTaskTimelineItem>[];
-        final item = group.where((e) => e.id == selected).firstOrNull;
+        final summary = widget.timeline.index.groupFor(widget.anchor);
+        final group = summary?.entries ?? const <BunnyTaskTimelineItem>[];
+        final item = widget.timeline.index.selected(summary, selected);
         final tool = item?.tool;
         final title = item == null
             ? l.bunnyWorkspaceSummary

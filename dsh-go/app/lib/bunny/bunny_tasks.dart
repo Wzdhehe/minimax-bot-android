@@ -2,8 +2,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
+import 'bunny_v16_sequence.dart';
 import 'bunny_model_sheet.dart' show bunnyModelName;
 
 typedef BunnyTaskCall = Future<Map<String, dynamic>> Function(String action, [Map<String, dynamic>? body]);
@@ -951,7 +953,7 @@ class _ToolDraft {
   bool replayed = false;
   bool truncated = false;
   String? permissionRequestId;
-  final List<BunnyTaskArtifact> artifacts = [];
+  var artifacts = TaskSequence<BunnyTaskArtifact>();
 
   BunnyTaskToolCall build(int seq, int createdAtMs) => BunnyTaskToolCall(
     toolCallId: toolCallId,
@@ -969,7 +971,7 @@ class _ToolDraft {
     replayed: replayed,
     truncated: truncated,
     permissionRequestId: permissionRequestId,
-    artifacts: List.unmodifiable(artifacts),
+    artifacts: artifacts,
   );
 }
 
@@ -1009,19 +1011,119 @@ class _StageDraft {
 /// requestId, and duplicate or non-increasing seq values are dropped.
 List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> events) {
   final sorted = [...events]..sort((a, b) => _positiveInt(a['seq']).compareTo(_positiveInt(b['seq'])));
-  final drafts = <String, _Draft>{};
-  final draftList = <_Draft>[];
-  var lastSeq = 0;
+  final seen = <_Draft>{};
+  _applyTaskEvents(_TaskFold(), sorted, seen.add);
+  final draftList = seen.toList();
+  draftList.sort((a, b) {
+    final bySeq = a.seq.compareTo(b.seq);
+    if (bySeq != 0) return bySeq;
+    return a.id.compareTo(b.id);
+  });
+  return [for (final draft in draftList) _publish(draft)];
+}
 
+/// One task only. The page owns the raw replay buffer, including prepends.
+/// Only keyed drafts survive the fold. Published items never point at drafts.
+class BunnyTaskProjection {
+  final events = <Map<String, dynamic>>[];
+  final _fold = _TaskFold();
+  TaskSequence<BunnyTaskTimelineItem> items = TaskSequence();
+  final requests = <String>{};
+  final changed = <BunnyTaskTimelineItem>[];
+  int fullRebuildFallbacks = 0;
+  int droppedEvents = 0;
+  bool rebuilt = false;
+  bool retimed = false;
+  int retimeFallbacks = 0;
+  bool _duplicates = false;
+
+  List<BunnyTaskTimelineItem> append(List<Map<String, dynamic>> batch) {
+    var last = _fold.lastSeq;
+    var replay = _duplicates;
+    for (final event in batch) {
+      final seq = _positiveInt(event['seq']);
+      if (seq <= last) replay = true;
+      last = seq;
+    }
+    events.addAll(batch);
+    if (replay) {
+      rebuild();
+    } else {
+      rebuilt = false;
+      _apply(batch);
+    }
+    return items;
+  }
+
+  void rebuild() {
+    fullRebuildFallbacks++;
+    rebuilt = true;
+    _duplicates = false;
+    _fold.drafts.clear();
+    _fold.lastSeq = 0;
+    requests.clear();
+    items = TaskSequence();
+    final sorted = [...events]..sort((a, b) => _positiveInt(a['seq']).compareTo(_positiveInt(b['seq'])));
+    _apply(sorted);
+  }
+
+  void _apply(List<Map<String, dynamic>> batch) {
+    changed.clear();
+    retimed = false;
+    for (final event in batch) {
+      if (event['type'] != 'request.created') continue;
+      final p = event['payload'];
+      if (p is! Map) continue;
+      final permission = p['permission'];
+      if (p['requestId'] case final String id) requests.add(id);
+      if (permission is Map && permission['requestId'] is String) requests.add(permission['requestId'] as String);
+    }
+    final touched = <_Draft>{};
+    final dropped = _applyTaskEvents(_fold, batch, touched.add);
+    droppedEvents += dropped;
+    // Equal seq with conflicting payloads must follow the full sort's tie order.
+    if (dropped > 0) {
+      for (var i = 1; i < batch.length; i++) {
+        if (batch[i]['seq'] == batch[i - 1]['seq'] && !mapEquals(batch[i], batch[i - 1])) {
+          _duplicates = true;
+          break;
+        }
+      }
+    }
+    for (final draft in touched) {
+      final item = _publish(draft);
+      if (items.isNotEmpty && item.seq <= items.last.seq) {
+        final at = items.position((item.seq, 0));
+        if (at != null && items[at].createdAtMs != item.createdAtMs) retimed = true;
+      }
+      items = items.put((item.seq, 0), item);
+      changed.add(item);
+    }
+    if (retimed) retimeFallbacks++;
+  }
+}
+
+class _TaskFold {
+  final drafts = <String, _Draft>{};
+  int lastSeq = 0;
+}
+
+// Both replay and incremental updates use the same wire-field allowlist.
+int _applyTaskEvents(_TaskFold state, List<Map<String, dynamic>> sorted, void Function(_Draft) touch) {
+  final drafts = state.drafts;
+  var lastSeq = state.lastSeq;
+  var dropped = 0;
   _Draft addDraft(String key, _Draft draft) {
     drafts[key] = draft;
-    draftList.add(draft);
     return draft;
   }
 
   for (final event in sorted) {
     final seq = _positiveInt(event['seq']);
-    if (seq <= 0 || seq <= lastSeq) continue;
+    if (seq <= 0 || seq <= lastSeq) {
+      dropped++;
+      continue;
+    }
     lastSeq = seq;
     final type = _string(event['type']);
     final payload = _asMap(event['payload']) ?? const <String, dynamic>{};
@@ -1034,7 +1136,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
     // synthetic permission continuation as a user message to quote or retry.
     if (type == 'message.user' && payload['kind'] == 'permission') continue;
     if (type == 'message.user' || type == 'message.assistant') {
-      draftList.add(_Draft(
+      touch(_Draft(
         kind: BunnyTaskItemKind.message,
         id: eventId,
         seq: seq,
@@ -1055,7 +1157,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
     if (type == 'thinking.summary') {
       final text = _string(payload['text']).trim();
       if (text.isEmpty) continue;
-      draftList.add(_Draft(
+      touch(_Draft(
         kind: BunnyTaskItemKind.thinking,
         id: roundId != null && _positiveInt(payload['step']) > 0
             ? 'thinking:$roundId:${payload['step']}'
@@ -1087,6 +1189,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
           toolDraft: toolDraft,
         ));
       }
+      touch(draft);
       final tool = draft.toolDraft!;
       final name = _nonEmpty(payload['name']);
       if (name != null) tool.name = name;
@@ -1126,9 +1229,11 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
       final toolCallId = _nonEmpty(payload['toolCallId']);
       final owner = toolCallId == null ? null : drafts['tool:$toolCallId'];
       if (owner?.toolDraft != null) {
-        owner!.toolDraft!.artifacts.add(artifact);
+        touch(owner!);
+        final tool = owner.toolDraft!;
+        tool.artifacts = tool.artifacts.put((seq, 0), artifact);
       } else {
-        draftList.add(_Draft(
+        touch(_Draft(
           kind: BunnyTaskItemKind.artifact,
           id: 'artifact:$seq',
           seq: seq,
@@ -1152,6 +1257,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
         requestRaw: <String, dynamic>{'requestId': requestId, 'createdAtMs': at},
         requestSessionId: _nonEmpty(event['sessionId']),
       ));
+      touch(draft);
       final raw = draft.requestRaw!;
       for (final field in const ['kind', 'status', 'question', 'steps', 'permission', 'turnId', 'messageId', 'expiresAtMs']) {
         if (payload[field] != null) raw[field] = payload[field];
@@ -1172,6 +1278,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
         requestRaw: <String, dynamic>{'requestId': requestId, 'createdAtMs': at},
         requestSessionId: _nonEmpty(event['sessionId']),
       ));
+      touch(draft);
       final raw = draft.requestRaw!;
       for (final field in const ['kind', 'status', 'answer', 'decision', 'outcome']) {
         if (payload[field] != null) raw[field] = payload[field];
@@ -1190,6 +1297,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
         createdAtMs: at,
         stageDraft: _StageDraft(roundId: roundId),
       ));
+      touch(draft);
       final stage = draft.stageDraft!;
       final kind = _nonEmpty(payload['kind']);
       if (kind != null) stage.kind = kind;
@@ -1211,7 +1319,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
     }
 
     if (type == 'task.ended') {
-      draftList.add(_Draft(
+      touch(_Draft(
         kind: BunnyTaskItemKind.terminal,
         id: eventId,
         seq: seq,
@@ -1228,13 +1336,11 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
     }
   }
 
-  draftList.sort((a, b) {
-    final bySeq = a.seq.compareTo(b.seq);
-    if (bySeq != 0) return bySeq;
-    return a.id.compareTo(b.id);
-  });
-  return [
-    for (final draft in draftList)
+  state.lastSeq = lastSeq;
+  return dropped;
+}
+
+BunnyTaskTimelineItem _publish(_Draft draft) =>
       switch (draft.kind) {
         BunnyTaskItemKind.message => BunnyTaskTimelineItem(
           kind: draft.kind,
@@ -1291,9 +1397,7 @@ List<BunnyTaskTimelineItem> bunnyBuildTaskTimeline(List<Map<String, dynamic>> ev
           createdAtMs: draft.createdAtMs,
           terminal: draft.terminal,
         ),
-      },
-  ];
-}
+      };
 
 /// Validates a task detail page independently of the widget layer: task
 /// identity must match, event sequence must be strictly increasing and every
