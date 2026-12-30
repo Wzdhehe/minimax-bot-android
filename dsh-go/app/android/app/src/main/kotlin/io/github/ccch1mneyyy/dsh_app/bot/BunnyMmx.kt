@@ -14,7 +14,7 @@ internal object BunnyMmx {
     private const val VOICE = "Chinese (Mandarin)_Warm_Bestie"
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("bunny_mmx",Context.MODE_PRIVATE)
     private fun directory(ctx: Context) = File(ctx.noBackupFilesDir,"mmx")
-    private fun selected(ctx: Context): String? {
+    internal fun selected(ctx: Context): String? {
         val settings=prefs(ctx)
         return credentialSource(settings.getBoolean("disabled",false),settings.getString("provider",null),
             settings.contains("voice")) { AccountBroker.mediaId(ctx) }
@@ -39,6 +39,10 @@ internal object BunnyMmx {
         val row = available(ctx).first { it["providerId"] == id }
         val key = requireNotNull(BotProviderStore(ctx).readKeyForBroker(requireNotNull(id)))
         return NativeProvider("",row["baseUrl"] as String,key)
+    }
+    internal fun voiceProvider(ctx: Context, expected: String): NativeProvider {
+        check(selected(ctx) == expected)
+        return resolve(ctx, expected).also { check(selected(ctx) == expected) }
     }
     fun search(ctx: Context, fallback: NativeProvider) = if (selected(ctx) == null || selected(ctx)?.startsWith("mmx-")==true) fallback else resolve(ctx)
     private fun state(ctx: Context, compact:Boolean=false): Map<String,Any?> {

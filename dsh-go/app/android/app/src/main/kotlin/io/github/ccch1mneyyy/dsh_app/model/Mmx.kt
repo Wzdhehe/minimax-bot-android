@@ -76,8 +76,14 @@ internal class MmxApi(private val provider: NativeProvider, private val network:
         require(info.optJSONArray("model_remains") != null || info.has("available_amount"))
     }
 
-    fun transcribe(audio: MmxInput) = json("/v1/speech_to_text",audio=audio).getString("text").trim()
-        .also { require(it.isNotBlank()) }.take(12000)
+    fun transcribe(audio: MmxInput, strictText: Boolean = false): String {
+        val reply = json("/v1/speech_to_text", audio = audio)
+        // Android JSONObject.getString coerces nulls and objects. Never dispatch those as speech.
+        if (strictText) require(reply.opt("text") is String)
+        val text = reply.getString("text").trim()
+        if (strictText) { require(text.length <= 12000); return text }
+        return text.also { require(it.isNotBlank()) }.take(12000)
+    }
 
     fun generate(cmd: MmxCommand, voice: String, input: MmxInput?, dir: File): JSONObject {
         val result = JSONObject().put("command",cmd.command)
