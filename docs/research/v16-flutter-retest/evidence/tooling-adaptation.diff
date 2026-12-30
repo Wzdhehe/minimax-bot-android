@@ -1,0 +1,140 @@
+--- a/dsh-go/tooling/bunny-reliability/v16-flutter/run.mjs
++++ b/dsh-go/tooling/bunny-reliability/v16-flutter-retest/run.mjs
+@@ -22 +22,2 @@
+-const BASELINE = '2335517184bbb50ae05b49c20772f4c023c64792';
++const DEFAULT_BASELINE = 'cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af';
++const BASELINE = flag('baseline', DEFAULT_BASELINE);
+@@ -36 +37 @@
+-const ALLOWED_PREFIXES = ['dsh-go/tooling/bunny-reliability/v16-flutter/', 'docs/research/v16-flutter/'];
++const ALLOWED_PREFIXES = ['dsh-go/tooling/bunny-reliability/v16-flutter-retest/', 'docs/research/v16-flutter-retest/'];
+@@ -38 +39,3 @@
+-const TESTS = ['v16_flutter_perf_test.dart', 'v16_background_questions_test.dart'];
++const TESTS = ['v16_flutter_perf_test.dart', 'v16_background_questions_test.dart', 'v16_retest_contracts_test.dart'];
++const SKIP_CONTRACTS = has('skip-contracts');
++const ACTIVE_TESTS = SKIP_CONTRACTS ? TESTS.filter((t) => t !== 'v16_retest_contracts_test.dart') : TESTS;
+@@ -39,0 +43 @@
++const PRODUCT_TESTS = flag('product-tests', '').split(',').map((s) => s.trim()).filter(Boolean);
+@@ -106,0 +111 @@
++  'dsh-go/app/lib/bunny/bunny_inbox_view.dart',
+@@ -136,0 +142,3 @@
++  ['dsh-go/app/lib/bunny/bunny_home.dart', 'final redraw = !_sameViews(_requestViews, views);'],
++  ['dsh-go/app/lib/bunny/bunny_inbox_view.dart', 'bool _sameViews(List<Object> before, List<Object> after)'],
++  ['dsh-go/app/lib/bunny/bunny_inbox_view.dart', 'class _ActionKey extends ValueKey<Object>'],
+@@ -194,0 +203 @@
++copyDir(path.join(appSrc, 'test', 'bots'), path.join(dispApp, 'test', 'bots'));
+@@ -200 +209 @@
+-const productSubsetBefore = {
++const snapshotProductSubset = () => ({
+@@ -205,0 +215,12 @@
++});
++const diffSubset = (before, after) => {
++  const changes = [];
++  for (const key of Object.keys(before)) {
++    if (typeof before[key] === 'string' || before[key] === null) {
++      if (before[key] !== after[key]) changes.push(key);
++    } else {
++      for (const f of Object.keys(before[key])) if (before[key][f] !== after[key]?.[f]) changes.push(key + '/' + f);
++      for (const f of Object.keys(after[key])) if (!(f in before[key])) changes.push(key + '/' + f);
++    }
++  }
++  return changes.sort();
+@@ -206,0 +228,6 @@
++// Flutter pub get generates these ignored files inside the disposable copy.
++const PREP_GENERATED = new Set([
++  'android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java',
++  'android/local.properties',
++]);
++const productSubsetBefore = snapshotProductSubset();
+@@ -210 +237 @@
+-const overlayFiles = [...TESTS, ...(INCLUDE_REFERENCE ? [REFERENCE_TEST] : [])];
++const overlayFiles = [...ACTIVE_TESTS, ...(INCLUDE_REFERENCE ? [REFERENCE_TEST] : [])];
+@@ -222 +249 @@
+-let flutterRun = { status: 'NOT_RUN', exitCode: null, log: null, tests: TESTS };
++let flutterRun = { status: 'NOT_RUN', exitCode: null, log: null, tests: ACTIVE_TESTS };
+@@ -223,0 +251 @@
++let productRun = { status: 'NOT_RUN', exitCode: null, log: null, tests: PRODUCT_TESTS };
+@@ -224,0 +253 @@
++let productSubsetReady = null;
+@@ -241 +270,8 @@
+-    pubGet = { exitCode: rGet.status, tail: ((rGet.stdout || '') + (rGet.stderr || '')).slice(-600) };
++    productSubsetReady = snapshotProductSubset();
++    const pubGetChanged = diffSubset(productSubsetBefore, productSubsetReady);
++    pubGet = {
++      exitCode: rGet.status,
++      tail: ((rGet.stdout || '') + (rGet.stderr || '')).slice(-600),
++      changedPaths: pubGetChanged,
++      generatedOnly: pubGetChanged.every((p) => PREP_GENERATED.has(p)),
++    };
+@@ -268,2 +304,2 @@
+-      ...runOne(TESTS.map((t) => path.join('test', 'v16_flutter', t)), 'flutter.log'),
+-      tests: TESTS,
++      ...runOne(ACTIVE_TESTS.map((t) => path.join('test', 'v16_flutter', t)), 'flutter.log'),
++      tests: ACTIVE_TESTS,
+@@ -271 +307 @@
+-      command: 'flutter --no-version-check test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true --dart-define=V16_SEED=' + SEED + ' --dart-define=V16_REPEATS=' + REPEATS + ' --dart-define=V16_WARMUP=' + WARMUP + ' --dart-define=V16_OUT=' + OUT + ' ' + TESTS.map((t) => 'test/v16_flutter/' + t).join(' '),
++      command: 'flutter --no-version-check test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true --dart-define=V16_SEED=' + SEED + ' --dart-define=V16_REPEATS=' + REPEATS + ' --dart-define=V16_WARMUP=' + WARMUP + ' --dart-define=V16_OUT=' + OUT + ' ' + ACTIVE_TESTS.map((t) => 'test/v16_flutter/' + t).join(' '),
+@@ -279,0 +316,6 @@
++    if (PRODUCT_TESTS.length) {
++      productRun = {
++        ...runOne(PRODUCT_TESTS, 'flutter-product.log'),
++        tests: PRODUCT_TESTS,
++      };
++    }
+@@ -286,8 +328,5 @@
+-const productSubsetAfter = {
+-  lib: hashTree(path.join(dispApp, 'lib')),
+-  assets: hashTree(path.join(dispApp, 'assets')),
+-  android: hashTree(path.join(dispApp, 'android')),
+-  pubspec: sha256File(path.join(dispApp, 'pubspec.yaml')),
+-  pubspecLock: sha256File(path.join(dispApp, 'pubspec.lock')),
+-};
+-const productRestored = JSON.stringify(productSubsetBefore) === JSON.stringify(productSubsetAfter);
++const productSubsetAfter = snapshotProductSubset();
++const preRunSubset = productSubsetReady ?? productSubsetBefore;
++const testRunChanges = diffSubset(preRunSubset, productSubsetAfter);
++const allChanges = diffSubset(productSubsetBefore, productSubsetAfter);
++const productRestored = testRunChanges.length === 0 && allChanges.every((p) => PREP_GENERATED.has(p));
+@@ -306,0 +346 @@
++  productSubsetReadySha: sha256(Buffer.from(JSON.stringify(preRunSubset))),
+@@ -307,0 +348,3 @@
++  pubGetChangedPaths: pubGet?.changedPaths ?? [],
++  pubGetGeneratedOnly: pubGet?.generatedOnly ?? null,
++  testRunChangedPaths: testRunChanges,
+@@ -310 +353 @@
+-  note: 'Product source is never patched; instrumentation is an overlay of test files copied into the disposable tree and removed afterwards.',
++  note: 'Product source is never patched; instrumentation is an overlay of test files copied into the disposable tree and removed afterwards. Integrity compares source trees before and after test execution; only Flutter pub get generated ignored files (GeneratedPluginRegistrant.java, android/local.properties) may differ before the test run.',
+@@ -426 +469 @@
+-  schema: 'bunny-v16-flutter/v1',
++  schema: 'bunny-v16-flutter-retest/v1',
+@@ -435 +478 @@
+-    flutterRun, pubGet, referenceRun,
++    flutterRun, pubGet, referenceRun, productRun,
+@@ -447 +490 @@
+-    runner: 'node dsh-go/tooling/bunny-reliability/v16-flutter/run.mjs --root ' + ROOT + ' --repeats ' + REPEATS + ' --warmup ' + WARMUP + ' --seed ' + SEED + ' --out ' + OUT + (INCLUDE_REFERENCE ? ' --include-reference' : ''),
++    runner: 'node dsh-go/tooling/bunny-reliability/v16-flutter-retest/run.mjs --root ' + ROOT + ' --baseline ' + BASELINE + ' --repeats ' + REPEATS + ' --warmup ' + WARMUP + ' --seed ' + SEED + ' --out ' + OUT + (INCLUDE_REFERENCE ? ' --include-reference' : '') + (SKIP_CONTRACTS ? ' --skip-contracts' : '') + (PRODUCT_TESTS.length ? ' --product-tests ' + PRODUCT_TESTS.join(',') : ''),
+@@ -456,0 +500,2 @@
++  product: productRun.status,
++  productTests: productRun.tests,
+@@ -472 +517,3 @@
+-  widgetChecks.some((w) => w.status && w.status !== 'PASS') || (INCLUDE_REFERENCE && referenceRun.status !== 'PASS');
++  widgetChecks.some((w) => w.status && w.status !== 'PASS') || (INCLUDE_REFERENCE && referenceRun.status !== 'PASS') ||
++  (PRODUCT_TESTS.length > 0 && productRun.status !== 'PASS') ||
++  (pubGet != null && (pubGet.exitCode !== 0 || pubGet.generatedOnly === false));
+--- a/dsh-go/tooling/bunny-reliability/v16-flutter/flutter/v16_flutter_perf_test.dart
++++ b/dsh-go/tooling/bunny-reliability/v16-flutter-retest/flutter/v16_flutter_perf_test.dart
+@@ -5,0 +6,3 @@
++// Retest copy (V16 combined cc5a6d9b): identical scenarios and assertions;
++// adds pageBuilds / queueBuilds counters derived from the same rebuild probe
++// so whole-page refreshes can be separated from child rebuilds.
+@@ -627,0 +631,2 @@
++  int pageBuilds = 0;
++  int queueBuilds = 0;
+@@ -674,0 +680,2 @@
++  run.pageBuilds = builds.byType['BunnyHome'] ?? 0;
++  run.queueBuilds = builds.byType['BunnyApprovalQueue'] ?? 0;
+@@ -696,0 +704,2 @@
++    'pageBuilds=${run.pageBuilds}',
++    'queueBuilds=${run.queueBuilds}',
+@@ -721,0 +731,2 @@
++      'pageBuilds': run.pageBuilds,
++      'queueBuilds': run.queueBuilds,

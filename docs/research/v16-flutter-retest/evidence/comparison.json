@@ -1,0 +1,5920 @@
+{
+  "schema": "bunny-v16-flutter-retest-compare/v1",
+  "v15": {
+    "path": "docs/research/v16-flutter-retest/evidence/v15-baseline/summary.json",
+    "head": {
+      "sha": "2335517184bbb50ae05b49c20772f4c023c64792",
+      "tree": "4c278f3c5b043a5ab87bd66a8b7d818ee91248e4",
+      "branch": "HEAD",
+      "subject": "Wire main guidance receipts and defer background questions during browser sessions [skip ci]"
+    }
+  },
+  "v16": {
+    "path": "docs/research/v16-flutter-retest/evidence/v16-combined/summary.json",
+    "head": {
+      "sha": "cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af",
+      "tree": "2f9ebe3da74d157e5dc150112a2893ab0e296b6f",
+      "branch": "qa/v16-flutter-retest",
+      "subject": "Isolate inbox answers and late receipts across V16 owner changes [skip ci]"
+    }
+  },
+  "checks": [
+    {
+      "key": "productCheck",
+      "v15": {
+        "baseline": "2335517184bbb50ae05b49c20772f4c023c64792",
+        "head": "2335517184bbb50ae05b49c20772f4c023c64792",
+        "tree": "4c278f3c5b043a5ab87bd66a8b7d818ee91248e4",
+        "branch": "HEAD",
+        "subject": "Wire main guidance receipts and defer background questions during browser sessions [skip ci]",
+        "baselineResolved": "2335517184bbb50ae05b49c20772f4c023c64792",
+        "baselineAncestor": true,
+        "appMatchesBaseline": true,
+        "outsideAllowed": [],
+        "allowedEntries": 0
+      },
+      "v16": {
+        "baseline": "cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af",
+        "head": "cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af",
+        "tree": "2f9ebe3da74d157e5dc150112a2893ab0e296b6f",
+        "branch": "qa/v16-flutter-retest",
+        "subject": "Isolate inbox answers and late receipts across V16 owner changes [skip ci]",
+        "baselineResolved": "cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af",
+        "baselineAncestor": true,
+        "appMatchesBaseline": true,
+        "outsideAllowed": [],
+        "allowedEntries": 2
+      }
+    },
+    {
+      "key": "flutterRun",
+      "v15": "PASS",
+      "v16": "PASS"
+    },
+    {
+      "key": "referenceRun",
+      "v15": "PASS",
+      "v16": "PASS"
+    },
+    {
+      "key": "productRun",
+      "v15": "NOT_RUN",
+      "v16": "PASS"
+    },
+    {
+      "key": "parameters",
+      "v15": {
+        "seed": 20261230,
+        "repeats": 5,
+        "warmup": 1,
+        "defines": [
+          "BUNNY_PREVIEW=true",
+          "V10_WIRING=true"
+        ]
+      },
+      "v16": {
+        "seed": 20261230,
+        "repeats": 5,
+        "warmup": 1,
+        "defines": [
+          "BUNNY_PREVIEW=true",
+          "V10_WIRING=true"
+        ]
+      }
+    }
+  ],
+  "rows": [
+    {
+      "scenario": "idle_main_600s",
+      "simulatedMs": 600000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 23,
+          "min": 23,
+          "max": 23,
+          "values": [
+            23,
+            23,
+            23,
+            23,
+            23
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 23,
+          "min": 23,
+          "max": 23,
+          "values": [
+            23,
+            23,
+            23,
+            23,
+            23
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 23,
+            "min": 23,
+            "max": 23,
+            "values": [
+              23,
+              23,
+              23,
+              23,
+              23
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 23,
+          "min": 23,
+          "max": 23,
+          "values": [
+            23,
+            23,
+            23,
+            23,
+            23
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 23,
+          "min": 23,
+          "max": 23,
+          "values": [
+            23,
+            23,
+            23,
+            23,
+            23
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 23,
+            "min": 23,
+            "max": 23,
+            "values": [
+              23,
+              23,
+              23,
+              23,
+              23
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "main_browser_approval_60s",
+      "simulatedMs": 60000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 14,
+          "min": 14,
+          "max": 14,
+          "values": [
+            14,
+            14,
+            14,
+            14,
+            14
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 14,
+          "min": 14,
+          "max": 14,
+          "values": [
+            14,
+            14,
+            14,
+            14,
+            14
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 8077,
+          "min": 8077,
+          "max": 8077,
+          "values": [
+            8077,
+            8077,
+            8077,
+            8077,
+            8077
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 59,
+          "min": 59,
+          "max": 59,
+          "values": [
+            59,
+            59,
+            59,
+            59,
+            59
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 136,
+          "min": 136,
+          "max": 136,
+          "values": [
+            136,
+            136,
+            136,
+            136,
+            136
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 121,
+            "min": 121,
+            "max": 121,
+            "values": [
+              121,
+              121,
+              121,
+              121,
+              121
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 15,
+            "min": 15,
+            "max": 15,
+            "values": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 57,
+            "min": 57,
+            "max": 57,
+            "values": [
+              57,
+              57,
+              57,
+              57,
+              57
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 1175,
+          "min": 1175,
+          "max": 1175,
+          "values": [
+            1175,
+            1175,
+            1175,
+            1175,
+            1175
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 59,
+          "min": 59,
+          "max": 59,
+          "values": [
+            59,
+            59,
+            59,
+            59,
+            59
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 136,
+          "min": 136,
+          "max": 136,
+          "values": [
+            136,
+            136,
+            136,
+            136,
+            136
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 121,
+            "min": 121,
+            "max": 121,
+            "values": [
+              121,
+              121,
+              121,
+              121,
+              121
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 15,
+            "min": 15,
+            "max": 15,
+            "values": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 57,
+            "min": 57,
+            "max": 57,
+            "values": [
+              57,
+              57,
+              57,
+              57,
+              57
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "main_browser_approval_60s_unfocused",
+      "simulatedMs": 60000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 14,
+          "min": 14,
+          "max": 14,
+          "values": [
+            14,
+            14,
+            14,
+            14,
+            14
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 14,
+          "min": 14,
+          "max": 14,
+          "values": [
+            14,
+            14,
+            14,
+            14,
+            14
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 8077,
+          "min": 8077,
+          "max": 8077,
+          "values": [
+            8077,
+            8077,
+            8077,
+            8077,
+            8077
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 16,
+          "min": 16,
+          "max": 16,
+          "values": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 15,
+            "min": 15,
+            "max": 15,
+            "values": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 14,
+            "min": 14,
+            "max": 14,
+            "values": [
+              14,
+              14,
+              14,
+              14,
+              14
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 1175,
+          "min": 1175,
+          "max": 1175,
+          "values": [
+            1175,
+            1175,
+            1175,
+            1175,
+            1175
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 3,
+          "min": 3,
+          "max": 3,
+          "values": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 16,
+          "min": 16,
+          "max": 16,
+          "values": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 15,
+            "min": 15,
+            "max": 15,
+            "values": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 2,
+            "min": 2,
+            "max": 2,
+            "values": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "main_browser_approval_60s_covered",
+      "simulatedMs": 60000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 14,
+          "min": 14,
+          "max": 14,
+          "values": [
+            14,
+            14,
+            14,
+            14,
+            14
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 14,
+          "min": 14,
+          "max": 14,
+          "values": [
+            14,
+            14,
+            14,
+            14,
+            14
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 8053,
+          "min": 8053,
+          "max": 8053,
+          "values": [
+            8053,
+            8053,
+            8053,
+            8053,
+            8053
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 15,
+            "min": 15,
+            "max": 15,
+            "values": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 14,
+            "min": 14,
+            "max": 14,
+            "values": [
+              14,
+              14,
+              14,
+              14,
+              14
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 1151,
+          "min": 1151,
+          "max": 1151,
+          "values": [
+            1151,
+            1151,
+            1151,
+            1151,
+            1151
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 3,
+          "min": 3,
+          "max": 3,
+          "values": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 15,
+          "min": 15,
+          "max": 15,
+          "values": [
+            15,
+            15,
+            15,
+            15,
+            15
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 15,
+            "min": 15,
+            "max": 15,
+            "values": [
+              15,
+              15,
+              15,
+              15,
+              15
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 2,
+            "min": 2,
+            "max": 2,
+            "values": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "main_browser_approval_60s_background",
+      "simulatedMs": 60000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 121,
+          "min": 121,
+          "max": 121,
+          "values": [
+            121,
+            121,
+            121,
+            121,
+            121
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 121,
+            "min": 121,
+            "max": 121,
+            "values": [
+              121,
+              121,
+              121,
+              121,
+              121
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 121,
+          "min": 121,
+          "max": 121,
+          "values": [
+            121,
+            121,
+            121,
+            121,
+            121
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 121,
+            "min": 121,
+            "max": 121,
+            "values": [
+              121,
+              121,
+              121,
+              121,
+              121
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "main_browser_approval_20s_dispose",
+      "simulatedMs": 20000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 5,
+          "min": 5,
+          "max": 5,
+          "values": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 4,
+          "min": 4,
+          "max": 4,
+          "values": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 4,
+          "min": 4,
+          "max": 4,
+          "values": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 2327,
+          "min": 2327,
+          "max": 2327,
+          "values": [
+            2327,
+            2327,
+            2327,
+            2327,
+            2327
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 19,
+          "min": 19,
+          "max": 19,
+          "values": [
+            19,
+            19,
+            19,
+            19,
+            19
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 46,
+          "min": 46,
+          "max": 46,
+          "values": [
+            46,
+            46,
+            46,
+            46,
+            46
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 41,
+            "min": 41,
+            "max": 41,
+            "values": [
+              41,
+              41,
+              41,
+              41,
+              41
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 5,
+            "min": 5,
+            "max": 5,
+            "values": [
+              5,
+              5,
+              5,
+              5,
+              5
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 17,
+            "min": 17,
+            "max": 17,
+            "values": [
+              17,
+              17,
+              17,
+              17,
+              17
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 5,
+          "min": 5,
+          "max": 5,
+          "values": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 1175,
+          "min": 1175,
+          "max": 1175,
+          "values": [
+            1175,
+            1175,
+            1175,
+            1175,
+            1175
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 19,
+          "min": 19,
+          "max": 19,
+          "values": [
+            19,
+            19,
+            19,
+            19,
+            19
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 46,
+          "min": 46,
+          "max": 46,
+          "values": [
+            46,
+            46,
+            46,
+            46,
+            46
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 41,
+            "min": 41,
+            "max": 41,
+            "values": [
+              41,
+              41,
+              41,
+              41,
+              41
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 5,
+            "min": 5,
+            "max": 5,
+            "values": [
+              5,
+              5,
+              5,
+              5,
+              5
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 17,
+            "min": 17,
+            "max": 17,
+            "values": [
+              17,
+              17,
+              17,
+              17,
+              17
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "busy_main_typing_20",
+      "simulatedMs": 20000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 34,
+          "min": 34,
+          "max": 34,
+          "values": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 1640,
+          "min": 1640,
+          "max": 1640,
+          "values": [
+            1640,
+            1640,
+            1640,
+            1640,
+            1640
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 40,
+          "min": 40,
+          "max": 40,
+          "values": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 130,
+          "min": 130,
+          "max": 130,
+          "values": [
+            130,
+            130,
+            130,
+            130,
+            130
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 60,
+            "min": 60,
+            "max": 60,
+            "values": [
+              60,
+              60,
+              60,
+              60,
+              60
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 34,
+            "min": 34,
+            "max": 34,
+            "values": [
+              34,
+              34,
+              34,
+              34,
+              34
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 16,
+            "min": 16,
+            "max": 16,
+            "values": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 20,
+            "min": 20,
+            "max": 20,
+            "values": [
+              20,
+              20,
+              20,
+              20,
+              20
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 39,
+            "min": 39,
+            "max": 39,
+            "values": [
+              39,
+              39,
+              39,
+              39,
+              39
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 34,
+          "min": 34,
+          "max": 34,
+          "values": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 1032,
+          "min": 1032,
+          "max": 1032,
+          "values": [
+            1032,
+            1032,
+            1032,
+            1032,
+            1032
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 40,
+          "min": 40,
+          "max": 40,
+          "values": [
+            40,
+            40,
+            40,
+            40,
+            40
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 130,
+          "min": 130,
+          "max": 130,
+          "values": [
+            130,
+            130,
+            130,
+            130,
+            130
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 60,
+            "min": 60,
+            "max": 60,
+            "values": [
+              60,
+              60,
+              60,
+              60,
+              60
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 34,
+            "min": 34,
+            "max": 34,
+            "values": [
+              34,
+              34,
+              34,
+              34,
+              34
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 16,
+            "min": 16,
+            "max": 16,
+            "values": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 20,
+            "min": 20,
+            "max": 20,
+            "values": [
+              20,
+              20,
+              20,
+              20,
+              20
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 39,
+            "min": 39,
+            "max": 39,
+            "values": [
+              39,
+              39,
+              39,
+              39,
+              39
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "busy_main_idle_nofocus_20s",
+      "simulatedMs": 20000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 34,
+          "min": 34,
+          "max": 34,
+          "values": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 80,
+          "min": 80,
+          "max": 80,
+          "values": [
+            80,
+            80,
+            80,
+            80,
+            80
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 21,
+          "min": 21,
+          "max": 21,
+          "values": [
+            21,
+            21,
+            21,
+            21,
+            21
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 50,
+          "min": 50,
+          "max": 50,
+          "values": [
+            50,
+            50,
+            50,
+            50,
+            50
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 34,
+            "min": 34,
+            "max": 34,
+            "values": [
+              34,
+              34,
+              34,
+              34,
+              34
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 16,
+            "min": 16,
+            "max": 16,
+            "values": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 21,
+            "min": 21,
+            "max": 21,
+            "values": [
+              21,
+              21,
+              21,
+              21,
+              21
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 34,
+          "min": 34,
+          "max": 34,
+          "values": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 80,
+          "min": 80,
+          "max": 80,
+          "values": [
+            80,
+            80,
+            80,
+            80,
+            80
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 21,
+          "min": 21,
+          "max": 21,
+          "values": [
+            21,
+            21,
+            21,
+            21,
+            21
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 50,
+          "min": 50,
+          "max": 50,
+          "values": [
+            50,
+            50,
+            50,
+            50,
+            50
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 34,
+            "min": 34,
+            "max": 34,
+            "values": [
+              34,
+              34,
+              34,
+              34,
+              34
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 16,
+            "min": 16,
+            "max": 16,
+            "values": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 21,
+            "min": 21,
+            "max": 21,
+            "values": [
+              21,
+              21,
+              21,
+              21,
+              21
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "busy_main_idle_focus_20s",
+      "simulatedMs": 20000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 34,
+          "min": 34,
+          "max": 34,
+          "values": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 85,
+          "min": 85,
+          "max": 85,
+          "values": [
+            85,
+            85,
+            85,
+            85,
+            85
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 20,
+          "min": 20,
+          "max": 20,
+          "values": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 92,
+          "min": 92,
+          "max": 92,
+          "values": [
+            92,
+            92,
+            92,
+            92,
+            92
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 41,
+            "min": 41,
+            "max": 41,
+            "values": [
+              41,
+              41,
+              41,
+              41,
+              41
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 34,
+            "min": 34,
+            "max": 34,
+            "values": [
+              34,
+              34,
+              34,
+              34,
+              34
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 16,
+            "min": 16,
+            "max": 16,
+            "values": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 20,
+            "min": 20,
+            "max": 20,
+            "values": [
+              20,
+              20,
+              20,
+              20,
+              20
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 34,
+          "min": 34,
+          "max": 34,
+          "values": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 85,
+          "min": 85,
+          "max": 85,
+          "values": [
+            85,
+            85,
+            85,
+            85,
+            85
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 20,
+          "min": 20,
+          "max": 20,
+          "values": [
+            20,
+            20,
+            20,
+            20,
+            20
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 92,
+          "min": 92,
+          "max": 92,
+          "values": [
+            92,
+            92,
+            92,
+            92,
+            92
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 41,
+            "min": 41,
+            "max": 41,
+            "values": [
+              41,
+              41,
+              41,
+              41,
+              41
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 34,
+            "min": 34,
+            "max": 34,
+            "values": [
+              34,
+              34,
+              34,
+              34,
+              34
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 16,
+            "min": 16,
+            "max": 16,
+            "values": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 20,
+            "min": 20,
+            "max": 20,
+            "values": [
+              20,
+              20,
+              20,
+              20,
+              20
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "keyboard_inset_20s",
+      "simulatedMs": 20000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 34,
+          "min": 34,
+          "max": 34,
+          "values": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 1049,
+          "min": 1049,
+          "max": 1049,
+          "values": [
+            1049,
+            1049,
+            1049,
+            1049,
+            1049
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 22,
+          "min": 22,
+          "max": 22,
+          "values": [
+            22,
+            22,
+            22,
+            22,
+            22
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 92,
+          "min": 92,
+          "max": 92,
+          "values": [
+            92,
+            92,
+            92,
+            92,
+            92
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 41,
+            "min": 41,
+            "max": 41,
+            "values": [
+              41,
+              41,
+              41,
+              41,
+              41
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 34,
+            "min": 34,
+            "max": 34,
+            "values": [
+              34,
+              34,
+              34,
+              34,
+              34
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 16,
+            "min": 16,
+            "max": 16,
+            "values": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 22,
+            "min": 22,
+            "max": 22,
+            "values": [
+              22,
+              22,
+              22,
+              22,
+              22
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 34,
+          "min": 34,
+          "max": 34,
+          "values": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 1049,
+          "min": 1049,
+          "max": 1049,
+          "values": [
+            1049,
+            1049,
+            1049,
+            1049,
+            1049
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 22,
+          "min": 22,
+          "max": 22,
+          "values": [
+            22,
+            22,
+            22,
+            22,
+            22
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 92,
+          "min": 92,
+          "max": 92,
+          "values": [
+            92,
+            92,
+            92,
+            92,
+            92
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 41,
+            "min": 41,
+            "max": 41,
+            "values": [
+              41,
+              41,
+              41,
+              41,
+              41
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 34,
+            "min": 34,
+            "max": 34,
+            "values": [
+              34,
+              34,
+              34,
+              34,
+              34
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 16,
+            "min": 16,
+            "max": 16,
+            "values": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 22,
+            "min": 22,
+            "max": 22,
+            "values": [
+              22,
+              22,
+              22,
+              22,
+              22
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "history_paged_600_24",
+      "simulatedMs": 10000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 858,
+          "min": 858,
+          "max": 858,
+          "values": [
+            858,
+            858,
+            858,
+            858,
+            858
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 2,
+            "min": 2,
+            "max": 2,
+            "values": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 858,
+          "min": 858,
+          "max": 858,
+          "values": [
+            858,
+            858,
+            858,
+            858,
+            858
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "values": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 2,
+            "min": 2,
+            "max": 2,
+            "values": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scenario": "task_detail_running_60s",
+      "simulatedMs": 60000,
+      "v15": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 61,
+          "min": 61,
+          "max": 61,
+          "values": [
+            61,
+            61,
+            61,
+            61,
+            61
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 240,
+          "min": 240,
+          "max": 240,
+          "values": [
+            240,
+            240,
+            240,
+            240,
+            240
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 61,
+          "min": 61,
+          "max": 61,
+          "values": [
+            61,
+            61,
+            61,
+            61,
+            61
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 107,
+          "min": 107,
+          "max": 107,
+          "values": [
+            107,
+            107,
+            107,
+            107,
+            107
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 61,
+            "min": 61,
+            "max": 61,
+            "values": [
+              61,
+              61,
+              61,
+              61,
+              61
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 46,
+            "min": 46,
+            "max": 46,
+            "values": [
+              46,
+              46,
+              46,
+              46,
+              46
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 61,
+            "min": 61,
+            "max": 61,
+            "values": [
+              61,
+              61,
+              61,
+              61,
+              61
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "v16": {
+        "n": 5,
+        "totalReads": {
+          "n": 5,
+          "median": 61,
+          "min": 61,
+          "max": 61,
+          "values": [
+            61,
+            61,
+            61,
+            61,
+            61
+          ]
+        },
+        "pageBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "queueBuilds": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rebuilds": {
+          "n": 5,
+          "median": 240,
+          "min": 240,
+          "max": 240,
+          "values": [
+            240,
+            240,
+            240,
+            240,
+            240
+          ]
+        },
+        "frames": {
+          "n": 5,
+          "median": 61,
+          "min": 61,
+          "max": 61,
+          "values": [
+            61,
+            61,
+            61,
+            61,
+            61
+          ]
+        },
+        "timerWakeups": {
+          "n": 5,
+          "median": 107,
+          "min": 107,
+          "max": 107,
+          "values": [
+            107,
+            107,
+            107,
+            107,
+            107
+          ]
+        },
+        "wakeBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 61,
+            "min": 61,
+            "max": 61,
+            "values": [
+              61,
+              61,
+              61,
+              61,
+              61
+            ]
+          },
+          "timeout": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 46,
+            "min": 46,
+            "max": 46,
+            "values": [
+              46,
+              46,
+              46,
+              46,
+              46
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "frameBy": {
+          "cursor": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "polling": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "rebuild": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "animation": {
+            "n": 5,
+            "median": 61,
+            "min": 61,
+            "max": 61,
+            "values": [
+              61,
+              61,
+              61,
+              61,
+              61
+            ]
+          },
+          "keyboard": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "other": {
+            "n": 5,
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "overlay": {
+    "v16_flutter_perf_test.dart": {
+      "src": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/flutter-retest/dsh-go/tooling/bunny-reliability/v16-flutter-retest/flutter/v16_flutter_perf_test.dart",
+      "sha256": "0f3b0708c59774a0e89be8df7ab777c059ad46126e37944361e09f0caf70ed5c",
+      "bytes": 54209
+    },
+    "v16_background_questions_test.dart": {
+      "src": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/flutter-retest/dsh-go/tooling/bunny-reliability/v16-flutter-retest/flutter/v16_background_questions_test.dart",
+      "sha256": "aecfb53b3046870eb5d2572b83423067dd680fb151d64f8c99bd20cc4a30bb13",
+      "bytes": 12916
+    },
+    "mcode08_reference_perf_test.dart": {
+      "src": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/flutter-retest/dsh-go/tooling/bunny-reliability/v16-flutter-retest/flutter/mcode08_reference_perf_test.dart",
+      "sha256": "afa6542f4536b9501955ba4b9c32b890aa843510123961fcb34a0ff6c7ed6808",
+      "bytes": 17741
+    }
+  },
+  "source": {
+    "dsh-go/app/lib/bunny/bunny_home.dart": {
+      "sha256": "ca36473ba891772e294f28531082edeb941354c3e5dc169a88da539dd43f5bfa",
+      "lines": 4471
+    },
+    "dsh-go/app/lib/bunny/bunny_inbox_view.dart": {
+      "sha256": null,
+      "lines": null
+    },
+    "dsh-go/app/lib/bunny/bunny_permission_panel.dart": {
+      "sha256": "acb4a308411ed8220b4620048fc058444dc0ebdebf89ec0464930b7419fd4faa",
+      "lines": 488
+    },
+    "dsh-go/app/lib/bunny/bunny_browser.dart": {
+      "sha256": "c55898347be272c2334a0d558a161e88240d46fa59f1a70e5299e68c186fcffc",
+      "lines": 835
+    },
+    "dsh-go/app/lib/bunny/bunny_main_steering.dart": {
+      "sha256": "ad249e8fe750a3032732cf0192e728eeafbf3c11d56bb3cd2eeeb151bfbf32a4",
+      "lines": 134
+    },
+    "dsh-go/app/lib/bunny/bunny_chat_interactions.dart": {
+      "sha256": "688dca38d0bc5ab6af4288b7c2fb272bfd9dd2606dd54a591fd53ced476f6ad6",
+      "lines": 216
+    },
+    "dsh-go/app/lib/bunny/bunny_chat_rows.dart": {
+      "sha256": "d7e73f1d201e2db168c01a4e01c6e78bd12c589ad0faf9fdfa8b57c3919ee888",
+      "lines": 292
+    },
+    "dsh-go/app/lib/bunny/bunny_motion.dart": {
+      "sha256": "0a04db6565746c3bee7b39ce3810dc9318a5457baba5424ffb965c4a7d8decf3",
+      "lines": 129
+    },
+    "dsh-go/app/lib/bunny/bunny_task_detail.dart": {
+      "sha256": "381d0bc33938c2edcf303b679d8212940c89bbdeeaf604848461e7ed128bba1e",
+      "lines": 1812
+    },
+    "dsh-go/app/lib/bunny/bunny_foreground.dart": {
+      "sha256": "e2c954986212281149d28d71da27d66f8d0c06466722bf297f3ee29a3e93d73e",
+      "lines": 195
+    },
+    "dsh-go/app/lib/bunny/bunny_task_controls.dart": {
+      "sha256": "45b2e927ecb438ca936d573be58d4fb410e0bb66ffc4b3fd30fc4610cad60b2b",
+      "lines": 774
+    },
+    "dsh-go/app/lib/main.dart": {
+      "sha256": "00641d592d6f2aada4f2fdb64c4119ab46d94ca3ce638d3e50dd780e6534c07c",
+      "lines": 42
+    },
+    "dsh-go/app/android/app/build.gradle.kts": {
+      "sha256": "bbc52ddc2a35eaca88d10c0946bf74452ed5035ed50cec02c842b2a63f1abfd8",
+      "lines": 244
+    },
+    "dsh-go/tooling/android-node-probe/bunny-preview.mjs": {
+      "sha256": "7269c3318dc2043742d3cb655de1dd586cf2b62e18378815e9ef03eb40923bab",
+      "lines": 2578
+    },
+    "dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs": {
+      "sha256": "802fe4bdd19f1d2ae6e9b616377726ed9a946d4b3faa49e9bebf6e7a751b551a",
+      "lines": 570
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "disposable": "/workspace/v16/.v16-flutter-disposable-2533",
+  "overlayFiles": [
+    "dsh-go/app/test/v16_flutter/v16_flutter_perf_test.dart",
+    "dsh-go/app/test/v16_flutter/v16_background_questions_test.dart",
+    "dsh-go/app/test/v16_flutter/v16_retest_contracts_test.dart",
+    "dsh-go/app/test/v16_flutter/mcode08_reference_perf_test.dart"
+  ],
+  "overlayRemoved": true,
+  "productSubsetBeforeSha": "3b610ddc90908255fd1b8146d32aed8c4b50aac40c1bf3caae5307153fc9d80c",
+  "productSubsetReadySha": "f863805454447a77feefedb3d2dab7a4d2e5015d60aa4c1a82ba092a454adb73",
+  "productSubsetAfterSha": "f863805454447a77feefedb3d2dab7a4d2e5015d60aa4c1a82ba092a454adb73",
+  "pubGetChangedPaths": [
+    "android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java",
+    "android/local.properties"
+  ],
+  "pubGetGeneratedOnly": true,
+  "testRunChangedPaths": [],
+  "productRestored": true,
+  "productFileCount": 1742,
+  "note": "Product source is never patched; instrumentation is an overlay of test files copied into the disposable tree and removed afterwards. Integrity compares source trees before and after test execution; only Flutter pub get generated ignored files (GeneratedPluginRegistrant.java, android/local.properties) may differ before the test run."
+}

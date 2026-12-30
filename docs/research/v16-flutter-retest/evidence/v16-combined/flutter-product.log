@@ -1,0 +1,103 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_combined_test.dart
+00:00 +0: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_combined_test.dart: inbox rotation isolates identical questions, pending submit=false
+00:02 +1: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_combined_test.dart: inbox rotation isolates identical questions, pending submit=true
+00:03 +2: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_ui_test.dart
+00:04 +2: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_ui_test.dart: stable nonempty inbox retains page and draft but report change hydrates
+00:06 +3: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_ui_test.dart: changed options under same id invalidate old answer
+00:06 +4: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_ui_test.dart: automatic queue advances without polling, queue empty=false
+00:07 +5: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_ui_test.dart: automatic queue advances without polling, queue empty=true
+00:07 +6: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_ui_test.dart: nearest deadline re-folds instead of substituting a different action
+00:08 +7: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_ui_test.dart: ordered snapshots retain equivalent cards and replace changed fields
+00:09 +8: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_ui_test.dart: browser draft stays mounted across background arrival, editing and withdrawal
+00:09 +9: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart
+00:10 +9: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: scope change with reused session and IDs drops stale prefix only locally
+00:12 +10: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: same tail retains identity and changed nested data updates
+00:13 +11: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: locate refuses mismatched cursor echo without splicing
+00:13 +12: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: five increasing progress snapshots converge
+v16 state=5 progress=5 inbox=0 bytes=30400 reused=true
+00:13 +13: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: partial correction keeps omitted rows and loaded cursor
+00:14 +14: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: epoch rotates during locate, same profile keeps draft
+00:14 +15: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: late inbox cannot roll owner back
+00:14 +16: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: new inbox owner invalidates suspended state even with reused IDs
+00:14 +17: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: opaque cursor retry and filtered page then midnight append
+00:15 +18: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_main_test.dart: a still draining turn cannot re-enable guidance for another profile
+00:15 +19: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_task_test.dart
+00:16 +19: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_task_test.dart: append does not read old event maps or replace untouched items
+00:16 +20: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_task_test.dart: late files, decisions, cancelled round and retry preserve old snapshots
+00:16 +21: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_task_test.dart: exact duplicate replays once, later appends recover the fast path
+00:16 +22: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v16_task_test.dart: reader keeps visible message and offset when a poll appends ten
+00:18 +23: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v15_work_test.dart
+00:19 +23: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v15_work_test.dart: busy main guidance uses its own receipt and permits withdrawal without stopping
+00:21 +24: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v15_work_test.dart: unconfirmed guidance preserves draft and retries the same request
+00:22 +25: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_v15_work_test.dart: browser keeps another task question collapsed until user chooses it
+00:22 +26: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart
+00:24 +26: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: main hung submit then offline lookup, minimize, restore and reconcile once
+00:25 +27: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: main hard deadline, late ack and read-only retry
+00:25 +28: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: task hard deadline, late ack and read-only retry
+00:25 +29: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: synthetic permission turn cannot appear as a retryable user message
+00:25 +30: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: queued approval history distinguishes expiry and cancellation
+00:26 +31: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: main approval remains actionable while generating and advances on host acknowledgement
+00:26 +32: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: structured preview strips identifiers, credential fields and escapes
+00:26 +33: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: task detail and inbox race shares one versioned decision
+00:26 +34: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: lost response leaves only read-only reconciliation after switching routes
+00:26 +35: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: expired entries never mount and duplicate IDs count once
+00:26 +36: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: public browser while generating in default
+00:26 +37: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: public browser while generating in auto
+00:27 +38: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: public browser while generating in bypassPermissions
+00:27 +39: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: full access browser dispatch passes an older manual approval
+00:27 +40: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: a newly eligible browser card restores a minimized queue once
+00:27 +41: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_permission_panel_test.dart: versioned task acknowledges while its subsequent reload remains blocked
+00:28 +42: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart
+00:29 +42: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: manual address and load cancellation are page scoped
+00:30 +43: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: approval binds the host label and original task before submitting
+00:30 +44: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: handback stops if page changes while cancelling an approval
+00:30 +45: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: main handback resumes the original conversation without task endpoints
+00:30 +46: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: no stale grants survive failed submission
+00:30 +47: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: take, leave full page, hand back once in the original conversation
+00:31 +48: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: submission failure restores manual control
+00:31 +49: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: return cancels only the owner browser request and never approves
+00:31 +50: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: resume fails closed for inconsistent task and failed denial
+00:31 +51: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: expand without takeover, minimize, retry and stop confirmation
+00:31 +52: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: video approval binds public ref and mode
+00:31 +53: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: automatic mode only accepts current structured public browser requests
+00:32 +54: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: automatic grant is single use, never dispatch during takeover
+00:32 +55: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: close releases native page even when the task is gone
+00:32 +56: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: pending target cannot impersonate the committed page
+00:32 +57: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: late navigation and close events cannot revive A or replace B
+00:32 +58: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_browser_test.dart: queued approval revalidates FIFO turn before submitting, account change cancels it
+00:32 +59: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart
+00:33 +59: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: covered main route continues worker once, handback=false
+00:35 +60: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: covered main route continues worker once, handback=true
+00:35 +61: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on background without a retry
+00:36 +62: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on takeover without a retry
+00:36 +63: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on mode without a retry
+00:37 +64: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on dispose without a retry
+00:37 +65: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: late browser grant is revoked on removed without a retry
+00:37 +66: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: a covered active main turn picks up a web grant without a visible card
+00:37 +67: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: manual, stale and sensitive requests do not block independent generation and remembered Ubuntu
+00:38 +68: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: only an explicitly unissued occupied grant is retried
+00:38 +69: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: expiry after grant revokes once, no re-execution, main=true
+00:38 +70: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_foreground_test.dart: expiry after grant revokes once, no re-execution, main=false
+00:38 +71: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart
+00:40 +71: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: settings route separates provider keys and stores task preferences
+00:42 +72: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: bunny effort sorting is weak to strong and keeps unknown levels
+00:42 +73: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: provider save waits for retiring runtime without starting twice
+00:42 +74: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: Bunny fits a narrow keyboard without old spaces/delegate/overscroll, dark=true
+00:43 +75: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: Bunny fits a narrow keyboard without old spaces/delegate/overscroll, dark=false
+00:43 +76: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: history renders each assistant segment as its own bubble with read receipt
+00:44 +77: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: waiting shows thinking ellipsis, read receipt, stop, then loads final text only
+00:44 +78: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: permission selector only offers three local modes and persists
+00:44 +79: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: effort slider supports touch dragging and magnetic preset snap
+00:44 +80: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_home_test.dart: model selection exposes effort levels, context and no delegate button
+00:45 +81: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_poll_wiring_test.dart
+00:46 +81: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_poll_wiring_test.dart: unchanged inbox keeps four second cadence without repainting home
+inbox=15 homeBuilds=0
+00:48 +82: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_poll_wiring_test.dart: idle inbox backs off, skips covered home and restores active cadence
+00:48 +83: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_poll_wiring_test.dart: unchanged chat backs off and catches terminal state on resume
+progress=88 background=0
+00:48 +84: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_poll_wiring_test.dart: stable live tail skips rebuilds, resumes and stops on metadata change
+tail=64 builds=0 background=0
+00:49 +85: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/bots/bunny_poll_wiring_test.dart: response arriving after pause cannot restart polling or lose the cursor
+00:50 +86: All tests passed!
+
+EXIT=0

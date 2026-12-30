@@ -1,0 +1,12 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16/.v16-flutter-disposable-2533/dsh-go/app/test/v16_flutter/mcode08_reference_perf_test.dart
+00:00 +0: PERF idle main 600s
+V15SURFACE|PERF|id=idle_main_600s|simulatedMs=600000|totalReads=23|reads_task_inbox=23|rebuilds=0|frames=0|timerWakeups=24|inboxReads=23
+00:01 +1: PERF main browser approval 60s
+V15SURFACE|PERF|id=main_browser_approval_60s|simulatedMs=60000|totalReads=15|reads_task_inbox=15|rebuilds=1175|frames=59|timerWakeups=136|draftVisible=true|approvalRestoreShown=true|inboxReads=15
+00:02 +2: PERF busy main typing 20
+V15SURFACE|PERF|id=busy_main_typing_20|simulatedMs=20000|totalReads=34|reads_progress=29|reads_task_inbox=5|rebuilds=1032|frames=40|timerWakeups=130|draftValue=输入-20|inboxReads=5
+00:03 +3: PERF task detail running 60s
+V15SURFACE|PERF|id=task_detail_running_60s|simulatedMs=60000|totalReads=61|reads_task=61|rebuilds=240|frames=61|timerWakeups=107|taskReads=61
+00:03 +4: All tests passed!
+
+EXIT=0
