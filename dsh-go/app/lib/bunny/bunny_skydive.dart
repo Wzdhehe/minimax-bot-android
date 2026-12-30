@@ -11,7 +11,7 @@ class _Press {
   _Press(this.id, this.run, this.revision, this.target);
   final String id, run, target;
   final int revision;
-  bool released = false;
+  bool started = false, released = false;
   String? text;
 }
 
@@ -36,6 +36,7 @@ class BunnySkydiveController {
   bool _disposed = false;
   int _epoch = 0, _order = 0, _serial = 0, _captionSeq = 0;
   int? _watching;
+  Future<void> _arrival = Future.value();
   Future<void>? _opening;
   SkyData _state = {};
   final _seen = <String>{};
@@ -85,7 +86,7 @@ class BunnySkydiveController {
         .firstOrNull?['label'];
     await _native('render', {
       ..._scope, 'seq': _state['seq'], 'models': models, 'selection': selection,
-      'modelLabel': label ?? '', 'listening': _presses.values.any((p) => !p.released),
+      'modelLabel': label ?? '', 'listening': _presses.values.any((p) => p.started && !p.released),
       // Native owns the editor. A null draft means no edit.
       'draft': null,
       for (final k in ['phase', 'activity', 'caption', 'approval', 'issue', 'completed', 'unknown']) k: _state[k],
@@ -164,13 +165,29 @@ class BunnySkydiveController {
 
   Future<void> _submit(int epoch, String text, {bool resume = false, String? targetId}) async {
     if (!resume && (text.trim().isEmpty || text.length > 4096)) return;
-    final serial = _serial, order = ++_order;
-    final target = await _target();
-    if (!_valid(epoch) || serial != _serial || targetId != null && targetId != target['targetId']) return;
-    await _apply(
-      await _request(resume ? 'resume' : 'input', {...target, 'order': order, if (!resume) 'text': text}),
-      epoch,
-    );
+    // Serialize only the short admission RPC. A model or device wait runs
+    // independently via watch and never sits ahead of another transcript.
+    final serial = _serial, order = ++_order, revision = _state['revision'];
+    final previous = _arrival;
+    final accepted = Completer<void>();
+    _arrival = accepted.future;
+    try {
+      await previous;
+      if (!_valid(epoch) || serial != _serial || revision != _state['revision']) return;
+      final target = await _target();
+      if (!_valid(epoch) ||
+          revision != _state['revision'] ||
+          serial != _serial ||
+          targetId != null && targetId != target['targetId']) {
+        return;
+      }
+      await _apply(
+        await _request(resume ? 'resume' : 'input', {...target, 'order': order, if (!resume) 'text': text}),
+        epoch,
+      );
+    } finally {
+      accepted.complete();
+    }
   }
 
   Future<void> _commit(int epoch, Map approval) async {
@@ -180,9 +197,18 @@ class BunnySkydiveController {
     bool valid() => _valid(epoch) && serial == _serial && _state['approval']?['commandId'] == command;
     final control = approval['op'] != 'phone_flow';
     final target = control ? <String, dynamic>{} : await _target();
+    if (!control && target['targetId'] != approval['targetId']) throw StateError('target_changed');
     if (!valid()) return;
     if (!control && target['pageId'] != approval['pageId']) {
-      await _apply(await _request('deny', {'commandId': command}), epoch);
+      await _apply(await _request('reobserve', {...target, 'commandId': command}), epoch);
+      return;
+    }
+    // The approval may have aged while the app was covered. Do not
+    // interrupt a live run until the server revalidates the exact offer.
+    final check = await _request('check', {...target, 'commandId': command});
+    if (!valid()) return;
+    if (check['admitted'] != true || check['commandId'] != command) {
+      await _apply(check, epoch);
       return;
     }
     String status = 'stopped';
@@ -264,7 +290,11 @@ class BunnySkydiveController {
           switch (type) {
             case 'pressReleased':
               if (p.released) return false;
-              p.released = true;
+              if (!p.started) {
+                _presses.remove(id);
+              } else {
+                p.released = true;
+              }
             case 'transcript':
               if (!p.released || p.text != null || e['text'] is! String) return false;
               p.text = e['text'];
@@ -272,8 +302,11 @@ class BunnySkydiveController {
             case 'voiceError':
               _presses.remove(id);
             case 'recordingStarted':
-            case 'recognizing':
+              if (p.released || p.started) return false;
+              p.started = true;
               return true;
+            case 'recognizing':
+              return p.released;
             default:
               return false;
           }
@@ -293,6 +326,7 @@ class BunnySkydiveController {
   Future<void> close() async {
     final id = _id, scope = _scope;
     _epoch++;
+    _arrival = Future.value();
     _serial++;
     _captionSeq = 0;
     _state = {};

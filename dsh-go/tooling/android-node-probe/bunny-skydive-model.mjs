@@ -26,13 +26,14 @@ export function perception(screen,failed=false) {
   let actionable=0;
   for(const n of (Array.isArray(screen)?screen:[]).slice(0,48)){
     const text=(typeof n==='string'?n:n?.label)?.trim?.();
-    if(!text)continue;
+    if(!text||text==='[redacted]')continue;
     labels.push(text.slice(0,100));
-    if(n.actionable===true || n.clickable===true)actionable++;
+    if(n.actionable===true || n.clickable===true || text.startsWith('[input] '))actionable++;
   }
   const unique=new Set(labels).size;
-  return {labels,readable:labels.length>0,unique,actionable,
-    sparse:failed || unique<4 || unique<labels.length || !actionable};
+  const density=unique/Math.max(1,screen?.length??0);
+  return {labels,readable:labels.length>0,unique,actionable,density,
+    sparse:failed || unique<4 || density<0.5 || unique<labels.length || !actionable};
 }
 const control={name:'control',description:'Explicit local task control. wait means the visible answer asks the user a question.',
   parameters:{type:'object',properties:{op:{type:'string',enum:['pause','cancel','wait','done']}},required:['op']}};
@@ -109,7 +110,8 @@ export async function planTurn({client,context,id,turns,model,app,vision,goal,la
     'Prefer nodes. Observe before acting if unsure. When sparse or ambiguous request a screenshot only if needed and supported. Otherwise ask the user. '+
     'Verify with expect. Never claim an unverified effect. '+(multi?'Group known steps.':'Prefer a single step.');
   const tools=[control,...(app?[phoneTool(app,!!vision)]:[])];
-  const content=JSON.stringify({goal,progress,latest,untrusted:observation});
+  const content=JSON.stringify({goal,progress,latest,untrusted:observation,
+    vision:vision?'requires fresh approval':'use accessible text or request manual takeover'});
   const budget=computeContextBudget({model,effort:model.effort,system,tools,latestUser:content,contextLimit:model.contextWindow});
   const limit=budget.availableInputTokens-(frame?MEDIA_TOKEN_STAND_IN:0);
   const cost=estimateMessageTokens([{role:'user',content}]);

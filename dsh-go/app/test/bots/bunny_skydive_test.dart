@@ -29,6 +29,7 @@ class Harness {
     expect(method, 'skydive');
     calls.add(body!);
     if (body['op'] == 'open') session = 'window-${++opens}';
+    if (body['op'] == 'check') return {'admitted': true, 'commandId': body['commandId']};
     if (body['op'] == 'close') return {'closed': true};
     return {
       ...scope,
@@ -96,9 +97,11 @@ void main() {
       await h.send('voiceCancelled');
       await h.send('transcript');
       await h.send('pressStarted', 'b');
+      await h.send('recordingStarted', 'b');
       await h.send('pressReleased', 'b');
       await h.send('voiceError', 'b');
       await h.send('pressStarted', 'c');
+      await h.send('recordingStarted', 'c');
       await h.send('pressReleased', 'c');
       await h.send('transcript', 'c', ' ');
       await h.send('locked');
@@ -109,6 +112,7 @@ void main() {
     await h.controller.open();
     for (final id in ['1', '2']) {
       await h.send('pressStarted', id);
+      await h.send('recordingStarted', id);
       await h.send('pressReleased', id);
     }
     await h.send('transcript', '2', 'second');
@@ -120,12 +124,23 @@ void main() {
     expect(h.inputs.length, 3);
     h.controller.dispose();
   });
+  test('release before recordingStarted discards all delayed voice events', () async {
+    final h = Harness();
+    await h.controller.open();
+    await h.send('pressStarted');
+    await h.send('pressReleased');
+    expect(await h.send('recordingStarted'), false);
+    expect(await h.send('transcript'), false);
+    expect(h.inputs, isEmpty);
+    h.controller.dispose();
+  });
   for (final status in ['unknown', 'stale', 'stopped']) {
     test('one validated handoff $status gates native grant', () async {
       final h = Harness()..status = status;
       await h.controller.open();
       h.approval = {
         'commandId': 'grant',
+        'targetId': 'chosen',
         'op': 'phone_flow',
         'read': false,
         'nextRunId': 'n',

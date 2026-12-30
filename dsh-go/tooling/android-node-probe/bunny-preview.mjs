@@ -1247,7 +1247,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   skydive=createSkydive({
     identity:()=>{const h=historyIdentity();return {owner:h.historyScope??scope(),epoch:h.historyEpoch??scope()};},
     read:k=>api.readBunnySetting(store.db,k),write:(k,v)=>api.writeBunnySetting(store.db,k,v),
-    fallback:()=>selection('assistant'),available,multi:()=>board.skydive(),
+    fallback:async()=>{
+      if(api.readBunnySetting(store.db,key))return selection('assistant');
+      try{return resolve();}catch{return null;}
+    },
+    available:available.filter(m=>{
+      try{resolveBunnyModel(descriptor,m);return true;}catch{return false;}
+    }),multi:()=>board.skydive(),
     client:streamPool(createNativeProbeClient(models,65000),'main'),context,signal,
     retire:id=>{
       if(contextStore.getSummary(id))contextStore.invalidateHistory(id,contextStore.generation(id),true);

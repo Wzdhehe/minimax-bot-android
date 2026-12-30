@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {randomUUID} from 'node:crypto';
 import {payload} from './bunny-actions.mjs';
-import {runPhone,phoneStatus,visionTarget} from './bunny-phone.mjs';
+import {runPhone,phoneStatus,visionTarget,phoneQuestion} from './bunny-phone.mjs';
 import {menu,choice,pickModel,planTurn,perception} from './bunny-skydive-model.mjs';
 
 const token=v=>typeof v==='string' && /^[\w.:-]{1,160}$/.test(v);
@@ -41,7 +41,7 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       completed:w.receipt.completed.length,unknown:w.receipt.attempted??null,
       pending:!!(w.plan||w.action),...offer&&{approval:{commandId:offer.commandId,
         question:offer.question,requestId:offer.requestId,nextRunId:offer.nextRunId,op:offer.op??'phone_flow',
-        read:offer.read===true,pageId:offer.pageId}}};
+        read:offer.read===true,pageId:offer.pageId,targetId:w.targetId}}};
   }
   function record(w,messages){
     const id=randomUUID();
@@ -50,6 +50,14 @@ export function createSkydive({identity,available,read,write,fallback,client,con
   function caption(w,id,text,final,waitingForUser=false){
     if(!text.trim())return;
     w.caption={replyId:id,seq:++w.captionSeq,text:Array.from(text).slice(-512).join(''),final,waitingForUser};
+    wake(w);
+  }
+  function observeAgain(w,text,resume){
+    const params={app:w.app,mode:'observe',steps:[]};
+    const question=phoneQuestion(params);
+    if(!question||w.blocked||device)fail('target_required');
+    w.offer={params,question,read:true,order:w.order,text,model:w.model,resume,run:w.runId,
+      issued:now(),pageId:w.pageId,commandId:randomUUID(),requestId:'perm_sky-'+randomUUID(),nextRunId:w.runId};
     wake(w);
   }
   function launch(w,text,{resume=false,observation,frame,follow=false}={}){
@@ -92,12 +100,14 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       if(!app||w.blocked||w.handing||(!resume&&w.paused&&planned.op!=='cancel'))fail('target_required');
       if(planned.op&&!run)return;
       if(planned.read&&device&&!follow){w.issue='phone_busy';return;}
-      if(planned.params&&w.receipt.attempted)fail('invalid_action');
+      if(planned.params&&w.receipt.attempted&&!w.action)fail('invalid_action');
+      if(planned.params&&resume&&!follow){observeAgain(w,text,true);return;}
+      if(follow&&planned.params&&planned.question===w.previousBatch)fail('invalid_action');
       w.metrics.firstActionMs=now()-started;
       if(planned.params && planned.params.vision && w.lastFramePage===w.pageId)fail('vision_unavailable');
       w.offer={...planned,order:w.order,text,model,resume,run,issued:now(),pageId:w.pageId,
-        commandId:randomUUID(),requestId:'perm_'+randomUUID(),
-        nextRunId:planned.read||planned.op||resume?run:randomUUID()};
+        commandId:randomUUID(),requestId:'perm_sky-'+randomUUID(),
+        nextRunId:planned.read||planned.op||resume||follow&&run?run:randomUUID()};
     }
     const deadline=new Promise((_,reject)=>active.addEventListener('abort',()=>reject(Error('expired')),{once:true}));
     return Promise.race([request(),deadline]).catch(e=>{
@@ -125,26 +135,34 @@ export function createSkydive({identity,available,read,write,fallback,client,con
     const elapsed=now(),model=offer.model,frames={};
     const active=AbortSignal.any([controller.signal,signal,AbortSignal.timeout(65000)]);
     const current=()=>valid(w)&&w.action===controller&&!controller.signal.aborted;
-    const guarded={stream:args=>{
+    let stepStarted;
+    const guarded={stream:async args=>{
       if(args.web?.phone!=='end'&&(!current()||active.aborted))fail('ACCOUNT_CHANGED');
-      return client.stream(args);
+      const begin=now();
+      await client.stream(args);
+      if(!current())return;
+      if(['start','inspect'].includes(args.web?.phone))w.metrics.observeMs=now()-begin;
     }};
     w.phase=offer.read?'observing':'running';w.activity=offer.params.mode;
-    w.receipt={completed:[]};w.paused=false;wake(w);
+    if(!offer.read){w.receipt={completed:[]};w.paused=false;}
+    w.previousBatch=offer.question;wake(w);
     async function work(){
       try{
         const result=JSON.parse(await runPhone(guarded,model,active,
           {params:offer.params,requestId:offer.requestId,allow:true},
           (system,content)=>payload(model,[{role:'user',content}],[],null,'assistant',{system,maxOutputTokens:256}),
           frames,r=>{
-            if(!current())return;
-            w.receipt=r;
-            if(r.op)w.activity=r.op;
-            if(r.verified)w.metrics.verifiedMs=now()-elapsed;
+            if(!current()||w.handing&&r.op)fail('superseded');
+            if(!offer.read)w.receipt=r;
+            if(r.op){w.activity=r.op;stepStarted=now();}
+            else if(stepStarted!==undefined){
+              if(r.verified)w.metrics.verifiedMs=now()-stepStarted;
+              else w.metrics.executeMs=now()-stepStarted;
+            }
             wake(w);
           }));
         if(!current())return;
-        w.metrics[offer.read?'observeMs':'executeMs']=now()-elapsed;
+        w.metrics.batchMs=now()-elapsed;
         const observation=perception(result.screen,!result.ok);
         const summary={ok:result.ok,completed:result.completed,unknown:result.attempted,verifiedAt:result.verifiedAt,error:result.error};
         // Store only paired, de-identified action kinds and receipts. No labels,
@@ -153,19 +171,20 @@ export function createSkydive({identity,available,read,write,fallback,client,con
         record(w,[{role:'assistant',content:'',toolCall:{id:callId,name:'phone_flow',
           args:{mode:offer.params.mode,operations:offer.params.steps.map(x=>x.op)}}},
           {role:'tool',name:'phone_flow',toolCallId:callId,content:JSON.stringify(summary)}]);
+        if(w.handing)return;
         if(!result.ok||!observation.readable){
           w.phase='takeover';w.blocked=true;w.issue=result.error||'unreadable';return;
         }
         w.phase=offer.read?'ready':result.verifiedAt?'completed':'awaiting_verification';
         if(frames.ref)w.lastFramePage=offer.pageId;
         if(!w.plan&&!w.offer&&w.order===offer.order && !controller.signal.aborted){
-          const follow=launch(w,offer.text,{follow:true,observation,frame:frames.ref});
+          const follow=launch(w,offer.text,{resume:offer.resume,follow:true,observation,frame:frames.ref});
           // A live frame lease must end after the request has consumed it.
           // Text-only reconciliation does not hold the device.
           if(frames.ref)await follow;
         }
       }catch{
-        if(current()){w.phase='takeover';w.issue='phone_outcome_unknown';w.blocked=true;}
+        if(current()&&!w.handing){w.phase='takeover';w.issue='phone_outcome_unknown';w.blocked=true;}
       }finally{
         await frames.close?.().catch(()=>{});
         if(w.action===controller){w.action=null;w.activity=null;wake(w);}
@@ -189,13 +208,15 @@ export function createSkydive({identity,available,read,write,fallback,client,con
     w.handing=true;
     try{
       if(device){
-        w.action?.abort();
+        // A gesture already issued may still return a valid receipt. Seal
+        // new steps synchronously, then wait for the executing boundary.
+        if(!w.receipt.attempted)w.action?.abort();
         await device;
       }
       if(!valid(w)||w.order!==offer.order||w.offer||w.paused&&!offer.resume||w.blocked)return;
-      if(w.receipt.attempted){w.blocked=true;w.phase='takeover';w.issue='phone_outcome_unknown';return;}
+      if(now()-offer.issued>30000||w.receipt.attempted){w.blocked=true;w.phase='takeover';w.issue='phone_outcome_unknown';return;}
       if(!offer.read){
-        if(!offer.resume&&w.runId){
+        if(!offer.resume&&w.runId&&w.runId!==offer.nextRunId){
           // The next task receives its own receipt and compaction namespace.
           context.abort(w.history);retire(w.history);
           w.history='skydive-'+randomUUID();
@@ -227,7 +248,7 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       if(!saved){
         const first=await fallback();
         if(identity().epoch!==epoch)fail('ACCOUNT_CHANGED');
-        if(first&&!read(key(owner))&&pickModel(available,first))write(key(owner),choice(first));
+        if(first&&!read(key(owner))&&pickModel(available,first))write(key(owner),choice({...first,effort:undefined}));
       }
       const info=catalog(owner);
       if(b.op==='catalog')return info;
@@ -253,12 +274,33 @@ export function createSkydive({identity,available,read,write,fallback,client,con
     if(w.runId!==b.runId||b.revision!==w.revision)fail('expired');
     if(b.op==='select'){
       const m=pickModel(available,b.selection);
-      if(!m||w.action||w.handing)fail('model_changed');
+      if(!m)fail('model_changed');
+      if(w.action||w.handing){w.issue='phone_busy';wake(w);return snap(w);}
       cancelPlan(w);write(key(owner),choice(m));w.model=m;w.issue=null;w.caption=null;w.revision++;wake(w);
       return {...catalog(owner),...snap(w)};
     }
     if(['pause','cancel'].includes(b.op)){
       stop(w,b.op,b.status==='stopped');return snap(w);
+    }
+    if(b.op==='reobserve'){
+      const old=w.offer;
+      if(!old||old.commandId!==b.commandId||old.order!==w.order||w.handing||old.op||
+        b.targetId!==w.targetId||b.app!==w.app||!token(b.pageId)||b.pageId===w.pageId)fail('expired');
+      w.offer=null;w.pageId=b.pageId;
+      if(device){w.issue='page_changed';wake(w);}
+      else observeAgain(w,old.text,old.resume);
+      return snap(w);
+    }
+    if(b.op==='check'){
+      const offer=w.offer;
+      if(!offer || offer.commandId!==b.commandId || offer.order!==w.order || w.handing ||
+          offer.model!==w.model || offer.run!==w.runId || now()-offer.issued>30000 ||
+          (!offer.op && (w.blocked || b.pageId!==offer.pageId || b.targetId!==w.targetId ||
+             b.app!==w.app || w.paused&&!offer.resume || offer.read&&device))){
+        if(offer?.commandId===b.commandId){w.offer=null;w.issue='stale';wake(w);}
+        return {...snap(w),admitted:false};
+      }
+      return {...snap(w),admitted:true,commandId:offer.commandId};
     }
     if(b.op==='commit'){await commit(w,b);return snap(w);}
     if(b.op==='deny'&&b.commandId===w.offer?.commandId){w.offer=null;wake(w);return snap(w);}

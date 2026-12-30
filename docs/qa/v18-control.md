@@ -19,3 +19,22 @@ d72b194 首阶段 Node 手机、订阅、专项 34/34。接入 POST /bunny/skydi
 Flutter 3.47.9、Dart 3.13.7，使用合成通道替身。独立回归 48/48，包含 7 项新增测试，100 次开合、15 秒虚拟按住、乱序转写、重复提交、stopped / unknown / stale、撤权及设置选择。初跑缺 package_graph、临时空间不足和字体路径缺失均未算通过，改在独立内存文件系统复用已安装的同项目依赖，指定 DSH_TEST_FONT_DIR 后重跑。未改原断言。独立设置入口 showBunnySkydiveModel(context, controller) 复用现有排序，模型选择不要求打开窗。未接真实录音或原生窗。
 
 Linux Preview 使用 test-bunny-store --preview 及 test-bunny-skydive-preview.py。真实 socketpair、SQLite、startPreview，模型和手机 FD 是合成替身。运行三次进程，验证助手和独立配置、观察待授权、不污染主聊、保存选择、重启不恢复窗口和旧会话失败。原 phone-chain 也通过。
+
+## CHECKPOINT 4 · 控制器与主控接线
+
+8516158840840af35b9b1b41973377cd6a40307d 为 Node 初接入，bcd1db3045591a720735e400fee37ebf07e82a7f 为 Flutter 初接入。后续复审补两项红测，现已通过。第一项在旧手势挂起时提出新目标，修前无可提交计划，修后旧序列只执行 1，新批执行 1、2，峰值 1。结果未知则交接失败，不启动新批。第二项模拟审批时 pageId 改变，旧计划作废，再观察需要新的独立许可。新计划没有继承旧批准。预检与提交都核验当前 offer，过期或未知状态不重试。实时批次使用原 runPhone 的逐步核验。主任务与控制字幕分开，只有 control.wait 明确保留提问，不用标点猜测。
+
+### 主控命令（在集成工作树执行）
+```bash
+git fetch origin fix/v18-control
+# 主控集成本分支产品提交后，按 C 的同名实现去重
+git apply --check docs/qa/v18-control-home.patch docs/qa/v18-control-foreground.patch
+git apply docs/qa/v18-control-home.patch docs/qa/v18-control-foreground.patch
+```
+
+- home 补丁提供主聊天状态的惰性 skydive getter，换号关闭、dispose 注销。C 左栏使用 await skydive.open()，模型设置使用 await showBunnySkydiveModel(context, skydive)，从 bunny_skydive_model.dart 导入。不在任务子页创建 handler。
+- foreground 补丁是启用动作的前置条件，或由 C 保留等价保护。V18 基线 BunnyPhoneService.kt:164–166 会 startActivity。新增 perm_sky- 路径经 PhoneGate 校验原始许可后只用前台窗口，不启动应用，不走旧启动等待。未改变普通 Phone Use。保留临时 PhoneOverlay 停止机制。C 须协调常驻窗和临时指针、保持安全停止，不能把动作批次结束当成关闭控制窗。只应用补丁仍缺 C 窗口与 B 服务。
+- C 实现 bunny/skydive 的 open、render、close、handoff 及以下安全对接。target 是只读的前台就绪证明，传入 sessionId、runId、revision，返回相同三项和 ready、app、targetId、pageId。targetId 是本次选择的不透明标识，绑定实际用户、包、授权代次和账号。pageId 为不透明页面版本，不能用帧序号或字幕序号。均限 160 个 ASCII 字母数字、点、冒号、短横或下划线。须由原生侧确认编辑已收键盘且焦点回到目标，系统遮挡、敏感、未选、锁屏和离开目标均拒绝。target 不读取或返回屏幕内容。目标变化发 targetLost，锁屏 locked，撤权 revoked，切号 accountChanged，同时在原生端立即封住动作和采集。不能只靠 Flutter 快照。桥不可用时不批准。
+- C 按 sessionId、runId、revision 发送 event。空 runId 用空串。pressStarted 还需唯一 pressId 和 targetId，录音成功后 forwarding recordingStarted，正常松手 pressReleased 在 finish 之前，随后 recognizing 和唯一 transcript。取消、空结果、未成功启动、voiceError 均无输入。只序列化短提交，不阻塞原任务或等待模型。录音 UI 本地拥有，draft=null 不改编辑区。submit 建议携带唯一 commandId。字幕只取协议可见文本，最多 512 码点，按 replyId/seq 更新，null 清空。C 负责旧定时器、排版、停留、频率、触摸和失效清理。
+- render.approval 是待用户确认的原 Phone Use 问题，必须完整展示 question，按 commandId 回 approve 或 deny。不能将字幕或模型文本作为同意。Flutter 经原 minimax/bot-settings.phoneApprove 发起一次许可，失败时尝试 phoneRevoke。C 收到 handoff(sessionId,runId,revision,nextRunId,commandId) 先确认当前目标及页面与该命令一致，幂等封旧并等安全点，回 commandId 和 stopped/stale/unknown。只读 observe/watch 不交接。模型控制使用 halt（同一归属加 op=pause/cancel），手动 pause/cancel 在 C 立即阻断后附 status。unknown 交还用户，不能假报暂停。端侧仍须实现独立停止和失联保护。status 不能代替一次性授权。
+- 运行状态来自设备回执。issue=select_model / model_changed 请重新选择，vision_unavailable 使用节点或手选图片模型，target_required 回到已选前台，phone_busy 等待，unreadable / phone_outcome_unknown 交还用户。没有厂商实际接口时不能检测平台是否真正接受 effort。会话内 pressId 去重上限 4096、未完成录音 8、未压缩记录保护阈值 512。模型输入超过预算拒绝盲动。保存正文仅限运行中必要的内存上下文，未给控制窗另建持久历史。当前未接主聊历史回看控制窗回复。

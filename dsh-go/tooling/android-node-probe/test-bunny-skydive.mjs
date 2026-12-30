@@ -242,3 +242,91 @@ test('scope changes and old account replies invalidate device admission',async()
   await assert.rejects(f.commit());assert.equal(f.sessions.length,0);
   f.close();
 });
+
+test('valid transfer while first gesture is outstanding waits at its boundary and seals the old tail',async()=>{
+  const barrier=Promise.withResolvers();
+  const f=fixture({step:n=>n===1?barrier.promise:null,answer:(n,emit)=>{if(n<=2)emitTool(emit);}});
+  await f.send('open');await f.input();await f.read();await f.commit();await tick();
+  await f.input('replacement');
+  const offer=await f.read();assert.ok(offer.approval);
+  const moving=f.commit();await tick();
+  assert.deepEqual(f.steps,[1]);barrier.resolve();await moving;await tick();
+  assert.deepEqual(f.steps,[1,1,2]);assert.equal(f.peak(),1);assert.equal(f.sessions.length,2);f.close();
+});
+test('stale page needs another observe approval, then new target is replanned',async()=>{
+  const f=fixture({answer:(_,emit)=>emitTool(emit)});
+  await f.send('open');await f.input();const first=await f.read();
+  const fresh=await f.send('reobserve',{pageId:'next',commandId:first.approval.commandId});
+  assert.equal(fresh.approval.read,true);assert.notEqual(first.approval.commandId,fresh.approval.commandId);
+  assert.equal(f.sessions.length,0);
+  await f.send('commit',{pageId:'next',commandId:fresh.approval.commandId,status:'stopped'});
+  const next=await f.read();assert.equal(next.approval.read,false);assert.equal(next.approval.pageId,'next');
+  assert.equal(f.sessions.length,1);assert.deepEqual(f.steps,[]);f.close();
+});
+
+test('preflight rejects replaced commands and another target before any handoff',async()=>{
+  const f=fixture({answer:(_,emit)=>emitTool(emit)});
+  await f.send('open');await f.input();const first=await f.read();
+  const commandId=first.approval.commandId;
+  assert.equal((await f.send('check',{commandId})).admitted,true);
+  await f.input('corrected');const fresh=await f.read();
+  assert.equal((await f.send('check',{commandId})).admitted,false);
+  assert.equal((await f.send('check',{commandId:fresh.approval.commandId,targetId:'different'})).admitted,false);
+  assert.equal(f.sessions.length,0);f.close();
+});
+
+test('non-action waiting question emits only visible caption, bounded monotonic sequence',async()=>{
+  const barrier=Promise.withResolvers();
+  const f=fixture({answer:async(n,emit)=>{
+    emit({type:'content_block_delta',delta:{type:'thinking_delta',thinking:'internal'}});
+    emit(say('visible'));await barrier.promise;emit(say('?'));
+    emitTool(emit,{op:'wait'},'control');
+  }});
+  await f.send('open');await f.input();const a=await f.read();
+  assert.equal(a.caption.text,'visible');assert.equal(a.caption.final,false);
+  barrier.resolve();const b=await f.read();
+  assert.equal(b.caption.text,'visible?');assert.equal(b.caption.waitingForUser,true);
+  assert.equal(b.caption.final,true);assert.ok(b.caption.seq>a.caption.seq);
+  assert.equal(b.caption.replyId,a.caption.replyId);
+  assert.equal(b.approval,undefined);assert.equal(f.sessions.length,0);f.close();
+});
+
+test('unavailable vision and malformed streams never become device actions',async()=>{
+  for(const format of ['openai-completions','openai-responses','google-generative-ai']){
+    const parts=[];const stream=collect(format,t=>parts.push(t));
+    if(format==='openai-completions')stream.onEvent({choices:[{delta:{tool_calls:[{index:0,function:{name:'phone_flow',arguments:JSON.stringify(plan)}}]},finish_reason:'tool_calls'}]});
+    if(format==='openai-responses')stream.onEvent({type:'response.output_item.done',item:{type:'function_call',name:'phone_flow',arguments:JSON.stringify(plan)}});
+    if(format==='google-generative-ai')stream.onEvent({candidates:[{content:{parts:[{thought:true,text:'hidden'},{functionCall:{name:'phone_flow',args:plan}}]},finishReason:'STOP'}]});
+    assert.deepEqual(validate(stream.finish(),app).params,plan);
+    assert.equal(parts.length,0);
+  }
+  assert.throws(()=>validate({name:'phone_flow',args:{...plan,screenshot:true}},app,null),/vision_unavailable/);
+  const stream=collect(model.apiFormat,()=>{});
+  emitTool(stream.onEvent);
+  assert.throws(()=>emitTool(stream.onEvent));
+});
+
+test('synthetic image and disabled thinking are serialized only for the selected role',()=>{
+  const request=payload({...model,effort:'none'},[{role:'user',content:'fixture'}],[],{kind:'image',mime:'image/png',data:'YWJj'},'assistant',{system:'Skydive'});
+  assert.equal(request.model,model.modelId);
+  assert.equal(request.thinking.type,'disabled');
+  assert.equal(request.messages.at(-1).content.at(-1).type,'image');
+  assert.equal(payload(model,[],[],null,'assistant').thinking,undefined);
+  assert.equal(payload(model,[],[],null,'task').thinking,undefined);
+});
+
+test('host-only timing sample separates observation, tool arrival, operation and terminal check',async()=>{
+  const f=fixture({answer:(n,emit)=>{if(n===1)emitTool(emit);else emit(say('ok'));}});
+  await f.send('open');await f.input();const offered=await f.read();
+  assert.ok(offered.approval);
+  await f.commit();await tick();
+  const state=await f.read();
+  assert.equal(state.phase,'completed');
+  assert.deepEqual(f.steps,[1,2]);
+  for(const field of ['observeMs','firstActionMs','executeMs','verifiedMs','batchMs']){
+    assert.ok(Number.isFinite(state.metrics[field])&&state.metrics[field]>=0);
+  }
+  assert.equal(f.requests.length,2);
+  console.log('synthetic host ms',state.metrics,'requests',f.requests.length,'batches',f.sessions.length);
+  f.close();
+});
