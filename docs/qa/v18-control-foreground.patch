@@ -53,3 +53,19 @@
 +            return view.labels()
          }
          override fun begin(app: String, check: () -> Unit): List<String> {
+--- a/dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneFlowTest.kt
++++ b/dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneFlowTest.kt
+@@ -40,4 +40,13 @@
+     private fun send(data:JSONObject) = gate.handle(data,{app},{surface},{cancelled})
+     private fun step(i:Int,key:String="session1") = send(JSONObject().put("phone","step").put("session",key).put("index",i))
++    @Test fun skydiveNeverFallsBackToLaunchingTheSelectedApp() {
++        val command = "perm_sky-12345678"
++        gate.approve(command, PhonePlan(plan).question, app!!)
++        val result = send(start.put("approval", command))
++        assertFalse(result.getBoolean("ok"))
++        assertEquals("app_not_visible", result.getString("error"))
++        assertTrue(calls.isEmpty())
++        assertFalse(gate.busy())
++    }
+     @Test fun seekStopsAtFirstMatchAndNeverRetriesAnUnchangedPage() {
+         val moves = mutableListOf<String>()

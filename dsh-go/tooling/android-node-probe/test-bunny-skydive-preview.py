@@ -55,8 +55,15 @@ scenario = r"""
                 raw(providers[-2],[dict(web=dict(phone=True,app='test.fixture',vision=True))],False)
                 providers[-2].sendall(b'data: [DONE]\n\n')
                 providers[-2].shutdown(socket.SHUT_WR)
-                raw(providers[-1],[dict(type='content_block_delta',delta=dict(type='text_delta',text='visible'))])
                 s=sky('input',**scope(s),**fields,order=2,text='question')
+                assert s['pending']
+                # Withhold the Skydive reply until the main user turn completes.
+                action('send_to_user',dict(content=['Parallel reply'],end_turn=True))
+                request('bunny/send',dict(text='Parallel fixture'))
+                chat=wait_for('completed')
+                assert chat['messages'][-1]['text']=='Parallel reply'
+                assert sky('watch',**scope(s),seq=-1)['pending']
+                raw(providers[-1],[dict(type='content_block_delta',delta=dict(type='text_delta',text='visible'))])
                 while s['pending']:
                     s=sky('watch',**scope(s),seq=s['seq'])
                 assert s['caption']['text']=='visible' and s['caption']['final'] and not s['runId']

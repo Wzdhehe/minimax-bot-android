@@ -330,3 +330,23 @@ test('host-only timing sample separates observation, tool arrival, operation and
   console.log('synthetic host ms',state.metrics,'requests',f.requests.length,'batches',f.sessions.length);
   f.close();
 });
+
+test('planner deadline never cancels the executing task or admits a late action',async t=>{
+  const step=Promise.withResolvers(),late=Promise.withResolvers(),deadline=new AbortController();
+  const realTimeout=AbortSignal.timeout.bind(AbortSignal);
+  let delayed=false;
+  t.mock.method(AbortSignal,'timeout',ms=>delayed&&ms===40000?deadline.signal:realTimeout(ms));
+  const f=fixture({step:n=>n===1?step.promise:null,answer:async(n,emit)=>{
+    if(n===2)await late.promise;
+    emitTool(emit);
+  }});
+  await f.send('open');await f.input();await f.read();await f.commit();await tick();
+  delayed=true;await f.input('independent planner');await tick();
+  deadline.abort();const during=await f.read();
+  assert.equal(during.phase,'running');assert.equal(during.issue,'planning_timeout');
+  assert.equal(f.controllers[1].aborted,true);
+  late.resolve();step.resolve();const state=await f.read();
+  assert.deepEqual(f.steps,[1,2]);assert.equal(state.phase,'completed');
+  assert.equal(state.approval,undefined);assert.equal(f.sessions.length,1);
+  f.close();
+});
